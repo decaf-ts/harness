@@ -47,9 +47,9 @@ export interface IGenuiPlotTheme {
 export const genuiPlotTheme = {
   root: "dcf-genui-plot m-0 block",
   chart: "h-[220px] w-full overflow-visible",
-  title: "m-0 mb-2 text-[0.85rem] font-semibold text-gray-900 dark:text-white",
+  title: "m-0 mb-2 text-[length:calc(var(--dcf-font-size)*13.6/14)] font-semibold text-gray-900 dark:text-white",
   empty:
-    "m-0 rounded-md bg-gray-50 px-2 py-[0.4rem] text-[0.8rem] text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
+    "m-0 rounded-md bg-gray-50 px-2 py-[0.4rem] text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
   legend:
     "m-0 mt-2 flex list-none flex-wrap gap-x-3 gap-y-2 p-0 text-xs text-gray-600 dark:text-gray-400",
   legendItem: "inline-flex items-center gap-1",

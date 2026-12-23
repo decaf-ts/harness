@@ -107,3 +107,79 @@ describe("HarnessPreferencesService general preferences", () => {
     expect(saveGeneralSettings).not.toHaveBeenCalled();
   });
 });
+
+describe("HarnessPreferencesService font size", () => {
+  const inline = () => document.documentElement.style.getPropertyValue("--dcf-font-size");
+  let stored: HarnessGeneralValues;
+
+  async function start(preferences: Partial<HarnessGeneralValues>): Promise<HarnessPreferencesService> {
+    TestBed.resetTestingModule();
+    stored = { ...GENERAL_VALUES, ...preferences };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HARNESS_PROVIDERS_API, useValue: { providerDefault: async () => null } },
+        {
+          provide: HARNESS_PREFERENCES_API,
+          useValue: {
+            settings: async () => ({ values: {} }),
+            generalDefaults: GENERAL_VALUES,
+            workspaceDefaults: WORKSPACE_VALUES,
+            workspaceSettings: async () => WORKSPACE_VALUES,
+            saveWorkspaceSettings: vi.fn(),
+            generalSettings: async () => stored,
+            saveGeneralSettings: async (values: Partial<HarnessGeneralValues>) => (stored = { ...stored, ...values }),
+          },
+        },
+      ],
+    });
+    const service = TestBed.inject(HarnessPreferencesService);
+    await service.refresh();
+    TestBed.tick();
+    return service;
+  }
+
+  afterEach(() => document.documentElement.style.removeProperty("--dcf-font-size"));
+
+  it("leaves no inline value at the default and drives the base size otherwise", async () => {
+    const service = await start({ fontSize: 14 });
+    expect(inline()).toBe("");
+    await service.saveGeneral({ fontSize: 18 });
+    TestBed.tick();
+    expect(inline()).toBe("1.125rem");
+    await service.saveGeneral({ fontSize: 14 });
+    TestBed.tick();
+    expect(inline()).toBe("");
+  });
+
+  it("drops the override when the service dies, so specs share the document", async () => {
+    await start({ fontSize: 20 });
+    expect(inline()).toBe("1.25rem");
+    TestBed.resetTestingModule();
+    TestBed.tick();
+    expect(inline()).toBe("");
+  });
+
+  it("never sends a touch screen below 16px", async () => {
+    const coarse = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: query === "(pointer: coarse)",
+          media: query,
+          onchange: null,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          dispatchEvent: () => false,
+        }) as MediaQueryList
+    );
+    try {
+      await start({ fontSize: 12 });
+      expect(inline()).toBe("1rem");
+      await start({ fontSize: 14 });
+      expect(inline()).toBe("");
+    } finally {
+      coarse.mockRestore();
+    }
+  });
+});

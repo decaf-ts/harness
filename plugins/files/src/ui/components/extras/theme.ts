@@ -66,7 +66,7 @@ export interface IFilesExtraRow {
 export const dcfHarnessFilesExtrasTheme = {
   root: "flex flex-col gap-3 pt-4 text-[var(--dcf-harness-fg)]",
   section: "flex flex-col gap-3 px-6 last:pb-4",
-  description: "text-xs leading-5 text-gray-600 dark:text-gray-300",
+  description: "text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-gray-600 dark:text-gray-300",
   list: "border-t border-[var(--dcf-harness-color-border)]",
   meta: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   side: "flex min-w-0 flex-col items-end gap-2 text-right sm:max-w-64",
@@ -77,8 +77,8 @@ export const dcfHarnessFilesExtrasTheme = {
   secondary:
     "inline-flex cursor-pointer items-center rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2.5 py-1 text-xs font-medium text-gray-900 hover:bg-[var(--dcf-harness-interactive-hover)] disabled:cursor-default disabled:opacity-50 dark:text-gray-100",
   progress: "flex w-full items-center gap-2 sm:w-40",
-  failure: "text-xs leading-5 text-error-600 dark:text-error-400",
+  failure: "text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-error-600 dark:text-error-400",
   notice:
-    "rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] p-3 text-xs leading-5 text-gray-600 dark:text-gray-300",
+    "rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] p-3 text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-gray-600 dark:text-gray-300",
   srOnly: "sr-only",
 } as const satisfies IDcfHarnessFilesExtrasTheme;

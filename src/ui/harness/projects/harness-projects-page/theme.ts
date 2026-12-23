@@ -260,9 +260,9 @@ export const harnessProjectsPageTheme = {
   metric:
     'flex min-w-0 flex-col gap-[0.15rem] rounded-lg bg-gray-50 px-2.5 py-2 dark:bg-white/[0.06]',
   metricLabel:
-    'text-[0.68rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
-  metricValue: 'text-[1.2rem] font-bold tabular-nums',
-  statSub: 'text-[10.5px] text-gray-500 dark:text-gray-400',
+    'text-[length:calc(var(--dcf-font-size)*10.88/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  metricValue: 'text-[length:calc(var(--dcf-font-size)*19.2/14)] font-bold tabular-nums',
+  statSub: 'text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-500 dark:text-gray-400',
   list: 'm-0 grid list-none grid-cols-3 gap-3 p-0 max-[1024px]:grid-cols-2 max-[640px]:grid-cols-1',
   card:
     'relative flex min-w-0 cursor-pointer flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
@@ -272,18 +272,18 @@ export const harnessProjectsPageTheme = {
     'absolute inset-0 cursor-pointer rounded-[inherit] border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400',
   itemName: 'font-semibold',
   itemKey:
-    'rounded-md border border-gray-200 px-[0.4rem] py-[0.05rem] font-mono text-[0.8rem] text-gray-500 dark:border-gray-700 dark:text-gray-400',
+    'rounded-md border border-gray-200 px-[0.4rem] py-[0.05rem] font-mono text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-500 dark:border-gray-700 dark:text-gray-400',
   itemDescription:
-    'm-0 text-[0.85rem] text-gray-500 dark:text-gray-400',
+    'm-0 text-[length:calc(var(--dcf-font-size)*13.6/14)] text-gray-500 dark:text-gray-400',
   cardFacts: 'm-0 flex flex-wrap gap-3',
   fact: 'flex min-w-0 flex-col gap-[0.1rem]',
   factTerm:
-    'text-[0.7rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
-  factValue: 'm-0 text-[0.85rem]',
+    'text-[length:calc(var(--dcf-font-size)*11.2/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  factValue: 'm-0 text-[length:calc(var(--dcf-font-size)*13.6/14)]',
   pill:
-    'inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-[0.05rem] text-[0.75rem] dark:border-gray-700 dark:bg-white/[0.06]',
+    'inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-[0.05rem] text-[length:calc(var(--dcf-font-size)*12/14)] dark:border-gray-700 dark:bg-white/[0.06]',
   pillBrand:
-    'inline-flex items-center rounded-full border border-transparent bg-primary-50 px-2 py-[0.05rem] text-[0.75rem] text-primary-600 dark:bg-primary-500/[0.12] dark:text-primary-400',
+    'inline-flex items-center rounded-full border border-transparent bg-primary-50 px-2 py-[0.05rem] text-[length:calc(var(--dcf-font-size)*12/14)] text-primary-600 dark:bg-primary-500/[0.12] dark:text-primary-400',
   link:
     'inline-flex min-h-9 cursor-pointer items-center justify-center self-start rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-primary-400 dark:focus-visible:outline-primary-400',
   layout:
@@ -291,11 +291,11 @@ export const harnessProjectsPageTheme = {
   sidebar:
     'flex flex-col gap-1 rounded-[0.875rem] border border-gray-200 bg-white p-2 max-[1024px]:flex-row max-[1024px]:flex-wrap max-[1024px]:items-center dark:border-gray-700 dark:bg-white/[0.03]',
   sidebarHead: 'px-1.5 pt-1 pb-1.5',
-  sidebarTitle: 'text-[0.85rem] font-bold',
+  sidebarTitle: 'text-[length:calc(var(--dcf-font-size)*13.6/14)] font-bold',
   search:
     'mx-0.5 mb-1.5 min-h-8 rounded-lg border border-gray-300 bg-white px-2 font-[inherit] text-xs text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300',
   navSection:
-    'px-1.5 pt-2 pb-0.5 text-[10px] font-bold tracking-[0.06em] text-gray-500 uppercase dark:text-gray-400',
+    'px-1.5 pt-2 pb-0.5 text-[length:calc(var(--dcf-font-size)*10/14)] font-bold tracking-[0.06em] text-gray-500 uppercase dark:text-gray-400',
   nav: 'm-0 flex list-none flex-col gap-px p-0',
   navItem:
     'flex w-full cursor-pointer items-center gap-2 rounded-md border-none bg-transparent px-2 py-1.5 text-start font-[inherit] text-xs text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
@@ -304,33 +304,33 @@ export const harnessProjectsPageTheme = {
   navItemActive:
     'flex w-full cursor-pointer items-center gap-2 rounded-md border-none bg-primary-50 px-2 py-1.5 text-start font-[inherit] text-xs font-semibold text-primary-600 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400',
   navName: 'truncate',
-  navTrail: 'ms-auto text-[9.5px] text-primary-600 dark:text-primary-400',
+  navTrail: 'ms-auto text-[length:calc(var(--dcf-font-size)*9.5/14)] text-primary-600 dark:text-primary-400',
   dot: 'inline-block h-2 w-2 flex-none rounded-full',
   sidebarFoot:
-    'mt-auto px-1.5 pt-2 pb-0.5 text-[11px] text-gray-500 dark:text-gray-400',
+    'mt-auto px-1.5 pt-2 pb-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   main: 'flex min-w-0 flex-col gap-3',
   projHead: 'flex items-center gap-[9px]',
   mark: 'grid h-[34px] w-[34px] flex-none place-items-center rounded-lg text-xs font-extrabold text-white dark:text-white',
   projIdentity: 'flex min-w-0 flex-col gap-px',
   projRepo:
-    'truncate font-mono text-[10px] text-gray-500 dark:text-gray-400',
+    'truncate font-mono text-[length:calc(var(--dcf-font-size)*10/14)] text-gray-500 dark:text-gray-400',
   kpis: 'grid grid-cols-3 gap-1.5',
   mini: 'flex flex-col gap-px rounded-md bg-gray-50 px-2 py-1.5 dark:bg-white/[0.06]',
-  miniValue: 'text-[13px] font-bold tabular-nums',
+  miniValue: 'text-[length:calc(var(--dcf-font-size)*13/14)] font-bold tabular-nums',
   miniLabel:
-    'text-[9px] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
-  health: 'flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400',
+    'text-[length:calc(var(--dcf-font-size)*9/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  health: 'flex items-center gap-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   projFoot:
     'flex items-center gap-1.5 border-t border-gray-200 pt-2 dark:border-gray-700',
-  cardTitle: 'm-0 text-[0.9rem] font-bold',
+  cardTitle: 'm-0 text-[length:calc(var(--dcf-font-size)*14.4/14)] font-bold',
   activity:
     'flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
   activityHead: 'flex items-center justify-between',
   tableWrap:
     'overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400',
-  table: 'w-full border-collapse text-[0.78rem]',
+  table: 'w-full border-collapse text-[length:calc(var(--dcf-font-size)*12.48/14)]',
   tableHead:
-    'whitespace-nowrap border-b border-gray-200 px-2 py-[7px] text-start text-[0.68rem] tracking-[0.05em] text-gray-500 uppercase dark:border-gray-700 dark:text-gray-400',
+    'whitespace-nowrap border-b border-gray-200 px-2 py-[7px] text-start text-[length:calc(var(--dcf-font-size)*10.88/14)] tracking-[0.05em] text-gray-500 uppercase dark:border-gray-700 dark:text-gray-400',
   tableCell:
     'whitespace-nowrap border-b border-gray-200 px-2 py-[7px] text-start dark:border-gray-700',
   tableStrong:
@@ -339,29 +339,29 @@ export const harnessProjectsPageTheme = {
   inspector:
     'flex flex-col gap-1 rounded-[0.875rem] border border-gray-200 bg-white p-2 max-[1280px]:col-span-full dark:border-gray-700 dark:bg-white/[0.03]',
   inspectorHead: 'flex flex-col gap-0.5 px-1 pt-1 pb-1.5',
-  inspectorSub: 'm-0 text-[11px] text-gray-500 dark:text-gray-400',
+  inspectorSub: 'm-0 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   inspectorBody: 'flex flex-col gap-2.5 p-1',
   chipRow: 'flex flex-wrap gap-[5px]',
   fieldBlock: 'flex flex-col gap-[5px]',
   fieldLabel:
-    'text-[10px] font-bold tracking-[0.06em] text-gray-500 uppercase dark:text-gray-400',
+    'text-[length:calc(var(--dcf-font-size)*10/14)] font-bold tracking-[0.06em] text-gray-500 uppercase dark:text-gray-400',
   member: 'flex items-center gap-[7px] text-xs',
   avatar:
-    'grid h-[22px] w-[22px] flex-none place-items-center rounded-full text-[9px] font-bold text-white dark:text-white',
+    'grid h-[22px] w-[22px] flex-none place-items-center rounded-full text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-white dark:text-white',
   memberName: 'font-medium',
   memberRole:
-    'ms-auto text-[10px] text-gray-500 dark:text-gray-400',
+    'ms-auto text-[length:calc(var(--dcf-font-size)*10/14)] text-gray-500 dark:text-gray-400',
   seg: 'flex rounded-lg bg-gray-100 p-0.5 dark:bg-white/[0.06]',
   segItem:
-    'flex-1 rounded-md px-1.5 py-[5px] text-center text-[11px] text-gray-500 dark:text-gray-400',
+    'flex-1 rounded-md px-1.5 py-[5px] text-center text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   segItemActive:
-    'flex-1 rounded-md bg-white px-1.5 py-[5px] text-center text-[11px] font-semibold text-gray-900 dark:bg-white/10 dark:text-white',
-  muted: 'm-0 text-[10.5px] leading-[1.4] text-gray-500 dark:text-gray-400',
+    'flex-1 rounded-md bg-white px-1.5 py-[5px] text-center text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-gray-900 dark:bg-white/10 dark:text-white',
+  muted: 'm-0 text-[length:calc(var(--dcf-font-size)*10.5/14)] leading-[1.4] text-gray-500 dark:text-gray-400',
   rowline:
-    'flex items-center justify-between gap-2 border-t border-gray-200 py-[7px] text-[11.5px] dark:border-gray-700',
+    'flex items-center justify-between gap-2 border-t border-gray-200 py-[7px] text-[length:calc(var(--dcf-font-size)*11.5/14)] dark:border-gray-700',
   rowlineLabel: 'font-semibold',
   rowlineDesc:
-    'text-[10.5px] text-gray-500 dark:text-gray-400',
+    'text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-500 dark:text-gray-400',
   inspectorAction:
     'inline-flex min-h-9 w-full cursor-pointer items-center justify-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-transparent dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   overlay:
@@ -372,12 +372,12 @@ export const harnessProjectsPageTheme = {
   formTitle: 'col-span-full m-0 text-base',
   formError: 'col-span-full m-0 text-error-600 dark:text-error-400',
   formWide:
-    'col-span-full flex flex-col gap-1 text-[0.85rem]',
+    'col-span-full flex flex-col gap-1 text-[length:calc(var(--dcf-font-size)*13.6/14)]',
   formActions: 'col-span-full flex gap-2',
   confirm:
     'col-span-full flex flex-col gap-2 rounded-[0.625rem] border border-warning-500 bg-warning-50 p-2 dark:border-warning-600 dark:bg-warning-500/10',
-  confirmText: 'm-0 text-[0.82rem]',
-  field: 'flex flex-col gap-1 text-[0.85rem]',
+  confirmText: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)]',
+  field: 'flex flex-col gap-1 text-[length:calc(var(--dcf-font-size)*13.6/14)]',
   fieldControl:
     'min-h-9 rounded-[0.625rem] border border-gray-300 bg-white px-[0.55rem] py-[0.4rem] font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300',
   fieldTextarea:
@@ -392,11 +392,11 @@ export const harnessProjectsPageTheme = {
   },
   pillTone: {
     success:
-      'inline-flex items-center rounded-full border border-success-400 bg-gray-50 px-2 py-[0.05rem] text-[0.75rem] text-success-700 dark:border-success-600 dark:bg-white/[0.06] dark:text-success-400',
+      'inline-flex items-center rounded-full border border-success-400 bg-gray-50 px-2 py-[0.05rem] text-[length:calc(var(--dcf-font-size)*12/14)] text-success-700 dark:border-success-600 dark:bg-white/[0.06] dark:text-success-400',
     warning:
-      'inline-flex items-center rounded-full border border-warning-400 bg-gray-50 px-2 py-[0.05rem] text-[0.75rem] text-warning-700 dark:border-warning-600 dark:bg-white/[0.06] dark:text-warning-400',
+      'inline-flex items-center rounded-full border border-warning-400 bg-gray-50 px-2 py-[0.05rem] text-[length:calc(var(--dcf-font-size)*12/14)] text-warning-700 dark:border-warning-600 dark:bg-white/[0.06] dark:text-warning-400',
     danger:
-      'inline-flex items-center rounded-full border border-error-400 bg-gray-50 px-2 py-[0.05rem] text-[0.75rem] text-error-700 dark:border-error-600 dark:bg-white/[0.06] dark:text-error-400',
+      'inline-flex items-center rounded-full border border-error-400 bg-gray-50 px-2 py-[0.05rem] text-[length:calc(var(--dcf-font-size)*12/14)] text-error-700 dark:border-error-600 dark:bg-white/[0.06] dark:text-error-400',
   },
   markTones: [
     'bg-primary-600 dark:bg-primary-500',

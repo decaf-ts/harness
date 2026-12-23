@@ -84,7 +84,7 @@ ngx-decaf-imenu .dcf-menu-header-brand {
 
 ngx-decaf-imenu .dcf-menu-header .dcf-logo-title {
   color: var(--dcf-harness-sidebar-foreground);
-  font-size: var(--dcf-harness-text-base);
+  font-size: var(--text-base);
   font-weight: var(--dcf-harness-font-weight-semibold);
   line-height: 1.25;
   letter-spacing: var(--dcf-harness-tracking-tight-lg);
@@ -161,8 +161,8 @@ ngx-decaf-imenu .dcf-menu-dropdown-button {
   border-radius: var(--dcf-harness-radius);
   background-color: transparent;
   color: var(--dcf-harness-fg-muted);
-  font-size: var(--dcf-harness-text-sm);
-  line-height: var(--dcf-harness-text-theme-sm--line-height);
+  font-size: var(--text-sm);
+  line-height: var(--text-theme-sm--line-height);
   font-weight: var(--dcf-harness-font-weight-medium);
   letter-spacing: normal;
   transition: none;
@@ -233,8 +233,8 @@ ngx-decaf-imenu .dcf-menu-separator-heading {
   gap: var(--dcf-harness-alias-space-2);
   border-radius: var(--dcf-harness-radius-md);
   color: var(--dcf-harness-fg-muted);
-  font-size: var(--dcf-harness-text-sm);
-  line-height: var(--dcf-harness-text-theme-sm--line-height);
+  font-size: var(--text-sm);
+  line-height: var(--text-theme-sm--line-height);
   font-weight: var(--dcf-harness-font-weight-medium);
   text-transform: none;
   letter-spacing: normal;
@@ -348,8 +348,8 @@ ngx-decaf-imenu .dcf-menu-footer [role="toolbar"] {
   gap: var(--dcf-harness-space-0_5);
   background-color: transparent;
   color: var(--dcf-harness-fg-muted);
-  font-size: var(--dcf-harness-text-sm);
-  line-height: var(--dcf-harness-text-theme-sm--line-height);
+  font-size: var(--text-sm);
+  line-height: var(--text-theme-sm--line-height);
 }
 
 ngx-decaf-imenu .dcf-menu-footer [role="toolbar"] > ngx-decaf-button {
@@ -370,8 +370,8 @@ ngx-decaf-imenu .dcf-menu-footer ngx-decaf-lang-toggle-button button {
   border-radius: var(--dcf-harness-radius);
   background-color: transparent;
   color: var(--dcf-harness-fg-muted);
-  font-size: var(--dcf-harness-text-sm);
-  line-height: var(--dcf-harness-text-theme-sm--line-height);
+  font-size: var(--text-sm);
+  line-height: var(--text-theme-sm--line-height);
   font-weight: var(--dcf-harness-font-weight-medium);
   letter-spacing: var(--dcf-harness-tracking-tight);
   transition: none;

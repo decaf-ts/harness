@@ -16,7 +16,7 @@ describe('DcfChatContextMeterComponent colour', () => {
 
   beforeEach(() => TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] }));
 
-  it('uses the context-ring token by default', () => {
+  it('uses the brand-primary token by default', () => {
     const element = ring({});
     expect(element.className).toContain(chatContextMeterTheme.normal);
     expect(element.style.color).toBe('');

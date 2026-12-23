@@ -59,19 +59,19 @@ export interface IHarnessAgentTestBenchTheme {
 export const harnessAgentTestBenchTheme = {
   root: "dcf-harness-agent-test-bench flex min-h-0 flex-col gap-2",
   head: "flex items-center gap-2",
-  title: "m-0 text-[0.9rem] font-bold text-gray-900 dark:text-white",
-  pill: "ms-auto rounded-full border border-gray-300 px-[0.45rem] py-px text-[0.62rem] text-gray-500 dark:border-gray-600 dark:text-gray-400",
+  title: "m-0 text-[length:calc(var(--dcf-font-size)*14.4/14)] font-bold text-gray-900 dark:text-white",
+  pill: "ms-auto rounded-full border border-gray-300 px-[0.45rem] py-px text-[length:calc(var(--dcf-font-size)*9.92/14)] text-gray-500 dark:border-gray-600 dark:text-gray-400",
   body: "flex max-h-72 flex-col gap-1.5 overflow-y-auto p-0.5",
   bubble:
-    "m-0 rounded-[0.55rem] border border-gray-200 px-[0.6rem] py-[0.45rem] text-[0.7rem] leading-relaxed whitespace-pre-wrap dark:border-gray-700",
+    "m-0 rounded-[0.55rem] border border-gray-200 px-[0.6rem] py-[0.45rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] leading-relaxed whitespace-pre-wrap dark:border-gray-700",
   bubbleSys:
-    "m-0 rounded-[0.55rem] border border-gray-200 bg-gray-50 px-[0.6rem] py-[0.45rem] text-[0.7rem] leading-relaxed whitespace-pre-wrap text-gray-500 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-400",
+    "m-0 rounded-[0.55rem] border border-gray-200 bg-gray-50 px-[0.6rem] py-[0.45rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] leading-relaxed whitespace-pre-wrap text-gray-500 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-400",
   bubbleUser:
-    "m-0 self-end rounded-[0.55rem] border border-gray-200 bg-gray-100 px-[0.6rem] py-[0.45rem] text-[0.7rem] leading-relaxed whitespace-pre-wrap text-gray-900 dark:border-gray-700 dark:bg-white/[0.08] dark:text-white",
+    "m-0 self-end rounded-[0.55rem] border border-gray-200 bg-gray-100 px-[0.6rem] py-[0.45rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] leading-relaxed whitespace-pre-wrap text-gray-900 dark:border-gray-700 dark:bg-white/[0.08] dark:text-white",
   bubbleAgent:
-    "m-0 rounded-[0.55rem] border border-transparent bg-primary-50 px-[0.6rem] py-[0.45rem] text-[0.7rem] leading-relaxed whitespace-pre-wrap text-gray-900 dark:border-transparent dark:bg-primary-500/[0.12] dark:text-white",
+    "m-0 rounded-[0.55rem] border border-transparent bg-primary-50 px-[0.6rem] py-[0.45rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] leading-relaxed whitespace-pre-wrap text-gray-900 dark:border-transparent dark:bg-primary-500/[0.12] dark:text-white",
   error: "m-0 text-xs text-error-600 dark:text-error-400",
-  meta: "m-0 text-[0.65rem] text-gray-500 dark:text-gray-400",
+  meta: "m-0 text-[length:calc(var(--dcf-font-size)*10.4/14)] text-gray-500 dark:text-gray-400",
   foot: "flex items-center gap-1.5 border-t border-gray-200 pt-1.5 dark:border-gray-700",
   input:
     "min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300",

@@ -13,11 +13,11 @@ import type { SkillRowView } from './skill-row.model';
 
 /** Layout and type shared by the name and error-summary variants of the summary span. */
 const summaryBase =
-  'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[0.78rem]';
+  'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[length:calc(var(--dcf-font-size)*12.48/14)]';
 
 /** Layout, padding and type shared by the body and error-body variants of the instructions text. */
 const bodyBase =
-  'm-0 max-h-72 min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words px-3 pt-2.5 pb-3 font-mono text-[0.74rem] leading-[1.45]';
+  'm-0 max-h-72 min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words px-3 pt-2.5 pb-3 font-mono text-[length:calc(var(--dcf-font-size)*11.84/14)] leading-[1.45]';
 
 /**
  * @description Class map describing the visual contract of the chat skill row.
@@ -71,7 +71,7 @@ export interface IChatSkillRowTheme {
 export const chatSkillRowTheme = {
   root: 'dcf-chat-skill-row flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg-muted)]',
   trigger:
-    'flex w-full cursor-pointer items-center gap-1.5 border-0 bg-[var(--dcf-harness-bg)] px-2.5 py-1.5 text-left text-[0.8rem] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-default',
+    'flex w-full cursor-pointer items-center gap-1.5 border-0 bg-[var(--dcf-harness-bg)] px-2.5 py-1.5 text-left text-[length:calc(var(--dcf-font-size)*12.8/14)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-default',
   label: 'shrink-0 font-semibold text-[var(--dcf-harness-fg)]',
   separator: 'shrink-0 opacity-50',
   name: `${summaryBase} text-[var(--dcf-harness-fg)]`,
@@ -82,7 +82,7 @@ export const chatSkillRowTheme = {
   instructions:
     'flex max-h-[260px] flex-col overflow-hidden border-t border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]',
   instructionsHeader:
-    'flex-none border-b border-[var(--dcf-harness-color-border)] px-3 py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--dcf-harness-fg-muted)]',
+    'flex-none border-b border-[var(--dcf-harness-color-border)] px-3 py-2 text-[length:calc(var(--dcf-font-size)*11/14)] font-medium uppercase tracking-[0.04em] text-[var(--dcf-harness-fg-muted)]',
   body: `${bodyBase} text-[var(--dcf-harness-fg-muted)]`,
   bodyError: `${bodyBase} text-[var(--dcf-harness-color-text-danger)]`,
   state: {

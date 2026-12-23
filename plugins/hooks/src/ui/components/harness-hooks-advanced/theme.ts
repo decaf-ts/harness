@@ -106,10 +106,10 @@ export const hooksSettingsTheme = {
   root: "dcf-harness-hooks-advanced flex flex-col gap-3",
   header: "flex flex-wrap items-start justify-between gap-2",
   heading: "flex flex-col gap-1",
-  title: "m-0 text-[0.95rem] font-semibold text-gray-900 dark:text-white",
+  title: "m-0 text-[length:calc(var(--dcf-font-size)*15.2/14)] font-semibold text-gray-900 dark:text-white",
   hint: "m-0 text-xs text-gray-500 dark:text-gray-400",
   sectionTitle:
-    "m-0 text-[0.9rem] font-semibold text-gray-900 dark:text-white",
+    "m-0 text-[length:calc(var(--dcf-font-size)*14.4/14)] font-semibold text-gray-900 dark:text-white",
   section: "flex flex-col gap-3 px-6",
   form: "flex flex-col",
   sources: "flex flex-col gap-3 pt-3",
@@ -125,7 +125,7 @@ export const hooksSettingsTheme = {
   error:
     "m-0 flex flex-wrap items-center justify-between gap-2 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400",
   success:
-    "m-0 rounded-md bg-success-50 px-3 py-2 text-[0.78rem] text-success-700 dark:bg-success-500/10 dark:text-success-400",
+    "m-0 rounded-md bg-success-50 px-3 py-2 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-success-700 dark:bg-success-500/10 dark:text-success-400",
   notice:
     "m-0 rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-white/[0.04] dark:text-gray-300",
   actions: "inline-flex flex-wrap items-center gap-2",
@@ -136,7 +136,7 @@ export const hooksSettingsTheme = {
   buttonDanger:
     "min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-error-600 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-error-400 dark:hover:bg-error-500/10 dark:focus-visible:outline-primary-400",
   buttonDisabled: "cursor-progress opacity-70",
-  toggle: "inline-flex items-center gap-2 text-[0.8125rem] text-gray-900 dark:text-white",
+  toggle: "inline-flex items-center gap-2 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-900 dark:text-white",
   list: "border-y border-[var(--dcf-harness-color-border)]",
   rowItem: {
     ...harnessSettingsRowTheme,
@@ -149,16 +149,16 @@ export const hooksSettingsTheme = {
   badges: "inline-flex flex-wrap gap-1",
   statusBadge: {
     loaded:
-      "rounded-full border border-success-300 bg-success-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-success-700 dark:border-success-500/40 dark:bg-success-500/10 dark:text-success-400",
+      "rounded-full border border-success-300 bg-success-50 px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-success-700 dark:border-success-500/40 dark:bg-success-500/10 dark:text-success-400",
     untrusted:
-      "rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-warning-700 dark:border-warning-500/40 dark:bg-warning-500/10 dark:text-warning-400",
+      "rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-warning-700 dark:border-warning-500/40 dark:bg-warning-500/10 dark:text-warning-400",
     missing:
-      "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-gray-600 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
+      "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-gray-600 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
     invalid:
-      "rounded-full border border-error-300 bg-error-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-error-700 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-400",
+      "rounded-full border border-error-300 bg-error-50 px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-error-700 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-400",
   },
   badge:
-    "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-gray-700 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
+    "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-gray-700 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
   rowMeta: "m-0 text-xs text-gray-500 dark:text-gray-400",
   rowActions: "flex flex-wrap items-center gap-2",
   commands:

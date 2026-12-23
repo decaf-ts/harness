@@ -68,18 +68,18 @@ export const harnessPlanTableTheme = {
   header:
     'flex items-center gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 py-2',
   icon: 'text-xs text-[var(--dcf-harness-fg)]',
-  title: 'm-0 text-[11.5px] font-[650] tracking-[0.02em]',
+  title: 'm-0 text-[length:calc(var(--dcf-font-size)*11.5/14)] font-[650] tracking-[0.02em]',
   count:
-    'rounded-full bg-[var(--dcf-harness-bg-2)] px-[7px] text-[10.5px] font-[650] tabular-nums text-[var(--dcf-harness-fg-muted)]',
-  table: 'w-full border-collapse text-[11.5px]',
+    'rounded-full bg-[var(--dcf-harness-bg-2)] px-[7px] text-[length:calc(var(--dcf-font-size)*10.5/14)] font-[650] tabular-nums text-[var(--dcf-harness-fg-muted)]',
+  table: 'w-full border-collapse text-[length:calc(var(--dcf-font-size)*11.5/14)]',
   columnHeader:
-    'border-b border-[var(--dcf-harness-color-border)] px-2.5 py-[5px] text-left text-[9.5px] font-bold tracking-[0.03em] text-[var(--dcf-harness-fg-muted)] uppercase',
+    'border-b border-[var(--dcf-harness-color-border)] px-2.5 py-[5px] text-left text-[length:calc(var(--dcf-font-size)*9.5/14)] font-bold tracking-[0.03em] text-[var(--dcf-harness-fg-muted)] uppercase',
   columnNumber: 'w-[2.2rem]',
   columnState: 'w-28',
   number: 'w-[2.2rem] font-mono tabular-nums text-[var(--dcf-harness-fg-muted)]',
   label: 'font-[550] leading-[1.4]',
   state:
-    'inline-block rounded-[5px] bg-[var(--dcf-harness-bg-2)] px-[7px] text-[9.5px] font-[650] tracking-[0.02em] uppercase whitespace-nowrap',
+    'inline-block rounded-[5px] bg-[var(--dcf-harness-bg-2)] px-[7px] text-[length:calc(var(--dcf-font-size)*9.5/14)] font-[650] tracking-[0.02em] uppercase whitespace-nowrap',
   stateTone: {
     pending: 'text-[var(--dcf-harness-fg-muted)]',
     in_progress: 'text-[var(--dcf-harness-fg)]',
@@ -88,5 +88,5 @@ export const harnessPlanTableTheme = {
   row: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
   cell: 'px-2.5 py-1.5 align-top',
   empty:
-    'm-0 px-3 py-2.5 text-center text-[11.5px] text-[var(--dcf-harness-fg-muted)]',
+    'm-0 px-3 py-2.5 text-center text-[length:calc(var(--dcf-font-size)*11.5/14)] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IHarnessPlanTableTheme;

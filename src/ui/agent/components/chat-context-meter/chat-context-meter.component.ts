@@ -42,7 +42,7 @@ export class DcfChatContextMeterComponent implements IDecafComponent {
   readonly used = input(0);
   /** Model context window size in tokens; a value <= 0 renders nothing. */
   readonly window = input(0);
-  /** Ring colour below the warning band; unset keeps the context-ring token. */
+  /** Ring colour below the warning band; unset keeps the brand-primary token. */
   readonly color = input<string>();
   readonly uid = input('dcf-chat-context-meter');
   readonly locale = model('');

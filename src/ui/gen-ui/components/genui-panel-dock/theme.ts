@@ -44,7 +44,7 @@ export const genuiPanelDockTheme = {
   root: "dcf-genui-panel flex max-h-full min-h-0 flex-col rounded-[14px] border border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.03]",
   header:
     "flex items-center gap-1.5 border-b border-gray-200 px-[0.7rem] py-[0.55rem] dark:border-gray-700",
-  title: "m-0 flex-1 text-[0.9rem]",
+  title: "m-0 flex-1 text-[length:calc(var(--dcf-font-size)*14.4/14)]",
   body: "min-h-0 overflow-auto p-[0.6rem]",
-  empty: "m-0 text-[0.8rem] text-gray-600 dark:text-gray-400",
+  empty: "m-0 text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-600 dark:text-gray-400",
 } as const satisfies IGenuiPanelDockTheme;

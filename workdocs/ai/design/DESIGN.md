@@ -9,13 +9,11 @@ colors:
   sidebar: "oklch(0.968 0 0)"
   ink: "oklch(0.18 0 0)"
   muted: "oklch(0.48 0 0)"
-  passive: "oklch(0.62 0 0)"
   border: "oklch(0 0 0 / 8%)"
   border-subtle: "oklch(0 0 0 / 4%)"
   primary: "oklch(0.24 0 0)"
   on-primary: "oklch(0.97 0 0)"
   primary-tint: "color-mix(in oklch, oklch(0.24 0 0) 12%, transparent)"
-  accent: "oklch(0.945 0 0)"
   on-accent: "oklch(0.18 0 0)"
   hover: "color-mix(in oklch, oklch(0.18 0 0) 4%, transparent)"
   active: "color-mix(in oklch, oklch(0.18 0 0) 7%, transparent)"
@@ -25,8 +23,9 @@ colors:
   warning: "#c2412d"
   danger: "#9d0006"
   info: "#2563eb"
-  brand: "#338ad3"
-  on-brand: "#ffffff"
+  brand-primary: "#9c67d2"
+  brand-secondary: "#338ad3"
+  brand-tertiary: "#2f6da4"
   code-bg: "oklch(0.955 0 0)"
   scrim: "color-mix(in oklch, oklch(0.18 0 0) 45%, transparent)"
   background-dark: "oklch(0.21 0.002 250)"
@@ -35,7 +34,6 @@ colors:
   sidebar-dark: "oklch(0.18 0.002 250)"
   ink-dark: "oklch(0.97 0.002 250)"
   muted-dark: "oklch(0.72 0.002 250)"
-  passive-dark: "oklch(0.48 0 0)"
   border-dark: "oklch(1 0 0 / 7%)"
   border-subtle-dark: "oklch(1 0 0 / 4%)"
   primary-dark: "oklch(0.9 0.002 250)"
@@ -223,21 +221,19 @@ Light values live on `:root`; dark values live on `.dcf-palette-dark` and overri
 | --- | --- | --- | --- |
 | `background` | `oklch(0.985 0 0)` | `oklch(0.21 0.002 250)` | Page canvas (`--dcf-harness-content-background`). |
 | `surface` | `oklch(1 0 0)` | `oklch(0.25 0.002 250)` | Cards, dialogs, popovers (`--dcf-harness-card-background`). |
-| `surface-muted` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | Inset wells, toolbars, muted rows (`--dcf-harness-color-bg-tertiary`). |
+| `surface-muted` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | Inset wells, toolbars, muted rows (`--dcf-harness-bg-2`). |
 | `sidebar` | `oklch(0.968 0 0)` | `oklch(0.18 0.002 250)` | Sidebar and rail chrome (`--dcf-harness-color-bg-sidebar`). |
-| `ink` | `oklch(0.18 0 0)` | `oklch(0.97 0.002 250)` | Primary text (`--dcf-harness-color-text`). |
-| `muted` | `oklch(0.48 0 0)` | `oklch(0.72 0.002 250)` | Secondary text and metadata (`--dcf-harness-color-text-muted`). |
-| `passive` | `oklch(0.62 0 0)` | `oklch(0.48 0 0)` | Passive/disabled text (`--dcf-harness-fg-passive`). |
+| `ink` | `oklch(0.18 0 0)` | `oklch(0.97 0.002 250)` | Primary text (`--dcf-harness-alias-text-primary`). |
+| `muted` | `oklch(0.48 0 0)` | `oklch(0.72 0.002 250)` | Secondary text and metadata (`--dcf-harness-fg-muted`). |
 | `border` | `oklch(0 0 0 / 8%)` | `oklch(1 0 0 / 7%)` | Hairline borders and dividers (`--dcf-harness-color-border`). |
 | `border-subtle` | `oklch(0 0 0 / 4%)` | `oklch(1 0 0 / 4%)` | Soft borders (`--dcf-harness-border-1`). |
 | `primary` | `oklch(0.24 0 0)` | `oklch(0.9 0.002 250)` | Primary actions and brand accent (`--dcf-harness-color-primary`). |
 | `on-primary` | `oklch(0.97 0 0)` | `oklch(0.21 0.002 250)` | Text/icons on the primary colour. |
 | `primary-tint` | `color-mix(in oklch, oklch(0.24 0 0) 12%, transparent)` | `color-mix(in oklch, oklch(0.9 0.002 250) 16%, transparent)` | Selected rows, soft brand fills, user bubbles (`--dcf-harness-color-primary-tint`). |
-| `accent` | `oklch(0.945 0 0)` | `oklch(0.295 0.002 250)` | Secondary accent surface (`--dcf-harness-accent`). |
 | `hover` | `color-mix(in oklch, oklch(0.18 0 0) 4%, transparent)` | `color-mix(in oklch, oklch(0.97 0.002 250) 4%, transparent)` | Hover wash (`--dcf-harness-interactive-hover`). |
 | `active` | `color-mix(in oklch, oklch(0.18 0 0) 7%, transparent)` | `color-mix(in oklch, oklch(0.97 0.002 250) 7%, transparent)` | Active/pressed wash (`--dcf-harness-interactive-active`). |
 | `focus` | `oklch(0.64 0 0)` | `oklch(0.62 0.002 250)` | Focus outline (`--dcf-harness-alias-border-focus`). |
-| `link` | `#2f6da4` | `#66a4de` | Markdown links and inline code text (`--dcf-harness-color-text-markdown-link`). |
+| `link` | `#2f6da4` | `#66a4de` | Markdown links and inline code text (`--dcf-harness-color-brand-tertiary`). |
 | `success` | `#16a34a` | `#4ade80` | Ready/completed states (`--dcf-harness-color-success`). |
 | `success-text` | `#166534` | `#4ade80` | Success-coloured text and glyphs, the success counterpart of `danger-text` (`--dcf-harness-color-text-success`); contrast >= 4.5:1 on the harness text surfaces in both palettes. |
 | `on-success` | `#041a0c` | `#041a0c` | Ink on the success fill, such as the composer success background (`--dcf-harness-color-text-on-success`); contrast >= 4.5:1 against the success colour in both palettes. |
@@ -245,19 +241,18 @@ Light values live on `:root`; dark values live on `.dcf-palette-dark` and overri
 | `danger` | `#9d0006` | `#fb4934` | Errors, destructive actions (`--dcf-harness-color-danger`). |
 | `danger-text` | `#9d0006` | `#ff8a80` | Text and glyphs of a dangerous action, such as the Bypass permissions mode (`--dcf-harness-color-text-danger`); contrast >= 4.5:1 on the elevated panel, its hover and active rows and the composer in both palettes. |
 | `info` | `#2563eb` | `#60a5fa` | Working/info states (`--dcf-harness-color-info`). |
-| `brand` | `#338ad3` | `#338ad3` | Logo mark (`--dcf-harness-color-brand-logo`); dark bright logo text is `#66a4de`. |
-| `context-ring` | `#9c67d2` | `#9c67d2` | Chat context-window ring below the warning band (`--dcf-harness-color-context-ring`). |
-| `on-brand` | `#ffffff` | `#ffffff` | Foreground on the brand mark. |
+| `brand-primary` | `#9c67d2` | `#9c67d2` | The brand purple: focus outlines and the chat context-window ring (`--dcf-harness-color-brand-primary`); every theme replaces all three brand colours from its own palette. |
+| `brand-secondary` | `#338ad3` | `#338ad3` | The brand blue, kept legible on every focus surface (`--dcf-harness-color-brand-secondary`). |
+| `brand-tertiary` | `#2f6da4` | `#66a4de` | The readable blue of links and text (`--dcf-harness-color-brand-tertiary`). |
 | `code-bg` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | Inline code and code surfaces (`--dcf-harness-alias-code-bg`). |
 | `scrim` | `color-mix(in oklch, oklch(0.18 0 0) 45%, transparent)` | `color-mix(in oklch, oklch(0.21 0.002 250) 85%, transparent)` | Modal/backdrop scrim (`--dcf-harness-alias-surface-scrim`). |
 
-Status hues also exist for session/workflow states (`--dcf-harness-color-status-*`): in-review `#d97706` / `#f59e0b`, merged `#9333ea` / `#c084fc`, validating `#9b4871` / `#e58bb5`, exited `#9d0006` / `#fb4934`, needs-you `#c2412d` / `#f06445` (`--dcf-harness-color-status-needs-you`, mirrored by `--dcf-harness-bridge-status-needs-you`). Status hues mark session/workflow states only; a dangerous action uses `danger-text`. The full token catalogue is `src/ui/harness/styles/tokens.css`.
+Status hues mark session/workflow states only and come from the palette service (in-review yellow, merged purple, validating pink, exited red, needs-you orange); a dangerous action uses `danger-text`. The full token catalogue is `src/ui/harness/styles/tokens.css`.
 
 ## Typography
 
-The app brand override sets `--dcf-default-dynamic-font` to `Montserrat` (300, 400 and 500 faces loaded by `src/frontend/src/theme/variables.scss`). The harness token stack `--dcf-harness-font-sans` is `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif`. Mono uses `--dcf-harness-font-mono`: `"Geist Mono Variable", "Geist Mono"`, Nerd Font mono fallbacks, then system monospace.
+The app brand override sets `--dcf-default-dynamic-font` to `Montserrat` (300, 400 and 500 faces loaded by `src/frontend/src/theme/variables.scss`). Mono uses `--dcf-harness-font-mono`: `"Geist Mono Variable", "Geist Mono"`, Nerd Font mono fallbacks, then system monospace.
 
-Scale tokens in `tokens.css`: `10px` (`--dcf-harness-font-size-xs`), `10.5px` (`2xs`), `11px` (`caption`), `11.5px` (`sm-md`), `12px` (`text-xs`), `12.5px` (`md-sm`), `13px` (`font-size-base`), `14px` (`text-sm`), `15px` (`subtitle`), `16px` (`text-base`), `17px` (`text-lg`), `21px` (`text-xl`), `22px` (`heading-lg`), `28px` (`settings-title`).
 
 Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights: `1.25` tight, `1.42` snug, `1.5` normal, `1.55` body-md, `1.6` relaxed, `1.7` loose; menu row line height `1.25rem`. Tracking: tight `-0.01em`, tight-lg `-0.015em`, tight-xl `-0.025em`, wide `0.06em`, wide-md `0.08em`, wider `0.09em`, widest `0.12em`; small uppercase labels use `0.04em` (`wide-xs`) or `0.05em` (`wide-sm`).
 
@@ -283,9 +278,9 @@ Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights
 - Collapsed rail: `47px` content box with `36px` controls centred on x = 23.5 and glyphs centred in their `24px` icon host; `4px` gaps (nav top/bottom `4px`, footer toolbar `4px`); footer rows/actions use `36px` targets, including the language toggle (its library `!w-10 !h-10` classes are replaced by the footer `theme` override). The rail stays collapsed on hover and focus (no auto-expand: the shell neutralises the library `handlePanelMouseEnter`/`handlePanelFocusIn` handlers for its rendered menu instance).
 - Workspace page-left header (`menuHeader`): from `1200px` the left sidebar has only two states, expanded and pinned, or the collapsed rail; the header button switches between them, hover and focus never change the state, and the sidebar never floats over the content. Other pages keep the library's unpinned open state; below `1200px` the sidebar is the drawer. The expanded logo row holds the `24px` icon logo (workspace header default; route-menu logo unchanged) and the collapse button at the row end; the actions render on their own row below the logo row and above the workspace selector in both modes — in `icons` mode Home, Search, Refresh and New session (up to four inline) as icon buttons with translated `aria-label` and tooltip; in `list` mode the same registered actions as a vertical list of labelled rows with right-aligned shortcut keys only when a bound lookup returns them and no overflow button. The collapsed rail holds a `36px` logo/toggle slot at the top with the same button overlaid (hidden at rest, revealed on hover and keyboard focus), the Home action `4px` below (40 px centre step) and every control centred on x = 23.5; `list` mode falls back to icons.
 - Collapsed sidebar modes (how the collapsed state looks, on the workspace page too): `icons` keeps the 48px rail; `hidden` removes the sidebar entirely while collapsed and not pinned, gives its width to the content (`ml-0`, x = 0) and shows a 36px icon-only “Expand sidebar” button at the top-left of the content (`aria-label` translated, library tooltip) that pins and expands the sidebar. Switching the setting while collapsed updates without a reload.
-- Settings menu: the settings page lists General first, then the other sections. Every page is a column of cards: the tabs, when there are any, are at the top and outside the cards; each group of fields is one card, with its title above it (`14px`, medium, muted) and a line between rows, none after the last; `24px` between groups. A section without groups has its heading above one card; with tabs that heading is only for screen readers. General has two tabs: Generals (Preferences, Workspace, File mentions and Extras) and Theme (Appearance: palette and mode on one row and the conversation font size; Branding: harness name, logo and favicon; Application texts: hero headline, hero badge and application title); `/settings/workspace` and `/settings/files` open the first, `/settings/appearance` and `/settings/branding` the second (`/settings/general#theme`). General saves each change on its own, with no Update button: switches and lists at once, text and numbers when the field is left or on Enter; an invalid value is not saved and shows its error, and a failed save stays on screen with Retry. The other sections keep the Update button (Providers renders the read-only `GET /ai/providers` catalogue through the existing providers page with `providerManagement` off). Each settings page renders the decorated crud form with row labels and helper descriptions; unknown sections show the translated not-found state, failed loads show the translated error state with a Retry button, and server validation errors render as an alert inside the card / row.
+- Settings menu: the settings page lists General first, then the other sections. Every page is a column of cards: the tabs, when there are any, are at the top and outside the cards; each group of fields is one card, with its title above it (`14px`, medium, muted) and a line between rows, none after the last; `24px` between groups. A section without groups has its heading above one card; with tabs that heading is only for screen readers. General has two tabs: Generals (Preferences, Workspace, File mentions and Extras) and Theme (Appearance: palette and mode on one row and the font size; Branding: harness name, logo and favicon; Application texts: hero headline, hero badge and application title); `/settings/workspace` and `/settings/files` open the first, `/settings/appearance` and `/settings/branding` the second (`/settings/general#theme`). General saves each change on its own, with no Update button: switches and lists at once, text and numbers when the field is left or on Enter; an invalid value is not saved and shows its error, and a failed save stays on screen with Retry. The other sections keep the Update button (Providers renders the read-only `GET /ai/providers` catalogue through the existing providers page with `providerManagement` off). Each settings page renders the decorated crud form with row labels and helper descriptions; unknown sections show the translated not-found state, failed loads show the translated error state with a Retry button, and server validation errors render as an alert inside the card / row.
 - Commands settings (`/settings/commands`): one toolbar row (scope select, `Commands n`, search), a heading row (`Installed n`, Import, refresh, New), rows with `/name`, argument hint, description, origin badge, switch (or `Overridden by`) and edit pencil; the form and the import dialog use the shared harness modal.
-- Preferences: the general settings (`plugins/core`) carry the approval mode of new conversations (applied with their first message; a mode wider than the one of the server still asks for the approval token), the language, the conversation text size (10 to 24 px, default 14; `--dcf-harness-chat-font-size` on the transcript, which messages, Markdown and code follow), the work details (Standard folds settled tool groups, Detailed lists their rows, Verbose opens each row) and the send behaviour while busy.
+- Preferences: the general settings (`plugins/core`) carry the approval mode of new conversations (applied with their first message; a mode wider than the one of the server still asks for the approval token), the language, the text size of the whole application (10 to 24 px, default 14; `--dcf-font-size` on `<html>`, which the whole interface follows, the conversation text, Markdown and code included), the work details (Standard folds settled tool groups, Detailed lists their rows, Verbose opens each row) and the send behaviour while busy.
 - Branding: the general settings (`plugins/core`) carry hero headline (max 80 characters), hero badge, harness name and application title; the logo/favicon versions are owned by the server. Branding readers: the greeting title/badge (non-empty headline/badge; badge is a pill beside the title, primary tint in both palettes), the route-menu logo title and every shell logo `alt` (harness name when non-empty), `document.title` (application title or `Decaf Harness`), the `<link rel="icon">` (`/branding/favicon?v=<version>` while set; removed at 0) and the shell logo sources (`/branding/logo?v=<version>` while set; default assets at 0). They are the Branding and Application texts groups of the Theme tab; the asset rows show the current preview and a Remove logo/Remove favicon button only while the version is greater than 0. Server caps: logo PNG/SVG/WebP up to 512 KB, favicon PNG/SVG/WebP/ICO up to 256 KB; uploads travel as JSON base64 behind the host guard.
 - Workspace sessions list header: the workspace selector owns the row (`folder` icon, name, chevron); the dropdown spans the selector row, starts with a search field that filters the workspaces by name or path, and the trigger carries the full name in `title`. Workspace card "Start Session" uses the harness primary pair (`--dcf-harness-color-primary` / `--dcf-harness-color-primary-contrast`) so it stays readable in both palettes.
 
@@ -304,13 +299,11 @@ Base unit is `4px` (`--dcf-harness-spacing`). The token scale is `2px` (`space-0
 
 Elevation is token-driven and restrained:
 
-- `--dcf-harness-shadow-theme-xs` / `--dcf-harness-box-shadow-small`: `0 1px 0 color-mix(in oklch, oklch(0.18 0 0) 6%, transparent)` in light; dark uses `35%` of `oklch(0.21 0.002 250)`.
-- `--dcf-harness-shadow-theme-sm` / `--dcf-harness-alias-elevation-raised`: `0 1px 0` (`3%`) plus `0 12px 30px` (`10%`) in light; dark uses `40%` and `50%` of the dark base.
-- `--dcf-harness-shadow-xl` / `--dcf-harness-shadow-2xl` / `--dcf-harness-alias-elevation-overlay`: `0 1px 0` plus `0 20px 50px` (`14%` light, `55%` dark).
-- `--dcf-harness-shadow-lg`: `0 16px 48px` (`16%`) light; dark `0 8px 40px` (`55%`).
+- `--dcf-harness-shadow-theme-xs`: `0 1px 0 color-mix(in oklch, oklch(0.18 0 0) 6%, transparent)` in light; dark uses `35%` of `oklch(0.21 0.002 250)`. Switch knobs and the jump-to-latest button read it.
+- `--dcf-harness-shadow-theme-sm`: `0 1px 0` (`3%`) plus `0 12px 30px` (`10%`) in light; dark uses `40%` and `50%` of the dark base.
+- Elevated surfaces beyond the theme shadows (dialogs, popovers) take the library's own elevation shadows.
 - `--dcf-harness-shadow-chat-composer`: chat composer card (light): `0 0 0 1px` foreground 8%, `0 1px 2px` foreground 4%, `0 8px 24px -10px` foreground 10%; dark `none`.
 - Popovers, command palette, dialogs and import modal use `0 4px 12px -4px` at `5%` light / `14%` black dark.
-- Overlays use a scrim colour-mix plus optional `--dcf-harness-blur-overlay-glass: 28px` and `--dcf-harness-blur-overlay: 1px`.
 
 ## Shapes
 
@@ -320,7 +313,7 @@ Elevation is token-driven and restrained:
 ## Motion
 
 - Durations: fast `120ms`, normal/base `150ms`; press scale `0.97`.
-- Easing: `--dcf-harness-ease-out` and standard easing `cubic-bezier(0.23, 1, 0.32, 1)`; `--dcf-harness-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1)`.
+- Easing: `--dcf-harness-ease-out` (`cubic-bezier(0.23, 1, 0.32, 1)`) and the alias easing of the same curve.
 - Tokens: modal in `120ms cubic-bezier(0.23, 1, 0.32, 1)`, modal out `70ms cubic-bezier(0.4, 0, 1, 1)`, overlay in `80ms ease-out`, overlay out `60ms ease-in`, popover in `150ms ease-out`, popover out `100ms cubic-bezier(0.4, 0, 1, 1)`, status pulse `1.8s ease-in-out infinite`.
 - App enter/leave keyframes: `dcfh-fade-in` (opacity), `dcfh-fade-rise` (`translateY(6px)` to `0`), `dcfh-fade-out` (`translateY(4px)`); the library sidebar panel animates width only (its `transition-all duration-300` is restricted to width, and `[data-menu-instant]` suppresses it for the entry frame). Animations respect `motion-reduce` where provided (for example the chat streaming caret uses `motion-reduce:animate-none`).
 
@@ -460,8 +453,8 @@ Tooltips use the library `ngx-decaf-tooltip` directive on icon-only controls and
 
 - Hover: interactive wash `--dcf-harness-interactive-hover` (`4%` ink mix) or `hover:bg-gray-100` / `dark:hover:bg-white/10` on menu-like controls.
 - Active/pressed: interactive wash `--dcf-harness-interactive-active` (`7%` ink mix), primary-50/primary-500 pairs, or `aria-pressed="true"` on footer toggles.
-- Focus: `focus-visible:outline-2 outline-solid outline-offset-2 outline-primary-500` (dark `outline-primary-400`) on buttons/links/rows; menu rows use `outline: 2px solid var(--dcf-harness-fg)` with `outline-offset: -2px`; input focus uses border + `ring-3` primary/20. The focus ring width token is `--dcf-harness-ring-width-focus: 3px`.
-- Disabled: buttons `disabled:opacity-50`/`opacity-45`, `cursor-not-allowed`; rail controls use the token `--dcf-harness-opacity-control-disabled: 0.35`. Disabled text uses `--dcf-harness-alias-text-disabled`.
+- Focus: `focus-visible:outline-2 outline-solid outline-offset-2 outline-primary-500` (dark `outline-primary-400`) on buttons/links/rows; menu rows use `outline: 2px solid var(--dcf-harness-fg)` with `outline-offset: -2px`; input focus uses border + `ring-3` primary/20. The focus ring width is 3px.
+- Disabled: buttons `disabled:opacity-50`/`opacity-45`, `cursor-not-allowed`; rail controls use `opacity-35`. Disabled text uses the muted token, dimmed by opacity.
 - Selection: active cards/rows use border-primary-500 plus the soft primary/ring pair; session tabs use primary-50 with primary-500 border.
 
 ## Accessibility

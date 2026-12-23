@@ -265,10 +265,10 @@ export const harnessWorkflowCanvasTheme = {
   chip: 'flex cursor-pointer flex-col items-start rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-left text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
   chipActive:
     'flex cursor-pointer flex-col items-start rounded-lg border border-primary-500 bg-white px-2.5 py-1.5 text-left text-gray-900 dark:border-primary-400 dark:bg-white/[0.03] dark:text-white',
-  chipMeta: 'text-[11px] text-gray-500 dark:text-gray-400',
+  chipMeta: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   body: 'grid grid-cols-1 items-start gap-2 md:grid-cols-[minmax(8.5rem,10rem)_minmax(0,1fr)_minmax(11rem,14rem)]',
   canvas: 'flex min-w-0 flex-col gap-3',
-  field: 'flex flex-col gap-1 text-[13px]',
+  field: 'flex flex-col gap-1 text-[length:calc(var(--dcf-font-size)*13/14)]',
   input:
     'rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
   toolbar:
@@ -276,14 +276,14 @@ export const harnessWorkflowCanvasTheme = {
   toolbarField:
     'flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400',
   toolbarHint:
-    'm-0 flex-1 basis-48 text-[11px] text-gray-500 dark:text-gray-400',
+    'm-0 flex-1 basis-48 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   canvasframe:
     'relative min-w-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03]',
   stagescroll:
     'max-h-120 overflow-auto scrollbar-gutter-stable bg-[radial-gradient(circle_at_1px_1px,var(--color-gray-200)_1px,transparent_0)] bg-[length:22px_22px] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-[radial-gradient(circle_at_1px_1px,var(--color-gray-700)_1px,transparent_0)] dark:focus-visible:outline-primary-400',
   stage: 'relative',
   wires: 'pointer-events-none absolute inset-0',
-  wireLabel: 'fill-gray-500 font-mono text-[10px] dark:fill-gray-400',
+  wireLabel: 'fill-gray-500 font-mono text-[length:calc(var(--dcf-font-size)*10/14)] dark:fill-gray-400',
   nodes: 'absolute inset-0 m-0 list-none p-0',
   node: 'absolute flex min-h-[92px] cursor-pointer flex-col gap-1 rounded-[0.625rem] border border-l-[3px] border-gray-200 bg-white p-2 pl-3 text-gray-900 shadow-theme-xs dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
   nodeActive:
@@ -292,26 +292,26 @@ export const harnessWorkflowCanvasTheme = {
     'absolute flex min-h-[92px] cursor-pointer flex-col gap-1 rounded-[0.625rem] border border-l-[3px] border-gray-200 bg-warning-50 p-2 pl-3 text-gray-900 shadow-theme-xs ring-2 ring-warning-500/30 dark:border-gray-700 dark:bg-warning-500/[0.12] dark:text-white dark:ring-warning-400/30',
   nodeHead: 'flex items-center gap-1.5',
   nodeKind:
-    'text-[10px] font-bold tracking-[0.05em] text-gray-500 uppercase dark:text-gray-400',
+    'text-[length:calc(var(--dcf-font-size)*10/14)] font-bold tracking-[0.05em] text-gray-500 uppercase dark:text-gray-400',
   nodeKindActive:
-    'text-[10px] font-bold tracking-[0.05em] text-[var(--dcf-harness-fg-muted)] uppercase dark:text-[var(--dcf-harness-fg)]',
+    'text-[length:calc(var(--dcf-font-size)*10/14)] font-bold tracking-[0.05em] text-[var(--dcf-harness-fg-muted)] uppercase dark:text-[var(--dcf-harness-fg)]',
   nodeSelected:
-    'ml-auto rounded-full bg-primary-50 px-1 text-[9px] font-bold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
+    'ml-auto rounded-full bg-primary-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
   nodeGate:
-    'ml-auto rounded-full bg-warning-50 px-1 text-[9px] font-bold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
-  nodeLabel: 'truncate text-[13px] font-semibold',
+    'ml-auto rounded-full bg-warning-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
+  nodeLabel: 'truncate text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold',
   nodeIo:
-    'mt-auto flex justify-between gap-2 font-mono text-[10px] text-gray-500 dark:text-gray-400',
+    'mt-auto flex justify-between gap-2 font-mono text-[length:calc(var(--dcf-font-size)*10/14)] text-gray-500 dark:text-gray-400',
   port: 'absolute top-1/2 -mt-[4.5px] h-[9px] w-[9px] rounded-full border-2 border-gray-500 bg-white dark:border-gray-400 dark:bg-gray-900',
   portIn:
     'absolute top-1/2 -left-[5px] -mt-[4.5px] h-[9px] w-[9px] rounded-full border-2 border-gray-500 bg-white dark:border-gray-400 dark:bg-gray-900',
   portOut:
     'absolute top-1/2 -right-[5px] -mt-[4.5px] h-[9px] w-[9px] rounded-full border-2 border-gray-500 bg-white dark:border-gray-400 dark:bg-gray-900',
   legend:
-    'm-0 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 border-t border-gray-200 bg-white px-3 py-2 text-[11px] text-gray-500 *:inline-flex *:items-center *:gap-1 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-400',
+    'm-0 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 border-t border-gray-200 bg-white px-3 py-2 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 *:inline-flex *:items-center *:gap-1 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-400',
   swatch: 'inline-block h-[9px] w-[9px] rounded-[2px]',
   stageHint:
-    'm-0 border-t border-gray-200 px-3 py-1.5 text-[11px] text-gray-500 dark:border-gray-700 dark:text-gray-400',
+    'm-0 border-t border-gray-200 px-3 py-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:border-gray-700 dark:text-gray-400',
   edges: 'flex flex-col gap-1.5',
   edgeForm: 'flex flex-wrap gap-1.5',
   edgeList: 'mx-0 mb-0 mt-1.5 flex list-none flex-col gap-1 p-0',
@@ -322,23 +322,23 @@ export const harnessWorkflowCanvasTheme = {
     'cursor-pointer border-0 bg-transparent p-0 text-secondary-light-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-secondary-light-400',
   run: 'flex flex-col gap-2',
   runForm: 'flex flex-wrap items-center gap-1.5',
-  live: 'inline-flex items-center gap-1.5 text-[11px] font-semibold text-success-700 dark:text-success-400',
+  live: 'inline-flex items-center gap-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-success-700 dark:text-success-400',
   liveDot:
     'h-2 w-2 animate-pulse rounded-full bg-success-500 dark:bg-success-400',
   runs: 'flex flex-col gap-1.5',
   runsHead: 'flex flex-wrap items-baseline gap-2',
-  hint: 'text-[11px] text-gray-500 dark:text-gray-400',
+  hint: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   runList: 'm-0 flex list-none flex-col gap-1 p-0',
   runChip:
     'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-left text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
   runChipActive:
     'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border border-primary-500 bg-white px-2 py-1.5 text-left text-gray-900 dark:border-primary-400 dark:bg-white/[0.03] dark:text-white',
   runChipId: 'truncate font-mono text-xs',
-  runChipStatus: 'text-[11px] font-semibold',
-  runChipCost: 'text-[11px] text-gray-500 tabular-nums dark:text-gray-400',
+  runChipStatus: 'text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold',
+  runChipCost: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 tabular-nums dark:text-gray-400',
   empty: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   runResult:
-    'flex flex-col gap-2 rounded-lg border border-gray-200 p-2.5 text-[13px] dark:border-gray-700',
+    'flex flex-col gap-2 rounded-lg border border-gray-200 p-2.5 text-[length:calc(var(--dcf-font-size)*13/14)] dark:border-gray-700',
   runHead: 'flex flex-col gap-0.5',
   runSummary: 'm-0 flex flex-wrap items-center gap-1.5',
   runId: 'font-mono text-xs [overflow-wrap:anywhere]',
@@ -353,7 +353,7 @@ export const harnessWorkflowCanvasTheme = {
     'flex flex-col gap-0.5 border-l-2 border-gray-200 pl-2 dark:border-gray-700',
   logHead: 'flex flex-wrap items-center gap-1.5',
   logEvent:
-    'rounded bg-gray-100 px-1 font-mono text-[10px] [overflow-wrap:anywhere] dark:bg-white/10',
+    'rounded bg-gray-100 px-1 font-mono text-[length:calc(var(--dcf-font-size)*10/14)] [overflow-wrap:anywhere] dark:bg-white/10',
   logLine: 'm-0 text-xs whitespace-pre-wrap',
   logLineError:
     'm-0 text-xs whitespace-pre-wrap text-error-600 dark:text-error-400',
@@ -390,41 +390,41 @@ export const harnessWorkflowCanvasTheme = {
   },
   nodeStatus: {
     pending:
-      'ml-auto rounded-full bg-primary-50 px-1 text-[9px] font-bold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
+      'ml-auto rounded-full bg-primary-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
     running:
-      'ml-auto rounded-full bg-primary-50 px-1 text-[9px] font-bold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
+      'ml-auto rounded-full bg-primary-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
     awaiting_human:
-      'ml-auto rounded-full bg-warning-50 px-1 text-[9px] font-bold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
+      'ml-auto rounded-full bg-warning-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
     succeeded:
-      'ml-auto rounded-full bg-success-50 px-1 text-[9px] font-bold text-success-700 lowercase dark:bg-success-500/[0.12] dark:text-success-400',
+      'ml-auto rounded-full bg-success-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-success-700 lowercase dark:bg-success-500/[0.12] dark:text-success-400',
     failed:
-      'ml-auto rounded-full bg-error-50 px-1 text-[9px] font-bold text-error-700 lowercase dark:bg-error-500/[0.12] dark:text-error-400',
+      'ml-auto rounded-full bg-error-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-error-700 lowercase dark:bg-error-500/[0.12] dark:text-error-400',
     blocked:
-      'ml-auto rounded-full bg-warning-50 px-1 text-[9px] font-bold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
+      'ml-auto rounded-full bg-warning-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
     cancelled:
-      'ml-auto rounded-full bg-gray-100 px-1 text-[9px] font-bold text-gray-600 lowercase dark:bg-white/10 dark:text-gray-300',
+      'ml-auto rounded-full bg-gray-100 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-gray-600 lowercase dark:bg-white/10 dark:text-gray-300',
   },
   state: {
     pending:
-      'inline-flex items-center rounded-full bg-primary-50 px-1.5 text-[11px] font-semibold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
+      'inline-flex items-center rounded-full bg-primary-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
     running:
-      'inline-flex items-center rounded-full bg-primary-50 px-1.5 text-[11px] font-semibold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
+      'inline-flex items-center rounded-full bg-primary-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
     awaiting_human:
-      'inline-flex items-center rounded-full bg-warning-50 px-1.5 text-[11px] font-semibold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
+      'inline-flex items-center rounded-full bg-warning-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
     succeeded:
-      'inline-flex items-center rounded-full bg-success-50 px-1.5 text-[11px] font-semibold text-success-700 lowercase dark:bg-success-500/[0.12] dark:text-success-400',
+      'inline-flex items-center rounded-full bg-success-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-success-700 lowercase dark:bg-success-500/[0.12] dark:text-success-400',
     failed:
-      'inline-flex items-center rounded-full bg-error-50 px-1.5 text-[11px] font-semibold text-error-700 lowercase dark:bg-error-500/[0.12] dark:text-error-400',
+      'inline-flex items-center rounded-full bg-error-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-error-700 lowercase dark:bg-error-500/[0.12] dark:text-error-400',
     blocked:
-      'inline-flex items-center rounded-full bg-warning-50 px-1.5 text-[11px] font-semibold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
+      'inline-flex items-center rounded-full bg-warning-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
     cancelled:
-      'inline-flex items-center rounded-full bg-gray-100 px-1.5 text-[11px] font-semibold text-gray-600 lowercase dark:bg-white/10 dark:text-gray-300',
+      'inline-flex items-center rounded-full bg-gray-100 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-gray-600 lowercase dark:bg-white/10 dark:text-gray-300',
   },
   validation: {
     valid:
-      'rounded-lg bg-success-50 px-2.5 py-2 text-[13px] [&_ul]:mt-1.5 [&_ul]:pl-4 dark:bg-success-500/[0.12]',
+      'rounded-lg bg-success-50 px-2.5 py-2 text-[length:calc(var(--dcf-font-size)*13/14)] [&_ul]:mt-1.5 [&_ul]:pl-4 dark:bg-success-500/[0.12]',
     invalid:
-      'rounded-lg bg-error-50 px-2.5 py-2 text-[13px] [&_ul]:mt-1.5 [&_ul]:pl-4 dark:bg-error-500/[0.12]',
+      'rounded-lg bg-error-50 px-2.5 py-2 text-[length:calc(var(--dcf-font-size)*13/14)] [&_ul]:mt-1.5 [&_ul]:pl-4 dark:bg-error-500/[0.12]',
   },
   logEntryEvent: {
     'run-end':

@@ -41,8 +41,8 @@ export interface IGenuiScene3dTheme {
  */
 export const genuiScene3dTheme = {
   root: "dcf-genui-scene h-[280px] w-full overflow-hidden rounded-lg bg-gray-50 dark:bg-white/[0.06]",
-  title: "m-0 mb-2 text-[0.85rem] font-semibold text-gray-900 dark:text-white",
+  title: "m-0 mb-2 text-[length:calc(var(--dcf-font-size)*13.6/14)] font-semibold text-gray-900 dark:text-white",
   empty:
-    "m-0 rounded-md bg-gray-50 px-2 py-[0.4rem] text-[0.8rem] text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
+    "m-0 rounded-md bg-gray-50 px-2 py-[0.4rem] text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
   canvas: "block h-full w-full",
 } as const satisfies IGenuiScene3dTheme;

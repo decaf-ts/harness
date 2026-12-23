@@ -44,7 +44,7 @@ export interface IGenuiBlockTheme {
 export const genuiBlockTheme = {
   root: "dcf-genui-block flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-[0.85rem] text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white",
   header: "flex items-center gap-2 border-s-2 border-s-secondary-light-500/45 ps-2 dark:border-s-secondary-light-400/45",
-  title: "m-0 text-[0.95rem] font-semibold",
+  title: "m-0 text-[length:calc(var(--dcf-font-size)*15.2/14)] font-semibold",
   items: "flex flex-col",
-  panelHint: "m-0 text-[0.85rem] text-gray-600 dark:text-gray-400",
+  panelHint: "m-0 text-[length:calc(var(--dcf-font-size)*13.6/14)] text-gray-600 dark:text-gray-400",
 } as const satisfies IGenuiBlockTheme;

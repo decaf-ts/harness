@@ -125,11 +125,11 @@ export const chatMessageTheme = {
     'inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg-muted)]',
   body: `${bodyLayout} border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)]`,
   meta: 'flex flex-wrap items-baseline gap-1.5',
-  role: 'text-[0.68rem] uppercase tracking-widest text-[var(--dcf-harness-fg-muted)]',
-  time: 'text-[0.66rem] text-[var(--dcf-harness-fg-muted)]',
-  streaming: 'text-[0.66rem] text-[var(--dcf-harness-color-text-success)]',
+  role: 'text-[length:calc(var(--dcf-font-size)*10.88/14)] uppercase tracking-widest text-[var(--dcf-harness-fg-muted)]',
+  time: 'text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-fg-muted)]',
+  streaming: 'text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-color-text-success)]',
   content: 'flex min-w-0 flex-col gap-1',
-  text: 'm-0 whitespace-pre-wrap break-words text-sm leading-6',
+  text: 'm-0 whitespace-pre-wrap break-words text-sm leading-[calc(var(--dcf-font-size)*24/14)]',
   textUser: '',
   textStreaming: 'text-[var(--dcf-harness-fg)]',
   caret:
@@ -137,28 +137,28 @@ export const chatMessageTheme = {
   part: 'rounded-md border border-dashed border-[var(--dcf-harness-color-border)] p-2 text-xs text-[var(--dcf-harness-fg-muted)]',
   toolHeader: 'flex items-center gap-1',
   toolName: 'font-semibold text-[var(--dcf-harness-fg)]',
-  toolStatus: 'ml-auto text-[0.65rem] uppercase tracking-wide',
+  toolStatus: 'ml-auto text-[length:calc(var(--dcf-font-size)*10.4/14)] uppercase tracking-wide',
   toolError: 'mt-1 text-xs text-[var(--dcf-harness-color-text-danger)]',
   toolDetails: 'mt-1',
   toolSummary:
-    'inline-flex min-h-6 min-w-6 cursor-pointer items-center text-[0.72rem] text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'inline-flex min-h-6 min-w-6 cursor-pointer items-center text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   toolJson:
     'my-1 overflow-auto rounded-md bg-[var(--dcf-harness-alias-code-bg)] p-2 font-mono text-xs text-[var(--dcf-harness-alias-code-text)]',
   attachment:
     'inline-flex items-center gap-1 rounded-full border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs text-[var(--dcf-harness-color-warning)]',
-  attachmentMeta: 'text-[0.65rem] text-[var(--dcf-harness-fg-muted)]',
+  attachmentMeta: 'text-[length:calc(var(--dcf-font-size)*10.4/14)] text-[var(--dcf-harness-fg-muted)]',
   attachments: 'm-0 flex list-none flex-wrap gap-1 p-0',
   actions: 'm-0 flex list-none flex-wrap gap-1 p-0',
   actionChip:
     'rounded-full border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs text-[var(--dcf-harness-color-warning)]',
   rolePending:
-    'text-[0.68rem] uppercase tracking-widest text-[var(--dcf-harness-fg)]',
+    'text-[length:calc(var(--dcf-font-size)*10.88/14)] uppercase tracking-widest text-[var(--dcf-harness-fg)]',
   metaUser: 'justify-end',
   listsUser: 'justify-end',
   toolGroup: 'group/toolgroup flex min-w-0 flex-col',
   toolGroupButton:
     'flex h-5 w-full min-w-0 items-center gap-2 rounded-md border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  toolGroupLabel: 'shrink-0 whitespace-nowrap text-sm leading-4',
+  toolGroupLabel: 'shrink-0 whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)]',
   toolGroupChevron:
     'inline-flex size-4 shrink-0 items-center justify-center transition-[opacity,transform] duration-150 motion-reduce:transition-none',
   toolGroupChevronOpen: '[transform:rotate(90deg)]',

@@ -53,7 +53,7 @@ export const chatGreetingTheme = {
     'm-0 text-base font-semibold text-[var(--dcf-harness-fg)]',
   badge:
     'inline-flex items-center whitespace-nowrap rounded-full border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] px-2 py-0.5 text-xs font-medium text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
-  message: 'm-0 max-w-xl text-sm leading-6 text-[var(--dcf-harness-fg-muted)]',
+  message: 'm-0 max-w-xl text-sm leading-[calc(var(--dcf-font-size)*24/14)] text-[var(--dcf-harness-fg-muted)]',
   content: {
     greeting: 'flex min-w-0 flex-col items-center gap-2',
     info: 'flex min-w-0 flex-col items-start gap-2',

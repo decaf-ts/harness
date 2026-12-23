@@ -147,7 +147,7 @@ export const harnessGraphCanvasTheme = {
   banner:
     'flex flex-wrap items-center gap-2 rounded-[10px] border border-error-500 bg-error-50 px-3 py-2 text-gray-900 dark:border-error-400 dark:bg-error-500/10 dark:text-white',
   toolbar: 'flex flex-wrap items-center justify-between gap-2',
-  legend: 'flex flex-wrap gap-3 text-[0.78rem] text-gray-500 dark:text-gray-400',
+  legend: 'flex flex-wrap gap-3 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-gray-500 dark:text-gray-400',
   legendItem: 'inline-flex items-center gap-1',
   legendLine:
     'inline-block h-0 w-7 border-t-2 border-solid border-gray-400 dark:border-gray-500',
@@ -159,10 +159,10 @@ export const harnessGraphCanvasTheme = {
   zoomValue:
     'inline-flex min-h-9 min-w-14 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-white px-2 text-gray-900 tabular-nums transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   focusTitle:
-    'm-0 flex flex-wrap items-baseline gap-2 rounded-[10px] border border-gray-200 border-l-[3px] border-l-primary-500 bg-white px-3 py-2 text-[0.85rem] dark:border-gray-700 dark:border-l-primary-400 dark:bg-white/[0.03]',
+    'm-0 flex flex-wrap items-baseline gap-2 rounded-[10px] border border-gray-200 border-l-[3px] border-l-primary-500 bg-white px-3 py-2 text-[length:calc(var(--dcf-font-size)*13.6/14)] dark:border-gray-700 dark:border-l-primary-400 dark:bg-white/[0.03]',
   focusLabel:
-    'text-[0.7rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
-  help: 'm-0 rounded-[10px] bg-gray-50 px-3 py-2 text-[0.8rem] text-gray-500 dark:bg-white/[0.03] dark:text-gray-400',
+    'text-[length:calc(var(--dcf-font-size)*11.2/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  help: 'm-0 rounded-[10px] bg-gray-50 px-3 py-2 text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-500 dark:bg-white/[0.03] dark:text-gray-400',
   stage: 'grid grid-cols-[minmax(0,1fr)] items-stretch gap-3',
   stageInspector:
     'grid grid-cols-[minmax(0,1fr)_minmax(240px,320px)] items-stretch gap-3 max-[900px]:grid-cols-[minmax(0,1fr)]',
@@ -177,30 +177,30 @@ export const harnessGraphCanvasTheme = {
     'fill-white stroke-[2.5] stroke-primary-500 transition-colors dark:fill-white/[0.03] dark:stroke-primary-400',
   nodePicked:
     'fill-primary-50 stroke-[1.5] stroke-primary-500 transition-colors dark:fill-primary-500/10 dark:stroke-primary-400',
-  nodeTitle: 'fill-gray-900 text-[13px] font-semibold dark:fill-white',
-  nodeStatus: 'fill-gray-500 text-[11px] dark:fill-gray-400',
+  nodeTitle: 'fill-gray-900 text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold dark:fill-white',
+  nodeStatus: 'fill-gray-500 text-[length:calc(var(--dcf-font-size)*11/14)] dark:fill-gray-400',
   inspector:
     'flex max-h-full flex-col gap-3 overflow-auto rounded-[10px] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
   inspectorHead: 'flex items-start justify-between gap-2',
   inspectorTitle: 'm-0 text-base leading-[1.3] font-semibold',
   inspectorClose:
-    'h-8 w-8 flex-none cursor-pointer rounded-[10px] border border-gray-200 bg-transparent text-[1.1rem] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+    'h-8 w-8 flex-none cursor-pointer rounded-[10px] border border-gray-200 bg-transparent text-[length:calc(var(--dcf-font-size)*17.6/14)] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   inspectorMeta: 'm-0 grid grid-cols-2 gap-2',
   inspectorMetaTerm:
-    'm-0 text-[0.68rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
-  inspectorMetaValue: 'm-0 text-[0.85rem] font-semibold',
+    'm-0 text-[length:calc(var(--dcf-font-size)*10.88/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  inspectorMetaValue: 'm-0 text-[length:calc(var(--dcf-font-size)*13.6/14)] font-semibold',
   inspectorPriorityCritical:
     'text-error-600 dark:text-error-400',
   inspectorGroup: 'flex flex-col gap-1',
   inspectorGroupTitle:
-    'm-0 text-[0.7rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+    'm-0 text-[length:calc(var(--dcf-font-size)*11.2/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
   inspectorList: 'm-0 flex list-none flex-col gap-1 p-0',
   inspectorListItem: 'flex items-baseline justify-between gap-2',
   inspectorLink:
-    'cursor-pointer border-0 bg-transparent p-0 text-left text-[0.82rem] text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400 dark:focus-visible:outline-primary-400',
-  inspectorState: 'flex-none text-[0.7rem] text-gray-500 dark:text-gray-400',
+    'cursor-pointer border-0 bg-transparent p-0 text-left text-[length:calc(var(--dcf-font-size)*13.12/14)] text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400 dark:focus-visible:outline-primary-400',
+  inspectorState: 'flex-none text-[length:calc(var(--dcf-font-size)*11.2/14)] text-gray-500 dark:text-gray-400',
   inspectorId:
-    'mt-auto font-mono text-[0.68rem] break-all text-gray-500 dark:text-gray-400',
+    'mt-auto font-mono text-[length:calc(var(--dcf-font-size)*10.88/14)] break-all text-gray-500 dark:text-gray-400',
   state: 'm-0 p-4 text-center opacity-90',
   nodeBox: {
     backlog:

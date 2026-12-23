@@ -2131,7 +2131,7 @@
       },
       "fontSize": {
         "label": "Font size",
-        "description": "Text size in pixels. It affects only the content of the conversation."
+        "description": "Text size in pixels. It affects the whole application."
       },
       "workDetail": {
         "label": "Work details",

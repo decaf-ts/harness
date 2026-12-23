@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { THEME_PALETTES } from "@decaf-ts/harness/shared";
@@ -141,6 +143,108 @@ describe("ThemePaletteService", () => {
       expect(contrast(tokens[`--dcf-harness-${name}`], palette.panel), name).toBeGreaterThanOrEqual(3);
     for (const name of ["comment", "keyword", "number", "string", "title", "type", "variable"])
       expect(contrast(tokens[`--dcf-harness-code-${name}`], palette.element), name).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(modes)("$name: the brand colours stay legible", ({ palette, page }) => {
+    const tokens = rule(buildPaletteStylesheet(), page);
+    const surfaces = [palette.panel, palette.bg, palette.element, palette.sidebar];
+    for (const brand of ["color-brand-primary", "color-brand-secondary"])
+      for (const surface of surfaces)
+        expect(
+          contrast(tokens[`--dcf-harness-${brand}`], surface),
+          `${brand} on ${surface}`
+        ).toBeGreaterThanOrEqual(3);
+    for (const surface of [palette.panel, palette.bg])
+      expect(
+        contrast(tokens["--dcf-harness-color-brand-tertiary"], surface),
+        `brand-tertiary on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps the default theme's brand colours legible, read from tokens.css", () => {
+    const css = readFileSync(
+      resolve(process.cwd(), "../ui/harness/styles/tokens.css"),
+      "utf8"
+    );
+    const dark = css.indexOf("\n.dcf-palette-dark");
+    const token = (block: string, name: string): string =>
+      new RegExp(`\\n  --dcf-harness-${name}:\\s*([^;]+);`).exec(block)?.[1] ?? "";
+    const rgbOf = (value: string): [number, number, number] => {
+      if (value.startsWith("#"))
+        return [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16)) as [number, number, number];
+      const ok = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)/.exec(value)!;
+      let l = parseFloat(ok[1]);
+      if (ok[2] === "%") l /= 100;
+      const h = (parseFloat(ok[4]) * Math.PI) / 180;
+      const a = parseFloat(ok[3]) * Math.cos(h);
+      const b = parseFloat(ok[3]) * Math.sin(h);
+      const l_ = l + 0.3963377774 * a + 0.2158037573 * b;
+      const m_ = l - 0.1055613458 * a - 0.0638541728 * b;
+      const s_ = l - 0.0894841775 * a - 1.291485548 * b;
+      const lin = [
+        4.0767416621 * l_ ** 3 - 3.3077115913 * m_ ** 3 + 0.2309699292 * s_ ** 3,
+        -1.2684380046 * l_ ** 3 + 2.6097574011 * m_ ** 3 - 0.3413193965 * s_ ** 3,
+        -0.0041960863 * l_ ** 3 - 0.7034186147 * m_ ** 3 + 1.707614701 * s_ ** 3,
+      ];
+      return lin.map((c) => {
+        const cl = Math.min(1, Math.max(0, c));
+        return Math.round(
+          (cl <= 0.0031308 ? 12.92 * cl : 1.055 * cl ** (1 / 2.4) - 0.055) * 255
+        );
+      }) as [number, number, number];
+    };
+    const toHex = (c: [number, number, number]): string =>
+      "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+    const lightBlock = css.slice(0, dark);
+    const darkBlock = css.slice(dark);
+    // Dark declares only what differs; fall back to the light value.
+    const either = (block: string, name: string): string => token(block, name) || token(lightBlock, name);
+    for (const [block, light] of [
+      [lightBlock, true],
+      [darkBlock, false],
+    ] as const) {
+      // The palette service's focus surfaces for the default palette: panel, bg, element, sidebar.
+      const surfaces = [
+        either(block, "bg-1"),
+        either(block, "bg"),
+        either(block, "bg-2"),
+        either(block, "color-bg-sidebar"),
+      ]
+        .map(rgbOf)
+        .map(toHex);
+      for (const brand of ["color-brand-primary", "color-brand-secondary"])
+        for (const surface of surfaces)
+          expect(contrast(either(block, brand), surface), `${brand} ${light ? "light" : "dark"} on ${surface}`).toBeGreaterThanOrEqual(3);
+      for (const surface of surfaces.slice(0, 2))
+        expect(contrast(either(block, "color-brand-tertiary"), surface), `brand-tertiary ${light ? "light" : "dark"}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("leaves no old brand name in the sources", () => {
+    const old =
+      /--dcf-harness-(color-brand-logo-bright|color-brand-logo-foreground|color-brand-logo-text|color-context-ring|color-text-markdown-link(?!-hover)|color-text-markdown-code|sidebar-ring(?!-)|color-brand-logo(?!(-bright|-foreground|-text)))/;
+    const walk = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        if (entry === "node_modules" || entry === "dist" || entry === "lib") continue;
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) out.push(...walk(full));
+        else if (/\.(ts|html|css|scss)$/.test(entry) && !full.includes("plugins/providers") && !full.includes("theme-palette.service.spec")) out.push(full);
+      }
+      return out;
+    };
+    const root = resolve(process.cwd(), "../..");
+    const hits: string[] = [];
+    for (const dir of ["src/ui", "src/frontend/src", "src/shared", "src/backend", "plugins"])
+      for (const file of walk(join(root, dir))) {
+        let text = readFileSync(file, "utf8");
+        // tokens.css keeps one sanctioned alias line for plugins/providers.
+        if (file.endsWith("styles/tokens.css"))
+          text = text.replace(/^ {2}--dcf-harness-color-brand-logo:.*$\n?/gm, "");
+        const found = old.exec(text);
+        if (found) hits.push(`${file}: ${found[0]}`);
+      }
+    expect(hits).toEqual([]);
   });
 
   it("themes the Tailwind gray scale", () => {

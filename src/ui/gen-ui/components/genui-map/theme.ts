@@ -59,7 +59,7 @@ export interface IGenuiMapTheme {
 }
 
 const ITEM_BASE =
-  'flex cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-gray-200 px-2 py-1.5 text-start text-[0.8125rem] leading-5 text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:focus-visible:outline-primary-400';
+  'flex cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-gray-200 px-2 py-1.5 text-start text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:focus-visible:outline-primary-400';
 const PIN_BASE =
   'm-0 h-[0.875rem] w-[0.875rem] cursor-pointer rounded-full border-white p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-800 dark:focus-visible:outline-primary-400';
 

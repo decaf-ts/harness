@@ -58,7 +58,7 @@ export const harnessRailTheme = {
     'relative flex size-11 cursor-pointer items-center justify-center rounded-[0.625rem] border border-transparent bg-transparent p-0 font-[inherit] text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-45 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white dark:focus-visible:outline-primary-400',
   buttonActive:
     'relative flex size-11 cursor-pointer items-center justify-center rounded-[0.625rem] border border-transparent bg-primary-50 p-0 font-[inherit] text-primary-500 transition-colors hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400',
-  glyph: 'text-[1.125rem] leading-none uppercase',
+  glyph: 'text-[length:calc(var(--dcf-font-size)*18/14)] leading-none uppercase',
   badge:
-    'absolute end-0.5 top-0.5 min-w-4 rounded-full bg-error-500 px-1 text-center text-[0.625rem] font-semibold leading-4 text-white',
+    'absolute end-0.5 top-0.5 min-w-4 rounded-full bg-error-500 px-1 text-center text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold leading-[calc(var(--dcf-font-size)*16/14)] text-white',
 } as const satisfies IHarnessRailTheme;

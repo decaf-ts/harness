@@ -37,6 +37,6 @@ export interface IGenuiEchartTheme {
  */
 export const genuiEchartTheme = {
   root: "dcf-genui-echart min-h-[180px] w-full",
-  title: "mb-[0.35rem] text-[0.85rem] font-semibold text-gray-900 dark:text-white",
-  empty: "m-0 text-[0.85rem] text-gray-600 dark:text-gray-400",
+  title: "mb-[0.35rem] text-[length:calc(var(--dcf-font-size)*13.6/14)] font-semibold text-gray-900 dark:text-white",
+  empty: "m-0 text-[length:calc(var(--dcf-font-size)*13.6/14)] text-gray-600 dark:text-gray-400",
 } as const satisfies IGenuiEchartTheme;

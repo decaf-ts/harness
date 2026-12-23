@@ -47,9 +47,9 @@ export interface IHarnessRunGraphMiniTheme {
 /** @description Tailwind classes consumed by the miniature template. @const harnessRunGraphMiniTheme @type {IHarnessRunGraphMiniTheme} */
 export const harnessRunGraphMiniTheme = {
   root: 'dcf-harness-run-graph-mini flex flex-col gap-2 text-gray-900 dark:text-white',
-  title: 'm-0 text-[0.9rem] font-semibold',
-  state: 'm-0 text-[0.82rem] text-gray-500 dark:text-gray-400',
-  stateError: 'm-0 text-[0.82rem] text-error-600 dark:text-error-300',
+  title: 'm-0 text-[length:calc(var(--dcf-font-size)*14.4/14)] font-semibold',
+  state: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-gray-500 dark:text-gray-400',
+  stateError: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-error-600 dark:text-error-300',
   viewport:
     'max-h-[220px] overflow-auto rounded-[0.625rem] border border-gray-200 bg-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:focus-visible:outline-primary-300',
   svg: 'block h-auto w-full',
@@ -57,6 +57,6 @@ export const harnessRunGraphMiniTheme = {
   edgeDepends: 'fill-none stroke-gray-500 stroke-[1.5] dark:stroke-gray-400',
   node:
     '[&>rect]:fill-white [&>rect]:stroke-gray-500 [&>rect]:stroke-[1.25] dark:[&>rect]:fill-gray-900 dark:[&>rect]:stroke-gray-400',
-  nodeTitle: 'fill-gray-900 text-[11px] dark:fill-white',
-  nodeStatus: 'fill-gray-500 text-[10px] dark:fill-gray-400',
+  nodeTitle: 'fill-gray-900 text-[length:calc(var(--dcf-font-size)*11/14)] dark:fill-white',
+  nodeStatus: 'fill-gray-500 text-[length:calc(var(--dcf-font-size)*10/14)] dark:fill-gray-400',
 } as const satisfies IHarnessRunGraphMiniTheme;

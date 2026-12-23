@@ -17,7 +17,7 @@ export interface IHarnessCommandsFormTheme {
 export const harnessCommandsFormTheme = {
   form: "flex flex-col gap-3 text-gray-900 dark:text-white",
   field: "flex flex-col gap-1",
-  label: "text-[0.8125rem] font-medium",
+  label: "text-[length:calc(var(--dcf-font-size)*13/14)] font-medium",
   value: "text-sm",
   error:
     "m-0 flex flex-wrap items-center gap-2 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400",

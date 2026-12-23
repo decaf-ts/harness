@@ -98,9 +98,9 @@ export const browserPanelTheme = {
   tabsList:
     "flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] hover:[scrollbar-width:thin]",
   tab: "flex min-w-0 max-w-60 flex-[1_1_auto] items-center gap-[2px]",
-  tabPill: `flex h-[30px] min-w-0 flex-[1_1_auto] items-center gap-[7px] rounded-full border-0 bg-transparent px-1 pl-2 text-[13px] leading-4 font-medium text-gray-900 hover:bg-gray-100 ${focusRing} dark:text-gray-100 dark:hover:bg-white/[0.06]`,
+  tabPill: `flex h-[30px] min-w-0 flex-[1_1_auto] items-center gap-[7px] rounded-full border-0 bg-transparent px-1 pl-2 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] font-medium text-gray-900 hover:bg-gray-100 ${focusRing} dark:text-gray-100 dark:hover:bg-white/[0.06]`,
   tabPillActive:
-    "flex h-[30px] min-w-0 flex-[1_1_auto] items-center gap-[7px] rounded-full border-0 bg-transparent px-1 pl-2 text-[13px] leading-4 font-medium text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
+    "flex h-[30px] min-w-0 flex-[1_1_auto] items-center gap-[7px] rounded-full border-0 bg-transparent px-1 pl-2 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] font-medium text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
   tabIcon: "flex-none",
   tabLabel: "min-w-0 flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap",
   tabClose: `inline-flex size-[22px] flex-none cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-gray-500 hover:text-gray-900 ${focusRing} dark:text-gray-400 dark:hover:text-gray-100`,
@@ -111,26 +111,26 @@ export const browserPanelTheme = {
   addressWrap:
     "relative flex h-8 min-w-0 flex-[1_1_10rem] items-center rounded-full border border-gray-300 bg-gray-50 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-primary-500/20 dark:border-gray-600 dark:bg-white/[0.06] dark:focus-within:outline-primary-400/30",
   addressInput:
-    "h-full min-w-0 flex-1 border-0 bg-transparent px-4 text-center text-[13px] leading-4 text-gray-900 outline-none placeholder:text-gray-500 focus:outline-hidden dark:text-gray-100 dark:placeholder:text-gray-400",
+    "h-full min-w-0 flex-1 border-0 bg-transparent px-4 text-center text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] text-gray-900 outline-none placeholder:text-gray-500 focus:outline-hidden dark:text-gray-100 dark:placeholder:text-gray-400",
   agent:
-    "min-w-0 flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap rounded-[10px] bg-amber-100 px-2 py-0.5 text-[11px] leading-[14px] text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+    "min-w-0 flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap rounded-[10px] bg-amber-100 px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] leading-[calc(var(--dcf-font-size)*14/14)] text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
   viewport:
-    "flex h-[30px] flex-none flex-nowrap items-center justify-center gap-4 border-b border-gray-200 px-4 text-[13px] leading-4 dark:border-gray-700",
+    "flex h-[30px] flex-none flex-nowrap items-center justify-center gap-4 border-b border-gray-200 px-4 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] dark:border-gray-700",
   field:
     "relative inline-flex min-w-0 flex-[0_1_auto] items-center after:pointer-events-none after:absolute after:right-[6px] after:size-[6px] after:border-r-[1.5px] after:border-b-[1.5px] after:border-gray-500 after:content-[''] after:[transform:rotate(45deg)_translate(-1px,-1px)] dark:after:border-gray-400",
   select:
-    "h-6 min-w-0 max-w-full cursor-pointer appearance-none rounded-lg border-0 bg-transparent py-0 pl-1 pr-[22px] text-ellipsis text-[13px] leading-4 text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
+    "h-6 min-w-0 max-w-full cursor-pointer appearance-none rounded-lg border-0 bg-transparent py-0 pl-1 pr-[22px] text-ellipsis text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
   deviceInput:
-    "h-6 w-12 flex-none appearance-none rounded-lg border-0 bg-transparent px-1 text-center text-[13px] leading-4 text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 [appearance:textfield] dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-  toolLabel: "text-[13px] leading-4 text-gray-500 dark:text-gray-400",
+    "h-6 w-12 flex-none appearance-none rounded-lg border-0 bg-transparent px-1 text-center text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 [appearance:textfield] dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+  toolLabel: "text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] text-gray-500 dark:text-gray-400",
   message:
-    "flex-none bg-amber-100 px-3 py-1 text-[11px] leading-[14px] text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+    "flex-none bg-amber-100 px-3 py-1 text-[length:calc(var(--dcf-font-size)*11/14)] leading-[calc(var(--dcf-font-size)*14/14)] text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
   blocked: "flex min-h-0 flex-1 flex-col items-center justify-center gap-[6px] p-6 text-center text-amber-600 dark:text-amber-400",
-  blockedTitle: "text-xs leading-[18px] font-medium text-gray-900 dark:text-white",
-  blockedDesc: "max-w-[280px] text-[11px] leading-[14px] text-gray-600 dark:text-gray-300",
+  blockedTitle: "text-xs leading-[calc(var(--dcf-font-size)*18/14)] font-medium text-gray-900 dark:text-white",
+  blockedDesc: "max-w-[280px] text-[length:calc(var(--dcf-font-size)*11/14)] leading-[calc(var(--dcf-font-size)*14/14)] text-gray-600 dark:text-gray-300",
   blockedActions: "mt-[6px] flex flex-wrap justify-center gap-2",
   blockedButton:
-    "cursor-pointer whitespace-nowrap rounded-md border border-gray-300 bg-gray-50 px-3 py-1 text-[11px] leading-[14px] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400",
+    "cursor-pointer whitespace-nowrap rounded-md border border-gray-300 bg-gray-50 px-3 py-1 text-[length:calc(var(--dcf-font-size)*11/14)] leading-[calc(var(--dcf-font-size)*14/14)] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400",
   stage: "relative flex min-h-0 flex-1 overflow-auto",
   stageDevice: "relative flex min-h-0 flex-1 items-start justify-center overflow-auto",
   canvas:
@@ -176,47 +176,47 @@ export const browserPanelTheme = {
     none: "cursor-none",
   },
   startHint:
-    "pointer-events-none absolute inset-0 flex items-center justify-center p-5 text-center text-xs leading-[18px] text-gray-500 dark:text-gray-400",
+    "pointer-events-none absolute inset-0 flex items-center justify-center p-5 text-center text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-gray-500 dark:text-gray-400",
   selectList:
-    "absolute left-1/2 top-1/2 z-[3] m-0 max-h-60 w-[min(320px,90%)] -translate-x-1/2 -translate-y-1/2 list-none overflow-y-auto rounded-md border border-gray-200 bg-white p-1 text-xs leading-[18px] shadow-lg dark:border-gray-700 dark:bg-gray-800",
+    "absolute left-1/2 top-1/2 z-[3] m-0 max-h-60 w-[min(320px,90%)] -translate-x-1/2 -translate-y-1/2 list-none overflow-y-auto rounded-md border border-gray-200 bg-white p-1 text-xs leading-[calc(var(--dcf-font-size)*18/14)] shadow-lg dark:border-gray-700 dark:bg-gray-800",
   selectOption:
-    "block w-full cursor-pointer rounded border-0 bg-transparent px-2 py-1 text-left text-xs leading-[18px] text-gray-900 hover:bg-gray-100 disabled:cursor-default disabled:text-gray-400 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:disabled:text-gray-500 dark:focus-visible:outline-primary-400",
+    "block w-full cursor-pointer rounded border-0 bg-transparent px-2 py-1 text-left text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-gray-900 hover:bg-gray-100 disabled:cursor-default disabled:text-gray-400 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:disabled:text-gray-500 dark:focus-visible:outline-primary-400",
   selectOptionSelected:
-    "block w-full cursor-pointer rounded border-0 bg-gray-100 px-2 py-1 text-left text-xs leading-[18px] text-gray-900 hover:bg-gray-100 disabled:cursor-default disabled:text-gray-400 focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-white/[0.06] dark:text-gray-100 dark:hover:bg-white/[0.06] dark:disabled:text-gray-500 dark:focus-visible:outline-primary-400",
+    "block w-full cursor-pointer rounded border-0 bg-gray-100 px-2 py-1 text-left text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-gray-900 hover:bg-gray-100 disabled:cursor-default disabled:text-gray-400 focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-white/[0.06] dark:text-gray-100 dark:hover:bg-white/[0.06] dark:disabled:text-gray-500 dark:focus-visible:outline-primary-400",
   overlay: "absolute inset-0 z-[2] flex items-center justify-center bg-white/[0.98] dark:bg-gray-950/[0.98]",
   overlayCard:
-    "flex w-[min(360px,90%)] flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3.5 text-xs leading-[18px] text-gray-900 shadow-xl dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100",
+    "flex w-[min(360px,90%)] flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3.5 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-gray-900 shadow-xl dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100",
   overlayActions: "flex justify-end gap-2",
   dialogInput:
-    "h-7 w-full rounded-md border border-gray-200 bg-gray-50 px-2.5 text-xs leading-[18px] text-gray-900 outline-none focus:border-gray-300 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900/60 dark:text-gray-100",
+    "h-7 w-full rounded-md border border-gray-200 bg-gray-50 px-2.5 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-gray-900 outline-none focus:border-gray-300 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900/60 dark:text-gray-100",
   cardButton:
-    "inline-flex h-7 cursor-pointer items-center justify-center rounded-md border border-gray-300 bg-transparent px-3 text-xs leading-[18px] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
+    "inline-flex h-7 cursor-pointer items-center justify-center rounded-md border border-gray-300 bg-transparent px-3 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
   cardButtonPrimary:
-    "inline-flex h-7 cursor-pointer items-center justify-center rounded-md border-0 bg-[var(--dcf-harness-color-primary)] px-3 text-xs leading-[18px] text-[var(--dcf-harness-color-primary-contrast)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400",
+    "inline-flex h-7 cursor-pointer items-center justify-center rounded-md border-0 bg-[var(--dcf-harness-color-primary)] px-3 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-color-primary-contrast)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400",
   // The menu classes of the Open with split button.
-  menu: "absolute top-full left-0 w-64 z-40 mt-1 flex max-h-80 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] [box-shadow:var(--dcf-harness-shadow-popover)]",
-  menuEnd: "absolute top-full right-0 w-64 z-40 mt-1 flex max-h-80 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] [box-shadow:var(--dcf-harness-shadow-popover)]",
-  menuLabel: "truncate px-2 py-1 text-[11px] text-[var(--dcf-harness-fg-muted)]",
-  menuItem: "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50",
+  menu: "absolute top-full left-0 w-64 z-40 mt-1 flex max-h-80 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]",
+  menuEnd: "absolute top-full right-0 w-64 z-40 mt-1 flex max-h-80 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]",
+  menuLabel: "truncate px-2 py-1 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
+  menuItem: "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
   menuCheck: "ml-auto inline-flex shrink-0 text-primary-600 dark:text-primary-400",
   modalOverlay: "fixed inset-0 z-[1200] flex items-center justify-center bg-black/40 p-4 dark:bg-black/60",
   modalPanel:
     "flex max-h-[85vh] w-[min(560px,100%)] flex-col rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800",
   modalHeader: "flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3 dark:border-gray-700",
-  modalTitle: "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-base leading-5 font-semibold text-gray-900 dark:text-white",
+  modalTitle: "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-base leading-[calc(var(--dcf-font-size)*20/14)] font-semibold text-gray-900 dark:text-white",
   modalBody: "overflow-y-auto p-4",
   modalClose: `inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-gray-500 hover:bg-gray-100 hover:text-gray-900 ${focusRing} dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-gray-100`,
   permHead: "mb-3 flex items-center gap-3",
-  permSection: "text-base leading-5 font-semibold text-gray-900 dark:text-white",
-  permNote: "mb-2 mt-1 text-[13px] leading-4 text-gray-500 dark:text-gray-400",
+  permSection: "text-base leading-[calc(var(--dcf-font-size)*20/14)] font-semibold text-gray-900 dark:text-white",
+  permNote: "mb-2 mt-1 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] text-gray-500 dark:text-gray-400",
   permRow: "flex items-center gap-3 py-0.5",
   permCellLabel: "min-w-0 flex-1",
   permCellControl: "flex-none",
   permIcon: "mr-2 inline-flex text-gray-500 dark:text-gray-400",
-  permLabel: "align-middle text-sm leading-5 text-gray-900 dark:text-white",
-  permFail: "mt-0.5 text-xs leading-4 text-error-600 dark:text-error-400",
+  permLabel: "align-middle text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-gray-900 dark:text-white",
+  permFail: "mt-0.5 text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-error-600 dark:text-error-400",
   permDesc: "sr-only",
   permLoading: "py-6 text-center text-gray-500 dark:text-gray-400",
   permSelect:
-    "h-7 min-w-[175px] rounded-md border border-gray-400 bg-white px-2 text-xs leading-[18px] text-gray-900 dark:border-gray-500 dark:bg-gray-700 dark:text-gray-100",
+    "h-7 min-w-[175px] rounded-md border border-gray-400 bg-white px-2 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-gray-900 dark:border-gray-500 dark:bg-gray-700 dark:text-gray-100",
 } as const satisfies IBrowserPanelTheme;

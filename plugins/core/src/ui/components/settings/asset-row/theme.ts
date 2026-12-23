@@ -26,5 +26,5 @@ export interface IHarnessBrandingAssetRowTheme {
 export const harnessBrandingAssetRowTheme = {
   root: "flex min-w-0 flex-col gap-2",
   error:
-    "m-0 text-sm leading-5 text-error-600 dark:text-error-400",
+    "m-0 text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-error-600 dark:text-error-400",
 } as const satisfies IHarnessBrandingAssetRowTheme;

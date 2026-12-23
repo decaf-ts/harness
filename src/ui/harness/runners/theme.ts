@@ -149,7 +149,7 @@ export interface IHarnessRunnersTheme {
 }
 
 const BADGE_BASE =
-  'rounded-full border border-gray-200 px-2 py-px text-[0.6875rem] font-[650] tracking-[0.04em] uppercase dark:border-gray-700';
+  'rounded-full border border-gray-200 px-2 py-px text-[length:calc(var(--dcf-font-size)*11/14)] font-[650] tracking-[0.04em] uppercase dark:border-gray-700';
 
 /** @description Tailwind classes consumed by the runners page. @const harnessRunnersTheme @type {IHarnessRunnersTheme} */
 export const harnessRunnersTheme = {
@@ -167,15 +167,15 @@ export const harnessRunnersTheme = {
     'min-h-9 cursor-pointer rounded-[0.625rem] border border-transparent bg-transparent px-3 font-[inherit] font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   flow: 'flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
   flowHead: 'flex flex-wrap items-baseline justify-between gap-2',
-  flowTitle: 'm-0 text-[0.8125rem] font-[650]',
-  flowHint: 'text-[0.6875rem] text-gray-500 dark:text-gray-400',
+  flowTitle: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] font-[650]',
+  flowHint: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   flowSteps: 'm-0 flex list-none flex-wrap items-center gap-1.5 p-0',
   flowStep:
     'rounded-full border border-gray-200 bg-gray-50 px-2.5 py-[3px] text-xs dark:border-gray-700 dark:bg-white/[0.04]',
   error:
     'flex flex-col gap-2 rounded-[0.875rem] border border-error-500 bg-error-50 p-3 dark:border-error-500/40 dark:bg-error-500/10',
   errorMessage: 'm-0 font-[650]',
-  errorDetail: 'm-0 text-[0.8125rem] break-words text-gray-600 dark:text-gray-300',
+  errorDetail: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] break-words text-gray-600 dark:text-gray-300',
   empty:
     'm-0 rounded-[0.875rem] border border-dashed border-gray-200 p-4 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300',
   cards: 'm-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3 p-0',
@@ -195,7 +195,7 @@ export const harnessRunnersTheme = {
   cardId: 'font-mono text-xs text-gray-500 dark:text-gray-400',
   description: 'm-0 text-sm text-gray-600 dark:text-gray-300',
   spec: 'm-0 flex flex-col gap-1',
-  specRow: 'flex items-baseline justify-between gap-2 text-[0.8125rem]',
+  specRow: 'flex items-baseline justify-between gap-2 text-[length:calc(var(--dcf-font-size)*13/14)]',
   specTerm: 'text-gray-600 dark:text-gray-300',
   specValue: 'm-0 text-right font-semibold',
   block: 'flex flex-col gap-2',
@@ -220,26 +220,26 @@ export const harnessRunnersTheme = {
     assigned: '',
     'not-assigned': '',
   },
-  timestamp: 'font-mono text-[0.6875rem] text-gray-500 dark:text-gray-400',
+  timestamp: 'font-mono text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   reasons: 'm-0 list-none p-0 text-xs text-gray-600 dark:text-gray-300',
   chips: 'm-0 flex list-none flex-wrap gap-1 p-0',
   chip:
     'rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 font-mono text-xs dark:border-gray-700 dark:bg-white/[0.04]',
   chipMissing: 'border-dashed border-error-500 dark:border-error-400',
-  code: 'font-mono text-[0.8125rem] break-words',
-  muted: 'm-0 text-[0.8125rem] text-gray-500 dark:text-gray-400',
+  code: 'font-mono text-[length:calc(var(--dcf-font-size)*13/14)] break-words',
+  muted: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400',
   controls: 'flex flex-wrap items-center gap-2 border-t border-gray-200 pt-2 dark:border-gray-700',
   test: 'flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
   testHead: 'flex flex-wrap items-baseline justify-between gap-2',
   testTitle: 'm-0 text-sm font-[650]',
-  testHint: 'text-[0.6875rem] text-gray-500 dark:text-gray-400',
+  testHint: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   testRows: 'm-0 flex list-none flex-col gap-2 p-0',
   testRow:
     'flex flex-wrap items-center gap-3 border-t border-gray-200 pt-2 first:border-t-0 first:pt-0 dark:border-gray-700',
   testName: 'min-w-28 font-semibold',
   testChecks: 'inline-flex flex-1 flex-wrap items-center gap-2',
   testCheck:
-    'inline-flex items-center gap-1 rounded-full border border-gray-200 px-2 py-px text-[0.6875rem] dark:border-gray-700',
+    'inline-flex items-center gap-1 rounded-full border border-gray-200 px-2 py-px text-[length:calc(var(--dcf-font-size)*11/14)] dark:border-gray-700',
   testCheckLabel: 'text-gray-600 dark:text-gray-300',
   testCheckValue: '',
   checkValueTone: {
@@ -249,7 +249,7 @@ export const harnessRunnersTheme = {
     pending: '',
   },
   testPill:
-    'rounded-full border border-gray-200 px-2 py-px text-[0.6875rem] font-[650] dark:border-gray-700',
+    'rounded-full border border-gray-200 px-2 py-px text-[length:calc(var(--dcf-font-size)*11/14)] font-[650] dark:border-gray-700',
   pillTone: {
     pass: 'bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400',
     warn: 'bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-400',

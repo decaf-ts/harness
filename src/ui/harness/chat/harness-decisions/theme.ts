@@ -97,18 +97,18 @@ export const harnessDecisionsTheme = {
   title:
     'm-0 text-xs font-bold tracking-[0.03em] text-[var(--dcf-harness-fg-muted)] uppercase',
   count:
-    'rounded-full bg-[var(--dcf-harness-bg-2)] px-[7px] text-[10.5px] tabular-nums text-[var(--dcf-harness-fg-muted)]',
+    'rounded-full bg-[var(--dcf-harness-bg-2)] px-[7px] text-[length:calc(var(--dcf-font-size)*10.5/14)] tabular-nums text-[var(--dcf-harness-fg-muted)]',
   card:
     'rounded-[10px] border border-l-[3px] border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 py-2.5 text-[var(--dcf-harness-fg)]',
   cardHead: 'flex items-center gap-1.5',
-  kind: 'rounded-[5px] px-[7px] text-[9.5px] font-bold uppercase',
+  kind: 'rounded-[5px] px-[7px] text-[length:calc(var(--dcf-font-size)*9.5/14)] font-bold uppercase',
   kindTone: {
     question: 'bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
     approval: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-warning)]',
   },
-  headerText: 'text-[11px] text-[var(--dcf-harness-fg-muted)]',
+  headerText: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]',
   status:
-    'ml-auto rounded-[5px] bg-[var(--dcf-harness-bg-2)] px-[7px] text-[9.5px] font-[650] uppercase',
+    'ml-auto rounded-[5px] bg-[var(--dcf-harness-bg-2)] px-[7px] text-[length:calc(var(--dcf-font-size)*9.5/14)] font-[650] uppercase',
   statusTone: {
     pass: 'text-[var(--dcf-harness-color-text-success)]',
     fail: 'text-[var(--dcf-harness-color-text-danger)]',
@@ -121,7 +121,7 @@ export const harnessDecisionsTheme = {
     cancelled: 'border-l-[var(--dcf-harness-color-danger)]',
   },
   question:
-    'my-1.5 text-[13px] font-semibold leading-[1.4] text-[var(--dcf-harness-fg)]',
+    'my-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold leading-[1.4] text-[var(--dcf-harness-fg)]',
   options: 'm-0 flex list-none flex-col gap-1.5 p-0',
   option:
     'flex w-full cursor-pointer items-start gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-transparent px-2.5 py-[7px] text-left text-[var(--dcf-harness-fg)] hover:border-[var(--dcf-harness-color-primary)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-default disabled:opacity-70',
@@ -130,20 +130,20 @@ export const harnessDecisionsTheme = {
   optionRecommended:
     'inset-ring-1 inset-ring-[var(--dcf-harness-alias-border-focus)]',
   optionIndex:
-    'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-[var(--dcf-harness-bg-2)] text-[10.5px] font-bold text-[var(--dcf-harness-fg-muted)]',
+    'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-[var(--dcf-harness-bg-2)] text-[length:calc(var(--dcf-font-size)*10.5/14)] font-bold text-[var(--dcf-harness-fg-muted)]',
   optionIndexActive:
-    'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-[var(--dcf-harness-color-primary)] text-[10.5px] font-bold text-[var(--dcf-harness-color-primary-contrast)]',
+    'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-[var(--dcf-harness-color-primary)] text-[length:calc(var(--dcf-font-size)*10.5/14)] font-bold text-[var(--dcf-harness-color-primary-contrast)]',
   optionContent: 'flex min-w-0 flex-1 flex-col gap-0.5',
   optionLabel: 'flex items-center gap-1.5 text-xs font-semibold',
   recommendation:
-    'rounded-[5px] bg-[var(--dcf-harness-interactive-active)] px-1.5 text-[9px] font-bold text-[var(--dcf-harness-fg)] uppercase',
-  consequence: 'text-[10.5px] text-[var(--dcf-harness-fg-muted)]',
-  estimate: 'font-mono text-[10px] text-[var(--dcf-harness-fg-muted)]',
+    'rounded-[5px] bg-[var(--dcf-harness-interactive-active)] px-1.5 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-[var(--dcf-harness-fg)] uppercase',
+  consequence: 'text-[length:calc(var(--dcf-font-size)*10.5/14)] text-[var(--dcf-harness-fg-muted)]',
+  estimate: 'font-mono text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]',
   actions: 'mt-2 flex gap-2',
   button:
-    'h-[26px] cursor-pointer rounded-[7px] border border-[var(--dcf-harness-color-border)] bg-transparent px-2.5 text-[11.5px] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  chosen: 'mt-2 mb-0 text-[11px] text-[var(--dcf-harness-fg-muted)]',
+    'h-[26px] cursor-pointer rounded-[7px] border border-[var(--dcf-harness-color-border)] bg-transparent px-2.5 text-[length:calc(var(--dcf-font-size)*11.5/14)] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  chosen: 'mt-2 mb-0 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]',
   chosenBy: 'text-[var(--dcf-harness-fg-muted)]',
   empty:
-    'rounded-lg p-2.5 text-center text-[11.5px] text-[var(--dcf-harness-fg-muted)]',
+    'rounded-lg p-2.5 text-center text-[length:calc(var(--dcf-font-size)*11.5/14)] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IHarnessDecisionsTheme;

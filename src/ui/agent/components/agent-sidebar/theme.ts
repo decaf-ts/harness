@@ -71,7 +71,7 @@ export interface IAgentSidebarTheme {
  * @type {IAgentSidebarTheme}
  */
 export const agentSidebarTheme = {
-  root: 'dcf-agent-sidebar box-border flex h-full min-h-0 flex-none flex-col gap-1.5 overflow-hidden border-r-[0.5px] border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-sm leading-[22px] text-[var(--dcf-harness-fg)]',
+  root: 'dcf-agent-sidebar box-border flex h-full min-h-0 flex-none flex-col gap-1.5 overflow-hidden border-r-[0.5px] border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-sm leading-[calc(var(--dcf-font-size)*22/14)] text-[var(--dcf-harness-fg)]',
   variant: {
     expanded:
       'w-[var(--dcf-sidebar-width,260px)] px-2 py-1.5 transition-[width] duration-200 ease-out motion-reduce:transition-none',
@@ -83,7 +83,7 @@ export const agentSidebarTheme = {
   brandCollapsed: 'w-9 justify-center',
   brandSlot: 'inline-flex flex-none items-center justify-center',
   brandName:
-    'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[17px] font-semibold leading-6 tracking-[0.02em] text-[var(--dcf-harness-fg)]',
+    'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[length:calc(var(--dcf-font-size)*17/14)] font-semibold leading-[calc(var(--dcf-font-size)*24/14)] tracking-[0.02em] text-[var(--dcf-harness-fg)]',
   toggle:
     'inline-flex h-7 w-7 flex-none items-center justify-center rounded-sm bg-transparent text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
   toggleGlyph: 'text-lg leading-none',
@@ -109,7 +109,7 @@ export const agentSidebarTheme = {
     error: 'bg-[var(--dcf-harness-color-danger)]',
   },
   pluginLabel: 'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--dcf-harness-fg)]',
-  pluginState: 'flex-none text-xs leading-[18px] text-[var(--dcf-harness-fg-muted)]',
+  pluginState: 'flex-none text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)]',
   footer: 'flex min-w-0 flex-none flex-col',
   footerCollapsed: 'items-center',
   hidden: 'hidden',

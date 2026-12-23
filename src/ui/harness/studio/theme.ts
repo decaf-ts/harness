@@ -10,18 +10,18 @@
  */
 
 const BUTTON =
-  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 font-[inherit] text-[0.8125rem] text-gray-900 no-underline hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400";
+  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-900 no-underline hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400";
 
 const BUTTON_PRIMARY =
-  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-transparent bg-primary-500 px-2.5 py-1.5 font-[inherit] text-[0.8125rem] font-semibold text-white no-underline hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-transparent dark:bg-primary-500 dark:text-white dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400";
+  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-transparent bg-primary-500 px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold text-white no-underline hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-transparent dark:bg-primary-500 dark:text-white dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400";
 
 const BUTTON_DANGER =
-  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-error-600 bg-white px-2.5 py-1.5 font-[inherit] text-[0.8125rem] text-error-700 no-underline hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-error-400 dark:bg-white/[0.04] dark:text-error-400 dark:hover:bg-error-500/10 dark:focus-visible:outline-primary-400";
+  "inline-flex min-h-6 cursor-pointer items-center justify-center gap-1 rounded-lg border border-error-600 bg-white px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] text-error-700 no-underline hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-error-400 dark:bg-white/[0.04] dark:text-error-400 dark:hover:bg-error-500/10 dark:focus-visible:outline-primary-400";
 
-const BUTTON_SMALL = "min-h-6 px-2 py-1 text-[0.6875rem]";
+const BUTTON_SMALL = "min-h-6 px-2 py-1 text-[length:calc(var(--dcf-font-size)*11/14)]";
 
 const INPUT =
-  "min-h-8 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 font-[inherit] text-[0.8125rem] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20";
+  "min-h-8 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 font-[inherit] text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20";
 
 const ICON_BUTTON =
   "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-gray-200 bg-white font-[inherit] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400";
@@ -30,7 +30,7 @@ const PANEL =
   "flex flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]";
 
 const FIELD =
-  "flex flex-col gap-1 text-[0.8125rem] text-gray-700 dark:text-gray-300";
+  "flex flex-col gap-1 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-700 dark:text-gray-300";
 
 const GRAPH_HINT = "m-0 text-xs text-gray-500 dark:text-gray-400";
 
@@ -48,9 +48,9 @@ const GRAPH_NODE_ROOT = `${GRAPH_NODE} border-primary-500 dark:border-primary-40
 const GRAPH_NODE_SELECTED = `${GRAPH_NODE} border-primary-500 ring-2 ring-primary-100 dark:border-primary-400 dark:ring-primary-500/20`;
 
 const BADGE =
-  "inline-flex items-center rounded-full border border-gray-200 px-1.5 py-px text-[0.625rem] font-bold tracking-[0.04em] text-gray-600 uppercase dark:border-gray-600 dark:text-gray-300";
+  "inline-flex items-center rounded-full border border-gray-200 px-1.5 py-px text-[length:calc(var(--dcf-font-size)*10/14)] font-bold tracking-[0.04em] text-gray-600 uppercase dark:border-gray-600 dark:text-gray-300";
 const BADGE_ROOT =
-  "inline-flex items-center rounded-full border border-primary-500 px-1.5 py-px text-[0.625rem] font-bold tracking-[0.04em] text-primary-700 uppercase dark:border-primary-400 dark:text-primary-400";
+  "inline-flex items-center rounded-full border border-primary-500 px-1.5 py-px text-[length:calc(var(--dcf-font-size)*10/14)] font-bold tracking-[0.04em] text-primary-700 uppercase dark:border-primary-400 dark:text-primary-400";
 
 /**
  * @description Tailwind class slots rendered by the agent hierarchy builder page.
@@ -213,15 +213,15 @@ export const harnessHierarchyTheme = {
   header: "flex flex-wrap items-start justify-between gap-2",
   heading: "flex flex-col gap-0.5",
   title: "m-0 text-xl leading-tight font-[650]",
-  subtitle: "m-0 text-[0.8125rem] text-gray-500 dark:text-gray-400",
+  subtitle: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400",
   actions: "flex flex-wrap items-center gap-1.5",
   button: BUTTON,
   buttonPrimary: BUTTON_PRIMARY,
   buttonDanger: BUTTON_DANGER,
   buttonSmall: BUTTON_SMALL,
   link: "no-underline",
-  alert: "m-0 text-[0.8125rem] text-error-700 dark:text-error-400",
-  status: "m-0 text-[0.8125rem] text-success-700 dark:text-success-400",
+  alert: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-error-700 dark:text-error-400",
+  status: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-success-700 dark:text-success-400",
   issues:
     "flex flex-col gap-1 rounded-lg border border-error-600 p-2 text-error-700 dark:border-error-400 dark:text-error-400",
   issuesTitle:
@@ -238,20 +238,20 @@ export const harnessHierarchyTheme = {
   item: "flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-left font-[inherit] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
   itemActive:
     "flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-primary-500 bg-primary-50 px-2.5 py-2 text-left font-[inherit] text-gray-900 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-primary-400 dark:bg-primary-500/[0.12] dark:text-white dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400",
-  itemName: "text-[0.8125rem] font-semibold",
-  itemMeta: "text-[0.6875rem] text-gray-500 dark:text-gray-400",
+  itemName: "text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold",
+  itemMeta: "text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
   empty:
     "flex flex-col gap-1 rounded-lg border border-dashed border-gray-300 p-3 dark:border-gray-600",
   emptyTitle: "m-0 text-sm font-[650]",
-  emptyText: "m-0 text-[0.8125rem] text-gray-500 dark:text-gray-400",
+  emptyText: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400",
   editor: "flex min-w-0 flex-col gap-3",
   panel: PANEL,
   panelHead: "flex flex-wrap items-center justify-between gap-2",
-  panelTitle: "m-0 text-[0.9375rem] font-[650]",
+  panelTitle: "m-0 text-[length:calc(var(--dcf-font-size)*15/14)] font-[650]",
   panelActions: "flex flex-wrap gap-1.5",
   meta: "text-xs text-gray-500 dark:text-gray-400",
   dirty:
-    "text-[0.6875rem] font-bold tracking-[0.04em] text-warning-700 uppercase dark:text-warning-400",
+    "text-[length:calc(var(--dcf-font-size)*11/14)] font-bold tracking-[0.04em] text-warning-700 uppercase dark:text-warning-400",
   form: "flex flex-col gap-2",
   row: "grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]",
   field: FIELD,
@@ -260,7 +260,7 @@ export const harnessHierarchyTheme = {
   confirm:
     "flex flex-col gap-1.5 rounded-lg border border-warning-500 p-2 text-gray-900 dark:border-warning-400 dark:text-white",
   confirmInline: "mt-1.5",
-  confirmText: "m-0 text-[0.8125rem]",
+  confirmText: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)]",
   confirmActions: "flex flex-wrap gap-1.5",
   add: "grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_auto]",
   graphHint: GRAPH_HINT,
@@ -276,10 +276,10 @@ export const harnessHierarchyTheme = {
   graphNodeRootSelected: GRAPH_NODE_SELECTED,
   graphNodeHead: "flex min-w-0 items-center gap-1.5",
   graphNodeLabel:
-    "truncate text-[0.8125rem] font-[650] text-gray-900 dark:text-white",
-  graphNodeMeta: "truncate text-[0.6875rem] text-gray-500 dark:text-gray-400",
+    "truncate text-[length:calc(var(--dcf-font-size)*13/14)] font-[650] text-gray-900 dark:text-white",
+  graphNodeMeta: "truncate text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
   graphNodeInstructions:
-    "truncate text-[0.6875rem] text-gray-500 italic dark:text-gray-400",
+    "truncate text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 italic dark:text-gray-400",
   badge: BADGE,
   badgeRoot: BADGE_ROOT,
   iconButton: ICON_BUTTON,
@@ -416,8 +416,8 @@ export const harnessAgenticTheme = {
   header: "flex flex-wrap items-start justify-between gap-3",
   heading: "flex flex-col gap-0.5",
   title: "m-0 text-xl leading-tight font-[650]",
-  subtitle: "m-0 text-[0.8125rem] text-gray-500 dark:text-gray-400",
-  link: "text-[0.8125rem] text-primary-700 underline hover:text-primary-800 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400 dark:hover:text-primary-300 dark:focus-visible:outline-primary-400",
+  subtitle: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400",
+  link: "text-[length:calc(var(--dcf-font-size)*13/14)] text-primary-700 underline hover:text-primary-800 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400 dark:hover:text-primary-300 dark:focus-visible:outline-primary-400",
   controls:
     "grid grid-cols-1 items-end gap-2 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)_auto]",
   field: "flex min-w-0 flex-col gap-1",
@@ -427,10 +427,10 @@ export const harnessAgenticTheme = {
   actions: "flex gap-1.5",
   button: BUTTON,
   buttonPrimary: BUTTON_PRIMARY,
-  hint: "m-0 text-[0.8125rem] text-gray-500 dark:text-gray-400",
+  hint: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400",
   alert:
-    "m-0 rounded-lg bg-error-50 px-2.5 py-2 text-[0.8125rem] text-error-700 dark:bg-error-500/10 dark:text-error-400",
-  warning: "m-0 text-[0.8125rem] text-warning-700 dark:text-warning-400",
+    "m-0 rounded-lg bg-error-50 px-2.5 py-2 text-[length:calc(var(--dcf-font-size)*13/14)] text-error-700 dark:bg-error-500/10 dark:text-error-400",
+  warning: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-warning-700 dark:text-warning-400",
   warningInline: "font-semibold text-warning-700 dark:text-warning-400",
   statusbar: "flex flex-wrap items-center gap-2.5 text-xs",
   chip: "rounded-full bg-gray-100 px-2 py-0.5 font-semibold dark:bg-white/10",
@@ -448,25 +448,25 @@ export const harnessAgenticTheme = {
   panel:
     "min-w-0 rounded-xl border border-gray-200 bg-white p-2.5 dark:border-gray-700 dark:bg-white/[0.03]",
   treePanel: "flex flex-col",
-  panelTitle: "m-0 mb-1.5 text-[0.9375rem] font-[650]",
+  panelTitle: "m-0 mb-1.5 text-[length:calc(var(--dcf-font-size)*15/14)] font-[650]",
   tree: "m-0 flex list-none flex-col gap-1 p-0",
   treeItem: "m-0",
   node: NODE_BUTTON,
   nodeActive: `${NODE_BUTTON} border-primary-500 bg-primary-50 hover:bg-primary-50 dark:border-primary-400 dark:bg-primary-500/[0.12] dark:hover:bg-primary-500/[0.12]`,
   nodeGlyph: "me-1 text-gray-400 dark:text-gray-500",
-  nodeLabel: "text-[0.8125rem] font-semibold",
-  nodeMeta: "text-[0.6875rem] text-gray-500 dark:text-gray-400",
-  nodeState: "text-[0.6875rem] font-semibold",
+  nodeLabel: "text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold",
+  nodeMeta: "text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
+  nodeState: "text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold",
   nodeStateTone: {
     running: "text-primary-700 dark:text-primary-400",
     done: "text-success-700 dark:text-success-400",
     error: "text-error-700 dark:text-error-400",
     default: "text-gray-600 dark:text-gray-300",
   },
-  empty: "m-0 text-[0.8125rem] text-gray-500 dark:text-gray-400",
+  empty: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400",
   conversation: "flex flex-col",
   conversationHead: "flex flex-wrap items-baseline justify-between gap-2",
-  conversationMeta: "text-[0.6875rem] text-gray-500 dark:text-gray-400",
+  conversationMeta: "text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
   transcript: "mt-1.5 flex max-h-[32rem] flex-col gap-2 overflow-y-auto",
   message: MESSAGE_BASE,
   messageRoleTone: {
@@ -474,8 +474,8 @@ export const harnessAgenticTheme = {
     assistant: `${MESSAGE_BASE} border-s-[3px] border-success-500 bg-gray-50 dark:border-success-400 dark:bg-white/[0.04]`,
     system: `${MESSAGE_BASE} border-s-[3px] border-gray-400 bg-gray-50 dark:border-gray-500 dark:bg-white/[0.04]`,
   },
-  role: "text-[0.6875rem] font-bold tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400",
-  text: "mt-0.5 text-[0.8125rem] whitespace-pre-wrap break-words",
+  role: "text-[length:calc(var(--dcf-font-size)*11/14)] font-bold tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400",
+  text: "mt-0.5 text-[length:calc(var(--dcf-font-size)*13/14)] whitespace-pre-wrap break-words",
   tool: "rounded-lg border border-dashed border-gray-300 px-2 py-1.5 dark:border-gray-600",
   toolResult:
     "rounded-lg border border-gray-300 px-2 py-1.5 dark:border-gray-700",

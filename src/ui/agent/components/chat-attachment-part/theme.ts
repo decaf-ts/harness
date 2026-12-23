@@ -55,6 +55,6 @@ export const chatAttachmentPartTheme = {
   fallback:
     'inline-flex min-w-0 items-center gap-2 rounded-md bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-sm text-[var(--dcf-harness-fg)]',
   name: 'max-w-48 overflow-hidden text-ellipsis whitespace-nowrap',
-  chip: 'shrink-0 rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 text-[10px] text-[var(--dcf-harness-fg)]',
+  chip: 'shrink-0 rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg)]',
   emptyState: 'block',
 } as const satisfies IChatAttachmentPartTheme;

@@ -442,7 +442,7 @@ describe('GraphCanvas', () => {
       'harness.graph.zoom.in',
     ]);
 
-    expect(harnessGraphCanvasTheme.nodeTitle).toContain('text-[13px]');
+    expect(harnessGraphCanvasTheme.nodeTitle).toContain('text-[length:calc(var(--dcf-font-size)*13/14)]');
   });
 
   it('zooms in and out but never below 100%', () => {
@@ -537,7 +537,7 @@ describe('GraphCanvas', () => {
 
     expect(harnessGraphCanvasTheme.root).toContain('max-[480px]:p-2');
     expect(harnessGraphCanvasTheme.stageInspector).toContain('max-[900px]:grid-cols-[minmax(0,1fr)]');
-    expect(harnessGraphCanvasTheme.nodeTitle).toContain('text-[13px]');
+    expect(harnessGraphCanvasTheme.nodeTitle).toContain('text-[length:calc(var(--dcf-font-size)*13/14)]');
 
     const viewport = byTestId(fixture, 'graph-canvas-viewport') as HTMLElement;
 

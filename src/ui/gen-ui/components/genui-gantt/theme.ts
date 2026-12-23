@@ -211,11 +211,11 @@ export const genuiGanttTheme = {
   header: 'mb-2 flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1',
   title: 'text-base leading-[1.35] font-semibold text-gray-900 dark:text-white',
   summary:
-    'inline-flex flex-wrap items-center gap-1.5 text-[0.78rem] tabular-nums text-gray-500 dark:text-gray-400',
+    'inline-flex flex-wrap items-center gap-1.5 text-[length:calc(var(--dcf-font-size)*12.48/14)] tabular-nums text-gray-500 dark:text-gray-400',
   summaryNow:
-    'inline-flex items-center gap-1 rounded-full bg-secondary-light-500/15 px-1.5 py-px text-[0.78rem] font-semibold text-secondary-light-700 dark:bg-secondary-light-400/15 dark:text-secondary-light-300',
+    'inline-flex items-center gap-1 rounded-full bg-secondary-light-500/15 px-1.5 py-px text-[length:calc(var(--dcf-font-size)*12.48/14)] font-semibold text-secondary-light-700 dark:bg-secondary-light-400/15 dark:text-secondary-light-300',
   summaryNowDot: 'inline-block h-[5px] w-[5px] rounded-full bg-current',
-  empty: 'm-0 text-[0.78rem] text-gray-500 dark:text-gray-400',
+  empty: 'm-0 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-gray-500 dark:text-gray-400',
   shell:
     'group overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.03]',
   viewport:
@@ -223,7 +223,7 @@ export const genuiGanttTheme = {
   board:
     'min-w-[calc(var(--gantt-left-col)+var(--gantt-ticks,6)*var(--gantt-tick-step,4.5em)+2*var(--gantt-track-pad))]',
   axisRow: `${GRID_ROW} border-b border-b-gray-200 bg-gray-50 dark:border-b-gray-700 dark:bg-white/[0.06]`,
-  axisHeading: `${STICKY_CELL} flex min-h-9 items-center bg-gray-50 px-1.5 py-1 text-[0.78rem] font-semibold text-gray-600 dark:bg-white/[0.06] dark:text-gray-400`,
+  axisHeading: `${STICKY_CELL} flex min-h-9 items-center bg-gray-50 px-1.5 py-1 text-[length:calc(var(--dcf-font-size)*12.48/14)] font-semibold text-gray-600 dark:bg-white/[0.06] dark:text-gray-400`,
   ruler: 'flex min-h-9 items-stretch px-[var(--gantt-track-pad)]',
   rulerInner: 'relative h-full min-w-0 flex-1',
   tick: 'absolute start-[var(--pos)] top-[calc(50%-1px)] -translate-x-1/2 -translate-y-1/2 text-xs leading-none tabular-nums whitespace-nowrap text-gray-600 after:absolute after:start-1/2 after:top-[calc(100%+5px)] after:h-1 after:border-s after:border-s-gray-400 after:content-[\'\'] dark:text-gray-400 dark:after:border-s-gray-500',
@@ -239,14 +239,14 @@ export const genuiGanttTheme = {
   groupAxisRow: `${GRID_ROW} border-b border-b-gray-200 bg-gray-50 dark:border-b-gray-700 dark:bg-white/[0.06]`,
   groupHeading: `${STICKY_CELL} flex min-h-8 items-center bg-inherit`,
   groupToggle:
-    'flex min-h-8 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-1.5 py-1 text-start [font:inherit] text-[0.78rem] font-semibold text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
+    'flex min-h-8 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-1.5 py-1 text-start [font:inherit] text-[length:calc(var(--dcf-font-size)*12.48/14)] font-semibold text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
   chevron:
     'flex-none text-gray-500 transition-transform duration-[120ms] ease-out dark:text-gray-400',
   chevronCollapsed:
     'flex-none -rotate-90 text-gray-500 transition-transform duration-[120ms] ease-out dark:text-gray-400',
   groupName: 'min-w-0 truncate',
   groupCount:
-    'ms-auto flex-none rounded-full bg-gray-100 px-1.5 text-[11px] leading-[1.5] font-semibold tabular-nums text-gray-600 dark:bg-white/10 dark:text-gray-300',
+    'ms-auto flex-none rounded-full bg-gray-100 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] leading-[1.5] font-semibold tabular-nums text-gray-600 dark:bg-white/10 dark:text-gray-300',
   groupTrack: 'flex min-h-8 items-stretch px-[var(--gantt-track-pad)]',
   summaryBracket:
     "absolute start-[var(--start)] top-1/2 h-[3px] min-w-1.5 w-[var(--length)] -translate-y-1/2 rounded-t-[2px] bg-gray-500/30 before:absolute before:start-0 before:top-full before:h-[3px] before:w-0.5 before:bg-inherit before:content-[''] after:absolute after:end-0 after:top-full after:h-[3px] after:w-0.5 after:bg-inherit after:content-[''] dark:bg-gray-400/30",
@@ -259,9 +259,9 @@ export const genuiGanttTheme = {
   taskMeta: 'flex min-w-0 flex-auto flex-col gap-px',
   taskHead: 'flex min-w-0 items-baseline justify-between gap-1.5',
   taskLabel:
-    'line-clamp-2 text-[0.9rem] leading-[1.3] font-medium text-gray-900 [overflow-wrap:anywhere] dark:text-white',
+    'line-clamp-2 text-[length:calc(var(--dcf-font-size)*14.4/14)] leading-[1.3] font-medium text-gray-900 [overflow-wrap:anywhere] dark:text-white',
   taskTime:
-    'dcf-genui-gantt-time flex-none text-[11px] leading-[1.3] tabular-nums whitespace-nowrap text-gray-500 dark:text-gray-400',
+    'dcf-genui-gantt-time flex-none text-[length:calc(var(--dcf-font-size)*11/14)] leading-[1.3] tabular-nums whitespace-nowrap text-gray-500 dark:text-gray-400',
   taskHint: 'truncate text-xs leading-[1.25] text-gray-500 dark:text-gray-400',
   track: 'flex min-h-[var(--gantt-row-height)] items-stretch px-[var(--gantt-track-pad)]',
   trackInner: 'relative h-full min-w-0 flex-1',
@@ -304,13 +304,13 @@ export const genuiGanttTheme = {
   milestoneLabel:
     'pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs font-medium whitespace-nowrap text-gray-600 data-[side=end]:start-[calc(100%+4px)] data-[side=start]:end-[calc(100%+4px)] dark:text-gray-400',
   tooltip:
-    'pointer-events-none absolute start-[calc(var(--start)+10px)] top-1/2 z-[100] grid max-w-[min(20rem,calc(100vw-16px))] -translate-y-1/2 gap-[5px] rounded-lg border border-gray-200 bg-white px-3 py-2 text-[0.8125rem] leading-[1.4] text-gray-900 shadow-lg [overflow-wrap:anywhere] dark:border-gray-700 dark:bg-gray-800 dark:text-white',
+    'pointer-events-none absolute start-[calc(var(--start)+10px)] top-1/2 z-[100] grid max-w-[min(20rem,calc(100vw-16px))] -translate-y-1/2 gap-[5px] rounded-lg border border-gray-200 bg-white px-3 py-2 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[1.4] text-gray-900 shadow-lg [overflow-wrap:anywhere] dark:border-gray-700 dark:bg-gray-800 dark:text-white',
   tooltipHead: 'flex items-center gap-1.5',
   tooltipSwatch: 'inline-block h-2 w-2 flex-none rounded-full',
   tooltipDiamond: 'inline-block h-2 w-2 flex-none rotate-45 rounded-[1.5px]',
   tooltipTitle: 'font-semibold',
   tooltipGroup:
-    'ms-auto rounded-full bg-gray-100 px-1.5 py-px text-[11px] text-gray-600 dark:bg-white/10 dark:text-gray-300',
+    'ms-auto rounded-full bg-gray-100 px-1.5 py-px text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-600 dark:bg-white/10 dark:text-gray-300',
   tooltipTime: 'tabular-nums text-gray-600 dark:text-gray-300',
   tooltipProgress: 'flex items-center gap-2 tabular-nums text-gray-600 dark:text-gray-300',
   tooltipProgressTrack:
@@ -318,7 +318,7 @@ export const genuiGanttTheme = {
   tooltipProgressFill: 'absolute inset-y-0 start-0 w-[var(--progress)]',
   tooltipHint: 'text-gray-600 dark:text-gray-300',
   tooltipAction:
-    'mt-0.5 border-t border-t-gray-200 pt-[5px] text-[11px] font-semibold text-secondary-light-700 dark:border-t-gray-700 dark:text-secondary-light-400',
+    'mt-0.5 border-t border-t-gray-200 pt-[5px] text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-secondary-light-700 dark:border-t-gray-700 dark:text-secondary-light-400',
   fills: {
     accent: 'bg-secondary-light-500 dark:bg-secondary-light-400',
     success: 'bg-success-700 dark:bg-success-500',

@@ -196,7 +196,7 @@ describe("batch B12 standards", () => {
     }
     const graph = read("src/ui/harness/graph/run-graph-mini/theme.ts");
     expect(graph).toContain(
-      "stateError: 'm-0 text-[0.82rem] text-error-600 dark:text-error-300'"
+      "stateError: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-error-600 dark:text-error-300'"
     );
     expect(graph).toContain("dark:focus-visible:outline-primary-300");
     const memory = read("src/ui/harness/memory/harness-memory-skills/theme.ts");

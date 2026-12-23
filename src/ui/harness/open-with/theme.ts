@@ -23,14 +23,14 @@ export const openWithButtonTheme = {
   root: 'relative inline-flex flex-col items-end',
   split: 'inline-flex items-center',
   main:
-    'min-w-0 gap-1.5! px-2.5! text-[13px]! font-normal! leading-none! normal-case! h-8! rounded-r-none!',
+    'min-w-0 gap-1.5! px-2.5! text-[length:calc(var(--dcf-font-size)*13/14)]! font-normal! leading-none! normal-case! h-8! rounded-r-none!',
   mainLabel: 'whitespace-nowrap',
   arrow:
     'min-w-8! gap-0! px-1.5! h-8! rounded-l-none! border-l border-[var(--dcf-harness-color-border)]',
   arrowTooltip: 'inline-flex shrink-0 items-center justify-center',
   panel:
-    'absolute top-full right-0 z-40 mt-1 flex max-h-80 w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] [box-shadow:var(--dcf-harness-shadow-popover)]',
-  item: 'flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50',
+    'absolute top-full right-0 z-40 mt-1 flex max-h-80 w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]',
+  item: 'flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
   itemIcon: 'inline-flex size-4 shrink-0 items-center justify-center overflow-hidden',
   itemFallback: 'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
   itemLabel: 'min-w-0 flex-1 truncate whitespace-nowrap',

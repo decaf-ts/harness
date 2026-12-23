@@ -99,33 +99,33 @@ export const harnessAgentLibraryTheme = {
     "grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)] xl:grid-cols-[minmax(13rem,16rem)_minmax(0,1fr)_minmax(16rem,20rem)]",
   list: "flex flex-col gap-1.5 rounded-xl border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-white/[0.03]",
   listHead: "flex items-center justify-between px-1 py-0.5",
-  listTitle: "text-[0.8125rem] font-bold",
+  listTitle: "text-[length:calc(var(--dcf-font-size)*13/14)] font-bold",
   search:
     "min-h-[30px] rounded-lg border border-gray-300 bg-white px-2 font-[inherit] text-xs text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20",
   group:
-    "px-1 pt-2 pb-0.5 text-[0.625rem] font-bold tracking-[0.06em] text-gray-500 uppercase dark:text-gray-400",
+    "px-1 pt-2 pb-0.5 text-[length:calc(var(--dcf-font-size)*10/14)] font-bold tracking-[0.06em] text-gray-500 uppercase dark:text-gray-400",
   card: "flex w-full cursor-pointer items-center gap-2 rounded-lg border border-transparent bg-transparent px-2 py-2 text-left text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
   cardActive:
     "flex w-full cursor-pointer items-center gap-2 rounded-lg border border-primary-500 bg-primary-50 px-2 py-2 text-left text-gray-900 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-primary-400 dark:bg-primary-500/[0.12] dark:text-white dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400",
   avatar:
-    "grid h-6 w-6 flex-none place-items-center rounded-full bg-primary-600 text-[9px] font-bold text-white dark:bg-primary-500",
+    "grid h-6 w-6 flex-none place-items-center rounded-full bg-primary-600 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-white dark:bg-primary-500",
   cardBody: "flex min-w-0 flex-col gap-px",
-  cardName: "text-[0.8125rem] font-semibold",
+  cardName: "text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold",
   cardRole:
-    "max-w-[11rem] truncate text-[0.68rem] text-gray-500 dark:text-gray-400",
+    "max-w-[11rem] truncate text-[length:calc(var(--dcf-font-size)*10.88/14)] text-gray-500 dark:text-gray-400",
   cardMeta:
-    "max-w-[11rem] truncate text-[0.6875rem] text-gray-500 dark:text-gray-400",
+    "max-w-[11rem] truncate text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
   cardPublish:
-    "ms-auto text-[0.625rem] font-semibold text-success-600 dark:text-success-400",
+    "ms-auto text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold text-success-600 dark:text-success-400",
   cardPublishDraft:
-    "ms-auto text-[0.625rem] font-medium text-gray-500 dark:text-gray-400",
-  empty: "m-0 text-[0.8125rem] text-gray-500 dark:text-gray-400",
+    "ms-auto text-[length:calc(var(--dcf-font-size)*10/14)] font-medium text-gray-500 dark:text-gray-400",
+  empty: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400",
   listFoot:
-    "mt-auto border-t border-gray-200 px-1 pt-2 pb-0.5 text-[0.625rem] text-gray-500 dark:border-gray-700 dark:text-gray-400",
+    "mt-auto border-t border-gray-200 px-1 pt-2 pb-0.5 text-[length:calc(var(--dcf-font-size)*10/14)] text-gray-500 dark:border-gray-700 dark:text-gray-400",
   editor: "flex min-w-0 flex-col gap-4",
   bench:
     "min-w-0 rounded-xl border border-gray-200 bg-white p-2 md:col-span-2 xl:sticky xl:top-3 xl:col-span-1 dark:border-gray-700 dark:bg-white/[0.03]",
-  subtitle: "m-0 mb-1.5 text-[0.9375rem] font-[650]",
+  subtitle: "m-0 mb-1.5 text-[length:calc(var(--dcf-font-size)*15/14)] font-[650]",
   versions: "flex flex-col",
   version: "flex justify-between text-xs text-gray-900 dark:text-white",
 } as const satisfies IHarnessAgentLibraryTheme;

@@ -88,33 +88,33 @@ export const harnessRecoveryCardTheme = {
   root:
     'dcf-harness-recovery-card flex flex-col gap-2.5 rounded-[10px] border border-warning-300 border-s-[3px] border-s-warning-500 bg-white px-4 py-[0.85rem] text-gray-900 dark:border-warning-500/40 dark:border-s-warning-400 dark:bg-white/[0.03] dark:text-white',
   header: 'flex items-start gap-2.5',
-  icon: 'flex-none text-[1.05rem] leading-[1.4] text-warning-600 dark:text-warning-400',
+  icon: 'flex-none text-[length:calc(var(--dcf-font-size)*16.8/14)] leading-[1.4] text-warning-600 dark:text-warning-400',
   heading: 'min-w-0 flex-1',
-  title: 'm-0 text-[0.98rem] font-[650] text-gray-900 dark:text-white',
-  subtitle: 'mt-[0.2rem] mb-0 text-[0.85rem] leading-[1.35] text-gray-500 dark:text-gray-400',
+  title: 'm-0 text-[length:calc(var(--dcf-font-size)*15.68/14)] font-[650] text-gray-900 dark:text-white',
+  subtitle: 'mt-[0.2rem] mb-0 text-[length:calc(var(--dcf-font-size)*13.6/14)] leading-[1.35] text-gray-500 dark:text-gray-400',
   policy:
-    'flex-none self-start rounded-full border border-gray-200 bg-transparent px-[0.55rem] py-[0.15rem] text-[0.72rem] font-semibold text-gray-500 dark:border-gray-700 dark:text-gray-400',
+    'flex-none self-start rounded-full border border-gray-200 bg-transparent px-[0.55rem] py-[0.15rem] text-[length:calc(var(--dcf-font-size)*11.52/14)] font-semibold text-gray-500 dark:border-gray-700 dark:text-gray-400',
   crash:
-    'm-0 rounded-md bg-warning-50 px-2.5 py-[0.35rem] text-[0.8rem] text-warning-700 dark:bg-warning-500/10 dark:text-warning-400',
-  error: 'm-0 text-[0.8rem] text-error-600 dark:text-error-400',
+    'm-0 rounded-md bg-warning-50 px-2.5 py-[0.35rem] text-[length:calc(var(--dcf-font-size)*12.8/14)] text-warning-700 dark:bg-warning-500/10 dark:text-warning-400',
+  error: 'm-0 text-[length:calc(var(--dcf-font-size)*12.8/14)] text-error-600 dark:text-error-400',
   list: 'm-0 flex list-none flex-col gap-[0.4rem] p-0',
   row:
     'flex items-center gap-2.5 rounded-lg border border-gray-200 bg-transparent px-[0.6rem] py-2 dark:border-gray-700',
   rowMain: 'flex min-w-0 flex-1 flex-col gap-px',
   rowTitle:
-    'overflow-hidden text-[0.88rem] font-semibold text-ellipsis whitespace-nowrap text-gray-900 dark:text-white',
-  rowMeta: 'text-[0.76rem] text-gray-500 dark:text-gray-400',
-  rowError: 'text-[0.76rem] text-error-600 dark:text-error-400',
-  rowNote: 'text-[0.76rem] font-semibold text-warning-700 dark:text-warning-400',
+    'overflow-hidden text-[length:calc(var(--dcf-font-size)*14.08/14)] font-semibold text-ellipsis whitespace-nowrap text-gray-900 dark:text-white',
+  rowMeta: 'text-[length:calc(var(--dcf-font-size)*12.16/14)] text-gray-500 dark:text-gray-400',
+  rowError: 'text-[length:calc(var(--dcf-font-size)*12.16/14)] text-error-600 dark:text-error-400',
+  rowNote: 'text-[length:calc(var(--dcf-font-size)*12.16/14)] font-semibold text-warning-700 dark:text-warning-400',
   rowActions: 'flex flex-none gap-[0.4rem]',
   button:
-    'cursor-pointer rounded-[7px] border border-gray-200 bg-white px-[0.7rem] py-[0.34rem] text-[0.8rem] [font:inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+    'cursor-pointer rounded-[7px] border border-gray-200 bg-white px-[0.7rem] py-[0.34rem] text-[length:calc(var(--dcf-font-size)*12.8/14)] [font:inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   buttonPrimary:
-    'cursor-pointer rounded-[7px] border border-primary-500 bg-primary-500 px-[0.7rem] py-[0.34rem] text-[0.8rem] [font:inherit] text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400',
+    'cursor-pointer rounded-[7px] border border-primary-500 bg-primary-500 px-[0.7rem] py-[0.34rem] text-[length:calc(var(--dcf-font-size)*12.8/14)] [font:inherit] text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400',
   actions: 'flex flex-wrap gap-2',
-  more: 'm-0 text-[0.78rem] text-gray-500 dark:text-gray-400',
+  more: 'm-0 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-gray-500 dark:text-gray-400',
   earlier: 'border-t border-gray-200 pt-2 dark:border-gray-700',
-  earlierTitle: 'mt-0 mb-[0.35rem] text-[0.82rem] font-semibold text-gray-900 dark:text-white',
+  earlierTitle: 'mt-0 mb-[0.35rem] text-[length:calc(var(--dcf-font-size)*13.12/14)] font-semibold text-gray-900 dark:text-white',
   earlierRun: 'flex items-center justify-between gap-2.5 py-[0.2rem]',
-  earlierMeta: 'text-[0.78rem] text-gray-500 dark:text-gray-400',
+  earlierMeta: 'text-[length:calc(var(--dcf-font-size)*12.48/14)] text-gray-500 dark:text-gray-400',
 } as const satisfies IHarnessRecoveryCardTheme;

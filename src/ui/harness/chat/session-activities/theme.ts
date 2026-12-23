@@ -58,18 +58,18 @@ export const harnessSessionActivitiesTheme = {
   root: 'dcf-harness-session-activities flex flex-col gap-1.5 rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-2 pt-1.5 pb-2',
   header: 'flex items-center',
   toggle:
-    'flex min-h-6 w-full cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent px-0 py-0.5 text-[11px] font-bold tracking-[0.03em] text-[var(--dcf-harness-fg-muted)] uppercase hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  chevron: 'w-[10px] text-[9px] leading-none',
+    'flex min-h-6 w-full cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent px-0 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-bold tracking-[0.03em] text-[var(--dcf-harness-fg-muted)] uppercase hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  chevron: 'w-[10px] text-[length:calc(var(--dcf-font-size)*9/14)] leading-none',
   total:
-    'ml-auto rounded-full bg-[var(--dcf-harness-bg-2)] px-[7px] text-[10px] text-[var(--dcf-harness-fg-muted)]',
+    'ml-auto rounded-full bg-[var(--dcf-harness-bg-2)] px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]',
   sections: 'flex flex-col gap-2',
   section: 'flex flex-col gap-1',
   sectionHeader: 'flex items-center gap-1.5',
-  sectionTitle: 'm-0 text-[11px] font-[650] text-[var(--dcf-harness-fg)]',
+  sectionTitle: 'm-0 text-[length:calc(var(--dcf-font-size)*11/14)] font-[650] text-[var(--dcf-harness-fg)]',
   count:
-    'rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 text-[9.5px] tabular-nums text-[var(--dcf-harness-fg-muted)]',
+    'rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 text-[length:calc(var(--dcf-font-size)*9.5/14)] tabular-nums text-[var(--dcf-harness-fg-muted)]',
   items: 'm-0 flex list-none flex-col gap-0.5 p-0',
-  item: 'flex items-baseline gap-1.5 py-0.5 text-[11px] text-[var(--dcf-harness-fg)]',
+  item: 'flex items-baseline gap-1.5 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg)]',
   dot: {
     attention: 'h-1.5 w-1.5 flex-none rounded-full bg-[var(--dcf-harness-color-warning)]',
     running: 'h-1.5 w-1.5 flex-none rounded-full bg-[var(--dcf-harness-color-primary)]',
@@ -81,8 +81,8 @@ export const harnessSessionActivitiesTheme = {
   },
   text: 'flex min-w-0 flex-col',
   itemText: 'truncate',
-  itemDetail: 'truncate text-[9.5px] text-[var(--dcf-harness-fg-muted)]',
-  time: 'text-[9.5px] tabular-nums text-[var(--dcf-harness-fg-muted)]',
+  itemDetail: 'truncate text-[length:calc(var(--dcf-font-size)*9.5/14)] text-[var(--dcf-harness-fg-muted)]',
+  time: 'text-[length:calc(var(--dcf-font-size)*9.5/14)] tabular-nums text-[var(--dcf-harness-fg-muted)]',
   status:
-    'ml-auto whitespace-nowrap text-[9.5px] text-[var(--dcf-harness-fg-muted)]',
+    'ml-auto whitespace-nowrap text-[length:calc(var(--dcf-font-size)*9.5/14)] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IHarnessSessionActivitiesTheme;

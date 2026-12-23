@@ -949,8 +949,8 @@ describe('DcfHarnessPathInputComponent', () => {
         const tokens = slot.split(' ');
         for (const token of tokens.filter((value) => !value.includes('dark:'))) {
           const [, utility, value] = colour.exec(token.replace(/^(?:[a-z-]+:)+/, '')) ?? [];
-          // `text-[0.8125rem]` is a size.
-          if (!utility || /^\[[\d.]+rem\]$/.test(value)) continue;
+          // `text-[0.8125rem]` and `text-[length:calc(var(--dcf-font-size)*13/14)]` are sizes.
+          if (!utility || /^\[[\d.]+rem\]$/.test(value) || /^\[length:calc\(var\(--dcf-font-size\)\*[\d.]+\/14\)\]$/.test(value)) continue;
           checked++;
           const paired = tokens.some((other) => other.startsWith('dark:') && other.includes(`${utility}-`));
           expect(value.includes('var(--dcf-harness-') || paired, token).toBe(true);
