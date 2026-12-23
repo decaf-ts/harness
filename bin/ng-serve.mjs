@@ -17,12 +17,16 @@
  *    free port within 20. Every decision is logged, and no free port exits 3.
  * 3. Apply the frontend environment patch from the selected file, with the
  *    resolved API port (skipped with `--no-patch`).
- * 4. Spawn the `concurrently` command, loading the same env file in the API
+ * 4. Remove the Angular build cache (`src/frontend/.angular`, and a root
+ *    `.angular` when present) so a library re-synced under an unchanged
+ *    version is never served from a stale cache; skipped with `--keep-cache`.
+ *    A removal failure only logs a warning.
+ * 5. Spawn the `concurrently` command, loading the same env file in the API
  *    process, forwarding SIGINT/SIGTERM, and exiting with the child's code.
  *    `HARNESS__CORS__ORIGINS` is merged from the process environment (which
  *    wins over the env file) and the resolved loopback web origins, and passed
  *    through the child environment rather than the shell command.
- * 5. Three seconds after spawning, open the frontend URL in the first Chrome
+ * 6. Three seconds after spawning, open the frontend URL in the first Chrome
  *    binary found on PATH; `HARNESS__OPEN_BROWSER` set to `false`, `0`, `no` or
  *    `off` skips it. The timer never delays the servers, and a browser that
  *    fails to start only logs the manual URL.
@@ -34,6 +38,7 @@ import {
   existsSync,
   readFileSync,
   readlinkSync,
+  rmSync,
 } from "node:fs";
 import { createServer } from "node:net";
 import { delimiter, isAbsolute, join, resolve, sep } from "node:path";
@@ -382,13 +387,35 @@ function openBrowser(webPort, fileValues) {
   }
 }
 
+/**
+ * Remove the Angular build cache folders. Never throws: a failure is a warning.
+ * @param {string[]} directories - absolute cache folders to remove when present.
+ * @returns {void}
+ */
+function clearAngularCache(directories) {
+  for (const directory of directories) {
+    if (!existsSync(directory)) continue;
+    try {
+      rmSync(directory, { recursive: true, force: true });
+      console.log(`harness: removed Angular cache ${directory}`);
+    } catch (error) {
+      console.warn(
+        `harness: could not remove Angular cache ${directory}: ${error.message}`,
+      );
+    }
+  }
+}
+
 let skipPatch = false;
+let keepCache = false;
 let envName;
 
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index];
   if (arg === "--no-patch") {
     skipPatch = true;
+  } else if (arg === "--keep-cache") {
+    keepCache = true;
   } else if (arg === "--env") {
     envName = args[index + 1];
     index += 1;
@@ -430,6 +457,13 @@ async function main() {
 
   if (!skipPatch) {
     patchEnv(envFile, { HARNESS__PORT: String(apiPort) });
+  }
+
+  if (!keepCache) {
+    clearAngularCache([
+      join(root, "src", "frontend", ".angular"),
+      join(root, ".angular"),
+    ]);
   }
 
   const apiCommand = `HARNESS__PORT=${apiPort} node --env-file-if-exists=${envFile} bin/harness.cjs web`;
