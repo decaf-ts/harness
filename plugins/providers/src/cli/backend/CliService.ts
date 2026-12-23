@@ -68,6 +68,18 @@ export class CliNotInstalledError extends ProvidersError {
 }
 
 /**
+ * @description Raised when the program of a CLI did not tell its login
+ * @class CliUnansweredError
+ * @extends ProvidersError
+ * @category Providers
+ */
+export class CliUnansweredError extends ProvidersError {
+  constructor(label: string) {
+    super(`${label} did not tell whether it is signed in`, "CliUnansweredError", 503);
+  }
+}
+
+/**
  * @description The entry of the CLIs installed on this computer
  * @summary Decaf service `harness-cli`. Every method receives which CLI and reads its row, its
  * profile and its driver. The row, the state and the settings are here; `models`, `quota`,
@@ -135,6 +147,11 @@ export class CliService extends Service {
         log.warn(`The models of the CLI "${driver.id}" are not offered: ${(error as Error).message}`);
       }
     }
+    try {
+      await this.models.restoreDefault();
+    } catch (error: unknown) {
+      log.warn(`The saved default model was not taken back: ${(error as Error).message}`);
+    }
   }
 
   /**
@@ -144,6 +161,7 @@ export class CliService extends Service {
    */
   async dispose(): Promise<void> {
     this.models.withdraw();
+    this.quota.forget();
     const reason = "the plugin was turned off";
     // Closed first, so that nothing starts while the conversations end.
     const closed = this.running?.close(reason);
@@ -381,7 +399,7 @@ export class CliService extends Service {
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<Object>} the `config` for the driver and the `status`. When the status is
    * `stale`, start nothing: the login waits for a conversation to renew it.
-   * @throws {ProvidersError} (503) when the program did not tell its login.
+   * @throws {CliUnansweredError} (503) when the program did not tell its login.
    * @throws {ProviderConflictError} (409) when it is not installed or not signed in.
    */
   async ready(
@@ -392,11 +410,7 @@ export class CliService extends Service {
     const config = await this.config(cli, profile, ...args);
     const status = await this.status(cli, config.profile, ...args);
     if (status.reason === "unanswered") {
-      throw new ProvidersError(
-        `${this.known(cli).label} did not tell whether it is signed in`,
-        "CliUnansweredError",
-        503
-      );
+      throw new CliUnansweredError(this.known(cli).label);
     }
     if (!status.signedIn) {
       throw new ProviderConflictError(`${this.known(cli).label} is not signed in`);

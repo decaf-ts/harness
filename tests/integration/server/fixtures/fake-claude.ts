@@ -14,6 +14,10 @@ export interface FakeClaudeState {
   version?: string;
   /** Login of this computer, as `auth status --json` prints it; `null` when signed out. */
   login?: Record<string, unknown> | null;
+  /** Models the start of the Agent SDK announces. */
+  models?: Array<Record<string, unknown>>;
+  /** Answer of the `get_usage` request. */
+  usage?: Record<string, unknown>;
   /** The program starts a child and never ends by itself. */
   hang?: boolean;
 }
@@ -37,6 +41,8 @@ export interface FakeClaude {
   set(state: FakeClaudeState): void;
   /** Every start since the last `forget`. */
   calls(): FakeClaudeCall[];
+  /** Every message the program received from the Agent SDK since the last `forget`. */
+  received(): Array<Record<string, any>>;
   forget(): void;
 }
 
@@ -46,6 +52,31 @@ export const FAKE_LOGIN = {
   email: "person@example.test",
   orgId: "org-1",
   subscriptionType: "max",
+};
+
+/** The models the fake program announces at first. */
+export const FAKE_MODELS = [
+  {
+    value: "large",
+    displayName: "Large",
+    description: "The large one",
+    supportsEffort: true,
+    supportedEffortLevels: ["low", "high"],
+  },
+  { value: "small", displayName: "Small", description: "The small one" },
+];
+
+/** The quota the fake program gives at first. */
+export const FAKE_USAGE = {
+  session: {},
+  subscription_type: "max",
+  rate_limits_available: true,
+  rate_limits: {
+    five_hour: { utilization: 25, resets_at: "2030-01-01T05:00:00Z" },
+    seven_day: { utilization: 40, resets_at: "2030-01-07T00:00:00Z" },
+    model_scoped: [{ display_name: "Large", utilization: 60, resets_at: null }],
+  },
+  behaviors: null,
 };
 
 /** A `PATH` with the tools of the system and no `claude`. */
@@ -63,22 +94,34 @@ export function installFakeClaude(folder: string, first: FakeClaudeState = {}): 
   writeFileSync(path, `#!/bin/sh\nexec "${process.execPath}" "${folder}/fake-claude.cjs" "$@"\n`);
   chmodSync(path, 0o755);
   const log = join(folder, "fake-calls.jsonl");
+  const input = join(folder, "fake-input.jsonl");
+  const lines = (file: string) =>
+    existsSync(file)
+      ? readFileSync(file, "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line))
+      : [];
   const fake: FakeClaude = {
     path,
     searchPath: `${folder}:${EMPTY_SEARCH_PATH}`,
     set: (state) =>
       writeFileSync(
         join(folder, "fake-state.json"),
-        JSON.stringify({ version: "9.8.7", login: FAKE_LOGIN, ...state })
+        JSON.stringify({
+          version: "9.8.7",
+          login: FAKE_LOGIN,
+          models: FAKE_MODELS,
+          usage: FAKE_USAGE,
+          ...state,
+        })
       ),
-    calls: () =>
-      existsSync(log)
-        ? readFileSync(log, "utf8")
-            .split("\n")
-            .filter(Boolean)
-            .map((line) => JSON.parse(line) as FakeClaudeCall)
-        : [],
-    forget: () => rmSync(log, { force: true }),
+    calls: () => lines(log),
+    received: () => lines(input),
+    forget: () => {
+      rmSync(log, { force: true });
+      rmSync(input, { force: true });
+    },
   };
   fake.set(first);
   return fake;

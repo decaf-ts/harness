@@ -39,10 +39,42 @@ const answers = {
   "auth login": () => writeFileSync(signedIn, JSON.stringify(state.login)),
 };
 
+/**
+ * The start of the Agent SDK: one JSON message a line, on both sides. Every message received is
+ * written in `fake-input.jsonl`; only control requests are answered.
+ */
+function stream() {
+  const controls = {
+    initialize: {
+      commands: [],
+      agents: [],
+      output_style: "default",
+      available_output_styles: ["default"],
+      models: state.models,
+      account: {},
+    },
+    get_usage: state.usage,
+  };
+  require("node:readline")
+    .createInterface({ input: process.stdin })
+    .on("line", (line) => {
+      appendFileSync(join(__dirname, "fake-input.jsonl"), `${line}\n`);
+      const message = JSON.parse(line);
+      if (message.type !== "control_request") return;
+      const response = {
+        subtype: "success",
+        request_id: message.request_id,
+        response: controls[message.request.subtype] ?? {},
+      };
+      console.log(JSON.stringify({ type: "control_response", response }));
+    });
+}
+
 if (state.hang) setInterval(() => undefined, 1000);
 else {
   const name = Object.keys(answers).find((key) => args.join(" ").startsWith(key));
-  if (name) answers[name]();
+  if (args.includes("stream-json")) stream();
+  else if (name) answers[name]();
   else {
     console.error(`fake claude: no answer for "${args.join(" ")}"`);
     process.exitCode = 2;

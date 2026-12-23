@@ -1,8 +1,9 @@
 import type { LlmCore } from "@decaf-ts/harness/llm";
 import type { ProviderContributionLike } from "../../../shared/contracts";
-import { ProviderConflictError } from "../../../shared/errors";
+import { ProviderConflictError, ProvidersError } from "../../../shared/errors";
 import type { CliView } from "../../shared/contracts";
 import type { CliProvider } from "../../shared/models/CliProvider";
+import { cliProfileKey } from "../../shared/models/CliProfile";
 import { createCliLlmService, type CliLlmServiceClass } from "../CliLlmService";
 import type { CliService } from "../CliService";
 import { mergeModels } from "../model-list";
@@ -26,11 +27,24 @@ export class CliModels {
    * @param {...any} args - optional decaf context arguments.
    * @return {Promise<CliView>} the CLI after it; unchanged while its login waits to be renewed.
    * @throws {ProviderConflictError} (409) when it is not installed or not signed in.
+   * @throws {ProvidersError} (503) with the reason when the fetch fails or gives no model; the
+   * stored list stays.
    */
   async fetch(cli: string, ...args: any[]): Promise<CliView> {
     const { config, status } = await this.host.ready(cli, undefined, ...args);
     if (!status.stale) {
-      const fetched = await this.host.known(cli).driver.models(config);
+      // One question at a time to a login, the quota included.
+      const fetched = await this.host.alone(`ask.${cliProfileKey(cli, config.profile)}`, () =>
+        this.host.known(cli).driver.models(config)
+      );
+      // An empty answer would remove every stored model, with its switch.
+      if (!fetched.length) {
+        throw new ProvidersError(
+          `${this.host.known(cli).label} announced no model`,
+          "CliProcessError",
+          503
+        );
+      }
       await this.host.save(cli, (row) => ({ models: mergeModels(row.models, fetched) }), ...args);
     }
     return this.host.get(cli, ...args);
@@ -69,6 +83,21 @@ export class CliModels {
       pluginId: this.host.deps.pluginId ?? "providers",
     };
     this.offered.set(row.id, registerLlmProvider(contribution));
+  }
+
+  /**
+   * @description Take back a saved default that names a CLI
+   * @summary The providers plugin reads the saved default before the CLIs offer their models, so
+   * one of a CLI is refused then. Read again after the offer, and only when it names a CLI.
+   * @return {Promise<void>}
+   */
+  async restoreDefault(): Promise<void> {
+    const { llm } = this.host.deps;
+    if (!this.offered.size || llm?.defaultSelectionSnapshot) return;
+    const selection = await llm?.loadDefaultSelection?.();
+    if (selection && [...this.offered.keys()].some((cli) => cliProviderId(cli) === selection.provider)) {
+      await llm?.selectProvider?.(selection.provider, { model: selection.model });
+    }
   }
 
   private serviceOf(cli: string, llmCore: LlmCore): CliLlmServiceClass {

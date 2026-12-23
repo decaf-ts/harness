@@ -109,7 +109,7 @@ describe("CliService", () => {
     const { service } = await open({ status: () => Promise.reject(new Error("no answer")) });
     expect(await service.get("other")).toMatchObject({ stale: true, reason: "unanswered" });
     await expect(service.models.fetch("other")).rejects.toMatchObject({ code: 503 });
-    await expect(service.quota.read("other")).rejects.toMatchObject({ code: 503 });
+    expect(await service.quota.read("other")).toMatchObject({ status: "unavailable" });
   });
 
   it("asks the program once for two questions at once", async () => {
