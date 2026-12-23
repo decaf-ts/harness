@@ -45,8 +45,13 @@ class FakeTransport implements VoiceTransport {
   async stop(): Promise<string> {
     this.routes.push("stop");
     if (this.fail) throw new HarnessError(this.fail, "VoiceClientError", 500);
-    mockStatus = { ...mockStatus, phase: "idle", recording: null };
+    mockStatus = { ...mockStatus, phase: "idle", recording: null, hasPendingText: false };
     return this.stopText;
+  }
+
+  /** The server answered the cap: the recording is gone, its text waits for a stop. */
+  limitReached(): void {
+    mockStatus = { ...mockStatus, phase: "idle", recording: null, hasPendingText: true };
   }
 
   async cancel(): Promise<void> {
@@ -229,5 +234,45 @@ describe("the voice mic button", () => {
     button(fixture).dispatchEvent(new KeyboardEvent("keydown", { code: "F8", bubbles: true }));
     await vi.advanceTimersByTimeAsync(0);
     expect(called("start")).toBe(false);
+  });
+
+  it("delivers the text by itself when the recording it drew ends by the limit", async () => {
+    const spy = vi.spyOn(insert, "insert");
+    fixture = await mount();
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    transport.limitReached();
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    expect(called("stop")).toBe(true);
+    expect(spy).toHaveBeenCalledWith("spoken words");
+    expect(transport.routes.filter((route) => route === "stop")).toHaveLength(1);
+    expect(tooltip(fixture)).not.toContain("voice.mic.error");
+  });
+
+  it("a press while a text is pending delivers it instead of starting", async () => {
+    const spy = vi.spyOn(insert, "insert");
+    mockStatus = statusOf({ hasPendingText: true });
+    fixture = await mount();
+    // A fresh component drew no recording: the pending text waits for the press.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(called("stop")).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("stop")).toBe(true);
+    expect(called("start")).toBe(false);
+    expect(spy).toHaveBeenCalledWith("spoken words");
+  });
+
+  it("a key press while a text is pending delivers it instead of starting", async () => {
+    const spy = vi.spyOn(insert, "insert");
+    mockStatus = statusOf({ hasPendingText: true });
+    fixture = await mount();
+    await press("F8");
+    expect(called("stop")).toBe(true);
+    expect(called("start")).toBe(false);
+    expect(spy).toHaveBeenCalledWith("spoken words");
   });
 });

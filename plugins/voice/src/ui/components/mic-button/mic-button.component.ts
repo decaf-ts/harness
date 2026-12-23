@@ -79,6 +79,10 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   protected readonly failure = signal<string | null>(null);
   /** Whether a key press is held down, for push-to-talk. */
   private keyDownAt = 0;
+  /** Whether this component drew the recording whose text may now be pending. */
+  private drewRecording = false;
+  /** The automatic delivery of a limit-end text, so one limit end is asked once. */
+  private delivering = false;
   private readonly insert = inject(DcfHarnessComposerInsertService);
   private readonly translate = inject(TranslateService);
   private readonly mediaService = inject(NgxMediaService);
@@ -175,11 +179,13 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     document.addEventListener("keyup", this.handleKeyup, true);
   }
 
-  /** Starts or stops the recording, following the phase. */
+  /** Starts or stops the recording, following the phase; a pending limit text is delivered. */
   protected async handleToggle(): Promise<void> {
     const phase = this.phase();
-    if (phase === "idle") await this.start();
-    else if (phase === "recording") await this.stop();
+    if (phase === "idle") {
+      if (this.status()?.hasPendingText) await this.deliverPending();
+      else await this.start();
+    } else if (phase === "recording") await this.stop();
   }
 
   /** Asks the server to start the recording. */
@@ -187,6 +193,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (this.phase() !== "idle") return;
     this.failure.set(null);
     try {
+      this.drewRecording = true;
       this.status.set(await this.transport().start());
     } catch (error: unknown) {
       this.fail(error);
@@ -223,9 +230,37 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
 
   private async refresh(): Promise<void> {
     try {
-      this.status.set(await this.transport().status());
+      const status = await this.transport().status();
+      if (status.phase === "recording" || status.phase === "preparing") this.drewRecording = true;
+      this.status.set(status);
+      // A recording this component drew ended by the cap: its text is asked now, once.
+      if (status.phase === "idle" && status.hasPendingText && this.drewRecording) {
+        void this.deliverPending();
+      }
     } catch {
       // A server that does not answer keeps the last status; the tooltip shows the phase.
+    }
+  }
+
+  /**
+   * Asks the stop that delivers the text of a recording ended by the cap and puts it at the
+   * caret. A press in the same state asks for the same delivery.
+   * @returns {Promise<void>} resolves once the delivery was asked.
+   */
+  private async deliverPending(): Promise<void> {
+    if (this.delivering) return;
+    this.delivering = true;
+    this.drewRecording = false;
+    this.failure.set(null);
+    try {
+      const text = (await this.transport().stop()).trim();
+      this.transcriptEvent.emit(text);
+      if (text) this.insert.insert(text);
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.delivering = false;
+      void this.refresh();
     }
   }
 
@@ -255,6 +290,10 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (event.code !== status.shortcut || event.repeat || !status.enabled) return;
     event.preventDefault();
     if (this.phase() === "idle") {
+      if (status.hasPendingText) {
+        void this.deliverPending();
+        return;
+      }
       this.keyDownAt = Date.now();
       void this.start();
       return;
