@@ -167,10 +167,10 @@ package is retired; this single package replaces both profiles.
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
   `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
-  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces` and `@decaf-ts/harness-usage` are default plugins
+  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage` and `@decaf-ts/harness-chat` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
-  (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`) can never be turned off or removed: neither
+  (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-chat`) can never be turned off or removed: neither
   those options, the patch overlay, the routes nor the `harness_plugins` tool reach them. The
   creator bundle always registers the five first-party `SKILL.md` roots at
   rank 50 and, when the gated decaf subset is available, the decaf provider at
@@ -235,6 +235,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   board-github/ GitHub board source for the board page
   board-jira/  Jira board source for the board page
   browser/     agent browser tools, live screencast panel, site permissions and the browser settings section
+  chat/        the chat plugin, on and locked: an empty server bundle, the browser class `ChatPlugin` and the `shared` contracts (`@decaf-ts/harness-chat`)
   commands/    custom slash commands: the command files of the user and of each workspace, their switches, the import from other agents, the `/custom-commands` routes and the settings layout (`plugins/commands/src/ui`, `@decaf-ts/harness-commands/ui`); the dispatcher and the built-in commands stay in core
   core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`) and the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`)
   usage/       what the AI calls cost and what is left at each provider: the two screens, their widgets, `/usage/accounts` with one reader by host, on by default

@@ -45,7 +45,7 @@ const references = manifests.filter(({ decaf }) => decaf.plugin.reference).map((
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-hooks", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-providers", "@decaf-ts/harness-skills", "@decaf-ts/harness-terminal", "@decaf-ts/harness-usage", "@decaf-ts/harness-voice", "@decaf-ts/harness-webhook", "@decaf-ts/harness-workflow", "@decaf-ts/harness-workspaces"]);
+    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-chat", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-hooks", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-providers", "@decaf-ts/harness-skills", "@decaf-ts/harness-terminal", "@decaf-ts/harness-usage", "@decaf-ts/harness-voice", "@decaf-ts/harness-webhook", "@decaf-ts/harness-workflow", "@decaf-ts/harness-workspaces"]);
     expect(references).toEqual(["@decaf-ts/harness-dummy"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);

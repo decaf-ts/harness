@@ -15,3 +15,4 @@
 @source "../../../plugins/providers/src/cli/ui/**/*.{html,ts}";
 @source "../../../plugins/usage/src/ui/**/*.{html,ts}";
 @source "../../../plugins/voice/src/ui/**/*.{html,ts}";
+@source "../../../plugins/chat/src/ui/**/*.{html,ts}";
