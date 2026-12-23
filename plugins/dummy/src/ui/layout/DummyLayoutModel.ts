@@ -22,9 +22,7 @@ import { DummySettingsHandler } from "../handlers/settings.handler";
 // The space between the cards: one row of the layout for each card, with the `medium` gap of the library, 24px at any width. In
 // the same row they would be 12px apart. The gap goes here, since a tab is drawn from its model alone.
 /**
- * @description First tab: `top` the fields of the settings, `main` the cards other plugins add
- * @summary In a copy: with no card of others, delete `main` and make the rows 1; with one more group of fields, add a position as
- * `top`, in the next row.
+ * @description First tab: one row for each card
  * @class DummyGeneralModel
  * @extends Model
  */
@@ -51,8 +49,7 @@ export class DummyGeneralModel extends Model {
 }
 
 /**
- * @description Second tab: `main` the list of records
- * @summary In a copy with no list, delete this class and its line in `tabs`.
+ * @description Second tab: the list of records
  * @class DummyNotesModel
  * @extends Model
  */

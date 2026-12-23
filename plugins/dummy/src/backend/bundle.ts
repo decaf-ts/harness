@@ -49,7 +49,7 @@ export const dummyEchoCommand = defineCommand({
   handler: "dummy.echo",
 } as Parameters<typeof defineCommand>[0]);
 
-/** Server side of the plugin: the settings row and the notes with their routes, the ping route and the `dummy.echo` command. Its panels are in `src/ui/panels.ts`. */
+/** Server side of the plugin: the rows with their routes, the ping route and the `dummy.echo` command. Its panels are in `src/ui/panels.ts`. */
 export const dummyBundle = defineBundle({
   name: "dummy",
   register(context: PluginContext): void {

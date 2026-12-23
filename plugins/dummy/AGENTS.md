@@ -38,8 +38,9 @@ and a settings page. What to delete in a copy: JSDoc of `DummyPlugin` (`src/ui/p
 - `src/ui/layout/`: the page, a model with no logic. `static drawnWhileOff` holds because everything in it goes through a handler.
 - `src/ui/handlers/`: one `HarnessSettingsHandler` for each thing that is read and saved, with `load` and `save` only. No other file
   uses the save queue, the toast or a transport to save.
-- `src/ui/components/{notes,guest,ping-card}/` and `src/ui/slots.ts`: the list, the place for cards of other plugins and one of them.
-- `src/shared/models/DummyNote.ts`, `src/shared/notes.ts` and `src/backend/notes.*`: a record, one row for each note.
+- Cards of other plugins: `src/ui/slots.ts` and `src/ui/components/guest/` are the place, `src/ui/components/ping-card/` one card.
+- A list of records: `src/ui/components/notes/`, `src/shared/models/DummyNote.ts` with one row for each note, `src/shared/notes.ts` and
+  `src/backend/notes.*`.
 
 ## Tests
 

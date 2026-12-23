@@ -40,13 +40,21 @@ import { DUMMY_SLOTS } from "./slots";
  * 4. Delete the texts `dummy.layout` and `dummy.notes` of `i18n/`, and the sections "Form B" of `README.md` and `AGENTS.md`.
  *
  * **To keep form B**, change nothing: `settings` stays, because `saveSettings` sends only the fields of that model.
- * - Without the list: step 1 for `components/notes/`, `handlers/notes.handler.ts`, `transport/notes.*` and the files of notes of
- *   `shared/`, `backend/` and `tests/`; step 3 for the lines of the notes; in `layout/DummyLayoutModel.ts` the class
- *   `DummyNotesModel` with its import, tab and provider, and in its spec what it says of the notes; the texts `dummy.notes` and
- *   `dummy.layout.notes`.
- * - Without cards of other plugins: `components/{guest,ping-card}/`, `slots.ts`, `start()` and its imports, `DummyPingCard` here, in
- *   `panels.ts` and in `public-api.ts`; in the layout, `main` of `DummyGeneralModel` with its import and provider, and 1 row; in its
- *   spec what it says of that card; the text `dummy.layout.card`.
+ *
+ * Without the list of notes:
+ * 1. Delete `components/notes/`, `handlers/notes.handler.ts` and `transport/notes.*` of `src/ui/`; the files of notes of step 1 above
+ *    in `src/shared/`, `src/backend/` and `tests/`.
+ * 2. The lines of notes of step 3 above; in `layout/DummyLayoutModel.ts` the class `DummyNotesModel`, its tab, and the import and the
+ *    provider of `DcfHarnessDummyNotesComponent`; in `DummyLayoutModel.spec.ts` every line marked `// list`.
+ * 3. The texts `dummy.notes` and `dummy.layout.notes`; in `README.md` and `AGENTS.md`, the point "A list of records".
+ *
+ * Without cards of other plugins:
+ * 1. Delete `components/{guest,ping-card}/` and `slots.ts` of `src/ui/`.
+ * 2. In this file delete `start()`, `DummyPingCard` in `panels`, and the imports of `@angular/core`, `registerPanelSlots`,
+ *    `DummyPingCard` and `DUMMY_SLOTS`; the class `DummyPingCard` in `panels.ts`; the lines of `guest` and `ping-card` in
+ *    `public-api.ts`; in `DummyLayoutModel.ts` the property `main` of `DummyGeneralModel` with its comment, the import and the provider
+ *    of `DcfHarnessDummyGuestComponent`; in `DummyLayoutModel.spec.ts` every line marked `// cards`.
+ * 3. The text `dummy.layout.card`; in `README.md` and `AGENTS.md`, the point "Cards of other plugins".
  */
 @panel({ id: "dummy.settings", pluginId: "dummy", slot: "sidebar.settings", title: "dummy.settings.title", order: 200 })
 export class DummyPlugin extends HarnessPlugin {

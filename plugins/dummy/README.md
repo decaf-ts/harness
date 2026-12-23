@@ -31,10 +31,10 @@ it in one card: form A, as the Browser page. Rules: skill `harness-settings`.
 With `layout` in the plugin class, as here, the page is `src/ui/layout/DummyLayoutModel.ts`: tabs over cards, as the General page. It
 has, once each:
 
-- **a group of fields**, drawn by `DcfHarnessSettingsGroupComponent` of the core and saved by `handlers/settings.handler.ts`;
-- **cards of other plugins** (`components/guest/`, `slots.ts`): the page declares the slot `settings.dummy.card`, and another plugin
-  fills it with a `@panel`. Here `DummyPingCard` of `panels.ts` does it (`components/ping-card/`);
-- **a list of records** (`components/notes/`, `handlers/notes.handler.ts`): add, delete after a question, empty state. The notes are
+- **A group of fields**, drawn by `DcfHarnessSettingsGroupComponent` of the core and saved by `handlers/settings.handler.ts`.
+- **Cards of other plugins** (`components/guest/`, `slots.ts`): the page declares the slot `settings.dummy.card`, and another plugin
+  fills it with a `@panel`. Here `DummyPingCard` of `panels.ts` does it (`components/ping-card/`).
+- **A list of records** (`components/notes/`, `handlers/notes.handler.ts`): add, delete after a question, empty state. The notes are
   `DummyNote`, one row for each: `GET` and `POST /dummy/notes`, `DELETE /dummy/notes/:id`.
 
 ## Manifest
