@@ -20,7 +20,10 @@ Let a dictation of the voice plugin last more than 29 seconds. One recording run
 - Done: first version of the plugin, approved in three reviews and in `refactoring` at `a3daa16f`, pushed. Reports in `workdocs/ai/tasks/.history/voice-plugin/`.
 - Done: comparison with SKT Voice and the order of what is missing, `workdocs/ai/analisys/ANALYSIS-23-12-2026-voice-from-skt-voice.md`; this work is item 1 of its section 4.
 - Not started: the cuts. No code, no spec, no measure.
-- Not verified: the owner has not used the microphone in the application yet (`workdocs/ai/reviews/HANDOFF-23-12-2026-02-validar-uso-clis-do-claude-e-voz.md`). What he finds there comes before this work.
+- Done: the microphone button stayed disabled until a first recording, because the engine was only probed by a start. Fixed in `3ad52bd6` (`workdocs/ai/tasks/voice-mic-disabled/REPORT.md`), **not pushed and not reviewed yet**. The engine is now built and probed at the start of the server and after a change of settings; `VoiceService` changed, so read it again before planning.
+- Not verified: **no recording was ever run from the microphone to the text**, by the owner or by an agent. He tests it in the browser (`workdocs/ai/reviews/HANDOFF-23-12-2026-02-validar-uso-clis-do-claude-e-voz.md`), in English, as the local model does not list Portuguese. What he finds comes before this work.
+
+First steps of the next session, in order: ask the owner how the test went; an independent review of `3ad52bd6`; push it on his word and move `workdocs/ai/tasks/voice-mic-disabled` to `.history`; then the cuts.
 
 ### Where the 29 seconds live (read in the code, 2026-12-23)
 
@@ -92,6 +95,14 @@ Use a recorded file, never the microphone of the owner without asking.
 - `workdocs/ai/tasks/.history/voice-plugin/` (`REPORT.md`, `REVIEW.md`, `REVIEW-2.md`, `REVIEW-3.md`)
 - `plugins/voice/AGENTS.md`, `plugins/voice/README.md`, `plugins/voice/src/backend/engines/contract.ts`
 - `workdocs/ai/artifacts/TICKET-23-12-2026-16-voice-settings-routes-stop-with-the-plugin.md`
-- Branch `refactoring`, `a3daa16f`
+- Branch `refactoring`, `3ad52bd6`
+
+## Agreed with the owner, outside this work
+
+- **Voice in the harness:** the rest of SKT Voice comes later (engines with Portuguese, stop by silence, review of the text, speech, GPU, microphone of the browser, meetings). He still has to send the numbers of the models that stay (section 7 of the analysis) and to decide what goes to for-os and what stays here.
+- **Pocket TTS in the DSH:** `/home/demerson/development/saaskit/harness/dsh/workdocs/ai/artifacts/TICKET-23-12-2026-01-integrate-pocket-tts-as-a-narrator-model.md`, not committed. Open: his yes to ship the model that clones inside the plugin in place of a token; the female voice (Lola, or a clone of Dora, Capitu or Adriana).
+- **Screens to look at** and four decisions: the walk named above.
+- **"Usar permissões do agente"** will follow the permissions of the agent created in the harness, when they exist.
+- Small tickets of the reviews: `TICKET-23-12-2026-04` to `-09` and `-16`.
 
 Owner's rules for the work: no browser validation by agents (he walks the screens), no attribution of an AI in commits, `DECAF-895` in every subject, no push without his word.
