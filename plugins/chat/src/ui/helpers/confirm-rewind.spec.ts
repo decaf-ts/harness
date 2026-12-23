@@ -13,20 +13,15 @@ const translator = (language: string) => {
   return (key: string): string => key.split(".").reduce((node, part) => node?.[part], catalog) ?? key;
 };
 
-function draw(language: string, reply: string | null): HTMLElement {
+function draw(language: string, reply: string): HTMLElement {
   const root = document.createElement("div");
   root.innerHTML = rewindQuestion(translator(language), reply);
   return root;
 }
 
 describe("the question before a rewind", () => {
-  it.each([
-    ["en", "done"],
-    ["pt", "done"],
-    ["en", null],
-    ["pt", null],
-  ])("names what happens, with no missing text: %s %s", (language, reply) => {
-    const root = draw(language, reply);
+  it.each(["en", "pt"])("names what happens, with no missing text: %s", (language) => {
+    const root = draw(language, "done");
     expect(root.querySelectorAll("li")).toHaveLength(4);
     expect(root.textContent).not.toContain("rewind.confirm");
   });
@@ -39,13 +34,10 @@ describe("the question before a rewind", () => {
     expect(text).toContain("Changes already made to files stay as they are");
   });
 
-  it("promises to keep the reply only when the session has it", () => {
-    const stored = draw("en", "done");
-    expect(stored.textContent).toContain("Kept: The turns up to and including this reply");
-    const stopped = draw("en", null);
-    expect(stopped.textContent).toContain("This reply was stopped before it was saved, so it is not kept");
-    expect(stopped.textContent).not.toContain("including this reply");
-    expect(stopped.querySelector("blockquote")).toBeNull();
+  it("promises only what was saved, and quotes the reply as the chosen one", () => {
+    const text = draw("en", "done").textContent;
+    expect(text).toContain("Kept: Everything saved up to this reply. If the reply was stopped, the part that was not saved is lost");
+    expect(text).toContain("Chosen reply:done");
   });
 
   it("quotes the start of the reply as text", () => {

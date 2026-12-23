@@ -702,7 +702,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     const messageId = this.durableIdOf(message);
     try {
       const text = (key: string) => this.translateText(key);
-      const question = rewindQuestion(text, this.isUnstored(message) ? null : messageTextOf(message));
+      const question = rewindQuestion(text, messageTextOf(message));
       const title = text("rewind.confirm.title");
       if (!(await confirmRewind(this.confirmModal, this.environment, title, question))) return;
       if (openSession() !== sessionId || this.running() || !this.rollbackTargets().has(message.id)) {
@@ -732,17 +732,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   }
   /** Id that names an assistant message in the session log; see {@link handleFork}. */
   private durableIdOf(message: AgentChatMessageView): string {
-    return message.durableId ?? this.openerOf(message)?.durableId ?? message.id;
-  }
-  /** Whether the session never stored a live reply: its turn has a stored id and the reply, stopped, has none. */
-  private isUnstored(message: AgentChatMessageView): boolean {
-    return !message.durableId && !!this.openerOf(message)?.durableId;
-  }
-  /** User message that opened the turn of an assistant message. */
-  private openerOf(message: AgentChatMessageView): AgentChatMessageView | undefined {
+    if (message.durableId) return message.durableId;
     const messages = this.messages();
     const index = messages.findIndex((candidate) => candidate.id === message.id);
-    return messages.slice(0, Math.max(index, 0)).reverse().find((candidate) => candidate.role === "user");
+    const opener = messages.slice(0, Math.max(index, 0)).reverse().find((candidate) => candidate.role === "user");
+    return opener?.durableId ?? message.id;
   }
   /** Tool name carried by a pending approval interaction, or `null`. */
   protected approvalToolName(interaction: TerminalInteractionSnapshot): string | null {

@@ -7,8 +7,7 @@
       "body": "The conversation continues from this point. Everything after it is left out.",
       "forkAt": {
         "label": "Kept",
-        "value": "The turns up to and including this reply",
-        "stopped": "The turns up to this one. This reply was stopped before it was saved, so it is not kept"
+        "value": "Everything saved up to this reply. If the reply was stopped, the part that was not saved is lost"
       },
       "child": {
         "label": "New session",
@@ -22,6 +21,7 @@
         "label": "Files",
         "value": "Changes already made to files stay as they are"
       },
+      "reply": "Chosen reply",
       "changed": "The conversation changed while the question was open. Nothing was rolled back.",
       "confirm": "Retract and continue",
       "cancel": "Cancel"

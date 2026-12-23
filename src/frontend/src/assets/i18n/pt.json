@@ -7,8 +7,7 @@
       "body": "A conversa continua a partir deste ponto. Tudo o que vem depois fica de fora.",
       "forkAt": {
         "label": "Mantido",
-        "value": "Os turnos até esta resposta, com ela incluída",
-        "stopped": "Os turnos até este. Esta resposta foi interrompida antes de ser salva, por isso não é mantida"
+        "value": "Tudo o que foi salvo até esta resposta. Se a resposta foi interrompida, a parte que não foi salva se perde"
       },
       "child": {
         "label": "Nova sessão",
@@ -22,6 +21,7 @@
         "label": "Arquivos",
         "value": "As alterações já feitas em arquivos continuam como estão"
       },
+      "reply": "Resposta escolhida",
       "changed": "A conversa mudou enquanto a pergunta estava aberta. Nada foi revertido.",
       "confirm": "Reverter e continuar",
       "cancel": "Cancelar"
