@@ -20,6 +20,11 @@ import { DcfHarnessProvidersPaneComponent } from "../components/pane/pane.compon
 import { PROVIDER_FORM } from "../handlers/form.handler";
 import { ProvidersHeadingHandler } from "../handlers/heading.handler";
 
+/** The refresh icon of the sprite, as the button takes an icon. */
+const REFRESH_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
+  '<use href="assets/icons-sprites.svg#tabler-refresh"></use></svg>';
+
 /**
  * @description Title, text and buttons over the card
  * @class ProvidersHeadingModel
@@ -40,8 +45,10 @@ export class ProvidersHeadingModel extends Model {
   @uilayoutprop("expand", 1)
   title!: string;
 
+  // Icon only: the library button translates the name, its icon component does not.
   @uielement("ngx-decaf-button", {
-    label: "harness.ai.providers.refresh",
+    ariaLabel: "harness.ai.providers.refresh",
+    startIcon: REFRESH_ICON,
     type: "button",
     fill: "outline",
     size: "small",
@@ -105,9 +112,6 @@ export class ProviderDetailModel extends Model {
 
   @uichild(ProviderFormModel.name, "ngx-decaf-section")
   form?: ProviderFormModel;
-
-  @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "key" })
-  key!: string;
 
   @uislot(DcfHarnessProvidersModelsComponent, "main")
   models!: string;

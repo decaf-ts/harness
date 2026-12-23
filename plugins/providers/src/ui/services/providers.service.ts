@@ -33,7 +33,20 @@ export interface ProviderFormRef {
   readonly formGroup?: FormGroup;
   /** Name the id of the form element ends with. */
   readonly uid: () => string;
+  /** Session of the render: it holds the field components. */
+  readonly session?: () =>
+    | { readonly componentRefs?: readonly ProviderFieldRef[] }
+    | undefined;
 }
+
+/** A field drawn by the renderer. */
+export interface ProviderFieldRef {
+  readonly instance: unknown;
+  setInput(name: string, value: unknown): void;
+}
+
+/** Id of the right position of the section, which the tabs control. */
+export const PANEL_ID = "dcf-harness-providers-panel";
 
 /** Id of the draft: no stored provider can have it. */
 export const DRAFT_PROVIDER = "+";
@@ -192,11 +205,28 @@ export class DcfHarnessProvidersService {
     if (!row || !group?.get("baseUrl")) return;
     group.reset({ protocol: row.protocol, baseUrl: row.baseUrl, apiKey: "" });
     this.formOwner = row.id;
+    this.showStoredKey();
     if (this.asking.has(row.id)) this.askForKey();
     // A select has no native change event: its control says it changed.
     this.protocolChanges = group
       .get("protocol")
       ?.valueChanges.subscribe(() => this.commitForm());
+  }
+
+  /** The helper of the key field says that a key is stored: the server never gives it back. */
+  private showStoredKey(tries = 5): void {
+    const field = this.form
+      ?.session?.()
+      ?.componentRefs?.find(
+        ({ instance }) => (instance as { name?: () => string }).name?.() === "apiKey"
+      );
+    // The renderer may draw the fields after the form.
+    if (!field) {
+      if (tries) setTimeout(() => this.showStoredKey(tries - 1));
+      return;
+    }
+    const row = this.entries().find(({ id }) => id === this.formOwner);
+    field.setInput("helperText", row?.hasCredential ? "harness.ai.providers.keyStored" : "");
   }
 
   /** Says on the key field that the key has to be typed for the new host. */
@@ -655,6 +685,7 @@ export class DcfHarnessProvidersService {
   private clearKey(id: string, key: string): void {
     this.replace(id, { hasCredential: true });
     if (this.formOwner !== id) return;
+    this.showStoredKey();
     const control = this.form?.formGroup?.get("apiKey");
     // The library input binds the typed text on the next render: clearing before it would be undone.
     setTimeout(() => {

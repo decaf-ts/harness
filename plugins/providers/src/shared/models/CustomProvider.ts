@@ -91,6 +91,15 @@ export class CustomProvider extends Model {
   @required()
   label!: string;
 
+  /** HTTPS base URL used for completions and the connection test. */
+  @required()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.baseUrlLabel",
+    placeholder: "https://api.example.com/v1",
+    type: "text",
+  })
+  baseUrl!: string;
+
   /**
    * API protocol the provider speaks. A row saved before the field existed has
    * none; the service reads it as the default one.
@@ -104,15 +113,6 @@ export class CustomProvider extends Model {
     translatable: false,
   })
   protocol!: ProviderProtocol;
-
-  /** HTTPS base URL used for completions and the connection test. */
-  @required()
-  @uielement("ngx-decaf-crud-field", {
-    label: "harness.ai.providers.baseUrlLabel",
-    placeholder: "https://api.example.com/v1",
-    type: "text",
-  })
-  baseUrl!: string;
 
   /**
    * Key typed in the form. It exists only there and in the request that carries

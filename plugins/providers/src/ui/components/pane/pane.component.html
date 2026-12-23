@@ -92,12 +92,6 @@
         }
       </div>
     </div>
-  } @else if (part() === "key") {
-    @if (provider.hasCredential) {
-      <p [class]="resolvedTheme().muted" data-testid="provider-key-stored">
-        {{ "harness.ai.providers.keyStored" | translate }}
-      </p>
-    }
   } @else {
     <div [class]="resolvedTheme().root + ' ' + className()">
       <div role="status" data-testid="provider-notice">
@@ -132,38 +126,4 @@
       }
     </div>
   }
-}
-
-@if (part() === "header") {
-  <ngx-decaf-harness-modal
-    [open]="!!state.removal()"
-    (closeEvent)="state.removal.set(null)"
-    [title]="'harness.ai.providers.removeTitle' | translate: { provider: state.removal()?.provider?.label ?? '' }"
-    size="small"
-  >
-    @if (state.removal(); as pending) {
-      <div data-testid="provider-removal">
-        @if (pending.sessions.length) {
-          <p [class]="resolvedTheme().muted">
-            {{ "harness.ai.providers.removeSessions" | translate: { count: pending.sessions.length } }}
-          </p>
-          <ul [class]="resolvedTheme().pinned">
-            @for (session of pending.sessions; track session.sessionId) {
-              <li>{{ session.title }}</li>
-            }
-          </ul>
-        } @else {
-          <p [class]="resolvedTheme().muted">{{ "harness.ai.providers.removeNoPinned" | translate }}</p>
-        }
-      </div>
-    }
-    <div dcfModalFooter [class]="resolvedTheme().footer">
-      <ngx-decaf-button type="button" fill="outline" data-testid="provider-removal-cancel" (clickEvent)="state.removal.set(null)">
-        {{ "harness.ai.providers.removeKeep" | translate }}
-      </ngx-decaf-button>
-      <ngx-decaf-button type="button" color="danger" data-testid="provider-removal-confirm" (clickEvent)="remove()">
-        {{ "harness.ai.providers.removeConfirm" | translate }}
-      </ngx-decaf-button>
-    </div>
-  </ngx-decaf-harness-modal>
 }

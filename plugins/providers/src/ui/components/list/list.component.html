@@ -45,11 +45,24 @@
         [unstyled]="true"
         [className]="selected ? resolvedTheme().tab + ' ' + resolvedTheme().selected : resolvedTheme().tab"
         [tabIndex]="selected ? 0 : -1"
-        [harnessInnerAria]="{ role: 'tab', 'aria-selected': selected }"
+        [harnessInnerAria]="{ role: 'tab', 'aria-selected': selected, 'aria-controls': panelId }"
         [attr.data-testid]="'provider-tab-' + provider.id"
         (clickEvent)="state.select(provider.id)"
         (keydown)="handleKey($event, index)"
       >
+        @let mark = markOf(provider);
+        @if (mark.kind === "image") {
+          <img
+            [ngClass]="mark.darkSrc ? resolvedTheme().mark + ' dark:hidden' : resolvedTheme().mark"
+            [src]="mark.src"
+            alt=""
+          />
+          @if (mark.darkSrc) {
+            <img [ngClass]="resolvedTheme().mark + ' hidden dark:block'" [src]="mark.darkSrc" alt="" />
+          }
+        } @else if (mark.kind === "icon") {
+          <ngx-decaf-icon [name]="mark.name" size="small" aria-hidden="true" />
+        }
         <span [ngClass]="resolvedTheme().name" data-name>{{ provider.label }}</span>
         <span [ngClass]="resolvedTheme().dot[status]" [attr.data-status]="status" aria-hidden="true"></span>
         <span class="sr-only">{{ "harness.ai.providers.status." + status | translate }}</span>

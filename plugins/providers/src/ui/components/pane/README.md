@@ -3,10 +3,10 @@
 `DcfHarnessProvidersPaneComponent` (`ngx-decaf-harness-providers-pane`): what surrounds the form on the right
 position of the providers section. It reads `DcfHarnessProvidersService`.
 
-- Inputs: `part` (`header`, `key` or `status`), `theme`, `className`, `uid`.
+- Inputs: `part` (`header` or `status`), `theme`, `className`, `uid`.
 - `header`: name (renamed in place: Enter or leaving saves, Escape cancels), switch, connection test and its
-  result, menu (Rename, Delete) and the confirmation that names the sessions of the provider.
-- `key`: under the form, that a key is stored.
+  result, menu (Rename, Delete) with the library confirmation that names the sessions of the provider; it makes the
+  section around it the `tabpanel` of the tabs.
 - `status`: save notice, failed save with retry, failure of an action.
 - **Do not regress:** the switch listens to `changeEvent`; `checkedChange` also fires on first render.
 

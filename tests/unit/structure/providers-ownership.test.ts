@@ -51,7 +51,6 @@ describe("no vendor code is left", () => {
     expect(layout.match(/@uislot\([^)]*\)/g)).toEqual([
       '@uislot(DcfRendererComponent, "main", PROVIDER_FORM)',
       '@uislot(DcfHarnessProvidersPaneComponent, "main", { part: "header" })',
-      '@uislot(DcfHarnessProvidersPaneComponent, "main", { part: "key" })',
       '@uislot(DcfHarnessProvidersModelsComponent, "main")',
       '@uislot(DcfHarnessProvidersPaneComponent, "main", { part: "status" })',
       '@uislot(DcfHarnessProvidersListComponent, "main", undefined, { layout: 1 })',

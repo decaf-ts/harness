@@ -20,6 +20,7 @@ import {
   DcfAlertComponent,
   DcfButtonComponent,
   DcfEmptyStateComponent,
+  DcfIconComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -27,10 +28,12 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { resolveProviderMark } from "@harness/agent";
 import { HarnessInnerAriaDirective } from "@harness/ui";
+import type { ProviderSettingsView } from "../../../shared/contracts";
 import { ProvidersHeadingHandler } from "../../handlers/heading.handler";
 import { followTheme } from "../../helpers/theme";
-import { DcfHarnessProvidersService } from "../../services/providers.service";
+import { PANEL_ID, DcfHarnessProvidersService } from "../../services/providers.service";
 import { harnessProvidersListTheme, type IHarnessProvidersListTheme } from "./theme";
 
 /**
@@ -46,6 +49,7 @@ import { harnessProvidersListTheme, type IHarnessProvidersListTheme } from "./th
     DcfAlertComponent,
     DcfButtonComponent,
     DcfEmptyStateComponent,
+    DcfIconComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
@@ -73,6 +77,7 @@ export class DcfHarnessProvidersListComponent implements IDecafComponent, OnInit
   readonly enableDarkMode = input(true);
 
   protected readonly state = inject(DcfHarnessProvidersService);
+  protected readonly panelId = PANEL_ID;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
@@ -89,6 +94,11 @@ export class DcfHarnessProvidersListComponent implements IDecafComponent, OnInit
   ngOnDestroy(): void {
     this.state.commitForm();
     this.state.discardDraft();
+  }
+
+  /** The mark the chat shows for the same provider. */
+  protected markOf(provider: ProviderSettingsView): ReturnType<typeof resolveProviderMark> {
+    return resolveProviderMark(provider.id, provider.baseUrl);
   }
 
   /** Arrows, Home and End move through the providers, as tabs do. */

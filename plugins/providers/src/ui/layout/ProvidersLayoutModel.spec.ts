@@ -13,6 +13,7 @@ import { harnessProvidersListTheme } from '../components/list/theme';
 import { harnessProvidersModelsTheme } from '../components/models/theme';
 import { harnessProvidersPaneTheme } from '../components/pane/theme';
 import { en, pt } from '../../../../../src/ui/harness/testing/catalogs';
+import { DcfHarnessProvidersPaneComponent } from '../components/pane/pane.component';
 import { DcfHarnessProvidersModelsComponent } from '../components/models/models.component';
 import { DcfHarnessProvidersService } from '../services/providers.service';
 import { PROVIDERS_TRANSPORT } from '../transport/providers.transport';
@@ -185,12 +186,19 @@ describe('providers settings', () => {
   it('draws the three fields of the model, with no button and no id or name', async () => {
     await open(provider('acme'));
     const form = find('form')!;
-    expect([...form.querySelectorAll('input[name]')].map((field) => field.getAttribute('name')).filter((name) => name !== 'protocol')).toEqual([
-      'baseUrl',
-      'apiKey',
-    ]);
+    // Base URL, format, key.
+    expect(form.textContent!.indexOf('Base URL')).toBeLessThan(form.textContent!.indexOf(en['harness'].ai.providers.protocolLabel));
+    expect(
+      form.textContent!.indexOf(en['harness'].ai.providers.protocolLabel)
+    ).toBeGreaterThan(-1);
+    const password = form.querySelector('ngx-decaf-password-field')!;
+    const protocol = [...form.querySelectorAll('ngx-decaf-crud-field')].at(-1)!;
+    expect(protocol.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(input('apiKey').type).toBe('password');
-    expect(find('[data-testid="provider-key-stored"]')!.textContent).toContain(en['harness'].ai.providers.keyStored);
+    await until(() => expect(find('ngx-decaf-password-field')!.textContent).toContain(en['harness'].ai.providers.keyStored));
+    expect(find('[role="tabpanel"] form')).not.toBeNull();
+    expect(find('[role="tab"]')!.getAttribute('aria-controls')).toBe(find('[role="tabpanel"]')!.id);
+    expect(find(`[aria-label="${en['harness'].ai.providers.refresh}"]`)).not.toBeNull();
     await until(() => expect(switchOf('provider-enabled').getAttribute('aria-label')).toBe(en['harness'].ai.providers.enabled));
     expect(switchOf('provider-model-enabled', '[data-model="beta"] ').getAttribute('aria-label')).toBe('Use beta');
     expect(form.querySelector('[data-testid="submit-btn"]')!.closest('.hidden')).not.toBeNull();
@@ -292,14 +300,23 @@ describe('providers settings', () => {
     expect(transport['update']).toHaveBeenCalledExactlyOnceWith('acme', { label: 'Renamed' });
     expect(tabs()[0]).toBe('Renamed');
 
+    // The library confirmation does not answer in jsdom: its answer is given here.
+    const confirm = vi
+      .spyOn(
+        DcfHarnessProvidersPaneComponent.prototype as unknown as {
+          confirmRemoval: (title: string, message: string) => Promise<boolean>;
+        },
+        'confirmRemoval'
+      )
+      .mockResolvedValue(false);
     await click('provider-menu');
     await click('provider-delete');
-    await until(() => expect(find('[data-testid="provider-removal"]')?.textContent).toContain('My session'));
-    await click('provider-removal-cancel');
+    await until(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(confirm.mock.calls[0][1]).toContain('<li>My session</li>');
     expect(transport['remove']).not.toHaveBeenCalled();
+    confirm.mockResolvedValue(true);
     await click('provider-menu');
     await click('provider-delete');
-    await click('provider-removal-confirm');
     await until(() => expect(tabs()).toEqual(['Provider other']));
     await until(() => expect(document.activeElement).toBe(find('[role="tab"]')));
   });
