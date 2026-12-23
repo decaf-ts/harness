@@ -125,7 +125,10 @@ which are the hard ones to port.
   (https://github.com/RobViren/kvoicewalk, Apache-2.0) gets near a target audio by trial and error; approximate and slow, not tried.
 - Pocket TTS: one Brazilian voice, Rafael (male). The other ready voices speak Portuguese, probably with an accent. It cannot read the
   voice files of Kokoro, but it clones an audio made by Kokoro.
-- **Female voice for Pocket TTS, no install**: (1) make it from a description at
+- **Female voices that already come with Pocket TTS**, the fastest way: they speak Portuguese too, probably with the accent of their
+  language. English: Anna, Jane, Azelma, Caro Davy, Eponine, Eve, Fantine, Mary, Vera. French: Estelle. Spanish: Lola. The Portuguese
+  model has a file for each one (6 to 7 MB). Hear them at https://kyutai.org/tts/, Portuguese, choosing the voice.
+- **New female voice for Pocket TTS, no install**: (1) make it from a description at
   https://huggingface.co/spaces/Qwen/Qwen3-TTS-Voice-Design, in Portuguese, about 25 s, and download the audio; (2) hear it at
   https://huggingface.co/spaces/KevinAHM/pocket-tts-web, Portuguese, uploading that audio. Check the accent: the model says only
   "Portuguese". The audio itself is the voice; the plugin can convert it once.
