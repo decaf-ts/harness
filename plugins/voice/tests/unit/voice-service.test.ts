@@ -237,7 +237,9 @@ describe("voice service", () => {
     await voice.cancel();
     gate.resolve();
     await flushAsync();
-    expect((await voice.status()).hasPendingText).toBe(false);
+    const status = await voice.status();
+    expect(status.hasPendingText).toBe(false);
+    expect(status.recordingId).toBeNull();
     await expect(voice.stop()).rejects.toThrow(/Nothing is recording/);
   });
 
@@ -305,6 +307,15 @@ describe("voice service", () => {
     await voice.start();
     expect((await voice.status()).phase).toBe("recording");
     await voice.stop();
+  });
+
+  it("a limit end that fails to transcribe leaves no recording id behind", async () => {
+    mockNextEngine = fakeEngine({ stopError: "the endpoint is down" });
+    await startSettings();
+    expect((await voice.start()).recordingId).not.toBeNull();
+    await jest.advanceTimersByTimeAsync(2000);
+    await flushAsync();
+    expect((await voice.status()).recordingId).toBeNull();
   });
 
   it("dispose removes the settings listener, so no turn-on cycle leaks one", async () => {

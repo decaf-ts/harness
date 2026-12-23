@@ -104,7 +104,7 @@ Full suite not run (page: no full suite). No browser validation (page: the owner
    (recreate with `ln -sfn ../../plugins/voice node_modules/@decaf-ts/harness-voice`).
 2. Enable the plugin (it is default off): `PLUGINS__ENABLED__0=@decaf-ts/harness-voice`, or
    `POST /plugins/voice/enable`, or the `harness_plugins` tool.
-3. Settings → Voice: turn `Enabled` on; `Backend` `Local model` for dictation on this machine
+3. Settings → Voice (`Enabled` is the switch of the plugin, on since step 2): `Backend` `Local model` for dictation on this machine
    (first use downloads ~17 MB; the button shows "Preparing…"), or `Remote endpoint` with the
    endpoint/model/key; pick the language (`auto` first; the local model does not list
    Portuguese — for Portuguese use a remote backend); the key is stored encrypted, never
@@ -200,6 +200,14 @@ Commit `fix(voice): a recording is owned by the component that started it`:
   nothing, and a pending text of another tab waits for a press`, `a recording of another tab
   shows busy, sends nothing, and ends without an error here`. The two-tab tests mount two
   components on the shared fake server; the second also orders the other tab's poll first.
+  Correction after REVIEW-3 note a): `two tabs: when the other tab polls first, the text still
+  lands in the one that started` passes without the fix too, as it counts the deliveries and not
+  the tab that got them — it pins non-regression and is not a fail-first proof. The other three
+  tests of the mic spec are.
+- Closed later, REVIEW-3 note b): a recording ended by the limit that fails to transcribe, or whose
+  transcription is cancelled, clears `recordingId`. Tests: `a limit end that fails to transcribe
+  leaves no recording id behind` and `a cancel during the transcription of the limit delivers no
+  text` (both fail first).
 - Notes b) to e) of REVIEW-2 stay as they are; note a) is corrected in the Fix round 1 rows
   above. The spec texts (AGENTS.md, PARITY.md, README.md, workdocs) belong to another agent:
   untouched, except this REPORT.
