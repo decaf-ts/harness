@@ -51,7 +51,9 @@ press to stop; `hold`: records while the key is held), `whisperModel`, `silenceS
 each browser; empty, or a name this browser does not have, is the default one.
 
 `auto` takes the light model of for-os, then the active Whisper model, then Parakeet, then the
-endpoint (address and key), then the browser; an engine that does not load is left out until the settings or installs change. An
+endpoint (address and key), then the browser; an engine that does not load, or a local one that gives no
+answer in time, is left out until the settings or installs change; with only the browser left the
+answer is `409` with what failed. An
 explicit choice never goes to another engine.
 
 A raw `credential` value is stored in the encrypted secret store under

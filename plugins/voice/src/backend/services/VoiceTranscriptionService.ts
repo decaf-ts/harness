@@ -11,6 +11,7 @@ import { dropSilenceArtifact } from "../../shared/audio/silence.js";
 import { VoiceError, VoiceTranscriptionError } from "../../shared/errors.js";
 import {
   VOICE_MAX_RECORDING_BYTES,
+  VOICE_MAX_SECONDS_LIMIT,
   VOICE_PIECE_SECONDS,
   type VoiceEngineId,
   type VoiceEngineState,
@@ -45,11 +46,11 @@ export interface VoiceTranscriptionOptions {
  * @description Checks the body of a transcription
  * @param {Buffer} audio - 16 kHz mono PCM16LE of one whole recording.
  * @return {void}
- * @throws {VoiceTranscriptionError} 400 empty or with half a sample; 413 over 600 seconds.
+ * @throws {VoiceTranscriptionError} 400 empty or with half a sample; 413 over `VOICE_MAX_SECONDS_LIMIT`.
  */
 function assertRecording(audio: Buffer): void {
   if (audio.length > VOICE_MAX_RECORDING_BYTES) {
-    throw new VoiceTranscriptionError("A recording has at most 600 seconds", 413);
+    throw new VoiceTranscriptionError(`A recording has at most ${VOICE_MAX_SECONDS_LIMIT} seconds`, 413);
   }
   if (!audio.length || audio.length % 2) {
     throw new VoiceTranscriptionError("The body must be 16 kHz mono PCM16 samples", 400);
@@ -100,6 +101,8 @@ export class VoiceTranscriptionService extends Service {
   private off = new AbortController();
   /** A driver that failed, left alone until the settings change. */
   private gpuBroken = false;
+  /** Why the last engine `auto` left out failed; said while only the browser is left. */
+  private lastFailure = "";
 
   constructor() {
     super();
@@ -172,7 +175,14 @@ export class VoiceTranscriptionService extends Service {
     for (;;) {
       const { resolved, engines } = await resolver.describe(settings);
       if (resolved === "browser") {
-        throw new VoiceTranscriptionError("The browser is the engine: no audio comes to the server", 409);
+        // Said again to the second try of the client, which arrives with the engine already left out.
+        const leftOut = settings.backend === "auto" && engines.some((one) => one.reason === "voice.engine.unavailable");
+        throw new VoiceTranscriptionError(
+          leftOut
+            ? `${this.lastFailure}. The next recording uses the recognition of the browser`
+            : "The browser is the engine: no audio comes to the server",
+          409
+        );
       }
       const state = engines.find((engine) => engine.id === resolved);
       if (!state?.usable) {
@@ -181,11 +191,15 @@ export class VoiceTranscriptionService extends Service {
       }
       try {
         const result = await this.run(resolved, settings, audio, signal);
-        log.info("Transcribed a piece", { engine: resolved, device: result.device, characters: result.text.length });
+        log.info("Transcribed a recording", { engine: resolved, device: result.device, characters: result.text.length });
         return { ...result, engine: resolved };
       } catch (error: unknown) {
-        const failed = error instanceof VoiceError && error.code === 503;
+        // A local engine that gives no answer is one that does not work here; a slow server stays.
+        const failed =
+          error instanceof VoiceError && (error.code === 503 || (error.code === 504 && resolved !== "remote"));
         if (!failed || settings.backend !== "auto" || signal.aborted) throw error;
+        // The `[Name][code]` of the error is not for the message.
+        this.lastFailure = `The engine "${resolved}" failed: ${error.message.replace(/^(?:\[[^\]]*\])+ /, "")}`;
         log.warn("An engine failed; the next one is tried", { engine: resolved });
         resolver.skip(resolved);
       }

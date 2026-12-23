@@ -125,7 +125,8 @@ export function buildForOsConfig(input: VoiceEngineInput): Config {
 /**
  * @description Turns a piece of audio into text with the local model of for-os
  * @summary for-os transcribes a file: the piece is written as a WAV in a folder only this user
- * reads, gone on every path. Only `file` of the session is read by for-os.
+ * reads, gone on every path. Only `file` of the session is read by for-os. A call given up while
+ * the model is still being prepared closes it once it is there, and transcribes nothing.
  * @param {VoiceEngineInput} input - settings, with `backend: "native"`.
  * @param {Buffer} pcm - 16 kHz mono PCM16LE.
  * @param {AbortSignal} signal - the caller going away.
@@ -149,6 +150,7 @@ export async function transcribeWithForOs(
   const face = module.createEngine("native");
   let abort: (() => void) | undefined;
   let limit: ReturnType<typeof setTimeout> | undefined;
+  let over = false;
   try {
     const file = join(directory, "recording.wav");
     await writeFile(file, toWav(pcm), { mode: 0o600 });
@@ -161,6 +163,11 @@ export async function transcribeWithForOs(
     );
     const run = async (): Promise<string> => {
       await face.prepare(context);
+      // Given up meanwhile: the `dispose` of then came before the model did.
+      if (over) {
+        await face.dispose().catch(() => undefined);
+        return "";
+      }
       const session = { file, directory, startedAt: Date.now() } as unknown as RecordingSession;
       return (await face.transcript(context, session)).text;
     };
@@ -179,6 +186,7 @@ export async function transcribeWithForOs(
     const reason = error instanceof Error ? error.message : String(error);
     throw new VoiceTranscriptionError(`The light model failed: ${reason.slice(0, 200)}`, 503);
   } finally {
+    over = true;
     clearTimeout(limit);
     if (abort) signal.removeEventListener("abort", abort);
     await rm(directory, { recursive: true, force: true });

@@ -129,6 +129,55 @@ describe("voice choice of the engine", () => {
     await stack.settings.update({ keywords: "again" });
     expect((await ask()).engine).toBe("whisper");
     expect(tried).toBe(2);
+
+    // One that never gets ready is left out too; chosen, it keeps its 504.
+    let prepared = 0;
+    const stuck = {
+      ...module,
+      createEngine: () => ({
+        prepare: () => ((prepared += 1), new Promise<never>(() => undefined)),
+        dispose: async () => undefined,
+      }),
+    };
+    await stack.close();
+    stack = await voiceStack({ transcription: { timeoutMs: 1500, load: async () => stuck as never } });
+    stack.installer.ready(...WHISPER);
+    await stack.settings.update({ whisperModel: "turbo" });
+    stack.engines.control({ text: ["instead", "again"] });
+    expect(await ask()).toMatchObject({ engine: "whisper", text: "instead" });
+    expect((await ask()).engine).toBe("whisper");
+    expect(prepared).toBe(1);
+    await stack.settings.update({ backend: "native" });
+    await expect(ask()).rejects.toMatchObject({ code: 504 });
+  });
+
+  it("says what failed when only the browser is left", async () => {
+    const broken = {
+      createEngine: () => ({
+        prepare: async () => {
+          throw new Error("no cactus");
+        },
+        dispose: async () => undefined,
+      }),
+      createEngineContext: () => ({}),
+      createRuntime: () => ({}),
+    };
+    await stack.close();
+    stack = await voiceStack({ transcription: { load: async () => broken as never } });
+    // The first request and the second try of the client.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(ask()).rejects.toMatchObject({
+        code: 409,
+        message: expect.stringMatching(
+          /The engine "native" failed: The light model failed: no cactus\. The next recording uses the recognition of the browser/
+        ),
+      });
+    }
+    await stack.settings.update({ backend: "browser" });
+    await expect(ask()).rejects.toMatchObject({
+      code: 409,
+      message: expect.stringContaining("The browser is the engine: no audio comes to the server"),
+    });
   });
 
   it("C25 an explicit choice never changes engine", async () => {
@@ -220,7 +269,7 @@ describe("voice choice of the engine", () => {
       Logging.setConfig({ level: LogLevel.info });
     }
     const log = lines.join("\n");
-    expect(log).toContain("Transcribed a piece");
+    expect(log).toContain("Transcribed a recording");
     expect(log).not.toContain("segredo falado");
     expect(log).not.toContain("chave-muito-secreta");
   });
@@ -343,9 +392,11 @@ describe("voice choice of the engine", () => {
     expect(forOs.reduce((sum, seconds) => sum + seconds)).toBeCloseTo(65);
 
     await stack.settings.update({ backend: "parakeet" });
-    stack.engines.control({ text: ["um dois", "três", "quatro", "cinco"] });
+    // Sound at every cut, so each piece begins 1 s early and its repeated word is taken out.
+    stack.engines.control({ text: ["um dois", "dois três", "três quatro", "quatro cinco"] });
     const before = pieces().length;
-    expect((await transcribe()).text).toBe("um dois três quatro cinco");
+    const loud = Buffer.from(new Int16Array(65 * 16_000).fill(8000).buffer);
+    expect((await stack.transcription.transcribe(loud, signal())).text).toBe("um dois três quatro cinco");
     const parakeet = pieces().slice(before);
     expect(parakeet).toHaveLength(4);
     for (const seconds of parakeet) expect(seconds).toBeLessThanOrEqual(20);
@@ -382,6 +433,10 @@ describe("voice choice of the engine", () => {
       });
       await expect(stack.transcription.transcribe(piece(0.1), signal())).rejects.toMatchObject({ code: 504 });
       expect((await stack.transcription.transcribe(piece(1), signal())).text).toBe("late");
+      // A length whose two times is not a whole number of milliseconds.
+      const uneven = piece(65 + 1 / 16_000);
+      expect(Number.isInteger(engineTimeoutMs(uneven))).toBe(true);
+      expect((await stack.transcription.transcribe(uneven, signal())).text).toBe("late");
     } finally {
       await new Promise((resolve) => slow.close(resolve));
     }

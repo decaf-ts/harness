@@ -18,12 +18,12 @@ export function toWav(pcm: Buffer): Buffer {
 
 /**
  * How long an engine may take: two times the length of the audio it was given, and never less
- * than `minimum` (120 s).
+ * than `minimum` (120 s). Whole milliseconds, as `AbortSignal.timeout` takes no fraction.
  * @param {Buffer} pcm - 16 kHz mono PCM16LE.
  * @param {number} [minimum] - least time, in milliseconds.
  * @return {number} milliseconds.
  */
 export function engineTimeoutMs(pcm: Buffer, minimum = 120_000): number {
   // 32 bytes are one millisecond of 16 kHz mono PCM16.
-  return Math.max(minimum, (pcm.length / 32) * 2);
+  return Math.max(minimum, Math.ceil((pcm.length / 32) * 2));
 }

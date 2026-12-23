@@ -30,13 +30,17 @@ Branch `voice-microphone`. Code commits `1b8b9826` (order), `bace56e0` (whole re
 | Only the sherpa engine gets a cut recording; Whisper gets it whole | `host/voice.ts` `runLocal` (313-363) |
 | Cut at the quietest 100 ms of the last 5 seconds | `host/sherpa.ts` `splitAtSilence` |
 
+## Review fixes
+
+`engineTimeoutMs` answers whole milliseconds (remote recordings over 60 s failed); under "Automatic" a `504` of a
+local engine (for-os, Whisper, Parakeet: one line) leaves it out; a model of for-os that gets ready after the call was
+given up is closed; `N3` has sound at the cuts; with only the browser left the `409` says what failed; `600` comes
+from the constant. Proofs run again, see `proofs.md`.
+
 ## Flagged decisions
 
-- DECISION FLAGGED FOR REVIEW: a for-os that gives no answer in time ends in `504`, also under "Automatic" (and the
-  browser then sends the recording once more) vs letting `504` fall to the next engine like `503`. C7 says `504` and
-  C2 is about failure. Real risk: for-os `prepare()` downloads its ~17 MB model on first use, inside the 120 s.
 - DECISION FLAGGED FOR REVIEW: a for-os call that times out is abandoned, not killed (it runs in the server
-  process), so it may still be working when the next recording starts vs keeping the queue blocked until it ends.
+  process), so it may still be preparing when the next recording starts (its model is closed once ready) vs keeping the queue blocked until it ends.
 - DECISION FLAGGED FOR REVIEW: `remote.ts` sends with `node:http`/`node:https` vs keeping `fetch`. `fetch` of Node
   stops waiting for the answer at 300 s, so a recording over 150 s could not get the time of C7. No dependency added.
 - DECISION FLAGGED FOR REVIEW: one time budget for all pieces of a recording, a new one for each engine "Automatic"

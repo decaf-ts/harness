@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { buildForOsConfig, captureEnvironment } from "../../src/backend/engines/for-os.js";
+import { buildForOsConfig, captureEnvironment, transcribeWithForOs } from "../../src/backend/engines/for-os.js";
 import type { VoiceEngineInput } from "../../src/backend/engines/for-os.js";
 
 const input: VoiceEngineInput = {
@@ -73,5 +73,28 @@ describe("for-os and Portuguese", () => {
     });
     expect("language" in config).toBe(false);
     expect(config.maxSeconds).toBe(29);
+  });
+});
+
+describe("for-os given up", () => {
+  it("closes a model that gets ready after the call was given up, and transcribes nothing", async () => {
+    let ready: () => void = () => undefined;
+    const done: string[] = [];
+    const module = {
+      createEngine: () => ({
+        prepare: () => new Promise<void>((resolve) => (ready = resolve)),
+        dispose: async () => void done.push("dispose"),
+        transcript: async () => (done.push("transcript"), { text: "late" }),
+      }),
+      createEngineContext: () => ({}),
+      createRuntime: () => ({}),
+    };
+    const signal = new AbortController().signal;
+    await expect(
+      transcribeWithForOs(input, Buffer.alloc(3200), signal, async () => module as never, 10)
+    ).rejects.toMatchObject({ code: 504 });
+    ready();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(done).toEqual(["dispose", "dispose"]);
   });
 });

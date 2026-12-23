@@ -4,7 +4,7 @@ import { Controller, HttpCode, Post, Req, Res } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { VoiceTranscriptionError } from "../../shared/errors.js";
-import { VOICE_MAX_RECORDING_BYTES } from "../../shared/models/VoiceSettings.js";
+import { VOICE_MAX_RECORDING_BYTES, VOICE_MAX_SECONDS_LIMIT } from "../../shared/models/VoiceSettings.js";
 import type { VoiceTranscription, VoiceTranscriptionService } from "../services/VoiceTranscriptionService.js";
 
 /** The part of the answer that tells the caller went away. */
@@ -22,7 +22,7 @@ async function readRecording(request: IncomingMessage): Promise<Buffer> {
   if (type !== "application/octet-stream") {
     throw new VoiceTranscriptionError("The body must be application/octet-stream", 415);
   }
-  const tooLarge = () => new VoiceTranscriptionError("A recording has at most 600 seconds", 413);
+  const tooLarge = () => new VoiceTranscriptionError(`A recording has at most ${VOICE_MAX_SECONDS_LIMIT} seconds`, 413);
   if (Number(request.headers["content-length"] ?? 0) > VOICE_MAX_RECORDING_BYTES) throw tooLarge();
   const chunks: Buffer[] = [];
   let size = 0;
