@@ -4,14 +4,18 @@
  */
 import { GeneralSettingsValidationError } from "./errors.js";
 import {
+  BROWSER_LANGUAGE,
   BUSY_SEND_BEHAVIOURS,
   DEFAULT_CONVERSATION_FONT_SIZE,
   type GeneralSettings,
   HERO_HEADLINE_MAX_LENGTH,
   INTERFACE_LANGUAGES,
+  type InterfaceLanguage,
   MAX_CONVERSATION_FONT_SIZE,
   MIN_CONVERSATION_FONT_SIZE,
+  SERVER_SESSION_PERMISSION,
   SESSION_PERMISSION_MODES,
+  type SessionPermissionMode,
   WORK_DETAILS,
 } from "./models/GeneralSettings.js";
 
@@ -28,7 +32,15 @@ export type GeneralSettingsField =
   | "appTitle";
 
 /** Values the route answers and the screens read. */
-export type GeneralSettingsValues = Pick<GeneralSettings, GeneralSettingsField>;
+export type GeneralSettingsValues = Omit<
+  Pick<GeneralSettings, GeneralSettingsField>,
+  "sessionPermission" | "language"
+> & {
+  /** Approval mode of new sessions; empty keeps the one of the server (`server` in the row). */
+  sessionPermission: SessionPermissionMode;
+  /** Language of the interface; empty follows the browser (`default` in the row). */
+  language: InterfaceLanguage;
+};
 
 /**
  * Reader of each field: the valid value, the default for an empty one, or a throw whose message
@@ -37,8 +49,12 @@ export type GeneralSettingsValues = Pick<GeneralSettings, GeneralSettingsField>;
 const READERS: {
   readonly [Field in GeneralSettingsField]: (value: unknown) => GeneralSettingsValues[Field];
 } = {
-  sessionPermission: (value) => oneOf(value, SESSION_PERMISSION_MODES, "sessionPermission", ""),
-  language: (value) => oneOf(value, INTERFACE_LANGUAGES, "language", ""),
+  sessionPermission: (value) =>
+    value === SERVER_SESSION_PERMISSION
+      ? ""
+      : oneOf(value, SESSION_PERMISSION_MODES, "sessionPermission", ""),
+  language: (value) =>
+    value === BROWSER_LANGUAGE ? "" : oneOf(value, INTERFACE_LANGUAGES, "language", ""),
   workDetail: (value) => oneOf(value, WORK_DETAILS, "workDetail", "standard"),
   busySend: (value) => oneOf(value, BUSY_SEND_BEHAVIOURS, "busySend", "queue"),
   fontSize,

@@ -5,11 +5,10 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { prop } from "@decaf-ts/decoration";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import {
   BROWSER_APPROVAL_MODES,
-  BROWSER_SETTINGS_ID,
   BROWSER_SETTINGS_TABLE,
   type BrowserApprovalMode,
 } from "../constants.js";
@@ -32,88 +31,85 @@ export class BrowserSettings extends Model {
 
   constructor(data?: ModelArg<BrowserSettings>) {
     super(data);
-    const defaults = DEFAULT_BROWSER_SETTINGS as unknown as Record<string, unknown>;
-    for (const [key, value] of Object.entries(defaults)) {
-      if ((this as unknown as Record<string, unknown>)[key] === undefined) {
-        (this as unknown as Record<string, unknown>)[key] = value;
-      }
-    }
-    if (this.id === undefined) this.id = BROWSER_SETTINGS_ID;
+    // `Model` ignores what `super` gets: after this constructor, `@model()` writes the given `data`
+    // over the defaults and skips what is `undefined`.
+    Object.assign(this, DEFAULT_BROWSER_SETTINGS);
   }
 
-  /** Fixed singleton id; always {@link BROWSER_SETTINGS_ID}. */
+  /** Fixed singleton id; always the one of {@link DEFAULT_BROWSER_SETTINGS}. */
   @pk()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.id", hidden: ["create", "update", "read", "delete"] })
-  id: string = BROWSER_SETTINGS_ID;
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.id" })
+  id!: string;
 
   /** Master switch for the browser capability. */
   @prop()
-  @uielement("ngx-decaf-checkbox", { label: "browser.settings.enabled", switcher: true })
-  enabled: boolean = DEFAULT_BROWSER_SETTINGS.enabled;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.enabled", switcher: true })
+  enabled!: boolean;
 
   /** Optional absolute path of the Chrome executable. */
   @prop()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.chromePath", type: "text" })
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.chromePath", type: "text" })
   chromePath?: string;
 
   /** Whether Chromium runs headless. */
   @prop()
-  @uielement("ngx-decaf-checkbox", { label: "browser.settings.headless", switcher: true })
-  headless: boolean = DEFAULT_BROWSER_SETTINGS.headless;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.headless", switcher: true })
+  headless!: boolean;
 
   /** Whether Chromium launches with `--no-sandbox`. */
   @prop()
-  @uielement("ngx-decaf-checkbox", { label: "browser.settings.noSandbox", switcher: true })
-  noSandbox: boolean = DEFAULT_BROWSER_SETTINGS.noSandbox;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.noSandbox", switcher: true })
+  noSandbox!: boolean;
 
   /** Approval mode for mutating tools. */
+  @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "browser.settings.approvalMode",
     type: "select",
-    required: true,
     startEmpty: false,
     options: BROWSER_APPROVAL_MODES.map((value) => ({ value, text: `browser.settings.approvalModes.${value}` })),
   })
-  approvalMode: BrowserApprovalMode = DEFAULT_BROWSER_SETTINGS.approvalMode;
+  approvalMode!: BrowserApprovalMode;
 
   /** Default viewport width in CSS pixels. */
   @prop()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.viewportWidth", type: "number" })
-  viewportWidth: number = DEFAULT_BROWSER_SETTINGS.viewportWidth;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.viewportWidth", type: "number" })
+  viewportWidth!: number;
 
   /** Default viewport height in CSS pixels. */
   @prop()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.viewportHeight", type: "number" })
-  viewportHeight: number = DEFAULT_BROWSER_SETTINGS.viewportHeight;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.viewportHeight", type: "number" })
+  viewportHeight!: number;
 
   /** Tool timeout in milliseconds. */
   @prop()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.toolTimeoutMs", type: "number" })
-  toolTimeoutMs: number = DEFAULT_BROWSER_SETTINGS.toolTimeoutMs;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.toolTimeoutMs", type: "number" })
+  toolTimeoutMs!: number;
 
   /** Maximum wait in seconds for `browser_wait`. */
   @prop()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.maxWaitSeconds", type: "number" })
-  maxWaitSeconds: number = DEFAULT_BROWSER_SETTINGS.maxWaitSeconds;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.maxWaitSeconds", type: "number" })
+  maxWaitSeconds!: number;
 
   /** Maximum script output lines before persisting to a file. */
   @prop()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.scriptMaxLines", type: "number" })
-  scriptMaxLines: number = DEFAULT_BROWSER_SETTINGS.scriptMaxLines;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.scriptMaxLines", type: "number" })
+  scriptMaxLines!: number;
 
   /** Maximum script output bytes before persisting to a file. */
   @prop()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.scriptMaxBytes", type: "number" })
-  scriptMaxBytes: number = DEFAULT_BROWSER_SETTINGS.scriptMaxBytes;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.scriptMaxBytes", type: "number" })
+  scriptMaxBytes!: number;
 
   /** Optional absolute output directory inside the plugin data dir. */
   @prop()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.outputDir", type: "text" })
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.outputDir", type: "text" })
   outputDir?: string;
 
   /** Maximum context observation deltas kept in the session surface. */
   @prop()
-  @uielement("ngx-decaf-crud-field", { label: "browser.settings.maxContextDeltas", type: "number" })
-  maxContextDeltas: number = DEFAULT_BROWSER_SETTINGS.maxContextDeltas;
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.maxContextDeltas", type: "number" })
+  maxContextDeltas!: number;
 }

@@ -23,12 +23,16 @@ import { GENERAL_SETTINGS_TABLE } from "../constants/tables.js";
 export const SESSION_PERMISSION_MODES = ["", "agent", "edits", "auto", "full"] as const;
 /** Languages of the interface; empty keeps the one the browser has. */
 export const INTERFACE_LANGUAGES = ["", "en", "pt"] as const;
+/** Stored value of the empty language: the one of the browser. */
+export const BROWSER_LANGUAGE = "default";
 /** How much of the tool calls the conversation shows. */
 export const WORK_DETAILS = ["standard", "detailed", "verbose"] as const;
 /** What sending does while the agent is running. */
 export const BUSY_SEND_BEHAVIOURS = ["queue", "interrupt"] as const;
 
 export type SessionPermissionMode = (typeof SESSION_PERMISSION_MODES)[number];
+/** Stored value of the empty mode: a row always names one. */
+export const SERVER_SESSION_PERMISSION = "server";
 export type InterfaceLanguage = (typeof INTERFACE_LANGUAGES)[number];
 export type WorkDetail = (typeof WORK_DETAILS)[number];
 export type BusySendBehaviour = (typeof BUSY_SEND_BEHAVIOURS)[number];
@@ -72,7 +76,8 @@ export class GeneralSettings extends Model {
   })
   id!: string;
 
-  /** Approval mode of new sessions. `server` in the form is the empty stored value. */
+  /** Approval mode of new sessions. `server` is the empty value of the route. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "settings.preferences.sessionPermission.label",
@@ -80,26 +85,31 @@ export class GeneralSettings extends Model {
     type: "select",
     startEmpty: false,
     options: [
-      option("sessionPermission", "server"),
+      option("sessionPermission", SERVER_SESSION_PERMISSION),
       ...SESSION_PERMISSION_MODES.filter(Boolean).map((mode) => ({
         value: mode,
         text: `harness.workspace.approval.mode.${mode}`,
       })),
     ],
   })
-  sessionPermission: SessionPermissionMode = "";
+  sessionPermission: Exclude<SessionPermissionMode, ""> | typeof SERVER_SESSION_PERMISSION =
+    SERVER_SESSION_PERMISSION;
 
-  /** Language of the interface. */
+  /** Language of the interface. `default` is the empty value of the route: the one of the browser. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "settings.preferences.language.label",
     type: "select",
     startEmpty: false,
-    options: [option("language", "en"), option("language", "pt")],
+    options: [BROWSER_LANGUAGE, ...INTERFACE_LANGUAGES.filter(Boolean)].map((value) =>
+      option("language", value)
+    ),
   })
-  language: InterfaceLanguage = "";
+  language: Exclude<InterfaceLanguage, ""> | typeof BROWSER_LANGUAGE = BROWSER_LANGUAGE;
 
   /** How much of the tool calls the conversation shows. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "settings.preferences.workDetail.label",
@@ -111,6 +121,7 @@ export class GeneralSettings extends Model {
   workDetail: WorkDetail = "standard";
 
   /** What Enter and the Send button do while the agent is running. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "settings.preferences.busySend.label",
@@ -189,6 +200,7 @@ export class GeneralSettings extends Model {
   favicon: string = "";
 
   /** Millisecond timestamp of the last save. */
+  @required()
   @prop()
   updatedAt!: number;
 }

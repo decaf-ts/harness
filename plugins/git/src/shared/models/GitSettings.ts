@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { DEFAULT_GIT_SETTINGS } from "../settings.js";
@@ -84,6 +84,7 @@ export class GitSettings extends Model {
   id!: string;
 
   /** Whether the git plugin is enabled; drives the switch of the settings page. */
+  @required()
   @prop()
   @uielement("ngx-decaf-checkbox", {
     label: "harness.git.settings.enabled.label",
@@ -92,6 +93,7 @@ export class GitSettings extends Model {
   enabled!: boolean;
 
   /** Auto-isolate every new session of a git workspace into a fresh worktree. */
+  @required()
   @prop()
   @uielement("ngx-decaf-checkbox", {
     label: "harness.git.settings.autoIsolate.label",
@@ -101,6 +103,7 @@ export class GitSettings extends Model {
   autoIsolate!: boolean;
 
   /** Baseline for auto-created worktrees: the current HEAD or the remote default branch. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "harness.git.settings.autoBaseline.label",
@@ -121,6 +124,7 @@ export class GitSettings extends Model {
   autoBaseline!: "current" | "default";
 
   /** Relative to the repository root, or absolute for a repository-keyed layout. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "harness.git.settings.worktreesPath.label",
@@ -130,6 +134,7 @@ export class GitSettings extends Model {
   worktreesPath!: string;
 
   /** Register the model-facing `git_worktree` tool. */
+  @required()
   @prop()
   @uielement("ngx-decaf-checkbox", {
     label: "harness.git.settings.agentTool.label",
@@ -139,6 +144,7 @@ export class GitSettings extends Model {
   agentTool!: boolean;
 
   /** Show Generate in the Git commit box; when off, no model is ever called. */
+  @required()
   @prop()
   @uielement("ngx-decaf-checkbox", {
     label: "harness.git.settings.commitAiEnabled.label",
@@ -166,10 +172,12 @@ export class GitSettings extends Model {
    * Mask secrets in the diff viewer. Switched from the diff itself, so it is neither a field of
    * the settings form nor of the plugin configuration; absent (an older row) means hidden.
    */
+  @required()
   @prop()
   redactDiff!: boolean;
 
   /** Millisecond timestamp of the last update. */
+  @required()
   @prop()
   updatedAt!: number;
 }

@@ -25,6 +25,9 @@
     }
   </div>
   <div #controlElement [class]="resolvedTheme().control">
+    @if (field(); as definition) {
+      <ngx-decaf-renderer [definition]="definition" [session]="session()" />
+    }
     <ng-content />
   </div>
 </div>

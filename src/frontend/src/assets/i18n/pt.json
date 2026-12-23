@@ -2994,6 +2994,7 @@
       "language": {
         "label": "Idioma",
         "options": {
+          "default": "Padrão",
           "en": "English",
           "pt": "Português"
         }

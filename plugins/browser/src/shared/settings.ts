@@ -24,8 +24,9 @@ export interface IBrowserSettingsValidationOptions {
   baseDir?: string;
 }
 
-/** Default browser settings. */
-export const DEFAULT_BROWSER_SETTINGS: Readonly<IBrowserSettings> = {
+/** Default browser settings, with the fixed id of the only row. */
+export const DEFAULT_BROWSER_SETTINGS: Readonly<IBrowserSettings & Pick<BrowserSettings, "id">> = {
+  id: "browser",
   enabled: true,
   headless: true,
   noSandbox: false,

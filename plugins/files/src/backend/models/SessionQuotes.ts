@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { expose } from "@decaf-ts/for-nest";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { FILES_SESSION_QUOTES_TABLE } from "../../shared/constants/tables";
 
@@ -31,10 +31,12 @@ export class SessionQuotes extends Model {
   id!: string;
 
   /** `FileQuote[]` as JSON. */
+  @required()
   @prop()
   quotes!: string;
 
   /** Millisecond timestamp of the last write. */
+  @required()
   @prop()
   updatedAt!: number;
 }

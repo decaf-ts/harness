@@ -1,8 +1,9 @@
 /**
  * @module harness-settings/ui/components/section
  * @description Rows of one settings model.
- * @summary Draws one `ngx-decaf-harness-settings-item` per field definition: the row takes the label
- * and the helper, and the library control is drawn without them. A nested model
+ * @summary Draws one `ngx-decaf-harness-settings-item` per field definition. A field declared with
+ * that component is drawn as it is; around any other one the section puts the row, which takes the
+ * label and the helper, and the library control is drawn without them. A nested model
  * (`@uichild(Model.name, "ngx-decaf-harness-settings-section", { label })`) is a section with a
  * title inside the same form.
  */
@@ -40,6 +41,9 @@ type RendererInputs = {
   session: ReturnType<DcfRendererComponent["session"]>;
 };
 type FieldDefinition = NonNullable<RendererInputs["definition"]>;
+
+/** Tag of a field that draws its own row. */
+const ITEM = "ngx-decaf-harness-settings-item";
 
 /**
  * @description Settings section (`ngx-decaf-harness-settings-section`)
@@ -106,19 +110,21 @@ export class DcfHarnessSettingsSectionComponent implements IDecafComponent {
   /** Whether the gate switch is off. */
   protected readonly closed = signal(false);
 
-  /** One row per field: its label and helper, and its definition without them. */
+  /** One row per field: its label and helper, and its definition without them unless it draws them. */
   protected readonly fields = computed(() =>
     this.children().map((definition, index) => {
       const { label, helperText, ...props } = (definition.props ??
         {}) as Record<string, unknown>;
       const group = !!definition.children?.length;
+      const item = definition.tag === ITEM;
       return {
         key: String(props["name"] ?? index),
         group,
+        item,
         label: String(label ?? ""),
         helperText: helperText ? String(helperText) : undefined,
         required: props["required"] === true,
-        definition: (group
+        definition: (group || item
           ? definition
           : { ...definition, props }) as FieldDefinition,
       };

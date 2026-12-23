@@ -2,8 +2,9 @@ import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import type { ComponentFixture } from "@angular/core/testing";
 import { provideTranslateService } from "@ngx-translate/core";
-import { DcfCheckboxComponent, DcfInputFieldComponent, DcfSelectComponent, NgxMediaService } from "@decaf-ts/for-angular";
-import { afterEach, describe, expect, it } from "vitest";
+import { FormControl } from "@angular/forms";
+import { DcfCheckboxComponent, DcfInputFieldComponent, DcfRendererComponent, DcfSelectComponent, NgxMediaService } from "@decaf-ts/for-angular";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DcfHarnessSettingsItemComponent } from "./item.component";
 import { harnessSettingsItemTheme } from "./theme";
 
@@ -79,6 +80,53 @@ describe("DcfHarnessSettingsItemComponent", () => {
     const described = root.querySelector("input")!.getAttribute("aria-describedby")!;
     expect(described).toContain("own-id");
     expect(described).toContain(root.querySelector('[data-testid="settings-item-helper"]')!.id);
+  });
+
+  it.each([
+    ["text", "a", "input"],
+    ["number", 3, 'input[type="number"]'],
+    ["select", "b", '[role="combobox"]'],
+    ["checkbox", true, 'input[role="switch"]'],
+  ])("declared as a %s field, draws its input bound to the form control", async (type, value, selector) => {
+    TestBed.configureTestingModule({
+      imports: [DcfRendererComponent, DcfHarnessSettingsItemComponent],
+      providers: [provideTranslateService()],
+    });
+    const control = new FormControl<unknown>(value);
+    const renderer = TestBed.createComponent(DcfRendererComponent);
+    renderer.componentRef.setInput("definition", {
+      tag: "ngx-decaf-harness-settings-item",
+      props: {
+        name: "field",
+        label: "Name",
+        helperText: "Shown on the page",
+        type,
+        value,
+        formControl: control,
+        ...(type === "select" ? { options: ["a", "b"].map((text) => ({ value: text, text })) } : {}),
+        ...(type === "checkbox" ? { switcher: true } : {}),
+      },
+    });
+    const root = renderer.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      renderer.detectChanges();
+      expect(root.querySelector(selector)?.getAttribute("aria-labelledby")).toBeTruthy();
+    });
+    expect(root.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(1);
+    expect(root.textContent!.split("Name")).toHaveLength(2);
+    expect(root.textContent!.split("Shown on the page")).toHaveLength(2);
+    if (type === "checkbox") {
+      root.querySelector<HTMLInputElement>(selector)!.click();
+      expect(control.value).toBe(false);
+    } else if (type !== "select") {
+      const input = root.querySelector<HTMLInputElement>(selector)!;
+      expect(input.value).toBe(String(value));
+      input.value = "7";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      expect(String(control.value)).toBe("7");
+    } else expect(root.querySelector(selector)!.textContent).toContain("b");
+    renderer.destroy();
   });
 
   it("draws no helper when there is none", () => {

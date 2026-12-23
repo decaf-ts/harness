@@ -9,8 +9,6 @@ export const BROWSER_PLUGIN_ID = "browser";
 export const BROWSER_PANEL_ID = "browser.panel";
 /** Render order of the browser panel entry inside the right sidebar list slot. */
 export const BROWSER_PANEL_ORDER = 100;
-/** Fixed singleton id of the persisted browser settings row. */
-export const BROWSER_SETTINGS_ID = "browser";
 /** Persisted settings table name. */
 export const BROWSER_SETTINGS_TABLE = "harness_browser_settings";
 

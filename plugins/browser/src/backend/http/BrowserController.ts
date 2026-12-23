@@ -78,7 +78,7 @@ export class BrowserController {
   async settings(@Res() response: IBrowserHttpResponse): Promise<void> {
     await this.answer(response, async () => ({
       settings: await settingsService().get(this.context),
-      defaults: DEFAULT_BROWSER_SETTINGS,
+      defaults: { ...DEFAULT_BROWSER_SETTINGS, id: undefined },
       display: settingsService().display(),
     }));
   }

@@ -9,9 +9,15 @@
     </h3>
   }
   @for (field of fields(); track field.key) {
-    @if (field.group) {
+    @if (field.group || field.item) {
       <ng-container
-        *ngTemplateOutlet="control; context: { $implicit: field.definition }"
+        *ngTemplateOutlet="
+          control;
+          context: {
+            $implicit: field.definition,
+            hidden: field.item && closed() && field.key !== gate(),
+          }
+        "
       />
     } @else {
       <ngx-decaf-harness-settings-item
@@ -28,8 +34,9 @@
   }
 </section>
 
-<ng-template #control let-definition>
+<ng-template #control let-definition let-hidden="hidden">
   <ngx-decaf-renderer
+    [attr.hidden]="hidden ? '' : null"
     [definition]="definition"
     [session]="session()"
     [operation]="operation()"

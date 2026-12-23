@@ -3,7 +3,7 @@
  * @description The two tabs of the settings page: their fields of {@link GeneralSettings}, load and save.
  */
 import type { Type } from "@angular/core";
-import { DCF_LANG_STORAGE_KEY, NgxStorage } from "@decaf-ts/for-angular";
+import { BROWSER_LANGUAGE, SERVER_SESSION_PERMISSION } from "../../shared/models/GeneralSettings";
 import {
   generalSettingsPatch,
   type GeneralSettingsField,
@@ -33,7 +33,7 @@ export interface GeneralSettingsTab {
   readonly above?: Type<unknown>;
   /** Fields of the model the tab draws; the upload rows are not values. */
   readonly fields: readonly (GeneralSettingsField | "logo" | "favicon")[];
-  /** Form values: an empty mode or language shows what applies instead. */
+  /** Form values: an empty mode or language shows its named option. */
   readonly load: (api: GeneralSettingsApi) => Promise<Record<string, unknown>>;
   /** Saves the changed fields of the tab, or all of them when `changed` is absent. */
   readonly save: (
@@ -48,8 +48,8 @@ async function load(api: GeneralSettingsApi): Promise<Record<string, unknown>> {
   const values = await api.generalSettings();
   return {
     ...values,
-    sessionPermission: values.sessionPermission || "server",
-    language: values.language || (await NgxStorage.get(DCF_LANG_STORAGE_KEY)) || "en",
+    sessionPermission: values.sessionPermission || SERVER_SESSION_PERMISSION,
+    language: values.language || BROWSER_LANGUAGE,
   };
 }
 
@@ -59,10 +59,7 @@ function saver(fields: GeneralSettingsTab["fields"]): GeneralSettingsTab["save"]
       Object.fromEntries(
         fields
           .filter((field) => !changed || changed.includes(field))
-          .map((field) => [
-            field,
-            field === "sessionPermission" && values[field] === "server" ? "" : values[field],
-          ])
+          .map((field) => [field, values[field]])
       )
     );
     if (Object.keys(patch).length) await store.saveGeneral(patch);

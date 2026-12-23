@@ -62,6 +62,7 @@ export class WebhookSettingsForm extends Model {
    * The stored `enabled` value, which opens the GitHub route. The settings card reserves the name
    * `enabled` for the switch of the plugin itself.
    */
+  @required()
   @prop()
   @uielement("ngx-decaf-checkbox", {
     label: "settings.webhooks.enabled",
@@ -124,6 +125,7 @@ export class WebhookSettingsForm extends Model {
   rules: string = "";
 
   /** Millisecond timestamp of the last save. */
+  @required()
   @prop()
   updatedAt!: number;
 }

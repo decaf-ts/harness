@@ -1,4 +1,10 @@
 import "reflect-metadata";
+import { Adapter, ModelService } from "@decaf-ts/core";
+import { RamAdapter } from "@decaf-ts/core/ram";
+import { OperationKeys } from "@decaf-ts/db-decorators";
+import { Metadata } from "@decaf-ts/decoration";
+import { UIKeys, getUIAttributeKey } from "@decaf-ts/ui-decorators";
+import { BrowserSettingsService } from "../../../../plugins/browser/src/backend/services/BrowserSettingsService";
 import {
   DEFAULT_BROWSER_SETTINGS,
   isAbsoluteBrowserPath,
@@ -6,7 +12,6 @@ import {
   normalizeBrowserPath,
   validateBrowserSettingsPatch,
 } from "../../../../plugins/browser/src/shared/settings";
-import { BROWSER_SETTINGS_ID } from "../../../../plugins/browser/src/shared/constants";
 import { BrowserSettings } from "../../../../plugins/browser/src/shared/models/BrowserSettings";
 import { BrowserError, BrowserValidationError, BrowserUrlBlockedError, asBrowserError } from "../../../../plugins/browser/src/shared/errors";
 
@@ -118,13 +123,50 @@ describe("browser settings validator", () => {
 
   it("builds the BrowserSettings model with defaults and provided values", () => {
     const settings = new BrowserSettings();
-    expect(settings.id).toBe(BROWSER_SETTINGS_ID);
-    expect(settings.enabled).toBe(true);
-    expect(settings.viewportWidth).toBe(1280);
+    expect(settings).toMatchObject({ ...DEFAULT_BROWSER_SETTINGS, id: "browser" });
     const custom = new BrowserSettings({ headless: false, approvalMode: "off", viewportWidth: 800 });
     expect(custom.headless).toBe(false);
     expect(custom.approvalMode).toBe("off");
     expect(custom.viewportWidth).toBe(800);
+    expect(custom.id).toBe("browser");
+    expect(custom.toolTimeoutMs).toBe(120000);
+  });
+
+  it("keeps the default of a field given as undefined, and leaves the given data alone", () => {
+    const data = { id: undefined, enabled: false, viewportWidth: undefined, chromePath: "/usr/bin/chrome" };
+    const settings = new BrowserSettings(data as never);
+    expect(settings).toMatchObject({ id: "browser", enabled: false, viewportWidth: 1280, chromePath: "/usr/bin/chrome" });
+    expect(Object.keys(data)).toHaveLength(4);
+    expect(new BrowserSettings().enabled).toBe(true);
+  });
+
+  it("hides the id on every operation", () => {
+    const operations = Metadata.get(BrowserSettings, getUIAttributeKey("id", UIKeys.HIDDEN)) as string[];
+    expect([...operations].sort()).toEqual(
+      [OperationKeys.CREATE, OperationKeys.READ, OperationKeys.UPDATE, OperationKeys.DELETE].sort()
+    );
+  });
+
+  it("fills with defaults what a stored row does not hold", async () => {
+    new RamAdapter({ user: "harness" }, "browser-settings");
+    Adapter.setCurrent("browser-settings");
+    const rows = ModelService.forModel(BrowserSettings);
+    await rows.create(new BrowserSettings({ headless: false, viewportWidth: 800 }));
+    expect(await rows.read("browser")).toMatchObject({ ...DEFAULT_BROWSER_SETTINGS, headless: false, viewportWidth: 800 });
+
+    const service = new BrowserSettingsService();
+    service.configure({ dataDir: "/data" });
+    const { id, ...defaults } = DEFAULT_BROWSER_SETTINGS;
+    expect(await service.get()).toEqual({ ...defaults, headless: false, viewportWidth: 800 });
+    expect(await service.update({ approvalMode: "off" })).not.toHaveProperty("id");
+    expect(await rows.read(id)).toMatchObject({ approvalMode: "off", headless: false, viewportWidth: 800, maxContextDeltas: 8 });
+  });
+
+  it("requires the approval mode and nothing the defaults leave out", () => {
+    const settings = new BrowserSettings();
+    expect(settings.hasErrors()).toBeUndefined();
+    settings.approvalMode = undefined as never;
+    expect(Object.keys(settings.hasErrors() ?? {})).toEqual(["approvalMode"]);
   });
 });
 

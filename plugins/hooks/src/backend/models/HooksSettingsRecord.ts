@@ -5,7 +5,7 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { expose } from "@decaf-ts/for-nest";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { HOOKS_SETTINGS_TABLE } from "../../shared/constants/tables.js";
 import type { HooksSettings } from "../../shared/contracts.js";
@@ -36,10 +36,12 @@ export class HooksSettingsRecord extends Model {
   id!: string;
 
   /** The whole settings document. */
+  @required()
   @prop()
   settings!: HooksSettings;
 
   /** Millisecond timestamp of the last save. */
+  @required()
   @prop()
   updatedAt!: number;
 }

@@ -52,6 +52,26 @@ describe("HarnessPreferencesService general preferences", () => {
     expect(saveGeneralSettings).not.toHaveBeenCalled();
   });
 
+  it("follows the browser when the language is empty, without storing a choice", async () => {
+    const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR", "pt-BR", "en"]);
+    const service = await start({});
+    expect(translate.currentLang).toBe("pt");
+    await service.saveGeneral({ language: "en" });
+    TestBed.tick();
+    expect(translate.currentLang).toBe("en");
+    await service.saveGeneral({ language: "" });
+    TestBed.tick();
+    expect(translate.currentLang).toBe("pt");
+    expect(NgxStorage.set).toHaveBeenLastCalledWith(DCF_LANG_STORAGE_KEY, "pt");
+    expect(saveGeneralSettings).toHaveBeenCalledTimes(2);
+    expect(service.general().language).toBe("");
+    languages.mockReturnValue(["fr"]);
+    await service.saveGeneral({ language: "" });
+    TestBed.tick();
+    expect(translate.currentLang).toBe("en");
+    languages.mockRestore();
+  });
+
   it("stores the language picked with the button of the sidebar, and nothing else changes", async () => {
     const service = await start({ fontSize: 18 });
     expect(saveGeneralSettings).not.toHaveBeenCalled();
@@ -75,7 +95,10 @@ describe("HarnessPreferencesService general preferences", () => {
 
   it("keeps the defaults and the logo while the settings plugin is off", async () => {
     generalSettings.mockRejectedValueOnce(new Error("404"));
+    const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["pt"]);
     const service = await start({ fontSize: 18 });
+    expect(translate.currentLang).toBe("en");
+    languages.mockRestore();
     expect(service.general()).toEqual(GENERAL_VALUES);
     expect(service.logoVersion()).toBe(2);
     translate.use("pt");

@@ -1,9 +1,15 @@
 # item
 
 `<ngx-decaf-harness-settings-item label="..." helperText="...">control</...>`
-(`DcfHarnessSettingsItemComponent`): one row of a settings card.
+(`DcfHarnessSettingsItemComponent`): one field of a settings card.
 
-- Left: label and helper. Right: the projected control, **without** label and helper of its own.
+- Left: label and helper. Right: the control, **without** label and helper of its own.
+- Declared in a settings model, it draws the decaf input itself:
+  `@uielement("ngx-decaf-harness-settings-item", { label, helperText, type, options, ... })`. The
+  engine gives it the props and the form control; `checkbox` (any boolean) is drawn by
+  `ngx-decaf-checkbox`, every other `type` by `ngx-decaf-crud-field`. Reference: `BrowserSettings`.
+- A prop reaches the input only when the item declares it as an input: add the missing one there.
+- In a template, it draws the control projected in it.
 - Inputs: `label`, `helperText` (text or translation key), `required` (mark only), `theme`,
   `className`.
 - Accessible name: after each render the row sets `aria-labelledby` and adds its helper to
@@ -11,6 +17,8 @@
   A control with several focusable parts (the theme menus) names its own parts.
 - **Do not regress:** the library writes `aria-describedby` again when the error state changes, so
   the row adds its helper after every render instead of once.
+- **Do not regress:** the `formControl` input marks the item as a field for the engine; the input is
+  drawn in the render session of the form, so its events and its control need no forwarding.
 - A hidden library field (`[data-testid=field][hidden]`) hides the whole row.
 
 Spec: `item.component.spec.ts` (`npm run test:frontend -- "<glob>"`).

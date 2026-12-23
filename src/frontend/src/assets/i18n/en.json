@@ -3089,6 +3089,7 @@
       "language": {
         "label": "Language",
         "options": {
+          "default": "Default",
           "en": "English",
           "pt": "Português"
         }

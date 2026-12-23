@@ -5,7 +5,7 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { expose } from "@decaf-ts/for-nest";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { HOOKS_TRUST_TABLE } from "../../shared/constants/tables.js";
 
@@ -35,18 +35,22 @@ export class HookTrustRecord extends Model {
   id!: string;
 
   /** Absolute workspace directory. */
+  @required()
   @prop()
   workspace!: string;
 
   /** Configured source id. */
+  @required()
   @prop()
   sourceId!: string;
 
   /** Trusted file sha256. */
+  @required()
   @prop()
   sha256!: string;
 
   /** Millisecond timestamp of the trust. */
+  @required()
   @prop()
   trustedAt!: number;
 }

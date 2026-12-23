@@ -5,7 +5,7 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { expose } from "@decaf-ts/for-nest";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { HOOKS_USER_TABLE } from "../../shared/constants/tables.js";
 
@@ -36,10 +36,12 @@ export class UserHookRecord extends Model {
   id!: string;
 
   /** `HookEntry` without its id, as JSON. */
+  @required()
   @prop()
   hook!: string;
 
   /** Run order, ascending. */
+  @required()
   @prop()
   order!: number;
 }

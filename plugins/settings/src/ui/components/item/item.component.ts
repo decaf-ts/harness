@@ -1,8 +1,9 @@
 /**
  * @module harness-settings/ui/components/item
- * @description One row of a settings card.
- * @summary Label and helper on the left, the projected control on the right. The control gets no
- * label and no helper of its own: the row draws both and names the control with them.
+ * @description One field of a settings card.
+ * @summary Label and helper on the left, the control on the right. A model declares it in
+ * `@uielement` and it draws the decaf input of the field; a template may project a control instead.
+ * The control gets no label and no helper of its own: the row draws both and names the control with them.
  */
 import {
   ChangeDetectionStrategy,
@@ -17,8 +18,10 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
+import type { FormControl } from "@angular/forms";
 import {
   AngularEngineKeys,
+  DcfRendererComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -28,6 +31,8 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { IHarnessSettingsItemTheme } from "./theme";
 import { harnessSettingsItemTheme } from "./theme";
+
+type FieldDefinition = NonNullable<ReturnType<DcfRendererComponent["definition"]>>;
 
 /** The element that takes the focus and the value in every library control. */
 const CONTROL = '[role="combobox"], input:not([type="hidden"]), select, textarea';
@@ -41,7 +46,7 @@ const CONTROL = '[role="combobox"], input:not([type="hidden"]), select, textarea
 @Component({
   selector: "ngx-decaf-harness-settings-item",
   standalone: true,
-  imports: [DcfTranslatePipe],
+  imports: [DcfRendererComponent, DcfTranslatePipe],
   templateUrl: "./item.component.html",
   styleUrl: "./item.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,6 +83,75 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   /** Whether the component follows the dark palette of the media service. */
   readonly enableDarkMode = input(true);
 
+  // Props of a field declared in a model, given by the renderer and handed to the input as they are.
+  // A prop missing here never reaches the input: add it when a model needs it.
+  /** Render session that owns the form. */
+  readonly session = input<ReturnType<DcfRendererComponent["session"]>>();
+  /** Control of the field. Declaring it is what tells the engine that this component is a field. */
+  readonly formControl = input<FormControl | undefined>();
+  readonly name = input<string>();
+  readonly path = input<string>();
+  readonly childOf = input<string>();
+  readonly operation = input<string>();
+  /** Kind of input: `checkbox` for a boolean, `select`, `number`, `text`, ... */
+  readonly type = input<unknown>();
+  readonly value = input<unknown>();
+  readonly options = input<unknown>();
+  readonly startEmpty = input<boolean>();
+  readonly multiple = input<boolean>();
+  readonly translatable = input<boolean>();
+  readonly switcher = input<boolean>();
+  readonly placeholder = input<string>();
+  readonly autocomplete = input<string>();
+  readonly readonly = input<boolean>();
+  readonly disabled = input<boolean>();
+  readonly min = input<unknown>();
+  readonly max = input<unknown>();
+  readonly step = input<number>();
+  readonly minlength = input<number>();
+  readonly maxlength = input<number>();
+  readonly pattern = input<string>();
+
+  /** Decaf input of a declared field, without label and helper; none when the control is projected. */
+  protected readonly field = computed<FieldDefinition | undefined>(() => {
+    if (!this.name()) return undefined;
+    const props = {
+      formControl: this.formControl(),
+      name: this.name(),
+      path: this.path(),
+      childOf: this.childOf(),
+      operation: this.operation(),
+      type: this.type(),
+      value: this.value(),
+      options: this.options(),
+      startEmpty: this.startEmpty(),
+      multiple: this.multiple(),
+      translatable: this.translatable(),
+      switcher: this.switcher(),
+      placeholder: this.placeholder(),
+      autocomplete: this.autocomplete(),
+      readonly: this.readonly(),
+      disabled: this.disabled(),
+      min: this.min(),
+      max: this.max(),
+      step: this.step(),
+      minlength: this.minlength(),
+      maxlength: this.maxlength(),
+      pattern: this.pattern(),
+      required: this.required() || undefined,
+    };
+    return {
+      tag:
+        this.type() === "checkbox" && !this.options()
+          ? "ngx-decaf-checkbox"
+          : "ngx-decaf-crud-field",
+      // An undefined prop would replace the default of the input.
+      props: Object.fromEntries(
+        Object.entries(props).filter(([, value]) => value !== undefined)
+      ),
+    } as unknown as FieldDefinition;
+  });
+
   protected readonly labelId = computed(() => `${this.uid()}-label`);
   protected readonly helperId = computed(() => `${this.uid()}-helper`);
 
@@ -98,7 +172,7 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
     afterEveryRender({ write: () => this.nameControl() });
   }
 
-  /** Ties the visible label and helper to the projected control. */
+  /** Ties the visible label and helper to the control. */
   private nameControl(): void {
     const control =
       this.controlElement().nativeElement.querySelector<HTMLElement>(CONTROL);

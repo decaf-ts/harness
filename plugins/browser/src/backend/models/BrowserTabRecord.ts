@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { expose } from "@decaf-ts/for-nest";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { BROWSER_TABS_TABLE } from "../../shared/constants.js";
 
@@ -31,6 +31,7 @@ export class BrowserTabRecord extends Model {
   id!: string;
 
   /** Harness session the browser belongs to. */
+  @required()
   @prop()
   sessionId!: string;
 
@@ -43,14 +44,17 @@ export class BrowserTabRecord extends Model {
   title!: string;
 
   /** When the tab was opened, in ms. */
+  @required()
   @prop()
   openedAt!: number;
 
   /** When its page last moved, in ms. */
+  @required()
   @prop()
   usedAt!: number;
 
   /** When it was last the selected tab of its browser, in ms. */
+  @required()
   @prop()
   selectedAt!: number;
 }

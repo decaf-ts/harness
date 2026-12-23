@@ -33,8 +33,8 @@ const themeTab = findPluginSettings('general')!.tabs![1];
 );
 
 // The spec tsconfig maps this entry to a declaration file, so the run would load the plugin's built
-// package outside the Angular linker. No case opens the browser section.
-vi.mock('@decaf-ts/harness-browser/ui', () => ({ BrowserSettings: class {} }));
+// package outside the Angular linker. The settings model is the only part these cases use.
+vi.mock('@decaf-ts/harness-browser/ui', () => import('../../../../../../plugins/browser/src/shared/models/BrowserSettings'));
 
 @Component({
   imports: [SettingsMenuComponent, MainComponent],
@@ -165,6 +165,52 @@ describe('settings form save', () => {
       expect(item.querySelectorAll('ngx-decaf-label, .dcf-input-helper')).toHaveLength(0);
       expect(item.querySelector('input')!.getAttribute('aria-labelledby')).toBe(label.id);
     }
+  });
+
+  it('draws and saves the browser settings, whose fields are declared with the settings item', async () => {
+    const status = { name: '@decaf-ts/harness-browser', id: 'browser', enabled: true };
+    api['pluginStatuses'].mockResolvedValue([status]);
+    api['browserSettings'] = vi.fn().mockResolvedValue({ headless: false, approvalMode: 'always', viewportWidth: 1440 });
+    api['saveBrowserSettings'] = vi.fn().mockResolvedValue(undefined);
+    const width = await open('browser', 'viewportWidth', '1440');
+
+    const items = [...root().querySelectorAll<HTMLElement>('[data-testid="settings-item"]')];
+    // Every field of the model but the hidden id.
+    expect(items).toHaveLength(13);
+    for (const item of items) {
+      expect(item.querySelector('[data-testid="settings-item"]')).toBeNull();
+      const label = item.querySelector('[data-testid="settings-item-label"]')!;
+      expect(label.textContent!.trim()).toMatch(/^browser\.settings\./);
+      expect(item.querySelectorAll('ngx-decaf-label, .dcf-input-helper')).toHaveLength(0);
+      const controls = item.querySelectorAll('[role="combobox"], input:not([type="hidden"])');
+      expect(controls).toHaveLength(1);
+      expect(controls[0].getAttribute('aria-labelledby')).toBe(label.id);
+    }
+    const toggle = (name: string) => root().querySelector<HTMLInputElement>(`input[role="switch"][name="${name}"]`)!;
+    expect(width.type).toBe('number');
+    expect(field('chromePath')!.type).toBe('text');
+    expect(toggle('headless').checked).toBe(false);
+    expect(toggle('enabled').checked).toBe(true);
+    const mode = root().querySelector<HTMLElement>('[data-name="approvalMode"] [role="combobox"]')!;
+    expect(mode.textContent).toContain('browser.settings.approvalModes.always');
+    expect(mode.closest('[data-testid="settings-item"]')!.textContent).toContain('*');
+
+    type(width, '1600');
+    toggle('headless').click();
+    const button = root().querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (button) submit();
+    await until(() =>
+      expect(api['saveBrowserSettings']).toHaveBeenLastCalledWith(
+        expect.objectContaining({ viewportWidth: 1600, headless: true, approvalMode: 'always' })
+      )
+    );
+    await until(() => expect(success).toHaveBeenCalled());
+
+    api['setPluginEnabled'].mockRejectedValue(new Error('toggle refused'));
+    toggle('enabled').click();
+    await until(() => expect(failure).toHaveBeenCalledTimes(1));
+    await until(() => expect(toggle('enabled').checked).toBe(true));
+    expect(api['setPluginEnabled']).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the form mounted without the spinner and shows the values the server returns', async () => {

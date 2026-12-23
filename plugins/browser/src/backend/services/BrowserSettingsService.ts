@@ -5,7 +5,6 @@
 import "reflect-metadata";
 import { type MaybeContextualArg, ModelService, Service, service } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { BROWSER_SETTINGS_ID } from "../../shared/constants.js";
 import { asBrowserError, BrowserValidationError } from "../../shared/errors.js";
 import { BrowserSettings } from "../../shared/models/BrowserSettings.js";
 import { withContext } from "../context.js";
@@ -35,7 +34,9 @@ export interface IBrowserSettingsServiceOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
-const FIELDS = [...Object.keys(DEFAULT_BROWSER_SETTINGS), "chromePath", "outputDir"] as (keyof IBrowserSettings)[];
+/** The settings are plain values: the id belongs to the row only. */
+const { id: ROW_ID, ...DEFAULTS } = DEFAULT_BROWSER_SETTINGS;
+const FIELDS = [...Object.keys(DEFAULTS), "chromePath", "outputDir"] as (keyof IBrowserSettings)[];
 
 /** Settings row through the decaf model service. */
 class ModelSettingsStore implements IBrowserSettingsStore {
@@ -48,7 +49,7 @@ class ModelSettingsStore implements IBrowserSettingsStore {
 
   async read(...args: MaybeContextualArg<any>): Promise<Partial<IBrowserSettings> | undefined> {
     try {
-      return await this.repo().read(BROWSER_SETTINGS_ID, ...args);
+      return await this.repo().read(ROW_ID, ...args);
     } catch (error) {
       if (error instanceof NotFoundError) return undefined;
       throw error;
@@ -56,7 +57,7 @@ class ModelSettingsStore implements IBrowserSettingsStore {
   }
 
   async write(settings: IBrowserSettings, ...args: MaybeContextualArg<any>): Promise<void> {
-    const row = new BrowserSettings({ ...settings, id: BROWSER_SETTINGS_ID });
+    const row = new BrowserSettings({ ...settings, id: ROW_ID });
     if ((await this.read(...args)) === undefined) await this.repo().create(row, ...args);
     else await this.repo().update(row, ...args);
   }
@@ -77,7 +78,7 @@ export class BrowserSettingsService extends Service {
   private dataDir = "";
   private platform: string = process.platform;
   private env: Readonly<Record<string, string | undefined>> = process.env;
-  private current: IBrowserSettings = { ...DEFAULT_BROWSER_SETTINGS };
+  private current: IBrowserSettings = { ...DEFAULTS };
   private readonly listeners = new Set<BrowserSettingsListener>();
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -96,7 +97,7 @@ export class BrowserSettingsService extends Service {
     this.dataDir = options.dataDir ?? resolveBrowserConfig().dataDir;
     this.platform = options.platform ?? process.platform;
     this.env = options.env ?? process.env;
-    this.current = { ...DEFAULT_BROWSER_SETTINGS };
+    this.current = { ...DEFAULTS };
     this.listeners.clear();
     this.queue = Promise.resolve();
   }
@@ -187,7 +188,7 @@ export class BrowserSettingsService extends Service {
         return value === undefined || value === null ? [] : [[field, value]];
       })
     );
-    this.current = mergeBrowserSettings(DEFAULT_BROWSER_SETTINGS, stored);
+    this.current = mergeBrowserSettings(DEFAULTS, stored);
     return this.current;
   }
 

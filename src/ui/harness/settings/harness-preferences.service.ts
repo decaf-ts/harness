@@ -41,6 +41,16 @@ export { DEFAULT_DOCUMENT_TITLE };
 /** Attribute marking the branding-managed favicon link. */
 const BRAND_FAVICON_ATTR = "data-harness-brand-favicon";
 
+/** First language of the browser the interface has, else English. */
+function browserLanguage(): "en" | "pt" {
+  const tags = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
+  for (const tag of tags) {
+    const language = tag.toLowerCase().split("-")[0];
+    if (language === "en" || language === "pt") return language;
+  }
+  return "en";
+}
+
 /**
  * @description Shared preferences and branding state of the harness client.
  * @class HarnessPreferencesService
@@ -92,11 +102,13 @@ export class HarnessPreferencesService {
     });
     effect(() => {
       const { language } = this.general();
-      if (language) untracked(() => this.applyLanguage(language));
+      // Before the server answers, an empty language is not yet the choice of following the browser.
+      if (language || this.generalLoaded)
+        untracked(() => this.applyLanguage(language || browserLanguage()));
     });
     // The language button of the sidebar changes the same preference.
     const languages = this.translate?.onLangChange?.subscribe(({ lang }) => {
-      if (!this.generalLoaded || lang === this.general().language) return;
+      if (!this.generalLoaded || lang === (this.general().language || browserLanguage())) return;
       if (lang !== "en" && lang !== "pt") return;
       void this.saveGeneral({ language: lang }).catch(
         () => undefined
@@ -146,8 +158,9 @@ export class HarnessPreferencesService {
       // Not answered: keep the defaults.
     }
     try {
-      this.general.set(await this.api.generalSettings());
+      const general = await this.api.generalSettings();
       this.generalLoaded = true;
+      this.general.set(general);
     } catch {
       // The settings plugin is off: keep the defaults.
     }

@@ -7,7 +7,7 @@
  */
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
-import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
+import { Model, model, type ModelArg, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { WORKSPACE_SETTINGS_TABLE } from "../constants/tables";
@@ -206,6 +206,7 @@ export class WorkspaceSettings extends Model {
   defaultEditor: string = "";
 
   /** How the sidebar renders while collapsed. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "settings.workspace.sidebarCollapse.label",
@@ -221,6 +222,7 @@ export class WorkspaceSettings extends Model {
   sidebarCollapse: SidebarCollapseMode = SIDEBAR_COLLAPSE_MODES[0];
 
   /** How the sidebar header actions render. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "settings.workspace.sidebarActions.label",
@@ -236,6 +238,7 @@ export class WorkspaceSettings extends Model {
   sidebarActions: SidebarActionsMode = SIDEBAR_ACTIONS_MODES[0];
 
   /** Repository-relative folder that holds project documents, skills and specs. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "settings.workspace.workFolder.label",
@@ -245,6 +248,7 @@ export class WorkspaceSettings extends Model {
   workFolder: string = DEFAULT_WORK_FOLDER;
 
   /** Turns a session must exceed before the chat turn rail shows. */
+  @required()
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "settings.workspace.turnRailThreshold.label",
@@ -255,6 +259,7 @@ export class WorkspaceSettings extends Model {
   turnRailThreshold: number = DEFAULT_TURN_RAIL_THRESHOLD;
 
   /** Millisecond timestamp of the last save. */
+  @required()
   @prop()
   updatedAt!: number;
 }

@@ -6,7 +6,11 @@ import "reflect-metadata";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { GENERAL_SETTINGS_ID } from "../../shared/constants/tables.js";
-import { GeneralSettings } from "../../shared/models/GeneralSettings.js";
+import {
+  BROWSER_LANGUAGE,
+  GeneralSettings,
+  SERVER_SESSION_PERMISSION,
+} from "../../shared/models/GeneralSettings.js";
 import {
   GENERAL_SETTINGS_FIELDS,
   generalSettingsPatch,
@@ -105,7 +109,13 @@ export class GeneralSettingsService extends Service {
     exists: boolean,
     ...args: MaybeContextualArg<any>
   ): Promise<GeneralSettings> {
-    const next = new GeneralSettings({ id: GENERAL_SETTINGS_ID, ...values, updatedAt: Date.now() });
+    const next = new GeneralSettings({
+      id: GENERAL_SETTINGS_ID,
+      ...values,
+      sessionPermission: values.sessionPermission || SERVER_SESSION_PERMISSION,
+      language: values.language || BROWSER_LANGUAGE,
+      updatedAt: Date.now(),
+    });
     return exists ? this.repo().update(next, ...args) : this.repo().create(next, ...args);
   }
 
