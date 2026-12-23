@@ -2,7 +2,7 @@
 
 # @decaf-ts/harness-providers
 
-The AI providers of the user for the decaf harness: saved providers with their models, the chat-completions adapter that runs them, and the settings screen
+The AI providers of the user for the decaf harness: saved providers with their models, the adapters of the four API formats that run them, and the settings screen
 
 ![Licence](https://img.shields.io/github/license/decaf-ts/harness.svg?style=plastic)
 ![GitHub language count](https://img.shields.io/github/languages/count/decaf-ts/harness?style=plastic)
@@ -34,9 +34,10 @@ them, runs the messages on them and gives the settings screen:
 
 - a provider is one `CustomProvider` row: id, name, API protocol, base URL, key
   reference and models. The harness ships no vendor;
-- `ChatCompletionsLlmService` is the adapter of the protocol
-  `openai-completions` and serves every id. The other protocols of the select
-  are listed and refused until they have an adapter;
+- four API formats. `ChatCompletionsLlmService` is the adapter of
+  `openai-completions` and serves every id. `openai-responses`,
+  `anthropic-messages` and `google-generative-ai` run on the AI SDK packages
+  (they need Node 22), loaded when a provider of that format is first used;
 - the models are read live from the provider or typed by hand. Their context
   window is the one the session uses;
 - a key is stored in the encrypted secret store; the row holds the reference.
@@ -106,6 +107,21 @@ The backend module is imported dynamically only when the context exposes the
 server registration surface, so a host without it never loads Nest or the
 service.
 
+### API formats
+
+| Format | Chat | Listing | Key header |
+|:--|:--|:--|:--|
+| `openai-completions` | `{base}/chat/completions` | `{base}/models` | `authorization` |
+| `openai-responses` | `{base}/responses`, `store: false` with encrypted reasoning | `{base}/models` | `authorization` |
+| `anthropic-messages` | `{root}/v1/messages` | `{root}/v1/models?limit=1000` | `x-api-key`; also `authorization` on a host other than `api.anthropic.com` |
+| `google-generative-ai` | `{base}/models/{model}:streamGenerateContent` | `{base}/models?pageSize=1000`, models that generate content | `x-goog-api-key` |
+
+`{base}` is the stored address. An Anthropic address may be typed with or without `/v1`; on the public
+Gemini host `/v1beta` is added when the address names no version. The three AI SDK formats have no
+fill-in-the-middle, and a level a format does not take sends nothing. Signed thinking, thought
+signatures and encrypted reasoning items are kept with the answer and sent back only to the same
+provider, format and model.
+
 | Surface | Description |
 |:--|:--|
 | `CustomProvider` | Persisted `harness_provider_settings` row: one custom provider. |
@@ -170,11 +186,14 @@ the stored provider. Delete the row, or change its address, and the environment 
   the first of them: the server sets it, and a row without models has none. A
   submitted one is only checked to be in the list. With every model off the
   provider is not offered.
-- `maxTokens` is sent as `max_tokens`; a smaller value of the caller wins.
+- `maxTokens` is sent as `max_tokens`; a smaller value of the caller wins. An
+  `anthropic-messages` model whose id has no `claude-` and no `maxTokens` gets 32000, or half its
+  context window when that is less; lower `maxTokens` if the gateway refuses it.
 - `reasoningEfforts` are free-text levels, low to high. A request sends the level
-  as `reasoning_effort`, or the parameters `reasoningParameters` maps it to. The
-  mapping cannot set what the server builds (`model`, `messages`, `stream`,
-  `stream_options`, `tools`, `tool_choice`, `max_tokens`) and has at most 4000
+  as `reasoning_effort` (or the option of the API format), or the parameters `reasoningParameters`
+  maps it to, merged into the body. The mapping cannot set what the server builds (`model`,
+  `messages`, `input`, `contents`, `system`, `instructions`, `systemInstruction`, `store`, `stream`,
+  `stream_options`, `tools`, `tool_choice`, `max_tokens`, `max_output_tokens`) and has at most 4000
   characters. A provider whose models bring no level keeps the table of
   `REASONING_EFFORTS`.
 - `vision` is published only; the server blocks nothing.
@@ -238,9 +257,9 @@ views, events, and logs expose only the reference token and a
 ## Connection-test egress policy
 
 `POST /providers/:id/test` calls only the stored provider base URL plus the
-derived `/models` path; a caller can never supply an arbitrary URL.
+models path of its format; a caller can never supply an arbitrary URL.
 `POST /providers/:id/test-model` calls only the chat path under the stored URL,
-with `POST`, one output token and the same rules below.
+with `POST`, one output token (16 for `openai-responses`, its minimum) and the same rules below.
 
 - `http` or `https`; embedded credentials, query strings, and fragments are rejected
   before any request.
@@ -255,9 +274,8 @@ with `POST`, one output token and the same rules below.
   `HARNESS__PROVIDERS__ALLOWED_HOSTS`.
 - The chat request itself does not pass this policy: it is a plain `fetch` to the registered
   address.
-- The request uses `GET`, sends `accept: application/json`, and adds
-  `authorization: Bearer <resolved key>` only when a credential reference is
-  configured.
+- The request uses `GET`, sends `accept: application/json`, and adds the key
+  header of the format only when a credential reference is configured.
 - The result names status, latency, and a bounded reason; it never returns the
   key value or a raw provider response body.
 

@@ -5,7 +5,7 @@ import { RamAdapter } from "@decaf-ts/core/ram";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import { testProviderConnection } from "../../src/backend/services/connection-test";
-import { ProviderConflictError, ProviderValidationError } from "../../src/shared/errors";
+import { ProviderConflictError, ProviderEgressError, ProviderValidationError } from "../../src/shared/errors";
 import { CustomProvider } from "../../src/shared/models/CustomProvider";
 import { CustomProviderModel } from "../../src/shared/models/CustomProviderModel";
 import type { ProviderWriteRequest } from "../../src/shared/contracts";
@@ -197,6 +197,35 @@ describe("ProvidersService credential binding security", () => {
     const saved = await service.update("dup", { baseUrl, apiKey: "fake-second" });
     expect(saved.baseUrl).toBe(baseUrl);
     expect(sent).toEqual(["Bearer fake-second"]);
+  });
+
+  it("sends nothing from a test that reads the key after a save moved the provider", async () => {
+    await useFakeKeyStore("dup");
+    await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));
+    const sent: [string, string][] = [];
+    const deps = (service as any).deps;
+    deps.egress.fetchImpl = async (url: unknown, init: RequestInit = {}) => {
+      sent.push([String(url), (init.headers as Record<string, string>).authorization]);
+      return Response.json({ data: [] });
+    };
+    let release!: () => void;
+    let waiting = false;
+    const retrieve = deps.secrets.retrieve;
+    deps.secrets.retrieve = async (name: string) => {
+      if (!waiting) {
+        waiting = true;
+        await new Promise<void>((resolve) => (release = resolve));
+      }
+      return retrieve(name);
+    };
+
+    const test = service.test("dup").catch((error: unknown) => error);
+    while (!waiting) await new Promise((resolve) => setImmediate(resolve));
+    await service.update("dup", { baseUrl: "https://93.184.216.35/v1", apiKey: "fake-second" });
+    release();
+
+    expect(await test).toBeInstanceOf(ProviderEgressError);
+    expect(sent.filter(([url]) => url.startsWith(BASE_URL))).toEqual([]);
   });
 
   it("refuses a key typed for another host than the one it would go to", async () => {

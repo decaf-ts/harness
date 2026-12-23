@@ -16,6 +16,8 @@ import type {
 } from "../../shared/contracts";
 import {
   providerAddress,
+  providerApiBase,
+  anthropicKeyHeaders,
   type ProviderAddressProblem,
 } from "../../shared/address";
 import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
@@ -23,6 +25,7 @@ import {
   ProviderEgressError,
   ProviderValidationError,
 } from "../../shared/errors";
+import { SdkClient, type SdkProtocol } from "../llm/sdk-client";
 
 /** Env var holding the comma-separated host allowlist for dev endpoints. */
 export const PROVIDER_TEST_ALLOWLIST_ENV =
@@ -41,6 +44,8 @@ export const PROVIDER_TEST_TIMEOUT_MS = 8_000;
 export interface TestProviderConnectionOptions {
   providerId: string;
   baseUrl: string;
+  /** Protocol of the provider; absent is `openai-completions`. */
+  protocol?: string;
   credentialRef?: string;
   /** Key typed by the user, used for this request instead of a reference. */
   apiKey?: string;
@@ -97,22 +102,71 @@ export function requireProviderAddress(value: unknown): string {
   return address;
 }
 
+/** The one page of a listing that is read: the largest Anthropic and Gemini give. */
+const LISTING_PAGE: Readonly<Record<string, readonly [string, string]>> = {
+  "anthropic-messages": ["limit", "1000"],
+  "google-generative-ai": ["pageSize", "1000"],
+};
+
+/** API version Anthropic requires on every request. */
+const ANTHROPIC_VERSION = "2023-06-01";
+
 /**
  * @description Derive the models endpoint from the configured base URL
- * @summary The path is appended to the configured base only; a caller can
- * never supply an arbitrary URL.
+ * @summary The path is appended to the base of the protocol ({@link providerApiBase}); a
+ * caller can never supply an arbitrary URL.
  * @param {URL} base - the validated base URL.
+ * @param {string} [protocol] - the protocol of the provider.
  * @return {URL} the `/models` endpoint under the same origin and path prefix.
  */
-export function providerModelsEndpoint(base: URL): URL {
-  const endpoint = new URL(base.toString());
+export function providerModelsEndpoint(base: URL, protocol?: string): URL {
+  const endpoint = new URL(providerApiBase(protocol, base.toString()));
   const prefix = endpoint.pathname.endsWith("/")
     ? endpoint.pathname
     : `${endpoint.pathname}/`;
   endpoint.pathname = `${prefix}models`.replace(/\/{2,}/g, "/");
   endpoint.search = "";
   endpoint.hash = "";
+  const page = protocol ? LISTING_PAGE[protocol] : undefined;
+  if (page) endpoint.searchParams.set(...(page as [string, string]));
   return endpoint;
+}
+
+/** The key, in the header the protocol reads it from. */
+function listingHeaders(
+  protocol: string | undefined,
+  address: string,
+  key: string | undefined
+): Record<string, string> {
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (protocol === "anthropic-messages") {
+    headers["anthropic-version"] = ANTHROPIC_VERSION;
+    if (key) Object.assign(headers, anthropicKeyHeaders(address, key));
+  } else if (protocol === "google-generative-ai") {
+    if (key) headers["x-goog-api-key"] = key;
+  } else if (key) {
+    headers["authorization"] = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+/**
+ * A Gemini listing in the shape of the others: models that generate content, with the
+ * `models/` prefix of their resource name removed. Any other payload is returned as it is.
+ */
+function listingOfProtocol(protocol: string | undefined, payload: unknown): unknown {
+  const models = (payload as { models?: unknown } | null | undefined)?.models;
+  if (protocol !== "google-generative-ai" || !Array.isArray(models)) return payload;
+  return {
+    data: models
+      .filter((entry) => entry?.supportedGenerationMethods?.includes("generateContent") !== false)
+      .map((entry) => ({
+        id: typeof entry?.name === "string" ? entry.name.replace(/^models\//, "") : undefined,
+        name: entry?.displayName,
+        context_window: entry?.inputTokenLimit,
+        max_output_tokens: entry?.outputTokenLimit,
+      })),
+  };
 }
 
 function timeoutReason(timeoutMs: number): string {
@@ -215,7 +269,8 @@ export function modelsOfListing(payload: unknown): ProviderModelRecord[] {
       entry,
       "context_window",
       "context_length",
-      "contextWindow"
+      "contextWindow",
+      "max_input_tokens"
     );
     const maxTokens = tokens(
       entry,
@@ -227,7 +282,7 @@ export function modelsOfListing(payload: unknown): ProviderModelRecord[] {
       entry.architecture?.input_modalities ?? entry.input_modalities;
     const vision = Array.isArray(modalities)
       ? modalities.includes("image")
-      : entry.capabilities?.vision;
+      : entry.capabilities?.vision ?? entry.capabilities?.image_input?.supported;
     const levels = entry.reasoning?.supported_efforts;
     const reasoningEfforts = Array.isArray(levels)
       ? levels.filter(isReasoningLevel).slice(0, MAX_REASONING_LEVELS).reverse()
@@ -377,7 +432,7 @@ async function requestListing(
   options: TestProviderConnectionOptions
 ): Promise<ListingAnswer> {
   const base = new URL(requireProviderAddress(options.baseUrl));
-  const url = providerModelsEndpoint(base).toString();
+  const url = providerModelsEndpoint(base, options.protocol).toString();
   const policy = await requireEgressTarget(url, options);
 
   const timeoutMs = Math.max(
@@ -386,9 +441,7 @@ async function requestListing(
       ? options.timeoutMs
       : PROVIDER_TEST_TIMEOUT_MS
   );
-  const headers: Record<string, string> = { accept: "application/json" };
-  const key = await bearerKey(options);
-  if (key) headers.authorization = `Bearer ${key}`;
+  const headers = listingHeaders(options.protocol, url, await bearerKey(options));
 
   const started = Date.now();
   const controller = new AbortController();
@@ -410,7 +463,10 @@ async function requestListing(
         url,
         latencyMs,
         status,
-        payload: await response.json().catch(() => undefined),
+        payload: listingOfProtocol(
+          options.protocol,
+          await response.json().catch(() => undefined)
+        ),
       };
     }
     // a body that cannot be cancelled does not change the result
@@ -449,7 +505,7 @@ async function requestListing(
 
 /**
  * @description Test a configured provider through the central egress policy
- * @summary Calls only the `/models` path under the stored address. The result
+ * @summary Calls only the models path of the protocol under the stored address. The result
  * names status, latency, and cause but never the credential value or the
  * provider body.
  * @param {TestProviderConnectionOptions} options - the provider and resolver.
@@ -503,8 +559,8 @@ export async function listProviderModels(
 
 /**
  * @description Send one minimal message to a model, through the central egress policy
- * @summary The host's request builder and client send it, with one output token, to the stored
- * address only, with no redirect and the key in the header alone. The first stream frame decides.
+ * @summary The client of the protocol sends it, with the fewest output tokens the protocol
+ * takes, to the stored address only, with no redirect and the key in the header alone. The first stream frame decides.
  * The result names status, latency and cause, never the key or the provider body: the client's
  * own error carries part of that body and is never repeated.
  * @param {TestProviderConnectionOptions} options - the provider, the model and the resolver.
@@ -554,11 +610,20 @@ export async function testProviderModel(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const controller = new AbortController();
   const read = async (): Promise<void> => {
-    const client = new llmCore.ChatCompletionsClient(config);
-    const body = llmCore.buildOpenAiRequestBody(config, {
-      messages: [{ id: "ping", role: "user", content: "ping" }],
-      maxTokens: 1,
-    });
+    const protocol = options.protocol ?? "openai-completions";
+    const ping = {
+      messages: [{ id: "ping", role: "user" as const, content: "ping" }],
+      // the Responses API refuses fewer than 16 output tokens
+      maxTokens: protocol === "openai-responses" ? 16 : 1,
+    };
+    const client =
+      protocol === "openai-completions"
+        ? new llmCore.ChatCompletionsClient(config)
+        : new SdkClient(protocol as SdkProtocol, config, llmCore);
+    const body =
+      protocol === "openai-completions"
+        ? llmCore.buildOpenAiRequestBody(config, ping)
+        : { request: ping };
     for await (const frame of client.stream(body, { signal: controller.signal })) {
       const payload = frame === "[DONE]" ? undefined : JSON.parse(frame);
       answered = !!payload && !payload.error;

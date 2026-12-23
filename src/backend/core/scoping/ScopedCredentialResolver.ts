@@ -9,6 +9,7 @@ import {
   type LlmCredentialResolver,
   type LlmCredentialScope,
 } from "../credentials";
+import { secretWriteCount } from "../credentials/secretWrites";
 import { ScopeError } from "./errors";
 import {
   DEFAULT_ORGANIZATION_ID,
@@ -172,6 +173,37 @@ function assertProviderBinding(
 
 function credentialToken(name: string): string {
   return `\${credential:${name}}`;
+}
+
+/**
+ * The caching resolver of the factories below, replaced after every secret write: a value
+ * cached, or being read, under the old secret is never served once the write has ended.
+ */
+class FreshAfterWriteResolver implements SecretReferenceSource {
+  private inner?: CredentialResolver;
+  private seen = 0;
+
+  constructor(private readonly store: CredentialReferenceStore) {}
+
+  resolve(value: string, options?: unknown): Promise<string> {
+    return this.current((resolver) => resolver.resolve(value, options as never));
+  }
+
+  refresh(value: string, options?: unknown): Promise<string> {
+    return this.current((resolver) => resolver.refresh(value, options as never));
+  }
+
+  private async current(read: (resolver: CredentialResolver) => Promise<string>): Promise<string> {
+    for (;;) {
+      const writes = secretWriteCount();
+      if (!this.inner || writes !== this.seen) {
+        this.inner = new CredentialResolver(this.store);
+        this.seen = writes;
+      }
+      const value = await read(this.inner);
+      if (writes === secretWriteCount()) return value;
+    }
+  }
 }
 
 /**
@@ -345,7 +377,7 @@ export function environmentScopedCredentialResolver(
 ): ScopedCredentialResolver {
   return new ScopedCredentialResolver(
     source,
-    new CredentialResolver(new EnvironmentSecretStore(store)),
+    new FreshAfterWriteResolver(new EnvironmentSecretStore(store)),
     scope
   );
 }
@@ -368,7 +400,7 @@ export function scopedCredentialResolver(
 ): ScopedCredentialResolver {
   return new ScopedCredentialResolver(
     source,
-    new CredentialResolver(store),
+    new FreshAfterWriteResolver(store),
     scope
   );
 }
@@ -650,7 +682,7 @@ export function environmentPerRequestScopedCredentialResolver(
 ): PerRequestScopedCredentialResolver {
   return new PerRequestScopedCredentialResolver(
     source,
-    new CredentialResolver(new EnvironmentSecretStore(store)),
+    new FreshAfterWriteResolver(new EnvironmentSecretStore(store)),
     fallback,
     defaultScope
   );
@@ -674,7 +706,7 @@ export function perRequestScopedCredentialResolver(
 ): PerRequestScopedCredentialResolver {
   return new PerRequestScopedCredentialResolver(
     source,
-    new CredentialResolver(store),
+    new FreshAfterWriteResolver(store),
     fallback,
     defaultScope
   );

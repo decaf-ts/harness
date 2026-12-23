@@ -98,6 +98,11 @@ values only.
 - Events are never updated or deleted; `id` is `${sessionId}:${seq}`.
 - `seq` starts at 0 and is monotonic per session; appends are serialized
   in-process per session.
+- Signed reasoning (`providerReplay` of an assistant message) is stored and reaches only
+  `deriveMessages` and forks. `history`, the value `append` returns, `session/event`, the folds, the
+  live frames and the stored request header all go through `withoutProviderReplay`
+  (`src/shared/session/models.ts`). A new way out of the harness must use one of them. The service
+  keeps the `provider_replay` frame only from a client that declares `emitsReplay`.
 - `append` opens a missing session on first use; `getSession`, `history`, and
   `deriveMessages` raise `SessionNotFoundError` (404) for unknown ids.
 - `deriveMessages` mirrors the upstream projection: `user/message` carries the
@@ -130,6 +135,14 @@ values only.
   registered state/projection through `sessionData` when any registration
   exists, and only then dispatches `session/event`. A drive failure is logged and
   does not prevent the broadcast or lose the durable event.
+
+## Credential invariants
+
+- A rotated key keeps its secret name. `HarnessSecretStore.store` and `delete` count each write
+  (`credentials/secretWrites.ts`), and the resolvers of `ScopedCredentialResolver.ts` drop their
+  cache after one. A new way to write a secret must count it.
+- A request of a saved provider whose host moved, or whose key reference is being replaced, since
+  its service was made is refused (`LlmServiceConfig.addressCurrent`).
 
 ## Tool pipeline invariants
 

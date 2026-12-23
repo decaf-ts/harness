@@ -6,6 +6,10 @@ import { join } from "node:path";
 import { Adapter, Repository } from "@decaf-ts/core";
 import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persistence/HarnessFilesystemAdapter";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import {
+  getDefaultLlmCredentialResolver,
+  setDefaultLlmCredentialResolver,
+} from "../../../../src/backend/core/credentials";
 import * as llmCore from "../../../../src/backend/core/llm/public";
 import { createChatCompletionsAdapter } from "../../src/backend/adapters";
 import { testProviderModel } from "../../src/backend/services/connection-test";
@@ -183,7 +187,7 @@ describe("model records, protocol and listing of a provider", () => {
     }
   });
 
-  it.each(["openai-responses", "anthropic-messages", "google-generative-ai", "smoke-signals"])(
+  it.each(["smoke-signals"])(
     "refuses the protocol %s and stores nothing",
     async (protocol) => {
       await expect(service.create(request({ protocol }))).rejects.toMatchObject({ code: 400 });
@@ -487,5 +491,45 @@ describe("model records, protocol and listing of a provider", () => {
       ProviderEgressError
     );
     expect(calls).toEqual([]);
+  });
+
+  it("gives each protocol its adapter, and keeps a selected provider answering when saved", async () => {
+    await service.create(request({ protocol: "anthropic-messages" }));
+    await llm.boot({ provider: "mock", baseUrl: "mock://llm", model: "mock-model" });
+    const adapterOf = async (): Promise<string> => (await llm.clientFor("acme", "alpha")).constructor.name;
+    expect(await adapterOf()).toBe("SdkLlmService");
+    await llm.selectProvider("acme");
+
+    await service.update("acme", { label: "Renamed" });
+    expect([llm.bound, llm.provider]).toEqual([true, "acme"]);
+    for (const [protocol, adapter] of [
+      ["openai-completions", "ChatCompletionsLlmService"],
+      ["google-generative-ai", "SdkLlmService"],
+    ] as const) {
+      await service.update("acme", { protocol });
+      expect([llm.bound, llm.provider, llm.providerService.constructor.name]).toEqual([true, "acme", adapter]);
+    }
+    await service.remove("acme");
+    expect(llm.providerDescriptor("acme")).toBeUndefined();
+  });
+
+  it("binds the selected provider again when its key or address changes, on the same model", async () => {
+    const before = getDefaultLlmCredentialResolver();
+    setDefaultLlmCredentialResolver({ resolve: async (value) => `key-of-${value}` });
+    try {
+      await service.create(request({ models: ["alpha", "beta"], credentialRef: "${credential:FIRST}" }));
+      await llm.boot({ provider: "mock", baseUrl: "mock://llm", model: "mock-model" });
+      await llm.selectProvider("acme", { model: "beta" });
+      const bound = (): Record<string, any> => (llm.providerService as any).config;
+
+      await service.update("acme", { credentialRef: "${credential:SECOND}" });
+      expect(bound().apiKey).toContain("SECOND");
+      expect(llm.modelName).toBe("beta");
+
+      await service.update("acme", { baseUrl: `${BASE_URL}/other`, credentialRef: "${credential:SECOND}" });
+      expect([bound().baseUrl, llm.modelName]).toEqual([`${BASE_URL}/other`, "beta"]);
+    } finally {
+      setDefaultLlmCredentialResolver(before);
+    }
   });
 });

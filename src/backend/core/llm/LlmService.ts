@@ -7,7 +7,11 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { Environment } from "@decaf-ts/logging";
-import type { LlmMessage, LlmRole } from "../../../shared/session/models";
+import {
+  PROVIDER_REPLAY_FIELD,
+  type LlmMessage,
+  type LlmRole,
+} from "../../../shared/session/models";
 import { EventBus } from "../events/EventBus";
 import { LlmServiceError } from "../../../shared/errors";
 import {
@@ -279,6 +283,13 @@ export interface LlmServiceConfig {
    */
   noEnvironmentKey?: boolean;
   /**
+   * @description Whether the key may still go to `baseUrl`
+   * @summary Set by the selector for a saved provider. A request takes its address when the
+   * service is made and its key when it is sent; a save in between answers `false` here and the
+   * request is refused, so a key written for another host does not reach this one.
+   */
+  addressCurrent?: () => boolean;
+  /**
    * @description What the provider declares for its models, by model id
    * @summary Set by the selector from the provider contribution; {@link buildOpenAiRequestBody}
    * reads the entry of the requested model.
@@ -320,6 +331,12 @@ export interface LlmClientStreamOptions {
  */
 export interface LlmClient {
   readonly provider: string;
+  /**
+   * @description The client may send a `provider_replay` frame
+   * @summary Only then does the service keep that frame on the assistant message, so a
+   * provider that merely writes the field on its wire cannot put it in the log.
+   */
+  readonly emitsReplay?: boolean;
   stream(
     body: Record<string, unknown>,
     options?: LlmClientStreamOptions
@@ -568,6 +585,7 @@ export function resolveLlmConfig(
     baseUrl,
     apiKey: envString(explicit?.apiKey) ?? environmentKey,
     ...(explicit?.noEnvironmentKey ? { noEnvironmentKey: true } : {}),
+    ...(explicit?.addressCurrent ? { addressCurrent: explicit.addressCurrent } : {}),
     ...(explicit?.modelSettings ? { modelSettings: explicit.modelSettings } : {}),
     model:
       envString(explicit?.model) ??
@@ -825,6 +843,7 @@ interface OpenAiStreamState {
   finishReason: LlmFinishReason;
   logprobs: LlmLogprob[];
   model?: string;
+  replay?: unknown;
   settled: boolean;
 }
 
@@ -952,6 +971,7 @@ export function parseOpenAiFrame(
     throw new LlmServiceError(`LLM provider error: ${detail}`);
   }
   if (typeof payload.model === "string") state.model = payload.model;
+  if (payload.provider_replay !== undefined) state.replay = payload.provider_replay;
   updateUsage(state, payload.usage);
 
   const chunks: LlmStreamChunk[] = [];
@@ -1095,6 +1115,7 @@ export function responseFromStream(
     content: state.text,
     ...(state.reasoning ? { reasoningContent: state.reasoning } : {}),
     ...(toolCalls.length > 0 ? { toolCalls } : {}),
+    ...(state.replay !== undefined ? { [PROVIDER_REPLAY_FIELD]: state.replay } : {}),
   };
   return {
     message,
@@ -1909,6 +1930,12 @@ export abstract class BaseLlmService extends ClientBasedService<
       const requestApiKey = await this.resolveRequestApiKey(
         request.credentialScope
       );
+      // after the key was read: a key written for a new address is seen with that address
+      if (this.config.addressCurrent?.() === false) {
+        throw new LlmServiceError(
+          `The address of "${this.config.provider}" changed as the request was starting; send it again`
+        );
+      }
       for await (const frame of this.client.stream(body, {
         path,
         signal: request.signal,
@@ -1920,6 +1947,7 @@ export abstract class BaseLlmService extends ClientBasedService<
         }
         if (frame === "[DONE]") break;
       }
+      if (!this.client.emitsReplay) state.replay = undefined;
       for (const chunk of finalizeOpenAiStream(state)) {
         await onChunk(chunk);
         await this.bus.dispatch(LLM_STREAM_CHANNEL, chunk, ...args);

@@ -56,6 +56,14 @@ const PROVIDERS_PLUGIN = "@decaf-ts/harness-providers";
  */
 const SCRUBBED_KEY_VARIABLES = ["DEEPSEEK_API_KEY", "OPENAI_API_KEY"] as const;
 
+function originOf(address: string | undefined): string {
+  try {
+    return new URL(address ?? "").origin;
+  } catch {
+    return address ?? "";
+  }
+}
+
 /**
  * @description Service bound while no adapter can serve the configured provider
  * @summary Lets the boot succeed: every turn fails with an error naming the
@@ -1102,6 +1110,9 @@ export class LlmSelector extends ClientBasedService<
       model: explicit?.model || override?.defaultModel || "",
       modelSettings: registered?.modelSettings,
       ...(override?.baseUrl ? { noEnvironmentKey: true } : {}),
+      ...(override?.baseUrl && !explicit?.baseUrl && override.apiKeyReference
+        ? { addressCurrent: () => this.keyStillGoesTo(provider, override.baseUrl as string) }
+        : {}),
       ...(saved
         ? {
             apiKey: saved,
@@ -1113,6 +1124,15 @@ export class LlmSelector extends ClientBasedService<
       config.model = registered?.defaultModel ?? registered?.models[0] ?? "";
     }
     return config;
+  }
+
+  /**
+   * Whether the saved provider still sends its key to this host. While a save moves it, the row
+   * holds no key reference, and that answers no too.
+   */
+  private keyStillGoesTo(providerId: string, baseUrl: string): boolean {
+    const override = this.providerOverrides.get(providerId);
+    return !!override?.apiKeyReference && originOf(override.baseUrl) === originOf(baseUrl);
   }
 
   /**

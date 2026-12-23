@@ -3,7 +3,10 @@ import type { MessageEvent } from "@nestjs/common";
 import { SESSION_EVENT_CHANNEL } from "../../core/events/EventBus";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
 import { WORKFLOW_RUN_CHANNEL } from "../../core/workflow/events";
-import type { SessionEvent } from "../../../shared/session/models";
+import {
+  withoutProviderReplay,
+  type SessionEvent,
+} from "../../../shared/session/models";
 import { HarnessError } from "../../../shared/errors";
 
 /**
@@ -242,10 +245,11 @@ export function liveFrame(
       data,
     };
   }
+  const sent = withoutProviderReplay(data);
   const frameData =
-    data && typeof data === "object" && typeof data["ts"] !== "number"
-      ? { ...data, ts: Date.now() }
-      : data;
+    sent && typeof sent === "object" && typeof sent["ts"] !== "number"
+      ? { ...sent, ts: Date.now() }
+      : sent;
   return {
     kind: "agent",
     channel: channel as HarnessAgentEventChannel,

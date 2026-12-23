@@ -8,8 +8,16 @@ import {
 import { EventBus } from "../events/EventBus";
 import { SessionLogService } from "../session/SessionLogService";
 import type { SessionEvent } from "../../../shared/session/models";
-import type { LlmMessage } from "../../../shared/session/models";
-import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
+import {
+  PROVIDER_REPLAY_FIELD,
+  withoutProviderReplay,
+  type LlmMessage,
+} from "../../../shared/session/models";
+import {
+  HarnessError,
+  LlmServiceError,
+  SessionNotFoundError,
+} from "../../../shared/errors";
 import { withHarnessContext } from "../context";
 import { LATEST_REMINDER_REQUEST_CHANNEL } from "../context/latest-reminder";
 import {
@@ -319,6 +327,16 @@ function messageContent(message: LlmMessage): string {
     .join("");
 }
 
+/** Whether the arguments of a call are a whole JSON object. */
+function isWhole(raw: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return !!parsed && typeof parsed === "object" && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
+}
+
 function parseToolArguments(raw: string): Record<string, any> {
   if (!raw) return {};
   try {
@@ -353,6 +371,9 @@ function toDurableAssistantMessage(response: LlmResponse): LlmMessage {
     ...(reasoning ? { reasoningContent: reasoning } : {}),
     ...(response.message.toolCalls?.length
       ? { toolCalls: response.message.toolCalls }
+      : {}),
+    ...(response.message[PROVIDER_REPLAY_FIELD] !== undefined
+      ? { [PROVIDER_REPLAY_FIELD]: response.message[PROVIDER_REPLAY_FIELD] }
       : {}),
   };
 }
@@ -686,7 +707,7 @@ export class AgentLoopService extends Service {
       payload: Record<string, any>
     ): Promise<SessionEvent> => {
       const event = await append(type, payload);
-      await emit(type, payload, event.ts);
+      await emit(type, withoutProviderReplay(payload), event.ts);
       return event;
     };
 
@@ -891,6 +912,18 @@ export class AgentLoopService extends Service {
 
         addUsage(usage, response.usage);
         finishReason = response.finishReason;
+        // A call the token limit cut must not run with the arguments that are left. None of
+        // the answer's calls is kept: one without a result would refuse the next request.
+        const cut =
+          response.finishReason === "max-tokens"
+            ? (response.message.toolCalls as LlmToolCall[] | undefined)?.find(
+                (call) => !isWhole(call.arguments)
+              )
+            : undefined;
+        if (cut) {
+          const { toolCalls: _dropped, ...message } = response.message;
+          response = { ...response, message: message as LlmMessage };
+        }
         const durableAssistant = toDurableAssistantMessage(response);
         const attributedProvider =
           usedSelection && usedSelection.provider !== "custom"
@@ -984,6 +1017,11 @@ export class AgentLoopService extends Service {
         };
         await appendAndEmit("step/end", stepEnd);
         steps += 1;
+        if (cut) {
+          throw new LlmServiceError(
+            `The answer stopped at the output token limit before the call to "${cut.name}" was complete, so it did not run. Raise "Max output tokens" of the model, or ask for less at once.`
+          );
+        }
 
         const owesAnotherStep =
           response.finishReason === "tool-calls" &&

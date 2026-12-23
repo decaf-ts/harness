@@ -40,6 +40,7 @@ import {
   ProviderNotFoundError,
   ProviderValidationError,
   ProvidersError,
+  ProviderEgressError,
 } from "../../shared/errors";
 import {
   CustomProvider,
@@ -67,6 +68,7 @@ import {
   testProviderModel,
   type TestProviderConnectionOptions,
 } from "./connection-test";
+import { createSdkAdapter } from "../adapters";
 import { composeProviderAddress, providerAddress, providerHostChanged } from "../../shared/address";
 import type { LlmCore } from "@decaf-ts/harness/llm";
 
@@ -233,6 +235,14 @@ const BUILT_BODY_KEYS = [
   "tool_choice",
   "max_tokens",
   "max_completion_tokens",
+  // what the other API formats build
+  "input",
+  "instructions",
+  "store",
+  "system",
+  "contents",
+  "systemInstruction",
+  "max_output_tokens",
 ];
 /** Longest reasoning mapping of one model, as JSON. */
 const MAX_REASONING_PARAMETERS_LENGTH = 4_000;
@@ -435,6 +445,8 @@ export class ProvidersService extends Service {
   private defaultsPersistence?: ModelService<ProviderDefault>;
   private deps: ProvidersAttachOptions = {};
   private readonly disposers = new Map<string, () => void>();
+  /** The adapter of each provider whose protocol has one of its own. */
+  private readonly adapters = new Map<string, { protocol: string; dispose: () => void }>();
   /** Providers the selector was told the address of. */
   private readonly stored = new Set<string>();
   /** The write in progress of each provider: the next one of the same provider waits for it. */
@@ -545,6 +557,7 @@ export class ProvidersService extends Service {
       this.deps.llm?.clearProviderOverride?.(id);
     }
     this.disposers.clear();
+    for (const id of [...this.adapters.keys()]) this.dropAdapter(id);
     if (defaultProvider && RESERVED_PROVIDER_IDS.has(defaultProvider) === false) {
       const stillRegistered = this.deps.llm?.providers?.().some(
         (entry) => entry.id === defaultProvider
@@ -677,6 +690,7 @@ export class ProvidersService extends Service {
     const fastModels = await this.detectFastModels(
       id,
       baseUrl,
+      protocol,
       credentialRef,
       credentialBindingId
     );
@@ -855,6 +869,7 @@ export class ProvidersService extends Service {
       ? await this.detectFastModels(
           current.id,
           baseUrl,
+          protocol,
           persistedRef,
           persistedBindingId
         )
@@ -881,8 +896,20 @@ export class ProvidersService extends Service {
       await this.deleteProviderCredential(current, updated);
     }
     this.noteAddress(updated.id, updated.baseUrl);
+    // The service the selector holds keeps the old address, protocol and key reference.
+    const held =
+      !!this.deps.llm?.ready &&
+      this.deps.llm.provider === updated.id &&
+      (current.baseUrl !== updated.baseUrl ||
+        current.credentialRef !== updated.credentialRef ||
+        (current.protocol ?? DEFAULT_PROVIDER_PROTOCOL) !==
+          (updated.protocol ?? DEFAULT_PROVIDER_PROTOCOL))
+        ? { model: this.deps.llm.modelName }
+        : undefined;
     this.unregister(updated.id);
     if (updated.enabled) this.register(updated);
+    else this.dropAdapter(updated.id);
+    if (held && updated.enabled) await this.rebind(updated, held.model, ...args);
     await this.alignDefaultSelection(updated);
     log.info(`Updated custom LLM provider "${updated.id}"`, {
       enabled: updated.enabled,
@@ -929,6 +956,7 @@ export class ProvidersService extends Service {
     const snapshot = this.deps.llm?.defaultSelectionSnapshot;
     this.noteAddress(current.id);
     this.unregister(current.id);
+    this.dropAdapter(current.id);
     if ((saved ?? snapshot?.provider) === current.id) {
       await this.deps.llm?.applyDefaultSelection?.(undefined);
     }
@@ -1121,9 +1149,10 @@ export class ProvidersService extends Service {
       ...this.deps.egress,
       providerId: row.id,
       baseUrl: row.baseUrl,
+      protocol: row.protocol,
       credentialRef: row.credentialRef,
       resolveCredential: async (reference) =>
-        (used = await this.resolveCredential(reference, row.id, row.credentialBindingId)),
+        (used = await this.keyOfRow(row, reference, row.credentialBindingId, ...args)),
     });
     if (result.ok && Array.isArray(result.fastModels)) {
       const found = result.fastModels;
@@ -1211,9 +1240,10 @@ export class ProvidersService extends Service {
       providerId: row.id,
       model,
       baseUrl: row.baseUrl,
+      protocol: row.protocol,
       credentialRef: row.credentialRef,
       resolveCredential: (reference) =>
-        this.resolveCredential(reference, row.id, row.credentialBindingId),
+        this.keyOfRow(row, reference, row.credentialBindingId, ...args),
     });
     log.info(`Tested a model of LLM provider "${row.id}"`, {
       ok: result.ok,
@@ -1247,7 +1277,7 @@ export class ProvidersService extends Service {
       throw new ProviderValidationError("A provider models request is required");
     }
     const baseUrl = requireProviderAddress(request.baseUrl);
-    coerceProtocol(request.protocol);
+    const asked = coerceProtocol(request.protocol);
     const typed = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
     const token = /^(\$\{credential:|secretRef:)/i.test(typed);
     if (typed && request.credentialRef) {
@@ -1277,13 +1307,17 @@ export class ProvidersService extends Service {
       ...this.deps.egress,
       providerId: id,
       baseUrl,
+      // a request that names none is about the provider as saved
+      protocol: request.protocol === undefined ? saved?.protocol : asked,
       ...(typed && !token ? { apiKey: typed } : {}),
       ...(credentialRef ? { credentialRef } : {}),
+      // a reference is used only with the saved row it was checked against
       resolveCredential: (value) =>
-        this.resolveCredential(
+        this.keyOfRow(
+          saved as CustomProvider,
           value,
-          id,
-          reference ? undefined : saved?.credentialBindingId
+          reference ? undefined : saved?.credentialBindingId,
+          ...args
         ),
     });
     log.info("Listed the models of an LLM provider", {
@@ -1291,6 +1325,38 @@ export class ProvidersService extends Service {
       models: result.models.length,
     });
     return result;
+  }
+
+  /**
+   * Gives the selector the adapter of the protocol of a row. `openai-completions` has the one
+   * of every provider (`"*"`). The adapter stays while the protocol does: disposing it unbinds
+   * a selector that is using it, which saving a row must not do.
+   */
+  private useAdapter(row: CustomProvider): void {
+    const { llm, llmCore } = this.deps;
+    const protocol = row.protocol ?? DEFAULT_PROVIDER_PROTOCOL;
+    if (this.adapters.get(row.id)?.protocol === protocol) return;
+    this.dropAdapter(row.id);
+    if (protocol === "openai-completions" || !llmCore || !llm?.registerAdapter) return;
+    const dispose = llm.registerAdapter(row.id, createSdkAdapter(llmCore, protocol));
+    this.adapters.set(row.id, { protocol, dispose });
+  }
+
+  private dropAdapter(providerId: string): void {
+    this.adapters.get(providerId)?.dispose();
+    this.adapters.delete(providerId);
+  }
+
+  /** Binds the selector again to a provider it serves, on the model it had while still offered. */
+  private async rebind(
+    row: CustomProvider,
+    held: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const offered = enabledModels(row.models);
+    const model = offered.some((entry) => entry.id === held) ? held : preferredModel(offered);
+    if (!model) return;
+    await this.deps.llm?.selectProvider?.(row.id, { model }, ...(args as []));
   }
 
   /**
@@ -1302,6 +1368,7 @@ export class ProvidersService extends Service {
   private async detectFastModels(
     providerId: string,
     baseUrl: string,
+    protocol: string | undefined,
     credentialRef?: string,
     expectedBindingId?: string
   ): Promise<string[] | undefined> {
@@ -1310,6 +1377,7 @@ export class ProvidersService extends Service {
         ...this.deps.egress,
         providerId,
         baseUrl,
+        protocol,
         credentialRef,
         timeoutMs: SAVE_LISTING_TIMEOUT_MS,
         resolveCredential: (reference) =>
@@ -1329,11 +1397,13 @@ export class ProvidersService extends Service {
     const offered = enabledModels(row.models);
     // Every model off: the provider is simply not offered.
     if (!offered.length) return;
+    this.useAdapter(row);
     const modelSettings = Object.fromEntries(
       offered.flatMap(
-        ({ id, maxTokens, vision, reasoningEfforts, reasoningParameters }) => {
+        ({ id, maxTokens, contextWindow, vision, reasoningEfforts, reasoningParameters }) => {
           const settings = {
             ...(maxTokens ? { maxTokens } : {}),
+            ...(contextWindow ? { contextWindow } : {}),
             ...(typeof vision === "boolean" ? { vision } : {}),
             ...(reasoningEfforts?.length ? { efforts: [...reasoningEfforts] } : {}),
             ...(reasoningParameters ? { reasoningParameters } : {}),
@@ -1713,6 +1783,25 @@ export class ProvidersService extends Service {
       );
     }
     return resolved;
+  }
+
+  /**
+   * The key of a request made for a row as it was read. A save that moved the row or changed
+   * its key since then refuses it: the key just read may have been typed for another host. A
+   * save drops the reference before it writes a key for a new host, so it is seen here.
+   */
+  private async keyOfRow(
+    row: CustomProvider,
+    reference: string,
+    bindingId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    const key = await this.resolveCredential(reference, row.id, bindingId);
+    const now = (await this.listRows(...args)).find((entry) => entry.id === row.id);
+    if (!now || now.credentialRef !== row.credentialRef || providerHostChanged(now.baseUrl, row.baseUrl)) {
+      throw new ProviderEgressError("The provider changed while the request was starting; try again");
+    }
+    return key;
   }
 
   private credentialStore(): CredentialReferenceStore {

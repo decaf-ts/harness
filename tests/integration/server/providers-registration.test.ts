@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { postJson, putJson, request } from "./server-support";
+import { answerCall, FormatServer } from "../../../plugins/providers/tests/unit/formats-server";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import {
   cleanEnvironment,
@@ -202,9 +203,6 @@ describe("the built server runs only the providers the user registered", () => {
     });
 
     const REFUSED = [
-      "openai-responses",
-      "anthropic-messages",
-      "google-generative-ai",
       "smoke-signals",
     ];
     it("[C27-create] refuses a protocol without a client", async () => {
@@ -317,6 +315,89 @@ describe("the built server runs only the providers the user registered", () => {
       });
       await request(`${server!.url}/providers/thinking-models`, { method: "DELETE" });
     });
+
+    it.each([
+      ["openai-responses", "gpt-test", "/v1", "/v1/responses", "authorization", "Bearer "],
+      ["anthropic-messages", "claude-sonnet-4-5", "/api/anthropic", "/api/anthropic/v1/messages", "x-api-key", ""],
+      ["google-generative-ai", "gemini-3-flash", "/v1beta", "/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse", "x-goog-api-key", ""],
+    ] as const)(
+      "registers a %s provider, offers it and answers a message",
+      async (protocol, model, typed, path, header, scheme) => {
+        const api = await new FormatServer(protocol).start();
+        const id = `sdk-${protocol}`;
+        try {
+          api.replies.push({ status: 404 }, { frames: answerCall(protocol) });
+          const created = await postJson(
+            `${server!.url}/providers`,
+            row(id, { protocol, baseUrl: `${api.url}${typed}`, models: [model] })
+          );
+          expect(created.status).toBe(201);
+          expect((await listed()).find((entry) => entry.id === id)).toMatchObject({ models: [model] });
+          const session = await newSession();
+          expect((await send(session, { provider: id, model })).status).toBe(201);
+          const answered = async () =>
+            JSON.stringify((await request(`${server!.url}/sessions/${session}/history`)).body);
+          await waitFor(answered, (history) => history.includes('"text":"ok"'), 20000);
+          const sent = api.requests.filter((entry) => entry.method === "POST");
+          // the tool call and its result: the server adds its own context between the two
+          expect(sent.map((entry) => entry.url)).toEqual([path, path]);
+          expect(JSON.stringify(sent[1].body)).toMatch(/SIGNED-|ENCRYPTED-REASONING/);
+          expect(await answered()).not.toMatch(/SIGNED-|ENCRYPTED-REASONING/);
+          expect(sent[0].headers[header]).toBe(`${scheme}key-of-${id}`);
+          expect(JSON.stringify(api.requests)).not.toContain("vendor-key");
+        } finally {
+          await request(`${server!.url}/providers/${id}`, { method: "DELETE" });
+          await api.stop();
+        }
+      }
+    );
+
+    it.each(["openai-completions", "anthropic-messages"] as const)(
+      "%s: the message after a save carries the new key, also to the new address",
+      async (protocol) => {
+        const open = async () => {
+          if (protocol === "openai-completions") {
+            const api = await fakeProvider(true);
+            return { url: api.url, keys: () => api.seen.filter((e) => e.url.endsWith("/chat/completions")).map((e) => e.auth), close: () => api.close() };
+          }
+          const api = await new FormatServer(protocol).start();
+          return {
+            url: api.url,
+            keys: () => api.requests.filter((e) => e.method === "POST").map((e) => String(e.headers["x-api-key"])),
+            close: () => api.stop(),
+          };
+        };
+        const bearer = protocol === "openai-completions" ? "Bearer " : "";
+        const first = await open();
+        const second = await open();
+        const id = `rotated-${protocol}`;
+        const model = "claude-sonnet-4-5";
+        const message = async (at: { keys(): string[] }): Promise<string> => {
+          const before = at.keys().length;
+          expect((await send(await newSession(), { provider: id, model })).status).toBe(201);
+          return (await waitFor(async () => at.keys(), (keys) => keys.length > before, 20000))[before];
+        };
+        try {
+          const body = row(id, { protocol, baseUrl: first.url, models: [model], apiKey: "key-A" });
+          expect((await postJson(`${server!.url}/providers`, body)).status).toBe(201);
+          expect(await message(first)).toBe(`${bearer}key-A`);
+
+          // the same address, another key
+          expect((await putJson(`${server!.url}/providers/${id}`, { apiKey: "key-B" })).status).toBe(200);
+          expect(await message(first)).toBe(`${bearer}key-B`);
+
+          // another address and another key in one save
+          const moved = { baseUrl: second.url, apiKey: "key-C" };
+          expect((await putJson(`${server!.url}/providers/${id}`, moved)).status).toBe(200);
+          expect(await message(second)).toBe(`${bearer}key-C`);
+          expect(first.keys()).not.toContain(`${bearer}key-C`);
+        } finally {
+          await request(`${server!.url}/providers/${id}`, { method: "DELETE" });
+          await first.close();
+          await second.close();
+        }
+      }
+    );
 
     it("[C11] is on by default; off, its routes answer 404 and no row is listed", async () => {
       expect((await request(`${server!.url}/providers`)).status).toBe(200);

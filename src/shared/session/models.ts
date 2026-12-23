@@ -45,6 +45,45 @@ export interface LlmMessage {
 }
 
 /**
+ * @description Message field holding what a provider needs to take its own answer back
+ * @summary Signed or encrypted reasoning, kept with the assistant message in the durable log.
+ * It is opaque, tagged by the adapter with provider id, format and model, and it never leaves
+ * the harness: {@link withoutProviderReplay} removes it from everything that goes out.
+ * @const PROVIDER_REPLAY_FIELD
+ * @category Session
+ */
+export const PROVIDER_REPLAY_FIELD = "providerReplay";
+
+/**
+ * @description Copy of a value with every {@link PROVIDER_REPLAY_FIELD} removed
+ * @summary Looks through arrays and plain or model objects. A value without the field is
+ * returned as it is, the same reference; the input is never changed.
+ * @param {T} value - an event, a payload, a request or a message.
+ * @return {T} the value without the field.
+ * @function withoutProviderReplay
+ * @category Session
+ */
+export function withoutProviderReplay<T>(value: T): T {
+  if (!value || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    const items = value.map((item) => withoutProviderReplay(item));
+    return items.some((item, index) => item !== value[index]) ? (items as T) : value;
+  }
+  const proto = Object.getPrototypeOf(value);
+  const source = value as Record<string, unknown>;
+  let changed = Object.prototype.hasOwnProperty.call(source, PROVIDER_REPLAY_FIELD);
+  const entries: [string, unknown][] = [];
+  for (const key of Object.keys(source)) {
+    if (key === PROVIDER_REPLAY_FIELD) continue;
+    const next = withoutProviderReplay(source[key]);
+    if (next !== source[key]) changed = true;
+    entries.push([key, next]);
+  }
+  if (!changed) return value;
+  return Object.assign(Object.create(proto), Object.fromEntries(entries)) as T;
+}
+
+/**
  * @description Allowed lifecycle states for a harness session
  * @const SESSION_STATUSES
  * @category Session
