@@ -15,7 +15,7 @@ const server = await bootstrapHarnessServer({
   host: "127.0.0.1",
   patchPath: false,
   pluginRoots: [],
-  enabledPlugins: ["webhook", "hooks", "git", "settings"].map((id) => `@decaf-ts/harness-${id}`),
+  enabledPlugins: ["webhook", "hooks", "git", "core"].map((id) => `@decaf-ts/harness-${id}`),
 });
 await server.listen();
 const base = `http://127.0.0.1:${server.app.getHttpServer().address().port}`;
@@ -142,7 +142,7 @@ if (phase === "read") {
     const { SkillSettings } = await import("../../../../lib/esm/shared/settings/SkillSettings.js");
     await ModelService.forModel(SkillSettings).delete("skills");
     await writeOldGroup(77);
-    const { GeneralSettings } = await import("@decaf-ts/harness-settings/shared");
+    const { GeneralSettings } = await import("@decaf-ts/harness-core/shared");
     await ModelService.forModel(GeneralSettings).delete("general");
     const { WorkspaceSettings } = await import("@decaf-ts/harness-workspaces/shared");
     await ModelService.forModel(WorkspaceSettings).delete("workspace");

@@ -181,7 +181,7 @@
     "@decaf-ts/for-angular": "^1.7.2",
     "@decaf-ts/for-nest": "^1.2.0",
     "@decaf-ts/harness": "^0.5.0",
-    "@decaf-ts/harness-settings": "^0.1.0",
+    "@decaf-ts/harness-core": "^0.1.0",
     "@decaf-ts/integrations": "^1.8.0",
     "@decaf-ts/logging": "^1.0.0",
     "@nestjs/common": "^12.5.1",
@@ -203,7 +203,7 @@
     "@decaf-ts/harness": {
       "optional": true
     },
-    "@decaf-ts/harness-settings": {
+    "@decaf-ts/harness-core": {
       "optional": true
     },
     "@decaf-ts/integrations": {

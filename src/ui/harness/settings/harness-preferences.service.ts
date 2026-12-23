@@ -2,7 +2,7 @@
  * @module harness-ui/settings/harness-preferences.service
  * @description Root preferences store for the general, workspace and branding settings.
  * @summary Loads the asset versions from `GET /settings`, the workspace settings from the workspaces
- * plugin and the general settings from the settings plugin once at boot, saves them, stores the default
+ * plugin and the general settings from the core plugin once at boot, saves them, stores the default
  * provider/model through `PUT /providers/default`, uploads and removes the
  * logo/favicon assets, and drives the document title and favicon link from
  * Angular effects. Readers inject this singleton so saves made in Settings
@@ -67,7 +67,7 @@ export class HarnessPreferencesService {
 
   /** Workspace settings, kept by the workspaces plugin. */
   readonly workspace = signal<HarnessWorkspaceValues>({ ...this.api.workspaceDefaults });
-  /** General settings, kept by the settings plugin. */
+  /** General settings, kept by the core plugin. */
   readonly general = signal<HarnessGeneralValues>({ ...this.api.generalDefaults });
   /** Default of each general setting, given by the application. */
   readonly generalDefaults = this.api.generalDefaults;
@@ -164,7 +164,7 @@ export class HarnessPreferencesService {
       this.generalLoaded = true;
       this.general.set(general);
     } catch {
-      // The settings plugin is off: keep the defaults.
+      // The core plugin is off: keep the defaults.
     }
     try {
       const selected = await this.providers.providerDefault();

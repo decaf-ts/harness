@@ -9,7 +9,7 @@
  */
 import type { Type } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
-import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
+import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { BrowserSettings } from "@decaf-ts/harness-browser/ui";
 import { GenuiSettings } from "@decaf-ts/harness-genui/ui";
@@ -24,7 +24,6 @@ import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ProvidersLayoutModel } from "@decaf-ts/harness-providers/ui";
 import { ProvidersClient } from "@decaf-ts/harness-providers/ui/shell";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
-import { TerminalSettingsPanel } from "@decaf-ts/harness-terminal/ui/shell";
 import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
 import { GitSettingsPanel } from "@decaf-ts/harness-git/ui/shell";
 import {
@@ -39,7 +38,7 @@ import {
   skillPreferencesFromValues,
   skillSettingsValues,
 } from "@decaf-ts/harness/shared";
-import { GeneralSettings, SETTINGS_TABS } from "@decaf-ts/harness-settings/ui";
+import { GeneralSettings, SETTINGS_TABS } from "@decaf-ts/harness-core/ui";
 import { WORKSPACE_SECTION, WorkspaceSettings } from "@decaf-ts/harness-workspaces/ui";
 import type { HarnessPreferencesService } from "@harness/ui";
 import {
@@ -49,6 +48,7 @@ import {
 } from "@harness/ui";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { resolveHarnessApiToken } from "../../services/harness-api.client";
+import { HARNESS_PLUGINS } from "../../plugins/plugins.generated";
 import { providersApiOf } from "../../plugins/providers-chat.provider";
 /** Constructor of a decorated settings model. */
 export type PluginSettingsModel = new (
@@ -169,17 +169,24 @@ const GIT_ENTRY: PluginSettingsEntry = {
     GitSettingsPanel.save({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }, values),
 };
 
-/** Terminal section, as the plugin declares it with `@panel`. */
-const TERMINAL_PANEL = getPluginContributions(TerminalSettingsPanel, "panel")[0];
-const TERMINAL_ENTRY: PluginSettingsEntry = {
-  key: TERMINAL_PANEL.pluginId!,
-  plugin: TERMINAL_PANEL.pluginId,
-  label: TERMINAL_PANEL.title!,
-  model: TerminalSettingsPanel.model as unknown as PluginSettingsModel,
-  load: (api) => TerminalSettingsPanel.load({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }),
-  save: (api, values) =>
-    TerminalSettingsPanel.save({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }, values),
-};
+/** Sections of the plugins of the generated list; the `@panel` of each settings model gives title and order. */
+const PLUGIN_ENTRIES: readonly PluginSettingsEntry[] = HARNESS_PLUGINS.flatMap((plugin) => {
+  const model = plugin.settings;
+  if (!model) return [];
+  const panel = getPluginContributions(model, "panel")[0] as PanelContribution | undefined;
+  const target = (api: HarnessApiClient) => ({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() });
+  const entry: PluginSettingsEntry = {
+    key: plugin.id,
+    plugin: plugin.id,
+    label: panel?.title ?? plugin.id,
+    model: model as unknown as PluginSettingsModel,
+    load: (api) => plugin.loadSettings(target(api)),
+    save: async (api, values) => void (await plugin.saveSettings(target(api), values)),
+  };
+  return [{ entry, order: panel?.order ?? 0 }];
+})
+  .sort((left, right) => left.order - right.order)
+  .map(({ entry }) => entry);
 
 /** Settings of the Files plugin. */
 export const FILES_SETTINGS = {
@@ -244,7 +251,7 @@ const FILES_BLOCK: PluginSettingsEntry = {
 };
 
 /**
- * Tabs of the settings plugin; Workspace and Files are drawn under the general settings. The settings and
+ * Tabs of the core plugin; Workspace and Files are drawn under the general settings. The core and
  * workspaces plugins cannot be turned off, so their groups name no plugin and never show a switch.
  */
 const GENERAL_TABS: readonly PluginSettingsEntry[] = SETTINGS_TABS.map((tab) => ({
@@ -381,7 +388,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     model: ModlensSettings as unknown as PluginSettingsModel,
   },
   GIT_ENTRY,
-  TERMINAL_ENTRY,
+  ...PLUGIN_ENTRIES,
   {
     key: "workflow",
     plugin: "workflow",

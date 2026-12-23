@@ -15,7 +15,7 @@ harness (v2 plugin, id `hooks`, off by default).
   the read-only import scan, and the `HooksController` REST surface.
 - `src/ui/` holds the Angular Hooks settings section and its transport. It
   imports only `../shared`, `@harness/*`, `@decaf-ts/for-angular` and the settings components of
-  `@decaf-ts/harness-settings/ui`, and never `../backend`.
+  `@decaf-ts/harness-core/ui`, and never `../backend`.
 - Do not import host internals. Use `@decaf-ts/integrations/plugins/sdk`,
   `@decaf-ts/ui-decorators/plugin`, and the host `BundleContext` services
   (`harness-subprocess`, `harness-redaction`, `harness-sandbox-policy`).

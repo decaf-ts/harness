@@ -112,13 +112,12 @@ function writeStub(directory: string, name: string, content: string): string {
 /**
  * Build a temp repository root: template, `.env.local` with the API port,
  * `src/frontend/angular.json` with the web port, the client environment
- * output dir (`bin/patch-env.mjs` writes frontend) and the stubs.
+ * output dirs (`bin/patch-env.mjs`, `bin/plugin-list.mjs`) and the stubs.
  */
 function prepareProject(apiPort: number, webPort: number): Project {
   const dir = mkdtempSync(join(tmpdir(), "ng-serve-test-"));
-  mkdirSync(join(dir, "src", "frontend", "src", "environments"), {
-    recursive: true,
-  });
+  for (const output of ["environments", "app/plugins"])
+    mkdirSync(join(dir, "src", "frontend", "src", output), { recursive: true });
   copyFileSync(TEMPLATE_PATH, join(dir, ".env.template"));
   writeFileSync(join(dir, ".env.local"), `HARNESS__PORT=${apiPort}\n`, "utf8");
   writeFileSync(

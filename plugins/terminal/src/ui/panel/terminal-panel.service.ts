@@ -3,16 +3,15 @@
  * @description Keeps the terminal tabs of the right panel in line with the server.
  * @summary Watches the session on screen whether or not a terminal tab is mounted, so terminals the
  * agent opens and pinned ones get their guest tabs, and answers the panel's `restore` after a page
- * reload. Built at application start.
+ * reload. Built when the plugin is turned on, and destroyed when it is turned off.
  */
-import { Injectable, computed, effect, inject, untracked } from "@angular/core";
+import { DestroyRef, Injectable, computed, effect, inject, untracked } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
 import {
   DcfHarnessRightPanelStateService,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   WorkspaceService,
-  isPluginActive,
   setRightPanelGuests,
 } from "@harness/ui";
 import type {
@@ -54,7 +53,7 @@ interface RestoreWaiter {
 let restoreTabs: NonNullable<RightPanelEntry["restore"]> = () => Promise.resolve([]);
 
 /** The server side of the terminal tabs. */
-@Injectable({ providedIn: "root" })
+@Injectable()
 export class DcfHarnessTerminalPanelService {
   private readonly page = inject(WorkspaceService);
   private readonly panels = inject(DcfHarnessRightPanelStateService);
@@ -65,6 +64,7 @@ export class DcfHarnessTerminalPanelService {
   /** Guest tabs by panel key; the panel drops any guest that is left out. */
   private readonly guests = new Map<string, readonly RightPanelGuest[]>();
   private readonly waiters = new Set<RestoreWaiter>();
+  private live?: TerminalLiveConnection;
 
   private readonly scope = computed<Scope>(
     () => ({
@@ -78,16 +78,15 @@ export class DcfHarnessTerminalPanelService {
   constructor() {
     restoreTabs = (context) => this.restore(context);
     effect(() => {
-      if (!isPluginActive("terminal")) return;
       const scope = this.scope();
       untracked(() => {
         const connection = this.connection();
-        connection.open();
+        // Not `open`: turning the plugin off stopped the stream.
+        connection.retry();
         connection.watch(scope);
       });
     });
     effect(() => {
-      if (!isPluginActive("terminal")) return;
       const listing = untracked(() => this.connection()).listed();
       const scope = this.scope();
       // The first list of a stream and a late one of the session left answer another scope.
@@ -99,6 +98,10 @@ export class DcfHarnessTerminalPanelService {
         return;
       }
       untracked(() => this.apply(listing));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.live?.stop();
+      setRightPanelGuests(TERMINAL_PANEL_ID, []);
     });
   }
 
@@ -157,6 +160,7 @@ export class DcfHarnessTerminalPanelService {
 
   private connection(): TerminalLiveConnection {
     const connection = terminalConnectionFor(this.transport, this.apiBaseUrl, this.apiToken?.());
+    this.live = connection;
     bindTerminalTabs(connection, (sessionId) => this.panels.ended.has(sessionId));
     return connection;
   }

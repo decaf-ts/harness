@@ -1,0 +1,28 @@
+/**
+ * @module harness-core/ui
+ * @description Client entry of the core plugin (`@decaf-ts/harness-core/ui`).
+ */
+export { GeneralSettings } from "../shared/models/GeneralSettings";
+export { generalSettingsValues } from "../shared/settings";
+export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
+export * from "./shell";
+export { SETTINGS_TABS } from "./helpers/settings-tabs";
+export type {
+  GeneralSettingsApi,
+  GeneralSettingsStore,
+  GeneralSettingsTab,
+} from "./helpers/settings-tabs";
+export { HarnessBrandingAssetRowComponent } from "./components/settings/asset-row/asset-row.component";
+export { DcfHarnessSettingsCardComponent } from "./components/settings/card/card.component";
+export type { IHarnessSettingsCardTheme } from "./components/settings/card/theme";
+export { DcfHarnessSettingsFormComponent } from "./components/settings/form/form.component";
+export { DcfHarnessSettingsItemComponent } from "./components/settings/item/item.component";
+export type { IHarnessSettingsItemTheme } from "./components/settings/item/theme";
+export { DcfHarnessSettingsPageComponent } from "./components/settings/page/page.component";
+export type { IHarnessSettingsPageTheme } from "./components/settings/page/theme";
+export { HarnessThemeSettingsComponent } from "./components/settings/palette/palette.component";
+export { DcfHarnessSettingsSectionComponent } from "./components/settings/section/section.component";
+export type { IHarnessSettingsSectionTheme } from "./components/settings/section/theme";
+export { DcfHarnessSettingsTabsComponent } from "./components/settings/tabs/tabs.component";
+export type { IHarnessSettingsTab } from "./components/settings/tabs/tabs.component";
+export type { IHarnessSettingsTabsTheme } from "./components/settings/tabs/theme";

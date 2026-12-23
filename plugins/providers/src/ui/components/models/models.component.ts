@@ -29,7 +29,7 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsSectionComponent } from "@decaf-ts/harness-settings/ui";
+import { DcfHarnessSettingsSectionComponent } from "@decaf-ts/harness-core/ui";
 import { TranslateService } from "@ngx-translate/core";
 import {
   CustomProviderModel,

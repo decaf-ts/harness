@@ -48,7 +48,7 @@ import {
   DcfHarnessSettingsFormComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPageComponent,
-} from "@decaf-ts/harness-settings/ui";
+} from "@decaf-ts/harness-core/ui";
 import {
   formatValidationError,
   validationFieldForMessage,

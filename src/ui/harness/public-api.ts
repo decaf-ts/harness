@@ -486,6 +486,7 @@ export {
   pendingRightPanelRequest,
   registerRightPanelEntry,
   requestRightPanelEntry,
+  rightPanelGuests,
   setRightPanelGuests,
   updateRightPanelTabs,
   rightPanelEntries,

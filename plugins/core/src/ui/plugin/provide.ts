@@ -1,0 +1,54 @@
+/**
+ * @module harness-core/ui/plugin/provide
+ * @description Turns the plugins of the application on and off with those of the server.
+ */
+import {
+  type EnvironmentProviders,
+  EnvironmentInjector,
+  computed,
+  createEnvironmentInjector,
+  effect,
+  inject,
+  provideAppInitializer,
+  runInInjectionContext,
+  untracked,
+} from "@angular/core";
+import { addPluginTexts, isPluginActive } from "@harness/ui";
+import { registerPluginPanels } from "./panels";
+import type { HarnessPlugin } from "./plugin";
+
+/**
+ * @description Registers the plugins in the application
+ * @summary A plugin that is on has its own injector, its panels in their hosts and its `start` run. Turned off,
+ * its screens leave and the injector is destroyed, with everything it created. What stays is what turns it on again:
+ * the dimmed card of the right panel launcher, and the texts, which the settings section needs too.
+ * @param {readonly HarnessPlugin[]} plugins - one instance of each plugin.
+ * @returns {EnvironmentProviders} the providers.
+ * @function provideHarnessPlugins
+ */
+export function provideHarnessPlugins(plugins: readonly HarnessPlugin[]): EnvironmentProviders {
+  return provideAppInitializer(() => {
+    const parent = inject(EnvironmentInjector);
+    for (const plugin of plugins) {
+      addPluginTexts(plugin.texts);
+      // The list of active plugins is set again on every read: only a change of this one counts.
+      const on = computed(() => isPluginActive(plugin.id));
+      effect((onCleanup) => {
+        const active = on();
+        untracked(() => {
+          if (!active) {
+            onCleanup(registerPluginPanels(plugin.panels, null));
+            return;
+          }
+          const injector = createEnvironmentInjector([...plugin.providers], parent, plugin.id);
+          const removePanels = registerPluginPanels(plugin.panels, injector);
+          onCleanup(() => {
+            removePanels();
+            injector.destroy();
+          });
+          runInInjectionContext(injector, () => plugin.start());
+        });
+      });
+    }
+  });
+}

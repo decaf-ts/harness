@@ -45,6 +45,19 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     await removeDir(directory);
   });
 
+  it("reads the old package name of the core plugin as the new one", async () => {
+    const { readHarnessPatch } = await import("../../../src/backend/server/patch");
+    const old = "@decaf-ts/harness-settings";
+    await writeFile(
+      patchPath,
+      JSON.stringify({ plugins: { enable: [old, "@decaf-ts/harness-core", "plugin-a"], disable: [old] } })
+    );
+    expect((await readHarnessPatch(patchPath, log))?.plugins).toEqual({
+      enable: ["@decaf-ts/harness-core", "plugin-a"],
+      disable: ["@decaf-ts/harness-core"],
+    });
+  });
+
   void itReportsOnFailure(
     "STEP 1 - writeHarnessPatch -> readHarnessPatch deep-equals the normalized overlay and writes stable JSON",
     async () => {
