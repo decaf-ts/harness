@@ -13,10 +13,18 @@ import type {
   RecordingSession,
   VoiceEngine as ForOsVoiceEngine,
 } from "@decaf-ts/for-os/voice";
-import { delimiter } from "node:path";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { VoiceError, VoiceTranscriptionError } from "../../shared/errors.js";
+import { toWav } from "./wav.js";
 import { installedFfmpegDirectory } from "../install/ffmpeg.js";
 import type { VoiceEngine, VoiceEngineAvailability, VoiceEngineSession } from "./contract.js";
-import type { VoiceBackend, VoiceLanguage } from "../../shared/models/VoiceSettings.js";
+import {
+  VOICE_FOR_OS_MAX_SECONDS,
+  type VoiceBackend,
+  type VoiceLanguage,
+} from "../../shared/models/VoiceSettings.js";
 
 /** What the service resolved from the settings row for one engine instance. */
 export interface VoiceEngineInput {
@@ -28,7 +36,7 @@ export interface VoiceEngineInput {
   readonly device: string;
   /** Recognition vocabulary hints. */
   readonly keywords: readonly string[];
-  /** Recording cap in seconds (2..29). */
+  /** Recording cap in seconds; for-os gets 29 at most. */
   readonly maxRecordingSeconds: number;
   /** Transcription endpoint of the `remote` backend; ignored by `native`. */
   readonly endpoint: string;
@@ -98,7 +106,7 @@ export function captureEnvironment(source: NodeJS.ProcessEnv = process.env): Nod
  */
 export function buildForOsConfig(input: VoiceEngineInput): Config {
   const config: Config = {
-    engine: input.backend,
+    engine: input.backend === "remote" ? "remote" : "native",
     output: "active",
     pasteKeys: "auto",
     pasteDelayMs: 120,
@@ -108,10 +116,11 @@ export function buildForOsConfig(input: VoiceEngineInput): Config {
     keywords: [...input.keywords],
     backend:
       process.platform === "darwin" ? "avfoundation" : process.platform === "win32" ? "dshow" : "pulse",
-    maxSeconds: input.maxRecordingSeconds,
+    maxSeconds: Math.min(input.maxRecordingSeconds, VOICE_FOR_OS_MAX_SECONDS),
     targetLock: false,
   };
-  if (input.language !== "auto") config.language = input.language;
+  // for-os refuses Portuguese: there the model detects the language.
+  if (input.language !== "auto" && input.language !== "pt") config.language = input.language;
   if (input.device.trim()) config.device = input.device.trim();
   if (input.backend === "remote") {
     config.endpoint = input.endpoint.trim();
@@ -151,7 +160,7 @@ export function createForOsEngine(
         facePromise = null;
         return null;
       }
-      const face = module.createEngine(input.backend);
+      const face = module.createEngine(config.engine);
       const context = module.createEngineContext(
         config,
         platform,
@@ -242,4 +251,60 @@ export function createForOsEngine(
       await face?.face.dispose();
     },
   };
+}
+
+/**
+ * @description Turns a piece of audio into text with the local model of for-os
+ * @summary for-os transcribes a file: the piece is written as a WAV in a folder only this user
+ * reads, gone on every path. Only `file` of the session is read by for-os.
+ * @param {VoiceEngineInput} input - settings, with `backend: "native"`.
+ * @param {Buffer} pcm - 16 kHz mono PCM16LE.
+ * @param {AbortSignal} signal - the caller going away.
+ * @param {() => Promise<ForOsVoiceModule | null>} [loader] - seam of the module resolution.
+ * @return {Promise<string>} the text.
+ * @throws {VoiceTranscriptionError} 503 the package is absent or its model fails.
+ */
+export async function transcribeWithForOs(
+  input: VoiceEngineInput,
+  pcm: Buffer,
+  signal: AbortSignal,
+  loader: () => Promise<ForOsVoiceModule | null> = loadVoiceModule
+): Promise<string> {
+  const module = await loader();
+  if (!module) throw new VoiceTranscriptionError("The package @decaf-ts/for-os is not installed", 503);
+  const directory = await mkdtemp(join(tmpdir(), "harness-voice-"));
+  const platform = process.platform;
+  const environment = captureEnvironment();
+  const face = module.createEngine("native");
+  let abort: (() => void) | undefined;
+  try {
+    const file = join(directory, "recording.wav");
+    await writeFile(file, toWav(pcm), { mode: 0o600 });
+    signal.throwIfAborted();
+    const context = module.createEngineContext(
+      buildForOsConfig(input),
+      platform,
+      environment,
+      module.createRuntime(platform, environment)
+    );
+    const run = async (): Promise<string> => {
+      await face.prepare(context);
+      const session = { file, directory, startedAt: Date.now() } as unknown as RecordingSession;
+      return (await face.transcript(context, session)).text;
+    };
+    const cancelled = new Promise<never>((_resolve, reject) => {
+      abort = () => reject(new VoiceError("Transcription cancelled", "VoiceCancelledError", 499));
+      signal.addEventListener("abort", abort, { once: true });
+    });
+    return await Promise.race([run(), cancelled]);
+  } catch (error: unknown) {
+    if (error instanceof VoiceError) throw error;
+    if (signal.aborted) throw new VoiceError("Transcription cancelled", "VoiceCancelledError", 499);
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new VoiceTranscriptionError(`The light model failed: ${reason.slice(0, 200)}`, 503);
+  } finally {
+    if (abort) signal.removeEventListener("abort", abort);
+    await rm(directory, { recursive: true, force: true });
+    await face.dispose().catch(() => undefined);
+  }
 }

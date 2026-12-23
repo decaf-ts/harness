@@ -39,8 +39,19 @@ export function isVoiceCredentialToken(value: unknown): boolean {
 }
 
 /** What each field accepts; the message names the field, so the page shows it there. */
-const BACKENDS: readonly VoiceBackend[] = ["native", "remote"];
-const LANGUAGES: readonly VoiceLanguage[] = ["auto", "en", "de", "fr", "es", "it", "nl", "pl"];
+const BACKENDS: readonly VoiceBackend[] = ["auto", "browser", "whisper", "parakeet", "native", "remote"];
+const LANGUAGES: readonly VoiceLanguage[] = ["auto", "en", "de", "fr", "es", "it", "nl", "pl", "pt"];
+const CHOICES: Readonly<Record<string, readonly string[]>> = {
+  whisperModel: ["", "tiny", "base", "small", "medium", "large", "turbo"],
+  gpuVariant: ["", "cuda", "vulkan"],
+};
+/** Lowest, highest and, for some, the step of each number. */
+const RANGES: Readonly<Record<string, readonly [number, number, number?]>> = {
+  silenceSeconds: [0, 30, 0.5],
+  noiseGate: [0, 0.5],
+  gain: [0.25, 4],
+};
+const SWITCHES = ["gpuEnabled", "echoCancellation", "noiseSuppression", "autoGainControl", "normalize"];
 /** Keys the shortcut accepts: only the function keys, so no key needed to type is taken. */
 const SHORTCUT_PATTERN = /^F(?:[1-9]|1[0-9]|2[0-4])$/u;
 const MAX_TEXT_LENGTH = 200;
@@ -214,6 +225,27 @@ export class VoiceSettingsService extends Service {
     const out: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(patch)) {
       if (field === "id") continue;
+      if (SWITCHES.includes(field)) {
+        if (typeof value !== "boolean") throw invalid(`${field} must be a boolean`);
+        out[field] = value;
+        continue;
+      }
+      if (Object.hasOwn(CHOICES, field)) {
+        if (typeof value !== "string" || !CHOICES[field]!.includes(value)) {
+          throw invalid(`${field} must be one of: ${CHOICES[field]!.filter(Boolean).join(", ")}, or empty`);
+        }
+        out[field] = value;
+        continue;
+      }
+      if (Object.hasOwn(RANGES, field)) {
+        const [low, high, step] = RANGES[field]!;
+        const number = typeof value === "number" ? value : Number(String(value ?? "").trim() || Number.NaN);
+        if (!(number >= low && number <= high) || (step && !Number.isInteger(number / step))) {
+          throw invalid(`${field} must be a number from ${low} to ${high}${step ? `, in steps of ${step}` : ""}`);
+        }
+        out[field] = number;
+        continue;
+      }
       if (field === "enabled") {
         if (typeof value !== "boolean") throw invalid("enabled must be a boolean");
         out.enabled = value;

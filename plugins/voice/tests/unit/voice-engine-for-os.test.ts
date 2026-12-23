@@ -226,3 +226,19 @@ describe("for-os configuration", () => {
     });
   });
 });
+
+describe("for-os and Portuguese", () => {
+  it("C3 never gives Portuguese to for-os", () => {
+    const config = buildForOsConfig({
+      backend: "native",
+      language: "pt",
+      device: "",
+      keywords: [],
+      maxRecordingSeconds: 600,
+      endpoint: "",
+      model: "whisper-1",
+    });
+    expect("language" in config).toBe(false);
+    expect(config.maxSeconds).toBe(29);
+  });
+});

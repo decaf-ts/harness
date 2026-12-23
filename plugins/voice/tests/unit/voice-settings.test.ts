@@ -30,15 +30,25 @@ describe("voice settings service", () => {
     expect({ ...(await service.get()) }).toEqual({
       id: "voice",
       enabled: true,
-      backend: "native",
+      backend: "auto",
       language: "auto",
       endpoint: "",
       model: "whisper-1",
       credential: "",
       device: "",
       keywords: "",
-      maxRecordingSeconds: 29,
+      maxRecordingSeconds: 120,
       shortcut: "F8",
+      whisperModel: "",
+      silenceSeconds: 1.5,
+      noiseGate: 0.01,
+      gpuEnabled: false,
+      gpuVariant: "",
+      gain: 1,
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: true,
+      normalize: true,
     });
     const saved = await service.update({
       enabled: true,
@@ -65,12 +75,12 @@ describe("voice settings service", () => {
 
   it.each([
     [{ backend: "voxtype" }],
-    [{ language: "pt" }],
+    [{ language: "xx" }],
     [{ backend: "remote", endpoint: "" }],
     [{ endpoint: "notaurl" }],
     [{ endpoint: "ftp://x" }],
     [{ maxRecordingSeconds: 1 }],
-    [{ maxRecordingSeconds: 30 }],
+    [{ maxRecordingSeconds: 601 }],
     [{ maxRecordingSeconds: "2.5" }],
     [{ shortcut: "Escape" }],
     [{ shortcut: "Ctrl+F8" }],
@@ -160,5 +170,48 @@ describe("voice settings service", () => {
       "panel"
     ) as never as Record<string, unknown>[];
     expect(manifest.decaf.plugin.settings).toEqual({ id, title, description, order });
+  });
+
+  it("C1 an old row keeps its values", async () => {
+    expect((await service.get()).backend).toBeDefined();
+    const repo = (service as any).repo();
+    // A row as the earlier version stored it: none of the new fields.
+    const old = new VoiceSettings({ backend: "native", maxRecordingSeconds: 29 });
+    for (const field of ["silenceSeconds", "noiseGate"] as const) delete (old as any)[field];
+    await repo.update(old);
+    const read = await service.get();
+    expect([read.backend, read.maxRecordingSeconds, read.silenceSeconds, read.noiseGate]).toEqual([
+      "native",
+      29,
+      1.5,
+      0.01,
+    ]);
+    const fresh = new VoiceSettings();
+    expect([fresh.backend, fresh.maxRecordingSeconds]).toEqual(["auto", 120]);
+  });
+
+  it("C2 refuses a value outside the limits", async () => {
+    const wrong: Record<string, unknown> = {
+      backend: "voxtype",
+      whisperModel: "huge",
+      maxRecordingSeconds: 601,
+      silenceSeconds: 1.2,
+      noiseGate: 0.6,
+      gpuEnabled: "yes",
+      gpuVariant: "metal",
+      gain: 0.2,
+      echoCancellation: 1,
+      noiseSuppression: 1,
+      autoGainControl: 1,
+      normalize: 1,
+    };
+    for (const [field, value] of Object.entries(wrong)) {
+      await expect(service.update({ [field]: value })).rejects.toMatchObject({
+        code: 400,
+        message: expect.stringContaining(field),
+      });
+    }
+    const saved = await service.update({ maxRecordingSeconds: 600, silenceSeconds: 0, language: "pt" });
+    expect([saved.maxRecordingSeconds, saved.silenceSeconds, saved.language]).toEqual([600, 0, "pt"]);
   });
 });

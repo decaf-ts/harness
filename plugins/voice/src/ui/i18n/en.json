@@ -6,11 +6,11 @@
       "id": "Id",
       "enabled": "Enabled",
       "backend": "Backend",
-      "backendNative": "Local model (on this machine)",
-      "backendRemote": "Remote endpoint",
+      "backendNative": "Light local model (no Portuguese)",
+      "backendRemote": "OpenAI compatible",
       "language": "Language",
       "languageAuto": "Detect automatically",
-      "languageHelp": "The local model does not list Portuguese; for Portuguese use a remote endpoint.",
+      "languageHelp": "The light local model does not list Portuguese; use Whisper, Parakeet or a remote endpoint.",
       "endpoint": "Endpoint (remote only)",
       "model": "Model (remote only)",
       "credential": "API key (remote only)",
@@ -19,7 +19,11 @@
       "keywords": "Keywords",
       "maxRecordingSeconds": "Recording limit (seconds)",
       "shortcut": "Key",
-      "shortcutHelp": "Only F1 to F24 for now, so no key needed to type is taken. Escape cancels a recording."
+      "shortcutHelp": "Only F1 to F24 for now, so no key needed to type is taken. Escape cancels a recording.",
+      "backendAuto": "Automatic",
+      "backendBrowser": "Browser",
+      "backendWhisper": "Whisper (on this machine)",
+      "backendParakeet": "Parakeet (on this machine)"
     },
     "mic": {
       "panel": "Microphone",
@@ -30,6 +34,13 @@
       "off": "Voice dictation is off",
       "busy": "A recording is running in another tab",
       "error": "Voice failed"
+    },
+    "engine": {
+      "noModel": "The model is not installed",
+      "noEngine": "The engine is not installed",
+      "noEndpoint": "No endpoint is configured",
+      "unavailable": "The engine does not work on this machine",
+      "noForOs": "The recording package is not installed"
     }
   },
   "settings": {

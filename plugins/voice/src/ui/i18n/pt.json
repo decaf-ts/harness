@@ -6,11 +6,11 @@
       "id": "Id",
       "enabled": "Ativado",
       "backend": "Reconhecimento",
-      "backendNative": "Modelo local (nesta máquina)",
-      "backendRemote": "Serviço remoto",
+      "backendNative": "Modelo local leve (sem português)",
+      "backendRemote": "Compatível com OpenAI",
       "language": "Idioma",
       "languageAuto": "Detectar automaticamente",
-      "languageHelp": "O modelo local não lista português; para português use um serviço remoto.",
+      "languageHelp": "O modelo local leve não lista português; use Whisper, Parakeet ou um serviço remoto.",
       "endpoint": "Endereço (somente remoto)",
       "model": "Modelo (somente remoto)",
       "credential": "Chave de API (somente remoto)",
@@ -19,7 +19,11 @@
       "keywords": "Palavras-chave",
       "maxRecordingSeconds": "Limite da gravação (segundos)",
       "shortcut": "Tecla",
-      "shortcutHelp": "Por enquanto apenas F1 a F24, para não tomar nenhuma tecla necessária para digitar. Escape cancela uma gravação."
+      "shortcutHelp": "Por enquanto apenas F1 a F24, para não tomar nenhuma tecla necessária para digitar. Escape cancela uma gravação.",
+      "backendAuto": "Automático",
+      "backendBrowser": "Navegador",
+      "backendWhisper": "Whisper (nesta máquina)",
+      "backendParakeet": "Parakeet (nesta máquina)"
     },
     "mic": {
       "panel": "Microfone",
@@ -30,6 +34,13 @@
       "off": "O ditado por voz está desativado",
       "busy": "Uma gravação está em curso em outra aba",
       "error": "Falha de voz"
+    },
+    "engine": {
+      "noModel": "O modelo não está instalado",
+      "noEngine": "O mecanismo não está instalado",
+      "noEndpoint": "Nenhum endereço configurado",
+      "unavailable": "O mecanismo não funciona nesta máquina",
+      "noForOs": "O pacote de gravação não está instalado"
     }
   },
   "settings": {

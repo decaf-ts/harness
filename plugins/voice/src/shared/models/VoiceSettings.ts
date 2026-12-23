@@ -4,22 +4,25 @@ import { prop } from "@decaf-ts/decoration";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
+import type { VoiceGpuVariant, WhisperModelId } from "../catalog.js";
 import { VOICE_SETTINGS_TABLE } from "../constants/tables.js";
 
-/** Speech recognition backends of this first version. `voxtype` and `superwhisper` wait for the next spec. */
-export type VoiceBackend = "native" | "remote";
+/** Speech recognition engines; `auto` takes the first usable one. */
+export type VoiceBackend = "auto" | "browser" | "whisper" | "parakeet" | "native" | "remote";
 
 /**
- * Transcription languages `@decaf-ts/for-os` accepts. `auto` lets the model detect the language.
- * The list has no Portuguese: the local model does not offer it.
+ * Transcription languages. `auto` lets the model detect the language. `pt` is never given to
+ * `@decaf-ts/for-os`, which refuses it.
  */
-export type VoiceLanguage = "auto" | "en" | "de" | "fr" | "es" | "it" | "nl" | "pl";
+export type VoiceLanguage = "auto" | "en" | "de" | "fr" | "es" | "it" | "nl" | "pl" | "pt";
 
 /** Fixed singleton id of the settings row. */
 export const VOICE_SETTINGS_ID = "voice";
 
-/** Upper bound of a recording, in seconds. The limit is the one of `@decaf-ts/for-os` (2..29). */
-export const VOICE_MAX_SECONDS_LIMIT = 29;
+/** Upper bound of a recording, in seconds. */
+export const VOICE_MAX_SECONDS_LIMIT = 600;
+/** Longest recording `@decaf-ts/for-os` takes, in seconds: the old recording routes stop there. */
+export const VOICE_FOR_OS_MAX_SECONDS = 29;
 /** Lower bound of a recording, in seconds. */
 export const VOICE_MIN_SECONDS_LIMIT = 2;
 
@@ -31,14 +34,24 @@ export const DEFAULT_VOICE_SETTINGS = {
   id: VOICE_SETTINGS_ID,
   // The settings page shows the state of the plugin in this field: a stored `false` would hide behind a switch that is on.
   enabled: true,
-  backend: "native" as VoiceBackend,
+  backend: "auto" as VoiceBackend,
   language: "auto" as VoiceLanguage,
   endpoint: "",
   model: "whisper-1",
   credential: "",
   device: "",
   keywords: "",
-  maxRecordingSeconds: VOICE_MAX_SECONDS_LIMIT,
+  maxRecordingSeconds: 120,
+  whisperModel: "" as "" | WhisperModelId,
+  silenceSeconds: 1.5,
+  noiseGate: 0.01,
+  gpuEnabled: false,
+  gpuVariant: "" as "" | VoiceGpuVariant,
+  gain: 1,
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: true,
+  normalize: true,
   shortcut: "F8" satisfies VoiceShortcutCode,
 };
 
@@ -46,7 +59,7 @@ export const DEFAULT_VOICE_SETTINGS = {
  * The stored row and the form of the settings page at once.
  * `decaf.plugin.settings` of package.json repeats the `@panel`, for when the plugin is off.
  *
- * The `endpoint`, `model` and `credential` fields only take effect with `backend: "remote"`;
+ * The `endpoint`, `model` and `credential` fields only take effect with `backend: "remote"` or `auto`;
  * the form engine has no value-conditional visibility, so their labels say so.
  * A raw `credential` value is moved to the encrypted secret store on save and the row keeps
  * only its `${credential:NAME}` reference.
@@ -86,7 +99,7 @@ export class VoiceSettings extends Model {
   })
   enabled!: boolean;
 
-  /** `native` transcribes with a local model, `remote` posts the recording to an endpoint. */
+  /** Which engine turns speech into text; `auto` takes the first usable one. */
   @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
@@ -97,7 +110,7 @@ export class VoiceSettings extends Model {
   })
   backend!: VoiceBackend;
 
-  /** Language hint of the transcription; `auto` detects it. The local model does not list Portuguese. */
+  /** Language hint of the transcription; `auto` detects it. The light model of for-os has no Portuguese. */
   @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
@@ -153,7 +166,7 @@ export class VoiceSettings extends Model {
   })
   keywords!: string;
 
-  /** Recording cap in seconds, 2 to 29; the limit is the one of the capture backend. */
+  /** Recording cap in seconds, 2 to 600. */
   @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
@@ -171,11 +184,55 @@ export class VoiceSettings extends Model {
     type: "text",
   })
   shortcut!: VoiceShortcutCode;
+
+  /** Active Whisper model; empty is none. */
+  @prop()
+  whisperModel!: "" | WhisperModelId;
+
+  /** Silence that ends a recording, in seconds, 0 to 30; 0 never ends it. */
+  @prop()
+  silenceSeconds!: number;
+
+  /** Loudness, 0 to 0.5, under which sound is silence. */
+  @prop()
+  noiseGate!: number;
+
+  /** Whether Whisper uses the graphics card. */
+  @prop()
+  gpuEnabled!: boolean;
+
+  /** Driver of the installed graphics pack; empty is none. */
+  @prop()
+  gpuVariant!: "" | VoiceGpuVariant;
+
+  /** Volume of the microphone, 0.25 to 4. */
+  @prop()
+  gain!: number;
+
+  /** Echo cancellation of the browser capture. */
+  @prop()
+  echoCancellation!: boolean;
+
+  /** Noise suppression of the browser capture. */
+  @prop()
+  noiseSuppression!: boolean;
+
+  /** Automatic gain of the browser capture. */
+  @prop()
+  autoGainControl!: boolean;
+
+  /** Whether the captured audio is normalized. */
+  @prop()
+  normalize!: boolean;
 }
 
 /** Static options of the backend select; the values are stable identifiers, not translations. */
 export function voiceBackendOptions(): { value: VoiceBackend; text: string }[] {
   return [
+    { value: "auto", text: "voice.settings.backendAuto" },
+    { value: "browser", text: "voice.settings.backendBrowser" },
+    { value: "whisper", text: "voice.settings.backendWhisper" },
+    { value: "parakeet", text: "voice.settings.backendParakeet" },
     { value: "native", text: "voice.settings.backendNative" },
     { value: "remote", text: "voice.settings.backendRemote" },
   ];
@@ -192,18 +249,40 @@ export function voiceLanguageOptions(): { value: VoiceLanguage; text: string }[]
     { value: "it", text: "it" },
     { value: "nl", text: "nl" },
     { value: "pl", text: "pl" },
+    { value: "pt", text: "pt" },
   ];
 }
 
 /** Phase of the dictation service, as the mic button and the status route report it. */
 export type VoicePhase = "idle" | "preparing" | "recording" | "transcribing";
 
+/** An engine that can turn speech into text; `browser` never sends the audio to the server. */
+export type VoiceEngineId = Exclude<VoiceBackend, "auto">;
+
+/** Whether one engine can be used now, and why not. */
+export interface VoiceEngineState {
+  readonly id: VoiceEngineId;
+  readonly usable: boolean;
+  /** Translation key of what is missing; absent when usable. */
+  readonly reason?: string;
+}
+
 /** What `GET /voice/status` answers; never a key, a transcript or audio. */
 export interface VoiceStatusView {
   /** Stored `enabled` of the settings row. */
   readonly enabled: boolean;
-  /** Configured recognition backend (`native` or `remote`). */
+  /** Configured recognition backend. */
   readonly backend: VoiceBackend;
+  /** The engine a dictation would use now. */
+  readonly resolved: VoiceEngineId;
+  /** Each engine, usable or not. */
+  readonly engines: readonly VoiceEngineState[];
+  /** Limits of one recording. */
+  readonly limits: {
+    readonly maxRecordingSeconds: number;
+    readonly silenceSeconds: number;
+    readonly noiseGate: number;
+  };
   /** Keyboard key that starts and ends a recording, as a `KeyboardEvent.code` name. */
   readonly shortcut: string;
   /** Phase of the dictation service. */

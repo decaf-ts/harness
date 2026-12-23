@@ -2,8 +2,11 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
+  VOICE_FOR_OS_MAX_SECONDS,
   VOICE_SETTINGS_ID,
   VoiceSettings,
+  type VoiceEngineId,
+  type VoiceEngineState,
   type VoicePhase,
   type VoiceStatusView,
 } from "../../shared/models/VoiceSettings.js";
@@ -45,6 +48,8 @@ function notRunning(): VoiceError {
 @service("harness-voice")
 export class VoiceService extends Service {
   private settingsService?: VoiceSettingsService;
+  /** Says which engine a piece would use; set by the bundle. */
+  private describer?: (settings: VoiceSettings) => Promise<{ resolved: VoiceEngineId; engines: VoiceEngineState[] }>;
   /** Disposer of the settings listener registered by `attach()`. */
   private settingsListener?: () => void;
   private engine?: VoiceEngine;
@@ -111,6 +116,17 @@ export class VoiceService extends Service {
   }
 
   /**
+   * @description Gives the status its `resolved` and `engines`
+   * @param {function} describer - answers them for a settings row.
+   * @return {void}
+   */
+  describeWith(
+    describer: (settings: VoiceSettings) => Promise<{ resolved: VoiceEngineId; engines: VoiceEngineState[] }>
+  ): void {
+    this.describer = describer;
+  }
+
+  /**
    * @description Ends any recording and releases the engine
    * @summary Runs when the plugin is turned off and when the server stops.
    * @return {Promise<void>} resolves once the mic is closed and the engine is released.
@@ -163,16 +179,24 @@ export class VoiceService extends Service {
     const settings = this.settingsService
       ? await this.settingsService.get(...ctxArgs)
       : new VoiceSettings({ id: VOICE_SETTINGS_ID });
+    const described = await this.describer?.(settings);
     return {
       enabled: settings.enabled,
       backend: settings.backend,
+      resolved: described?.resolved ?? (settings.backend === "auto" ? "browser" : settings.backend),
+      engines: described?.engines ?? [],
+      limits: {
+        maxRecordingSeconds: settings.maxRecordingSeconds,
+        silenceSeconds: settings.silenceSeconds,
+        noiseGate: settings.noiseGate,
+      },
       shortcut: settings.shortcut,
       phase: this.phase,
       engineAvailable: this.engineAvailable,
       ...(this.engineDetail && { detail: this.engineDetail }),
       recording:
         this.phase === "recording" || this.phase === "transcribing"
-          ? { startedAt: this.startedAt, maxSeconds: settings.maxRecordingSeconds }
+          ? { startedAt: this.startedAt, maxSeconds: Math.min(settings.maxRecordingSeconds, VOICE_FOR_OS_MAX_SECONDS) }
           : null,
       hasPendingText: this.pendingText !== null,
       recordingId: this.recordingId,
@@ -187,8 +211,8 @@ export class VoiceService extends Service {
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<VoiceStatusView>} the status right after the recording started.
    * @throws {VoiceAlreadyRecordingError} (409) when a recording or a stop is already running.
-   * @throws {VoiceError} (409) when dictation is disabled in the settings, or the plugin goes
-   * off while the recording is starting.
+   * @throws {VoiceError} (409) when dictation is disabled in the settings, when the engine does not
+   * record on the server, or when the plugin goes off while the recording is starting.
    * @throws {VoiceError} (499) when a cancel arrived while the recording was starting.
    * @throws {VoiceEngineUnavailableError} (503) when the engine cannot record on this machine.
    */
@@ -215,6 +239,14 @@ export class VoiceService extends Service {
       if (!settings.enabled) {
         throw new VoiceError("Voice dictation is disabled in the settings", "VoiceDisabledError", 409);
       }
+      // The other engines take the audio of the browser, piece by piece.
+      if (settings.backend !== "native" && settings.backend !== "remote") {
+        throw new VoiceError(
+          `The engine "${settings.backend}" does not record on the server`,
+          "VoiceBackendError",
+          409
+        );
+      }
       const engine = await this.ensureEngine(life);
       if (!this.engineAvailable) {
         throw new VoiceEngineUnavailableError(this.engineDetail || "The recording engine is not available");
@@ -234,8 +266,9 @@ export class VoiceService extends Service {
       this.session = session;
       this.startedAt = session.startedAt;
       this.phase = "recording";
-      this.armLimitTimer(settings.maxRecordingSeconds, ...ctxArgs);
-      log.info("Recording started", { backend: settings.backend, maxSeconds: settings.maxRecordingSeconds });
+      const maxSeconds = Math.min(settings.maxRecordingSeconds, VOICE_FOR_OS_MAX_SECONDS);
+      this.armLimitTimer(maxSeconds, ...ctxArgs);
+      log.info("Recording started", { backend: settings.backend, maxSeconds });
       return await this.status(...ctxArgs);
     } catch (error: unknown) {
       // A dispose already released the seat, and a later start may hold it.
@@ -440,7 +473,7 @@ export class VoiceService extends Service {
       // No await between this check and the publication: a dispose always finds the engine.
       if (life !== this.lifecycle) throw notRunning();
       engine = createVoiceEngine(VOICE_ENGINE_ID, {
-        backend: settings.backend,
+        backend: settings.backend === "remote" ? "remote" : "native",
         language: settings.language,
         device: settings.device,
         keywords: settings.keywords
