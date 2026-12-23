@@ -63,7 +63,10 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
   readonly theme = input<Partial<IVoiceMicButtonTheme>>();
-  /** Emitted after a transcript was inserted, for tests and for a host that wants to know. */
+  /**
+   * Emitted once a stop answered, with the transcript text, possibly empty; only a non-empty
+   * text is inserted into the composer. For tests and for a host that wants to know.
+   */
   readonly transcriptEvent = output<string>();
 
   protected readonly resolvedTheme = computed<IVoiceMicButtonTheme>(() => ({
