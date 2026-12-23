@@ -92,6 +92,14 @@ export function refuseField(
   control?.setErrors({ ...control.errors, server: message });
 }
 
+/** A model as a request carries it. */
+type ModelInput = NonNullable<ProviderUpdateRequest["models"]>[number];
+
+const modelName = (model: ModelInput): string =>
+  typeof model === "string" ? model : String((model as { id?: unknown }).id);
+
+const sameModel = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * @description State of the providers settings
  * @class DcfHarnessProvidersService
@@ -134,8 +142,11 @@ export class DcfHarnessProvidersService {
   };
   /** Id of the provider the last draft became. */
   private createdId?: string;
-  /** Providers whose refused change the server rejected, as opposed to an outage. */
-  private readonly rejected = new Set<string>();
+  /** Models of a refused save, by provider and model: kept on their row until edited or retried. */
+  private readonly refused = new Map<string, Map<string, ModelInput>>();
+  /** Order of the server writes: a list asked before one of them holds the older row. */
+  private revision = 0;
+  private readonly writtenAt = new Map<string, number>();
 
   /** The saved providers, with the changes on the way. */
   readonly providers = signal<readonly ProviderSettingsView[]>([]);
@@ -283,13 +294,21 @@ export class DcfHarnessProvidersService {
     this.loading.set(true);
     this.loadError.set("");
     try {
-      const rows = await this.transport.list();
+      const asked = this.revision;
+      const listed = await this.transport.list();
+      // A provider written since the list was asked keeps the row the write answered.
+      const newer = (id: string) => (this.writtenAt.get(id) ?? 0) > asked;
+      const rows = listed.flatMap((row) =>
+        newer(row.id) ? (this.server.get(row.id) ?? []) : [row]
+      );
+      for (const [id, row] of this.server)
+        if (newer(id) && !listed.some((entry) => entry.id === id)) rows.push(row);
       this.server.clear();
       rows.forEach((row) => this.server.set(row.id, row));
       this.providers.set(rows.map((row) => this.overlay(row)));
       if (!this.current()) this.open(this.entries()[0]?.id ?? "");
       // Filled again unless something waits to be saved: it may have changed elsewhere.
-      else if (!this.queue.busy(this.queueKey(this.selectedId())) && !this.failed.has(this.selectedId()))
+      else if (!this.queue.busy(this.queueKey(this.selectedId())) && !this.unsaved(this.selectedId()))
         this.fill();
     } catch (error) {
       this.loadError.set(reasonOf(error));
@@ -365,6 +384,7 @@ export class DcfHarnessProvidersService {
       } else {
         // Back on the saved host, the key field has nothing to ask.
         if (key?.errors?.["server"]) key.updateValueAndValidity();
+        if (stored && !providerHostChanged(stored.baseUrl, address!)) this.asking.delete(row.id);
         if (address !== row.baseUrl) patch.baseUrl = address;
       }
     }
@@ -398,29 +418,63 @@ export class DcfHarnessProvidersService {
       return;
     }
     if (!this.server.has(id)) return;
-    change = this.withoutRejected(id, change);
+    if (change.models) this.prune(id, change.models);
     this.replace(id, shown(change));
     this.supersede(id, change);
     this.send(id, change);
   }
 
+  /** Whether a change of the provider is refused and waits for an edit or a retry. */
+  private unsaved(id: string): boolean {
+    return this.failed.has(id) || this.refused.has(id);
+  }
+
+  /** A refused model that a newer list changes or leaves out was edited or discarded. */
+  private prune(id: string, models: readonly ModelInput[]): void {
+    const held = this.refused.get(id);
+    if (!held) return;
+    for (const [name, bad] of held)
+      if (!sameModel(models.find((model) => modelName(model) === name), bad)) held.delete(name);
+    if (!held.size) this.refused.delete(id);
+  }
+
+  /** The list on screen: the refused models as they were typed. */
+  private withRefused(id: string, models: readonly ModelInput[]): ModelInput[] {
+    const held = this.refused.get(id);
+    if (!held) return [...models];
+    const shownList = models.map((model) => held.get(modelName(model)) ?? model);
+    for (const [name, bad] of held)
+      if (!models.some((model) => modelName(model) === name)) shownList.push(bad);
+    return shownList;
+  }
+
   /**
-   * A new model list leaves out what the server rejected and this change did not touch, or a bad
-   * reasoning mapping would hold every later switch: those models go back to what is stored.
+   * The list to send: a refused model does not travel with another change, or a bad reasoning
+   * mapping would hold every later switch. The stored model goes in its place, none if it is new.
    */
-  private withoutRejected(id: string, change: ProviderUpdateRequest): ProviderUpdateRequest {
-    const refused = this.rejected.has(id) ? this.failed.get(id)?.models : undefined;
-    if (!refused || !change.models) return change;
+  private withoutRefused(id: string, models: readonly ModelInput[]): ModelInput[] {
     const stored = this.server.get(id)?.models ?? [];
-    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    const nameOf = (model: unknown) => (model as { id?: string }).id;
-    const models = change.models.flatMap((model) => {
-      const bad = refused.find((entry) => nameOf(entry) === nameOf(model));
-      const kept = stored.find((entry) => nameOf(entry) === nameOf(model));
-      if (!bad || !same(bad, model) || same(model, kept)) return [model];
-      return kept ? [kept] : [];
+    return models.flatMap((model) => {
+      const name = modelName(model);
+      if (!sameModel(this.refused.get(id)?.get(name), model)) return [model];
+      return stored.find((entry) => modelName(entry) === name) ?? [];
     });
-    return { ...change, models };
+  }
+
+  /** Keeps what a refused request changed; the models apart, so they stay out of later lists. */
+  private keepRefused(id: string, request: ProviderUpdateRequest): void {
+    const rest = { ...request };
+    const stored = this.server.get(id)?.models ?? [];
+    const changed = (rest.models ?? []).filter(
+      (model) => !stored.some((entry) => sameModel(entry, model))
+    );
+    if (changed.length) {
+      const held = this.refused.get(id) ?? new Map<string, ModelInput>();
+      for (const model of changed) held.set(modelName(model), model);
+      this.refused.set(id, held);
+      delete rest.models;
+    }
+    if (Object.keys(rest).length) this.failed.set(id, { ...this.failed.get(id), ...rest });
   }
 
   /**
@@ -464,7 +518,12 @@ export class DcfHarnessProvidersService {
     const key = this.queueKey(id);
     const stored = this.server.get(id);
     if (!stored) return;
-    const request = this.bound(id, patch, stored);
+    let request = this.bound(id, patch, stored);
+    if (request.models && this.refused.has(id)) {
+      const models = this.withoutRefused(id, request.models);
+      request = { ...request, models };
+      if (JSON.stringify(models) === JSON.stringify(stored.models)) delete request.models;
+    }
     if (!Object.keys(request).length) {
       this.replace(id, { baseUrl: stored.baseUrl });
       return this.settle(id);
@@ -472,28 +531,28 @@ export class DcfHarnessProvidersService {
     try {
       const saved = await withinLimit(this.transport.update(id, request));
       if (!this.server.has(id)) return;
-      this.server.set(id, saved);
+      this.wrote(saved);
       const waiting = this.queue.waiting<ProviderUpdateRequest>(key);
-      this.replace(id, { ...saved, ...shown({ ...this.failed.get(id), ...waiting }) });
+      this.replace(id, this.overlay(saved, false));
       if (request.apiKey) this.clearKey(id, request.apiKey);
       if (!waiting) this.settle(id);
     } catch (error) {
       if (!this.server.has(id)) return;
-      this.failed.set(id, { ...this.failed.get(id), ...request });
-      const status = Number((error as { code?: unknown }).code);
-      if (status >= 400 && status < 500) this.rejected.add(id);
-      else this.rejected.delete(id);
+      this.keepRefused(id, request);
       this.failures.set(id, reasonOf(error));
       // What a newer change sets replaces what was just refused.
       const waiting = this.queue.waiting<ProviderUpdateRequest>(key);
-      if (waiting) this.supersede(id, waiting);
+      if (waiting) {
+        if (waiting.models) this.prune(id, waiting.models);
+        this.supersede(id, waiting);
+      }
       else this.settle(id);
     }
   }
 
   /** The notice once nothing waits: saved, or why something is still refused. */
   private settle(id: string): void {
-    this.setSave(id, this.failed.has(id) ? { error: this.failures.get(id) ?? "" } : { saved: true });
+    this.setSave(id, this.unsaved(id) ? { error: this.failures.get(id) ?? "" } : { saved: true });
   }
 
   /** Sends again what the server refused. */
@@ -503,10 +562,12 @@ export class DcfHarnessProvidersService {
       void this.create();
       return;
     }
-    const refused = this.failed.get(id);
-    if (!refused) return;
+    if (!this.unsaved(id)) return;
+    const models = this.refused.has(id) ? this.current()?.models : undefined;
+    const change = { ...this.failed.get(id), ...(models ? { models } : {}) };
     this.failed.delete(id);
-    this.send(id, refused);
+    this.refused.delete(id);
+    this.send(id, change);
   }
 
   /** Asks the provider on screen for its models with its stored key. */
@@ -578,6 +639,7 @@ export class DcfHarnessProvidersService {
       await this.transport.remove(id);
       this.forget(id);
       this.server.delete(id);
+      this.writtenAt.set(id, ++this.revision);
       const index = this.providers().findIndex((provider) => provider.id === id);
       this.providers.update((rows) => rows.filter((row) => row.id !== id));
       if (this.selectedId() === id)
@@ -598,23 +660,34 @@ export class DcfHarnessProvidersService {
     this.queue.drop(this.queueKey(id));
     this.failed.delete(id);
     this.failures.delete(id);
-    this.rejected.delete(id);
+    this.refused.delete(id);
     this.saves.update((saves) =>
       Object.fromEntries(Object.entries(saves).filter(([key]) => key !== id))
     );
   }
 
-  /** The row as the server answered it, with the changes refused, on the way and waiting. */
-  private overlay(row: ProviderSettingsView): ProviderSettingsView {
+  /**
+   * The row as the server answered it, with the changes refused, on the way and waiting; without
+   * the ones on the way when the answer is theirs.
+   */
+  private overlay(row: ProviderSettingsView, onTheWay = true): ProviderSettingsView {
     const key = this.queueKey(row.id);
+    const changes = {
+      ...this.failed.get(row.id),
+      ...(onTheWay ? this.queue.sending<ProviderUpdateRequest>(key) : {}),
+      ...this.queue.waiting<ProviderUpdateRequest>(key),
+    };
     return {
       ...row,
-      ...shown({
-        ...this.failed.get(row.id),
-        ...this.queue.sending<ProviderUpdateRequest>(key),
-        ...this.queue.waiting<ProviderUpdateRequest>(key),
-      }),
+      ...shown(changes),
+      models: this.withRefused(row.id, changes.models ?? row.models) as ProviderModelRecord[],
     };
+  }
+
+  /** The server took a write: its row is the newest one. */
+  private wrote(row: ProviderSettingsView): void {
+    this.server.set(row.id, row);
+    this.writtenAt.set(row.id, ++this.revision);
   }
 
   private replace(id: string, change: Partial<ProviderSettingsView>): void {
@@ -652,6 +725,7 @@ export class DcfHarnessProvidersService {
         const found = (await withinLimit(this.transport.list())).find(
           (row) =>
             !known.has(row.id) &&
+            row.hasCredential === !!sent.apiKey &&
             row.label === sent.label &&
             row.baseUrl === sent.baseUrl &&
             row.protocol === sent.protocol
@@ -693,7 +767,7 @@ export class DcfHarnessProvidersService {
     const now = this.draft();
     this.request = undefined;
     this.createdId = saved.id;
-    this.server.set(saved.id, saved);
+    this.wrote(saved);
     this.providers.update((rows) => [...rows.filter((row) => row.id !== saved.id), saved]);
     this.draft.set(null);
     this.forget(DRAFT_PROVIDER);

@@ -215,6 +215,80 @@ describe('DcfHarnessProvidersService', () => {
     });
   });
 
+  it('keeps a refused model on its row and in the error while other changes are saved', async () => {
+    await open(row('a', { models: [{ id: 'x' }, { id: 'y' }] }));
+    const typed = { id: 'x', name: 'Typed', contextWindow: 64000 };
+    transport['update'].mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { code: 401 }));
+    state.patch({ models: [typed, { id: 'y' }] });
+    await tick();
+    state.patch({ models: [state.current()!.models[0], { id: 'y', enabled: false }] });
+    await tick();
+    expect(transport['update']).toHaveBeenLastCalledWith('a', {
+      models: [{ id: 'x' }, { id: 'y', enabled: false }],
+    });
+    expect(state.current()!.models).toEqual([typed, { id: 'y', enabled: false }]);
+    expect(state.save()).toMatchObject({ saved: false, error: 'Unauthorized' });
+    state.retry();
+    await tick();
+    expect(transport['update']).toHaveBeenLastCalledWith('a', {
+      models: [typed, { id: 'y', enabled: false }],
+    });
+    expect(state.save().error).toBe('');
+  });
+
+  it('keeps a refused new model out of the next list, and lets it go when it is deleted', async () => {
+    await open(row('a', { models: [{ id: 'y' }] }));
+    transport['update'].mockRejectedValueOnce(Object.assign(new Error('bad'), { code: 400 }));
+    state.patch({ models: [{ id: 'y' }, { id: 'new', name: 'Typed' }] });
+    state.patch({ models: [{ id: 'y', enabled: false }, { id: 'new', name: 'Typed' }] });
+    await tick();
+    expect(transport['update']).toHaveBeenLastCalledWith('a', { models: [{ id: 'y', enabled: false }] });
+    expect(state.current()!.models.map((model) => model.id)).toEqual(['y', 'new']);
+    state.patch({ models: [{ id: 'y', enabled: false }] });
+    await tick();
+    expect(state.current()!.models.map((model) => model.id)).toEqual(['y']);
+    expect(state.save().error).toBe('');
+  });
+
+  it('keeps the saved row when an older list answers after the save', async () => {
+    await open(row('a', { models: [{ id: 'x' }] }));
+    const old = [{ ...rows[0] }];
+    let answer!: () => void;
+    transport['list'].mockImplementationOnce(() => new Promise((resolve) => (answer = () => resolve(old))));
+    const read = state.load();
+    state.patch({ models: [{ id: 'x', enabled: false }] });
+    await tick();
+    answer();
+    await read;
+    expect(state.current()!.models).toEqual([{ id: 'x', enabled: false }]);
+  });
+
+  it('does not adopt a lost create whose row has no key when one was sent', async () => {
+    await open();
+    transport['create'].mockImplementationOnce(async (body) => {
+      rows.push(row('other', { ...body, hasCredential: false, apiKey: undefined }));
+      throw new Error('offline');
+    });
+    state.add();
+    await leave('apiKey', 'KEY-FOR-A');
+    await leave('baseUrl', 'https://a.test/v1');
+    state.retry();
+    await tick();
+    expect(transport['create']).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops asking for the key once the address is back on the stored host', async () => {
+    await open(row('a'), row('z'));
+    // The address moves while the key just typed is still in its field.
+    form.get('apiKey')!.setValue('KEY-FOR-A' as never, { emitEvent: false });
+    state.commitForm();
+    await leave('baseUrl', 'https://b.test/v1');
+    expect(form.get('apiKey')!.errors?.['server']).toBeTruthy();
+    await leave('baseUrl', 'https://a.test/v1');
+    await away('a');
+    expect(form.get('apiKey')!.errors).toBeNull();
+  });
+
   it('keeps an edit when the list is read while it is being saved', async () => {
     await open(row('a', { models: [{ id: 'x' }, { id: 'y' }] }));
     const served = transport['update'].getMockImplementation() as (id: string, body: object) => unknown;

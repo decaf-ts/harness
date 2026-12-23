@@ -354,8 +354,8 @@ function coerceModels(value: unknown): CustomProviderModel[] {
 
 /** Refuses a typed key that would go to another host than the one the request says it is for. */
 function requireKeyHost(apiKey: unknown, origin: unknown, baseUrl: string): void {
-  if (!apiKey || typeof origin !== "string" || !origin) return;
-  if (providerHostChanged(origin, baseUrl)) {
+  if (!apiKey || origin === undefined) return;
+  if (typeof origin !== "string" || providerHostChanged(origin, baseUrl)) {
     throw new ProviderValidationError(
       "The API key was typed for another host: enter it again"
     );
@@ -435,6 +435,8 @@ export class ProvidersService extends Service {
   private defaultsPersistence?: ModelService<ProviderDefault>;
   private deps: ProvidersAttachOptions = {};
   private readonly disposers = new Map<string, () => void>();
+  /** The write in progress of each provider: the next one of the same provider waits for it. */
+  private readonly writes = new Map<string, Promise<unknown>>();
 
   constructor() {
     super();
@@ -751,6 +753,15 @@ export class ProvidersService extends Service {
     patch: ProviderUpdateRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<ProviderSettingsView> {
+    return this.serial(providerId, () => this.updateNow(providerId, patch, ...args));
+  }
+
+  /** {@link ProvidersService.update}, alone on its provider. */
+  private async updateNow(
+    providerId: string,
+    patch: ProviderUpdateRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProviderSettingsView> {
     const { log } = (await this.logCtx(args, "update", true)).for(this.update);
     if (!patch || typeof patch !== "object") {
       throw new ProviderValidationError("A provider update request is required");
@@ -797,6 +808,17 @@ export class ProvidersService extends Service {
       );
     }
     requireKeyHost(patch.apiKey, patch.apiKeyOrigin, baseUrl);
+    const typedKey = String(patch.apiKey ?? "").trim();
+    // The key keeps its secret name, so the old address is left without it first: a failure from
+    // here on leaves no key, never the new key on the old host.
+    if (
+      typedKey &&
+      !/\s/.test(typedKey) &&
+      current.credentialRef &&
+      providerHostChanged(current.baseUrl, baseUrl)
+    ) {
+      await this.dropReference(current, ...args);
+    }
     const provisioned = await this.provisionCredential(
       current.id,
       patch.apiKey,
@@ -884,6 +906,14 @@ export class ProvidersService extends Service {
    * @method
    */
   async remove(
+    providerId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProviderRemovalResult> {
+    return this.serial(providerId, () => this.removeNow(providerId, ...args));
+  }
+
+  /** {@link ProvidersService.remove}, alone on its provider. */
+  private async removeNow(
     providerId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<ProviderRemovalResult> {
@@ -1087,7 +1117,8 @@ export class ProvidersService extends Service {
         (used = await this.resolveCredential(reference, row.id, row.credentialBindingId)),
     });
     if (result.ok && Array.isArray(result.fastModels)) {
-      await this.keepFastModels(row, used, result.fastModels, ...args);
+      const found = result.fastModels;
+      await this.serial(row.id, () => this.keepFastModels(row, used, found, ...args));
     }
     log.info(`Tested custom LLM provider "${row.id}"`, {
       ok: result.ok,
@@ -1114,23 +1145,14 @@ export class ProvidersService extends Service {
     found: readonly string[],
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const read = async () => {
-      const row = (await this.listRows(...args)).find((entry) => entry.id === tested.id);
-      return row && row.baseUrl === tested.baseUrl && row.credentialRef === tested.credentialRef
-        ? row
-        : undefined;
-    };
-    const current = await read();
-    if (!current) return;
+    const row = (await this.listRows(...args)).find((entry) => entry.id === tested.id);
+    if (!row || row.baseUrl !== tested.baseUrl || row.credentialRef !== tested.credentialRef) return;
     if (
       usedKey !== undefined &&
       usedKey !==
-        (await this.resolveCredential(current.credentialRef!, current.id, current.credentialBindingId))
+        (await this.resolveCredential(row.credentialRef!, row.id, row.credentialBindingId))
     )
       return;
-    // Read last: a save made while the key was resolved stays.
-    const row = await read();
-    if (!row) return;
     const known = Array.isArray(row.fastModels) ? row.fastModels : [];
     if (found.length === known.length && found.every((model, index) => model === known[index])) return;
     const next = new CustomProvider({ ...row, fastModels: [...found], updatedAt: Date.now() });
@@ -1344,6 +1366,36 @@ export class ProvidersService extends Service {
           }
         : {}),
     });
+  }
+
+  /** Stores and registers the provider without its credential reference. */
+  private async dropReference(
+    row: CustomProvider,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const next = new CustomProvider({
+      ...row,
+      credentialRef: "",
+      credentialBindingId: "",
+      updatedAt: Date.now(),
+    });
+    const bare = this.current(await this.repo().update(next, ...args));
+    this.unregister(bare.id);
+    if (bare.enabled) this.register(bare);
+  }
+
+  /** Runs the writes of one provider one after the other. */
+  private serial<T>(providerId: string, work: () => Promise<T>): Promise<T> {
+    const result = (this.writes.get(providerId) ?? Promise.resolve()).then(work);
+    const tail = result.then(
+      () => undefined,
+      () => undefined
+    );
+    this.writes.set(providerId, tail);
+    void tail.then(() => {
+      if (this.writes.get(providerId) === tail) this.writes.delete(providerId);
+    });
+    return result;
   }
 
   private unregister(providerId: string): void {

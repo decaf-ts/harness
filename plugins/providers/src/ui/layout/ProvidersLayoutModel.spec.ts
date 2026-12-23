@@ -479,6 +479,32 @@ describe('providers settings', () => {
     await until(() => expect(transport['test']).toHaveBeenCalledOnce());
   });
 
+  it('escapes a provider name and a model id that reach a library confirmation', async () => {
+    const removal = vi
+      .spyOn(
+        DcfHarnessProvidersPaneComponent.prototype as unknown as {
+          confirmRemoval: (title: string, message: string) => Promise<boolean>;
+        },
+        'confirmRemoval'
+      )
+      .mockResolvedValue(false);
+    await open(provider('acme', { label: '<img src=x>', models: [{ id: '<b>m</b>' }] }));
+    await click('provider-menu');
+    await click('provider-delete');
+    await until(() => expect(removal).toHaveBeenCalledOnce());
+    expect(removal.mock.calls[0][0]).toContain('&lt;img src=x&gt;');
+    expect(removal.mock.calls[0][0]).not.toContain('<img');
+
+    const translate = vi.spyOn(TestBed.inject(TranslateService), 'instant');
+    await click('provider-model-edit');
+    await click('provider-model-delete');
+    await until(() =>
+      expect(translate).toHaveBeenCalledWith('harness.ai.providers.deleteModelMessage', {
+        model: '&lt;b&gt;m&lt;/b&gt;',
+      })
+    );
+  });
+
   it('stores a provider with no model, and deletes the last one', async () => {
     await open();
     await press(en['harness'].ai.providers.addProvider);

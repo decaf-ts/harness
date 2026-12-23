@@ -236,6 +236,77 @@ describe("ProvidersService credential binding security", () => {
     expect(stored.fastModels ?? []).toEqual([]);
   });
 
+  it.each(["the row without its reference", "the secret", "the row with the new address"])(
+    "never sends the new key to the old host when writing %s fails",
+    async (step) => {
+      await useFakeKeyStore("dup");
+      await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));
+      const sent: [string, string][] = [];
+      const deps = (service as any).deps;
+      deps.egress.fetchImpl = async (url: unknown, init: RequestInit = {}) => {
+        sent.push([String(url), (init.headers as Record<string, string>).authorization]);
+        return Response.json({ data: [] });
+      };
+      const repo = (service as any).repo();
+      const write = repo.update.bind(repo);
+      let writes = 0;
+      const update = jest.spyOn(repo, "update").mockImplementation((async (...args: unknown[]) => {
+        writes += 1;
+        if (step === "the row without its reference" && writes === 1) throw new Error("disk");
+        if (step === "the row with the new address" && writes === 2) throw new Error("disk");
+        return write(...args);
+      }) as never);
+      const atStore: boolean[] = [];
+      const store = deps.secrets.store;
+      deps.secrets.store = async (name: string, value: string) => {
+        atStore.push((await service.get("dup")).hasCredential);
+        if (step === "the secret") throw new Error("store");
+        await store(name, value);
+      };
+
+      await expect(
+        service.update("dup", { baseUrl: "https://93.184.216.35/v1", apiKey: "fake-second" })
+      ).rejects.toThrow();
+      update.mockRestore();
+      expect(atStore).not.toContain(true);
+      expect((await service.get("dup")).baseUrl).toBe(BASE_URL);
+      await service.test("dup").catch(() => undefined);
+      expect(sent.filter(([url]) => url.startsWith(BASE_URL)).map(([, key]) => key)).not.toContain(
+        "Bearer fake-second"
+      );
+    }
+  );
+
+  it("refuses a key whose host is not text", async () => {
+    await useFakeKeyStore("dup");
+    await expect(
+      service.create(providerRequest({ id: "dup", apiKey: "fake-first", apiKeyOrigin: 1 as never }))
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+  });
+
+  it("keeps a save made while a test writes what it found", async () => {
+    await useFakeKeyStore("dup");
+    await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));
+    (service as any).deps.egress.fetchImpl = async () =>
+      Response.json({ data: [{ id: "m9", service_tiers: [{ id: "priority" }] }] });
+    const repo = (service as any).repo();
+    const write = repo.update.bind(repo);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let writes = 0;
+    jest.spyOn(repo, "update").mockImplementation((async (...args: unknown[]) => {
+      if (writes++ === 0) await held;
+      return write(...args);
+    }) as never);
+
+    const save = service.update("dup", { label: "Saved while testing" });
+    while (!writes) await new Promise((resolve) => setImmediate(resolve));
+    const test = service.test("dup");
+    setTimeout(release, 50);
+    await Promise.all([save, test]);
+    expect((await service.get("dup")).label).toBe("Saved while testing");
+  });
+
   it("keeps the key for another path of the same host, and lets saveSettings clear it for a new one", async () => {
     const sent = await useFakeKeyStore("dup");
     await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));

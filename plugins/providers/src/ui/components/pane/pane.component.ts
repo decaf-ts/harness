@@ -154,7 +154,9 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
     // A draft is just discarded; a failed read left nothing to confirm.
     if (!pending) return this.focusTab();
     const confirmed = await this.confirmRemoval(
-      this.translate.instant("harness.ai.providers.removeTitle", { provider: pending.provider.label }),
+      this.translate.instant("harness.ai.providers.removeTitle", {
+        provider: escapeHtml(pending.provider.label),
+      }),
       this.removalMessage(pending.sessions)
     );
     // The answer is about the provider that was asked for.

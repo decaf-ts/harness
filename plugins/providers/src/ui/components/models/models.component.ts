@@ -36,6 +36,7 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  escapeHtml,
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
@@ -247,7 +248,7 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
     const modal = await presentModalConfirm(
       {
         title: this.translate.instant("harness.ai.providers.deleteModelTitle"),
-        message: this.translate.instant("harness.ai.providers.deleteModelMessage", { model }),
+        message: this.translate.instant("harness.ai.providers.deleteModelMessage", { model: escapeHtml(model) }),
         translatable: false,
         role: "delete",
         buttonColor: "error",
