@@ -15,7 +15,9 @@ import {
 import {
   AngularEngineKeys,
   AgentTranslateFallbackPipe,
+  DcfBadgeComponent,
   DcfButtonComponent,
+  DcfCardComponent,
   DcfIconComponent,
   Dynamic,
   NgxMediaService,
@@ -30,7 +32,8 @@ import { resolveSkillRowView } from "./skill-row.model";
 /**
  * @description Dedicated chat row for a `skill` tool invocation
  * @summary Collapses a skill call to one borderless line (icon, `Skill` title and the skill
- * name, or the first error line on failure) that opens a card with the skill name in a chip and
+ * name, or the first error line on failure) that opens an `ngx-decaf-card` with the skill name in an
+ * `ngx-decaf-badge` and
  * the exact tool output in a bounded, scrollable block. While running the
  * name carries the reduced-motion-aware highlight. The view model is derived only from the
  * durable call slice, so replay renders the same row. The trigger is an unstyled library
@@ -55,7 +58,9 @@ import { resolveSkillRowView } from "./skill-row.model";
   styleUrl: "./skill-row.component.scss",
   imports: [
     CommonModule,
+    DcfBadgeComponent,
     DcfButtonComponent,
+    DcfCardComponent,
     DcfIconComponent,
     AgentTranslateFallbackPipe,
   ],

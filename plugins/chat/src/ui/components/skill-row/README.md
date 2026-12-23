@@ -1,8 +1,8 @@
 # DcfHarnessChatSkillRowComponent
 
 `ngx-decaf-harness-chat-skill-row` shows one call of the `skill` tool in the chat: a borderless line (wand icon,
-`Skill`, the skill name, chevron) that opens a card with the skill name in a chip and the text of the skill in a
-monospace, scrollable block. `ngx-decaf-harness-chat-message` renders it for every `skill` part, also with `groupTools` on.
+`Skill`, the skill name, chevron) that opens an `ngx-decaf-card` with the skill name in an `ngx-decaf-badge` and the text of the
+skill in a monospace, scrollable block. The line and the block are those of `ui/theme/line.ts`, shared with the tool rows. `ngx-decaf-harness-chat-message` renders it for every `skill` part, also with `groupTools` on.
 
 It replaced `ngx-decaf-chat-skill-row` of `src/ui/agent` (2026-12-23). `src/ui/harness/chat` is a temporary place:
 the owner will move it to a plugin.

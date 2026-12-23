@@ -1,4 +1,5 @@
 import type { AgentChatToolCallState } from '../../../shared/types';
+import { chatBlock, chatCard, chatCardHost, chatLine } from '../../theme/line';
 
 /** Tailwind class slots for the tool-call card. */
 export interface IChatToolTheme {
@@ -29,12 +30,15 @@ export interface IChatToolTheme {
   readonly rowChevronOpen: string;
   readonly rowBody: string;
   readonly bodyCard: string;
+  readonly cardContent: string;
   readonly bodyHeader: string;
   readonly bodyCode: string;
   readonly bodyLabel: string;
   readonly bodyJson: string;
+  readonly bodyError: string;
   readonly diffHeader: string;
   readonly diffPath: string;
+  readonly diffBody: string;
   readonly diffCounts: string;
   readonly diffCountAdd: string;
   readonly diffCountRemove: string;
@@ -85,39 +89,37 @@ export const chatToolTheme = {
     'output-error': 'x',
     'output-denied': 'x',
   },
-  row: 'group/activity flex min-w-0 flex-col',
-  rowButton:
-    'flex h-5 w-full min-w-0 items-center gap-2 rounded-md border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  rowIcon: 'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
-  rowLabel: 'shrink-0 whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)]',
-  rowTarget: 'min-w-0 truncate whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
-  rowRunning: 'shrink-0 whitespace-nowrap text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
-  rowFailed: 'shrink-0 whitespace-nowrap text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-color-text-danger)]',
+  row: 'group/activity flex min-w-0 flex-col gap-2',
+  rowButton: chatLine,
+  rowIcon: 'inline-flex size-4 shrink-0 items-center justify-center',
+  rowLabel: 'shrink-0 whitespace-nowrap',
+  rowTarget: 'min-w-0 truncate font-mono',
+  rowRunning: 'shrink-0 whitespace-nowrap text-xs',
+  rowFailed: 'shrink-0 whitespace-nowrap text-xs text-[var(--dcf-harness-color-text-danger)]',
   rowChevron:
-    'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)] transition-[opacity,transform] duration-150 motion-reduce:transition-none',
-  rowChevronOpen: '[transform:rotate(90deg)]',
-  rowBody: 'min-w-0 pl-0 pt-1',
-  bodyCard:
-    'my-1 min-w-0 overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)]',
+    'inline-flex size-4 shrink-0 items-center justify-center transition-transform duration-150 motion-reduce:transition-none',
+  rowChevronOpen: 'rotate-90',
+  rowBody: `${chatCardHost} block pb-1`,
+  bodyCard: chatCard,
+  cardContent: 'flex min-w-0 flex-col',
   bodyHeader:
-    'border-b border-[var(--dcf-harness-color-border)] px-3 py-1.5 font-mono text-xs text-[var(--dcf-harness-fg)]',
-  bodyCode:
-    'm-0 max-h-80 overflow-auto px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] whitespace-pre-wrap text-[var(--dcf-harness-fg)]',
-  bodyLabel: 'mt-1 mb-1 text-xs font-medium text-[var(--dcf-harness-fg-muted)]',
-  bodyJson:
-    'm-0 max-h-80 overflow-auto rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
-  diffHeader:
-    'flex items-center justify-between gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-1.5',
-  diffPath: 'min-w-0 truncate font-mono text-xs text-[var(--dcf-harness-fg)]',
+    'min-w-0 px-4 pt-3 pb-2 font-mono text-sm whitespace-pre-wrap wrap-anywhere text-[var(--dcf-harness-fg)]',
+  bodyCode: `${chatBlock} text-[var(--dcf-harness-fg-muted)]`,
+  bodyLabel: 'px-4 pt-1 pb-1 text-xs font-medium text-[var(--dcf-harness-fg-muted)]',
+  bodyJson: `${chatBlock} text-[var(--dcf-harness-fg-muted)]`,
+  bodyError: `${chatBlock} text-[var(--dcf-harness-color-text-danger)]`,
+  diffHeader: 'flex items-center justify-between gap-2 px-4 pt-3 pb-2',
+  diffPath: 'min-w-0 truncate font-mono text-sm text-[var(--dcf-harness-fg)]',
+  diffBody: `${chatBlock} px-0!`,
   diffCounts: 'shrink-0 whitespace-nowrap font-mono text-xs',
   diffCountAdd: 'text-[var(--dcf-harness-color-text-success)]',
   diffCountRemove: 'text-[var(--dcf-harness-color-text-danger)]',
-  diffLine: 'px-3 py-0.5 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] whitespace-pre-wrap',
+  diffLine: 'px-4 whitespace-pre-wrap wrap-anywhere',
   diffAdd: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-success)]',
   diffRemove: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-danger)]',
-  subagentRow: 'group/activity flex min-w-0 flex-col',
-  subagentIcon: 'inline-flex size-5 shrink-0 items-center justify-center',
-  subagentName: 'shrink-0 whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)]',
-  subagentTask: 'min-w-0 truncate whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
-  subagentStatus: 'ml-auto shrink-0 whitespace-nowrap text-xs text-[var(--dcf-harness-fg-muted)]',
+  subagentRow: 'group/activity flex min-w-0 flex-col gap-2',
+  subagentIcon: 'inline-flex size-4 shrink-0 items-center justify-center',
+  subagentName: 'shrink-0 whitespace-nowrap',
+  subagentTask: 'min-w-0 truncate font-mono',
+  subagentStatus: 'shrink-0 whitespace-nowrap text-xs',
 } as const satisfies IChatToolTheme;

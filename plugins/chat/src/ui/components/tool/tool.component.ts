@@ -16,6 +16,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   AngularEngineKeys,
   DcfButtonComponent,
+  DcfCardComponent,
   DcfIconComponent,
   Dynamic,
   NgxMediaService,
@@ -231,12 +232,15 @@ function outputText(value: unknown): string {
   }
 }
 
-/** Collapsible tool-call card or inline conversation row showing the tool name, lifecycle state, and input/output/error payloads. */
+/**
+ * Collapsible tool-call card or inline conversation row showing the tool name, lifecycle state, and input/output/error payloads.
+ * The row is the borderless line of the chat (`ui/theme/line.ts`) that opens an `ngx-decaf-card`.
+ */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-harness-chat-tool',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, DcfHarnessChatIconComponent, TranslatePipe, HarnessInnerAriaDirective],
+  imports: [CommonModule, DcfButtonComponent, DcfCardComponent, DcfIconComponent, DcfHarnessChatIconComponent, TranslatePipe, HarnessInnerAriaDirective],
   templateUrl: './tool.component.html',
   styleUrl: './tool.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -266,7 +270,9 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
-  readonly contentId = computed(() => `${this.uid() || `dcf-chat-tool-${chatToolSequence}`}--details`);
+  /** Fallback id of this instance, so that each row names its own card. */
+  private readonly sequence = ++chatToolSequence;
+  readonly contentId = computed(() => `${this.uid() || `dcf-chat-tool-${this.sequence}`}--details`);
   readonly expanded = linkedSignal(() => this.open());
   readonly hasInput = computed(() => this.toolInput() !== undefined);
   readonly hasOutput = computed(() => this.toolOutput() !== undefined);
@@ -347,8 +353,8 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
   readonly diff = computed<ChatToolDiff>(() => chatToolDiff(this.name(), this.toolInput()));
   /** JSON-formatted arguments for the generic and subagent row bodies. */
   readonly argumentsText = computed<string>(() => formatToolValue(this.toolInput()));
-  /** JSON-formatted result (or error) for the generic and subagent row bodies. */
-  readonly resultText = computed<string>(() => formatToolValue(this.toolOutput() ?? this.error() ?? undefined));
+  /** JSON-formatted result for the generic and subagent row bodies; the error of a failed call has its own block. */
+  readonly resultText = computed<string>(() => formatToolValue(this.toolOutput()));
   /** Agent name shown by a subagent row. */
   readonly subagentName = computed<string>(() => {
     const record = parsedInput(this.toolInput());
@@ -367,7 +373,6 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
   });
 
   constructor() {
-    chatToolSequence++;
     effect(() => {
       const isDark = this.enableDarkMode() && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));

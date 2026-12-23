@@ -3,10 +3,16 @@ import { ElementRef, isSignal, signal } from "@angular/core";
 import { By } from "@angular/platform-browser";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DcfIconComponent, NgxMediaService } from "@decaf-ts/for-angular";
+import {
+  DcfBadgeComponent,
+  DcfCardComponent,
+  DcfIconComponent,
+  NgxMediaService,
+} from "@decaf-ts/for-angular";
 
 import { DcfHarnessChatSkillRowComponent } from "./skill-row.component";
 import { harnessChatSkillRowTheme } from "./theme";
+import { chatCard } from "../../theme/line";
 import {
   firstLine,
   resolveSkillInstructions,
@@ -289,6 +295,23 @@ describe("DcfHarnessChatSkillRowComponent", () => {
     expect(body.classList.contains("overflow-auto")).toBe(true);
   });
 
+  it("C20 the skill card and its chip are library components", () => {
+    const fixture = mount({
+      status: "succeeded",
+      toolInput: { name: "review-pr" },
+      toolOutput: "x",
+      open: true,
+    });
+    const cards = fixture.debugElement.queryAll(By.directive(DcfCardComponent));
+    const badges = fixture.debugElement.queryAll(By.directive(DcfBadgeComponent));
+    expect(cards).toHaveLength(1);
+    expect(badges).toHaveLength(1);
+    expect(badges[0].nativeElement.textContent.trim()).toBe("review-pr");
+    // The surface of the card is the shared one; the chip has none of its own.
+    expect(harnessChatSkillRowTheme.card).toBe(chatCard);
+    expect(harnessChatSkillRowTheme.chip).not.toMatch(/(^|[\s:])(border|rounded|bg-)/);
+  });
+
   it("[C19] toggles with the mouse, Enter and Space and flips aria-expanded", () => {
     const fixture = mount({
       status: "succeeded",
@@ -388,7 +411,10 @@ describe("DcfHarnessChatSkillRowComponent", () => {
       name: harnessChatSkillRowTheme.name,
       chevron: harnessChatSkillRowTheme.chevron,
       chevronOpen: harnessChatSkillRowTheme.chevronOpen,
+      cardHost: harnessChatSkillRowTheme.cardHost,
       card: harnessChatSkillRowTheme.card,
+      cardContent: harnessChatSkillRowTheme.cardContent,
+      chipText: harnessChatSkillRowTheme.chipText,
       cardHeader: harnessChatSkillRowTheme.cardHeader,
       chip: harnessChatSkillRowTheme.chip,
       body: harnessChatSkillRowTheme.body,

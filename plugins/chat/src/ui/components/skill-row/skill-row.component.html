@@ -46,22 +46,30 @@
   }
 
   @if (expanded() && view().expandable) {
-    <div
-      [class]="theme.card"
-      [id]="contentId()"
+    <ngx-decaf-card
+      size="blank"
+      [borders]="true"
+      [enableDarkMode]="enableDarkMode()"
+      [ngClass]="theme.cardHost"
+      [className]="theme.card"
+      [uid]="contentId()"
       role="region"
       data-slot="instructions"
       [attr.aria-label]="'agent.chat.skill.instructions' | translateFallback: 'Instructions'"
     >
-      <div [class]="theme.cardHeader" data-slot="instructions-header">
-        <span>{{ 'agent.chat.skill.title' | translateFallback: 'Skill' }}</span>
-        <span [class]="theme.chip" data-slot="chip">{{ view().title }}</span>
+      <div [class]="theme.cardContent">
+        <div [class]="theme.cardHeader" data-slot="instructions-header">
+          <span>{{ 'agent.chat.skill.title' | translateFallback: 'Skill' }}</span>
+          <ngx-decaf-badge color="light" shape="rounded" [className]="theme.chip">
+            <span [class]="theme.chipText" data-slot="chip">{{ view().title }}</span>
+          </ngx-decaf-badge>
+        </div>
+        <pre
+          [class]="view().state === 'error' ? theme.bodyError : theme.body"
+          data-slot="body"
+          tabindex="0"
+        >{{ view().instructions }}</pre>
       </div>
-      <pre
-        [class]="view().state === 'error' ? theme.bodyError : theme.body"
-        data-slot="body"
-        tabindex="0"
-      >{{ view().instructions }}</pre>
-    </div>
+    </ngx-decaf-card>
   }
 </section>

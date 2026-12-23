@@ -5,7 +5,7 @@
       type="button"
       class="flex w-full [&>div]:w-full"
       [unstyled]="true"
-      [className]="t.rowButton + (rowKind() === 'subagent' ? ' h-[22px]' : '')"
+      [className]="t.rowButton"
       [harnessInnerAria]="{ 'data-slot': 'trigger' }"
       [ariaLabel]="name() + (rowTarget() ? ' ' + rowTarget() : '')"
       [ariaExpanded]="expanded()"
@@ -44,23 +44,29 @@
           <span [class]="t.rowFailed" data-slot="failed">{{ 'harness.workspace.tools.status.failed' | translate }}</span>
         }
       }
-      <ngx-decaf-harness-chat-icon
-        name="chevron-right"
-        [size]="14"
-        [className]="t.rowChevron + ' ' + (expanded() ? t.rowChevronOpen : '')"
-      />
+      <span [class]="t.rowChevron + (expanded() ? ' ' + t.rowChevronOpen : '')" data-slot="chevron" aria-hidden="true">
+        <ngx-decaf-harness-chat-icon name="chevron-right" [size]="14" />
+      </span>
     </ngx-decaf-button>
     @if (expanded()) {
-      <div [class]="t.rowBody" data-slot="content" [id]="contentId()">
-        @switch (rowKind()) {
-          @case ('shell') {
-            <div [class]="t.bodyCard">
+      <ngx-decaf-card
+        size="blank"
+        [borders]="true"
+        [enableDarkMode]="enableDarkMode()"
+        [ngClass]="t.rowBody"
+        [className]="t.bodyCard"
+        data-slot="content"
+        [uid]="contentId()"
+      >
+        <div [class]="t.cardContent">
+          @switch (rowKind()) {
+            @case ('shell') {
               <div [class]="t.bodyHeader" data-slot="command">{{ commandText() }}</div>
-              <pre [class]="t.bodyCode" data-slot="output" data-pane="output" tabindex="0">{{ outputText() || error() || '' }}</pre>
-            </div>
-          }
-          @case ('edit') {
-            <div [class]="t.bodyCard">
+              @if (outputText()) {
+                <pre [class]="rowStatus() === 'failed' && !error() ? t.bodyError : t.bodyCode" data-slot="output" data-pane="output" tabindex="0">{{ outputText() }}</pre>
+              }
+            }
+            @case ('edit') {
               <div [class]="t.diffHeader">
                 <span [class]="t.diffPath" data-slot="path">{{ diff().path }}</span>
                 <span [class]="t.diffCounts" data-slot="counts">
@@ -68,7 +74,7 @@
                   <span [class]="t.diffCountRemove">-{{ diff().removedCount }}</span>
                 </span>
               </div>
-              <div data-slot="diff">
+              <div [class]="t.diffBody" data-slot="diff" tabindex="0">
                 @for (line of diff().removed; track $index) {
                   <div [class]="t.diffLine + ' ' + t.diffRemove" data-diff="removed">- {{ line }}</div>
                 }
@@ -76,22 +82,30 @@
                   <div [class]="t.diffLine + ' ' + t.diffAdd" data-diff="added">+ {{ line }}</div>
                 }
               </div>
-            </div>
-            @if (rowStatus() === 'failed' && error()) {
-              <div [class]="t.bodyLabel" data-slot="result-label">{{ 'harness.workspace.tools.result' | translate }}</div>
-              <pre [class]="t.bodyJson" data-slot="result" data-pane="output" tabindex="0">{{ error() }}</pre>
+            }
+            @default {
+              <div [class]="t.bodyHeader" data-slot="title">
+                @if (rowKind() === 'subagent') {
+                  {{ subagentName() }}
+                } @else if (rowLabelKey()) {
+                  {{ rowLabelKey()! | translate }}
+                } @else {
+                  {{ name() }}
+                }
+              </div>
+              <div [class]="t.bodyLabel" data-slot="arguments-label">{{ 'harness.workspace.tools.arguments' | translate }}</div>
+              <pre [class]="t.bodyJson" data-slot="arguments" data-pane="input" tabindex="0">{{ argumentsText() }}</pre>
+              @if (resultText()) {
+                <div [class]="t.bodyLabel" data-slot="result-label">{{ 'harness.workspace.tools.result' | translate }}</div>
+                <pre [class]="rowStatus() === 'failed' && !error() ? t.bodyError : t.bodyJson" data-slot="result" data-pane="output" tabindex="0">{{ resultText() }}</pre>
+              }
             }
           }
-          @default {
-            <div [class]="t.bodyLabel" data-slot="arguments-label">{{ 'harness.workspace.tools.arguments' | translate }}</div>
-            <pre [class]="t.bodyJson" data-slot="arguments" data-pane="input" tabindex="0">{{ argumentsText() }}</pre>
-            @if (resultText()) {
-              <div [class]="t.bodyLabel" data-slot="result-label">{{ 'harness.workspace.tools.result' | translate }}</div>
-              <pre [class]="t.bodyJson" data-slot="result" data-pane="output" tabindex="0">{{ resultText() }}</pre>
-            }
+          @if (rowStatus() === 'failed' && error()) {
+            <pre [class]="t.bodyError" data-slot="error" data-pane="output" tabindex="0">{{ error() }}</pre>
           }
-        }
-      </div>
+        </div>
+      </ngx-decaf-card>
     }
   </section>
 } @else {

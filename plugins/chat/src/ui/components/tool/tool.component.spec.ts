@@ -4,9 +4,11 @@ import { By } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AngularEngineKeys, DcfButtonComponent, DcfIconComponent, NgxMediaService } from '@decaf-ts/for-angular';
+import { AngularEngineKeys, DcfButtonComponent, DcfCardComponent, DcfIconComponent, NgxMediaService } from '@decaf-ts/for-angular';
 
 import type { AgentChatToolCallState } from '../../../shared/types';
+import { DcfHarnessChatSkillRowComponent } from '../skill-row/skill-row.component';
+import { chatLine } from '../../theme/line';
 import { DcfHarnessChatToolComponent } from './tool.component';
 import { chatToolTheme } from './theme';
 
@@ -355,5 +357,106 @@ describe('DcfHarnessChatToolComponent', () => {
     expect(button.className).toContain('focus-visible:outline-2');
     expect(button.className).toContain('min-h-11');
     expect(readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
+  });
+
+  const KINDS: Array<[string, Record<string, unknown>]> = [
+    ['shell', { command: 'npm test' }],
+    ['fs_edit', { path: 'a.ts', old_string: 'a', new_string: 'b\nc' }],
+    ['fs_read', { path: 'a.ts' }],
+    ['grep', { pattern: 'needle' }],
+    ['lookup', { id: 'x1' }],
+  ];
+
+  function row(name: string, toolInput: unknown, inputs: Record<string, unknown> = {}) {
+    return mount({ variant: 'row', name, toolInput, state: 'output-available', ...inputs });
+  }
+
+  /** Simulates the browser's native button activation for Enter and Space in jsdom. */
+  function press(fixture: ComponentFixture<unknown>, button: HTMLButtonElement, key: 'Enter' | ' '): void {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    if (button.dispatchEvent(event)) button.click();
+    fixture.detectChanges();
+  }
+
+  it('C18 the closed tool row is the shared line, for every kind', () => {
+    for (const [name, toolInput] of [...KINDS, ['subagent_spawn', { label: 'scout', prompt: 'look' }]] as typeof KINDS) {
+      const button = trigger(row(name, toolInput));
+      for (const token of chatLine.split(' ')) expect(button.classList.contains(token), `${name} ${token}`).toBe(true);
+      const slots = Array.from(button.querySelectorAll('[data-slot]'))
+        .map((node) => node.getAttribute('data-slot'))
+        .filter((slot) => ['icon', 'label', 'target', 'chevron'].includes(slot!));
+      expect(slots, name).toEqual(['icon', 'label', 'target', 'chevron']);
+    }
+    const edit = trigger(row('fs_edit', KINDS[1][1]));
+    expect(edit.querySelector('[data-slot="counts"]')?.textContent?.replace(/\s/g, '')).toBe('+2-1');
+    const running = trigger(row('shell', { command: 'x' }, { state: 'input-available' }));
+    expect(running.querySelector('[data-slot="running"]')?.textContent).toContain('harness.workspace.tools.running');
+    const failed = trigger(row('shell', { command: 'x' }, { state: 'output-error' }));
+    expect(failed.querySelector('[data-slot="failed"]')?.textContent).toContain('harness.workspace.tools.status.failed');
+  });
+
+  it('C19 the opened tool row is a library card with a bounded text block, for every kind', () => {
+    for (const [name, toolInput] of KINDS) {
+      const fixture = row(name, toolInput, { toolOutput: 'the output', open: true });
+      const cards = fixture.debugElement.queryAll(By.directive(DcfCardComponent));
+      expect(cards, name).toHaveLength(1);
+      const card = cards[0].nativeElement as HTMLElement;
+      const title = card.querySelector('[data-slot="command"], [data-slot="path"], [data-slot="title"]');
+      expect(title?.textContent?.trim(), name).toBeTruthy();
+      const blocks = Array.from(card.querySelectorAll('pre, [data-slot="diff"]'));
+      expect(blocks.length, name).toBeGreaterThan(0);
+      for (const block of blocks) {
+        for (const token of ['max-h-52', 'overflow-auto', 'font-mono']) {
+          expect(block.classList.contains(token), `${name} ${token}`).toBe(true);
+        }
+      }
+      if (name === 'shell') expect(card.textContent).toMatch(/npm test[\s\S]*the output/);
+      else if (name === 'fs_edit') expect(card.textContent).toMatch(/a\.ts[\s\S]*\+2[\s\S]*-1[\s\S]*- a[\s\S]*\+ b/);
+      else {
+        expect(card.querySelector('[data-slot="arguments"]')?.textContent, name).toContain(Object.values(toolInput)[0] as string);
+        expect(card.querySelector('[data-slot="result"]')?.textContent, name).toBe('the output');
+      }
+    }
+  });
+
+  it('C22 rows open with Enter and Space and name their card', () => {
+    const skill = TestBed.createComponent(DcfHarnessChatSkillRowComponent);
+    skill.componentRef.setInput('status', 'succeeded');
+    skill.componentRef.setInput('toolOutput', 'body');
+    skill.detectChanges();
+    const rows: Array<[ComponentFixture<unknown>, string]> = [
+      [row('lookup', { a: 1 }), '[data-slot="trigger"]'],
+      [row('shell', { command: 'x' }), '[data-slot="trigger"]'],
+      [skill, '[data-action="trigger"] button'],
+    ];
+    const ids: string[] = [];
+    for (const [fixture, selector] of rows) {
+      const host = fixture.nativeElement as HTMLElement;
+      document.body.append(host);
+      const button = host.querySelector(selector) as HTMLButtonElement;
+      for (const [key, open] of [['Enter', true], [' ', false], [' ', true]] as const) {
+        press(fixture, button, key);
+        fixture.detectChanges();
+        expect(button.getAttribute('aria-expanded')).toBe(String(open));
+        const card = document.getElementById(button.getAttribute('aria-controls')!);
+        expect(!!card).toBe(open);
+        if (open) expect(card!.tagName).toBe('NGX-DECAF-CARD');
+      }
+      ids.push(button.getAttribute('aria-controls')!);
+      host.remove();
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('C23 a failed call shows its status and its error', () => {
+    for (const [name, toolInput] of [KINDS[0], KINDS[1], KINDS[4]]) {
+      const fixture = row(name, toolInput, { state: 'output-error', error: 'it broke', open: true });
+      expect(trigger(fixture).querySelector('[data-slot="failed"]'), name).not.toBeNull();
+      const card = element(fixture).querySelector('ngx-decaf-card')!;
+      const error = card.querySelector('[data-slot="error"]')!;
+      expect(error.textContent, name).toBe('it broke');
+      expect(error.classList.contains('text-[var(--dcf-harness-color-text-danger)]'), name).toBe(true);
+      expect(card.textContent!.match(/it broke/g), name).toHaveLength(1);
+    }
   });
 });

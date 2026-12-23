@@ -52,13 +52,7 @@ export interface IChatTelemetryTheme {
   readonly turnSrOnly: string;
 }
 
-/** Borderless line of the `turn` variant, in the look of the skill row of the chat. */
-const turnLine =
-  'flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md border-0 py-0.5 pr-1 pl-0 text-left text-sm text-[var(--dcf-harness-fg-muted)] transition-colors hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none';
-
-/** Monospace scrollable text block of the `turn` variant cards. */
-const turnBlock =
-  'm-0 max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere px-4 pb-3 font-mono text-sm leading-[1.5] text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]';
+import { chatBlock, chatCard, chatCardHost, chatLine } from '../../theme/line';
 
 /** Tailwind theme for the telemetry disclosure. */
 export const chatTelemetryTheme = {
@@ -95,31 +89,30 @@ export const chatTelemetryTheme = {
   },
   turnRoot: 'dcf-chat-telemetry-turn min-w-0',
   turnHeader: 'flex min-w-0 flex-col pb-2',
-  turnTrigger: turnLine,
+  turnTrigger: chatLine,
   turnChevron:
     'inline-flex size-4 shrink-0 items-center justify-center transition-transform duration-150 motion-reduce:transition-none',
   turnChevronOpen: 'rotate-90',
   turnLabel: 'min-w-0 truncate',
   turnPanel: 'flex min-w-0 flex-col gap-2 pt-2 pl-3',
   turnGroup: 'flex min-w-0 flex-col gap-2',
-  turnGroupTrigger: turnLine,
+  turnGroupTrigger: chatLine,
   turnGroupLabel: 'min-w-0 truncate',
   turnCount:
     'shrink-0 bg-[var(--dcf-harness-bg-2)]! px-1.5! py-0! text-[var(--dcf-harness-fg-muted)]!',
   turnGroupRows: 'flex min-w-0 flex-col gap-2',
   turnRowWrap: 'flex min-w-0 flex-col gap-2',
-  turnRow: turnLine,
+  turnRow: chatLine,
   turnRowLabel: 'min-w-0 truncate',
-  turnCardHost: 'h-auto! w-full min-w-0',
+  turnCardHost: chatCardHost,
   turnCardContent: 'flex min-w-0 flex-col',
-  turnBody:
-    'h-auto! min-w-0 overflow-hidden! rounded-xl! bg-[var(--dcf-harness-bg-1)]!',
+  turnBody: chatCard,
   turnBodyHeader: 'min-w-0 px-4 pt-3 pb-2 text-sm text-[var(--dcf-harness-fg-muted)]',
-  turnPre: turnBlock,
+  turnPre: `${chatBlock} text-[var(--dcf-harness-fg-muted)]`,
   turnError: 'mt-2',
   turnErrorTitleRow: 'flex items-center gap-2 px-4 pt-3 pb-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
   turnErrorTitle: 'font-medium',
-  turnErrorMessage: turnBlock,
+  turnErrorMessage: `${chatBlock} text-[var(--dcf-harness-fg-muted)]`,
   turnRetry:
     'mx-1.5 mb-2 inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs leading-none text-[var(--dcf-harness-fg-muted)] transition-colors duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none forced-colors:border-[ButtonText]',
   turnSrOnly: 'sr-only',

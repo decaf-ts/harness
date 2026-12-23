@@ -42,12 +42,14 @@ upstream stories and includes state and dark mode coverage.
 ## Row variant
 
 `theme` accepts a partial `IChatToolTheme` merged by `mergeTheme`. `variant="row"` renders the
-conversation-body row: a 20 px trigger with a kind icon, label and target, hover-revealed chevron
-that rotates when open, and an expanded body chosen by `chatToolKind`: shell commands show the
-command and output in a code surface, edit tools show the path and added/removed lines with `+N -M`
-counts from `chatToolDiff`, and every other tool (including subagent calls, rendered as a 22 px
-row with agent name, task and status) shows formatted `Arguments` and `Result` JSON through
-`formatToolValue`. Running states show a spinner and the translated running label; failed states show the translated failed label in the error tone instead of the running label or edit counts, and an expanded failed edit shows its error result below the diff. Tool input arguments may be an object or a JSON-encoded string (the durable/live tool-call shape); the row helpers parse the string before reading target path/command, diff lines and subagent fields. The exported
+conversation-body row, in the look of the skill row: a borderless line (`chatLine` of `ui/theme/line.ts`) with a
+kind icon, label, target and, right after the text, a chevron that rotates when open. The line opens an
+`ngx-decaf-card` named by `aria-controls`, with the title on top and monospace text blocks (`chatBlock`) that
+scroll inside a bounded height, chosen by `chatToolKind`: shell commands show the command and then the output,
+edit tools show the path and `+N -M` counts and then the removed and added lines, and every other tool (subagent
+calls included, whose line shows agent name, task and status) shows formatted `Arguments` and then `Result` JSON
+through `formatToolValue`. A failed call shows its error in the danger colour at the bottom of the card. Edit
+counts come from `chatToolDiff`. Running states show a spinner and the translated running label; failed states show the translated failed label in the danger colour instead of the running label or edit counts. Tool input arguments may be an object or a JSON-encoded string (the durable/live tool-call shape); the row helpers parse the string before reading target path/command, diff lines and subagent fields. The exported
 helpers `chatToolKind`, `chatToolTarget`, `chatToolEditPath` and `chatToolDiff` are pure and shared
 with the tool-group summary in `chat-message`.
 

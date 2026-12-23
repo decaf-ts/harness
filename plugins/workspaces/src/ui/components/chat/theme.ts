@@ -308,43 +308,13 @@ export const harnessWorkspaceCodeBlockTheme: Partial<IChatCodeBlockTheme> = {
 };
 
 
-/** Tool-row theme override matching the reference inline rows and expanded bodies. */
+/**
+ * Tool-row theme override of the workspace chat. The line, the card and the text block keep the look
+ * of the component; only two slots are overridden:
+ * `diffAdd` and `diffRemove`, so that the diff lines keep the tinted added and removed backgrounds
+ * of this screen, with the text in the foreground colour.
+ */
 export const harnessWorkspaceToolTheme: Partial<IChatToolTheme> = {
-  row: 'group/activity flex min-w-0 flex-col',
-  rowButton:
-    'flex h-5 w-full min-w-0 items-center gap-2 rounded-[6px] border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
-  rowIcon: 'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
-  rowLabel: 'shrink-0 whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg)]',
-  rowTarget:
-    'min-w-0 truncate whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
-  rowRunning: 'shrink-0 whitespace-nowrap text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
-  rowFailed: 'shrink-0 whitespace-nowrap text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-color-danger)]',
-  rowChevron:
-    'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)] opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/activity:opacity-100 group-focus-within/activity:opacity-100 motion-reduce:transition-none',
-  rowChevronOpen: '[transform:rotate(90deg)] opacity-100',
-  rowBody: 'min-w-0 pl-0 pt-1',
-  bodyCard:
-    'my-1 min-w-0 overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)]',
-  bodyHeader:
-    'border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-1.5 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
-  bodyCode:
-    'm-0 max-h-80 overflow-auto px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] whitespace-pre-wrap text-[var(--dcf-harness-fg)]',
-  bodyLabel: 'mt-2 mb-1 text-xs font-medium text-[var(--dcf-harness-fg-muted)]',
-  bodyJson:
-    'm-0 max-h-80 overflow-auto rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
-  diffHeader:
-    'flex items-center justify-between gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-1.5',
-  diffPath: 'min-w-0 truncate font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
-  diffCounts: 'shrink-0 whitespace-nowrap font-mono text-xs',
-  diffCountAdd: 'text-[var(--dcf-harness-color-text-success)]',
-  diffCountRemove: 'text-[var(--dcf-harness-color-danger)]',
-  diffLine: 'px-3 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] whitespace-pre',
   diffAdd: 'bg-[var(--dcf-harness-alias-code-diff-added)] text-[var(--dcf-harness-fg)]',
   diffRemove: 'bg-[var(--dcf-harness-alias-code-diff-deleted)] text-[var(--dcf-harness-fg)]',
-  subagentRow: 'group/activity flex min-w-0 flex-col',
-  subagentIcon: 'inline-flex size-5 shrink-0 items-center justify-center text-[var(--dcf-harness-color-warning)]',
-  subagentName: 'shrink-0 whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg)]',
-  subagentTask:
-    'min-w-0 truncate whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
-  subagentStatus: 'ml-auto shrink-0 whitespace-nowrap text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
 };
