@@ -7,7 +7,7 @@
         "displayName": "Nome de exibição",
         "protocolLabel": "Formato da API",
         "baseUrlField": "URL base",
-        "apiKeyHint": "Cole a chave API do fornecedor (a Gemini API exige sempre uma)",
+        "providerKeyHint": "Cole a chave API do fornecedor (a Gemini API exige sempre uma)",
         "keyForNewHost": "O host mudou: informe a chave da API de novo.",
         "fetchModels": "Buscar modelos disponíveis",
         "addModel": "Adicionar modelo",

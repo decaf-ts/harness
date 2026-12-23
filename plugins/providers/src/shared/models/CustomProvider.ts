@@ -130,7 +130,7 @@ export class CustomProvider extends Model {
   // Not a `crud-field` of type password: the library asks a strong password of that one.
   @uielement("ngx-decaf-password-field", {
     label: "harness.ai.providers.apiKeyLabel",
-    placeholder: "harness.ai.providers.apiKeyHint",
+    placeholder: "harness.ai.providers.providerKeyHint",
     autocomplete: "new-password",
   })
   apiKey?: string;
