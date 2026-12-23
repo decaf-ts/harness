@@ -29,6 +29,8 @@ const BROKEN: Array<[what: string, file: string, find: string, put: string]> = [
   ["the save queue", "handlers/notes.handler.ts", "export class", "inject(DcfHarnessSettingsSaveQueueService);\nexport class"],
   ["a handler of another base", "handlers/notes.handler.ts", "extends HarnessSettingsHandler<", "extends NgxEventHandler<"],
   ["a component that saves by itself", "components/notes/notes.component.ts", "@Dynamic()", 'import { DUMMY_NOTES_TRANSPORT } from "../../transport/notes.transport";\n@Dynamic()'],
+  ["an alert of the library", "components/notes/notes.component.html", "<form novalidate", '<ngx-decaf-alert color="danger" /><form novalidate'],
+  ["the alert of the page in a card", "components/notes/notes.component.html", "<form novalidate", "<ngx-decaf-harness-settings-failure /><form novalidate"],
   ["a class in the component", "components/guest/guest.component.ts", "cardsClass = harnessSettingsCardsClass", 'cardsClass = "flex gap-6"'],
 ];
 

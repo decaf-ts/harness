@@ -55,6 +55,8 @@ function templateProblems(html: string, own: string): string[] {
   for (const [, tag] of code.matchAll(/<([a-z][\w-]*)/g))
     if (!NATIVE.includes(tag) && !LIBRARY.includes(tag) && !tag.startsWith("ngx-decaf-harness-settings-") && !tag.startsWith(own))
       problems.push(`<${tag}>`);
+  // A failure is told by the handler and shown over the page, once.
+  if (/ngx-decaf-harness-settings-failure|role="alert"/.test(code)) problems.push("an alert of its own");
   if (/\[?(?:style|ngStyle)(?:\.[\w.%-]+)?\]?\s*=/.test(code)) problems.push("style");
   if (/\s(?:class|className|baseClassName)="|\[(?:class\.|ngClass)/.test(code)) problems.push("a class written in the template");
   for (const [, value] of code.matchAll(/\[(?:class|className|baseClassName)\]="([^"]*)"/g))
