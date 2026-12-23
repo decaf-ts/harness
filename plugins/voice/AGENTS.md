@@ -28,7 +28,10 @@ skill `harness-settings`.
   status polling. A probe never prepares (no download) nor opens the microphone; while the seat
   is taken only the start itself asks one. A check or a start begun before a `dispose()` publishes
   nothing after it (`lifecycle`); a transcription still running then is not covered.
-- Start, stop and cancel answer only to the machine itself; a recording is cancelled when the
+- What the plugin needs is a row of `VoiceHealthService` (`harness-voice-health`); a repair only
+  starts a plan registered in code on `ctx.installer` (`backend/install/`). The installer is used
+  as local types: a built plugin cannot import the core.
+- Start, stop, cancel and the health fix and cancel answer only to the machine itself; a recording is cancelled when the
   plugin goes off or the server stops (`VoiceService.dispose()`).
 
 ## Tests

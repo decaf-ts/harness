@@ -18,6 +18,11 @@ the status says what to install without it).
   `plugins/open-with/src/backend/loopback.ts`). A stop with nothing recording refuses with a
   clear error; a recording ended by the limit answers its text to the stop that comes later,
   once.
+- `GET /voice/health` — `{ os, items }`, one row for `ffmpeg` and one for `for-os`. It reads
+  only. `detail` is a translation key, or the path of the program that was found.
+- `POST /voice/health/:id/fix` (`202`) and `.../cancel` (`200`) — only the machine itself. A fix
+  starts the fixed install plan of the row; the body is ignored. A row that is ok or has no
+  automatic repair answers `409`, an unknown one `404`.
 - `GET`/`PUT /voice/settings` — the `VoiceSettings` row (`harness_voice_settings`), one
   singleton (`id` `"voice"`), drawn as the settings section `voice.settings`.
 
@@ -41,6 +46,14 @@ wraps the always-disabled chat mic button: click or the configured key starts, t
 or press (or the release of a key held past 500 ms) stops and inserts the transcript through
 `DcfHarnessComposerInsertService`, Escape cancels. The key listener is owned by the component,
 so it dies with it. The tooltip is the accessible name: the phase, or the failure reason.
+
+## FFmpeg
+
+The one of the machine is used when it is in the `PATH`. Without it, the fix installs the BtbN
+GPL build (Linux x64, Windows x64; a separate program, never linked) into
+`<harness home>/externals/ffmpeg`, checked against the `checksums.sha256` of the same release and
+started once before it counts. The `PATH` of the server is not changed: only the capture
+environment gets that folder. On other machines the row carries the command to run by hand.
 
 ## Engines
 

@@ -14,6 +14,7 @@ import {
   VoiceNotRecordingError,
 } from "../../shared/errors.js";
 import { createVoiceEngine, type VoiceEngine, type VoiceEngineSession } from "../engines/index.js";
+import { installedFfmpegDirectory } from "../install/ffmpeg.js";
 import { type VoiceSettingsService } from "./VoiceSettingsService.js";
 
 /** Id of the only engine this build registers. */
@@ -55,6 +56,8 @@ export class VoiceService extends Service {
   private probedEpoch = -1;
   /** Epoch milliseconds of the last finished probe. */
   private probedAt = 0;
+  /** Installed FFmpeg the last probe saw; another one makes the answer stale. */
+  private probedFfmpeg?: string;
   /** The build and probe in flight, shared by every caller, so two calls build one engine. */
   private checking?: Promise<void>;
   /** Bumped by every dispose; a check or a start begun before it publishes nothing after it. */
@@ -369,14 +372,14 @@ export class VoiceService extends Service {
 
   /**
    * @description Keeps the engine and its availability up to date while nothing records
-   * @summary Waits for the check when the settings changed since the last probe. An engine
+   * @summary Waits for the check when the settings changed, or FFmpeg was installed, since the last probe. An engine
    * that is not available is checked again in the background once {@link VOICE_REPROBE_MS}
    * passed. A check that fails leaves the last answer, and the next call tries again.
    * @return {Promise<void>} resolves once the availability matches the present settings.
    */
   private async refreshEngine(): Promise<void> {
     if (this.disposed || !this.settingsService || this.phase !== "idle") return;
-    if (this.probedEpoch !== this.settingsEpoch) {
+    if (this.probedEpoch !== this.settingsEpoch || this.probedFfmpeg !== installedFfmpegDirectory()) {
       await this.checkEngine().catch(() => undefined);
     } else if (!this.engineAvailable && Date.now() - this.probedAt >= VOICE_REPROBE_MS) {
       void this.checkEngine().catch(() => undefined);
@@ -425,6 +428,7 @@ export class VoiceService extends Service {
   private async runEngineCheck(): Promise<void> {
     const life = this.lifecycle;
     const epoch = this.settingsEpoch;
+    const ffmpeg = installedFfmpegDirectory();
     let engine = this.engine;
     if (!engine || this.engineEpoch !== epoch) {
       this.engine = undefined;
@@ -461,6 +465,7 @@ export class VoiceService extends Service {
     this.engineDetail = availability.detail;
     this.probedEpoch = epoch;
     this.probedAt = Date.now();
+    this.probedFfmpeg = ffmpeg;
     const { log } = (await this.logCtx([], "runEngineCheck", true)).for(this.runEngineCheck);
     log.debug("Probed the recording engine", { available: availability.available });
   }

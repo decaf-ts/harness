@@ -13,6 +13,8 @@ import type {
   RecordingSession,
   VoiceEngine as ForOsVoiceEngine,
 } from "@decaf-ts/for-os/voice";
+import { delimiter } from "node:path";
+import { installedFfmpegDirectory } from "../install/ffmpeg.js";
 import type { VoiceEngine, VoiceEngineAvailability, VoiceEngineSession } from "./contract.js";
 import type { VoiceBackend, VoiceLanguage } from "../../shared/models/VoiceSettings.js";
 
@@ -62,7 +64,8 @@ export function loadVoiceModule(): Promise<ForOsVoiceModule | null> {
  * @description Builds the environment a capture command runs with
  * @summary Only what the microphone capture needs: the lookup path, the home and locale
  * directories and the audio servers. The variables of the harness and of the model providers
- * never reach the capture process.
+ * never reach the capture process. The folder of an installed FFmpeg is added after the
+ * lookup path, read on each use: an engine built before the install finds it.
  * @param {NodeJS.ProcessEnv} [source] - environment to pick from; the process environment by default.
  * @return {NodeJS.ProcessEnv} the scrubbed capture environment.
  * @function captureEnvironment
@@ -75,6 +78,12 @@ export function captureEnvironment(source: NodeJS.ProcessEnv = process.env): Nod
     if (value === undefined) continue;
     if (names.includes(name) || prefixes.some((prefix) => name.startsWith(prefix))) picked[name] = value;
   }
+  const path = picked["PATH"];
+  Object.defineProperty(picked, "PATH", {
+    enumerable: true,
+    configurable: true,
+    get: () => [path, installedFfmpegDirectory()].filter(Boolean).join(delimiter),
+  });
   return picked;
 }
 
