@@ -128,15 +128,33 @@ describe("the built server runs only the providers the user registered", () => {
       expect(answers.map((answer) => answer.status)).toEqual([400, 400]);
     });
 
-    it("[C37-server] cuts a pasted endpoint to its base, and refuses http", async () => {
+    it("[C37-server] cuts a pasted endpoint to its base", async () => {
       const pasted = row("pasted", {
         baseUrl: `${fake.url}/chat/completions/`,
         enabled: false,
       });
       const saved = await postJson<{ baseUrl: string }>(`${server!.url}/providers`, pasted);
       expect([saved.status, saved.body.baseUrl]).toEqual([201, fake.url]);
-      const plainText = row("plain", { baseUrl: plain.url });
-      expect((await postJson(`${server!.url}/providers`, plainText)).status).toBe(400);
+    });
+
+    it("[C37-http] stores a plain-http address in two parts, and offers it after a restart", async () => {
+      const created = await postJson(`${server!.url}/providers`, row("plain", { baseUrl: plain.url }));
+      expect(created.status).toBe(201);
+      const stored = Object.entries(contents(join(root, "data"))).find(([path]) =>
+        path.endsWith("harness_provider_settings/plain.json")
+      )?.[1];
+      expect(stored).toContain('"scheme":"http"');
+      expect(stored).not.toContain("http://");
+
+      await restart();
+      expect((await request<any>(`${server!.url}/providers/plain`)).body.baseUrl).toBe(plain.url);
+      expect((await listed()).map((entry) => entry.id)).toContain("plain");
+      const before = plain.seen.length;
+      expect((await send(await newSession(), { provider: "plain", model: "alpha" })).status).toBe(201);
+      await waitFor(async () => plain.seen.length, (count) => count > before, 20000);
+      expect(plain.seen.at(-1)).toMatchObject({ auth: "Bearer key-of-plain" });
+      await request(`${server!.url}/providers/plain`, { method: "DELETE" });
+      plain.seen.length = 0;
     });
 
     it("[C3] lists an enabled row with exactly its models, and no disabled one", async () => {
@@ -161,8 +179,8 @@ describe("the built server runs only the providers the user registered", () => {
       expect(fake.seen.at(-1)).toMatchObject({ url: "/v1/models", auth: "Bearer typed-key" });
     });
 
-    it("[C13-403] refuses a private address the operator did not allow", async () => {
-      expect((await list({ baseUrl: "https://10.0.0.8/v1" })).status).toBe(403);
+    it("[C13-403] refuses a link-local address", async () => {
+      expect((await list({ baseUrl: "http://169.254.0.8/v1" })).status).toBe(403);
     });
 
     it("[C15] sends the stored key only to the address the row was saved with", async () => {

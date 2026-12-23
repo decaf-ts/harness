@@ -342,30 +342,30 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
   );
 
   void itReportsOnFailure(
-    "STEP 4 - the test route refuses loopback and removal unregisters the provider",
+    "STEP 4 - the test route refuses a link-local address and removal unregisters the provider",
     async () => {
       const report = newReport();
       const llm = await libLlm();
 
       const loopback = await postJson<ProviderView>(`${baseUrl}/providers`, {
-        id: "loopback-dev",
-        label: "Loopback dev",
-        baseUrl: "https://127.0.0.1:9/v1",
+        id: "link-local-dev",
+        label: "Link-local dev",
+        baseUrl: "http://169.254.0.8/v1",
         models: ["dev-model"],
         defaultModel: "dev-model",
       });
-      report.assertToBe(201, loopback.status, "loopback provider created");
+      report.assertToBe(201, loopback.status, "link-local provider created");
       const tested = await postJson(
-        `${baseUrl}/providers/loopback-dev/test`,
+        `${baseUrl}/providers/link-local-dev/test`,
         {}
       );
-      report.assertToBe(403, tested.status, "loopback connection test blocked");
+      report.assertToBe(403, tested.status, "link-local connection test blocked");
       report.assertToBe(
         false,
         tested.text.includes("sk-live-LEAK"),
         "connection-test failure is secret safe"
       );
-      await request(`${baseUrl}/providers/loopback-dev`, { method: "DELETE" });
+      await request(`${baseUrl}/providers/link-local-dev`, { method: "DELETE" });
 
       const removed = await request(
         `${baseUrl}/providers/custom-openai`,
