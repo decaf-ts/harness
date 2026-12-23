@@ -1,13 +1,20 @@
-<ngx-decaf-list
-  #list
-  type="infinite"
-  lines="none"
-  [customSource]="true"
-  [data]="data()"
-  [limit]="limit"
-  [showSearchbar]="false"
-  [showRefresher]="false"
-  [className]="resolvedTheme().list + ' ' + className()"
+<!-- `ion-content-scroll-host`: the infinite scroll of the library listens to this element, not to the page. -->
+<div
+  #scroller
+  [class]="'ion-content-scroll-host ' + resolvedTheme().scroller + (overflowing() ? ' ' + resolvedTheme().contained : '')"
+  data-testid="settings-rows-scroller"
 >
-  <ng-content />
-</ngx-decaf-list>
+  <ngx-decaf-list
+    #list
+    type="infinite"
+    lines="none"
+    [customSource]="true"
+    [data]="data()"
+    [limit]="limit"
+    [showSearchbar]="false"
+    [showRefresher]="false"
+    [className]="resolvedTheme().list + ' ' + className()"
+  >
+    <ng-content />
+  </ngx-decaf-list>
+</div>

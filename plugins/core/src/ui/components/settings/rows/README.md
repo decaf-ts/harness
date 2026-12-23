@@ -16,8 +16,11 @@ of a provider.
 - Each row is a `role="listitem"`: the list element is a `role="list"`.
 - **Do not regress:** the rows are drawn from the live data of the caller, never from what the library list holds. The
   library reads its data once, and appends duplicates when an infinite list is refreshed.
-- **Do not regress:** the page of 50 rows is taller than a 4K window. The library loads more only on a scroll, so a
+- The rows scroll in a box of their own (`scroller` in `theme.ts`), with a maximum height; a short list keeps its height. The
+  class `ion-content-scroll-host` makes the infinite scroll of the library listen to that box and not to the page.
+- **Do not regress:** the page of 40 rows is taller than the box can get. The library loads more only on a scroll, so a
   first page that fits would leave the other rows out of reach.
-- `restart()` goes back to the first page when the rows are other ones; `showAll()` draws every row.
+- **Do not regress:** the box clips. A menu, select panel or tooltip opened from a row needs the top layer or an overlay.
+- `restart()` goes back to the first page and to the top when the rows are other ones; `showAll()` draws every row.
 
 Spec: `rows.component.spec.ts`.
