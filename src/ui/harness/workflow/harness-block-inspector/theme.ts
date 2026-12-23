@@ -65,10 +65,10 @@ export interface IHarnessBlockInspectorTheme {
  */
 export const harnessBlockInspectorTheme = {
   root: 'dcf-harness-block-inspector flex flex-col gap-2.5',
-  title: 'm-0 text-[0.9375rem] font-[650] text-gray-900 dark:text-white',
-  empty: 'm-0 text-[0.8125rem] text-gray-500 dark:text-gray-400',
-  field: 'flex flex-col gap-1 text-[0.8125rem]',
-  kind: 'text-[0.6875rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  title: 'm-0 text-[length:calc(var(--dcf-font-size)*15/14)] font-[650] text-gray-900 dark:text-white',
+  empty: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400',
+  field: 'flex flex-col gap-1 text-[length:calc(var(--dcf-font-size)*13/14)]',
+  kind: 'text-[length:calc(var(--dcf-font-size)*11/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
   id: 'text-xs text-gray-500 dark:text-gray-400',
   input:
     'rounded-md border border-gray-300 bg-white px-2 py-1.5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300',
@@ -77,10 +77,10 @@ export const harnessBlockInspectorTheme = {
   route: 'flex items-baseline justify-between gap-2',
   routeLabel: 'text-xs text-gray-500 dark:text-gray-400',
   routeValue: 'm-0 text-right text-xs text-gray-900 dark:text-white',
-  routeCode: 'font-mono text-[0.6875rem]',
+  routeCode: 'font-mono text-[length:calc(var(--dcf-font-size)*11/14)]',
   exec: 'm-0 flex flex-col gap-1.5 rounded-md border border-gray-300 p-2.5 dark:border-gray-600',
   execLegend:
-    'px-1 text-[0.6875rem] font-[650] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+    'px-1 text-[length:calc(var(--dcf-font-size)*11/14)] font-[650] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
   execInput:
     'rounded-md border border-gray-300 bg-white px-2 py-1.5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300',
   remove:

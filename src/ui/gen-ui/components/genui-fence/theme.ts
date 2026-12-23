@@ -37,7 +37,7 @@ export interface IGenuiFenceTheme {
  */
 export const genuiFenceTheme = {
   root: "dcf-genui-fence whitespace-pre-wrap",
-  panel: "my-2 block text-[0.85rem] text-gray-600 dark:text-gray-400",
+  panel: "my-2 block text-[length:calc(var(--dcf-font-size)*13.6/14)] text-gray-600 dark:text-gray-400",
   fallback:
-    "my-2 overflow-auto rounded-md bg-gray-50 p-2 font-mono text-[0.8rem] dark:bg-white/[0.06]",
+    "my-2 overflow-auto rounded-md bg-gray-50 p-2 font-mono text-[length:calc(var(--dcf-font-size)*12.8/14)] dark:bg-white/[0.06]",
 } as const satisfies IGenuiFenceTheme;

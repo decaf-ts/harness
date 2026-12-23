@@ -85,7 +85,7 @@ the canvas adds no key.
 ## Gotchas
 
 - Do not regress the 13 px node-title floor: `theme.nodeTitle` carries
-  `text-[13px]` and the 480 px media rule was removed as a duplicate.
+  `text-[length:calc(var(--dcf-font-size)*13/14)]` and the 480 px media rule was removed as a duplicate.
 - Zoom steps are 0.25 within 100-250%, the auto-fit is capped at 150% and never
   shrinks below 100%, and the overall scale never exceeds 300%.
 - The inspector collapses below 900 px through

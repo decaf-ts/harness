@@ -117,11 +117,11 @@ export interface IGenuiScheduleTheme {
 }
 
 const TICK_TYPE =
-  'absolute px-1 text-xs leading-5 tabular-nums whitespace-nowrap text-gray-500 dark:text-gray-400';
+  'absolute px-1 text-xs leading-[calc(var(--dcf-font-size)*20/14)] tabular-nums whitespace-nowrap text-gray-500 dark:text-gray-400';
 const HEADING_BASE =
-  'box-border flex items-center overflow-hidden bg-gray-50 text-[0.8125rem] leading-[1.25] font-medium text-gray-900 [overflow-wrap:anywhere] dark:bg-white/[0.06] dark:text-white';
+  'box-border flex items-center overflow-hidden bg-gray-50 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[1.25] font-medium text-gray-900 [overflow-wrap:anywhere] dark:bg-white/[0.06] dark:text-white';
 const HEADING_TIMELINE =
-  'box-border sticky start-0 z-[1] flex h-auto min-h-9 items-center justify-start overflow-hidden border-e border-e-gray-200 bg-gray-50 px-2 py-1 text-start text-[0.8125rem] leading-[1.25] font-medium text-gray-900 [overflow-wrap:anywhere] dark:border-e-white/10 dark:bg-white/[0.06] dark:text-white';
+  'box-border sticky start-0 z-[1] flex h-auto min-h-9 items-center justify-start overflow-hidden border-e border-e-gray-200 bg-gray-50 px-2 py-1 text-start text-[length:calc(var(--dcf-font-size)*13/14)] leading-[1.25] font-medium text-gray-900 [overflow-wrap:anywhere] dark:border-e-white/10 dark:bg-white/[0.06] dark:text-white';
 const AXIS_HEADING_WEEK =
   'box-border flex h-9 items-center justify-center overflow-hidden border-b border-b-gray-200 bg-gray-50 px-2 text-center text-xs leading-[1.25] font-normal text-gray-500 [overflow-wrap:anywhere] dark:border-b-white/10 dark:bg-white/[0.06] dark:text-gray-400';
 const AXIS_HEADING_TIMELINE =
@@ -129,7 +129,7 @@ const AXIS_HEADING_TIMELINE =
 const EVENT_BASE =
   'absolute box-border cursor-pointer overflow-hidden rounded-md border-0 border-s-2 p-0 text-start text-gray-900 transition-colors duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:focus-visible:outline-primary-400';
 const TOOLTIP_BASE =
-  'pointer-events-none absolute z-[5] grid max-w-[min(18rem,calc(100vw-16px))] gap-1 rounded-[10px] border border-gray-200 bg-white px-3 py-2 text-[0.8125rem] leading-[1.35] text-gray-900 shadow-lg [overflow-wrap:anywhere] dark:border-gray-700 dark:bg-gray-800 dark:text-white';
+  'pointer-events-none absolute z-[5] grid max-w-[min(18rem,calc(100vw-16px))] gap-1 rounded-[10px] border border-gray-200 bg-white px-3 py-2 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[1.35] text-gray-900 shadow-lg [overflow-wrap:anywhere] dark:border-gray-700 dark:bg-gray-800 dark:text-white';
 
 /**
  * @description Tailwind classes consumed by the GenUI schedule renderer template.
@@ -144,8 +144,8 @@ const TOOLTIP_BASE =
 export const genuiScheduleTheme = {
   root: 'dcf-genui-schedule m-0 min-w-0',
   title:
-    'mb-2 block text-[0.9375rem] leading-[1.3] font-medium text-gray-900 dark:text-white',
-  empty: 'm-0 text-[0.8125rem] leading-[1.4] text-gray-500 dark:text-gray-400',
+    'mb-2 block text-[length:calc(var(--dcf-font-size)*15/14)] leading-[1.3] font-medium text-gray-900 dark:text-white',
+  empty: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[1.4] text-gray-500 dark:text-gray-400',
   shell:
     'overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.03]',
   viewport:
@@ -195,7 +195,7 @@ export const genuiScheduleTheme = {
   eventContent:
     'dcf-genui-schedule-content absolute inset-x-1.5 inset-y-1 grid content-start gap-0.5 overflow-hidden leading-[1.25]',
   eventLabel:
-    'dcf-genui-schedule-label truncate text-[0.8125rem] font-medium text-gray-900 dark:text-white',
+    'dcf-genui-schedule-label truncate text-[length:calc(var(--dcf-font-size)*13/14)] font-medium text-gray-900 dark:text-white',
   eventTime:
     'dcf-genui-schedule-time truncate text-xs tabular-nums text-gray-600 dark:text-gray-300',
   eventTimeOnly:

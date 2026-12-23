@@ -41,10 +41,10 @@ export const agentSessionHeaderTheme = {
   leading: 'flex min-w-0 items-center gap-2',
   row: 'col-start-2 flex min-w-0 items-center gap-3 pb-2.5',
   titleCluster: 'flex min-w-0 flex-1 flex-col justify-center',
-  title: 'm-0 truncate text-base font-semibold leading-[22px] text-[var(--dcf-harness-fg)]',
-  subtitle: 'm-0 truncate text-xs leading-[18px] text-[var(--dcf-harness-fg-muted)]',
+  title: 'm-0 truncate text-base font-semibold leading-[calc(var(--dcf-font-size)*22/14)] text-[var(--dcf-harness-fg)]',
+  subtitle: 'm-0 truncate text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)]',
   status:
-    'inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs leading-[18px] text-[var(--dcf-harness-fg)]',
+    'inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg)]',
   statusDot: {
     idle: 'h-2 w-2 rounded-full bg-[var(--dcf-harness-fg-muted)]',
     running: 'h-2 w-2 rounded-full bg-[var(--dcf-harness-color-primary)]',

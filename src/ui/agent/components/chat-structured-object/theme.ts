@@ -99,21 +99,21 @@ export const chatStructuredObjectTheme = {
     'flex items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-2',
   title: 'm-0 text-sm font-semibold',
   stateLabel:
-    'ml-auto inline-flex items-center gap-1 rounded-full border border-[var(--dcf-harness-color-border)] px-2 py-1 text-[0.68rem] uppercase tracking-wide text-[var(--dcf-harness-fg-muted)]',
+    'ml-auto inline-flex items-center gap-1 rounded-full border border-[var(--dcf-harness-color-border)] px-2 py-1 text-[length:calc(var(--dcf-font-size)*10.88/14)] uppercase tracking-wide text-[var(--dcf-harness-fg-muted)]',
   empty: 'flex items-start gap-2 p-3 text-[var(--dcf-harness-fg-muted)]',
   emptyIcon: 'shrink-0 text-[var(--dcf-harness-fg)]',
   emptyTitle: 'm-0 text-sm font-semibold text-[var(--dcf-harness-fg)]',
-  emptyMessage: 'm-0 text-xs leading-5',
+  emptyMessage: 'm-0 text-xs leading-[calc(var(--dcf-font-size)*20/14)]',
   emptyLine: 'm-0 p-3 text-xs text-[var(--dcf-harness-fg-muted)]',
   raw: 'block p-2',
   rows: 'm-0 max-h-96 list-none overflow-auto py-1',
-  row: 'flex items-baseline gap-2 px-3 py-1 text-xs leading-5',
+  row: 'flex items-baseline gap-2 px-3 py-1 text-xs leading-[calc(var(--dcf-font-size)*20/14)]',
   key: 'min-w-24 flex-none wrap-anywhere font-mono text-[var(--dcf-harness-fg-muted)]',
   value: 'min-w-0 flex-1 wrap-anywhere font-mono',
   waiting: 'm-0 px-3 py-2 text-xs italic text-[var(--dcf-harness-fg-muted)]',
   history: 'border-t border-[var(--dcf-harness-color-border)] px-3 py-2',
   historyTitle:
-    'mb-1 text-[0.7rem] uppercase tracking-wide text-[var(--dcf-harness-fg-muted)]',
+    'mb-1 text-[length:calc(var(--dcf-font-size)*11.2/14)] uppercase tracking-wide text-[var(--dcf-harness-fg-muted)]',
   historyList: 'm-0 grid list-none gap-1 p-0',
   historyItem: 'min-w-0',
   historyButton:
@@ -121,7 +121,7 @@ export const chatStructuredObjectTheme = {
   historyRun: 'flex-none font-mono text-[var(--dcf-harness-fg)]',
   historySummary:
     'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
-  historyTime: 'flex-none text-[0.66rem] text-[var(--dcf-harness-fg-muted)]',
+  historyTime: 'flex-none text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-fg-muted)]',
   state: {
     ghost: '',
     stateLabelGhost:

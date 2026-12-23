@@ -45,7 +45,7 @@ export const harnessProvidersModelsTheme = {
   list: "m-0 flex list-none flex-col p-0",
   row: "border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-1 last:border-b-0",
   line: "flex min-w-0 flex-wrap items-center gap-2",
-  id: "min-w-0 flex-1 truncate font-mono text-[13px]",
+  id: "min-w-0 flex-1 truncate font-mono text-[length:calc(var(--dcf-font-size)*13/14)]",
   handle: "cursor-grab",
   success: "m-0 pb-1 text-xs text-[var(--dcf-harness-color-text-success)]",
   error: "m-0 pb-1 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",

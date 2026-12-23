@@ -53,6 +53,6 @@ export const chatProgressTheme = {
   fill: 'block h-full rounded-full bg-[var(--dcf-harness-color-primary)] transition-[width] duration-200 motion-reduce:transition-none',
   fillDone:
     'block h-full rounded-full bg-[var(--dcf-harness-color-success)] transition-[width] duration-200 motion-reduce:transition-none forced-colors:bg-[Highlight]',
-  message: 'm-0 break-words text-xs leading-5 text-[var(--dcf-harness-fg-muted)]',
+  message: 'm-0 break-words text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)]',
   empty: 'm-0 border-0! bg-transparent! p-0! shadow-none!',
 } as const satisfies IChatProgressTheme;

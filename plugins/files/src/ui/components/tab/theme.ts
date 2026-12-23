@@ -101,24 +101,24 @@ export const harnessWorkspaceFilesTabTheme = {
   iconButton:
     'inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50 dark:text-[var(--dcf-harness-fg-muted)] dark:hover:bg-[var(--dcf-harness-interactive-hover)] dark:hover:text-[var(--dcf-harness-fg)]',
   alert:
-    'flex items-center gap-2 m-0 shrink-0 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-[0.78rem] text-[var(--dcf-harness-color-text-danger)] dark:border-[var(--dcf-harness-color-border)] dark:bg-[var(--dcf-harness-bg-2)] dark:text-[var(--dcf-harness-color-text-danger)]',
+    'flex items-center gap-2 m-0 shrink-0 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-[var(--dcf-harness-color-text-danger)] dark:border-[var(--dcf-harness-color-border)] dark:bg-[var(--dcf-harness-bg-2)] dark:text-[var(--dcf-harness-color-text-danger)]',
   status:
-    'm-0 shrink-0 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-[0.78rem] text-[var(--dcf-harness-fg-muted)] dark:border-[var(--dcf-harness-color-border)] dark:bg-[var(--dcf-harness-bg-2)] dark:text-[var(--dcf-harness-fg-muted)]',
+    'm-0 shrink-0 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-[var(--dcf-harness-fg-muted)] dark:border-[var(--dcf-harness-color-border)] dark:bg-[var(--dcf-harness-bg-2)] dark:text-[var(--dcf-harness-fg-muted)]',
   searchField: 'min-w-48 flex-1',
   settingsPanel:
-    'flex max-h-[60%] shrink-0 flex-col gap-2 overflow-auto border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] p-2 text-[0.8rem] dark:border-[var(--dcf-harness-color-border)] dark:bg-[var(--dcf-harness-bg-1)]',
+    'flex max-h-[60%] shrink-0 flex-col gap-2 overflow-auto border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] p-2 text-[length:calc(var(--dcf-font-size)*12.8/14)] dark:border-[var(--dcf-harness-color-border)] dark:bg-[var(--dcf-harness-bg-1)]',
   settingsHeader: 'flex items-center justify-between gap-2',
-  settingsTitle: 'text-[0.82rem] font-medium text-[var(--dcf-harness-fg)] dark:text-[var(--dcf-harness-fg)]',
+  settingsTitle: 'text-[length:calc(var(--dcf-font-size)*13.12/14)] font-medium text-[var(--dcf-harness-fg)] dark:text-[var(--dcf-harness-fg)]',
   settingsAddRow: 'flex items-center gap-2',
   settingsAddButton:
-    'inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-3 text-[0.78rem] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:border-[var(--dcf-harness-color-border)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
+    'inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-3 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:border-[var(--dcf-harness-color-border)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
   settingsError:
-    'm-0 text-[0.76rem] text-[var(--dcf-harness-color-text-danger)] dark:text-[var(--dcf-harness-color-text-danger)]',
+    'm-0 text-[length:calc(var(--dcf-font-size)*12.16/14)] text-[var(--dcf-harness-color-text-danger)] dark:text-[var(--dcf-harness-color-text-danger)]',
   settingsList: 'm-0 flex list-none flex-col gap-1 p-0',
   settingsRow: 'flex items-center justify-between gap-2',
   settingsCheck: 'flex items-center',
   restoreButton:
-    'inline-flex cursor-pointer items-center justify-center self-start rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-1 text-[0.76rem] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:border-[var(--dcf-harness-color-border)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
+    'inline-flex cursor-pointer items-center justify-center self-start rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-1 text-[length:calc(var(--dcf-font-size)*12.16/14)] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:border-[var(--dcf-harness-color-border)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
   body: 'relative flex min-h-0 flex-1 overflow-hidden',
   treePane:
     'flex min-h-0 flex-col border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] dark:border-[var(--dcf-harness-color-border)] dark:bg-[var(--dcf-harness-bg)]',
@@ -127,17 +127,17 @@ export const harnessWorkspaceFilesTabTheme = {
   treePaneCover: 'absolute inset-0 z-20',
   treeToolbar: 'flex shrink-0 items-center justify-end gap-1 px-2 py-1',
   state:
-    'm-0 px-[10px] py-[5px] text-[0.82rem] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
+    'm-0 px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
   searchResults: 'flex min-h-0 flex-1 flex-col overflow-auto',
   resultsLine:
-    'm-0 px-[10px] py-[5px] text-[0.78rem] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
+    'm-0 px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*12.48/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
   stateError:
-    'm-0 flex flex-col items-start gap-1 px-[10px] py-[5px] text-[0.82rem] text-[var(--dcf-harness-color-text-danger)] dark:text-[var(--dcf-harness-color-text-danger)]',
+    'm-0 flex flex-col items-start gap-1 px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-color-text-danger)] dark:text-[var(--dcf-harness-color-text-danger)]',
   retryButton:
-    'inline-flex min-h-[30px] cursor-pointer items-center rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-0 text-[0.78rem] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:border-[var(--dcf-harness-color-border)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
+    'inline-flex min-h-[30px] cursor-pointer items-center rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-0 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:border-[var(--dcf-harness-color-border)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
   searchEmpty: 'flex flex-col gap-1',
   filterHint:
-    'm-0 flex items-center gap-1 px-[10px] py-[5px] text-[0.76rem] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
+    'm-0 flex items-center gap-1 px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*12.16/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
   treeList: 'm-0 flex min-h-0 flex-1 list-none flex-col gap-[1px] overflow-auto p-0',
   treeSublist: 'm-0 list-none p-0',
   sortMenuHost: 'absolute right-2 top-10 z-30',
@@ -178,11 +178,11 @@ export const harnessWorkspaceFilesTabTheme = {
   rowMark:
     'rounded-[2px] bg-[color-mix(in_oklch,var(--dcf-harness-color-primary)_12%,transparent)] px-0 text-[var(--dcf-harness-fg)] dark:bg-[color-mix(in_oklch,var(--dcf-harness-color-primary)_16%,transparent)] dark:text-[var(--dcf-harness-fg)]',
   levelState:
-    'm-0 list-none px-[10px] py-[5px] text-[0.78rem] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
+    'm-0 list-none px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*12.48/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
   levelNote:
-    'm-0 list-none px-[10px] py-[5px] text-[0.76rem] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
+    'm-0 list-none px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*12.16/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
   levelError:
-    'm-0 list-none px-[10px] py-[5px] text-[0.78rem] text-[var(--dcf-harness-color-text-danger)] dark:text-[var(--dcf-harness-color-text-danger)]',
+    'm-0 list-none px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*12.48/14)] text-[var(--dcf-harness-color-text-danger)] dark:text-[var(--dcf-harness-color-text-danger)]',
   separator:
     'absolute inset-y-0 z-30 w-[6px] -translate-x-1/2 cursor-col-resize touch-none border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-1px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   filePane:

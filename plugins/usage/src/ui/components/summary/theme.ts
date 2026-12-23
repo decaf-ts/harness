@@ -70,7 +70,7 @@ export const harnessUsageSummaryTheme = {
   widgetsTitle: "m-0! text-sm!",
   chips: "m-0 flex list-none flex-wrap gap-1 p-0",
   tableWrap:
-    "overflow-x-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+    "overflow-x-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   table: "w-full border-collapse text-xs whitespace-nowrap",
   headCell:
     "border-b border-[var(--dcf-harness-color-border)] px-3 py-2 text-left font-semibold text-[var(--dcf-harness-fg-muted)]",

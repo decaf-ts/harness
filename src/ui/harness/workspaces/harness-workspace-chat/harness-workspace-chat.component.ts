@@ -278,11 +278,6 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     }
     return inputs;
   }
-  /** Text size of the conversation, or `null` for the default one. */
-  protected readonly chatFontSize = computed(() => {
-    const { fontSize } = this.preferences.general();
-    return fontSize === this.preferences.generalDefaults.fontSize ? null : `${fontSize}px`;
-  });
   /** How much of the tool calls the conversation shows. */
   protected readonly workDetail = computed(
     () => this.preferences.general().workDetail

@@ -98,7 +98,7 @@ export const harnessHooksSettingsTheme = {
   code: "whitespace-pre-wrap font-mono text-xs [overflow-wrap:anywhere]",
   commands: "m-0 flex list-none flex-col gap-1 p-0",
   badge:
-    "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[0.6875rem] font-semibold whitespace-nowrap text-gray-700 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
+    "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold whitespace-nowrap text-gray-700 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
   switch: `group inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-gray-400 bg-gray-300 p-0.5 aria-checked:border-primary-500 aria-checked:bg-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-500 dark:bg-gray-600 dark:aria-checked:border-primary-400 dark:aria-checked:bg-primary-500 ${focus}`,
   knob: "size-4.5 rounded-full bg-white transition-transform group-aria-checked:translate-x-5 motion-reduce:transition-none dark:group-aria-checked:bg-gray-900",
   toggle: "inline-flex items-center gap-2 text-sm",
@@ -115,7 +115,7 @@ export const harnessHooksSettingsTheme = {
   preview:
     "m-0 rounded-lg bg-gray-100 p-3 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere] text-gray-800 dark:bg-gray-900 dark:text-gray-200",
   field: "flex flex-col gap-1",
-  label: "m-0 text-[0.8125rem] font-medium text-gray-900 dark:text-white",
+  label: "m-0 text-[length:calc(var(--dcf-font-size)*13/14)] font-medium text-gray-900 dark:text-white",
   input: `min-h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 ${focus}`,
   textarea: "resize-y py-1 font-mono",
   fieldError: "m-0 text-xs text-error-600 dark:text-error-400",

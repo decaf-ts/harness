@@ -43,7 +43,7 @@ export interface IGenuiActionProvenanceTheme {
  * @memberOf module:gen-ui/components/genui-action-provenance/theme
  */
 export const genuiActionProvenanceTheme = {
-  root: "dcf-genui-action-provenance mt-2 flex flex-wrap items-center gap-2 rounded-md bg-gray-50 px-2 py-1 text-[0.8rem] text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
+  root: "dcf-genui-action-provenance mt-2 flex flex-wrap items-center gap-2 rounded-md bg-gray-50 px-2 py-1 text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
   name: "font-semibold",
   details: "basis-full",
   json: "m-0 mt-1 max-h-40 overflow-auto rounded-md bg-white p-2 text-xs dark:bg-white/[0.03]",

@@ -75,39 +75,53 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
   const hover = mix(p.text, 4);
   const active = mix(p.text, 7);
   const surfaces = [p.panel, p.bg];
+  // Surfaces a focus ring or outline may sit on: the brand colours must stay
+  // visible on every one of them.
+  const focusSurfaces = [...surfaces, p.element, p.sidebar];
   const mark = (color: string): string => legible(color, surfaces, 3);
   const text = (color: string): string => legible(color, surfaces, 4.5);
   const code = (color: string): string => legible(color, [p.element], 4.5);
   const danger = mark(p.red);
   const success = mark(p.green);
+  const tertiary = text(p.accent);
   const groups: ReadonlyArray<readonly [string, string]> = [
-    [p.bg, "bg bg-0 content-background color-bg-primary alias-surface-canvas alias-surface-layer-1 color-bg-terminal color-bg-terminal-opaque term-bg color-bg-topbar"],
-    [p.panel, "bg-1 card-background surface decaf-surface-color alias-surface-layer-2 color-bg-secondary color-bg-settings-dialog color-bg-import-modal color-bg-agents-sheet"],
-    [p.element, "bg-2 color-bg-tertiary color-bg-topbar-raised color-bg-composer-chip-hover color-bg-settings-menu-selected alias-code-bg secondary sidebar-accent"],
-    [popover, "color-bg-elevated color-bg-settings-menu alias-surface-elevated alias-surface-layer-3 decaf-surface-alt"],
-    [p.sidebar, "color-bg-sidebar alias-surface-chrome alias-surface-rail"],
-    [p.text, "fg color-text color-text-primary alias-text-primary alias-code-text decaf-text-color card-foreground popover-foreground secondary-foreground sidebar-foreground sidebar-accent-foreground color-text-settings-title color-text-settings-row color-text-settings-input color-text-topbar color-text-command-item"],
-    [p.muted, "fg-muted color-text-muted alias-text-secondary alias-text-tertiary decaf-muted-color color-medium color-text-settings-muted color-text-settings-placeholder color-text-topbar-muted color-text-command-muted"],
+    [p.bg, "bg content-background alias-surface-canvas"],
+    [p.panel, "bg-1 card-background decaf-surface-color color-bg-secondary"],
+    [p.element, "bg-2 alias-code-bg sidebar-accent"],
+    [popover, "color-bg-elevated color-bg-settings-menu decaf-surface-alt"],
+    [p.sidebar, "color-bg-sidebar"],
+    [p.text, "fg alias-text-primary alias-code-text decaf-text-color card-foreground sidebar-foreground sidebar-accent-foreground"],
+    [p.muted, "fg-muted decaf-muted-color color-medium"],
     [mix(dark ? p.bg : p.text, dark ? 85 : 45), "alias-surface-scrim"],
-    [border, "color-border color-border-overlay color-border-settings color-border-topbar decaf-border-color alias-border-default sidebar-border"],
-    [hover, "interactive-hover alias-surface-interactive-hover decaf-hover-color"],
-    [active, "interactive-active alias-surface-interactive-active"],
-    [p.accent, "color-brand-logo color-brand-logo-text color-text-markdown-link color-text-markdown-code alias-border-focus sidebar-ring"],
-    [mix(p.accent, 78, dark ? "#ffffff" : p.text), "color-brand-logo-bright color-text-markdown-link-hover"],
-    [primary, "color-primary color-primary-shade alias-brand-primary alias-brand-accent color-accent color-settings-switch-on sidebar-primary"],
-    [textOn(primary), "color-primary-contrast color-accent-foreground alias-text-on-accent sidebar-primary-foreground"],
+    [border, "color-border color-border-overlay decaf-border-color alias-border-default sidebar-border"],
+    [hover, "interactive-hover decaf-hover-color border-1"],
+    [active, "interactive-active"],
+    // The harness brand colours (the decaf primary/secondary/tertiary are other
+    // colours): the purple leads the focus outlines and the context ring, the
+    // brand blue and the readable blue follow it.
+    [legible(p.purple, focusSurfaces, 3), "color-brand-primary"],
+    [legible(p.accent, focusSurfaces, 3), "color-brand-secondary"],
+    [tertiary, "color-brand-tertiary"],
+    [mix(tertiary, 78, dark ? "#ffffff" : p.text), "color-text-markdown-link-hover"],
+    // Still the raw accent: the grey focus of the default theme is the open
+    // slice 2b decision, not this one.
+    [p.accent, "alias-border-focus"],
+    [primary, "color-primary color-primary-shade decaf-accent-color"],
+    [textOn(primary), "color-primary-contrast decaf-on-accent-color"],
     // Dark icons and focus outlines of the library take this colour, so there it is opaque and legible.
     [dark ? legible(primary, [...surfaces, p.element], 3) : mix(primary, 12), "color-primary-tint"],
-    [danger, "color-danger alias-state-danger color-status-exited"],
+    [mix(primary, dark ? 16 : 12), "accent-weak"],
+    [mix(p.text, dark ? 2 : 3), "decaf-tint-color"],
+    [danger, "color-danger color-status-exited"],
     [text(p.red), "color-text-danger"],
     [textOn(danger), "alias-text-on-danger"],
-    [success, "color-success alias-state-success color-status-ready"],
+    [success, "color-success color-status-ready"],
     [text(p.green), "color-text-success"],
     [textOn(success), "color-text-on-success"],
-    [mark(p.orange), "color-warning alias-state-warning color-status-needs-you"],
+    [mark(p.orange), "color-warning"],
     [mark(p.yellow), "color-status-in-review"],
-    [mark(p.blue), "color-info alias-state-info color-secondary color-secondary-shade"],
-    [mark(p.purple), "color-status-merged"],
+    [mark(p.blue), "color-info color-secondary color-secondary-shade decaf-device-switch-active"],
+    [textOn(mark(p.blue)), "decaf-device-switch-active-ink"],
     [code(p.muted), "code-comment"],
     [code(p.purple), "code-keyword"],
     [code(p.yellow), "code-number"],
@@ -147,10 +161,19 @@ function grayScale(p: IThemePalette, dark: boolean): string {
 }
 
 /** Token declarations of one palette. */
-const declarations = (p: IThemePalette, dark: boolean, libraryGrays = false): string =>
-  [...paletteTokens(p, dark)]
-    .map(([name, value]) => `--dcf-harness-${name}:${value};`)
-    .join("") + (libraryGrays ? "" : grayScale(p, dark));
+const declarations = (p: IThemePalette, dark: boolean, libraryGrays = false): string => {
+  const primary = p.primary ?? p.accent;
+  return (
+    [...paletteTokens(p, dark)]
+      .map(([name, value]) => `--dcf-harness-${name}:${value};`)
+      .join("") +
+    (libraryGrays ? "" : grayScale(p, dark)) +
+    // The library paints dark icons and the diagram focus ring from the primary
+    // channels; the dark rule recomputes the ring inside nested dark elements.
+    `--dcf-color-primary-rgb:${channels(primary).join(", ")};` +
+    `--dcf-focus-ring:0 0 0 3px rgba(var(--dcf-color-primary-rgb), 0.25);`
+  );
+};
 
 /** Swatch colours: the tokens the preset applies. The default preset has its tokens in the CSS. */
 function swatch(id: string, p: IThemePalette, dark: boolean): string {

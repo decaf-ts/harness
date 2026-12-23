@@ -52,6 +52,10 @@ plugins/<id>/src/
 - `ui/` imports `../shared`, `@decaf-ts/harness/shared`, the `@harness/*` entries, `@decaf-ts/for-angular*` and another plugin's `ui`. Never a `backend/`, never `src/frontend`: take API base, token and ids as inputs or injection tokens.
 - What must last goes through the transport to the server (skill `harness-plugin`, `references/persistence.md`). Browser storage is only for the look of this browser and unsaved drafts; tabs and panes of the right panel live in the memory of the page.
 
+## Colours of a state
+
+Keyboard focus (`focus-visible:outline-*` and the focus rings of menus, selectors and rows) takes `--dcf-harness-color-brand-primary` - the theme's brand purple, replaced by every palette. The focus border of the composer and of form fields stays the grey `--dcf-harness-alias-border-focus` (a decision the owner left open, TICKET-23-12-2026-01).
+
 ## Folder and names
 
 Copy the structure of `plugins/core/src/ui/components/settings/tabs/`: `<name>.component.ts` (`@Dynamic()`, standalone, `OnPush`, `templateUrl`, `styleUrl`), `.component.html`, `.component.scss`, `theme.ts` (`I...Theme` interface and a `as const satisfies` class map), `.component.spec.ts` (`decaf-angular-testing`), `README.md`, and one `export { ... } from` line in `public-api.ts`.

@@ -46,7 +46,7 @@ export const agentSettingsDrawerTheme = {
   scrim: 'fixed inset-0 z-40 bg-[var(--dcf-harness-alias-surface-scrim)]',
   header:
     'flex flex-none items-center justify-between gap-3 border-b-[0.5px] border-[var(--dcf-harness-color-border)] px-5 py-4',
-  title: 'm-0 text-base font-semibold leading-6 text-[var(--dcf-harness-fg)]',
+  title: 'm-0 text-base font-semibold leading-[calc(var(--dcf-font-size)*24/14)] text-[var(--dcf-harness-fg)]',
   close:
     'inline-flex h-7 w-7 flex-none items-center justify-center rounded-sm bg-transparent text-xl leading-none text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
   body: 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-6 pt-4',

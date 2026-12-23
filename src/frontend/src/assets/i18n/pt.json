@@ -2036,7 +2036,7 @@
       },
       "fontSize": {
         "label": "Tamanho da fonte",
-        "description": "Tamanho do texto em pixels. Afeta apenas o conteúdo da conversa."
+        "description": "Tamanho do texto em pixels. Afeta o aplicativo inteiro."
       },
       "workDetail": {
         "label": "Detalhes do trabalho",

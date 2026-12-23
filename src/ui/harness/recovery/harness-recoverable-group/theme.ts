@@ -44,11 +44,11 @@ export interface IHarnessRecoverableGroupTheme {
  */
 export const harnessRecoverableGroupTheme = {
   root: 'dcf-harness-recoverable-group flex flex-col gap-1',
-  label: 'm-0 mb-0.5 text-[10px] font-semibold tracking-[0.06em] text-gray-500 uppercase dark:text-gray-400',
+  label: 'm-0 mb-0.5 text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold tracking-[0.06em] text-gray-500 uppercase dark:text-gray-400',
   list: 'm-0 flex list-none flex-col gap-0.5 p-0',
   item:
-    'flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 py-[7px] text-left text-[13px] leading-[19px] text-gray-900 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+    'flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 py-[7px] text-left text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*19/14)] text-gray-900 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   itemTitle: 'flex-1 overflow-hidden text-ellipsis whitespace-nowrap',
   badge:
-    'flex-none rounded-full border border-warning-300 bg-warning-50 px-1.5 text-[10px] leading-4 font-semibold text-warning-700 dark:border-warning-500/40 dark:bg-warning-500/10 dark:text-warning-400',
+    'flex-none rounded-full border border-warning-300 bg-warning-50 px-1.5 text-[length:calc(var(--dcf-font-size)*10/14)] leading-[calc(var(--dcf-font-size)*16/14)] font-semibold text-warning-700 dark:border-warning-500/40 dark:bg-warning-500/10 dark:text-warning-400',
 } as const satisfies IHarnessRecoverableGroupTheme;

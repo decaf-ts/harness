@@ -86,7 +86,7 @@ export const genuiDiagramTheme = {
   empty: "m-0 text-gray-600 dark:text-gray-400",
   canvas: "h-auto w-full rounded-lg bg-gray-50 dark:bg-white/[0.06]",
   zone: "fill-none stroke-gray-500 [stroke-dasharray:4_3] dark:stroke-gray-400",
-  zoneLabel: "fill-gray-600 text-[9px] dark:fill-gray-300",
+  zoneLabel: "fill-gray-600 text-[length:calc(var(--dcf-font-size)*9/14)] dark:fill-gray-300",
   edgeKinds: {
     solid: "fill-none stroke-gray-500 [stroke-width:1.2] dark:stroke-gray-400",
     dashed:
@@ -94,7 +94,7 @@ export const genuiDiagramTheme = {
     accent: "fill-none stroke-warning-700 [stroke-width:1.2] dark:stroke-warning-400",
     link: "fill-none stroke-tertiary-shade [stroke-width:1.2] dark:stroke-secondary-light-400",
   },
-  edgeLabel: "fill-gray-600 text-[8px] dark:fill-gray-300",
+  edgeLabel: "fill-gray-600 text-[length:calc(var(--dcf-font-size)*8/14)] dark:fill-gray-300",
   types: {
     focal: {
       fill: "fill-secondary-light-500 dark:fill-secondary-light-400",
@@ -125,10 +125,10 @@ export const genuiDiagramTheme = {
       stroke: "stroke-error-700 dark:stroke-error-800",
     },
   },
-  label: "fill-gray-900 text-[11px] font-semibold dark:fill-gray-800",
-  labelFocal: "fill-white text-[11px] font-semibold dark:fill-gray-950",
-  sub: "fill-gray-700 text-[8px] dark:fill-gray-800",
-  subFocal: "fill-white text-[8px] dark:fill-gray-950",
-  tag: "fill-gray-700 text-[8px] dark:fill-gray-800",
-  tagFocal: "fill-white text-[8px] dark:fill-gray-950",
+  label: "fill-gray-900 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold dark:fill-gray-800",
+  labelFocal: "fill-white text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold dark:fill-gray-950",
+  sub: "fill-gray-700 text-[length:calc(var(--dcf-font-size)*8/14)] dark:fill-gray-800",
+  subFocal: "fill-white text-[length:calc(var(--dcf-font-size)*8/14)] dark:fill-gray-950",
+  tag: "fill-gray-700 text-[length:calc(var(--dcf-font-size)*8/14)] dark:fill-gray-800",
+  tagFocal: "fill-white text-[length:calc(var(--dcf-font-size)*8/14)] dark:fill-gray-950",
 } as const satisfies IGenuiDiagramTheme;

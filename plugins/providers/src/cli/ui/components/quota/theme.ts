@@ -45,7 +45,7 @@ export const harnessProvidersQuotaTheme = {
   who: "flex min-w-0 flex-1 flex-col",
   name: "truncate font-medium",
   muted: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
-  code: "min-w-0 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-2 py-1 font-mono text-[13px] break-all select-all",
+  code: "min-w-0 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-2 py-1 font-mono text-[length:calc(var(--dcf-font-size)*13/14)] break-all select-all",
   field: "flex w-full min-w-0 flex-wrap items-center gap-2",
   grow: "min-w-40 flex-1",
   window: "flex min-w-0 flex-col gap-1",

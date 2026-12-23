@@ -66,7 +66,7 @@ export const chatCodeBlockTheme = {
   wrapActive: '',
   preWrap: 'whitespace-pre-wrap break-words',
   pre: 'm-0 max-h-96 overflow-auto p-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  code: 'whitespace-pre font-mono text-xs leading-6 [tab-size:2]',
+  code: 'whitespace-pre font-mono text-xs leading-[calc(var(--dcf-font-size)*24/14)] [tab-size:2]',
   token: '',
   tokens: {
     plain: 'text-[var(--dcf-harness-alias-code-text)]',

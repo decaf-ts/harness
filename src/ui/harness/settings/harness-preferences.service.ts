@@ -108,6 +108,10 @@ export class HarnessPreferencesService {
       if (language || this.generalLoaded)
         untracked(() => this.applyLanguage(language || browserLanguage()));
     });
+    effect(() => {
+      const { fontSize } = this.general();
+      untracked(() => this.applyFontSize(fontSize));
+    });
     // The language button of the sidebar changes the same preference.
     const languages = this.translate?.onLangChange?.subscribe(({ lang }) => {
       if (!this.generalLoaded || lang === (this.general().language || browserLanguage())) return;
@@ -129,6 +133,11 @@ export class HarnessPreferencesService {
     this.destroyRef?.onDestroy(() => {
       this.titleObserver?.disconnect();
       this.titleObserver = null;
+    });
+    this.destroyRef?.onDestroy(() => {
+      if (typeof document === "undefined") return;
+      // Specs share the document: drop the inline override when the service dies.
+      document.documentElement.style.removeProperty("--dcf-font-size");
     });
   }
 
@@ -273,6 +282,30 @@ export class HarnessPreferencesService {
     void Promise.resolve(NgxStorage.set(DCF_LANG_STORAGE_KEY, language)).catch(
       () => undefined
     );
+  }
+
+  /**
+   * @description Drive the base font size of the whole application from the general setting
+   * @summary Writes `--dcf-font-size` on `<html>` in `rem`, so the library derives its whole text
+   * scale (and the browser's own font size keeps working). The default removes the inline value so
+   * the library decides (14px with a mouse, 16px on touch screens); an inline value would beat the
+   * library's `pointer: coarse` media rule, so a touch screen never gets less than 16px (below it
+   * iOS zooms on focus). Called with the saved size as soon as the settings answer.
+   * @param {number} size - the font size in pixels.
+   * @method
+   */
+  private applyFontSize(size: number): void {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    if (size === this.generalDefaults.fontSize) {
+      root.style.removeProperty("--dcf-font-size");
+      return;
+    }
+    const coarse =
+      typeof matchMedia === "function" &&
+      matchMedia("(pointer: coarse)").matches;
+    const pixels = coarse ? Math.max(size, 16) : size;
+    root.style.setProperty("--dcf-font-size", `${pixels / 16}rem`);
   }
 
   private patchVersion(target: BrandingTarget, version: number): void {

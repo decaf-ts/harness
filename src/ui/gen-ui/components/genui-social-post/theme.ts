@@ -133,7 +133,7 @@ export interface IGenuiSocialPostTheme {
 }
 
 const COUNTER_BASE =
-  'inline-flex items-center gap-1.5 text-[13px] leading-4 tabular-nums';
+  'inline-flex items-center gap-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] tabular-nums';
 const COUNTER_FILL_BASE =
   'fill-none [stroke-linecap:round] [stroke-width:2]';
 const DEVICE_OPTION_BASE =
@@ -161,14 +161,14 @@ export const genuiSocialPostTheme = {
   avatar:
     'grid flex-none place-items-center rounded-full! object-cover text-white font-bold leading-none select-none',
   avatarX: 'h-10 w-10 text-base',
-  avatarLi: 'h-12 w-12 text-[19px]',
+  avatarLi: 'h-12 w-12 text-[length:calc(var(--dcf-font-size)*19/14)]',
   threadLine: 'mt-1 -mb-2 min-h-3 w-0.5 flex-1 rounded-[1px] bg-gray-200 dark:bg-gray-700',
   xBody: 'min-w-0 flex-1 pb-2',
-  xHeader: 'flex min-w-0 flex-wrap items-center gap-1 text-[15px] leading-5',
+  xHeader: 'flex min-w-0 flex-wrap items-center gap-1 text-[length:calc(var(--dcf-font-size)*15/14)] leading-[calc(var(--dcf-font-size)*20/14)]',
   xName: 'font-bold [overflow-wrap:anywhere]',
   verified: 'h-[18px] w-[18px] flex-none text-secondary-light-700 dark:text-secondary-light-400',
   xMeta: 'text-gray-500 dark:text-gray-400',
-  xText: 'mt-0.5 text-[15px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]',
+  xText: 'mt-0.5 text-[length:calc(var(--dcf-font-size)*15/14)] leading-[calc(var(--dcf-font-size)*20/14)] whitespace-pre-wrap [overflow-wrap:anywhere]',
   media: MEDIA_GRID,
   xMedia: 'mt-3 rounded-2xl border border-gray-200 dark:border-gray-700',
   liMedia: 'mt-2 border-y border-gray-200 dark:border-gray-700',
@@ -176,7 +176,7 @@ export const genuiSocialPostTheme = {
   mediaImageSingle: 'block h-auto w-full max-h-[510px] min-h-0 object-cover',
   mediaPlaceholder: 'bg-gray-100 dark:bg-white/[0.06]',
   xQuote: 'mt-3 rounded-2xl border border-gray-200 p-3 dark:border-gray-700',
-  xQuoteText: 'mt-0.5 text-[15px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]',
+  xQuoteText: 'mt-0.5 text-[length:calc(var(--dcf-font-size)*15/14)] leading-[calc(var(--dcf-font-size)*20/14)] whitespace-pre-wrap [overflow-wrap:anywhere]',
   xFooter: 'mt-2 flex justify-end',
   counter: `${COUNTER_BASE} text-gray-500 dark:text-gray-400`,
   counterNear: `${COUNTER_BASE} text-warning-700 dark:text-warning-400`,
@@ -186,23 +186,23 @@ export const genuiSocialPostTheme = {
   counterFillNear: `${COUNTER_FILL_BASE} stroke-warning-700 dark:stroke-warning-400`,
   counterFillError: `${COUNTER_FILL_BASE} stroke-error-700 dark:stroke-error-400`,
   counterText: 'tabular-nums',
-  summary: 'py-2 ps-[68px] pr-4 text-[13px] font-semibold text-error-700 dark:text-error-400',
+  summary: 'py-2 ps-[68px] pr-4 text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold text-error-700 dark:text-error-400',
   liWrap:
     'group grid max-w-[555px] min-w-0 gap-2 data-[device=mobile]:max-w-[390px]',
   liHeader: 'flex gap-2 px-4 pt-3',
   liAuthor: 'flex min-w-0 flex-col',
-  liName: 'text-sm leading-5 font-semibold [overflow-wrap:anywhere]',
+  liName: 'text-sm leading-[calc(var(--dcf-font-size)*20/14)] font-semibold [overflow-wrap:anywhere]',
   liHeadline:
-    'line-clamp-2 text-xs leading-4 text-gray-500 [overflow-wrap:anywhere] dark:text-gray-400',
+    'line-clamp-2 text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-gray-500 [overflow-wrap:anywhere] dark:text-gray-400',
   liMeta:
-    'inline-flex items-center gap-1 text-xs leading-4 text-gray-500 [overflow-wrap:anywhere] dark:text-gray-400',
+    'inline-flex items-center gap-1 text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-gray-500 [overflow-wrap:anywhere] dark:text-gray-400',
   globe: 'inline-flex flex-none',
-  liText: 'px-4 pt-2 text-sm leading-5 [overflow-wrap:anywhere]',
+  liText: 'px-4 pt-2 text-sm leading-[calc(var(--dcf-font-size)*20/14)] [overflow-wrap:anywhere]',
   liInline: 'inline whitespace-pre-wrap',
   seeMore:
     'ms-0.5 inline cursor-pointer border-0 bg-transparent p-0 [font:inherit] font-semibold text-gray-500 hover:text-secondary-light-700 hover:underline focus-visible:rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:text-secondary-light-400 dark:focus-visible:outline-primary-400',
   liActions:
-    'mx-4 mt-2 flex justify-around border-t border-gray-200 pt-1.5 text-sm leading-5 font-semibold text-gray-500 [&>span]:px-2 [&>span]:py-1.5 group-data-[device=mobile]:text-xs dark:border-gray-700 dark:text-gray-400',
+    'mx-4 mt-2 flex justify-around border-t border-gray-200 pt-1.5 text-sm leading-[calc(var(--dcf-font-size)*20/14)] font-semibold text-gray-500 [&>span]:px-2 [&>span]:py-1.5 group-data-[device=mobile]:text-xs dark:border-gray-700 dark:text-gray-400',
   foldBar:
     'flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400',
   foldNote:

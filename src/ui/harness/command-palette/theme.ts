@@ -73,5 +73,5 @@ export const harnessCommandPaletteTheme = {
   category:
     'flex-none text-xs capitalize text-gray-500 dark:text-gray-400',
   shortcut:
-    'flex-none rounded-[0.375rem] border border-gray-200 px-[0.375rem] py-0 font-mono text-[0.6875rem] leading-[1.5] text-gray-500 dark:border-gray-700 dark:text-gray-400',
+    'flex-none rounded-[0.375rem] border border-gray-200 px-[0.375rem] py-0 font-mono text-[length:calc(var(--dcf-font-size)*11/14)] leading-[1.5] text-gray-500 dark:border-gray-700 dark:text-gray-400',
 } as const satisfies IHarnessCommandPaletteTheme;

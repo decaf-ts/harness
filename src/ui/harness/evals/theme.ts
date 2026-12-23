@@ -23,25 +23,25 @@ const EVAL_CARD =
   "rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.03]";
 
 const EVAL_PILL =
-  "inline-flex h-[18px] items-center rounded-md bg-gray-100 px-2 text-[10.5px] font-[650] dark:bg-white/[0.08]";
+  "inline-flex h-[18px] items-center rounded-md bg-gray-100 px-2 text-[length:calc(var(--dcf-font-size)*10.5/14)] font-[650] dark:bg-white/[0.08]";
 
 const EVAL_PILL_NEUTRAL = `${EVAL_PILL} text-gray-600 dark:text-gray-300`;
 
 const EVAL_TABLE_HEAD =
-  "border-b border-gray-200 px-3 py-[9px] text-left text-[10px] font-semibold tracking-[0.06em] uppercase text-gray-500 dark:border-gray-700 dark:text-gray-400";
+  "border-b border-gray-200 px-3 py-[9px] text-left text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold tracking-[0.06em] uppercase text-gray-500 dark:border-gray-700 dark:text-gray-400";
 
 const EVAL_TABLE_CELL =
   "border-b border-gray-200 px-3 py-[9px] text-left align-top dark:border-gray-700";
 
 const EVAL_TILE_LABEL =
-  "m-0 text-[10px] font-bold tracking-[0.06em] uppercase text-gray-500 dark:text-gray-400";
+  "m-0 text-[length:calc(var(--dcf-font-size)*10/14)] font-bold tracking-[0.06em] uppercase text-gray-500 dark:text-gray-400";
 
 const EVAL_TILE_SUB =
-  "mt-0.5 mb-0 text-[10.5px] text-gray-500 dark:text-gray-400";
+  "mt-0.5 mb-0 text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-500 dark:text-gray-400";
 
-const EVAL_CRUMB = "text-[11px] text-gray-500 dark:text-gray-400";
+const EVAL_CRUMB = "text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400";
 
-const EVAL_TOP_TITLE = "m-0 text-[17px] font-bold";
+const EVAL_TOP_TITLE = "m-0 text-[length:calc(var(--dcf-font-size)*17/14)] font-bold";
 
 const EVAL_EMPTY = "p-4 text-center text-xs text-gray-500 dark:text-gray-400";
 
@@ -171,7 +171,7 @@ export const harnessEvalsTheme = {
   root: "dcf-harness-evals-page flex h-full min-h-0 bg-gray-50 text-gray-900 max-[820px]:flex-col dark:bg-gray-950 dark:text-white",
   list: "flex min-h-0 w-[300px] flex-none flex-col border-r border-gray-200 bg-white max-[820px]:max-h-[40%] max-[820px]:w-auto max-[820px]:border-r-0 max-[820px]:border-b dark:border-gray-700 dark:bg-gray-900",
   listHead: "flex flex-col gap-2.5 p-3.5",
-  listTitle: "m-0 text-[15px] font-[650]",
+  listTitle: "m-0 text-[length:calc(var(--dcf-font-size)*15/14)] font-[650]",
   search: EVAL_INPUT,
   listScroll: "flex-1 overflow-auto pb-3",
   item: EVAL_ITEM_BASE,
@@ -179,9 +179,9 @@ export const harnessEvalsTheme = {
     "flex w-[calc(100%-16px)] cursor-pointer flex-col gap-[3px] mx-2 my-0.5 rounded-[9px] border border-primary-500 bg-primary-50 px-[11px] py-[9px] text-left font-[inherit] text-gray-900 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-primary-400 dark:bg-primary-500/[0.12] dark:text-white dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400",
   itemRow: "flex items-center gap-2",
   itemGlyph: "text-primary-500 dark:text-primary-400",
-  itemName: "flex-1 text-[12.5px] font-[650]",
-  itemRate: "text-[11px] font-bold",
-  itemMeta: "flex flex-wrap gap-1.5 text-[10.5px] text-gray-600 dark:text-gray-300",
+  itemName: "flex-1 text-[length:calc(var(--dcf-font-size)*12.5/14)] font-[650]",
+  itemRate: "text-[length:calc(var(--dcf-font-size)*11/14)] font-bold",
+  itemMeta: "flex flex-wrap gap-1.5 text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-600 dark:text-gray-300",
   empty: EVAL_EMPTY,
   emptyFail: EVAL_EMPTY_FAIL,
   main: "flex min-h-0 min-w-0 flex-1 flex-col",
@@ -200,12 +200,12 @@ export const harnessEvalsTheme = {
   tiles: "grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-3",
   tile: `${EVAL_CARD} px-[15px] py-[13px] shadow-sm`,
   tileK: EVAL_TILE_LABEL,
-  tileV: "mt-1 mb-0 text-[22px] font-[750]",
+  tileV: "mt-1 mb-0 text-[length:calc(var(--dcf-font-size)*22/14)] font-[750]",
   tileS: EVAL_TILE_SUB,
   card: `${EVAL_CARD} shadow-sm`,
   cardHead:
     "flex items-center gap-2 border-b border-gray-200 px-3.5 py-[11px] dark:border-gray-700",
-  cardTitle: "m-0 text-[12.5px] font-bold",
+  cardTitle: "m-0 text-[length:calc(var(--dcf-font-size)*12.5/14)] font-bold",
   cardPanel: `${EVAL_CARD} shadow-sm p-4`,
   table: "w-full border-collapse text-xs",
   tableCell: EVAL_TABLE_CELL,
@@ -216,13 +216,13 @@ export const harnessEvalsTheme = {
   runRow: "cursor-pointer hover:bg-gray-50 dark:hover:bg-white/[0.06]",
   num: "text-right tabular-nums",
   dim: "text-gray-500 dark:text-gray-400",
-  tag: "rounded-[5px] bg-gray-100 px-[7px] text-[10px] font-semibold dark:bg-white/[0.08]",
+  tag: "rounded-[5px] bg-gray-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold dark:bg-white/[0.08]",
   muted: "text-gray-500 dark:text-gray-400",
   emptyFull: "m-auto p-4 text-center text-xs text-gray-500 dark:text-gray-400",
   gateTone: EVAL_TONES,
 } as const satisfies IHarnessEvalsTheme;
 
-const RESULT_TILE_VALUE = "mt-1 mb-0 text-[22px] font-[750]";
+const RESULT_TILE_VALUE = "mt-1 mb-0 text-[length:calc(var(--dcf-font-size)*22/14)] font-[750]";
 
 /**
  * @description Tailwind class slots rendered by the eval-results decision page.
@@ -350,7 +350,7 @@ export const harnessEvalResultsTheme = {
   card: EVAL_CARD,
   cardHead:
     "flex items-center gap-2 border-b border-gray-200 px-3.5 py-[11px] dark:border-gray-700",
-  cardTitle: "m-0 text-[12.5px] font-bold",
+  cardTitle: "m-0 text-[length:calc(var(--dcf-font-size)*12.5/14)] font-bold",
   cardBody: "p-3.5",
   table: "w-full border-collapse text-xs",
   tableCell: EVAL_TABLE_CELL,
@@ -365,9 +365,9 @@ export const harnessEvalResultsTheme = {
   chartCol: "flex h-full flex-1 flex-col items-center justify-end gap-1",
   chartBar: "min-h-[2px] w-full rounded-t-[5px] bg-primary-500 dark:bg-primary-400",
   chartBarPass: "min-h-[2px] w-full rounded-t-[5px] bg-success-600 dark:bg-success-400",
-  chartLabel: "font-mono text-[9px] text-gray-500 dark:text-gray-400",
+  chartLabel: "font-mono text-[length:calc(var(--dcf-font-size)*9/14)] text-gray-500 dark:text-gray-400",
   stack: "flex flex-col gap-2",
-  dist: "flex items-center gap-[9px] text-[11px]",
+  dist: "flex items-center gap-[9px] text-[length:calc(var(--dcf-font-size)*11/14)]",
   distLabel: "w-[84px] flex-none",
   distBar: "h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-white/[0.08]",
   distFill: "block h-full",
@@ -378,24 +378,24 @@ export const harnessEvalResultsTheme = {
   distN: "w-7 text-right font-mono text-gray-500 dark:text-gray-400",
   divider: "h-px bg-gray-200 dark:bg-gray-700",
   section:
-    "m-0 text-[11px] font-bold tracking-[0.06em] uppercase text-gray-500 dark:text-gray-400",
-  muted: "text-[11px] text-gray-500 dark:text-gray-400",
+    "m-0 text-[length:calc(var(--dcf-font-size)*11/14)] font-bold tracking-[0.06em] uppercase text-gray-500 dark:text-gray-400",
+  muted: "text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
   empty: EVAL_EMPTY,
   emptyFail: EVAL_EMPTY_FAIL,
   gateTone: EVAL_TONES,
 } as const satisfies IHarnessEvalResultsTheme;
 
 const RUN_CASE_BASE =
-  "flex w-full cursor-pointer items-center gap-[9px] border-0 border-b border-gray-200 bg-transparent px-3.5 py-[9px] text-left font-[inherit] text-[11.5px] text-gray-900 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400";
+  "flex w-full cursor-pointer items-center gap-[9px] border-0 border-b border-gray-200 bg-transparent px-3.5 py-[9px] text-left font-[inherit] text-[length:calc(var(--dcf-font-size)*11.5/14)] text-gray-900 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400";
 
 const RUN_CASE_ICON =
-  "grid h-[18px] w-[18px] flex-none place-items-center rounded-full text-[10px] font-bold";
+  "grid h-[18px] w-[18px] flex-none place-items-center rounded-full text-[length:calc(var(--dcf-font-size)*10/14)] font-bold";
 
 const RUN_TAG =
-  "inline-flex h-[18px] items-center rounded-[5px] px-[7px] text-[10px] font-bold";
+  "inline-flex h-[18px] items-center rounded-[5px] px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] font-bold";
 
 const RUN_PRE_BASE =
-  "m-0 px-3 py-2.5 font-mono text-[11px] leading-[1.55] break-words whitespace-pre-wrap";
+  "m-0 px-3 py-2.5 font-mono text-[length:calc(var(--dcf-font-size)*11/14)] leading-[1.55] break-words whitespace-pre-wrap";
 
 /**
  * @description Tailwind class slots rendered by the eval-run execution page.
@@ -521,19 +521,19 @@ export const harnessEvalRunTheme = {
     "flex min-h-0 w-[320px] flex-none flex-col border-r border-gray-200 bg-white max-[820px]:max-h-[38%] max-[820px]:w-auto max-[820px]:border-r-0 max-[820px]:border-b dark:border-gray-700 dark:bg-gray-900",
   casesHead:
     "flex flex-col gap-1.5 border-b border-gray-200 px-3.5 py-3 dark:border-gray-700",
-  casesTitle: "flex items-center justify-between text-[12.5px] font-bold",
+  casesTitle: "flex items-center justify-between text-[length:calc(var(--dcf-font-size)*12.5/14)] font-bold",
   casesCounts: "flex gap-1.5",
   casesScroll: "flex-1 overflow-auto",
   case: RUN_CASE_BASE,
   caseActive:
-    "flex w-full cursor-pointer items-center gap-[9px] border-0 border-b border-gray-200 bg-primary-50 px-3.5 py-[9px] text-left font-[inherit] text-[11.5px] text-gray-900 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-primary-500/[0.12] dark:text-white dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400",
+    "flex w-full cursor-pointer items-center gap-[9px] border-0 border-b border-gray-200 bg-primary-50 px-3.5 py-[9px] text-left font-[inherit] text-[length:calc(var(--dcf-font-size)*11.5/14)] text-gray-900 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-primary-500/[0.12] dark:text-white dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400",
   caseIcon: RUN_CASE_ICON,
   caseIconPass: `${RUN_CASE_ICON} bg-success-50 text-success-700 dark:bg-success-500/[0.12] dark:text-success-400`,
   caseIconFail: `${RUN_CASE_ICON} bg-error-50 text-error-700 dark:bg-error-500/[0.12] dark:text-error-400`,
   caseBody: "flex min-w-0 flex-1 flex-col",
-  caseId: "font-mono text-[10.5px] text-gray-600 dark:text-gray-300",
+  caseId: "font-mono text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-600 dark:text-gray-300",
   caseName: "truncate",
-  caseScore: "font-mono text-[10.5px] text-gray-600 dark:text-gray-300",
+  caseScore: "font-mono text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-600 dark:text-gray-300",
   main: "flex min-h-0 min-w-0 flex-1 flex-col",
   top: EVAL_TOP,
   crumb: EVAL_CRUMB,
@@ -544,14 +544,14 @@ export const harnessEvalRunTheme = {
   button: EVAL_BUTTON,
   buttonPrimary: EVAL_BUTTON_PRIMARY,
   bar: "flex flex-wrap items-center gap-3 border-b border-gray-200 bg-white px-[18px] py-2.5 dark:border-gray-700 dark:bg-gray-900",
-  barLabel: "text-[11px] tabular-nums",
+  barLabel: "text-[length:calc(var(--dcf-font-size)*11/14)] tabular-nums",
   barTrack: "h-2 min-w-[120px] flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-white/[0.08]",
   barFill: "block h-full bg-success-600 dark:bg-success-400",
   body: "flex flex-1 flex-col gap-3.5 overflow-auto px-[18px] pt-4 pb-6 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400",
   card: EVAL_CARD,
   cardHead:
     "flex items-center gap-2 border-b border-gray-200 px-3.5 py-[11px] dark:border-gray-700",
-  cardTitle: "m-0 text-[12.5px] font-bold",
+  cardTitle: "m-0 text-[length:calc(var(--dcf-font-size)*12.5/14)] font-bold",
   cardBody: "flex flex-col gap-3 p-3.5",
   panel:
     "rounded-[10px] border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-white/[0.02]",
@@ -563,9 +563,9 @@ export const harnessEvalRunTheme = {
   tagGraders: `${RUN_TAG} bg-warning-50 text-warning-700 dark:bg-warning-500/[0.12] dark:text-warning-400`,
   code: RUN_PRE_BASE,
   codeFail: `${RUN_PRE_BASE} bg-error-50 dark:bg-error-500/[0.12]`,
-  help: "m-0 px-3 pb-2.5 text-[11px] text-gray-500 dark:text-gray-400",
+  help: "m-0 px-3 pb-2.5 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
   grade:
-    "flex items-center gap-[9px] border-b border-dashed border-gray-200 px-3 py-2 text-[11.5px] last:border-b-0 dark:border-gray-700",
+    "flex items-center gap-[9px] border-b border-dashed border-gray-200 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.5/14)] last:border-b-0 dark:border-gray-700",
   gradeReason: "flex-1 text-gray-500 dark:text-gray-400",
   gradeScore: "font-mono font-bold",
   gradeTotal: "border-t border-gray-200 dark:border-gray-700",
@@ -579,16 +579,16 @@ export const harnessEvalRunTheme = {
 } as const satisfies IHarnessEvalRunTheme;
 
 const PROMPT_PRE_BASE =
-  "m-0 rounded-lg border px-2.5 py-[9px] font-mono text-[10.5px] leading-[1.55] break-words whitespace-pre-wrap";
+  "m-0 rounded-lg border px-2.5 py-[9px] font-mono text-[length:calc(var(--dcf-font-size)*10.5/14)] leading-[1.55] break-words whitespace-pre-wrap";
 
 const PROMPT_TEXTAREA =
-  "mt-1.5 min-h-16 w-full resize-y rounded-[7px] border border-gray-300 bg-white px-2 py-[7px] font-mono text-[10.5px] leading-[1.5] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20";
+  "mt-1.5 min-h-16 w-full resize-y rounded-[7px] border border-gray-300 bg-white px-2 py-[7px] font-mono text-[length:calc(var(--dcf-font-size)*10.5/14)] leading-[1.5] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20";
 
 const PROMPT_BUTTON_GHOST =
   "inline-flex min-h-7 cursor-pointer items-center justify-center self-start rounded-[7px] border border-gray-200 bg-transparent px-[11px] font-[inherit] text-xs text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-transparent dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400";
 
 const PROMPT_CHIP =
-  "inline-flex h-6 cursor-pointer items-center rounded-full border border-gray-200 bg-transparent px-[9px] font-[inherit] text-[11px] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:text-white dark:focus-visible:outline-primary-400";
+  "inline-flex h-6 cursor-pointer items-center rounded-full border border-gray-200 bg-transparent px-[9px] font-[inherit] text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:text-white dark:focus-visible:outline-primary-400";
 
 const PROMPT_VARIANT =
   "mb-2 rounded-[9px] border border-l-[3px] border-gray-200 px-2.5 py-[9px] dark:border-gray-700 dark:bg-white/[0.03]";
@@ -741,7 +741,7 @@ export const harnessPromptEvalTheme = {
   pill: EVAL_PILL,
   pillNeutral: EVAL_PILL_NEUTRAL,
   pillBrand:
-    "inline-flex h-[18px] items-center rounded-md bg-primary-50 px-2 text-[10.5px] font-[650] text-primary-700 dark:bg-primary-500/[0.12] dark:text-primary-400",
+    "inline-flex h-[18px] items-center rounded-md bg-primary-50 px-2 text-[length:calc(var(--dcf-font-size)*10.5/14)] font-[650] text-primary-700 dark:bg-primary-500/[0.12] dark:text-primary-400",
   topSpacer: "flex-1",
   button: EVAL_BUTTON,
   buttonPrimary: EVAL_BUTTON_PRIMARY,
@@ -753,23 +753,23 @@ export const harnessPromptEvalTheme = {
     "min-w-0 flex-1 overflow-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400",
   body: "mx-auto flex w-full max-w-[1120px] flex-col gap-3.5 px-[18px] pt-4 pb-7",
   entry:
-    "m-0 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-2.5 py-[7px] text-[11px] text-gray-500 dark:border-gray-700 dark:bg-white/[0.02] dark:text-gray-400",
+    "m-0 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-2.5 py-[7px] text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:border-gray-700 dark:bg-white/[0.02] dark:text-gray-400",
   field: "flex flex-col gap-[7px]",
   label:
-    "m-0 text-[10px] font-bold tracking-[0.05em] uppercase text-gray-500 dark:text-gray-400",
+    "m-0 text-[length:calc(var(--dcf-font-size)*10/14)] font-bold tracking-[0.05em] uppercase text-gray-500 dark:text-gray-400",
   prompt:
-    "m-0 rounded-[9px] border border-gray-200 bg-gray-50 px-[11px] py-2.5 font-mono text-[11px] leading-[1.6] break-words whitespace-pre-wrap dark:border-gray-700 dark:bg-white/[0.02]",
+    "m-0 rounded-[9px] border border-gray-200 bg-gray-50 px-[11px] py-2.5 font-mono text-[length:calc(var(--dcf-font-size)*11/14)] leading-[1.6] break-words whitespace-pre-wrap dark:border-gray-700 dark:bg-white/[0.02]",
   variant: `${PROMPT_VARIANT} border-l-primary-500 bg-white dark:border-l-primary-500`,
   variantAlt: `${PROMPT_VARIANT} border-l-primary-400 bg-white dark:border-l-primary-400`,
   variantRow: "flex items-center gap-[7px]",
   variantBadge:
-    "inline-grid h-[18px] w-[18px] place-items-center rounded-full bg-gray-100 text-[9px] font-bold dark:bg-white/[0.08]",
-  variantName: "text-[11.5px] font-[650]",
+    "inline-grid h-[18px] w-[18px] place-items-center rounded-full bg-gray-100 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold dark:bg-white/[0.08]",
+  variantName: "text-[length:calc(var(--dcf-font-size)*11.5/14)] font-[650]",
   variantInput: PROMPT_TEXTAREA,
   chips: "flex flex-wrap gap-1.5",
   chip: PROMPT_CHIP,
   chipActive:
-    "inline-flex h-6 cursor-pointer items-center rounded-full border border-transparent bg-primary-500 px-[9px] font-[inherit] text-[11px] text-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-primary-500 dark:text-gray-950 dark:focus-visible:outline-primary-400",
+    "inline-flex h-6 cursor-pointer items-center rounded-full border border-transparent bg-primary-500 px-[9px] font-[inherit] text-[length:calc(var(--dcf-font-size)*11/14)] text-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-primary-500 dark:text-gray-950 dark:focus-visible:outline-primary-400",
   value: "m-0 font-mono text-xs",
   tiles: "grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3",
   tile: `${EVAL_CARD} px-3.5 py-3`,
@@ -779,7 +779,7 @@ export const harnessPromptEvalTheme = {
   card: EVAL_CARD,
   cardHead:
     "flex items-center gap-2 border-b border-gray-200 px-3.5 py-[11px] dark:border-gray-700",
-  cardTitle: "m-0 text-[12.5px] font-bold",
+  cardTitle: "m-0 text-[length:calc(var(--dcf-font-size)*12.5/14)] font-bold",
   cardBody: "p-3.5",
   table: "w-full border-collapse text-xs",
   tableCell: EVAL_TABLE_CELL,
@@ -798,11 +798,11 @@ export const harnessPromptEvalTheme = {
   outFail: `${PROMPT_PRE_BASE} border-error-600 dark:border-error-400`,
   outPass: `${PROMPT_PRE_BASE} border-success-600 dark:border-success-400`,
   outputs: "grid grid-cols-2 gap-2.5 max-[900px]:grid-cols-1",
-  reg: "flex items-center gap-2 border-b border-dashed border-gray-200 py-1.5 text-[11px] dark:border-gray-700",
+  reg: "flex items-center gap-2 border-b border-dashed border-gray-200 py-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] dark:border-gray-700",
   regDelta: "font-mono text-error-700 dark:text-error-400",
-  regReason: "text-[10.5px] text-gray-500 dark:text-gray-400",
+  regReason: "text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-500 dark:text-gray-400",
   actions: "mt-2.5 flex flex-wrap gap-2",
-  muted: "text-[11px] text-gray-500 dark:text-gray-400",
+  muted: "text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400",
   empty: "p-3.5 text-center text-xs text-gray-500 dark:text-gray-400",
   error:
     "m-0 rounded-lg border border-error-600 bg-error-50 px-3 py-2.5 text-xs text-gray-900 dark:border-error-400 dark:bg-error-500/10 dark:text-white",

@@ -47,14 +47,14 @@ export interface IHarnessBlockPaletteTheme {
 /** @description Tailwind classes consumed by the block palette template. @const harnessBlockPaletteTheme @type {IHarnessBlockPaletteTheme} */
 export const harnessBlockPaletteTheme = {
   root: 'dcf-harness-block-palette flex flex-col gap-2',
-  title: 'm-0 text-[15px] font-[650] text-gray-900 dark:text-white',
-  hint: 'm-0 text-[11px] text-gray-500 dark:text-gray-400',
+  title: 'm-0 text-[length:calc(var(--dcf-font-size)*15/14)] font-[650] text-gray-900 dark:text-white',
+  hint: 'm-0 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   list: 'm-0 flex list-none flex-col gap-1.5 p-0',
-  label: 'inline-flex items-center gap-1 text-[13px] font-semibold',
+  label: 'inline-flex items-center gap-1 text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold',
   plus: 'font-extrabold text-primary-500 dark:text-primary-400',
-  description: 'text-[11px] text-gray-500 dark:text-gray-400',
+  description: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   blockClass:
-    'text-[10px] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+    'text-[length:calc(var(--dcf-font-size)*10/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
   itemClass: {
     control:
       'flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-[0.625rem] border border-gray-200 bg-white px-2.5 py-2 text-left text-gray-900 hover:border-primary-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:border-primary-400 dark:focus-visible:outline-primary-400',

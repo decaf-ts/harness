@@ -9,5 +9,5 @@ export interface IChangesTitleTheme {
 
 export const changesTitleTheme = {
   badge:
-    "mr-1 inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--dcf-harness-bg-2)] px-1 text-[11px] text-[var(--dcf-harness-fg)]",
+    "mr-1 inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--dcf-harness-bg-2)] px-1 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg)]",
 } as const satisfies IChangesTitleTheme;

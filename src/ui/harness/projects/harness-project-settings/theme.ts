@@ -72,23 +72,23 @@ export interface IHarnessProjectSettingsTheme {
 export const harnessProjectSettingsTheme = {
   root: 'dcf-harness-project-settings flex flex-col gap-3 p-3 text-gray-900 dark:text-white',
   title: 'm-0 text-base font-semibold',
-  error: 'm-0 text-[0.85rem] text-error-600 dark:text-error-400',
-  empty: 'm-0 text-[0.9rem] text-gray-500 dark:text-gray-400',
+  error: 'm-0 text-[length:calc(var(--dcf-font-size)*13.6/14)] text-error-600 dark:text-error-400',
+  empty: 'm-0 text-[length:calc(var(--dcf-font-size)*14.4/14)] text-gray-500 dark:text-gray-400',
   summary: 'flex flex-col gap-3',
   facts: 'm-0 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3',
   fact: 'flex min-w-0 flex-col gap-0.5',
   factWide: 'col-span-full',
   factTerm:
-    'text-[0.7rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
-  factValue: 'text-[0.85rem]',
+    'text-[length:calc(var(--dcf-font-size)*11.2/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  factValue: 'text-[length:calc(var(--dcf-font-size)*13.6/14)]',
   pill: 'inline-flex items-center rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs dark:border-gray-700 dark:bg-white/10',
   form: 'grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 rounded-[0.875rem] border border-gray-200 bg-white p-3 max-[480px]:grid-cols-1 dark:border-gray-700 dark:bg-white/[0.03] [&[hidden]]:hidden',
   confirm:
     'col-span-full flex flex-col gap-2 rounded-[0.625rem] border border-warning-500 bg-warning-50 p-2 dark:border-warning-400 dark:bg-warning-500/10',
-  confirmText: 'm-0 text-[0.82rem]',
+  confirmText: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)]',
   actions: 'flex items-center gap-2',
   actionsForm: 'col-span-full',
-  field: 'flex flex-col gap-1 text-[0.85rem]',
+  field: 'flex flex-col gap-1 text-[length:calc(var(--dcf-font-size)*13.6/14)]',
   fieldControl:
     'min-h-9 w-full rounded-[0.625rem] border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300',
   fieldTextarea: 'min-h-24 resize-y',
@@ -96,5 +96,5 @@ export const harnessProjectSettingsTheme = {
     'min-h-9 cursor-pointer rounded-[0.625rem] border border-gray-200 bg-primary-500 px-3 font-[inherit] text-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:focus-visible:outline-primary-400',
   buttonGhost:
     'min-h-9 cursor-pointer rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-white dark:focus-visible:outline-primary-400',
-  saved: 'text-[0.8rem] text-success-600 dark:text-success-400',
+  saved: 'text-[length:calc(var(--dcf-font-size)*12.8/14)] text-success-600 dark:text-success-400',
 } as const satisfies IHarnessProjectSettingsTheme;

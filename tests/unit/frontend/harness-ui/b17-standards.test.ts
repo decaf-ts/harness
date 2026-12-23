@@ -79,6 +79,7 @@ function colourTokens(classes: string): string[] {
     )
     .filter((token) => !/(transparent|current|inherit|none)\b/.test(token))
     .filter((token) => !/^text-\[(0\.|\d+px)/.test(token))
+    .filter((token) => !token.startsWith("text-[length:"))
     .filter(
       (token) =>
         !/^(text-xs|text-sm|text-base|text-lg|text-end|text-start|text-left|text-center|text-right)$/.test(

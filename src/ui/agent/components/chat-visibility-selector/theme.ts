@@ -24,5 +24,5 @@ export const chatVisibilitySelectorTheme = {
   optionSelected:
     'flex min-h-6 min-w-6 w-full flex-col items-start rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-1 text-left text-[var(--dcf-harness-fg)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] forced-colors:forced-color-adjust-auto',
   name: 'text-xs font-semibold',
-  hint: 'text-left text-[11px] leading-snug text-[var(--dcf-harness-fg-muted)]',
+  hint: 'text-left text-[length:calc(var(--dcf-font-size)*11/14)] leading-snug text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IChatVisibilitySelectorTheme;

@@ -73,32 +73,32 @@ export interface IAtFileSettingsTheme {
  */
 export const atFileSettingsTheme = {
   root: 'at-file-settings flex flex-col gap-[0.45rem] text-[var(--dcf-harness-fg)]',
-  title: 'at-file-settings__title m-0 text-[0.95rem]',
-  subtitle: 'at-file-settings__subtitle m-0 text-[0.75rem] text-[var(--dcf-harness-fg-muted)]',
-  toggle: 'at-file-settings__toggle inline-flex items-center gap-[0.4rem] text-[0.8rem]',
-  hint: 'at-file-settings__hint m-0 text-[0.75rem] text-[var(--dcf-harness-fg-muted)]',
+  title: 'at-file-settings__title m-0 text-[length:calc(var(--dcf-font-size)*15.2/14)]',
+  subtitle: 'at-file-settings__subtitle m-0 text-[length:calc(var(--dcf-font-size)*12/14)] text-[var(--dcf-harness-fg-muted)]',
+  toggle: 'at-file-settings__toggle inline-flex items-center gap-[0.4rem] text-[length:calc(var(--dcf-font-size)*12.8/14)]',
+  hint: 'at-file-settings__hint m-0 text-[length:calc(var(--dcf-font-size)*12/14)] text-[var(--dcf-harness-fg-muted)]',
   scope:
     'at-file-settings__scope inline-flex gap-1 self-start rounded-lg border border-[var(--dcf-harness-color-border)] p-[0.15rem]',
-  tab: 'at-file-settings__tab cursor-pointer rounded-md border-0 bg-transparent px-[0.6rem] py-[0.2rem] text-[0.78rem] text-inherit focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  tab: 'at-file-settings__tab cursor-pointer rounded-md border-0 bg-transparent px-[0.6rem] py-[0.2rem] text-[length:calc(var(--dcf-font-size)*12.48/14)] text-inherit focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   tabActive:
-    'at-file-settings__tab at-file-settings__tab--active cursor-pointer rounded-md border-0 bg-[var(--dcf-harness-interactive-active)] px-[0.6rem] py-[0.2rem] text-[0.78rem] font-semibold text-inherit focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'at-file-settings__tab at-file-settings__tab--active cursor-pointer rounded-md border-0 bg-[var(--dcf-harness-interactive-active)] px-[0.6rem] py-[0.2rem] text-[length:calc(var(--dcf-font-size)*12.48/14)] font-semibold text-inherit focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   rules: 'at-file-settings__rules m-0 flex list-none flex-col gap-[0.2rem] p-0',
-  rule: 'at-file-settings__rule flex items-center gap-[0.4rem] rounded-md border border-[var(--dcf-harness-color-border)] px-[0.4rem] py-[0.2rem] text-[0.76rem]',
-  kind: 'at-file-settings__kind rounded-full bg-[var(--dcf-harness-interactive-active)] px-[0.35rem] py-[0.05rem] text-[0.66rem] uppercase',
+  rule: 'at-file-settings__rule flex items-center gap-[0.4rem] rounded-md border border-[var(--dcf-harness-color-border)] px-[0.4rem] py-[0.2rem] text-[length:calc(var(--dcf-font-size)*12.16/14)]',
+  kind: 'at-file-settings__kind rounded-full bg-[var(--dcf-harness-interactive-active)] px-[0.35rem] py-[0.05rem] text-[length:calc(var(--dcf-font-size)*10.56/14)] uppercase',
   pattern: 'at-file-settings__pattern flex-1 overflow-hidden text-ellipsis whitespace-nowrap',
-  case: 'at-file-settings__case text-[0.68rem] text-[var(--dcf-harness-fg-muted)]',
+  case: 'at-file-settings__case text-[length:calc(var(--dcf-font-size)*10.88/14)] text-[var(--dcf-harness-fg-muted)]',
   remove:
-    'at-file-settings__remove cursor-pointer border-0 bg-transparent text-[0.95rem] text-[var(--dcf-harness-color-text-danger)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  empty: 'at-file-settings__empty m-0 text-[0.75rem] text-[var(--dcf-harness-fg-muted)]',
+    'at-file-settings__remove cursor-pointer border-0 bg-transparent text-[length:calc(var(--dcf-font-size)*15.2/14)] text-[var(--dcf-harness-color-text-danger)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  empty: 'at-file-settings__empty m-0 text-[length:calc(var(--dcf-font-size)*12/14)] text-[var(--dcf-harness-fg-muted)]',
   add: 'at-file-settings__add flex flex-wrap items-center gap-[0.35rem]',
   select:
-    'at-file-settings__select rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-[0.4rem] py-[0.25rem] text-[0.78rem] text-inherit focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'at-file-settings__select rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-[0.4rem] py-[0.25rem] text-[length:calc(var(--dcf-font-size)*12.48/14)] text-inherit focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   input:
-    'at-file-settings__input min-w-32 flex-1 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-[0.4rem] py-[0.25rem] text-[0.78rem] text-inherit focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  caseToggle: 'at-file-settings__caseToggle inline-flex items-center gap-[0.4rem] text-[0.8rem]',
+    'at-file-settings__input min-w-32 flex-1 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-[0.4rem] py-[0.25rem] text-[length:calc(var(--dcf-font-size)*12.48/14)] text-inherit focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  caseToggle: 'at-file-settings__caseToggle inline-flex items-center gap-[0.4rem] text-[length:calc(var(--dcf-font-size)*12.8/14)]',
   addButton:
-    'at-file-settings__addButton cursor-pointer rounded-md border-0 bg-[var(--dcf-harness-color-primary)] px-[0.65rem] py-[0.25rem] text-[0.78rem] font-semibold text-[var(--dcf-harness-color-primary-contrast)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'at-file-settings__addButton cursor-pointer rounded-md border-0 bg-[var(--dcf-harness-color-primary)] px-[0.65rem] py-[0.25rem] text-[length:calc(var(--dcf-font-size)*12.48/14)] font-semibold text-[var(--dcf-harness-color-primary-contrast)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   actions: 'at-file-settings__actions flex items-center gap-2',
-  link: 'at-file-settings__link cursor-pointer border-0 bg-transparent p-0 text-[0.75rem] text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
-  error: 'at-file-settings__error m-0 text-[0.74rem] text-[var(--dcf-harness-color-text-danger)]',
+  link: 'at-file-settings__link cursor-pointer border-0 bg-transparent p-0 text-[length:calc(var(--dcf-font-size)*12/14)] text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  error: 'at-file-settings__error m-0 text-[length:calc(var(--dcf-font-size)*11.84/14)] text-[var(--dcf-harness-color-text-danger)]',
 } as const satisfies IAtFileSettingsTheme;

@@ -68,12 +68,12 @@ export interface IChatMarkdownTheme {
  * @memberOf module:agent/components/chat-markdown/theme
  */
 export const chatMarkdownTheme = {
-  root: 'dcf-chat-markdown flex min-w-0 flex-col text-sm leading-[22.12px] text-[var(--dcf-harness-fg)]',
+  root: 'dcf-chat-markdown flex min-w-0 flex-col text-sm leading-[calc(var(--dcf-font-size)*22.12/14)] text-[var(--dcf-harness-fg)]',
   paragraph: 'my-2 break-words',
   heading: 'font-semibold text-[var(--dcf-harness-fg)]',
-  heading1: 'mt-3.5 mb-1.5 text-[length:var(--dcf-harness-font-size-subtitle)] leading-snug',
-  heading2: 'mt-3 mb-1 text-sm leading-[22.12px]',
-  heading3: 'mt-3 mb-1 text-sm leading-[22.12px]',
+  heading1: 'mt-3.5 mb-1.5 text-[length:calc(var(--dcf-font-size)*15/14)] leading-snug',
+  heading2: 'mt-3 mb-1 text-sm leading-[calc(var(--dcf-font-size)*22.12/14)]',
+  heading3: 'mt-3 mb-1 text-sm leading-[calc(var(--dcf-font-size)*22.12/14)]',
   quote: 'my-2.5 border-l border-[var(--dcf-harness-color-border)] pl-3 text-[var(--dcf-harness-fg-muted)]',
   list: 'my-2 flex min-w-0 flex-col gap-1',
   listOrdered: 'list-decimal pl-4',
@@ -81,13 +81,13 @@ export const chatMarkdownTheme = {
   listItem: 'break-words',
   nestedList: 'mt-1',
   tableWrap: 'my-2 max-w-full overflow-x-auto rounded-[8px] border border-[var(--dcf-harness-color-border)]',
-  table: 'w-full border-collapse text-xs leading-4',
+  table: 'w-full border-collapse text-xs leading-[calc(var(--dcf-font-size)*16/14)]',
   tableRow: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
   tableHead:
     'px-2.5 py-1.5 text-left font-medium whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
   tableCell: 'px-2.5 py-1.5 align-top whitespace-nowrap text-[var(--dcf-harness-fg)]',
   inlineCode:
-    'rounded-[4px] bg-[var(--dcf-harness-bg-2)] px-[5px] py-[2px] font-mono text-xs leading-4 text-[var(--dcf-harness-fg)]',
+    'rounded-[4px] bg-[var(--dcf-harness-bg-2)] px-[5px] py-[2px] font-mono text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg)]',
   strong: 'font-semibold',
   em: 'italic',
   link: 'cursor-pointer text-[var(--dcf-harness-fg)] underline underline-offset-2 hover:text-[var(--dcf-harness-fg)]',

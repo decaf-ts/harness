@@ -34,7 +34,7 @@ export const chatNavigationTheme = {
   rail: 'pointer-events-auto flex flex-col items-end opacity-50 transition-opacity duration-150 ease-out hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none',
   markWrap: 'relative flex h-2.5 items-center justify-end',
   markButton:
-    'flex h-2.5 w-5 min-h-0 shrink-0 cursor-pointer items-center justify-end rounded-none border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-logo)] forced-colors:focus-visible:outline-[Highlight]',
+    'flex h-2.5 w-5 min-h-0 shrink-0 cursor-pointer items-center justify-end rounded-none border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] forced-colors:focus-visible:outline-[Highlight]',
   markBase:
     'block h-0.5 w-5 origin-right rounded-full transition-[transform,background-color] duration-150 ease-out motion-reduce:transition-none',
   markInactive: 'scale-x-[0.6] bg-[var(--dcf-harness-fg-muted)]',
@@ -42,6 +42,6 @@ export const chatNavigationTheme = {
   preview:
     'pointer-events-none absolute right-[calc(100%+8px)] top-1/2 z-30 max-h-[100px] w-[300px] -translate-y-1/2 overflow-hidden rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-[10px] shadow-[var(--dcf-harness-shadow-chat-composer)]',
   previewTitle:
-    'truncate whitespace-nowrap text-[13px] leading-5 font-medium text-[var(--dcf-harness-fg)]',
-  previewText: 'mt-1 line-clamp-3 text-[12px] leading-4 text-[var(--dcf-harness-fg-muted)]',
+    'truncate whitespace-nowrap text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] font-medium text-[var(--dcf-harness-fg)]',
+  previewText: 'mt-1 line-clamp-3 text-[length:calc(var(--dcf-font-size)*12/14)] leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IChatNavigationTheme;

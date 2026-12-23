@@ -123,7 +123,9 @@ describe('GenuiPanelDockComponent', () => {
       ]);
       expect(genuiPanelDockTheme.root).toContain('dcf-genui-panel');
       for (const [slot, value] of Object.entries(genuiPanelDockTheme)) {
-        expect(value, slot).not.toMatch(/__|--/);
+        // No BEM hooks and no custom property in a class string - the one sanctioned read is
+        // var(--dcf-font-size), the application-wide base font size the text scale follows.
+        expect(value, slot).not.toMatch(/__|(?<!var\()--/);
         expect(value, slot).not.toMatch(/^genui-panel/);
       }
     });

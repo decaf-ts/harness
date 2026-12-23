@@ -191,7 +191,7 @@ describe("batch B9 standards and native elements", () => {
     const theme = read("src/ui/gen-ui/components/genui-node/theme.ts");
     expect(theme).toMatch(/heroSubtitle:\s*'[^']*\btext-gray-600\b[^']*\bdark:text-gray-300\b[^']*'/);
     expect(theme).not.toMatch(/heroSubtitle:\s*'[^']*dark:text-gray-400\b/);
-    expect(theme).toMatch(/blocksCellSub:\s*'[^']*text-\[0\.6rem\][^']*'/);
+    expect(theme).toMatch(/blocksCellSub:\s*'[^']*text-\[length:calc\(var\(--dcf-font-size\)\*9\.6\/14\)\][^']*'/);
     expect(theme).not.toMatch(/blocksCellSub:\s*'[^']*opacity-70/);
     expect(theme).not.toMatch(/iconTones:\s*\{[^}]*muted:\s*'text-gray-500/);
   });

@@ -54,7 +54,7 @@ export const harnessRewindConfirmTheme = {
   dialog:
     'fixed left-1/2 top-1/2 z-[61] max-h-[calc(100vh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-5 text-[var(--dcf-harness-fg)] shadow-2xl',
   title: 'm-0 mb-2.5 text-lg font-semibold',
-  body: 'space-y-2 text-sm leading-6',
+  body: 'space-y-2 text-sm leading-[calc(var(--dcf-font-size)*24/14)]',
   facts: 'm-0 grid list-none gap-1.5 p-0',
   running: 'text-[var(--dcf-harness-color-text-danger)]',
   preview:

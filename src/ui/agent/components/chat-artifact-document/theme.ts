@@ -32,7 +32,7 @@ export const chatArtifactDocumentTheme = {
   toolName:
     'truncate rounded bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 font-mono text-[var(--dcf-harness-fg)] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
   status:
-    'ml-auto shrink-0 rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold capitalize',
+    'ml-auto shrink-0 rounded-full border px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*10.88/14)] font-semibold capitalize',
   statusState: {
     pending:
       'border-[var(--dcf-harness-color-border)] text-[var(--dcf-harness-fg-muted)] forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]',
@@ -52,7 +52,7 @@ export const chatArtifactDocumentTheme = {
   preview: 'min-w-0',
   previewHeader:
     'flex min-w-0 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-2 forced-colors:border-[CanvasText]',
-  kind: 'rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide',
+  kind: 'rounded-full border px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*10.88/14)] font-semibold uppercase tracking-wide',
   kindState: {
     text: 'border-[var(--dcf-harness-color-border)] text-[var(--dcf-harness-fg-muted)] forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]',
     code: 'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',

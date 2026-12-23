@@ -4,7 +4,7 @@
       <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
     }
   }
-  <div [class]="theme.transcriptArea" [style.--dcf-harness-chat-font-size]="chatFontSize()">
+  <div [class]="theme.transcriptArea">
     <ngx-decaf-chat-conversation
       [className]="theme.conversation"
       [theme]="conversationTheme"

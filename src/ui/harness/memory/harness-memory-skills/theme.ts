@@ -124,7 +124,7 @@ export const harnessMemorySkillsTheme = {
   root: 'dcf-harness-memory-skills flex flex-col gap-3 text-gray-900 dark:text-white',
   header: 'flex flex-wrap items-start justify-between gap-2',
   heading: 'flex flex-col gap-1',
-  title: 'm-0 text-[0.95rem] font-semibold text-gray-900 dark:text-white',
+  title: 'm-0 text-[length:calc(var(--dcf-font-size)*15.2/14)] font-semibold text-gray-900 dark:text-white',
   hint: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   actions: 'inline-flex flex-wrap items-center gap-2',
   button:
@@ -137,7 +137,7 @@ export const harnessMemorySkillsTheme = {
     'm-0 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-300',
   panel:
     'flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
-  panelTitle: 'm-0 text-[0.9rem] font-semibold text-gray-900 dark:text-white',
+  panelTitle: 'm-0 text-[length:calc(var(--dcf-font-size)*14.4/14)] font-semibold text-gray-900 dark:text-white',
   field: 'flex flex-col gap-1',
   fieldset: 'm-0 flex flex-col gap-1 border-0 p-0',
   label: 'text-xs font-semibold text-gray-900 dark:text-white',
@@ -148,7 +148,7 @@ export const harnessMemorySkillsTheme = {
   fieldHint: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   fieldError: 'm-0 text-xs text-error-600 dark:text-error-300',
   toggle:
-    'inline-flex items-center gap-2 text-[0.8125rem] text-gray-900 focus-within:outline-2 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-primary-500 dark:text-white dark:focus-within:outline-primary-300',
+    'inline-flex items-center gap-2 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-900 focus-within:outline-2 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-primary-500 dark:text-white dark:focus-within:outline-primary-300',
   dedupe: 'flex flex-col gap-1',
   listInline:
     'm-0 inline-flex list-none flex-wrap gap-1 p-0 [&_li]:rounded-full [&_li]:border [&_li]:border-gray-200 [&_li]:px-1.5 dark:[&_li]:border-gray-700',
@@ -159,13 +159,13 @@ export const harnessMemorySkillsTheme = {
   previewHeader: 'flex flex-col gap-1',
   blockers: 'm-0 pl-[1.1rem] text-xs text-error-600 dark:text-error-300',
   facts:
-    'm-0 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[0.8125rem] [&_dd]:m-0 [&_dt]:font-semibold',
+    'm-0 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[length:calc(var(--dcf-font-size)*13/14)] [&_dd]:m-0 [&_dt]:font-semibold',
   ledger: 'm-0 flex list-none flex-col gap-2 p-0',
   ledgerRow:
     'flex flex-wrap items-center gap-2 rounded-md border border-gray-200 p-2 dark:border-gray-700',
   ledgerName: 'font-semibold',
   badge:
-    'inline-flex items-center rounded-full border border-gray-200 px-2 py-0.5 text-[0.6875rem] font-semibold tracking-[0.04em] whitespace-nowrap uppercase dark:border-gray-700',
+    'inline-flex items-center rounded-full border border-gray-200 px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold tracking-[0.04em] whitespace-nowrap uppercase dark:border-gray-700',
   badgeState: {
     changed:
       'border-success-300 bg-success-50 text-success-700 dark:border-success-500/40 dark:bg-success-500/10 dark:text-success-400',
@@ -174,12 +174,12 @@ export const harnessMemorySkillsTheme = {
     optOut: 'text-gray-500 dark:text-gray-400',
   },
   table:
-    'w-full border-collapse text-[0.8125rem] [&_td]:border-b [&_td]:border-gray-200 [&_td]:p-2 [&_td]:text-start [&_td]:align-top [&_th]:border-b [&_th]:border-gray-200 [&_th]:p-2 [&_th]:text-start [&_th]:align-top dark:[&_td]:border-gray-700 dark:[&_th]:border-gray-700',
+    'w-full border-collapse text-[length:calc(var(--dcf-font-size)*13/14)] [&_td]:border-b [&_td]:border-gray-200 [&_td]:p-2 [&_td]:text-start [&_td]:align-top [&_th]:border-b [&_th]:border-gray-200 [&_th]:p-2 [&_th]:text-start [&_th]:align-top dark:[&_td]:border-gray-700 dark:[&_th]:border-gray-700',
   tableCompact: 'text-xs',
   skillName: 'flex items-center gap-1 font-semibold',
   muted: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   empty:
-    'm-0 rounded-lg border border-dashed border-gray-300 p-3 text-[0.8125rem] text-gray-600 dark:border-gray-600 dark:text-gray-300',
+    'm-0 rounded-lg border border-dashed border-gray-300 p-3 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-600 dark:border-gray-600 dark:text-gray-300',
   visuallyHidden:
     'absolute m-[-1px] h-px w-px overflow-hidden border-0 p-0 whitespace-nowrap [clip:rect(0,0,0,0)]',
 } as const satisfies IHarnessMemorySkillsTheme;

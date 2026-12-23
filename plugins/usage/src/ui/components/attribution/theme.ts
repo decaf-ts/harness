@@ -78,7 +78,7 @@ export interface IHarnessUsageAttributionTheme {
 }
 
 const FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)]";
+  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]";
 const DANGER = "bg-error-500 dark:bg-error-400";
 const WARNING = "bg-warning-500 dark:bg-warning-400";
 const NORMAL = "bg-primary-500 dark:bg-primary-400";

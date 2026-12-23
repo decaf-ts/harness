@@ -44,7 +44,7 @@ export interface IHarnessBreadcrumbTheme {
  */
 export const harnessBreadcrumbTheme = {
   root: 'dcf-harness-breadcrumb min-w-0',
-  list: 'm-0 flex list-none flex-wrap items-center gap-1 p-0 text-[0.8125rem]',
+  list: 'm-0 flex list-none flex-wrap items-center gap-1 p-0 text-[length:calc(var(--dcf-font-size)*13/14)]',
   item: 'inline-flex min-w-0 items-center gap-1',
   link: 'inline-flex max-w-[18ch] cursor-pointer items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-[0.375rem] border-0 bg-transparent px-1 py-0.5 font-[inherit] text-gray-500 no-underline hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white dark:focus-visible:outline-primary-400',
   current:

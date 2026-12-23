@@ -62,7 +62,7 @@ export const harnessRightPanelTheme = {
   contentDragging: 'relative min-h-0 flex-1 overflow-hidden [&_iframe]:pointer-events-none',
   panel: 'absolute min-h-0 overflow-auto',
   pending: 'flex h-full flex-col items-center justify-center gap-2 p-4 text-sm text-gray-600 dark:text-gray-400',
-  badge: 'mr-1 inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--dcf-harness-bg-2)] px-1 text-[11px] text-[var(--dcf-harness-fg)]',
+  badge: 'mr-1 inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--dcf-harness-bg-2)] px-1 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg)]',
   divider: 'absolute z-10',
   dropHint: 'pointer-events-none absolute z-20 bg-[var(--dcf-harness-interactive-active)] opacity-60',
   empty: 'flex h-full flex-col items-center justify-center gap-3 p-4',
@@ -83,6 +83,6 @@ export const harnessRightPanelTheme = {
     'inline-flex shrink-0 items-center rounded-full bg-[var(--dcf-harness-bg-2)] px-3 py-1 text-xs font-medium text-[var(--dcf-harness-fg)]',
   recent: 'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-left text-sm text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   srOnly: 'sr-only',
-  menu: 'fixed z-40 flex w-52 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] [box-shadow:var(--dcf-harness-shadow-popover)]',
-  menuItem: 'flex w-full cursor-pointer items-center rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50',
+  menu: 'fixed z-40 flex w-52 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]',
+  menuItem: 'flex w-full cursor-pointer items-center rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
 } as const satisfies IHarnessRightPanelTheme;

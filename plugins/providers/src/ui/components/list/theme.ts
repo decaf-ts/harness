@@ -27,7 +27,7 @@ export interface IHarnessProvidersListTheme {
 export const harnessProvidersListTheme = {
   root: "flex min-w-0 flex-col gap-3 text-sm text-[var(--dcf-harness-fg)]",
   tabs: "flex flex-col gap-1",
-  tab: "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-transparent bg-transparent px-2 py-1.5 text-left hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+  tab: "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-transparent bg-transparent px-2 py-1.5 text-left hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   selected: "border-[var(--dcf-harness-color-border)]! bg-[var(--dcf-harness-interactive-hover)]!",
   mark: "size-4 shrink-0",
   name: "min-w-0 flex-1 truncate",

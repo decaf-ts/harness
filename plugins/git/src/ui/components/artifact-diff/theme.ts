@@ -16,7 +16,7 @@ export interface IArtifactDiffTheme {
 export const artifactDiffTheme = {
   root: "min-w-0 overflow-hidden rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]",
   inline: "font-mono text-xs",
-  line: "grid min-h-5 grid-cols-[2.5rem_2.5rem_1rem_minmax(0,1fr)] gap-1 whitespace-pre-wrap break-words px-1 leading-5",
+  line: "grid min-h-5 grid-cols-[2.5rem_2.5rem_1rem_minmax(0,1fr)] gap-1 whitespace-pre-wrap break-words px-1 leading-[calc(var(--dcf-font-size)*20/14)]",
   lineState: {
     equal: "text-[var(--dcf-harness-fg)] forced-colors:text-[CanvasText]",
     added:

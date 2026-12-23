@@ -393,73 +393,48 @@ function assertContrastAtLeast(
 const WCAG_PAIRS: Array<{ label: string; fg: string; bg: string }> = [
   {
     label: "text-primary on background",
-    fg: "--dcf-alias-text-primary",
-    bg: "--dcf-alias-surface-canvas",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-primary on card",
-    fg: "--dcf-alias-text-primary",
-    bg: "--dcf-alias-surface-layer-2",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-primary on popover",
-    fg: "--dcf-alias-text-primary",
-    bg: "--dcf-alias-surface-elevated",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-color-bg-elevated",
   },
   {
     label: "text-primary on sidebar",
-    fg: "--dcf-alias-text-primary",
-    bg: "--dcf-alias-surface-rail",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-color-bg-sidebar",
   },
   {
     label: "text-secondary on background",
-    fg: "--dcf-alias-text-secondary",
-    bg: "--dcf-alias-surface-canvas",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-secondary on card",
-    fg: "--dcf-alias-text-secondary",
-    bg: "--dcf-alias-surface-layer-2",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-tertiary on background",
-    fg: "--dcf-alias-text-tertiary",
-    bg: "--dcf-alias-surface-canvas",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-tertiary on card",
-    fg: "--dcf-alias-text-tertiary",
-    bg: "--dcf-alias-surface-layer-2",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-on-accent on primary",
-    fg: "--dcf-alias-text-on-accent",
+    fg: "--dcf-harness-color-primary-contrast",
     bg: "--dcf-harness-color-primary",
-  },
-  {
-    label: "text-on-danger on danger",
-    fg: "--dcf-alias-text-on-danger",
-    bg: "--dcf-harness-color-danger",
-  },
-  {
-    label: "state-success-strong on background",
-    fg: "--dcf-alias-state-success-strong",
-    bg: "--dcf-alias-surface-canvas",
-  },
-  {
-    label: "state-warning-strong on background",
-    fg: "--dcf-alias-state-warning-strong",
-    bg: "--dcf-alias-surface-canvas",
-  },
-  {
-    label: "state-danger-strong on background",
-    fg: "--dcf-alias-state-danger-strong",
-    bg: "--dcf-alias-surface-canvas",
-  },
-  {
-    label: "state-info-strong on background",
-    fg: "--dcf-alias-state-info-strong",
-    bg: "--dcf-alias-surface-canvas",
   },
 ];
 
@@ -471,67 +446,62 @@ const HARNESS_PAIRS: Array<{ label: string; fg: string; bg: string }> = [
   },
   {
     label: "text-primary on card",
-    fg: "--dcf-harness-alias-text-primary",
-    bg: "--dcf-harness-alias-surface-layer-2",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-primary on popover",
-    fg: "--dcf-harness-alias-text-primary",
-    bg: "--dcf-harness-alias-surface-elevated",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-color-bg-elevated",
   },
   {
     label: "text-primary on sidebar",
-    fg: "--dcf-harness-alias-text-primary",
-    bg: "--dcf-harness-alias-surface-rail",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-color-bg-sidebar",
   },
   {
     label: "text-secondary on background",
-    fg: "--dcf-harness-alias-text-secondary",
-    bg: "--dcf-harness-alias-surface-canvas",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-secondary on card",
-    fg: "--dcf-harness-alias-text-secondary",
-    bg: "--dcf-harness-alias-surface-layer-2",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-tertiary on background",
-    fg: "--dcf-harness-alias-text-tertiary",
-    bg: "--dcf-harness-alias-surface-canvas",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-tertiary on card",
-    fg: "--dcf-harness-alias-text-tertiary",
-    bg: "--dcf-harness-alias-surface-layer-2",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-on-accent on primary",
-    fg: "--dcf-harness-alias-text-on-accent",
+    fg: "--dcf-harness-color-primary-contrast",
     bg: "--dcf-harness-color-primary",
-  },
-  {
-    label: "text-on-danger on danger",
-    fg: "--dcf-harness-alias-text-on-danger",
-    bg: "--dcf-harness-color-danger",
   },
 ];
 
 const STRONG_STATES = [
   {
     label: "state-success-strong on background",
-    state: "--dcf-harness-alias-state-success",
+    state: "--dcf-harness-color-success",
   },
   {
     label: "state-warning-strong on background",
-    state: "--dcf-harness-alias-state-warning",
+    state: "--dcf-harness-color-warning",
   },
   {
     label: "state-danger-strong on background",
-    state: "--dcf-harness-alias-state-danger",
+    state: "--dcf-harness-color-danger",
   },
   {
     label: "state-info-strong on background",
-    state: "--dcf-harness-alias-state-info",
+    state: "--dcf-harness-color-info",
   },
 ];
 
@@ -612,8 +582,8 @@ describe("[C2] variables.css starts with the four imports in order", () => {
 });
 
 describe("[C3] every Table A variable is overridden by var(--dcf-harness-<slug>)", () => {
-  it("covers all 125 Table A for-angular names with Rule N1 slugs and no literals", () => {
-    expect(tableA).toHaveLength(125);
+  it("covers all 51 Table A for-angular names with Rule N1 slugs and no literals", () => {
+    expect(tableA).toHaveLength(51);
     for (const row of tableA) {
       expect(row.name).toBe(n1Slug(row.fed));
       const declarations = varsByName.get(row.fed);
@@ -624,7 +594,7 @@ describe("[C3] every Table A variable is overridden by var(--dcf-harness-<slug>)
       }
     }
     const distinctNames = new Set(tableA.map((row) => row.name));
-    expect(distinctNames.size).toBe(118);
+    expect(distinctNames.size).toBe(44);
   });
 });
 
@@ -654,11 +624,11 @@ describe("[C4] token namespaces and host references", () => {
 describe("[C5] light theme resolved variables", () => {
   it("resolves the five named variables to the user-suggestion light values", () => {
     const expected: Record<string, [number, number, number]> = {
-      "--dcf-alias-surface-canvas": [0.985, 0, 0],
-      "--dcf-card-background": [1, 0, 0],
-      "--dcf-content-background": [0.985, 0, 0],
-      "--dcf-color-primary": [0.24, 0, 0],
-      "--dcf-alias-text-primary": [0.18, 0, 0],
+      "--dcf-harness-alias-surface-canvas": [0.985, 0, 0],
+      "--dcf-harness-card-background": [1, 0, 0],
+      "--dcf-harness-content-background": [0.985, 0, 0],
+      "--dcf-harness-color-primary": [0.24, 0, 0],
+      "--dcf-harness-alias-text-primary": [0.18, 0, 0],
     };
     for (const [name, tuple] of Object.entries(expected)) {
       expect(oklchTuple(resolveVarValue(name, "light"))).toEqual(tuple);
@@ -669,11 +639,11 @@ describe("[C5] light theme resolved variables", () => {
 describe("[C6] dark theme resolved variables", () => {
   it("resolves the five named variables to the dark palette values", () => {
     const expected: Record<string, [number, number, number]> = {
-      "--dcf-alias-surface-canvas": [0.21, 0.002, 250],
-      "--dcf-card-background": [0.25, 0.002, 250],
-      "--dcf-content-background": [0.21, 0.002, 250],
-      "--dcf-color-primary": [0.9, 0.002, 250],
-      "--dcf-alias-text-primary": [0.97, 0.002, 250],
+      "--dcf-harness-alias-surface-canvas": [0.21, 0.002, 250],
+      "--dcf-harness-card-background": [0.25, 0.002, 250],
+      "--dcf-harness-content-background": [0.21, 0.002, 250],
+      "--dcf-harness-color-primary": [0.9, 0.002, 250],
+      "--dcf-harness-alias-text-primary": [0.97, 0.002, 250],
     };
     for (const [name, tuple] of Object.entries(expected)) {
       expect(oklchTuple(resolveVarValue(name, "dark"))).toEqual(tuple);
@@ -701,45 +671,24 @@ describe("[C7] WCAG contrast of the named text/surface pairs", () => {
   );
 });
 
-describe("[C8] disabled and tertiary text aliases", () => {
-  it("maps tertiary text to muted-foreground and disabled text to text-passive values", () => {
-    expect(varsByName.get("--dcf-alias-text-tertiary")).toEqual([
-      "var(--dcf-harness-alias-text-tertiary)",
-    ]);
-    expect(varsByName.get("--dcf-alias-text-disabled")).toEqual([
-      "var(--dcf-harness-alias-text-disabled)",
-    ]);
+describe("[C8] tertiary text token", () => {
+  it("maps tertiary text to fg-muted in both themes", () => {
     expect(
-      oklchTuple(resolveVarValue("--dcf-alias-text-tertiary", "light"))
+      oklchTuple(resolveVarValue("--dcf-harness-fg-muted", "light"))
     ).toEqual([0.48, 0, 0]);
     expect(
-      oklchTuple(resolveVarValue("--dcf-alias-text-tertiary", "dark"))
+      oklchTuple(resolveVarValue("--dcf-harness-fg-muted", "dark"))
     ).toEqual([0.72, 0.002, 250]);
-    expect(
-      oklchTuple(resolveVarValue("--dcf-alias-text-disabled", "light"))
-    ).toEqual([0.62, 0, 0]);
-    expect(
-      oklchTuple(resolveVarValue("--dcf-alias-text-disabled", "dark"))
-    ).toEqual([0.48, 0, 0]);
   });
 });
 
-describe("[C9] alias text tokens never resolve to low-contrast status colours", () => {
-  it("keeps success and in-review colours out of light alias text values", () => {
+describe("[C9] text tokens never resolve to low-contrast status colours", () => {
+  it("keeps success and in-review colours out of the harness text tokens", () => {
     const success = resolveColor("var(--dcf-harness-color-success)", "light");
-    const inReview = resolveColor(
-      "var(--dcf-harness-color-status-in-review)",
-      "light"
-    );
-    const aliasNames = Array.from(varsByName.keys()).filter((name) =>
-      name.startsWith("--dcf-alias-text-")
-    );
-    expect(aliasNames.length).toBeGreaterThan(0);
-    for (const name of aliasNames) {
-      const value = (varsByName.get(name) ?? []).join(" ");
-      expect(value).not.toMatch(/color-success|color-status-in-review/);
+    const names = ["--dcf-harness-alias-text-primary", "--dcf-harness-fg", "--dcf-harness-fg-muted"];
+    for (const name of names) {
       const rgb = resolveColor(`var(${name})`, "light");
-      for (const forbidden of [success, inReview]) {
+      for (const forbidden of [success]) {
         const distance = Math.max(
           ...rgb.map((channel, index) => Math.abs(channel - forbidden[index]))
         );
@@ -859,11 +808,11 @@ describe("[C14] owner precondition and token rename state", () => {
     expect(status).toBe("");
   });
 
-  it("renames tokens.css to 553 distinct --dcf-harness-* names with no legacy declarations", () => {
+  it("renames tokens.css to 138 distinct --dcf-harness-* names with no legacy declarations", () => {
     expect(tokensCss.includes("--dcfh-")).toBe(false);
-    expect(lightTokens.size).toBe(553);
+    expect(lightTokens.size).toBe(138);
     const allNames = new Set([...lightTokens.keys(), ...darkTokens.keys()]);
-    expect(allNames.size).toBe(553);
+    expect(allNames.size).toBe(138);
     for (const name of allNames) {
       expect(name.startsWith("--dcf-harness-")).toBe(true);
     }
@@ -933,10 +882,10 @@ describe("[C26] declared and referenced harness names join", () => {
   });
 });
 
-describe("[C27] tokens.css declares the 553 harness names from Tables A and B", () => {
+describe("[C27] tokens.css declares the 138 harness names from Tables A and B", () => {
   it("matches the Table A + Table B union, light values on :root, no bare --dcf-* or --dcfh-*", () => {
-    expect(tableB).toHaveLength(436);
-    expect(expectedTokens.size).toBe(553);
+    expect(tableB).toHaveLength(95);
+    expect(expectedTokens.size).toBe(138);
     expect(new Set(lightTokens.keys())).toEqual(new Set(expectedTokens.keys()));
     for (const [name, expected] of expectedTokens) {
       expect(canon(lightTokens.get(name) ?? "")).toBe(canon(expected.light));
@@ -1006,9 +955,42 @@ describe("[C29] mapped WCAG pairs pass AA from resolved harness tokens", () => {
   });
 });
 
+describe("[C31] text scale follows the font size setting", () => {
+  it("compiles the text steps from --dcf-font-size with no harness size override", () => {
+    const compiled = compiledStyles();
+    expect(compiled).not.toContain("--dcf-harness-text-");
+    expect(compiled).toMatch(/--text-sm: ?var\(--dcf-font-size\)/);
+    expect(compiled).toMatch(/--text-theme-sm: ?var\(--dcf-font-size\)/);
+    expect(compiled).toMatch(
+      /--text-theme-sm--line-height: ?calc\(var\(--dcf-font-size\) \* 20 \/ 14\)/
+    );
+  });
+});
+
+describe("[C32] no class string reads an undeclared harness token", () => {
+  it("finds every var(--dcf-harness-*) without a fallback whose token tokens.css does not declare", () => {
+    const declared = new Set([...lightTokens.keys(), ...darkTokens.keys()]);
+    const files = [
+      ...listedFiles(path.join(ROOT, "src/ui"), [".ts", ".html"]),
+      ...listedFiles(path.join(ROOT, "src/frontend/src"), [".ts", ".html"]),
+      ...listedFiles(path.join(ROOT, "plugins"), [".ts", ".html"]),
+    ].filter((file) => !/\.(spec|test)\.ts$/.test(file) && !file.includes(`${path.sep}dist${path.sep}`));
+    const hits: string[] = [];
+    for (const file of files) {
+      for (const match of readFileSync(file, "utf8").matchAll(
+        /var\(\s*(--dcf-harness-[a-z0-9_-]+)\s*(,)?/g
+      )) {
+        if (!match[2] && !declared.has(match[1]))
+          hits.push(`${path.relative(ROOT, file)}: ${match[1]}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+});
+
 describe("[C30] Table C unchanged and Table A overrides only reference harness tokens", () => {
   it("leaves Table C declarations identical to base 11ac144 without harness overrides", () => {
-    expect(tableCNames).toHaveLength(204);
+    expect(tableCNames).toHaveLength(11);
     const baseCss = git(["show", `${BASE_COMMIT}:${VARS_REL}`]);
     const currentByName = new Map<string, string[]>();
     for (const decl of varDecls) {

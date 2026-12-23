@@ -6,7 +6,13 @@ date: 2026-12-23
 
 # Trim the harness CSS variables and unify the brand colours
 
-Analysis only, asked by the owner on 2026-12-23. No CSS was changed. Do not start without the owner's word.
+Asked by the owner on 2026-12-23. Done the same day: the base font size, the three brand colours filled by every theme, the
+tokens with no reader (540 to 138) and the lines of `variables.css` that repeated the library. The numbers below are those
+of the analysis, before that work.
+
+Still open, each needs the owner's word: the grey focus colour (joins the brand one or stays), the six large names (`fg`,
+`fg-muted`, `color-border`, `interactive-hover`, `bg-2`, `bg`), and the text inside the fields of the library, which does
+not follow the font size.
 
 ## What is missing
 

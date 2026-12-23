@@ -69,7 +69,7 @@ export const harnessGitChangesTheme = {
   section: "border-t border-[var(--dcf-harness-color-border)] py-1",
   sectionHeader: "flex items-center gap-2 px-2",
   sectionToggle:
-    "flex min-w-0 flex-1 cursor-pointer items-center gap-2 bg-transparent py-1 text-left text-[11px] uppercase text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+    "flex min-w-0 flex-1 cursor-pointer items-center gap-2 bg-transparent py-1 text-left text-[length:calc(var(--dcf-font-size)*11/14)] uppercase text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   // The header buttons keep 4px of padding for hover and focus; the margin puts their text on the inset.
   bandToggle: "-ml-1 min-w-0 flex-1",
   bandAction: "-mr-1 shrink-0",
@@ -79,24 +79,24 @@ export const harnessGitChangesTheme = {
   treeRow: "flex items-center gap-1 pr-1 pl-[calc(0.5rem+var(--dcf-git-level)*0.75rem)] hover:bg-[var(--dcf-harness-interactive-hover)]",
   treeRowSelected: "bg-[var(--dcf-harness-interactive-hover)]",
   treeMain:
-    "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent py-1 text-left text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+    "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent py-1 text-left text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   name: "min-w-0 flex-1 truncate",
-  letter: "w-4 shrink-0 rounded text-center font-mono text-[11px] text-[var(--dcf-harness-fg-muted)] bg-[var(--dcf-harness-interactive-hover)]",
-  added: "shrink-0 text-[11px] text-emerald-700 dark:text-emerald-400",
-  removed: "shrink-0 text-[11px] text-red-700 dark:text-red-400",
+  letter: "w-4 shrink-0 rounded text-center font-mono text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)] bg-[var(--dcf-harness-interactive-hover)]",
+  added: "shrink-0 text-[length:calc(var(--dcf-font-size)*11/14)] text-emerald-700 dark:text-emerald-400",
+  removed: "shrink-0 text-[length:calc(var(--dcf-font-size)*11/14)] text-red-700 dark:text-red-400",
   logRow:
-    "flex w-full min-w-0 cursor-pointer flex-col bg-transparent px-2 py-1 text-left text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+    "flex w-full min-w-0 cursor-pointer flex-col bg-transparent px-2 py-1 text-left text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   logLine: "flex min-w-0 items-center gap-2",
-  logMeta: "flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] text-[var(--dcf-harness-fg-muted)]",
+  logMeta: "flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
   refBadge: "shrink-0 rounded border border-[var(--dcf-harness-color-border)] px-1",
   details: "flex flex-col gap-1 border-t border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-2",
-  message: "m-0 max-h-32 overflow-auto font-mono text-[11px] whitespace-pre-wrap",
-  footer: "flex justify-between gap-2 border-t border-[var(--dcf-harness-color-border)] px-3 py-1 text-[11px] text-[var(--dcf-harness-fg-muted)]",
+  message: "m-0 max-h-32 overflow-auto font-mono text-[length:calc(var(--dcf-font-size)*11/14)] whitespace-pre-wrap",
+  footer: "flex justify-between gap-2 border-t border-[var(--dcf-harness-color-border)] px-3 py-1 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
   menuAnchor: "fixed z-50",
   menuPanel:
-    "absolute top-0 left-0 z-40 flex w-56 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] [box-shadow:var(--dcf-harness-shadow-popover)]",
+    "absolute top-0 left-0 z-40 flex w-56 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]",
   menuItem:
-    "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+    "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   menuItemDanger: "text-[var(--dcf-harness-color-text-danger)]!",
   menuDivider: "my-1 h-px bg-[var(--dcf-harness-color-border)]",
 } as const satisfies IHarnessGitChangesTheme;
@@ -111,6 +111,6 @@ export const harnessGitTabTheme = {
 /** Small button in the header of a band: the preset with less side padding and the header text size. */
 export const harnessGitHeaderButtonTheme = {
   size: {
-    small: "h-[calc(var(--dcf-control-height)-0.5rem)] px-1 text-[11px]",
+    small: "h-[calc(var(--dcf-control-height)-0.5rem)] px-1 text-[length:calc(var(--dcf-font-size)*11/14)]",
   } as NonNullable<NonNullable<ReturnType<DcfButtonComponent["theme"]>>["size"]>,
 } satisfies NonNullable<ReturnType<DcfButtonComponent["theme"]>>;

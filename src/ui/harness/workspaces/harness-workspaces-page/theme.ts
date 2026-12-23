@@ -155,18 +155,18 @@ export const harnessWorkspacesPageTheme = {
   header: 'flex items-center justify-between',
   title: 'm-0 text-xl font-semibold',
   headerActions: 'flex flex-wrap items-center gap-2',
-  notice: 'm-0 text-[0.82rem] text-success-700 dark:text-success-400',
+  notice: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-success-700 dark:text-success-400',
   button:
     'mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
   buttonPrimary:
     'mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border px-3 font-[inherit] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 border-primary-600 bg-primary-500 text-white dark:border-primary-500 dark:bg-primary-500 dark:text-white dark:focus-visible:outline-primary-400',
   buttonQuiet:
-    'mt-0 inline-flex min-h-[30px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-[0.78rem] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
-  sectionTitle: 'm-0 text-[0.95rem] font-semibold',
+    'mt-0 inline-flex min-h-[30px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-[length:calc(var(--dcf-font-size)*12.48/14)] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
+  sectionTitle: 'm-0 text-[length:calc(var(--dcf-font-size)*15.2/14)] font-semibold',
   state: 'rounded-[0.625rem] p-3 text-center',
   stateError:
     'rounded-[0.625rem] p-3 text-center text-error-600 dark:text-error-400',
-  empty: 'm-0 text-[0.85rem] text-gray-500 dark:text-gray-400',
+  empty: 'm-0 text-[length:calc(var(--dcf-font-size)*13.6/14)] text-gray-500 dark:text-gray-400',
   resources:
     'grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-3',
   projects:
@@ -180,7 +180,7 @@ export const harnessWorkspacesPageTheme = {
     'flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
   activityHeader: 'flex flex-wrap items-center gap-2',
   indexTag:
-    'inline-flex items-center gap-[0.35rem] rounded-full border border-gray-200 bg-gray-50 px-2 py-[0.15rem] text-[0.72rem] text-gray-500 tabular-nums dark:border-gray-700 dark:bg-white/[0.06] dark:text-gray-400',
+    'inline-flex items-center gap-[0.35rem] rounded-full border border-gray-200 bg-gray-50 px-2 py-[0.15rem] text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 tabular-nums dark:border-gray-700 dark:bg-white/[0.06] dark:text-gray-400',
   indexDot:
     'inline-block size-2 flex-none rounded-full bg-success-500 dark:bg-success-400',
   indexDotRunning:
@@ -194,13 +194,13 @@ export const harnessWorkspacesPageTheme = {
     'size-4 accent-primary-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:accent-primary-400 dark:focus-visible:outline-primary-400',
   sessionTitle: 'font-medium [overflow-wrap:anywhere]',
   sessionMeta:
-    'text-[0.72rem] text-gray-500 dark:text-gray-400',
+    'text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 dark:text-gray-400',
   sessionActions: 'ms-auto inline-flex gap-1',
   archived: 'flex flex-col gap-[0.35rem]',
   archivedSummary:
-    'cursor-pointer text-[0.82rem] text-gray-500 dark:text-gray-400',
+    'cursor-pointer text-[length:calc(var(--dcf-font-size)*13.12/14)] text-gray-500 dark:text-gray-400',
   filesHeader: 'mb-2 flex flex-wrap items-center gap-2',
-  path: 'break-all text-[0.72rem] text-gray-500 dark:text-gray-400',
+  path: 'break-all text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 dark:text-gray-400',
   entries: 'm-0 flex list-none flex-col gap-[2px] p-0',
   entry:
     'flex min-h-9 w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
@@ -227,12 +227,12 @@ export const harnessWorkspacesPageTheme = {
   terminal: 'max-h-[30%] min-h-[120px] flex-none overflow-auto',
   sessionStateTone: {
     running:
-      'rounded-full border border-success-500 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-success-700 capitalize dark:border-success-400 dark:text-success-400',
+      'rounded-full border border-success-500 px-[0.45rem] py-[0.05rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] text-success-700 capitalize dark:border-success-400 dark:text-success-400',
     waiting:
-      'rounded-full border border-warning-500 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-warning-700 capitalize dark:border-warning-400 dark:text-warning-400',
+      'rounded-full border border-warning-500 px-[0.45rem] py-[0.05rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] text-warning-700 capitalize dark:border-warning-400 dark:text-warning-400',
     idle:
-      'rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-gray-500 capitalize dark:border-gray-700 dark:text-gray-400',
+      'rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] text-gray-500 capitalize dark:border-gray-700 dark:text-gray-400',
     archived:
-      'rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-gray-500 capitalize opacity-70 dark:border-gray-700 dark:text-gray-400',
+      'rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] text-gray-500 capitalize opacity-70 dark:border-gray-700 dark:text-gray-400',
   },
 } as const satisfies IHarnessWorkspacesPageTheme;

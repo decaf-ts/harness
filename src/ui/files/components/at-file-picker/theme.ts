@@ -48,16 +48,16 @@ export interface IAtFilePickerTheme {
 export const atFilePickerTheme = {
   root: 'at-file-picker flex max-h-64 flex-col gap-1 overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] shadow-lg',
   status:
-    'at-file-picker__status m-0 px-[0.6rem] py-[0.35rem] text-[0.72rem] text-[var(--dcf-harness-fg-muted)]',
+    'at-file-picker__status m-0 px-[0.6rem] py-[0.35rem] text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',
   list: 'at-file-picker__list m-0 list-none overflow-y-auto p-1',
-  row: 'at-file-picker__row flex cursor-pointer items-baseline gap-[0.45rem] rounded-md px-2 py-[0.3rem] text-[0.82rem] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)]',
+  row: 'at-file-picker__row flex cursor-pointer items-baseline gap-[0.45rem] rounded-md px-2 py-[0.3rem] text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)]',
   rowActive:
-    'at-file-picker__row at-file-picker__row--active flex cursor-pointer items-baseline gap-[0.45rem] rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-[0.3rem] text-[0.82rem] text-[var(--dcf-harness-fg)]',
+    'at-file-picker__row at-file-picker__row--active flex cursor-pointer items-baseline gap-[0.45rem] rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-[0.3rem] text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-fg)]',
   kind: 'at-file-picker__kind w-[0.8rem] text-[var(--dcf-harness-fg-muted)]',
   text: 'at-file-picker__text flex min-w-0 flex-col',
   name: 'at-file-picker__name font-semibold',
   detail:
-    'at-file-picker__path overflow-hidden text-[0.72rem] text-ellipsis whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
+    'at-file-picker__path overflow-hidden text-[length:calc(var(--dcf-font-size)*11.52/14)] text-ellipsis whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
   empty:
-    'at-file-picker__empty m-0 px-[0.6rem] py-[0.35rem] text-[0.72rem] text-[var(--dcf-harness-fg-muted)]',
+    'at-file-picker__empty m-0 px-[0.6rem] py-[0.35rem] text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IAtFilePickerTheme;

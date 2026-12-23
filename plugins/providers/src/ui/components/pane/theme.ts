@@ -46,7 +46,7 @@ export const harnessProvidersPaneTheme = {
   name: "m-0 min-w-0 flex-1 truncate text-base font-semibold",
   menuAnchor: "relative",
   menu: "absolute top-full right-0 z-40 mt-1 flex w-44 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 [box-shadow:var(--dcf-harness-shadow-popover)]",
-  item: "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+  item: "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   danger: "text-[var(--dcf-harness-color-text-danger)]!",
   divider: "my-1 h-px bg-[var(--dcf-harness-color-border)]",
   muted: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
@@ -55,5 +55,5 @@ export const harnessProvidersPaneTheme = {
   facts: "m-0 flex list-none flex-col gap-0.5 p-0 text-sm text-[var(--dcf-harness-fg-muted)]",
   command: "flex min-w-0 flex-col gap-1",
   commandRow: "flex min-w-0 flex-wrap items-center gap-2",
-  code: "min-w-0 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-2 py-1 font-mono text-[13px] break-all select-all",
+  code: "min-w-0 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-2 py-1 font-mono text-[length:calc(var(--dcf-font-size)*13/14)] break-all select-all",
 } as const satisfies IHarnessProvidersPaneTheme;
