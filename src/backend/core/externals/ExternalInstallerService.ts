@@ -231,6 +231,8 @@ export class ExternalInstallerService extends Service implements ExternalInstall
     const work = `${temporary}.work`;
     const request = this.options.fetch ?? fetch;
     const count = plan.downloads.length;
+    // Published only after the cleanup: a final state means nothing of the job is left.
+    let end: InstallState | undefined;
     try {
       await mkdir(temporary, { recursive: true });
       await mkdir(work, { recursive: true });
@@ -257,19 +259,20 @@ export class ExternalInstallerService extends Service implements ExternalInstall
       await writeFile(join(temporary, MARKER), JSON.stringify({ id }));
       signal.throwIfAborted();
       await this.replace(temporary, target, `${temporary}.old`);
-      entry.last = { id, state: "ready" };
+      end = { id, state: "ready" };
     } catch (error: unknown) {
       if (signal.aborted) {
         // Over an older install the state is read from the disk again: `ready`.
-        entry.last = (await this.installed(plan)) ? undefined : { id, state: "absent", code: "cancelled" };
+        end = (await this.installed(plan)) ? undefined : { id, state: "absent", code: "cancelled" };
       } else {
         const code: InstallErrorCode = error instanceof InstallFailure ? error.reason : "failed";
-        entry.last = { id, state: "failed", code };
+        end = { id, state: "failed", code };
       }
     } finally {
       for (const folder of [temporary, work]) {
         await rm(folder, { recursive: true, force: true }).catch(() => undefined);
       }
+      entry.last = end;
     }
   }
 
