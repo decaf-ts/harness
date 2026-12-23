@@ -1,0 +1,34 @@
+# AGENTS.md - voice
+
+`@decaf-ts/harness-voice` (id `voice`): microphone dictation for the chat composer, over the
+optional `@decaf-ts/for-os` peer. Layout and rules: skill `harness-plugin`; the settings page:
+skill `harness-settings`.
+
+## Boundaries
+
+- `src/shared/`: the `VoiceSettings` row (`harness_voice_settings`, singleton `voice`), the
+  status view and the `VoiceError` hierarchy. No `node:*`, Nest or Angular import.
+- `src/backend/`: `bundle.ts` registers the model, the controller and the service; `loopback.ts`
+  holds the machine-only decision (same rule as `plugins/open-with/src/backend/loopback.ts`);
+  `engines/` holds the `VoiceEngine` contract and the for-os implementation; `services/` holds
+  `VoiceSettingsService` (`harness-voice-settings`, encrypted-store credential handling) and
+  `VoiceService` (`harness-voice`, the recording state machine).
+- `src/ui/`: `plugin.ts` (`VoicePlugin`), `panels.ts` (the `chat-region.composer.microphone`
+  seat), `transport/voice.client.ts` (routes + the `VOICE_TRANSPORT` token) and
+  `components/mic-button/`. `src/ui` never imports `src/backend`.
+- **`src/backend/engines/for-os.ts` is the only file that may import `@decaf-ts/for-os`, always
+  by dynamic import** (`tests/unit/structure/voice-plugin-structure.test.ts` enforces it). The
+  for-os `Config` is built in code: no `VOICE_*` variable and no `voice.config.json` may reach a
+  recording. Never start the for-os hotkey service, clipboard paste or tool routing.
+- The key of the remote backend lives only in the encrypted secret store
+  (`HARNESS_VOICE_API_KEY`); rows, answers and logs carry only the `${credential:...}`
+  reference. Never log the transcript, the audio or the key.
+- Start, stop and cancel answer only to the machine itself; a recording is cancelled when the
+  plugin goes off or the server stops (`VoiceService.dispose()`).
+
+## Tests
+
+`tests/unit/**/*.test.ts` (`npm run test:unit`): settings, service, for-os engine (fake module),
+loopback. Angular specs beside `src/ui`: the mic button states, shortcut and Escape; the empty
+seat keeps the disabled button (`src/ui/harness/workspaces/harness-workspace-chat` spec).
+No real microphone, model or network in a test.

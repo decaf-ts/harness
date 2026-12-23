@@ -348,7 +348,7 @@ export class VoiceService extends Service {
     this.clearLimitTimer();
     const { log } = this.logCtx(args, this.armLimitTimer);
     this.limitTimer = setTimeout(() => {
-      void this.finishByLimit(...args).catch((error: unknown) => {
+      void this.finishByLimit().catch((error: unknown) => {
         log.warn("The recording failed to end at its limit", {
           error: error instanceof Error ? error.message : String(error),
         });
@@ -363,7 +363,7 @@ export class VoiceService extends Service {
     }
   }
 
-  private async finishByLimit(...args: MaybeContextualArg<any>): Promise<void> {
+  private async finishByLimit(): Promise<void> {
     if (this.phase !== "recording") return;
     const engine = this.requireEngine();
     const session = this.session;

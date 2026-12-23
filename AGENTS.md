@@ -253,6 +253,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   studio-agents/ Studio Agents screen: agent library and editor surface
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
   terminal/    dsh-tui capability port: user questions, approvals, web surface, PTY sessions and the terminal panel UI (`plugins/terminal/src/ui`, `@decaf-ts/harness-terminal/ui`)
+  voice/       microphone dictation for the chat composer over `@decaf-ts/for-os` (optional peer, default off): settings row, `/voice` routes with the machine-only rule, the for-os engine (the only for-os import) and the composer microphone seat (`plugins/voice/src/ui`, `@decaf-ts/harness-voice/ui`)
   webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the Webhooks settings section
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
   workspaces/  workspaces page and files inspector contributions, and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page (`@decaf-ts/harness-workspaces/ui`)
