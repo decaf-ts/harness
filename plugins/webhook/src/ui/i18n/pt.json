@@ -13,11 +13,6 @@
       "maxBodyHint": "Limite do corpo bruto de 1024 a 26214400 bytes.",
       "rulesTitle": "Regras registradas",
       "plugin": "Ativado"
-    },
-    "off": {
-      "about": {
-        "webhook": "Cria sessões a partir de webhooks assinados do GitHub."
-      }
     }
   }
 }

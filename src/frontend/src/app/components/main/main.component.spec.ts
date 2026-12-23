@@ -22,7 +22,7 @@ import { FILES_FORM, FILES_SECTION } from '@decaf-ts/harness-files/ui';
 import { MenuService } from '../../services/menu.service';
 import { SettingsMenuComponent } from '../settings-menu/settings-menu.component';
 import { PROVIDERS_TRANSPORT } from '@decaf-ts/harness-providers/ui';
-import { SKILL_LIBRARY_TRANSPORT } from '@decaf-ts/harness-skills/ui';
+import { SKILL_LIBRARY_TRANSPORT, SkillsLayoutModel } from '@decaf-ts/harness-skills/ui';
 import { MainComponent } from './main.component';
 import { PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
@@ -230,9 +230,9 @@ describe('settings form save', () => {
     vi.stubGlobal('fetch', send);
     const width = await open('browser', 'viewportWidth', '1440');
 
-    const items = [...root().querySelectorAll<HTMLElement>('[data-testid="settings-item"]')];
-    // Every field of the model but the hidden id.
-    expect(items).toHaveLength(13);
+    const items = [...root().querySelectorAll<HTMLElement>('form [data-testid="settings-item"]')];
+    // Every field of the model but the hidden id and `enabled`, which is the row of the page.
+    expect(items).toHaveLength(12);
     for (const item of items) {
       expect(item.querySelector('[data-testid="settings-item"]')).toBeNull();
       const label = item.querySelector('[data-testid="settings-item-label"]')!;
@@ -305,22 +305,20 @@ describe('settings form save', () => {
   });
 
   describe('section of a plugin that is off', () => {
-    const PLUGINS: Array<[string, string]> = [
-      ['hooks', 'hooks'], ['skills', 'skills'], ['browser', 'browser'],
-      ['genui', 'genui'], ['memory', 'memory'], ['modlens', 'modlens'],
-      ['terminal', 'terminal'], ['workflow', 'workflow'],
-    ];
+    /** Layouts that did not say they can be drawn while off. */
+    const LAYOUTS: Array<[string, string]> = [['hooks', 'hooks'], ['skills', 'skills']];
+    const FORMS = ['browser', 'genui', 'memory', 'modlens', 'terminal', 'workflow'];
+    const sections = FORMS.map((pluginId) => ({ pluginId, id: `${pluginId}.settings`, title: pluginId, enabled: false }));
+    const active = (): HTMLInputElement | null => root().querySelector('input[name="enabled"]');
+    const controls = (): HTMLElement[] =>
+      [...root().querySelectorAll<HTMLElement>('form input:not([type="hidden"]), form textarea, form [role="combobox"]')];
+    const disabled = (control: HTMLElement): boolean =>
+      control.matches(':disabled') || control.getAttribute('aria-disabled') === 'true';
     const status = (plugin: string, enabled: boolean) => ({ name: `@decaf-ts/harness-${plugin}`, id: plugin, enabled });
     const toggle = (): HTMLInputElement | null => root().querySelector('[data-testid="settings-off"] input');
 
-    it.each(PLUGINS)('shows the switch of %s and reads nothing', async (key, plugin) => {
+    it.each(LAYOUTS)('shows only the switch of the layout of %s and reads nothing', async (key, plugin) => {
       api['pluginStatuses'].mockResolvedValue([status(plugin, false)]);
-      const terminal = { pluginId: 'terminal', id: 'terminal.settings', title: 'Terminal', enabled: false };
-      const browser = { pluginId: 'browser', id: 'browser.settings', title: 'Browser', enabled: false };
-      const migrated = ['genui', 'memory', 'modlens'].map((pluginId) => (
-        { pluginId, id: `${pluginId}.settings`, title: pluginId, enabled: false }
-      ));
-      api['uiContributions'].mockResolvedValue({ settings: [browser, ...migrated, terminal, WORKFLOW_SECTION] });
       await TestBed.inject(Router).navigateByUrl(`/settings/${key}`);
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(toggle()?.checked).toBe(false));
@@ -332,18 +330,93 @@ describe('settings form save', () => {
       expect(api['filesSettings']).not.toHaveBeenCalled();
     });
 
-    it('loads the values once the plugin is on', async () => {
-      api['pluginStatuses'].mockResolvedValue([status('workflow', false)]);
-      await TestBed.inject(Router).navigateByUrl('/settings/workflow');
+    async function mount(plugin: string, more: object = {}): Promise<Mock> {
+      const send = vi.fn(async (_url: string, init?: RequestInit) => new Response(init?.body ? (init.body as string) : '{}'));
+      vi.stubGlobal('fetch', send);
+      api['pluginStatuses'].mockResolvedValue([{ ...status(plugin, false), ...more }]);
+      api['uiContributions'].mockResolvedValue({ settings: sections });
+      await TestBed.inject(Router).navigateByUrl(`/settings/${plugin}`);
       fixture = TestBed.createComponent(SettingsHostComponent);
-      await until(() => expect(toggle()).toBeTruthy());
+      await until(() => expect(controls().length).toBeGreaterThan(0));
+      // The renderer draws the other fields after the first one; let it end before a short test destroys the page.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      fixture.detectChanges();
+      return send;
+    }
+
+    it.each(FORMS)('draws the whole form of %s, disabled, under the row that says it is off, and asks nothing', async (plugin) => {
+      const send = await mount(plugin);
+      await until(() => expect(controls().filter((control) => !disabled(control))).toEqual([]));
+      const [first] = root().querySelectorAll('[data-testid="settings-card-body"] [data-testid="settings-item"]');
+      expect(first.contains(active())).toBe(true);
+      expect([active()!.checked, active()!.disabled]).toEqual([false, false]);
+      expect(first.querySelector('[role="status"]')!.textContent).toContain('settings.active.off');
+      expect(root().querySelectorAll('input[name="enabled"]')).toHaveLength(1);
+      expect(toggle()).toBeNull();
+      expect(headings()).toHaveLength(1);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('saves nothing while off, even when a control still answers', async () => {
+      const send = await mount('terminal');
+      const shell = field('shell')!;
+      shell.disabled = false;
+      type(shell, '/bin/fish');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(send).not.toHaveBeenCalled();
+      expect([success.mock.calls, failure.mock.calls]).toEqual([[], []]);
+      expect(root().querySelector('[data-testid="main-save-error"]')).toBeNull();
+    });
+
+    it('draws no row for a plugin that is always on', async () => {
+      await mount('terminal', { enabled: true, locked: true });
+      expect(active()).toBeNull();
+      await until(() => expect(controls().filter(disabled)).toEqual([]));
+    });
+
+    it('reads the values once the plugin is on, in the same place, and saves from then on', async () => {
+      await mount('workflow');
+      const card = root().querySelector('[data-testid="settings-card-body"]');
+      const stored = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.body ? {} : workflow('100'))));
+      vi.stubGlobal('fetch', stored);
       api['setPluginEnabled'].mockResolvedValue(status('workflow', true));
       api['pluginStatuses'].mockResolvedValue([status('workflow', true)]);
-      toggle()!.click();
+      active()!.click();
       await until(() => expect(field('budget')?.value).toBe('100'));
-      await until(() => expect(root().querySelector<HTMLInputElement>('input[name="enabled"]')?.checked).toBe(true));
+      await until(() => expect(disabled(field('budget')!)).toBe(false));
+      expect(active()!.checked).toBe(true);
+      expect(root().querySelector('[data-testid="settings-active"] [role="status"]')!.textContent!.trim()).toBe('');
+      expect(root().querySelector('[data-testid="settings-card-body"]')).toBe(card);
       expect(api['setPluginEnabled']).toHaveBeenCalledWith('@decaf-ts/harness-workflow', true);
-      expect(toggle()).toBeNull();
+      type(field('budget')!, '250');
+      await until(() => expect(stored.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true));
+      await until(() => expect(success).toHaveBeenCalledTimes(2));
+    });
+
+    it('is disabled in place when it is turned off, keeps what was typed and does not save it', async () => {
+      api['pluginStatuses'].mockResolvedValue([status('workflow', true)]);
+      await open('workflow', 'budget', '100');
+      await until(() => expect(active()?.checked).toBe(true));
+      const budget = field('budget')!;
+      api['updateWorkflowPreferences'] = vi.fn();
+      typing(budget, '250');
+      api['setPluginEnabled'].mockResolvedValue(status('workflow', false));
+      api['pluginStatuses'].mockResolvedValue([status('workflow', false)]);
+      active()!.click();
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      await until(() => expect(budget.disabled).toBe(true));
+      budget.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect([field('budget') === budget, budget.value]).toEqual([true, '250']);
+      expect(api['updateWorkflowPreferences']).not.toHaveBeenCalled();
+    });
+
+    it('moves the row back when it could not be turned on', async () => {
+      await mount('terminal');
+      api['setPluginEnabled'].mockRejectedValue(new Error('refused'));
+      active()!.click();
+      await until(() => expect(failure).toHaveBeenCalledTimes(1));
+      await until(() => expect([active()!.checked, active()!.disabled]).toEqual([false, false]));
     });
   });
 
@@ -434,8 +507,8 @@ describe('settings form save', () => {
       pending.resolve(status(false));
       await until(() => expect(success).toHaveBeenCalledTimes(1));
       stale.resolve([status(true)]);
-      await until(() => expect(root().querySelector('[data-testid="settings-off"]')).not.toBeNull());
-      expect(toggle().checked).toBe(false);
+      await until(() => expect(toggle()?.checked).toBe(false));
+      await until(() => expect(field('ignoreFiles')?.disabled).toBe(true));
     });
 
     it('leaves another section alone when the toggle ends', async () => {
@@ -1109,7 +1182,6 @@ describe('settings form save', () => {
     const terminal = (enabled: boolean) => ({ id: 'terminal', name: '@decaf-ts/harness-terminal', enabled });
     const menu = (): (string | undefined)[] =>
       TestBed.inject(MenuService).items()?.map(({ label }) => label) ?? [];
-    const off = (): Element | null => root().querySelector('[data-testid="settings-off"]');
     const enabledSwitch = (): HTMLInputElement | null => root().querySelector('input[name="enabled"]');
     let send: Mock;
 
@@ -1141,7 +1213,7 @@ describe('settings form save', () => {
     it('is in the menu with the plugin off, and opens its form when the plugin is turned on elsewhere', async () => {
       serve(false);
       await mount('terminal');
-      await until(() => expect(off()).not.toBeNull());
+      await until(() => expect(field('shell')?.disabled).toBe(true));
       expect(menu()).toContain('Shells');
       expect(send).not.toHaveBeenCalled();
       serve(true);
@@ -1212,7 +1284,11 @@ describe('settings form save', () => {
     const webhook = (enabled: boolean) => ({ name: '@decaf-ts/harness-webhook', id: 'webhook', enabled });
     const panels = (): HTMLElement[] => [...root().querySelectorAll<HTMLElement>('[role="tabpanel"]')];
     const tabs = (): HTMLElement[] => [...root().querySelectorAll<HTMLElement>('[role="tab"]')];
-    const off = (tab: number): Element | null => panels()[tab].querySelector('[data-testid="settings-off"]');
+    const live = (tab: number, name: string): boolean | undefined => {
+      const input = panels()[tab].querySelector<HTMLInputElement>(`[data-name="${name}"] input`);
+      return input ? !input.disabled : undefined;
+    };
+    const active = (tab: number): boolean | undefined => panels()[tab].querySelector<HTMLInputElement>('input[name="enabled"]')?.checked;
     const source = (): HTMLInputElement | null => field('source');
     const hooks = { enabled: false, source: 'primary', path: '/webhooks/github/primary', secretEnv: 'HOOK', maxBodyBytes: 2048 };
     let send: Mock;
@@ -1243,14 +1319,12 @@ describe('settings form save', () => {
 
     it.each([
       [true, true], [true, false], [false, true], [false, false],
-    ])('git %s and webhook %s: each tab shows its form or only its switch', async (gitOn, webhookOn) => {
+    ])('git %s and webhook %s: each tab shows its own row and its form, live or disabled', async (gitOn, webhookOn) => {
       states(gitOn, webhookOn);
       await mount('/settings/git');
       await until(() => {
-        expect(!!off(0)).toBe(!gitOn);
-        expect(!!off(1)).toBe(!webhookOn);
-        expect(!!panels()[0].querySelector('[data-name="worktreesPath"]')).toBe(gitOn);
-        expect(!!panels()[1].querySelector('[data-name="source"]')).toBe(webhookOn);
+        expect([active(0), active(1)]).toEqual([gitOn, webhookOn]);
+        expect([live(0, 'worktreesPath'), live(1, 'source')]).toEqual([gitOn, webhookOn]);
       });
       expect(panels().map((panel) => panel.hidden)).toEqual([false, true]);
       expect(asked('/git/settings')).toBe(gitOn);
@@ -1278,7 +1352,7 @@ describe('settings form save', () => {
       api['pluginStatuses'].mockResolvedValue([git(true), webhook(true)]);
       tabs()[1].click();
       panels()[1].querySelector<HTMLInputElement>('input[name="enabled"]')!.click();
-      await until(() => expect(source()?.value).toBe('primary'));
+      await until(() => expect(live(1, 'source')).toBe(true));
       expect(api['setPluginEnabled']).toHaveBeenCalledWith('@decaf-ts/harness-webhook', true);
       expect(panels()[1].querySelector('button[type="submit"]')).toBeNull();
       type(source()!, 'secondary');
@@ -1375,6 +1449,34 @@ describe('settings form save', () => {
         await TestBed.inject(Router).navigateByUrl('/settings/general');
       }
     });
+  });
+
+  it('draws a layout that says so while its plugin is off, with the row in its first card, and turns it on in place', async () => {
+    const status = (enabled: boolean) => ({ id: 'skills', name: '@decaf-ts/harness-skills', enabled });
+    const layout = new SkillsLayoutModel().constructor as { drawnWhileOff?: boolean };
+    layout.drawnWhileOff = true;
+    try {
+      TestBed.overrideProvider(SKILL_LIBRARY_TRANSPORT, {
+        useValue: { skillLibrary: vi.fn().mockResolvedValue([]), skillPreferences: vi.fn().mockRejectedValue(new Error('off')) },
+      });
+      api['pluginStatuses'].mockResolvedValue([status(false)]);
+      await TestBed.inject(Router).navigateByUrl('/settings/skills');
+      fixture = TestBed.createComponent(SettingsHostComponent);
+      const active = (): HTMLInputElement | null => root().querySelector('input[name="enabled"]');
+      await until(() => expect(active()?.checked).toBe(false));
+      expect(root().querySelector('[data-testid="settings-off"]')).toBeNull();
+      expect(root().querySelector('.dcf-card')!.contains(active())).toBe(true);
+      expect(root().querySelectorAll('input[name="enabled"]')).toHaveLength(1);
+      const list = root().querySelector('ngx-decaf-harness-skills-list');
+      api['setPluginEnabled'].mockResolvedValue(status(true));
+      api['pluginStatuses'].mockResolvedValue([status(true)]);
+      active()!.click();
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      await until(() => expect(root().querySelector('[data-testid="settings-active"] [role="status"]')!.textContent!.trim()).toBe(''));
+      expect([active()!.checked, root().querySelector('ngx-decaf-harness-skills-list') === list]).toEqual([true, true]);
+    } finally {
+      delete layout.drawnWhileOff;
+    }
   });
 
   describe('focus of Update', () => {

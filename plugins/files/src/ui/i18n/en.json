@@ -272,12 +272,5 @@
         }
       }
     }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "files": "References workspace files with @ and adds the workspace files tab."
-      }
-    }
   }
 }

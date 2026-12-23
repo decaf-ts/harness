@@ -598,11 +598,15 @@
       }
     },
     "settings": {
-    "card": {
-      "failed": "Something failed.",
-      "loadFailed": "The settings could not be read."
-    },
-    "cancel": "Cancel",
+      "active": {
+        "label": "Active",
+        "off": "This plugin is off, so changes here are not saved. What was saved comes back when it is turned on."
+      },
+      "card": {
+        "failed": "Something failed.",
+        "loadFailed": "The settings could not be read."
+      },
+      "cancel": "Cancel",
       "title": "Settings",
       "subtitle": "Global preferences. Session-specific options live with each conversation.",
       "back": "Back to conversation",
@@ -670,7 +674,6 @@
       },
       "saving": "Saving…",
       "saved": "Settings saved.",
-      "cancel": "Cancel",
       "saveFailed": "Settings could not be saved.",
       "retry": "Retry"
     },
@@ -2032,9 +2035,7 @@
       "hint": "This plugin is off. Turn it on to use it and to change its settings.",
       "switch": "Turn on",
       "about": {
-        "providers": "Registers the AI providers and runs the messages on them.",
-        "git": "Shows status, branches, changes and worktrees of a repository.",
-        "terminal": "Adds the terminal panel, questions to the user and approvals."
+        "providers": "Registers the AI providers and runs the messages on them."
       }
     },
     "fields": {

@@ -53,11 +53,6 @@
       "maxSnapshotCharacters": {
         "label": "Máximo de caracteres do snapshot"
       }
-    },
-    "off": {
-      "about": {
-        "memory": "Guarda o que o agente aprendeu entre turnos e sessões."
-      }
     }
   }
 }

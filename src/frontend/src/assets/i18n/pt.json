@@ -598,11 +598,15 @@
       }
     },
     "settings": {
-    "card": {
-      "failed": "Algo falhou.",
-      "loadFailed": "Não foi possível ler as configurações."
-    },
-    "cancel": "Cancelar",
+      "active": {
+        "label": "Ativo",
+        "off": "Este plugin está desativado: as alterações não são salvas. O que já estava salvo volta quando ele for ativado."
+      },
+      "card": {
+        "failed": "Algo falhou.",
+        "loadFailed": "Não foi possível ler as configurações."
+      },
+      "cancel": "Cancelar",
       "title": "Configurações",
       "subtitle": "Preferências globais. As opções específicas de cada sessão ficam com a conversa.",
       "back": "Voltar à conversa",
@@ -670,7 +674,6 @@
       },
       "saving": "A guardar…",
       "saved": "Configurações guardadas.",
-      "cancel": "Cancelar",
       "saveFailed": "Não foi possível guardar as configurações.",
       "retry": "Tentar novamente"
     },
@@ -1937,9 +1940,7 @@
       "hint": "Este plugin está desligado. Ligue-o para usá-lo e alterar suas configurações.",
       "switch": "Ligar",
       "about": {
-        "providers": "Cadastra os provedores de IA e envia as mensagens por eles.",
-        "git": "Mostra status, branches, alterações e worktrees de um repositório.",
-        "terminal": "Adiciona o painel de terminal, perguntas ao usuário e aprovações."
+        "providers": "Cadastra os provedores de IA e envia as mensagens por eles."
       }
     },
     "fields": {

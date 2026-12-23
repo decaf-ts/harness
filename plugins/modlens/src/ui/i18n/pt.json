@@ -60,11 +60,6 @@
       "skillsEnabled": {
         "label": "Skill do Modlens"
       }
-    },
-    "off": {
-      "about": {
-        "modlens": "Permite ao agente ler imagens por um modelo de visão."
-      }
     }
   }
 }

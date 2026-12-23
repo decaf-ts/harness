@@ -31,12 +31,5 @@
         }
       }
     }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "workflow": "Adiciona skills de fluxo, papéis e subagentes."
-      }
-    }
   }
 }
