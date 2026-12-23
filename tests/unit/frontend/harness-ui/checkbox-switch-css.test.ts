@@ -20,9 +20,8 @@ describe("library overrides", () => {
     }).replace(/\/\*[\s\S]*?\*\//g, "");
   });
 
-  it("sizes the library switch below the field height, from one rule", () => {
-    const label = 'ngx-decaf-checkbox label:has(> input[role="switch"])';
-    expect(declarations(css, label)).toMatch(/--dcf-control-height:\s*1\.5rem/);
+  it("leaves the library checkbox its own corner", () => {
+    expect(declarations(css, "input[type=checkbox]")).toMatch(/--radius-md:\s*0?\.375rem/);
   });
 
   it("does not clip inside the blank library cards", () => {

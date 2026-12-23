@@ -1,0 +1,13 @@
+<ngx-decaf-list
+  #list
+  type="infinite"
+  lines="none"
+  [customSource]="true"
+  [data]="data()"
+  [limit]="limit"
+  [showSearchbar]="false"
+  [showRefresher]="false"
+  [className]="resolvedTheme().list + ' ' + className()"
+>
+  <ng-content />
+</ngx-decaf-list>

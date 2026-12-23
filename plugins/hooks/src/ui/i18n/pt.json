@@ -10,6 +10,7 @@
     },
     "hooks": {
       "title": "Hooks",
+      "preferences": "Configurações",
       "manage": {
         "scopeUser": "Usuário",
         "settingsFile": "Arquivo de configuração",
@@ -37,7 +38,6 @@
         "newTitle": "Novo hook",
         "editTitle": "Editar hook",
         "enable": "Ativar",
-        "advanced": "Avançado",
         "untrustedTitle": "Este arquivo do projeto não executa até você confiar nestes comandos.",
         "fieldEvent": "Evento",
         "fieldMatcher": "Matcher (regex opcional)",

@@ -31,3 +31,12 @@ export const harnessSettingsCardTheme = {
   title: "m-0 text-sm font-medium text-[var(--dcf-harness-fg-muted)]",
   body: "flex w-full flex-col text-sm text-[var(--dcf-harness-fg)]",
 } as const satisfies IHarnessSettingsCardTheme;
+
+/**
+ * @description Class that gives a framed section of a layout the surface of the settings card
+ * @summary For a frame around several columns, which cannot be a card component. `dcf-card` is the class of the library
+ * card, so the application paints both with one rule (`global.scss`); the border and the corner are of the frame.
+ * @const harnessSettingsCardSurfaceClass
+ * @memberOf module:harness-core/ui/components/settings/card/theme
+ */
+export const harnessSettingsCardSurfaceClass = "dcf-card shadow-theme-sm";

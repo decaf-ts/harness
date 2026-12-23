@@ -95,8 +95,10 @@ describe("DcfHarnessHooksSettingsComponent", () => {
 
   it("lists the user hooks with their facts and the hooks found in other tools", async () => {
     const view = await mount();
-    expect(view.q("hooks-heading")?.textContent?.replace(/\s+/g, " ").trim()).toBe("Your hooks 2");
-    expect(view.q("hooks-count")?.textContent).toBe("2");
+    expect(view.all("settings-card-title").map((title) => title.textContent?.trim())).toEqual([
+      "Your hooks 2",
+      "Found in other tools",
+    ]);
     const [first] = view.all("hooks-row");
     expect(first.textContent).toContain("Event: PreToolUse");
     expect(first.textContent).toContain("Matcher: Bash");
@@ -111,7 +113,8 @@ describe("DcfHarnessHooksSettingsComponent", () => {
 
   it("filters by event or command", async () => {
     const view = await mount();
-    await view.type("hooks-filter", "guard");
+    view.fixture.componentInstance.filter.set("guard");
+    await view.settle();
     expect(view.all("hooks-row")).toHaveLength(1);
     expect(view.all("hooks-legacy-row")).toHaveLength(0);
   });
@@ -155,7 +158,8 @@ describe("DcfHarnessHooksSettingsComponent", () => {
 
   it("validates the form before saving or confirming", async () => {
     const view = await mount();
-    await view.click(view.q("hooks-new"));
+    view.fixture.componentInstance.openForm();
+    await view.settle();
     await view.click(view.q("hooks-save"));
     expect(view.q("hooks-form")?.textContent).toContain("The command must not be empty.");
     await view.type("hooks-command", "echo new");
@@ -189,11 +193,22 @@ describe("DcfHarnessHooksSettingsComponent", () => {
 
   it("asks in a dialog showing the command before deleting", async () => {
     const view = await mount();
+    document.body.appendChild(view.el);
+    view.transport.entries.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(listing({ entries: listing().entries.slice(1) })), 20))
+    );
     await view.click(view.all("hooks-delete")[0]);
     expect(view.q("hooks-delete-command")?.textContent).toBe("echo guard");
     expect(view.transport.deleteHook).not.toHaveBeenCalled();
     await view.click(view.q("hooks-delete-run"));
     expect(view.transport.deleteHook).toHaveBeenCalledWith("h1", {});
+    // The next row takes the focus, though the list is read again over the network.
+    await vi.waitFor(() => {
+      view.fixture.detectChanges();
+      expect(view.all("hooks-row")).toHaveLength(1);
+      expect(document.activeElement).toBe(view.q("hooks-delete")!.querySelector("button"));
+    });
+    view.el.remove();
   });
 
   it("shows the trust card of an untrusted project file", async () => {

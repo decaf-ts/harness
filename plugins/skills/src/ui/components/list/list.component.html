@@ -1,48 +1,5 @@
-<section [class]="theme.root + ' ' + className()" data-testid="skills-settings">
+<ngx-decaf-harness-settings-card [className]="className()" data-testid="skills-settings">
   <div [class]="theme.section">
-    <div [class]="theme.headingRow">
-      <h2 [class]="theme.heading" data-testid="skills-heading">
-        {{ "settings.skills.installed" | translate }} {{ filtered().length }}
-      </h2>
-      <div [class]="theme.search">
-        <ngx-decaf-input
-          type="search"
-          autocomplete="off"
-          [for]="uid() + '-search'"
-          name="skill-search"
-          [className]="theme.input"
-          data-testid="skills-search"
-          [ariaLabel]="'settings.skills.searchPlaceholder' | translate"
-          [placeholder]="'settings.skills.searchPlaceholder' | translate"
-          [value]="search()"
-          (inputEvent)="search.set(valueOf($event))"
-        ></ngx-decaf-input>
-      </div>
-      <div [class]="theme.actions">
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.button"
-          data-testid="skills-import"
-          [disabled]="busy()"
-          (clickEvent)="openImport()"
-        >
-          {{ "settings.skills.import" | translate }}
-        </ngx-decaf-button>
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.iconButton"
-          data-testid="skills-rescan"
-          [ariaLabel]="'settings.skills.rescan' | translate"
-          [disabled]="busy()"
-          (clickEvent)="rescan()"
-        >
-          <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
-        </ngx-decaf-button>
-      </div>
-    </div>
-
     @if (error()) {
       <p [class]="theme.error" role="alert" data-testid="skills-error">
         {{ "settings.skills.error" | translate }} {{ error() }}
@@ -82,9 +39,9 @@
     }
   </div>
   @if (!loading() && filtered().length) {
-    <ul [class]="rowsClass + ' ' + theme.list" data-testid="skills-list">
-      @for (row of filtered(); track row.name + row.dir) {
-        <li data-testid="skills-row" [attr.data-skill]="row.name">
+    <ngx-decaf-harness-settings-rows #list [rows]="filtered()" data-testid="skills-list">
+      @for (row of filtered() | slice: 0 : list.count(); track row.name + row.dir) {
+        <div role="listitem" data-testid="skills-row" [attr.data-skill]="row.name">
           <ngx-decaf-harness-settings-item
             [theme]="rowTheme"
             [literal]="true"
@@ -150,11 +107,11 @@
               </ngx-decaf-button>
             </div>
           </ngx-decaf-harness-settings-item>
-        </li>
+        </div>
       }
-    </ul>
+    </ngx-decaf-harness-settings-rows>
   }
-</section>
+</ngx-decaf-harness-settings-card>
 
 <ngx-decaf-harness-settings-preview
   [open]="!!preview()"

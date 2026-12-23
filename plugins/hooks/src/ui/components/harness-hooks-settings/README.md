@@ -1,8 +1,11 @@
 # DcfHarnessHooksSettingsComponent (`ngx-decaf-harness-hooks-settings`)
 
-Settings > Hooks: a scope selector (user, or a project
-and its settings file), a filter, the managed hooks with a switch each, new,
-edit and delete, and the hooks found in Claude Code and Codex.
+The first tab of Settings > Hooks: the managed hooks with a switch each, new,
+edit and delete, and the hooks found in Claude Code and Codex, each group in a
+settings card and the infinite list of the settings. A project has also its settings file here.
+
+The title, the buttons, the scope, the count and the search are in `../../layout/HooksLayoutModel.ts`
+and reach the list through `../../handlers/section.handler.ts`.
 
 Inputs: `apiBaseUrl`, `apiToken`, plus the `IDecafComponent` inputs. The server
 is reached through `HooksSettingsTransport` (token `HOOKS_SETTINGS_TRANSPORT`).
@@ -15,4 +18,4 @@ is reached through `HooksSettingsTransport` (token `HOOKS_SETTINGS_TRANSPORT`).
 - Field errors show before any confirmation.
 - Plugin or master switch off: a notice with "Turn hooks on".
 - An untrusted project file shows its commands and "Trust this file".
-- "Advanced" opens `DcfHarnessHooksAdvancedComponent`.
+- The settings are the other tab, `DcfHarnessHooksAdvancedComponent`.

@@ -1,19 +1,24 @@
 /**
  * @module harness-hooks/ui/components/harness-hooks-settings/harness-hooks-settings.component
  * @description Hooks settings section (`ngx-decaf-harness-hooks-settings`).
- * @summary A scope selector (user or a
- * project), the managed hooks with a switch each, create, edit and delete, and
- * the hooks found in Claude Code and Codex. Switching a hook on, and importing
+ * @summary The managed hooks of a scope (user or a project) with a switch each, create,
+ * edit and delete, and the hooks found in Claude Code and Codex. The title, the
+ * buttons, the scope, the count and the search are in the layout model and reach
+ * this list through `HooksSectionHandler`. Switching a hook on, and importing
  * one, asks a confirmation that shows the exact command. The master switch,
- * the defaults and the source files stay in the "Advanced" group
- * ({@link DcfHarnessHooksAdvancedComponent}).
+ * the defaults and the source files are in the other tab
+ * (`DcfHarnessHooksAdvancedComponent`).
  */
+import { SlicePipe } from "@angular/common";
+import { toSignal } from "@angular/core/rxjs-interop";
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   Injector,
+  OnDestroy,
   OnInit,
+  afterEveryRender,
   computed,
   effect,
   inject,
@@ -38,11 +43,14 @@ import {
   NgxMediaService,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import {
+  DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
-  harnessSettingsRowsClass,
+  nameRefreshButton,
 } from "@decaf-ts/harness-core/ui";
 import type { HookDialect, HooksSettingsTransport } from "../../../shared/contracts";
 import {
@@ -57,7 +65,7 @@ import {
 import { normalizeHooksSettings } from "../../../shared/settings";
 import { HooksSettingsClient } from "../../transport/hooks-settings.client";
 import { HOOKS_SETTINGS_TRANSPORT } from "../../transport/hooks-settings.transport";
-import { DcfHarnessHooksAdvancedComponent } from "../harness-hooks-advanced/harness-hooks-advanced.component";
+import { HooksSectionHandler } from "../../handlers/section.handler";
 import { harnessHooksSettingsTheme, type IHarnessHooksSettingsTheme } from "./theme";
 
 /** State of the new/edit dialog. */
@@ -126,13 +134,15 @@ function codeOf(error: unknown): string {
     DcfTextAreaComponent,
     DcfTranslatePipe,
     DcfHarnessModalComponent,
-    DcfHarnessHooksAdvancedComponent,
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsRowsComponent,
+    SlicePipe,
   ],
   templateUrl: "./harness-hooks-settings.component.html",
   styleUrl: "./harness-hooks-settings.component.scss",
 })
-export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit {
+export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit, OnDestroy {
   /** Theme slots of the section. */
   readonly theme: IHarnessHooksSettingsTheme = harnessHooksSettingsTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -141,7 +151,6 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
 
   private readonly defaultBase = inject(HARNESS_UI_API_BASE, { optional: true });
   private readonly defaultToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
-  protected readonly rowsClass = harnessSettingsRowsClass;
   private readonly injector = inject(Injector);
 
   /** Caller-provided classes joined to the root slot. */
@@ -185,7 +194,6 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
   readonly pending = signal<IHookConfirm | null>(null);
   readonly acknowledged = signal(false);
   readonly deleting = signal<HookEntry | null>(null);
-  readonly advancedOpen = signal(false);
 
   private sequence = 0;
 
@@ -229,11 +237,19 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
         this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark)
       );
     });
+    const refresh = toSignal(inject(TranslateService).stream(`${PREFIX}refresh`), { initialValue: "" });
+    // After every render, because the heading may be drawn after this list.
+    afterEveryRender(() => nameRefreshButton(this.host.nativeElement, refresh()));
   }
 
   /** Loads the user scope. */
   ngOnInit(): void {
+    HooksSectionHandler.list.set(this);
     void this.load();
+  }
+
+  ngOnDestroy(): void {
+    HooksSectionHandler.list.update((list) => (list === this ? undefined : list));
   }
 
   private transport(): HooksSettingsTransport {
@@ -254,12 +270,13 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
 
   /**
    * @description Read the plugin state and the hooks of the selected scope
+   * @param {boolean} [quiet] - keeps the rows on screen, with the focus, while they are read again.
    * @return {Promise<void>} resolves once the state is updated.
    * @method load
    */
-  async load(): Promise<void> {
+  async load(quiet = false): Promise<void> {
     const sequence = ++this.sequence;
-    this.loading.set(true);
+    if (!quiet) this.loading.set(true);
     this.failed.set(false);
     try {
       const transport = this.transport();
@@ -292,6 +309,7 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
       if (!status?.enabled) await transport.enablePlugin();
       const { settings } = await transport.sources();
       await transport.saveConfig({ ...normalizeHooksSettings(settings), enabled: true });
+      HooksSectionHandler.settings()?.turnedOn();
     });
   }
 
@@ -307,7 +325,7 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
     } finally {
       this.busy.set("");
     }
-    await this.load();
+    await this.load(true);
   }
 
   /**
@@ -525,7 +543,8 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
     if (this.failure()) return;
     const host = this.host.nativeElement;
     focusAfterDelete(this.injector, host, "hooks-delete", index, () =>
-      host.querySelector<HTMLElement>('[data-testid="hooks-filter"] input')
+      // Drawn by the layout, outside this list.
+      (host.closest(".ion-page") ?? host.ownerDocument).querySelector<HTMLElement>('input[type="search"]')
     );
   }
 

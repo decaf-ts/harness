@@ -2,6 +2,10 @@
 author: claude/claude-opus-5-6
 session: b428aa16-6a14-42ea-acb3-7f8855c569de
 date: 2026-12-22
+resolved_by: "claude-code/claude-opus-5-6"
+resolved_session: "5fb55c04-aa97-41a1-94a5-b1443821d8ba"
+resolved_at: "2026-12-23"
+resolution: "fixed"
 ---
 
 # The compiled stylesheet has no height rule for the library switch

@@ -22,6 +22,7 @@
         "description": "Reload skills when a skill file changes."
       },
       "installed": "Installed",
+      "preferences": "Settings",
       "searchPlaceholder": "Search skills by title…",
       "import": "Import",
       "rescan": "Scan again",

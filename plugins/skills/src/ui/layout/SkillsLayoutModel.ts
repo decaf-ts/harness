@@ -1,28 +1,81 @@
 /**
  * @module harness-skills/ui/layout/SkillsLayoutModel
  * @description Layout of the skills section of the settings.
- * @summary `top` the title, `main` the framed preferences, `bottom` the framed list of the global folder.
+ * @summary `top` the title with its buttons, `main` the tabs: the global folder, then the preferences. Each part draws
+ * its settings card.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uichild, uielement, uilayout } from "@decaf-ts/ui-decorators";
-import { DcfRendererComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
+import { uielement, uilayout, uionclick, uionrender } from "@decaf-ts/ui-decorators";
+import {
+  DcfIconComponent,
+  DcfInputFieldComponent,
+  DcfRendererComponent,
+  DcfSectionComponent,
+} from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsTabsComponent, harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessSkillsListComponent } from "../components/list/list.component";
 import { DcfHarnessSkillsPreferencesComponent } from "../components/preferences/preferences.component";
+import { SkillsSectionHandler } from "../handlers/section.handler";
 
-/** The title over the frames. */
-@uilayout("ngx-decaf-section", 1)
+/** The title, then the buttons: `left` import, `main` refresh. */
+@uilayout("ngx-decaf-section", true)
 @model()
-export class SkillsTopModel extends Model {
-  constructor(args: ModelArg<SkillsTopModel> = {}) {
+export class SkillsHeadingModel extends Model {
+  constructor(args: ModelArg<SkillsHeadingModel> = {}) {
     super(args);
   }
 
-  @uielement("ngx-decaf-card-title", { content: "settings.menu.skills", translatable: true, ariaLevel: "1" })
+  @uielement("ngx-decaf-card-title", { ...harnessSettingsHeading.title, content: "settings.menu.skills" })
   top!: string;
+
+  @uielement("ngx-decaf-button", { ...harnessSettingsHeading.secondary, label: "settings.skills.import" })
+  @uionclick(() => SkillsSectionHandler)
+  left!: string;
+
+  @uielement("ngx-decaf-icon", harnessSettingsHeading.refresh)
+  @uionclick(() => SkillsSectionHandler)
+  main!: string;
 }
 
-/** The preferences. */
+/** What is listed: `left` how many, `right` the search. */
+@uilayout("ngx-decaf-section", 4)
+@model()
+export class SkillsFilterModel extends Model {
+  constructor(args: ModelArg<SkillsFilterModel> = {}) {
+    super(args);
+  }
+
+  @uielement("ngx-decaf-card-description", { content: "", col: 2 })
+  @uionrender(() => SkillsSectionHandler)
+  left!: string;
+
+  @uielement("ngx-decaf-input", {
+    type: "search",
+    placeholder: "settings.skills.searchPlaceholder",
+    ariaLabel: "settings.skills.searchPlaceholder",
+    col: 2,
+  })
+  @uionrender(() => SkillsSectionHandler)
+  right!: string;
+}
+
+/** First tab: the global folder. */
+@uilayout("ngx-decaf-section", 1)
+@model()
+export class SkillsInstalledModel extends Model {
+  constructor(args: ModelArg<SkillsInstalledModel> = {}) {
+    super(args);
+  }
+
+  @uislot(SkillsFilterModel, { cols: 4, breakpoint: "medium" })
+  top!: string;
+
+  @uislot(DcfHarnessSkillsListComponent)
+  main!: string;
+}
+
+/** Second tab: the preferences. */
 @uilayout("ngx-decaf-section", 1)
 @model()
 export class SkillsPreferencesModel extends Model {
@@ -30,19 +83,7 @@ export class SkillsPreferencesModel extends Model {
     super(args);
   }
 
-  @uislot(DcfHarnessSkillsPreferencesComponent, "main")
-  main!: string;
-}
-
-/** The global folder: the library has no list for its rows. */
-@uilayout("ngx-decaf-section", 1)
-@model()
-export class SkillsListModel extends Model {
-  constructor(args: ModelArg<SkillsListModel> = {}) {
-    super(args);
-  }
-
-  @uislot(DcfHarnessSkillsListComponent, "main")
+  @uislot(DcfHarnessSkillsPreferencesComponent)
   main!: string;
 }
 
@@ -54,12 +95,15 @@ export class SkillsListModel extends Model {
 @uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
 @model()
 export class SkillsLayoutModel extends HarnessLayoutModel {
-  /** Read by the settings page: the section draws its own title and frame. */
+  /** Read by the settings page: the section draws its own title and cards. */
   static readonly ownCard = true;
   // Components drawn by name: listed here, the build keeps them.
   static ngxProviders = [
     DcfSectionComponent,
+    DcfIconComponent,
+    DcfInputFieldComponent,
     DcfRendererComponent,
+    DcfHarnessSettingsTabsComponent,
     DcfHarnessSkillsListComponent,
     DcfHarnessSkillsPreferencesComponent,
   ];
@@ -68,12 +112,14 @@ export class SkillsLayoutModel extends HarnessLayoutModel {
     super(args);
   }
 
-  @uichild(SkillsTopModel.name, "ngx-decaf-section", { breakpoint: "medium" })
+  @uislot(SkillsHeadingModel, { flexMode: true, breakpoint: "medium" })
   override top!: string;
 
-  @uichild(SkillsPreferencesModel.name, "ngx-decaf-section", { framed: true, padding: "blank", breakpoint: "medium" })
+  @uislot(DcfHarnessSettingsTabsComponent, {
+    tabs: [
+      { title: "settings.skills.installed", layout: SkillsInstalledModel },
+      { title: "settings.skills.preferences", layout: SkillsPreferencesModel },
+    ],
+  })
   override main!: string;
-
-  @uichild(SkillsListModel.name, "ngx-decaf-section", { framed: true, padding: "blank", breakpoint: "medium" })
-  override bottom!: string;
 }

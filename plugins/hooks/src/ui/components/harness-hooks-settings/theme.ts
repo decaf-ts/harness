@@ -15,18 +15,12 @@ import { harnessSettingsRowTheme, type IHarnessSettingsItemTheme } from "@decaf-
 export interface IHarnessHooksSettingsTheme {
   readonly root: string;
   readonly section: string;
-  readonly toolbar: string;
   readonly scope: string;
-  readonly count: string;
-  readonly search: string;
-  readonly headingRow: string;
-  readonly heading: string;
   readonly actions: string;
   readonly button: string;
   readonly buttonPrimary: string;
   readonly buttonDanger: string;
   readonly iconButton: string;
-  readonly list: string;
   /** Theme of the settings item that is one row: a command in monospace. */
   readonly rowItem: Partial<IHarnessSettingsItemTheme>;
   readonly rowMain: string;
@@ -53,8 +47,6 @@ export interface IHarnessHooksSettingsTheme {
   readonly input: string;
   readonly textarea: string;
   readonly fieldError: string;
-  readonly advanced: string;
-  readonly disclosure: string;
 }
 
 const focus =
@@ -72,21 +64,14 @@ const warning =
  * @type {IHarnessHooksSettingsTheme}
  */
 export const harnessHooksSettingsTheme = {
-  root: "dcf-harness-hooks-settings flex min-w-0 flex-col gap-3 py-6 text-gray-900 dark:text-white",
-  section: "flex flex-col gap-3 px-6",
-  toolbar: "flex flex-wrap items-center gap-3",
+  root: "dcf-harness-hooks-settings flex min-w-0 flex-col gap-6 text-gray-900 dark:text-white",
+  section: "flex flex-col gap-3 px-6 py-4",
   scope: "w-full sm:w-52",
-  count: "text-sm font-medium whitespace-nowrap",
-  search: "w-full sm:ml-auto sm:w-72",
-  headingRow:
-    "flex flex-wrap items-center justify-between gap-3",
-  heading: "m-0 text-base font-semibold",
   actions: "flex flex-wrap items-center gap-2",
   button: `${button} ${neutral}`,
   buttonPrimary: `${button} border-primary-500 bg-primary-500 text-white hover:bg-primary-600 dark:border-primary-400`,
   buttonDanger: `${button} border-error-600 bg-error-600 text-white hover:bg-error-700 dark:border-error-500`,
   iconButton: `${button} ${neutral} inline-flex size-8 items-center justify-center px-0`,
-  list: "border-t border-[var(--dcf-harness-color-border)]",
   rowItem: {
     ...harnessSettingsRowTheme,
     label: "font-mono text-sm break-words [overflow-wrap:anywhere] text-[var(--dcf-harness-fg)]",
@@ -119,6 +104,4 @@ export const harnessHooksSettingsTheme = {
   input: `min-h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 ${focus}`,
   textarea: "resize-y py-1 font-mono",
   fieldError: "m-0 text-xs text-error-600 dark:text-error-400",
-  advanced: "flex flex-col gap-3 border-t border-[var(--dcf-harness-color-border)] py-3",
-  disclosure: `inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-sm font-semibold text-gray-900 dark:text-white ${focus}`,
 } as const satisfies IHarnessHooksSettingsTheme;

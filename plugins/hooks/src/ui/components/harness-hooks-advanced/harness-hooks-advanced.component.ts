@@ -1,26 +1,26 @@
 /**
  * @module harness-hooks/ui/components/harness-hooks-advanced/harness-hooks-advanced.component
- * @description "Advanced" group of the Hooks settings (`ngx-decaf-harness-hooks-advanced`).
+ * @description Settings tab of the Hooks section (`ngx-decaf-harness-hooks-advanced`).
  * @summary Renders the master switch, the hook defaults and the configured hook
  * source files with their status badges, the read-only command list and trust
  * action for untrusted project files, the add-source form and the removal
  * confirmation in the shared modal. It validates through the shared {@link validateHooksSettings}
  * table (disabling `Save` while invalid), saves through
  * `POST /plugins/@decaf-ts%2Fharness-hooks/config`, enables the plugin when the
- * switch turns it on while off, then reloads `GET /hooks/sources` and emits
- * `changed`.
+ * switch turns it on while off, then reloads `GET /hooks/sources` and
+ * the list of the other tab, through `HooksSectionHandler`.
  */
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  OnDestroy,
   OnInit,
   computed,
   effect,
   inject,
   input,
   model,
-  output,
   signal,
   untracked,
 } from "@angular/core";
@@ -40,7 +40,7 @@ import {
   NgxMediaService,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
-import { DcfHarnessSettingsItemComponent, harnessSettingsRowsClass } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, harnessSettingsRowsClass } from "@decaf-ts/harness-core/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
   HookDialect,
@@ -56,6 +56,7 @@ import {
   validateHooksSettings,
   isValidHookPath,
 } from "../../../shared/settings";
+import { HooksSectionHandler } from "../../handlers/section.handler";
 import { HooksSettingsClient } from "../../transport/hooks-settings.client";
 import { HOOKS_SETTINGS_TRANSPORT } from "../../transport/hooks-settings.transport";
 import type { IHooksSettingsTheme } from "./theme";
@@ -95,13 +96,14 @@ function errorMessageOf(error: unknown): string {
     DcfTextAreaComponent,
     DcfTranslatePipe,
     DcfHarnessModalComponent,
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
   ],
   templateUrl: "./harness-hooks-advanced.component.html",
   styleUrl: "./harness-hooks-advanced.component.scss",
 })
 export class DcfHarnessHooksAdvancedComponent
-  implements IDecafComponent, OnInit
+  implements IDecafComponent, OnInit, OnDestroy
 {
   /** Theme slots of the Hooks settings section. */
   readonly theme: IHooksSettingsTheme = hooksSettingsTheme;
@@ -129,9 +131,6 @@ export class DcfHarnessHooksAdvancedComponent
   readonly apiBaseUrl = input("");
   /** Bearer token supplied by the settings host, when configured. */
   readonly apiToken = input<string | undefined>(undefined);
-
-  /** Emits after the settings were saved or a source was trusted. */
-  readonly changed = output<void>();
 
   /** Unique title id for `aria-labelledby`. */
   readonly headingId = computed(() => `${this.uid()}-title`);
@@ -267,7 +266,24 @@ export class DcfHarnessHooksAdvancedComponent
    * @method ngOnInit
    */
   ngOnInit(): void {
+    HooksSectionHandler.settings.set(this);
     void this.load();
+  }
+
+  ngOnDestroy(): void {
+    HooksSectionHandler.settings.update((form) => (form === this ? undefined : form));
+  }
+
+  /**
+   * @description Follow the "Turn hooks on" of the list
+   * @summary Only the switch changes, so what was typed stays, and a later save does not turn the hooks off again.
+   * @return {void}
+   * @method turnedOn
+   */
+  turnedOn(): void {
+    this.pluginEnabled.set(true);
+    this.sourcesCheckedHint.set(false);
+    this.formEnabled.set(true);
   }
 
   private transport(): HooksSettingsTransport {
@@ -369,7 +385,7 @@ export class DcfHarnessHooksAdvancedComponent
       await transport.saveConfig(settings);
       await this.load();
       if (!this.loadError()) this.saved.set(true);
-      this.changed.emit();
+      void HooksSectionHandler.list()?.load();
     } catch (error: unknown) {
       this.saveError.set(errorMessageOf(error));
     } finally {
@@ -396,7 +412,7 @@ export class DcfHarnessHooksAdvancedComponent
         sha256: view.sha256,
       });
       await this.load();
-      this.changed.emit();
+      void HooksSectionHandler.list()?.load();
       this.focusAfterReload(`hooks-remove-${view.id}`);
     } catch (error: unknown) {
       this.saveError.set(errorMessageOf(error));

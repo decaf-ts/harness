@@ -2,13 +2,17 @@
  * @module harness-skills/ui/components/list
  * @description The global skills folder in Settings > Skills.
  * @summary Each skill is a settings item with a switch, a preview and a delete button. It imports the skills of
- * Claude Code, Codex CLI and OpenCode. Switching a skill writes `excludedSkills`; only the delete removes a folder.
+ * Claude Code, Codex CLI and OpenCode. The title, the buttons, the count and the search are in the layout model, and
+ * reach this list through `SkillsSectionHandler`. Switching a skill writes `excludedSkills`; only the delete removes a folder.
  */
+import { SlicePipe } from "@angular/common";
+import { toSignal } from "@angular/core/rxjs-interop";
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   EnvironmentInjector,
+  afterEveryRender,
   computed,
   effect,
   inject,
@@ -17,14 +21,13 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import type { OnInit } from "@angular/core";
+import type { OnDestroy, OnInit } from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
   DcfCheckboxComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
-  DcfInputFieldComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -39,14 +42,17 @@ import type {
   SkillLibraryRow,
 } from "@decaf-ts/harness/shared";
 import {
+  DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPreviewComponent,
+  DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
   harnessSettingsRowTheme,
-  harnessSettingsRowsClass,
+  nameRefreshButton,
 } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent } from "@harness/ui";
 import { TranslateService } from "@ngx-translate/core";
+import { SkillsSectionHandler } from "../../handlers/section.handler";
 import { SKILL_LIBRARY_TRANSPORT } from "../../transport/token";
 import type { IHarnessSkillsListTheme } from "./theme";
 import { harnessSkillsListTheme } from "./theme";
@@ -65,17 +71,19 @@ function messageOf(error: unknown): string {
     DcfCheckboxComponent,
     DcfEmptyStateComponent,
     DcfIconComponent,
-    DcfInputFieldComponent,
     DcfTranslatePipe,
+    SlicePipe,
     DcfHarnessModalComponent,
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsPreviewComponent,
+    DcfHarnessSettingsRowsComponent,
   ],
   templateUrl: "./list.component.html",
   styleUrl: "./list.component.scss",
 })
 export class DcfHarnessSkillsListComponent
-  implements IDecafComponent, OnInit
+  implements IDecafComponent, OnInit, OnDestroy
 {
   readonly theme: IHarnessSkillsListTheme = harnessSkillsListTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -83,7 +91,6 @@ export class DcfHarnessSkillsListComponent
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
   protected readonly rowTheme = harnessSettingsRowTheme;
-  protected readonly rowsClass = harnessSettingsRowsClass;
 
   readonly className = input("");
   readonly uid = input(`dcf-harness-skills-${generateRandomValue()}`);
@@ -155,10 +162,18 @@ export class DcfHarnessSkillsListComponent
         )
       );
     });
+    const refresh = toSignal(this.translate.stream("settings.skills.rescan"), { initialValue: "" });
+    // After every render, because the heading may be drawn after this list.
+    afterEveryRender(() => nameRefreshButton(this.host.nativeElement, refresh()));
   }
 
   ngOnInit(): void {
+    SkillsSectionHandler.list.set(this);
     void this.load();
+  }
+
+  ngOnDestroy(): void {
+    SkillsSectionHandler.list.update((list) => (list === this ? undefined : list));
   }
 
   /** Read the list. */
@@ -221,7 +236,8 @@ export class DcfHarnessSkillsListComponent
     }
     const host = this.host.nativeElement;
     focusAfterDelete(this.injector, host, "skills-delete", index, () =>
-      host.querySelector<HTMLElement>('[data-testid="skills-search"] input')
+      // Drawn by the layout, outside this list.
+      (host.closest(".ion-page") ?? host.ownerDocument).querySelector<HTMLElement>('input[type="search"]')
     );
   }
 

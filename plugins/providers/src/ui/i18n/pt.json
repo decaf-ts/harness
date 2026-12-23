@@ -53,7 +53,8 @@
         "modelList": "Lista de modelos",
         "searchModels": "Buscar modelos",
         "vision": "Visão",
-        "moveModel": "Mover {model} com as setas para cima e para baixo",
+        "defaultBadge": "Padrão",
+        "setDefaultModel": "Usar {model} como modelo padrão",
         "testModel": "Testar o modelo {model}",
         "editModel": "Editar o modelo {model}",
         "useModel": "Usar {model}",
@@ -64,6 +65,7 @@
         "saveModel": "Salvar",
         "cancel": "Cancelar",
         "deleteModel": "Excluir modelo",
+        "deleteModelNamed": "Excluir o modelo {model}",
         "deleteModelTitle": "Excluir modelo",
         "deleteModelMessage": "Excluir {model} deste provedor?"
       }

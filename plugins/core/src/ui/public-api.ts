@@ -7,6 +7,12 @@ export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
 export * from "./shell";
 export { focusAfterDelete } from "./helpers/row-focus";
+export {
+  bindSettingsFilter,
+  harnessSettingsHeading,
+  nameRefreshButton,
+} from "./helpers/section-parts";
+export type { HarnessSettingsFilter } from "./helpers/section-parts";
 export { GENERAL_SECTION } from "./helpers/settings-tabs";
 export type {
   GeneralSettingsApi,
@@ -16,11 +22,14 @@ export type {
 } from "./helpers/settings-tabs";
 export { HarnessBrandingAssetRowComponent } from "./components/settings/asset-row/asset-row.component";
 export { DcfHarnessSettingsCardComponent } from "./components/settings/card/card.component";
+export { harnessSettingsCardSurfaceClass } from "./components/settings/card/theme";
 export type { IHarnessSettingsCardTheme } from "./components/settings/card/theme";
 export { DcfHarnessSettingsFormComponent } from "./components/settings/form/form.component";
 export { DcfHarnessSettingsItemComponent } from "./components/settings/item/item.component";
 export type { IHarnessSettingsItemTheme } from "./components/settings/item/theme";
 export { harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
+export { DcfHarnessSettingsRowsComponent } from "./components/settings/rows/rows.component";
+export type { IHarnessSettingsRowsTheme } from "./components/settings/rows/theme";
 export { DcfHarnessSettingsPreviewComponent } from "./components/settings/preview/preview.component";
 export { DcfHarnessSettingsPageComponent } from "./components/settings/page/page.component";
 export type { IHarnessSettingsPageTheme } from "./components/settings/page/theme";

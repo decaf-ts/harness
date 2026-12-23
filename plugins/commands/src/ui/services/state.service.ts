@@ -106,10 +106,10 @@ export class DcfHarnessCommandsService {
     return this.load();
   }
 
-  /** Reads the workspaces and the rows of the selected scope. */
-  async load(): Promise<void> {
+  /** Reads the workspaces and the rows of the selected scope; `quiet` keeps the rows on screen meanwhile. */
+  async load(quiet = false): Promise<void> {
     const turn = ++this.turn;
-    this.loading.set(true);
+    if (!quiet) this.loading.set(true);
     this.failed.set(false);
     try {
       const projects = await this.transport.projects();
@@ -218,7 +218,8 @@ export class DcfHarnessCommandsService {
     try {
       if (!(await confirm())) return;
       await this.transport.delete(row.id);
-      await this.load();
+      // The list stays, and with it the focus and the pages loaded.
+      await this.load(true);
     } catch (error) {
       this.actionError.set(this.messageOf(error));
     }

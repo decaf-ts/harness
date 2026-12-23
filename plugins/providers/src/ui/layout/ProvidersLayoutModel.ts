@@ -16,6 +16,7 @@ import {
   DcfRendererComponent,
   DcfSectionComponent,
 } from "@decaf-ts/for-angular";
+import { harnessSettingsCardSurfaceClass } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessProvidersListComponent } from "../components/list/list.component";
 import { DcfHarnessProvidersModelsComponent } from "../components/models/models.component";
@@ -179,6 +180,7 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   // of the theme (its own colour is a fixed light grey), hidden below the `@m` width of the columns.
   @uislot(ProvidersBodyModel, {
     framed: true,
+    className: harnessSettingsCardSurfaceClass,
     cols: 4,
     breakpoint: "medium",
     gap: "small",

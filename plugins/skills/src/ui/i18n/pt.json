@@ -22,6 +22,7 @@
         "description": "Recarregar as skills quando um arquivo de skill mudar."
       },
       "installed": "Instaladas",
+      "preferences": "Configurações",
       "searchPlaceholder": "Pesquisar skills por título…",
       "import": "Importar",
       "rescan": "Escanear de novo",

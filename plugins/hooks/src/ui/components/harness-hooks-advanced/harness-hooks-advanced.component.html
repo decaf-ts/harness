@@ -1,535 +1,537 @@
 <section
   [class]="elementClass()"
   data-testid="hooks-advanced"
-  [attr.aria-label]="'settings.hooks.manage.advanced' | translate"
+  [attr.aria-label]="'settings.hooks.preferences' | translate"
 >
-  <div [class]="theme.section">
-    @if (loading()) {
-      <p
-        [class]="theme.notice"
-        role="status"
-        aria-live="polite"
-        data-testid="hooks-loading"
-      >
-        {{ "settings.hooks.loading" | translate }}
-      </p>
-    }
-
-    @if (loadError(); as message) {
-      <div
-        [class]="theme.error"
-        role="alert"
-        aria-live="assertive"
-        data-testid="hooks-load-error"
-      >
-        <span>{{
-          "settings.hooks.loadError" | translate: { message: message }
-        }}</span>
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.button"
-          data-testid="hooks-retry"
-          (clickEvent)="load()"
+  <ngx-decaf-harness-settings-card>
+    <div [class]="theme.section + ' py-4 empty:hidden'">
+      @if (loading()) {
+        <p
+          [class]="theme.notice"
+          role="status"
+          aria-live="polite"
+          data-testid="hooks-loading"
         >
-          {{ "settings.hooks.retry" | translate }}
-        </ngx-decaf-button>
-      </div>
-    }
-
-    @if (!loading() && !loadError()) {
-      @if (sourcesCheckedHint()) {
-        <p [class]="theme.notice" data-testid="hooks-off-hint">
-          {{ "settings.hooks.offHint" | translate }}
+          {{ "settings.hooks.loading" | translate }}
         </p>
       }
 
-      @if (saveError(); as message) {
-        <p
+      @if (loadError(); as message) {
+        <div
           [class]="theme.error"
           role="alert"
           aria-live="assertive"
-          data-testid="hooks-save-error"
+          data-testid="hooks-load-error"
         >
-          {{ "settings.hooks.saveError" | translate: { message: message } }}
-        </p>
+          <span>{{
+            "settings.hooks.loadError" | translate: { message: message }
+          }}</span>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.button"
+            data-testid="hooks-retry"
+            (clickEvent)="load()"
+          >
+            {{ "settings.hooks.retry" | translate }}
+          </ngx-decaf-button>
+        </div>
       }
 
-      @if (saved()) {
-        <p
-          [class]="theme.success"
-          role="status"
-          aria-live="polite"
-          data-testid="hooks-save-success"
-        >
-          {{ "settings.hooks.saved" | translate }}
-        </p>
+      @if (!loading() && !loadError()) {
+        @if (sourcesCheckedHint()) {
+          <p [class]="theme.notice" data-testid="hooks-off-hint">
+            {{ "settings.hooks.offHint" | translate }}
+          </p>
+        }
+
+        @if (saveError(); as message) {
+          <p
+            [class]="theme.error"
+            role="alert"
+            aria-live="assertive"
+            data-testid="hooks-save-error"
+          >
+            {{ "settings.hooks.saveError" | translate: { message: message } }}
+          </p>
+        }
+
+        @if (saved()) {
+          <p
+            [class]="theme.success"
+            role="status"
+            aria-live="polite"
+            data-testid="hooks-save-success"
+          >
+            {{ "settings.hooks.saved" | translate }}
+          </p>
+        }
       }
-    }
-  </div>
+    </div>
 
-  @if (!loading() && !loadError()) {
-    <form
-      novalidate
-      [class]="theme.form"
-      data-testid="hooks-form"
-      (submit)="handleSubmit($event)"
-    >
-      <ngx-decaf-harness-settings-item label="settings.hooks.enabled">
-        <ngx-decaf-checkbox
-          [for]="fieldId('enabled')"
-          [name]="'enabled'"
-          [switcher]="true"
-          [checked]="formEnabled()"
-          data-testid="hooks-enabled"
-          (changeEvent)="formEnabled.set(valueOf($event) === 'true')"
-        ></ngx-decaf-checkbox>
-      </ngx-decaf-harness-settings-item>
-
-      <ngx-decaf-harness-settings-item
-        label="settings.hooks.timeout"
-        helperText="settings.hooks.timeoutHint"
+    @if (!loading() && !loadError()) {
+      <form
+        novalidate
+        [class]="theme.form"
+        data-testid="hooks-form"
+        (submit)="handleSubmit($event)"
       >
-        <ngx-decaf-input
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          [for]="fieldId('timeout')"
-          [name]="'defaultTimeoutSec'"
-          [className]="
-            errorKey('defaultTimeoutSec') ? theme.inputInvalid : theme.input
-          "
-          data-testid="hooks-timeout"
-          [value]="formTimeout()"
-          [ariaDescribedBy]="describedBy('defaultTimeoutSec', false)"
-          [error]="!!errorKey('defaultTimeoutSec')"
-          (inputEvent)="formTimeout.set(valueOf($event))"
-        ></ngx-decaf-input>
-        @if (errorKey("defaultTimeoutSec"); as key) {
-          <p
-            [class]="theme.fieldError"
-            role="alert"
-            aria-live="assertive"
-            [id]="fieldErrorId('defaultTimeoutSec')"
-            data-testid="hooks-timeout-error"
-          >
-            {{ key | translate }}
-          </p>
-        }
-      </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item label="settings.hooks.enabled">
+          <ngx-decaf-checkbox
+            [for]="fieldId('enabled')"
+            [name]="'enabled'"
+            [switcher]="true"
+            [checked]="formEnabled()"
+            data-testid="hooks-enabled"
+            (changeEvent)="formEnabled.set(valueOf($event) === 'true')"
+          ></ngx-decaf-checkbox>
+        </ngx-decaf-harness-settings-item>
 
-      <ngx-decaf-harness-settings-item
-        label="settings.hooks.stderrCap"
-        helperText="settings.hooks.stderrCapHint"
-      >
-        <ngx-decaf-input
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          [for]="fieldId('stderr')"
-          [name]="'stderrSummaryMaxChars'"
-          [className]="
-            errorKey('stderrSummaryMaxChars') ? theme.inputInvalid : theme.input
-          "
-          data-testid="hooks-stderr"
-          [value]="formStderrCap()"
-          [ariaDescribedBy]="describedBy('stderrSummaryMaxChars', false)"
-          [error]="!!errorKey('stderrSummaryMaxChars')"
-          (inputEvent)="formStderrCap.set(valueOf($event))"
-        ></ngx-decaf-input>
-        @if (errorKey("stderrSummaryMaxChars"); as key) {
-          <p
-            [class]="theme.fieldError"
-            role="alert"
-            aria-live="assertive"
-            [id]="fieldErrorId('stderrSummaryMaxChars')"
-            data-testid="hooks-stderr-error"
-          >
-            {{ key | translate }}
-          </p>
-        }
-      </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item
+          label="settings.hooks.timeout"
+          helperText="settings.hooks.timeoutHint"
+        >
+          <ngx-decaf-input
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            [for]="fieldId('timeout')"
+            [name]="'defaultTimeoutSec'"
+            [className]="
+              errorKey('defaultTimeoutSec') ? theme.inputInvalid : theme.input
+            "
+            data-testid="hooks-timeout"
+            [value]="formTimeout()"
+            [ariaDescribedBy]="describedBy('defaultTimeoutSec', false)"
+            [error]="!!errorKey('defaultTimeoutSec')"
+            (inputEvent)="formTimeout.set(valueOf($event))"
+          ></ngx-decaf-input>
+          @if (errorKey("defaultTimeoutSec"); as key) {
+            <p
+              [class]="theme.fieldError"
+              role="alert"
+              aria-live="assertive"
+              [id]="fieldErrorId('defaultTimeoutSec')"
+              data-testid="hooks-timeout-error"
+            >
+              {{ key | translate }}
+            </p>
+          }
+        </ngx-decaf-harness-settings-item>
 
-      <ngx-decaf-harness-settings-item
-        label="settings.hooks.continuations"
-        helperText="settings.hooks.continuationsHint"
-      >
-        <ngx-decaf-input
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          [for]="fieldId('continuations')"
-          [name]="'maxStopContinuations'"
-          [className]="
-            errorKey('maxStopContinuations') ? theme.inputInvalid : theme.input
-          "
-          data-testid="hooks-continuations"
-          [value]="formContinuations()"
-          [ariaDescribedBy]="describedBy('maxStopContinuations', false)"
-          [error]="!!errorKey('maxStopContinuations')"
-          (inputEvent)="formContinuations.set(valueOf($event))"
-        ></ngx-decaf-input>
-        @if (errorKey("maxStopContinuations"); as key) {
-          <p
-            [class]="theme.fieldError"
-            role="alert"
-            aria-live="assertive"
-            [id]="fieldErrorId('maxStopContinuations')"
-            data-testid="hooks-continuations-error"
-          >
-            {{ key | translate }}
-          </p>
-        }
-      </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item
+          label="settings.hooks.stderrCap"
+          helperText="settings.hooks.stderrCapHint"
+        >
+          <ngx-decaf-input
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            [for]="fieldId('stderr')"
+            [name]="'stderrSummaryMaxChars'"
+            [className]="
+              errorKey('stderrSummaryMaxChars') ? theme.inputInvalid : theme.input
+            "
+            data-testid="hooks-stderr"
+            [value]="formStderrCap()"
+            [ariaDescribedBy]="describedBy('stderrSummaryMaxChars', false)"
+            [error]="!!errorKey('stderrSummaryMaxChars')"
+            (inputEvent)="formStderrCap.set(valueOf($event))"
+          ></ngx-decaf-input>
+          @if (errorKey("stderrSummaryMaxChars"); as key) {
+            <p
+              [class]="theme.fieldError"
+              role="alert"
+              aria-live="assertive"
+              [id]="fieldErrorId('stderrSummaryMaxChars')"
+              data-testid="hooks-stderr-error"
+            >
+              {{ key | translate }}
+            </p>
+          }
+        </ngx-decaf-harness-settings-item>
 
-      <ngx-decaf-harness-settings-item
-        label="settings.hooks.passthrough"
-        helperText="settings.hooks.passthroughHint"
-      >
-        <ngx-decaf-text-area
-          [rows]="2"
-          [for]="fieldId('passthrough')"
-          [name]="'envPassthrough'"
-          [className]="
-            (errorKey('envPassthrough') ? theme.inputInvalid : theme.input) +
-            ' ' +
-            theme.textarea
-          "
-          data-testid="hooks-passthrough"
-          [value]="formPassthrough()"
-          [ariaDescribedBy]="describedBy('envPassthrough', false)"
-          [error]="!!errorKey('envPassthrough')"
-          (inputEvent)="formPassthrough.set(valueOf($event))"
-        ></ngx-decaf-text-area>
-        @if (errorKey("envPassthrough"); as key) {
-          <p
-            [class]="theme.fieldError"
-            role="alert"
-            aria-live="assertive"
-            [id]="fieldErrorId('envPassthrough')"
-            data-testid="hooks-passthrough-error"
-          >
-            {{ key | translate }}
-          </p>
-        }
-      </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item
+          label="settings.hooks.continuations"
+          helperText="settings.hooks.continuationsHint"
+        >
+          <ngx-decaf-input
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            [for]="fieldId('continuations')"
+            [name]="'maxStopContinuations'"
+            [className]="
+              errorKey('maxStopContinuations') ? theme.inputInvalid : theme.input
+            "
+            data-testid="hooks-continuations"
+            [value]="formContinuations()"
+            [ariaDescribedBy]="describedBy('maxStopContinuations', false)"
+            [error]="!!errorKey('maxStopContinuations')"
+            (inputEvent)="formContinuations.set(valueOf($event))"
+          ></ngx-decaf-input>
+          @if (errorKey("maxStopContinuations"); as key) {
+            <p
+              [class]="theme.fieldError"
+              role="alert"
+              aria-live="assertive"
+              [id]="fieldErrorId('maxStopContinuations')"
+              data-testid="hooks-continuations-error"
+            >
+              {{ key | translate }}
+            </p>
+          }
+        </ngx-decaf-harness-settings-item>
 
-      <ngx-decaf-harness-settings-item
-        label="settings.hooks.projectDir"
-        helperText="settings.hooks.projectDirHint"
-      >
-        <ngx-decaf-input
-          type="text"
-          autocomplete="off"
-          [for]="fieldId('projectDir')"
-          [name]="'projectDir'"
-          [className]="
-            errorKey('projectDir') ? theme.inputInvalid : theme.input
-          "
-          data-testid="hooks-project-dir"
-          [value]="formProjectDir()"
-          [ariaDescribedBy]="describedBy('projectDir', false)"
-          [error]="!!errorKey('projectDir')"
-          (inputEvent)="formProjectDir.set(valueOf($event))"
-        ></ngx-decaf-input>
-        @if (errorKey("projectDir"); as key) {
-          <p
-            [class]="theme.fieldError"
-            role="alert"
-            aria-live="assertive"
-            [id]="fieldErrorId('projectDir')"
-            data-testid="hooks-project-dir-error"
-          >
-            {{ key | translate }}
-          </p>
-        }
-      </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item
+          label="settings.hooks.passthrough"
+          helperText="settings.hooks.passthroughHint"
+        >
+          <ngx-decaf-text-area
+            [rows]="2"
+            [for]="fieldId('passthrough')"
+            [name]="'envPassthrough'"
+            [className]="
+              (errorKey('envPassthrough') ? theme.inputInvalid : theme.input) +
+              ' ' +
+              theme.textarea
+            "
+            data-testid="hooks-passthrough"
+            [value]="formPassthrough()"
+            [ariaDescribedBy]="describedBy('envPassthrough', false)"
+            [error]="!!errorKey('envPassthrough')"
+            (inputEvent)="formPassthrough.set(valueOf($event))"
+          ></ngx-decaf-text-area>
+          @if (errorKey("envPassthrough"); as key) {
+            <p
+              [class]="theme.fieldError"
+              role="alert"
+              aria-live="assertive"
+              [id]="fieldErrorId('envPassthrough')"
+              data-testid="hooks-passthrough-error"
+            >
+              {{ key | translate }}
+            </p>
+          }
+        </ngx-decaf-harness-settings-item>
 
-      <ngx-decaf-harness-settings-item
-        label="settings.hooks.pluginRoot"
-        helperText="settings.hooks.pluginRootHint"
-      >
-        <ngx-decaf-input
-          type="text"
-          autocomplete="off"
-          [for]="fieldId('pluginRoot')"
-          [name]="'pluginRoot'"
-          [className]="
-            errorKey('pluginRoot') ? theme.inputInvalid : theme.input
-          "
-          data-testid="hooks-plugin-root"
-          [value]="formPluginRoot()"
-          [ariaDescribedBy]="describedBy('pluginRoot', false)"
-          [error]="!!errorKey('pluginRoot')"
-          (inputEvent)="formPluginRoot.set(valueOf($event))"
-        ></ngx-decaf-input>
-        @if (errorKey("pluginRoot"); as key) {
-          <p
-            [class]="theme.fieldError"
-            role="alert"
-            aria-live="assertive"
-            [id]="fieldErrorId('pluginRoot')"
-            data-testid="hooks-plugin-root-error"
-          >
-            {{ key | translate }}
-          </p>
-        }
-      </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item
+          label="settings.hooks.projectDir"
+          helperText="settings.hooks.projectDirHint"
+        >
+          <ngx-decaf-input
+            type="text"
+            autocomplete="off"
+            [for]="fieldId('projectDir')"
+            [name]="'projectDir'"
+            [className]="
+              errorKey('projectDir') ? theme.inputInvalid : theme.input
+            "
+            data-testid="hooks-project-dir"
+            [value]="formProjectDir()"
+            [ariaDescribedBy]="describedBy('projectDir', false)"
+            [error]="!!errorKey('projectDir')"
+            (inputEvent)="formProjectDir.set(valueOf($event))"
+          ></ngx-decaf-input>
+          @if (errorKey("projectDir"); as key) {
+            <p
+              [class]="theme.fieldError"
+              role="alert"
+              aria-live="assertive"
+              [id]="fieldErrorId('projectDir')"
+              data-testid="hooks-project-dir-error"
+            >
+              {{ key | translate }}
+            </p>
+          }
+        </ngx-decaf-harness-settings-item>
 
-      <section [class]="theme.sources" aria-label="Hook sources">
-        <div [class]="theme.section">
-          <div [class]="theme.actions">
-            <h4 [class]="theme.sectionTitle">
-              {{ "settings.hooks.sourcesTitle" | translate }}
-            </h4>
-            @if (!addingSource()) {
-              <ngx-decaf-button
-                type="button"
-                [unstyled]="true"
-                [className]="theme.button"
-                data-testid="hooks-add-source"
-                (clickEvent)="startAdd()"
-              >
-                {{ "settings.hooks.addSource" | translate }}
-              </ngx-decaf-button>
-            }
-          </div>
+        <ngx-decaf-harness-settings-item
+          label="settings.hooks.pluginRoot"
+          helperText="settings.hooks.pluginRootHint"
+        >
+          <ngx-decaf-input
+            type="text"
+            autocomplete="off"
+            [for]="fieldId('pluginRoot')"
+            [name]="'pluginRoot'"
+            [className]="
+              errorKey('pluginRoot') ? theme.inputInvalid : theme.input
+            "
+            data-testid="hooks-plugin-root"
+            [value]="formPluginRoot()"
+            [ariaDescribedBy]="describedBy('pluginRoot', false)"
+            [error]="!!errorKey('pluginRoot')"
+            (inputEvent)="formPluginRoot.set(valueOf($event))"
+          ></ngx-decaf-input>
+          @if (errorKey("pluginRoot"); as key) {
+            <p
+              [class]="theme.fieldError"
+              role="alert"
+              aria-live="assertive"
+              [id]="fieldErrorId('pluginRoot')"
+              data-testid="hooks-plugin-root-error"
+            >
+              {{ key | translate }}
+            </p>
+          }
+        </ngx-decaf-harness-settings-item>
 
-          @if (addingSource()) {
-            <div [class]="theme.addForm" data-testid="hooks-add-form">
-              <div [class]="theme.field">
-                <ngx-decaf-label
-                  [for]="fieldId('add-scope')"
-                  [label]="'settings.hooks.scopeLabel'"
-                  [className]="theme.label"
-                ></ngx-decaf-label>
-                <ngx-decaf-select
-                  [for]="fieldId('add-scope')"
-                  [name]="'add-scope'"
-                  [className]="theme.input"
-                  data-testid="hooks-add-scope"
-                  [options]="scopeOptions"
-                  [value]="addScope()"
-                  [translatable]="true"
-                  (changeEvent)="handleAddScope($event)"
-                ></ngx-decaf-select>
-              </div>
-              <div [class]="theme.field">
-                <ngx-decaf-label
-                  [for]="fieldId('add-dialect')"
-                  [label]="'settings.hooks.dialectLabel'"
-                  [className]="theme.label"
-                ></ngx-decaf-label>
-                <ngx-decaf-select
-                  [for]="fieldId('add-dialect')"
-                  [name]="'add-dialect'"
-                  [className]="theme.input"
-                  data-testid="hooks-add-dialect"
-                  [options]="dialectOptions"
-                  [value]="addDialect()"
-                  [translatable]="true"
-                  (changeEvent)="handleAddDialect($event)"
-                ></ngx-decaf-select>
-              </div>
-              <div [class]="theme.field">
-                <ngx-decaf-label
-                  [for]="fieldId('add-path')"
-                  [label]="'settings.hooks.pathLabel'"
-                  [className]="theme.label"
-                ></ngx-decaf-label>
-                <ngx-decaf-input
-                  type="text"
-                  autocomplete="off"
-                  [for]="fieldId('add-path')"
-                  [name]="'add-path'"
-                  [className]="
-                    addPathInvalid() ? theme.inputInvalid : theme.input
-                  "
-                  data-testid="hooks-add-path"
-                  [value]="addPath()"
-                  [ariaDescribedBy]="fieldErrorId('add-path')"
-                  [error]="addPathInvalid()"
-                  (inputEvent)="handleAddPath($event)"
-                ></ngx-decaf-input>
-                <p [class]="theme.fieldHint" [id]="fieldHintId('add-path')">
-                  {{ "settings.hooks.pathHint" | translate }}
-                </p>
-                @if (addPathInvalid()) {
-                  <p
-                    [class]="theme.fieldError"
-                    role="alert"
-                    aria-live="assertive"
-                    [id]="fieldErrorId('add-path')"
-                    data-testid="hooks-add-path-error"
-                  >
-                    {{ "settings.hooks.errors.invalid-path" | translate }}
-                  </p>
-                }
-              </div>
-              <div [class]="theme.actions">
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.buttonPrimary"
-                  data-testid="hooks-add-confirm"
-                  (clickEvent)="addSource()"
-                >
-                  {{ "settings.hooks.addSource" | translate }}
-                </ngx-decaf-button>
+        <section [class]="theme.sources" aria-label="Hook sources">
+          <div [class]="theme.section">
+            <div [class]="theme.actions">
+              <h4 [class]="theme.sectionTitle">
+                {{ "settings.hooks.sourcesTitle" | translate }}
+              </h4>
+              @if (!addingSource()) {
                 <ngx-decaf-button
                   type="button"
                   [unstyled]="true"
                   [className]="theme.button"
-                  data-testid="hooks-add-cancel"
-                  (clickEvent)="cancelAdd()"
+                  data-testid="hooks-add-source"
+                  (clickEvent)="startAdd()"
                 >
-                  {{ "settings.hooks.cancel" | translate }}
+                  {{ "settings.hooks.addSource" | translate }}
                 </ngx-decaf-button>
-              </div>
+              }
             </div>
-          }
 
-          @if (!rows().length) {
-            <ngx-decaf-empty-state
-              data-testid="hooks-empty"
-              [title]="'settings.hooks.empty'"
-            />
-          }
-        </div>
-        @if (rows().length) {
-          <ul [class]="rowsClass + ' ' + theme.list" role="list" data-testid="hooks-sources">
-            @for (item of rows(); track item.config.id) {
-              <li
-                [id]="rowId(item.config.id)"
-                [attr.data-testid]="'hooks-source-' + item.config.id"
-              >
-                <ngx-decaf-harness-settings-item
-                  [theme]="theme.rowItem"
-                  [literal]="true"
-                  [label]="item.config.path"
+            @if (addingSource()) {
+              <div [class]="theme.addForm" data-testid="hooks-add-form">
+                <div [class]="theme.field">
+                  <ngx-decaf-label
+                    [for]="fieldId('add-scope')"
+                    [label]="'settings.hooks.scopeLabel'"
+                    [className]="theme.label"
+                  ></ngx-decaf-label>
+                  <ngx-decaf-select
+                    [for]="fieldId('add-scope')"
+                    [name]="'add-scope'"
+                    [className]="theme.input"
+                    data-testid="hooks-add-scope"
+                    [options]="scopeOptions"
+                    [value]="addScope()"
+                    [translatable]="true"
+                    (changeEvent)="handleAddScope($event)"
+                  ></ngx-decaf-select>
+                </div>
+                <div [class]="theme.field">
+                  <ngx-decaf-label
+                    [for]="fieldId('add-dialect')"
+                    [label]="'settings.hooks.dialectLabel'"
+                    [className]="theme.label"
+                  ></ngx-decaf-label>
+                  <ngx-decaf-select
+                    [for]="fieldId('add-dialect')"
+                    [name]="'add-dialect'"
+                    [className]="theme.input"
+                    data-testid="hooks-add-dialect"
+                    [options]="dialectOptions"
+                    [value]="addDialect()"
+                    [translatable]="true"
+                    (changeEvent)="handleAddDialect($event)"
+                  ></ngx-decaf-select>
+                </div>
+                <div [class]="theme.field">
+                  <ngx-decaf-label
+                    [for]="fieldId('add-path')"
+                    [label]="'settings.hooks.pathLabel'"
+                    [className]="theme.label"
+                  ></ngx-decaf-label>
+                  <ngx-decaf-input
+                    type="text"
+                    autocomplete="off"
+                    [for]="fieldId('add-path')"
+                    [name]="'add-path'"
+                    [className]="
+                      addPathInvalid() ? theme.inputInvalid : theme.input
+                    "
+                    data-testid="hooks-add-path"
+                    [value]="addPath()"
+                    [ariaDescribedBy]="fieldErrorId('add-path')"
+                    [error]="addPathInvalid()"
+                    (inputEvent)="handleAddPath($event)"
+                  ></ngx-decaf-input>
+                  <p [class]="theme.fieldHint" [id]="fieldHintId('add-path')">
+                    {{ "settings.hooks.pathHint" | translate }}
+                  </p>
+                  @if (addPathInvalid()) {
+                    <p
+                      [class]="theme.fieldError"
+                      role="alert"
+                      aria-live="assertive"
+                      [id]="fieldErrorId('add-path')"
+                      data-testid="hooks-add-path-error"
+                    >
+                      {{ "settings.hooks.errors.invalid-path" | translate }}
+                    </p>
+                  }
+                </div>
+                <div [class]="theme.actions">
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.buttonPrimary"
+                    data-testid="hooks-add-confirm"
+                    (clickEvent)="addSource()"
+                  >
+                    {{ "settings.hooks.addSource" | translate }}
+                  </ngx-decaf-button>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.button"
+                    data-testid="hooks-add-cancel"
+                    (clickEvent)="cancelAdd()"
+                  >
+                    {{ "settings.hooks.cancel" | translate }}
+                  </ngx-decaf-button>
+                </div>
+              </div>
+            }
+
+            @if (!rows().length) {
+              <ngx-decaf-empty-state
+                data-testid="hooks-empty"
+                [title]="'settings.hooks.empty'"
+              />
+            }
+          </div>
+          @if (rows().length) {
+            <ul [class]="rowsClass + ' ' + theme.list" role="list" data-testid="hooks-sources">
+              @for (item of rows(); track item.config.id) {
+                <li
+                  [id]="rowId(item.config.id)"
+                  [attr.data-testid]="'hooks-source-' + item.config.id"
                 >
-                  <div itemText [class]="theme.rowText">
-                    <span [class]="theme.badges">
-                      <span [class]="theme.badge" data-testid="hooks-source-scope">
-                        {{ scopeKey(item.config.scope) | translate }}
-                      </span>
-                      <span [class]="theme.badge" data-testid="hooks-source-dialect">
-                        {{ dialectKey(item.config.dialect) | translate }}
-                      </span>
-                      @if (item.view; as view) {
-                        <span
-                          [class]="theme.statusBadge[view.status]"
-                          [attr.data-state]="view.status"
-                          data-testid="hooks-source-status"
-                        >
-                          {{ statusKey(view.status) | translate }}
+                  <ngx-decaf-harness-settings-item
+                    [theme]="theme.rowItem"
+                    [literal]="true"
+                    [label]="item.config.path"
+                  >
+                    <div itemText [class]="theme.rowText">
+                      <span [class]="theme.badges">
+                        <span [class]="theme.badge" data-testid="hooks-source-scope">
+                          {{ scopeKey(item.config.scope) | translate }}
                         </span>
-                      }
-                    </span>
+                        <span [class]="theme.badge" data-testid="hooks-source-dialect">
+                          {{ dialectKey(item.config.dialect) | translate }}
+                        </span>
+                        @if (item.view; as view) {
+                          <span
+                            [class]="theme.statusBadge[view.status]"
+                            [attr.data-state]="view.status"
+                            data-testid="hooks-source-status"
+                          >
+                            {{ statusKey(view.status) | translate }}
+                          </span>
+                        }
+                      </span>
 
-                    @if (sourcePathError(item.config); as code) {
-                      <p
-                        [class]="theme.fieldError"
-                        role="alert"
-                        aria-live="assertive"
-                        data-testid="hooks-source-path-error"
-                      >
-                        {{ "settings.hooks.errors." + code | translate }}
-                      </p>
-                    }
-
-                    @if (item.view; as view) {
-                      <p [class]="theme.rowMeta" data-testid="hooks-source-meta">
-                        {{
-                          "settings.hooks.eventsCount"
-                            | translate: { count: view.events.length }
-                        }}
-                        ·
-                        {{
-                          "settings.hooks.skippedCount"
-                            | translate: { count: view.skipped }
-                        }}
-                      </p>
-                      @if (view.error) {
-                        <p [class]="theme.fieldError" role="alert">
-                          {{
-                            "settings.hooks.sourceError"
-                              | translate: { message: view.error }
-                          }}
+                      @if (sourcePathError(item.config); as code) {
+                        <p
+                          [class]="theme.fieldError"
+                          role="alert"
+                          aria-live="assertive"
+                          data-testid="hooks-source-path-error"
+                        >
+                          {{ "settings.hooks.errors." + code | translate }}
                         </p>
                       }
-                      @if (view.status === "untrusted") {
-                        <div
-                          [class]="theme.commands"
-                          data-testid="hooks-source-commands"
-                        >
-                          <p [class]="theme.rowMeta">
-                            {{ "settings.hooks.commandsLabel" | translate }}
+
+                      @if (item.view; as view) {
+                        <p [class]="theme.rowMeta" data-testid="hooks-source-meta">
+                          {{
+                            "settings.hooks.eventsCount"
+                              | translate: { count: view.events.length }
+                          }}
+                          ·
+                          {{
+                            "settings.hooks.skippedCount"
+                              | translate: { count: view.skipped }
+                          }}
+                        </p>
+                        @if (view.error) {
+                          <p [class]="theme.fieldError" role="alert">
+                            {{
+                              "settings.hooks.sourceError"
+                                | translate: { message: view.error }
+                            }}
                           </p>
-                          <ul [class]="theme.commandList" role="list">
-                            @for (command of view.commands ?? []; track $index) {
-                              <li>
-                                <code [class]="theme.command">{{ command }}</code>
-                              </li>
-                            }
-                          </ul>
-                        </div>
+                        }
+                        @if (view.status === "untrusted") {
+                          <div
+                            [class]="theme.commands"
+                            data-testid="hooks-source-commands"
+                          >
+                            <p [class]="theme.rowMeta">
+                              {{ "settings.hooks.commandsLabel" | translate }}
+                            </p>
+                            <ul [class]="theme.commandList" role="list">
+                              @for (command of view.commands ?? []; track $index) {
+                                <li>
+                                  <code [class]="theme.command">{{ command }}</code>
+                                </li>
+                              }
+                            </ul>
+                          </div>
+                        }
                       }
-                    }
-                  </div>
+                    </div>
 
-                  <div [class]="theme.rowActions">
-                    @if (item.view; as view) {
-                      @if (view.status === "untrusted" && view.sha256) {
-                        <ngx-decaf-button
-                          type="button"
-                          [unstyled]="true"
-                          [className]="theme.buttonPrimary"
-                          [attr.data-testid]="'hooks-trust-' + item.config.id"
-                          [disabled]="trustingId() === item.config.id"
-                          (clickEvent)="trust(view)"
-                        >
-                          {{ "settings.hooks.trust" | translate }}
-                        </ngx-decaf-button>
+                    <div [class]="theme.rowActions">
+                      @if (item.view; as view) {
+                        @if (view.status === "untrusted" && view.sha256) {
+                          <ngx-decaf-button
+                            type="button"
+                            [unstyled]="true"
+                            [className]="theme.buttonPrimary"
+                            [attr.data-testid]="'hooks-trust-' + item.config.id"
+                            [disabled]="trustingId() === item.config.id"
+                            (clickEvent)="trust(view)"
+                          >
+                            {{ "settings.hooks.trust" | translate }}
+                          </ngx-decaf-button>
+                        }
                       }
-                    }
-                    <ngx-decaf-button
-                      type="button"
-                      [unstyled]="true"
-                      [className]="theme.iconButton"
-                      [attr.data-testid]="'hooks-remove-' + item.config.id"
-                      [ariaLabel]="
-                        ('settings.hooks.remove' | translate) + ' · ' + item.config.path
-                      "
-                      (clickEvent)="requestRemove(item.config.id)"
-                    >
-                      <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
-                    </ngx-decaf-button>
-                  </div>
-                </ngx-decaf-harness-settings-item>
-              </li>
-            }
-          </ul>
-        }
-      </section>
+                      <ngx-decaf-button
+                        type="button"
+                        [unstyled]="true"
+                        [className]="theme.iconButton"
+                        [attr.data-testid]="'hooks-remove-' + item.config.id"
+                        [ariaLabel]="
+                          ('settings.hooks.remove' | translate) + ' · ' + item.config.path
+                        "
+                        (clickEvent)="requestRemove(item.config.id)"
+                      >
+                        <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+                      </ngx-decaf-button>
+                    </div>
+                  </ngx-decaf-harness-settings-item>
+                </li>
+              }
+            </ul>
+          }
+        </section>
 
-      <div [class]="theme.actions + ' px-6 pt-3'">
-        <ngx-decaf-button
-          type="submit"
-          [unstyled]="true"
-          [className]="
-            saveDisabled()
-              ? theme.buttonPrimary + ' ' + theme.buttonDisabled
-              : theme.buttonPrimary
-          "
-          data-testid="hooks-save"
-          [disabled]="saveDisabled()"
-        >
-          {{ "settings.hooks.save" | translate }}
-        </ngx-decaf-button>
-      </div>
-    </form>
-  }
+        <div [class]="theme.actions + ' px-6 py-4'">
+          <ngx-decaf-button
+            type="submit"
+            [unstyled]="true"
+            [className]="
+              saveDisabled()
+                ? theme.buttonPrimary + ' ' + theme.buttonDisabled
+                : theme.buttonPrimary
+            "
+            data-testid="hooks-save"
+            [disabled]="saveDisabled()"
+          >
+            {{ "settings.hooks.save" | translate }}
+          </ngx-decaf-button>
+        </div>
+      </form>
+    }
+  </ngx-decaf-harness-settings-card>
 </section>
 
 <ngx-decaf-harness-modal

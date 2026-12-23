@@ -53,7 +53,8 @@
         "modelList": "Model list",
         "searchModels": "Search models",
         "vision": "Vision",
-        "moveModel": "Move {model} with the up and down arrows",
+        "defaultBadge": "Default",
+        "setDefaultModel": "Use {model} as the default model",
         "testModel": "Test model {model}",
         "editModel": "Edit model {model}",
         "useModel": "Use {model}",
@@ -64,6 +65,7 @@
         "saveModel": "Save",
         "cancel": "Cancel",
         "deleteModel": "Delete model",
+        "deleteModelNamed": "Delete model {model}",
         "deleteModelTitle": "Delete model",
         "deleteModelMessage": "Delete {model} from this provider?"
       }

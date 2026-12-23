@@ -1,8 +1,8 @@
 # card
 
 `<ngx-decaf-harness-settings-card [title]="...">` (`DcfHarnessSettingsCardComponent`): the card of
-one group of settings, with the title of the group above it. The application draws one per group; a section never
-adds its own card.
+one group of settings, with the title of the group above it. The application draws one per group; a section
+adds its own card only when it brings its title too (a layout with `static ownCard`).
 
 - Inputs: `title` (text or translation key, small and muted, an `h2` that names the region; nothing is drawn while empty, which is
   how a page without groups looks), `theme`, `className`.
