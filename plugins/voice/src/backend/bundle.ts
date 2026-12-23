@@ -13,8 +13,16 @@ import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
 import { VoiceSettings } from "../shared/models/VoiceSettings.js";
 import { VoiceHealthController } from "./http/VoiceHealthController.js";
 import { VoiceController } from "./http/VoiceController.js";
+import { VoiceModelsController } from "./http/VoiceModelsController.js";
+import { VoiceTranscriptionController } from "./http/VoiceTranscriptionController.js";
 import type { VoiceInstaller } from "./install/installer.js";
 import { VoiceHealthService } from "./services/VoiceHealthService.js";
+import type { VoiceGpuService } from "./services/VoiceGpuService.js";
+import type { VoiceModelsService } from "./services/VoiceModelsService.js";
+import type { VoiceTranscriptionService } from "./services/VoiceTranscriptionService.js";
+import "./services/VoiceGpuService.js";
+import "./services/VoiceModelsService.js";
+import "./services/VoiceTranscriptionService.js";
 import { VoiceService } from "./services/VoiceService.js";
 import { VoiceSettingsService, type VoiceSecretStoreLike } from "./services/VoiceSettingsService.js";
 
@@ -42,8 +50,8 @@ interface InstallerCapableContext extends PluginContext {
 
 /**
  * @description Voice harness bundle
- * @summary Registers the `VoiceSettings` model, the `/voice` and `/voice/health` controllers, the FFmpeg install plan and the
- * `harness-voice` service. The service is disposed on disable, which cancels a recording and
+ * @summary Registers the `VoiceSettings` model, the `/voice` controllers, the install plans of FFmpeg, the engines, the
+ * models and the graphics packs, the transcription of pieces and the `harness-voice` service. The service is disposed on disable, which cancels a recording and
  * releases the engine.
  * @const voiceBundle
  * @category Plugins
@@ -58,11 +66,25 @@ export const voiceBundle = defineBundle({
     if (typeof ctx.registerController === "function") {
       ctx.effect(ctx.registerController(VoiceController));
       ctx.effect(ctx.registerController(VoiceHealthController));
+      ctx.effect(ctx.registerController(VoiceModelsController));
+      ctx.effect(ctx.registerController(VoiceTranscriptionController));
     }
     const settings = Service.get<VoiceSettingsService>("harness-voice-settings");
     settings.attachSecrets(ctx.secrets);
-    ctx.effect(Service.get<VoiceHealthService>("harness-voice-health").attach(ctx.installer));
+    const health = Service.get<VoiceHealthService>("harness-voice-health");
+    ctx.effect(health.attach(ctx.installer));
+    const gpu = Service.get<VoiceGpuService>("harness-voice-gpu");
+    const models = Service.get<VoiceModelsService>("harness-voice-models");
+    ctx.effect(models.attach(ctx.installer, settings, health, { card: () => gpu.card() }));
+    // After the models, so its health row follows theirs.
+    ctx.effect(gpu.attach(ctx.installer, settings, health));
+    const transcription = Service.get<VoiceTranscriptionService>("harness-voice-transcription");
+    const stop = transcription.attach(settings, models, gpu);
+    ctx.effect(() => {
+      void stop();
+    });
     const voice = Service.get<VoiceService>("harness-voice");
+    voice.describeWith((row) => transcription.describe(row));
     ctx.effect(() => {
       void voice.dispose();
     });

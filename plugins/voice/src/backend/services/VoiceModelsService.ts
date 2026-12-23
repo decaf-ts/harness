@@ -1,0 +1,328 @@
+/**
+ * @module harness-voice/backend/services/VoiceModelsService
+ * @description The models of the catalogue: list, install, remove and who is using one
+ */
+import "reflect-metadata";
+import { rm } from "node:fs/promises";
+import { availableParallelism, totalmem } from "node:os";
+import { join } from "node:path";
+import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import {
+  VOICE_ENGINE_PACKAGES,
+  VOICE_MODELS,
+  PARAKEET_MODEL_ID,
+  recommendModel,
+  type VoiceGpuCard,
+  type VoiceLocalEngine,
+  type VoiceModel,
+  type VoiceModelView,
+} from "../../shared/catalog.js";
+import { VoiceError } from "../../shared/errors.js";
+import type { VoiceInstallState } from "../../shared/health.js";
+import { captureEnvironment } from "../engines/for-os.js";
+import type { VoiceInstaller } from "../install/installer.js";
+import {
+  engineFolder,
+  enginePlan,
+  enginePlanId,
+  modelPlan,
+  modelPlanId,
+} from "../install/plans.js";
+import type { VoiceHealthService } from "./VoiceHealthService.js";
+import type { VoiceSettingsService } from "./VoiceSettingsService.js";
+
+/** States of an install that is still working. */
+const RUNNING: readonly VoiceInstallState["state"][] = ["downloading", "verifying", "extracting", "authorizing"];
+
+/** Seams of the machine; tests replace them. */
+export interface VoiceModelsOptions {
+  readonly platform?: string;
+  readonly arch?: string;
+  readonly totalRamBytes?: number;
+  readonly cpuCores?: number;
+  /** Language of the machine, used when the settings detect it. */
+  readonly locale?: string;
+  /** Time between two looks at the install of an engine. */
+  readonly pollMs?: number;
+  /** The card of the machine. */
+  readonly card?: () => Promise<VoiceGpuCard | null>;
+}
+
+/**
+ * @description The models of the voice plugin
+ * @summary Registered as `harness-voice-models`. A model goes to `externals/models/<engine>/<id>/`,
+ * and the engine it needs is installed before it.
+ * @class VoiceModelsService
+ * @extends Service
+ * @category Plugins
+ */
+@service("harness-voice-models")
+export class VoiceModelsService extends Service {
+  private installer?: VoiceInstaller;
+  private settings?: VoiceSettingsService;
+  private options: VoiceModelsOptions = {};
+  /** Models whose engine is being installed first. */
+  private readonly chains = new Map<string, AbortController>();
+  private readonly used = new Map<string, number>();
+
+  constructor() {
+    super();
+  }
+
+  /**
+   * @description Registers the plans of the models and the engines and their health rows
+   * @param {VoiceInstaller | undefined} installer - the installer of the host.
+   * @param {VoiceSettingsService} settings - the settings service.
+   * @param {VoiceHealthService} [health] - the health list that gets the rows.
+   * @param {VoiceModelsOptions} [options] - empty for the real machine.
+   * @return {function(): void} disposer.
+   */
+  attach(
+    installer: VoiceInstaller | undefined,
+    settings: VoiceSettingsService,
+    health?: VoiceHealthService,
+    options: VoiceModelsOptions = {}
+  ): () => void {
+    this.installer = installer;
+    this.settings = settings;
+    this.options = options;
+    const { platform = process.platform, arch = process.arch } = options;
+    const env = captureEnvironment();
+    const disposers: (() => void)[] = [];
+    if (installer) {
+      for (const engine of Object.keys(VOICE_ENGINE_PACKAGES) as VoiceLocalEngine[]) {
+        const plan = enginePlan(engine, platform, arch, env);
+        if (plan) disposers.push(installer.register(plan));
+      }
+      for (const model of VOICE_MODELS) disposers.push(installer.register(modelPlan(model)));
+    }
+    if (health) disposers.push(...this.healthRows(health));
+    return () => {
+      for (const chain of this.chains.values()) chain.abort();
+      this.chains.clear();
+      for (const dispose of disposers) dispose();
+      this.installer = undefined;
+    };
+  }
+
+  /** Whether the engine is on disk. */
+  async engineReady(engine: VoiceLocalEngine): Promise<boolean> {
+    return (await this.planState(enginePlanId(engine))).state === "ready";
+  }
+
+  /** Whether the model is on disk. */
+  async modelReady(id: string): Promise<boolean> {
+    return (await this.planState(modelPlanId(id))).state === "ready";
+  }
+
+  /** Folder of the wrapper package of an installed engine. */
+  wrapperPath(engine: VoiceLocalEngine): string {
+    return this.required().path(engineFolder(engine), "node_modules", VOICE_ENGINE_PACKAGES[engine].wrapper.name);
+  }
+
+  /** Paths of the files of a model. */
+  filePaths(id: string): string[] {
+    const model = this.model(id);
+    return model.files.map((file) => join(this.required().path(model.folder), file.name));
+  }
+
+  /** Marks a model as in use; the answer gives it back. */
+  use(id: string): () => void {
+    this.used.set(id, (this.used.get(id) ?? 0) + 1);
+    return () => {
+      const left = (this.used.get(id) ?? 1) - 1;
+      if (left) this.used.set(id, left);
+      else this.used.delete(id);
+    };
+  }
+
+  /**
+   * @description The models, their state and the one recommended for this machine
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<VoiceModelView[]>} the seven models.
+   */
+  async list(...args: MaybeContextualArg<any>): Promise<VoiceModelView[]> {
+    const { log, ctxArgs } = (await this.logCtx(args, "list", true)).for(this.list);
+    const settings = await this.settings?.get(...ctxArgs);
+    const language = settings?.language;
+    const recommended = recommendModel({
+      totalRamBytes: this.options.totalRamBytes ?? totalmem(),
+      cpuCores: this.options.cpuCores ?? availableParallelism(),
+      card: await this.options.card?.(),
+      locale:
+        language && language !== "auto"
+          ? language
+          : (this.options.locale ?? Intl.DateTimeFormat().resolvedOptions().locale),
+    });
+    const items = await Promise.all(
+      VOICE_MODELS.map(async (model): Promise<VoiceModelView> => ({
+        id: model.id,
+        engine: model.engine,
+        bytes: model.bytes,
+        params: model.params,
+        ...(model.languages && { languages: model.languages }),
+        license: model.license,
+        state: await this.state(model.id),
+        recommended: model.id === recommended,
+        active: model.engine === "whisper" && settings?.whisperModel === model.id,
+      }))
+    );
+    log.debug("Listed the voice models", { recommended });
+    return items;
+  }
+
+  /** The state of one model; while its engine is installed, the state of the engine. */
+  async state(id: string): Promise<VoiceInstallState> {
+    const model = this.model(id);
+    if (this.chains.has(id)) {
+      const engine = await this.planState(enginePlanId(model.engine));
+      return { ...engine, id, ...(engine.state === "ready" && { state: "downloading" as const, progress: 0 }) };
+    }
+    return { ...(await this.planState(modelPlanId(id))), id };
+  }
+
+  /**
+   * @description Installs a model, its engine first
+   * @param {string} id - model id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<VoiceInstallState>} the state of what is running now.
+   * @throws {VoiceError} (404) unknown model.
+   */
+  async install(id: string, ...args: MaybeContextualArg<any>): Promise<VoiceInstallState> {
+    const { log } = (await this.logCtx(args, "install", true)).for(this.install);
+    const model = this.model(id);
+    const installer = this.required();
+    if (this.chains.has(id)) return this.state(id);
+    if (await this.engineReady(model.engine)) {
+      log.info("Installing a voice model", { model: id });
+      return { ...installer.start(modelPlanId(id)), id };
+    }
+    if (!VOICE_ENGINE_PACKAGES[model.engine].platforms[this.machine()]) {
+      return { id, state: "failed", code: "unsupported" };
+    }
+    const chain = new AbortController();
+    this.chains.set(id, chain);
+    const started = installer.start(enginePlanId(model.engine));
+    log.info("Installing a voice engine before its model", { model: id, engine: model.engine });
+    void this.follow(model, chain)
+      .catch((error: unknown) => {
+        log.warn("The model install failed to follow its engine", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      })
+      .finally(() => {
+        if (this.chains.get(id) === chain) this.chains.delete(id);
+      });
+    return { ...started, id };
+  }
+
+  /**
+   * @description Stops the install of a model
+   * @param {string} id - model id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<VoiceInstallState>} what is left.
+   * @throws {VoiceError} (404) unknown model.
+   */
+  async cancel(id: string, ...args: MaybeContextualArg<any>): Promise<VoiceInstallState> {
+    const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
+    const model = this.model(id);
+    const installer = this.required();
+    const chain = this.chains.get(id);
+    if (chain) {
+      chain.abort();
+      this.chains.delete(id);
+      await installer.cancel(enginePlanId(model.engine));
+    }
+    await installer.cancel(modelPlanId(id));
+    log.info("Cancelled a voice model install", { model: id });
+    return this.state(id);
+  }
+
+  /**
+   * @description Removes a model from the disk
+   * @param {string} id - model id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<VoiceInstallState>} `absent`.
+   * @throws {VoiceError} (404) unknown model; (409) it is being used or installed.
+   */
+  async remove(id: string, ...args: MaybeContextualArg<any>): Promise<VoiceInstallState> {
+    const { log, ctxArgs } = (await this.logCtx(args, "remove", true)).for(this.remove);
+    const model = this.model(id);
+    const installing = RUNNING.includes((await this.state(id)).state);
+    // Asked after the last await, so no use begins between the question and the removal.
+    if (installing || this.used.has(id)) {
+      throw new VoiceError("The model is being used or installed", "VoiceModelBusyError", 409);
+    }
+    await rm(this.required().path(model.folder), { recursive: true, force: true });
+    const settings = await this.settings?.get(...ctxArgs);
+    if (settings?.whisperModel === id) await this.settings?.update({ whisperModel: "" }, ...ctxArgs);
+    log.info("Removed a voice model", { model: id });
+    return this.state(id);
+  }
+
+  private machine(): string {
+    return `${this.options.platform ?? process.platform}-${this.options.arch ?? process.arch}`;
+  }
+
+  /** Starts the model once its engine is installed. */
+  private async follow(model: VoiceModel, chain: AbortController): Promise<void> {
+    const installer = this.required();
+    let state = await installer.state(enginePlanId(model.engine));
+    while (!chain.signal.aborted && RUNNING.includes(state.state)) {
+      await new Promise((resolve) => setTimeout(resolve, this.options.pollMs ?? 500));
+      state = await installer.state(enginePlanId(model.engine));
+    }
+    if (!chain.signal.aborted && state.state === "ready") installer.start(modelPlanId(model.id));
+  }
+
+  private async planState(plan: string): Promise<VoiceInstallState> {
+    // Without an installer, or on a machine with no build, nothing is installed.
+    return this.installer?.state(plan).catch(() => ({ id: plan, state: "absent" as const })) ?? { id: plan, state: "absent" };
+  }
+
+  private healthRows(health: VoiceHealthService): (() => void)[] {
+    const engines = (["whisper", "parakeet"] as const).map((engine) =>
+      health.addRow({
+        id: `${engine}-engine`,
+        level: "warn",
+        plan: enginePlanId(engine),
+        check: async () =>
+          (await this.engineReady(engine))
+            ? { ok: true, detail: "voice.health.engine.present" }
+            : { ok: false, detail: "voice.health.engine.missing", fix: { kind: "install" } },
+      })
+    );
+    const active = async (): Promise<string> => {
+      const settings = await this.settings?.get();
+      return settings?.backend === "parakeet" ? PARAKEET_MODEL_ID : (settings?.whisperModel ?? "");
+    };
+    let plan: string | undefined;
+    const model = health.addRow({
+      id: "model",
+      level: "warn",
+      get plan() {
+        return plan;
+      },
+      check: async () => {
+        const id = await active();
+        plan = id ? modelPlanId(id) : undefined;
+        if (id && (await this.modelReady(id))) return { ok: true, detail: "voice.health.model.present" };
+        return { ok: false, detail: "voice.health.model.missing", ...(id && { fix: { kind: "install" as const } }) };
+      },
+    });
+    return [...engines, model];
+  }
+
+  private model(id: string): VoiceModel {
+    const model = VOICE_MODELS.find((entry) => entry.id === id);
+    if (!model) throw new VoiceError("Unknown voice model", "VoiceModelNotFoundError", 404);
+    return model;
+  }
+
+  private required(): VoiceInstaller {
+    if (!this.installer) {
+      throw new VoiceError("This server installs nothing", "VoiceNoInstallerError", 409);
+    }
+    return this.installer;
+  }
+}

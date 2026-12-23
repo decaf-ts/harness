@@ -24,6 +24,8 @@ export interface VoiceHealthProbe {
   readonly level: VoiceHealthRow["level"];
   /** Id of a registered install plan. */
   readonly plan?: string;
+  /** Whether the row applies to this machine; absent is always. */
+  shown?(): Promise<boolean>;
   /** Reads only: downloads nothing, writes nothing, opens no microphone. */
   check(): Promise<Pick<VoiceHealthRow, "ok" | "detail" | "fix">>;
 }
@@ -130,8 +132,10 @@ export class VoiceHealthService extends Service {
    */
   async list(...args: MaybeContextualArg<any>): Promise<VoiceHealthView> {
     const { log } = (await this.logCtx(args, "list", true)).for(this.list);
+    const rows = [...this.rows.values()];
+    const shown = await Promise.all(rows.map(async (row) => (await row.shown?.()) ?? true));
     const items = await Promise.all(
-      [...this.rows.values()].map(async (row): Promise<VoiceHealthRow> => {
+      rows.filter((_row, index) => shown[index]).map(async (row): Promise<VoiceHealthRow> => {
         const result = await row.check();
         const install = !result.ok && row.plan ? await this.installer?.state(row.plan) : undefined;
         return { id: row.id, level: row.level, ...result, ...(install && { install }) };

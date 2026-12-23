@@ -5,20 +5,24 @@
  */
 import type { VoiceInstallState } from "../../shared/health.js";
 
-/** A download plan of the core installer. */
-export interface VoiceInstallPlan {
-  id: string;
-  destination: string;
-  downloads: Array<{
-    url: string;
-    hash: { checksumsUrl: string; asset: string };
-    maxBytes: number;
-    archive: "tar.xz" | "zip";
-    strip: number;
-    keep: string[];
-  }>;
-  verify(folder: string): Promise<void>;
-}
+/** A plan of the core installer: downloads into `externals`, or system packages. */
+export type VoiceInstallPlan =
+  | {
+      id: string;
+      destination: string;
+      downloads: Array<{
+        url: string;
+        hash: { sha256: string } | { sha512: string } | { checksumsUrl: string; asset: string };
+        bytes?: number;
+        maxBytes: number;
+        archive?: "tgz" | "tar.xz" | "zip";
+        strip?: number;
+        into?: string;
+        keep?: string[];
+      }>;
+      verify?(folder: string): Promise<void>;
+    }
+  | { id: string; packages: { apt?: string[] }; verify?(): Promise<void> };
 
 /** The installer of the host. */
 export interface VoiceInstaller {
