@@ -1,0 +1,160 @@
+/**
+ * @module harness-plugin-sdk/shared/utils
+ * @description Small pure helpers shared by the plugins.
+ * @summary Usable by the server and by the browser, so nothing here imports `node:*`, Angular, Nest
+ * or decaf. A new helper goes in this file, with no subpath of its own. Imported as
+ * `@decaf-ts/harness-plugin-sdk/utils`.
+ */
+
+/**
+ * @description Tells whether a value is an object with fields, neither `null` nor a list
+ * @param {unknown} value - the candidate.
+ * @return {boolean} true for an object with fields.
+ * @function isPlainObject
+ * @memberOf module:harness-plugin-sdk/shared/utils
+ */
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * @description The value when it has the type of its default, or the default
+ * @param {unknown} value - stored or submitted value.
+ * @param {boolean | number | string} fallback - the default.
+ * @return {boolean | number | string} a value of the type of the default.
+ * @function valueOrDefault
+ * @memberOf module:harness-plugin-sdk/shared/utils
+ */
+export function valueOrDefault<T extends boolean | number | string>(value: unknown, fallback: T): T {
+  return typeof value === typeof fallback ? (value as T) : fallback;
+}
+
+/**
+ * @description Reads a value of a closed list
+ * @param {unknown} value - submitted value; an absent or empty one gives the default.
+ * @param {readonly string[]} allowed - accepted values.
+ * @param {string} field - name of the field, which starts the message.
+ * @param {string} fallback - the default.
+ * @param {Function} refusal - builds the error of the plugin from the message.
+ * @return {string} the accepted value.
+ * @throws what `refusal` builds, for a value out of the list.
+ * @function oneOf
+ * @memberOf module:harness-plugin-sdk/shared/utils
+ */
+export function oneOf<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  field: string,
+  fallback: T,
+  refusal: (message: string) => Error
+): T {
+  if (value === undefined || value === null || value === "") return fallback;
+  if ((allowed as readonly unknown[]).includes(value)) return value as T;
+  throw refusal(`${field} must be one of ${allowed.filter(Boolean).join(", ")}`);
+}
+
+/**
+ * @description The reason the server gives in the body of a refused request
+ * @param {unknown} body - parsed body.
+ * @return {string | undefined} its `message`, or its `error` without one; nothing when it is not a text.
+ * @function failureReason
+ * @memberOf module:harness-plugin-sdk/shared/utils
+ */
+export function failureReason(body: unknown): string | undefined {
+  const answer = body as { message?: unknown; error?: unknown } | null | undefined;
+  const reason = answer?.message ?? answer?.error;
+  return typeof reason === "string" && reason ? reason : undefined;
+}
+
+/** Value of a select option that stands for the default. */
+export const SELECT_DEFAULT_VALUE = "default";
+
+/** One option of a select. */
+export interface SelectOption<V extends string | number = string | number> {
+  value: V;
+  /** Readable text, or a translation key. */
+  text: string;
+}
+
+/** What a list of options is made of: a plain value, or an option that may lack its text. */
+export type SelectOptionSource =
+  | string
+  | number
+  | null
+  | undefined
+  | { readonly value?: string | number | null; readonly text?: string };
+
+/** Settings of {@link parseSelectOptions}. */
+export interface ParseSelectOptions {
+  /** Text of the plain values: a function, or the prefix of a translation key (`<prefix>.<value>`). */
+  label?: string | ((value: string | number) => string);
+  /** Text of the default entry, which comes first; without it none is added. */
+  defaultText?: string;
+  /** Stored value: kept at the end when it left the list. */
+  stored?: SelectOptionSource;
+}
+
+const isBlank = (value: unknown): boolean => String(value ?? "").trim() === "";
+
+/**
+ * @description Builds the options of a select, each with a value and a text
+ * @summary An option without a text shows its value. A blank value becomes
+ * {@link SELECT_DEFAULT_VALUE} and is dropped when it has no text. The first of two equal values
+ * wins. Other fields of an option (`disabled`, `icon`, ...) are kept.
+ * @param {readonly SelectOptionSource[]} items - plain values or options.
+ * @param {ParseSelectOptions} [settings] - texts, default entry and stored value.
+ * @return {SelectOption[]} the options to draw.
+ * @function parseSelectOptions
+ * @memberOf module:harness-plugin-sdk/shared/utils
+ */
+export function parseSelectOptions(
+  items: readonly SelectOptionSource[],
+  { label, defaultText, stored }: ParseSelectOptions = {}
+): SelectOption[] {
+  const options = new Map<string, SelectOption>();
+  const add = (item: SelectOptionSource, textOf?: ParseSelectOptions["label"]): void => {
+    const plain = item === null || typeof item !== "object";
+    const option = plain ? { value: item } : item;
+    const blank = isBlank(option.value);
+    const value = blank ? SELECT_DEFAULT_VALUE : option.value!;
+    let text = plain ? undefined : item.text;
+    if (plain && textOf) text = typeof textOf === "function" ? textOf(value) : `${textOf}.${value}`;
+    if (isBlank(text)) {
+      if (blank) return;
+      text = String(value);
+    }
+    const key = String(value);
+    if (!options.has(key)) options.set(key, { ...option, value, text: text! });
+  };
+  if (!isBlank(defaultText)) add({ value: SELECT_DEFAULT_VALUE, text: defaultText });
+  for (const item of items) add(item, label);
+  // A translation key made from a value that left the list would not exist: only a function labels it.
+  if (!isBlank(stored && typeof stored === "object" ? stored.value : stored))
+    add(stored, typeof label === "function" ? label : undefined);
+  return [...options.values()];
+}
+
+/**
+ * @description Builds the select options of the models of each provider
+ * @param {unknown} providers - answer of `GET /ai/providers`; anything but a list has no model.
+ * @param {Function} encode - builds the stored value from the provider id and the model.
+ * @param {ParseSelectOptions} [settings] - default entry and stored value, as in {@link parseSelectOptions}.
+ * @return {SelectOption[]} one option per model, with the text `<provider> / <model>`.
+ * @function providerModelOptions
+ * @memberOf module:harness-plugin-sdk/shared/utils
+ */
+export function providerModelOptions(
+  providers: unknown,
+  encode: (provider: string, model: string) => string,
+  settings?: Omit<ParseSelectOptions, "label">
+): SelectOption<string>[] {
+  const rows: readonly { id: string; label?: string; models?: readonly string[] }[] = Array.isArray(providers)
+    ? providers
+    : [];
+  return parseSelectOptions(
+    rows.flatMap(({ id, label, models }) =>
+      (models ?? []).map((model) => ({ value: encode(id, model), text: `${label ?? id} / ${model}` }))
+    ),
+    settings
+  ) as SelectOption<string>[];
+}

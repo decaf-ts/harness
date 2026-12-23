@@ -817,27 +817,6 @@ export interface AgentChatArtifactVersionEntry {
   readonly createdAt?: string;
 }
 
-/** Kind of a rendered diff row. */
-export type AgentChatDiffLineKind = 'equal' | 'added' | 'removed' | 'changed';
-
-/** One numbered line on a side of a text diff. */
-export interface AgentChatDiffLine {
-  /** One-based line number. */
-  readonly number: number;
-  /** Line text. */
-  readonly text: string;
-}
-
-/** One aligned row of a text diff. */
-export interface AgentChatDiffRow {
-  /** Kind of the diff row. */
-  readonly kind: AgentChatDiffLineKind;
-  /** Previous-side line, when present. */
-  readonly previous?: AgentChatDiffLine;
-  /** Current-side line, when present. */
-  readonly current?: AgentChatDiffLine;
-}
-
 /** Severity level of a console row. */
 export type AgentChatConsoleLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
 

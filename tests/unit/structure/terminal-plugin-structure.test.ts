@@ -53,6 +53,7 @@ const TREE = [
   "shared/live.ts",
   "shared/models/TerminalInteraction.ts",
   "shared/models/TerminalSettings.ts",
+  "shared/settings.ts",
   "ui/README.md",
   "ui/components/terminal/README.md",
   "ui/components/terminal/terminal.component.html",
@@ -62,6 +63,7 @@ const TREE = [
   "ui/components/terminal/theme.ts",
   "ui/helpers/emulator-access.spec.ts",
   "ui/helpers/emulator-access.ts",
+  "ui/helpers/settings-section.ts",
   "ui/helpers/terminal-colors.spec.ts",
   "ui/helpers/terminal-colors.ts",
   "ui/helpers/terminal-font.spec.ts",
@@ -70,10 +72,14 @@ const TREE = [
   "ui/helpers/terminal-keys.ts",
   "ui/helpers/terminal-links.spec.ts",
   "ui/helpers/terminal-links.ts",
+  "ui/i18n/en.json",
+  "ui/i18n/pt.json",
   "ui/ng-package.json",
   "ui/panel/terminal-panel.service.spec.ts",
   "ui/panel/terminal-panel.service.ts",
   "ui/panel/terminal-tabs.ts",
+  "ui/panels.ts",
+  "ui/provide.ts",
   "ui/public-api.spec.ts",
   "ui/public-api.ts",
   "ui/shell.ts",
@@ -86,7 +92,7 @@ const TREE = [
 ];
 
 const UI_ALLOWED =
-  /^(@decaf-ts\/harness\/shared|@harness\/[^/]+|@decaf-ts\/harness-[^/]+\/ui(\/shell)?|@angular\/.+|@ngx-translate\/core|@decaf-ts\/for-angular(\/.+)?)$/;
+  /^(@decaf-ts\/harness\/shared|@decaf-ts\/harness-plugin-sdk\/sse|@decaf-ts\/ui-decorators\/plugin|@harness\/[^/]+|@decaf-ts\/harness-[^/]+\/ui(\/shell)?|@angular\/.+|@ngx-translate\/core|@decaf-ts\/for-angular(\/.+)?)$/;
 const SHARED_FORBIDDEN = /^(node:|@nestjs\/|@angular\/|@decaf-ts\/logging(\/|$))/;
 const XTERM = ["@xterm/addon-fit", "@xterm/xterm"];
 
@@ -367,6 +373,40 @@ describe("terminal plugin structure", () => {
       resolve(FRONTEND, "src", path)
     );
     expect(scanned).toContain(join(SRC, "ui"));
+  });
+
+  it("C18 the root package declares xterm", () => {
+    const { dependencies } = json(join(ROOT, "package.json"));
+    expect(dependencies["@xterm/xterm"]).toBe("^6.0.0");
+    expect(dependencies["@xterm/addon-fit"]).toBe("^0.11.0");
+  });
+
+  it("the light entry reaches no component, and the application imports only that entry", () => {
+    const static_ = (file: string) =>
+      [...readFileSync(join(SRC, file), "utf8").matchAll(/^(?:import|export|\})[^;(]*?from "(\.[^"]+)";/gm)].map(([, path]) => {
+        const target = relative(SRC, resolve(SRC, dirname(file), path));
+        return target.endsWith(".json") ? target : `${target}.ts`;
+      });
+    const light = new Set<string>();
+    const visit = (file: string): void => {
+      const path = existsSync(join(SRC, file)) ? file : file.replace(/\.ts$/, "/index.ts");
+      if (light.has(path)) return;
+      light.add(path);
+      if (path.endsWith(".ts")) static_(path).forEach(visit);
+    };
+    visit("ui/shell.ts");
+    expect([...light]).toEqual(
+      expect.arrayContaining(["ui/panels.ts", "ui/panel/terminal-panel.service.ts", "ui/i18n/en.json", "shared/settings.ts"])
+    );
+    expect([...light].filter((file) => file.startsWith("ui/components/"))).toEqual([]);
+
+    const app = join(FRONTEND, "src/app");
+    const files = readdirSync(app, { recursive: true, encoding: "utf8" }).filter(
+      (file) => file.endsWith(".ts") && !file.endsWith(".spec.ts")
+    );
+    const read = (file: string) => readFileSync(join(app, file), "utf8");
+    expect(files.filter((file) => /@decaf-ts\/harness-terminal\/ui["']/.test(read(file)))).toEqual([]);
+    expect(read("app.config.ts").match(/provideHarnessTerminal\(/g)).toHaveLength(1);
   });
 
   it("the documents describe the plugin-owned terminal ui", () => {

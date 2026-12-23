@@ -64,6 +64,11 @@ export interface RightPanelEntry {
    * a count may follow the tab's session and not the one on screen.
    */
   badge?(key?: string, context?: RightPanelTabContext): number | string | null | undefined;
+  /**
+   * Loads a component drawn after the title of the entry's tabs, for example a count of its own. It
+   * gets no inputs, and must draw nothing, not even a box, when it has nothing to say.
+   */
+  readonly loadTitle?: ComponentLoader;
   /** Whether a tab holds unsaved work, marked on the tab. Reactive when it reads signals. */
   unsaved?(key: string | undefined, context: RightPanelTabContext): boolean;
   /**

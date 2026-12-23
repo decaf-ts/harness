@@ -3,6 +3,7 @@
  * @description HTTP client of the providers plugin.
  */
 import { HarnessError, type LlmProviderDescriptor } from "@decaf-ts/harness/shared";
+import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
@@ -143,9 +144,8 @@ export class ProvidersClient implements ProvidersTransport {
       answer = undefined;
     }
     if (!response.ok) {
-      const reason = answer?.message ?? answer?.error;
       throw new HarnessError(
-        typeof reason === "string" && reason ? reason : `HTTP ${response.status}`,
+        failureReason(answer) ?? `HTTP ${response.status}`,
         "ProvidersRequestError",
         response.status
       );

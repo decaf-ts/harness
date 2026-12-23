@@ -8,6 +8,7 @@ import {
   isValidWorktreesPath,
   normalizeGitSettings,
 } from "../../../../plugins/git/src/shared/settings";
+import { GitSettings } from "../../../../plugins/git/src/shared/models/GitSettings";
 import {
   sanitizeWorktreeName,
   validateBranchName,
@@ -33,15 +34,31 @@ describe("C1 the git plugin is on by default with its own defaults", () => {
     const plugin = manifest();
     expect(plugin.id).toBe("git");
     expect(plugin.localUserOnly).toBeUndefined();
-    expect(plugin.config.defaults).toEqual(DEFAULT_GIT_SETTINGS);
-    expect(DEFAULT_GIT_SETTINGS).toEqual({
+    // The id, the switch of the plugin and the redaction are of the row, not of the configuration.
+    const { id, enabled, redactDiff, ...config } = DEFAULT_GIT_SETTINGS;
+    expect({ id, enabled, redactDiff }).toEqual({ id: "git", enabled: true, redactDiff: true });
+    expect(plugin.config.defaults).toEqual(config);
+    expect(Object.keys(plugin.config.schema.properties)).toEqual(Object.keys(config));
+    expect(normalizeGitSettings(DEFAULT_GIT_SETTINGS)).toEqual(config);
+    expect(new GitSettings({ agentTool: true })).toMatchObject({ ...DEFAULT_GIT_SETTINGS, agentTool: true });
+    expect(config).toEqual({
       autoIsolate: false,
       autoBaseline: "current",
       worktreesPath: ".harness/worktrees",
       agentTool: false,
       commitAiEnabled: true,
-      commitModel: "",
+      commitModel: "default",
     });
+  });
+
+  it("reads a missing or blank commit model as the default", () => {
+    for (const commitModel of [undefined, "", "  "]) {
+      expect(normalizeGitSettings({ commitModel }).commitModel).toBe("default");
+    }
+    expect(normalizeGitSettings({ commitModel: " p/m " }).commitModel).toBe("p/m");
+    // A configuration saved before still passes the schema.
+    const plugin = manifest();
+    expect(validatePluginConfig(plugin.config.schema, { ...plugin.config.defaults, commitModel: "" })).toEqual([]);
   });
 
   it("C1 refuses blank and escaping worktrees paths", () => {

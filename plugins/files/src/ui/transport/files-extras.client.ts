@@ -7,7 +7,8 @@
  */
 import { HttpClient } from "@angular/common/http";
 import { Injectable, inject } from "@angular/core";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, readSseStream } from "@harness/ui";
+import { readSseStream } from "@decaf-ts/harness-plugin-sdk/sse";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import type {
   FilesExtraId,
   FilesExtraJob,

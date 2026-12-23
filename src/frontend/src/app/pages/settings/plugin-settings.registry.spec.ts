@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GitSettings, getGitCommitModelOptions } from '@decaf-ts/harness-git/ui';
+import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-terminal/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import { SkillSettings } from '@decaf-ts/harness/shared';
 import type { HarnessApiClient } from '../../services/harness-api.client';
@@ -14,6 +15,7 @@ describe('git settings section', () => {
 
   it('C36 git settings save their fields', async () => {
     const entry = findPluginSettings('git')!;
+    expect(entry).toMatchObject({ plugin: 'git', label: 'Git' });
     expect(entry.model).toBe(GitSettings);
     const api = {
       baseUrl: 'http://x',
@@ -27,20 +29,24 @@ describe('git settings section', () => {
     expect(values).toMatchObject({ enabled: false, autoIsolate: false, commitModel: 'gone/m' });
     // The default first, and the stored model that left the list last.
     expect(getGitCommitModelOptions().map(({ value }) => value)).toEqual(['default', 'p/m', 'gone/m']);
-    // An empty value leaves the select blank: the default has a value of its own, stored as ''.
+    // The default has a value of its own, stored as it is.
     const chosen = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 201 }));
     vi.stubGlobal('fetch', chosen);
     await entry.save!(api, { ...values, commitModel: 'default' });
-    expect(JSON.parse((chosen.mock.calls[0][1] as RequestInit).body as string).config.commitModel).toBe('');
+    expect(JSON.parse((chosen.mock.calls[0][1] as RequestInit).body as string).config.commitModel).toBe('default');
     const empty = { ...api, pluginStatuses: async () => [] } as unknown as HarnessApiClient;
     vi.stubGlobal('fetch', catalogue);
     expect(await entry.load!(empty)).toMatchObject({ commitModel: 'default' });
+    const old = { ...api, pluginStatuses: async () => [{ id: 'git', config: { current: { commitModel: '' } } }] };
+    expect(await entry.load!(old as unknown as HarnessApiClient)).toMatchObject({ commitModel: 'default' });
+    expect(getGitCommitModelOptions().map(({ value }) => value)).toEqual(['default', 'p/m']);
     vi.stubGlobal('fetch', catalogue);
     await entry.load!(api);
 
     const send = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 201 }));
     vi.stubGlobal('fetch', send);
-    await entry.save!(api, { ...values, autoIsolate: true, worktreesPath: 'trees' });
+    // The configuration takes no other field: `id` and `enabled` are values of the form.
+    await entry.save!(api, { ...values, redactDiff: false, updatedAt: 1, autoIsolate: true, worktreesPath: 'trees' });
     expect(send.mock.calls[0][0]).toBe('http://x/plugins/git/config');
     expect(JSON.parse((send.mock.calls[0][1] as RequestInit).body as string).config).toEqual({
       autoIsolate: true,
@@ -60,6 +66,37 @@ describe('git settings section', () => {
     // The plugin routes give the reason as `error`.
     vi.stubGlobal('fetch', async () => new Response('{"error":"bad folder"}', { status: 400 }));
     await expect(entry.save!(api, values)).rejects.toThrow('bad folder');
+  });
+});
+
+describe('terminal settings section', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is the form of its model, and a save sends only what changed since the last answer', async () => {
+    const entry = findPluginSettings('terminal')!;
+    expect(entry).toMatchObject({ plugin: 'terminal', label: 'Terminal' });
+    expect(entry.model).toBe(TerminalSettings);
+    let stored: Record<string, unknown> = { ...DEFAULT_TERMINAL_SETTINGS, shell: '/bin/zsh' };
+    const send = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.method === 'PUT') stored = { ...stored, ...JSON.parse(init.body as string) };
+      return new Response(JSON.stringify(stored));
+    });
+    vi.stubGlobal('fetch', send);
+    const api = { baseUrl: 'http://x' } as unknown as HarnessApiClient;
+    const values = await entry.load!(api);
+    expect(values).toEqual({ ...DEFAULT_TERMINAL_SETTINGS, shell: '/bin/zsh' });
+    const body = () => JSON.parse(send.mock.calls.at(-1)![1].body as string);
+
+    // The form gives text for every input; zero turns the timer off.
+    const changed = { ...values, fontSize: '14', questionTimeoutMs: '0', approvalTimeoutMs: '300000' };
+    await entry.save!(api, changed);
+    expect(send.mock.calls.at(-1)).toMatchObject(['http://x/terminal/settings', { method: 'PUT' }]);
+    expect(body()).toEqual({ fontSize: 14, questionTimeoutMs: 0 });
+    await entry.save!(api, { ...changed, shell: '' });
+    expect(body()).toEqual({ shell: '' });
+
+    vi.stubGlobal('fetch', async () => new Response('{"message":"fontSize refused"}', { status: 400 }));
+    await expect(entry.save!(api, { ...changed, fontSize: 99 })).rejects.toThrow('fontSize refused');
   });
 });
 

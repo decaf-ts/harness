@@ -341,6 +341,25 @@ describe('HarnessRightPanelComponent external requests', () => {
     fixture.destroy();
   });
 
+  it('draws the title component of an entry inside its tab, and the tab without it when it fails', async () => {
+    @Component({ selector: 'app-test-title', template: '7' })
+    class TitleComponent {}
+    configure();
+    disposeExtraEntries.push(
+      registerRightPanelEntry({ ...entry(), id: 'test.titled', loadTitle: () => Promise.resolve(TitleComponent) }),
+      registerRightPanelEntry({ ...entry(), id: 'test.untitled', loadTitle: () => Promise.reject(new Error('lost')) })
+    );
+    const fixture = mount();
+    for (const id of ['test.titled', 'test.untitled']) {
+      requestRightPanelEntry(id);
+      TestBed.tick();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+    const tabs = [...element(fixture).querySelectorAll('[data-testid="harness-right-panel-tab"]')];
+    expect(tabs.map((tab) => tab.querySelector('app-test-title')?.textContent)).toEqual(['7', undefined]);
+  });
+
   it('[C87] opens to the side and below in their own panes, with a badge and a saved state', async () => {
     configure();
     disposeExtraEntries.push(

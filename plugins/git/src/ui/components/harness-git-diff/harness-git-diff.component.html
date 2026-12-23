@@ -107,11 +107,8 @@
               <ng-template #draw let-line let-side="side">
                 <ng-container [ngTemplateOutlet]="runs" [ngTemplateOutletContext]="{ $implicit: tokensOf(item, side, line.number) }" />
               </ng-template>
-              <ngx-decaf-chat-artifact-diff
+              <ngx-decaf-harness-git-artifact-diff
                 [className]="theme.block"
-                mode="inline"
-                [showToggle]="false"
-                [showHeader]="false"
                 [previous]="item.previous"
                 [current]="item.current"
                 [previousStart]="item.previousStart"

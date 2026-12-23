@@ -4,6 +4,7 @@
  * @summary Calls `/workspaces/:workspaceId/git/*` and the session history route with the bearer
  * token when there is one. A refused request throws {@link GitPluginError} with the server text.
  */
+import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
   type GitRemovalLoss,
   GitPluginError,
@@ -254,9 +255,8 @@ export class GitClient implements IGitTransport {
 /** The message of an error body, or the status when the body carries none. */
 function failureText(text: string, status: number): string {
   try {
-    const body = JSON.parse(text) as { message?: unknown; error?: unknown };
-    const message = body.message ?? body.error;
-    if (typeof message === "string" && message) return message;
+    const reason = failureReason(JSON.parse(text));
+    if (reason) return reason;
   } catch {
     // Not JSON: the body is the message.
   }

@@ -37,7 +37,7 @@ const log = Logging.for("HarnessTerminalPlugin");
 /**
  * @description Terminal harness bundle manifest entrypoint
  * @summary Registers the terminal plugin with the harness bundle context. On
- * registration it applies the environment timeouts to the interaction and
+ * registration it applies the stored settings to the interaction and
  * approval services, registers the persisted {@link TerminalInteraction} model,
  * registers {@link AskUserQuestionTool} and claims the question-provider seat
  * when questions are enabled, installs the approval handler on the tool
@@ -86,7 +86,7 @@ export const terminalBundle: TerminalHarnessBundle = {
     storedSettings.applyLive(stored, ctx.context);
 
     let seatAction = "disabled";
-    if (stored.questionsEnabled && settings.questions.enabled) {
+    if (stored.questionsEnabled) {
       ctx.effect(
         ctx.tools.register(new AskUserQuestionTool(questions), ctx.context)
       );
@@ -184,9 +184,9 @@ export const terminalBundle: TerminalHarnessBundle = {
     }
 
     log.info("Registered terminal harness bundle", {
-      questions: settings.questions.enabled,
-      questionTimeoutMs: settings.questions.timeoutMs,
-      approvalTimeoutMs: settings.approval.timeoutMs,
+      questions: stored.questionsEnabled,
+      questionTimeoutMs: stored.questionTimeoutMs,
+      approvalTimeoutMs: stored.approvalTimeoutMs,
       seat: seatAction,
     });
   },

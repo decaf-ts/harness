@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(__dirname, "../../..");
 const PLUGIN = join(ROOT, "plugins/git");
@@ -77,5 +77,37 @@ describe("C2 git and files keep their boundaries", () => {
     expect(read(join(ROOT, "src/frontend/src/tailwind.css"))).toContain(
       "plugins/git/src/ui"
     );
+  });
+
+  it("the light entry reaches no component, and no component reaches the host of the application", () => {
+    /** Files a module imports statically, itself included. */
+    function closure(file: string, seen = new Set<string>()): Set<string> {
+      if (seen.has(file)) return seen;
+      seen.add(file);
+      for (const specifier of importsOf(read(file))) {
+        if (!specifier.startsWith(".")) continue;
+        const target = resolve(dirname(file), specifier.replace(/\.js$/, ""));
+        const found = [`${target}.ts`, target].find((path) => existsSync(path) && !path.endsWith(".json"));
+        if (found) closure(found, seen);
+      }
+      return seen;
+    }
+    const light = [...closure(join(SRC, "ui/shell.ts"))];
+    expect(light).toContain(join(SRC, "ui/panels.ts"));
+    expect(light.filter((file) => file.endsWith(".component.ts"))).toEqual([]);
+    const screens = sourceFiles(join(SRC, "ui/components")).filter((file) => file.endsWith(".component.ts"));
+    expect(screens.length).toBeGreaterThan(5);
+    for (const screen of screens) {
+      const reached = [...closure(screen)];
+      expect(reached).not.toContain(join(SRC, "ui/helpers/host.service.ts"));
+      expect(reached).not.toContain(join(SRC, "ui/provide.ts"));
+    }
+  });
+
+  it("the application names git in one provider and imports no screen of it", () => {
+    const config = read(join(ROOT, "src/frontend/src/app/app.config.ts"));
+    expect(config.match(/provideHarnessGit\(/g)).toHaveLength(1);
+    const app = sourceFiles(join(ROOT, "src/frontend/src/app")).filter((file) => !file.endsWith(".spec.ts"));
+    expect(app.filter((file) => /@decaf-ts\/harness-git\/ui["']/.test(read(file)))).toEqual([]);
   });
 });

@@ -125,7 +125,6 @@ Selector: `<ngx-decaf-agent-chat>`.
 - `DcfChatArtifactComponent` and `chatArtifactTheme`
 - `DcfChatArtifactEditorComponent` and `chatArtifactEditorTheme`
 - `DcfChatArtifactConsoleComponent` and `chatArtifactConsoleTheme`
-- `DcfChatArtifactDiffComponent` and `chatArtifactDiffTheme`
 - `DcfChatArtifactDocumentComponent` and `chatArtifactDocumentTheme`
 - `DcfChatArtifactSkeletonComponent` and `chatArtifactSkeletonTheme`
 - `DcfChatArtifactToolbarComponent` and `chatArtifactToolbarTheme`

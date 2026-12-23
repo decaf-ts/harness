@@ -29,6 +29,7 @@ export type {
   TerminalSettingsData,
   TerminalStreamEvent,
 } from "../shared/live";
+export { DEFAULT_TERMINAL_SETTINGS } from "../shared/settings";
 export {
   TERMINAL_SETTINGS_PANEL_ID,
   TerminalSettings,

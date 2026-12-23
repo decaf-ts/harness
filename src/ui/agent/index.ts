@@ -98,8 +98,6 @@ export * from './components/chat-artifact-toolbar/chat-artifact-toolbar.componen
 export * from './components/chat-artifact-toolbar/theme';
 export * from './components/chat-artifact-version-footer/chat-artifact-version-footer.component';
 export * from './components/chat-artifact-version-footer/theme';
-export * from './components/chat-artifact-diff/chat-artifact-diff.component';
-export * from './components/chat-artifact-diff/theme';
 export * from './components/chat-artifact-console/chat-artifact-console.component';
 export * from './components/chat-artifact-console/theme';
 export * from './components/chat-artifact-editor/chat-artifact-editor.component';

@@ -17,7 +17,14 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   whose change stream is one per browser and connects again after it closes. A
   late answer of a workspace or checkout left behind is dropped, and a
   destructive action checks the branch again after its question. It imports only
-  `../shared` and the harness UI entries, never `../backend`.
+  `../shared`, the harness UI entries, `@decaf-ts/harness-plugin-sdk/sse` and `/utils`, never `../backend`.
+- The plugin registers its own UI. `src/ui/panels.ts` declares every tab, seat and section with `@panel`;
+  `src/ui/provide.ts` is the one provider of the application (host, isolation of new sessions, texts). Both are
+  in the light `ui/shell` entry, which never imports a component. `src/ui/helpers/host.service.ts` is never
+  imported by a component: the screens ask for `GIT_HOST` and work without it.
+- Texts live in `src/ui/i18n/{en,pt}.json`, the same keys in both; a text of the application wins.
+- `DEFAULT_GIT_SETTINGS` holds every default of the row. `normalizeGitSettings` answers only the fields of the
+  plugin configuration: `id`, `enabled` and `redactDiff` never go to `POST /plugins/git/config`.
 - Every git command runs through `GitRunner`: no shell, the limits of the
   plugin contracts, inherited `GIT_*` variables removed, read commands without
   repository hooks, external diff or text conversion.

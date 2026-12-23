@@ -33,7 +33,9 @@
       "@decaf-ts/harness-plugin-sdk/shared": ["../../harness-plugin-sdk/lib/types/shared/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/webhook-path": [
         "../../harness-plugin-sdk/src/shared/webhook-path.ts"
-      ]
+      ],
+      "@decaf-ts/harness-plugin-sdk/sse": ["../../harness-plugin-sdk/src/shared/sse.ts"],
+      "@decaf-ts/harness-plugin-sdk/utils": ["../../harness-plugin-sdk/src/shared/utils.ts"]
     }
   },
   "include": [

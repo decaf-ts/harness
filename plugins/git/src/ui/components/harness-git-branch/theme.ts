@@ -1,8 +1,8 @@
 /**
  * @module harness-git/ui/components/harness-git-branch/theme
  * @description Tailwind class slots of the branch selector and its panels.
- * @summary The trigger, popover, search, list and row slots come from `chatModelSelectorTheme`
- * (the panel variant of the model selector); only the slots the selector does not have live here.
+ * @summary The trigger, search, divider, list and row slots look like the panel of the model selector
+ * of the chat.
  */
 export interface IHarnessGitBranchTheme {
   readonly root: string;
@@ -34,6 +34,16 @@ export interface IHarnessGitBranchTheme {
   readonly managerLosses: string;
   readonly warning: string;
   readonly footer: string;
+  readonly empty: string;
+  readonly divider: string;
+  readonly list: string;
+  readonly row: string;
+  readonly rowName: string;
+  readonly searchField: string;
+  readonly searchGlyph: string;
+  readonly searchWrap: string;
+  readonly trigger: string;
+  readonly triggerName: string;
 }
 
 export const harnessGitBranchTheme = {
@@ -70,4 +80,24 @@ export const harnessGitBranchTheme = {
   managerLosses: 'm-0 list-disc pl-4',
   warning: 'm-0 text-sm text-[var(--dcf-harness-fg-muted)]',
   footer: 'flex w-full items-center justify-end gap-2',
+  empty:
+    'p-2 text-center text-xs text-[var(--dcf-harness-fg-muted)]',
+  divider:
+    'my-1 h-px w-full shrink-0 bg-[var(--dcf-harness-color-border-overlay)]',
+  list:
+    'flex max-h-64 flex-col overflow-y-auto',
+  row:
+    'group/row relative flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 text-left text-[13px] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)]',
+  rowName:
+    'min-w-0 truncate',
+  searchField:
+    'h-9! w-full! rounded-lg! border-0! bg-[var(--dcf-harness-interactive-hover)]! pl-8! pr-3! text-[13px]! text-[var(--dcf-harness-fg)]! placeholder:text-[var(--dcf-harness-fg-muted)]! shadow-none! focus:ring-2! focus:ring-[var(--dcf-harness-color-brand-logo)]/20! focus:border-0! focus:outline-hidden! dark:bg-[var(--dcf-harness-interactive-hover)]! dark:text-[var(--dcf-harness-fg)]! dark:placeholder:text-[var(--dcf-harness-fg-muted)]! dark:border-0! dark:focus:ring-[var(--dcf-harness-color-brand-logo)]/20!',
+  searchGlyph:
+    'pointer-events-none absolute left-2.5 top-1/2 z-10 inline-block size-3.5 -translate-y-1/2 bg-[var(--dcf-harness-fg-muted)] [mask-image:url(/assets/harness/icons/search.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
+  searchWrap:
+    'relative flex w-full items-center',
+  trigger:
+    'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-lg bg-transparent px-2 text-[13px] leading-none text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-logo)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
+  triggerName:
+    'min-w-0 max-w-[28ch] truncate whitespace-nowrap text-[var(--dcf-harness-fg)]',
 } as const satisfies IHarnessGitBranchTheme;

@@ -127,6 +127,8 @@ describe("package export map", () => {
   it("maps root, /shared, /testing, /backend, and /skills subpaths", () => {
     expect(packageJson.exports["."]).toBeDefined();
     expect(packageJson.exports["./shared"]).toBeDefined();
+    expect(packageJson.exports["./sse"]).toBeDefined();
+    expect(packageJson.exports["./utils"]).toBeDefined();
     expect(packageJson.exports["./testing"]).toBeDefined();
     expect(packageJson.exports["./backend"]).toBeDefined();
     expect(packageJson.exports["./skills"]).toBeDefined();

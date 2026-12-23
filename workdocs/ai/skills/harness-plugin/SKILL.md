@@ -218,7 +218,7 @@ Flow: decorators -> loader v2 scan -> server `ContributionRegistry` ->
 `GET /plugins/ui-contributions` (+ SSE `plugin.catalog`) -> client
 `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`)
 and the Workspace right-panel registry
-(`src/frontend/src/app/plugins/right-panel.registration.ts`).
+(`src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`).
 
 ### Host slots and plugin vocabulary
 
@@ -238,11 +238,29 @@ The merged host shell has its own framework-neutral slot registry in
 `SlotOutletComponent`. This is not a plugin slot API.
 
 The Workspace right panel is a separate ordered, signal-reactive registry
-(`registerRightPanelEntry` in
-`src/frontend/src/app/plugins/right-panel.registration.ts`). Copy
-`src/frontend/src/app/plugins/terminal-panel.registration.ts`: the panel body comes from a dynamic
-`import()` of the plugin `/ui` (`loadComponent`), and what the shell needs at start comes from the light
-`src/ui/shell.ts` of the plugin, so the first load does not carry the panel.
+(`registerRightPanelEntry` in `src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`).
+**The plugin declares what it adds; the application only lists it.** Reference: `plugins/git/src/ui/panels.ts`.
+
+- One light class per panel, with `@panel` and a static `components` map from the component name to its own
+  `import()`, exported from the plugin's `ui/shell`. Never a static import of a component.
+- `WorkspacePageModel` lists the classes with `registerPluginPanels(...)`
+  (`src/frontend/src/app/plugins/plugin-panels.registration.ts`). A slot it does not know is ignored.
+- What the plugin needs at start (host, texts, listeners) goes in one `provide...()` of the plugin, one line in
+  `app.config.ts`. What only the application knows is an option of it. Reference: `plugins/git/src/ui/provide.ts`.
+
+| Slot | Host | `props` |
+|:--|:--|:--|
+| `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey` |
+| `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab |
+| `chat-region.footer.branch` | branch seat under the chat | `hostInputs` |
+| `sidebar.settings` | section of the settings page, read by `plugin-settings.registry.ts` | none |
+
+A tab that needs functions (one tab per item, limit, close, menu, badge, restore) carries them in one static `hooks` of its
+class: `plugins/terminal/src/ui/panels.ts`. The texts of the plugin are added with `addPluginTexts` (`@harness/ui`):
+`plugins/terminal/src/ui/provide.ts`.
+
+These classes live in `src/ui`, so the server never publishes them and they need no capability. Files and
+browser still register by hand in `src/frontend/src/app/plugins/*-panel.registration.ts`: do not copy that.
 
 What an entry of the right panel can do (several tabs, end of a tab, menu entries, unsaved mark, badge,
 `restore`) is in `src/ui/harness/right-panel/harness-right-panel/README.md`: read it before adding one.
@@ -280,9 +298,9 @@ consumer must be wired explicitly.
    `harness-ui-components`; reference: `plugins/terminal/src/ui`, imported as
    `@decaf-ts/harness-terminal/ui`; `plugins/browser/src/ui` predates that layout). In
    the merged shell there is no generic `PluginUiModuleLoader` or
-   `contribution-renderer`: a custom component must be registered by the client. A right-panel
-   body is loaded with `loadComponent`, as `terminal-panel.registration.ts` does; a component drawn by
-   name through `@Dynamic()` needs a static import, or tree-shaking drops it.
+   `contribution-renderer`: the component is drawn only in the slots of the table above, through the loader
+   its class carries; a component drawn by name through `@Dynamic()` needs a static import, or tree-shaking
+   drops it.
 
 Ordering: `order` (server catalog sorts by `order`, then `id`) and client
 metadata fields (`weight`, `width`, `layer`, `z`, `position`, `pointerEvents`)
@@ -360,10 +378,6 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 
 ## Not verified when this skill was written
 
-- How a string `component` name in `@panel` is resolved to a class at runtime
-  in the merged client: the pre-merge `contribution-renderer` is not ported, so
-  custom components are registered explicitly (see
-  `src/frontend/src/app/plugins/terminal-panel.registration.ts`).
 - Where exactly the pre-merge `chat-region` outlet sat inside the chat page
   relative to the composer: the merged shell does not port the plugin panel
   outlet; the workspace chat is composed in `WorkspacePageModel` with

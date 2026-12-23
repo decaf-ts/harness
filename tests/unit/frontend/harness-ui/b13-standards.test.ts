@@ -10,7 +10,6 @@ const B13_FOLDERS = [
   "src/ui/agent/components/chat-agent-step",
   "src/ui/agent/components/chat-approval",
   "src/ui/agent/components/chat-artifact-console",
-  "src/ui/agent/components/chat-artifact-diff",
   "src/ui/agent/components/chat-artifact-skeleton",
   "src/ui/agent/components/chat-artifact-toolbar",
   "src/ui/agent/components/chat-artifact-version-footer",
@@ -76,7 +75,7 @@ describe("batch B13 standards", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(8);
+    expect(components.length).toBe(7);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");
@@ -188,9 +187,6 @@ describe("batch B13 standards", () => {
     expect(skeleton).toMatch(/variant:\s*\{\s*full: 'flex-col',\s*inline: 'items-center',?\s*\}/);
     expect(read("src/ui/agent/components/chat-artifact-skeleton/chat-artifact-skeleton.component.html")).toContain(
       'data-variant'
-    );
-    expect(read("src/ui/agent/components/chat-artifact-diff/theme.ts")).toMatch(
-      /sideCell:\s*'grid min-h-6 grid-cols-/
     );
   });
 

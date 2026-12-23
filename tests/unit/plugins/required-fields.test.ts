@@ -14,6 +14,9 @@ import { UserHookRecord } from "../../../plugins/hooks/src/backend/models/UserHo
 import { DEFAULT_HOOKS_SETTINGS } from "../../../plugins/hooks/src/shared/settings";
 import { GeneralSettingsService } from "../../../plugins/settings/src/backend/services/GeneralSettingsService";
 import { GeneralSettings } from "../../../plugins/settings/src/shared/models/GeneralSettings";
+import { TerminalSettingsService } from "../../../plugins/terminal/src/backend/services/TerminalSettingsService";
+import { TerminalSettings } from "../../../plugins/terminal/src/shared/models/TerminalSettings";
+import { DEFAULT_TERMINAL_SETTINGS } from "../../../plugins/terminal/src/shared/settings";
 import { WebhookSettingsForm } from "../../../plugins/webhook/src/shared/models/WebhookSettingsForm";
 import { WorkspaceSettings } from "../../../plugins/workspaces/src/shared/models/WorkspaceSettings";
 
@@ -41,6 +44,21 @@ const cases: [string, any, string[]][] = [
       "commitAiEnabled",
       "redactDiff",
       "updatedAt",
+    ],
+  ],
+  [
+    "TerminalSettings",
+    // `shell`, `shellArgs` and `fontFamily` are blank by default; zero turns a timer off.
+    new TerminalSettings({ questionTimeoutMs: 0, approvalTimeoutMs: 0 }),
+    [
+      "enabled",
+      "questionsEnabled",
+      "questionTimeoutMs",
+      "approvalEnabled",
+      "approvalTimeoutMs",
+      "surfaceEnabled",
+      "agentTools",
+      "fontSize",
     ],
   ],
   [
@@ -133,13 +151,67 @@ describe("rows stored before the fields were required", () => {
     expect((await service.save({ sessionPermission: "server" })).sessionPermission).toBe("");
   });
 
-  test.each(["update", "setRedactDiff"] as const)("a git row without redactDiff saves through %s", async (method) => {
-    await seed(defaultGitSettingsRow({ redactDiff: undefined }));
+  test.each(["update", "setRedactDiff"] as const)("a git row without the newer fields loads and saves through %s", async (method) => {
+    const old = defaultGitSettingsRow({ autoIsolate: true });
+    // The constructor fills the defaults: an old row is one that lost them.
+    for (const field of ["redactDiff", "agentTool", "commitAiEnabled", "commitModel"] as const) delete (old as any)[field];
+    await seed(old);
     const service = new GitSettingsService();
+    expect(await service.get()).toEqual({
+      autoIsolate: true,
+      autoBaseline: "current",
+      worktreesPath: ".harness/worktrees",
+      agentTool: false,
+      commitAiEnabled: true,
+      commitModel: "default",
+    });
     expect(await service.redactDiff()).toBe(true);
-    if (method === "update") await service.update({ autoIsolate: true });
+    if (method === "update") await service.update({ autoIsolate: false });
     else await service.setRedactDiff(false);
     expect(await service.redactDiff()).toBe(method === "update");
+    expect((await service.get()).autoIsolate).toBe(method !== "update");
     await ModelService.forModel(GitSettings).delete("git");
+  });
+
+  test.each(["update", "setRedactDiff", "applyConfig"] as const)("a git row with an empty commit model is saved as default through %s", async (method) => {
+    await seed(defaultGitSettingsRow({ commitModel: "" }));
+    const service = new GitSettingsService();
+    expect((await service.get()).commitModel).toBe("default");
+    if (method === "update") await service.update({ autoIsolate: true });
+    else if (method === "setRedactDiff") await service.setRedactDiff(false);
+    else await service.applyConfig({ commitModel: "" });
+    expect((await ModelService.forModel(GitSettings).read("git")).commitModel).toBe("default");
+    await ModelService.forModel(GitSettings).delete("git");
+  });
+
+  test("a git row created from an old configuration with an empty commit model holds default", async () => {
+    const service = new GitSettingsService();
+    service.configureSeed({ commitModel: "" });
+    await service.get();
+    expect((await ModelService.forModel(GitSettings).read("git")).commitModel).toBe("default");
+    await ModelService.forModel(GitSettings).delete("git");
+  });
+
+  test("a terminal row without the newer fields loads and saves with the defaults, never with the environment", async () => {
+    const terminalRow = () => ModelService.forModel(TerminalSettings).read("terminal");
+    process.env.TERMINAL__APPROVAL__TIMEOUT_MS = "80";
+    try {
+      const old = new TerminalSettings({ questionTimeoutMs: 0 });
+      for (const field of ["enabled", "approvalTimeoutMs", "agentTools", "shell", "fontSize"] as const) delete (old as any)[field];
+      await seed(old);
+      const service = new TerminalSettingsService();
+      const expected = { ...DEFAULT_TERMINAL_SETTINGS, questionTimeoutMs: 0 };
+      expect(await service.get()).toEqual(expected);
+      expect(await service.update({ fontFamily: "Mono" })).toEqual({ ...expected, fontFamily: "Mono" });
+      expect(await terminalRow()).toMatchObject({ approvalTimeoutMs: 300_000, questionTimeoutMs: 0, fontSize: 12 });
+      await ModelService.forModel(TerminalSettings).delete("terminal");
+
+      // Without a row, the first one takes the environment and keeps it.
+      expect((await new TerminalSettingsService().get()).approvalTimeoutMs).toBe(80);
+    } finally {
+      delete process.env.TERMINAL__APPROVAL__TIMEOUT_MS;
+    }
+    expect((await terminalRow()).approvalTimeoutMs).toBe(80);
+    await ModelService.forModel(TerminalSettings).delete("terminal");
   });
 });

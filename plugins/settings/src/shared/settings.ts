@@ -2,6 +2,7 @@
  * @module harness-settings/shared/settings
  * @description Rules of the values of {@link GeneralSettings}.
  */
+import { oneOf } from "@decaf-ts/harness-plugin-sdk/utils";
 import { GeneralSettingsValidationError } from "./errors.js";
 import {
   BROWSER_LANGUAGE,
@@ -52,11 +53,11 @@ const READERS: {
   sessionPermission: (value) =>
     value === SERVER_SESSION_PERMISSION
       ? ""
-      : oneOf(value, SESSION_PERMISSION_MODES, "sessionPermission", ""),
+      : oneOf(value, SESSION_PERMISSION_MODES, "sessionPermission", "", refusal),
   language: (value) =>
-    value === BROWSER_LANGUAGE ? "" : oneOf(value, INTERFACE_LANGUAGES, "language", ""),
-  workDetail: (value) => oneOf(value, WORK_DETAILS, "workDetail", "standard"),
-  busySend: (value) => oneOf(value, BUSY_SEND_BEHAVIOURS, "busySend", "queue"),
+    value === BROWSER_LANGUAGE ? "" : oneOf(value, INTERFACE_LANGUAGES, "language", "", refusal),
+  workDetail: (value) => oneOf(value, WORK_DETAILS, "workDetail", "standard", refusal),
+  busySend: (value) => oneOf(value, BUSY_SEND_BEHAVIOURS, "busySend", "queue", refusal),
   fontSize,
   heroHeadline,
   heroBadge: (value) => text(value, "Hero badge"),
@@ -67,17 +68,8 @@ const READERS: {
 /** Fields of the settings the user edits. */
 export const GENERAL_SETTINGS_FIELDS = Object.keys(READERS) as readonly GeneralSettingsField[];
 
-function oneOf<T extends string>(
-  value: unknown,
-  allowed: readonly T[],
-  field: string,
-  fallback: T
-): T {
-  if (value === undefined || value === null || value === "") return fallback;
-  if ((allowed as readonly unknown[]).includes(value)) return value as T;
-  throw new GeneralSettingsValidationError(
-    `${field} must be one of ${allowed.filter(Boolean).join(", ")}`
-  );
+function refusal(message: string): GeneralSettingsValidationError {
+  return new GeneralSettingsValidationError(message);
 }
 
 function fontSize(value: unknown): number {
@@ -90,7 +82,7 @@ function fontSize(value: unknown): number {
     size < MIN_CONVERSATION_FONT_SIZE ||
     size > MAX_CONVERSATION_FONT_SIZE
   ) {
-    throw new GeneralSettingsValidationError(
+    throw refusal(
       `fontSize must be a whole number between ${MIN_CONVERSATION_FONT_SIZE} and ${MAX_CONVERSATION_FONT_SIZE}`
     );
   }
@@ -100,7 +92,7 @@ function fontSize(value: unknown): number {
 function text(value: unknown, label: string): string {
   if (value === undefined || value === null) return "";
   if (typeof value !== "string") {
-    throw new GeneralSettingsValidationError(`${label} must be a string`);
+    throw refusal(`${label} must be a string`);
   }
   return value;
 }
@@ -108,7 +100,7 @@ function text(value: unknown, label: string): string {
 function heroHeadline(value: unknown): string {
   const headline = text(value, "Hero headline");
   if (headline.length > HERO_HEADLINE_MAX_LENGTH) {
-    throw new GeneralSettingsValidationError(
+    throw refusal(
       `Hero headline must be at most ${HERO_HEADLINE_MAX_LENGTH} characters`
     );
   }
@@ -126,7 +118,7 @@ function heroHeadline(value: unknown): string {
 export function generalSettingsPatch(input: unknown): Partial<GeneralSettingsValues> {
   if (input === undefined || input === null) return {};
   if (typeof input !== "object" || Array.isArray(input)) {
-    throw new GeneralSettingsValidationError("Settings must be an object");
+    throw refusal("Settings must be an object");
   }
   const record = input as Record<string, unknown>;
   return Object.fromEntries(

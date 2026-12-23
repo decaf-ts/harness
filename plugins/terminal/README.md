@@ -79,7 +79,8 @@ Operators can also toggle the plugin live through
 handler, and controller effects unwind in reverse, while model REST routes only
 exist for models registered before boot.
 
-Config is read with `Environment.accumulate` under `TERMINAL__...`:
+Config is read with `Environment.accumulate` under `TERMINAL__...`. The question and approval values only
+fill the settings row the first time it is created: after that, the settings page decides.
 
 | Variable | Default | Meaning |
 |:--|:--|:--|

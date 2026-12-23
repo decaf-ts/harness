@@ -142,7 +142,13 @@ export class GitSettingsService extends Service {
   async setRedactDiff(redactDiff: boolean, ...args: MaybeContextualArg<any>): Promise<boolean> {
     const { log, ctxArgs } = (await this.logCtx(args, "setRedactDiff", true)).for(this.setRedactDiff);
     const current = await this.ensure(...args);
-    const row = new GitSettings({ ...current, redactDiff, updatedAt: Date.now() });
+    const row = new GitSettings({
+      ...current,
+      // An older row may hold values the model refuses today.
+      ...this.project(current),
+      redactDiff,
+      updatedAt: Date.now(),
+    });
     const saved = await this.repo().update(row, ...ctxArgs);
     log.info("Saved the diff redaction choice", { redactDiff });
     return saved.redactDiff !== false;

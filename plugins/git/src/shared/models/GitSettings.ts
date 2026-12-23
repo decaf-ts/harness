@@ -2,25 +2,11 @@ import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
-import { DEFAULT_GIT_SETTINGS } from "../settings.js";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
+import type { SelectOption } from "@decaf-ts/harness-plugin-sdk/utils";
+import { DEFAULT_GIT_SETTINGS, GIT_COMMIT_MODEL_DEFAULT } from "../settings.js";
 
-/** One select option of the commit-message model field. */
-export interface GitCommitModelOption {
-  /** `provider/model`, or empty for the harness default. */
-  value: string;
-  /** Already readable label, or a translation key. */
-  text: string;
-}
-
-/**
- * @description Value of the default model in the commit-model select
- * @summary An option with an empty value leaves the select blank. It is stored as `""`.
- * @const GIT_COMMIT_MODEL_DEFAULT
- */
-export const GIT_COMMIT_MODEL_DEFAULT = "default";
-
-let commitModelOptions: GitCommitModelOption[] = [
+let commitModelOptions: SelectOption[] = [
   {
     value: GIT_COMMIT_MODEL_DEFAULT,
     text: "harness.git.settings.commitModel.options.default",
@@ -29,27 +15,27 @@ let commitModelOptions: GitCommitModelOption[] = [
 
 /**
  * @description Replace the commit-message model select options
- * @summary Built by the settings registry from `GET /ai/providers` with the
+ * @summary Built by the settings section from `GET /ai/providers` with the
  * harness default first and a stored model kept when it left the list.
- * @param {GitCommitModelOption[]} options - select options.
+ * @param {SelectOption[]} options - select options.
  * @return {void}
  * @function setGitCommitModelOptions
  */
-export function setGitCommitModelOptions(options: GitCommitModelOption[]): void {
+export function setGitCommitModelOptions(options: SelectOption[]): void {
   commitModelOptions = [...options];
 }
 
 /**
  * @description Read the commit-message model select options
- * @return {GitCommitModelOption[]} the cached options.
+ * @return {SelectOption[]} the cached options.
  * @function getGitCommitModelOptions
  */
-export function getGitCommitModelOptions(): GitCommitModelOption[] {
+export function getGitCommitModelOptions(): SelectOption[] {
   return commitModelOptions;
 }
 
 /** Singleton id of the persisted git settings row. */
-export const GIT_SETTINGS_ID = "git";
+export const GIT_SETTINGS_ID = DEFAULT_GIT_SETTINGS.id;
 
 /** Table of the persisted git settings singleton row. */
 export const GIT_SETTINGS_TABLE = "harness_git_settings";
@@ -65,7 +51,7 @@ export const GIT_SETTINGS_TABLE = "harness_git_settings";
  * @extends Model
  */
 @table(GIT_SETTINGS_TABLE)
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-git-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-git-settings-model" })
 @model()
 export class GitSettings extends Model {
   static readonly description =
@@ -73,20 +59,21 @@ export class GitSettings extends Model {
 
   constructor(data?: ModelArg<GitSettings>) {
     super(data);
+    // `Model` ignores what `super` gets: after this constructor, `@model()` writes the given `data`
+    // over the defaults and skips what is `undefined`.
+    Object.assign(this, DEFAULT_GIT_SETTINGS);
   }
 
   /** Fixed singleton id; always {@link GIT_SETTINGS_ID}. */
   @pk()
-  @uielement("ngx-decaf-crud-field", {
-    label: "harness.git.settings.id.label",
-    hidden: ["create", "update", "read", "delete"],
-  })
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "harness.git.settings.id.label" })
   id!: string;
 
   /** Whether the git plugin is enabled; drives the switch of the settings page. */
   @required()
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.git.settings.enabled.label",
     switcher: true,
   })
@@ -95,7 +82,7 @@ export class GitSettings extends Model {
   /** Auto-isolate every new session of a git workspace into a fresh worktree. */
   @required()
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.git.settings.autoIsolate.label",
     helperText: "harness.git.settings.autoIsolate.description",
     switcher: true,
@@ -105,7 +92,7 @@ export class GitSettings extends Model {
   /** Baseline for auto-created worktrees: the current HEAD or the remote default branch. */
   @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.git.settings.autoBaseline.label",
     helperText: "harness.git.settings.autoBaseline.description",
     type: "select",
@@ -126,7 +113,7 @@ export class GitSettings extends Model {
   /** Relative to the repository root, or absolute for a repository-keyed layout. */
   @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.git.settings.worktreesPath.label",
     helperText: "harness.git.settings.worktreesPath.description",
     type: "text",
@@ -136,7 +123,7 @@ export class GitSettings extends Model {
   /** Register the model-facing `git_worktree` tool. */
   @required()
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.git.settings.agentTool.label",
     helperText: "harness.git.settings.agentTool.description",
     switcher: true,
@@ -146,7 +133,7 @@ export class GitSettings extends Model {
   /** Show Generate in the Git commit box; when off, no model is ever called. */
   @required()
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.git.settings.commitAiEnabled.label",
     helperText: "harness.git.settings.commitAiEnabled.description",
     switcher: true,
@@ -154,14 +141,16 @@ export class GitSettings extends Model {
   commitAiEnabled!: boolean;
 
   /**
-   * `provider/model` for commit messages; empty uses the server default model.
+   * `provider/model` for commit messages; `default` uses the server default model.
    * Hidden while the commit-message switch is off (evaluated against the form values).
    */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @required()
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.git.settings.commitModel.label",
     helperText: "harness.git.settings.commitModel.description",
     type: "select",
+    startEmpty: false,
     options: () => getGitCommitModelOptions(),
     hidden: (context: { values?: Record<string, unknown> }) =>
       context?.values?.["commitAiEnabled"] === false,
@@ -191,12 +180,5 @@ export class GitSettings extends Model {
 export function defaultGitSettingsRow(
   overrides: Partial<GitSettings> = {}
 ): GitSettings {
-  return new GitSettings({
-    id: GIT_SETTINGS_ID,
-    enabled: true,
-    redactDiff: true,
-    ...DEFAULT_GIT_SETTINGS,
-    updatedAt: Date.now(),
-    ...overrides,
-  });
+  return new GitSettings({ updatedAt: Date.now(), ...overrides });
 }

@@ -6,7 +6,5 @@
  * lands in the first load of the client. Nothing here may import a component.
  */
 export { GIT_HOST, type IGitHost } from "./transport/git-host";
-export { GitClient } from "./transport/git.client";
-export { autoIsolationTarget } from "./helpers/auto-isolation";
-export { diffTabOf } from "./helpers/diff-target";
-export { gitSessionBadge } from "./helpers/session-count";
+export { GIT_PANELS, GitSettingsPanel } from "./panels";
+export { provideHarnessGit, type HarnessGitOptions } from "./provide";

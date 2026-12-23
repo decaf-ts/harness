@@ -9,7 +9,7 @@
  * fails is opened again after a pause that doubles up to 30 s. The browser releases the lock of a
  * page that goes away.
  */
-import { readSseStream } from "@harness/ui";
+import { readSseStream } from "@decaf-ts/harness-plugin-sdk/sse";
 
 /** One stream event delivered to a subscriber: the SSE event name and its data payload. */
 export interface SharedEvent {
@@ -57,7 +57,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Default stream opener: `readSseStream` from the harness UI kit, opened again while wanted. */
+/** Default stream opener: `readSseStream` of the plugin SDK, opened again while wanted. */
 function openStream(
   url: string,
   headers: Readonly<Record<string, string>>,

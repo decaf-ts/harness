@@ -38,6 +38,10 @@ describe("DcfHarnessGitChangesComponent", () => {
     (element.querySelector("button") ?? element).click();
     fixture.detectChanges();
   };
+  const openTab = (index: number) => {
+    one("git-tabs").querySelectorAll<HTMLElement>('[role="tab"]')[index].click();
+    fixture.detectChanges();
+  };
   const until = (assert: () => void) =>
     vi.waitFor(() => {
       fixture.detectChanges();
@@ -127,14 +131,64 @@ describe("DcfHarnessGitChangesComponent", () => {
     all("git-file-row")[1].click();
     await until(() => expect(one("git-diff").textContent).toContain("new"));
     expect(host.openDiff).not.toHaveBeenCalled();
-    expect(one("git-history")).toBeUndefined();
+    expect(one("git-graph")).toBeUndefined();
     const handle = one("git-diff").querySelector('[role="separator"]') as HTMLElement;
     handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
     expect(saved.at(-1)).toEqual({ lens: "git", height: 324 });
     press("git-diff-open-tab");
     expect(host.openDiff).toHaveBeenCalledWith("w1", expect.objectContaining({ kind: "worktree", path: "src/b.ts" }));
     press("git-diff-close");
-    expect(one("git-history")).toBeTruthy();
+    expect(one("git-graph")).toBeTruthy();
+  });
+
+  it("the tabs swap only the bands and the history, which is read when first shown", async () => {
+    // A state saved before the tabs existed.
+    await mount({ savedState: { lens: "git", height: 200 } });
+    await until(() => expect(all("git-commit-row")).toHaveLength(1));
+    const tabs = Array.from(one("git-tabs").querySelectorAll('[role="tab"]'));
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(["harness.git.changes", "harness.git.history"]);
+    const shown = () => ["git-message", "git-commit", "git-staged", "git-unstaged", "git-history", "git-graph"].filter((id) => one(id));
+    expect(shown()).toEqual(["git-message", "git-commit", "git-staged", "git-unstaged", "git-graph"]);
+    expect(transport.log).not.toHaveBeenCalled();
+    const message = one("git-message");
+    openTab(1);
+    expect(shown()).toEqual(["git-message", "git-commit", "git-history", "git-graph"]);
+    expect(one("git-message")).toBe(message);
+    expect(message.closest("[hidden]")).toBeNull();
+    await until(() => expect(all("git-log-row")).toHaveLength(1));
+    press("git-log-row");
+    await until(() => expect(one("git-diff")).toBeTruthy());
+    expect(all("git-log-row")).toHaveLength(1);
+    openTab(0);
+    expect(shown()).toEqual(["git-message", "git-commit", "git-staged", "git-unstaged"]);
+    openTab(1);
+    expect(transport.log).toHaveBeenCalledTimes(1);
+    expect(saved).toEqual([]);
+  });
+
+  it("reports a history that cannot be read and reads it again from the same tab", async () => {
+    await mount();
+    transport.log.mockRejectedValueOnce(new Error("no log"));
+    openTab(1);
+    await until(() => expect(one("git-error").textContent).toContain("no log"));
+    press("git-log-more");
+    await until(() => expect(all("git-log-row")).toHaveLength(1));
+  });
+
+  it("keeps refresh beside the sides, only on the Git one, and folds a band from its header", async () => {
+    await mount();
+    expect(one("git-refresh").parentElement).toBe(one("git-lens-git").parentElement?.parentElement);
+    const reads = transport.branches.mock.calls.length;
+    press("git-refresh");
+    await until(() => expect(transport.branches.mock.calls.length).toBeGreaterThan(reads));
+    const toggle = one("git-staged-toggle").querySelector("button") as HTMLButtonElement;
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(one("git-staged").querySelector("ngx-decaf-badge")?.textContent?.trim()).toBe("1");
+    press("git-staged-toggle");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(one("git-staged").querySelector('[data-testid="git-file-row"]')).toBeNull();
+    press("git-lens-session");
+    expect(one("git-refresh")).toBeUndefined();
   });
 
   it("C28 the git lens polls and never mixes checkouts", async () => {
@@ -195,7 +249,7 @@ describe("DcfHarnessGitChangesComponent", () => {
     expect(one("git-commit-details").textContent).toContain("abc1234def");
     expect(one("git-graph")).toBeTruthy();
     expect(one("git-diff")).toBeUndefined();
-    press("git-history-toggle");
+    openTab(1);
     await until(() => expect(all("git-log-row")).toHaveLength(20));
     press("git-log-more");
     await until(() => expect(all("git-log-row")).toHaveLength(23));
@@ -246,11 +300,13 @@ describe("DcfHarnessGitChangesComponent", () => {
       }))) as never);
     await mount();
     await until(() => expect(all("git-commit-row")).toHaveLength(1));
-    press("git-history-toggle");
+    openTab(1);
     await until(() => expect(one("git-log-more")).toBeTruthy());
     press("git-commit-row");
-    const ids = ["git-unstage-all", "git-stage-all", "git-log-more", "git-graph-more", "git-graph-refresh", "git-copy-hash"];
-    expect(ids.map((id) => one(id).tagName)).toEqual(ids.map(() => "NGX-DECAF-BUTTON"));
+    const areButtons = (ids: string[]) => expect(ids.map((id) => one(id).tagName)).toEqual(ids.map(() => "NGX-DECAF-BUTTON"));
+    areButtons(["git-log-more", "git-graph-more", "git-graph-refresh", "git-copy-hash"]);
+    openTab(0);
+    areButtons(["git-unstage-all", "git-stage-all"]);
     press("git-lens-session");
     expect(one("git-session-filter-all").tagName).toBe("NGX-DECAF-BUTTON");
   });
@@ -311,7 +367,7 @@ describe("DcfHarnessGitChangesComponent", () => {
 
   it.each(["Revert", "Cherry-pick"])("refuses a %s when HEAD moved on the same branch", async (action) => {
     await mount();
-    press("git-history-toggle");
+    openTab(1);
     const head = (hashFull: string) => [{ hash: hashFull, hashFull, subject: "s", author: "a", date: "2020-01-01", refs: "" }];
     transport.log.mockResolvedValue(head("aaaaaaa") as never);
     await until(() => expect(one("git-log-row")).toBeTruthy());

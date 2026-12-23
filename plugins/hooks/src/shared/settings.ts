@@ -6,6 +6,7 @@
  * placeholder expansion and the single validator that disables `Save` in the UI
  * and matches the manifest JSON schema on the server.
  */
+import { isPlainObject, valueOrDefault } from "@decaf-ts/harness-plugin-sdk/utils";
 import type {
   HookSourceConfig,
   HookSourceScope,
@@ -76,10 +77,6 @@ export interface HooksValidationResult {
   readonly valid: boolean;
   /** Error code keyed by the settings field path that failed. */
   readonly errors: Record<string, HooksValidationErrorCode>;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
@@ -206,33 +203,15 @@ export function normalizeHooksSettings(raw: unknown): HooksSettings {
     ? (record['sources'] as HookSourceConfig[])
     : DEFAULT_HOOKS_SETTINGS.sources;
   return {
-    enabled:
-      typeof record['enabled'] === "boolean"
-        ? record['enabled']
-        : DEFAULT_HOOKS_SETTINGS.enabled,
-    defaultTimeoutSec:
-      typeof record['defaultTimeoutSec'] === "number"
-        ? record['defaultTimeoutSec']
-        : DEFAULT_HOOKS_SETTINGS.defaultTimeoutSec,
-    stderrSummaryMaxChars:
-      typeof record['stderrSummaryMaxChars'] === "number"
-        ? record['stderrSummaryMaxChars']
-        : DEFAULT_HOOKS_SETTINGS.stderrSummaryMaxChars,
-    maxStopContinuations:
-      typeof record['maxStopContinuations'] === "number"
-        ? record['maxStopContinuations']
-        : DEFAULT_HOOKS_SETTINGS.maxStopContinuations,
+    enabled: valueOrDefault(record['enabled'], DEFAULT_HOOKS_SETTINGS.enabled),
+    defaultTimeoutSec: valueOrDefault(record['defaultTimeoutSec'], DEFAULT_HOOKS_SETTINGS.defaultTimeoutSec),
+    stderrSummaryMaxChars: valueOrDefault(record['stderrSummaryMaxChars'], DEFAULT_HOOKS_SETTINGS.stderrSummaryMaxChars),
+    maxStopContinuations: valueOrDefault(record['maxStopContinuations'], DEFAULT_HOOKS_SETTINGS.maxStopContinuations),
     envPassthrough: Array.isArray(record['envPassthrough'])
       ? [...(record['envPassthrough'] as string[])]
       : [...DEFAULT_HOOKS_SETTINGS.envPassthrough],
-    projectDir:
-      typeof record['projectDir'] === "string"
-        ? record['projectDir']
-        : DEFAULT_HOOKS_SETTINGS.projectDir,
-    pluginRoot:
-      typeof record['pluginRoot'] === "string"
-        ? record['pluginRoot']
-        : DEFAULT_HOOKS_SETTINGS.pluginRoot,
+    projectDir: valueOrDefault(record['projectDir'], DEFAULT_HOOKS_SETTINGS.projectDir),
+    pluginRoot: valueOrDefault(record['pluginRoot'], DEFAULT_HOOKS_SETTINGS.pluginRoot),
     sources: sources.map((source) => ({ ...source })),
   };
 }

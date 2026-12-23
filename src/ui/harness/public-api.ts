@@ -18,8 +18,6 @@ export {
 } from "./api/harness-api.service";
 export type { WorkflowRunStreamOptions } from "./api/harness-api.service";
 export { harnessErrorMessage } from "./api/errors";
-export { readSseStream } from "./api/sse";
-export type { ReadSseOptions, SseFrame } from "./api/sse";
 export type {
   AddAgentHierarchyNodeRequest,
   AgentHierarchyNodeInput,
@@ -504,6 +502,7 @@ export type {
   RightPanelTabContext,
 } from "./right-panel/harness-right-panel/right-panel.registry";
 export {
+  addPluginTexts,
   isPluginActive,
   setActivePlugins,
 } from "./right-panel/harness-right-panel/plugin-activity";

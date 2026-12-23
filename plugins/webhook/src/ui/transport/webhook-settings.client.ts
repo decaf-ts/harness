@@ -7,6 +7,7 @@
  * token when one is configured; failures surface as harness errors.
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
+import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import type {
   WebhookPluginStatus,
   WebhookSettings,
@@ -53,17 +54,13 @@ function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 function mapPluginStatus(value: unknown): WebhookPluginStatus | undefined {
-  if (!isRecord(value)) return undefined;
+  if (!isPlainObject(value)) return undefined;
   const config = value["config"];
   const current =
-    isRecord(config) && isRecord(config["current"])
+    isPlainObject(config) && isPlainObject(config["current"])
       ? config["current"]
-      : isRecord(config)
+      : isPlainObject(config)
         ? config
         : undefined;
   return {
@@ -110,8 +107,8 @@ export class WebhookSettingsClient implements WebhookSettingsTransport {
   async settings(): Promise<WebhookSettingsResponse> {
     const payload = await this.request("GET", "/webhooks/settings");
     if (
-      !isRecord(payload) ||
-      !isRecord(payload["settings"]) ||
+      !isPlainObject(payload) ||
+      !isPlainObject(payload["settings"]) ||
       !Array.isArray(payload["rules"])
     ) {
       throw new HarnessWebhookClientError(
@@ -152,7 +149,7 @@ export class WebhookSettingsClient implements WebhookSettingsTransport {
     if (!Array.isArray(payload)) return undefined;
     const match = payload.find(
       (entry) =>
-        isRecord(entry) &&
+        isPlainObject(entry) &&
         (entry["name"] === WEBHOOK_PLUGIN_PACKAGE ||
           entry["id"] === WEBHOOK_PLUGIN_ID)
     );

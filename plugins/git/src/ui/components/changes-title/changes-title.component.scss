@@ -1,0 +1,4 @@
+// No box of its own: without a count it would still take the gap of the tab.
+:host {
+  display: contents;
+}

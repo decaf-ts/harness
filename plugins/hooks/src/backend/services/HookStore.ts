@@ -14,6 +14,7 @@ import { mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
+import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import type { HookDialect, MatcherGroup } from "../../shared/contracts.js";
 import {
   hookCommandsOf,
@@ -78,16 +79,12 @@ export function hookId(event: string, matcher: string | undefined, command: stri
     .slice(0, 16);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 function isGroup(value: unknown): value is HookGroup {
-  return isRecord(value) && Array.isArray(value["hooks"]);
+  return isPlainObject(value) && Array.isArray(value["hooks"]);
 }
 
 function commandOf(hook: unknown): string | undefined {
-  if (!isRecord(hook) || hookTypeOf(hook) !== "command") return undefined;
+  if (!isPlainObject(hook) || hookTypeOf(hook) !== "command") return undefined;
   const command = hook["command"];
   return typeof command === "string" && command.trim() !== "" ? command : undefined;
 }
@@ -564,7 +561,7 @@ export class HookStore extends Service {
       } catch {
         return { ok: false, code: "operationFailed" };
       }
-      if (!isRecord(document)) return { ok: false, code: "operationFailed" };
+      if (!isPlainObject(document)) return { ok: false, code: "operationFailed" };
       const sourceId = PROJECT_HOOK_SOURCE_IDS[file];
       // Never approve, through one edit, commands nobody reviewed.
       const keepTrust = text === undefined || (await trust.isTrusted(root, sourceId, sha256(text), ...args));

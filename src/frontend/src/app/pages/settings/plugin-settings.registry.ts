@@ -9,6 +9,7 @@
  */
 import type { Type } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
+import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
 import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { BrowserSettings } from "@decaf-ts/harness-browser/ui";
 import { GenuiSettings } from "@decaf-ts/harness-genui/ui";
@@ -23,19 +24,9 @@ import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ProvidersLayoutModel } from "@decaf-ts/harness-providers/ui";
 import { ProvidersClient } from "@decaf-ts/harness-providers/ui/shell";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
-import {
-  TerminalPtyClient,
-  TerminalSettings,
-  terminalSettingsFromValues,
-} from "@decaf-ts/harness-terminal/ui";
+import { TerminalSettingsPanel } from "@decaf-ts/harness-terminal/ui/shell";
 import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
-import {
-  GIT_COMMIT_MODEL_DEFAULT,
-  GitSettings,
-  normalizeGitSettings,
-  setGitCommitModelOptions,
-  type GitCommitModelOption,
-} from "@decaf-ts/harness-git/ui";
+import { GitSettingsPanel } from "@decaf-ts/harness-git/ui/shell";
 import {
   DcfHarnessFilesExtrasComponent,
   FilesSettings,
@@ -126,11 +117,6 @@ export interface PluginSettingsEntry {
   readonly autosave?: boolean;
 }
 
-/** Terminal settings the form was filled with; a save sends only what differs. */
-let loadedTerminalSettings:
-  | Awaited<ReturnType<TerminalPtyClient["getSettings"]>>
-  | undefined;
-
 /** What the sections ask the providers plugin, on the address and token of the application. */
 function providersOf(api: HarnessApiClient) {
   return providersApiOf(
@@ -164,6 +150,35 @@ const WORKSPACE_BLOCK: PluginSettingsEntry = {
         },
       }
     ),
+};
+
+/** Git section, as the plugin declares it with `@panel`. */
+const GIT_PANEL = getPluginContributions(GitSettingsPanel, "panel")[0];
+const GIT_ENTRY: PluginSettingsEntry = {
+  key: GIT_PANEL.pluginId!,
+  plugin: GIT_PANEL.pluginId,
+  label: GIT_PANEL.title!,
+  model: GitSettingsPanel.model as unknown as PluginSettingsModel,
+  load: (api) =>
+    GitSettingsPanel.load({
+      baseUrl: api.baseUrl,
+      pluginStatuses: () => api.pluginStatuses(),
+      aiProviders: providersOf(api).aiProviders,
+    }),
+  save: (api, values) =>
+    GitSettingsPanel.save({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }, values),
+};
+
+/** Terminal section, as the plugin declares it with `@panel`. */
+const TERMINAL_PANEL = getPluginContributions(TerminalSettingsPanel, "panel")[0];
+const TERMINAL_ENTRY: PluginSettingsEntry = {
+  key: TERMINAL_PANEL.pluginId!,
+  plugin: TERMINAL_PANEL.pluginId,
+  label: TERMINAL_PANEL.title!,
+  model: TerminalSettingsPanel.model as unknown as PluginSettingsModel,
+  load: (api) => TerminalSettingsPanel.load({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }),
+  save: (api, values) =>
+    TerminalSettingsPanel.save({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }, values),
 };
 
 /** Settings of the Files plugin. */
@@ -365,111 +380,8 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     label: "Modlens",
     model: ModlensSettings as unknown as PluginSettingsModel,
   },
-  {
-    key: "git",
-    plugin: "git",
-    label: "Git",
-    model: GitSettings as unknown as PluginSettingsModel,
-    load: async (api) => {
-      const statuses = await api.pluginStatuses().catch(() => []);
-      const status = statuses.find(
-        (row) => row.id === "git" || row.name === "@decaf-ts/harness-git"
-      ) as
-        | { enabled?: boolean; config?: { current?: Record<string, unknown> } }
-        | undefined;
-      const current = status?.config?.current ?? {};
-      const providers = await providersOf(api).aiProviders().catch(() => []);
-      const options: GitCommitModelOption[] = [
-        {
-          value: GIT_COMMIT_MODEL_DEFAULT,
-          text: "harness.git.settings.commitModel.options.default",
-        },
-      ];
-      const seen = new Set<string>([GIT_COMMIT_MODEL_DEFAULT]);
-      for (const provider of Array.isArray(providers) ? providers : []) {
-        for (const model of provider.models ?? []) {
-          const value = `${provider.id}/${model}`;
-          if (seen.has(value)) continue;
-          seen.add(value);
-          options.push({
-            value,
-            text: `${provider.label ?? provider.id} / ${model}`,
-          });
-        }
-      }
-      const settings = normalizeGitSettings(current);
-      // A stored pick the catalogue no longer lists stays visible and selectable.
-      if (settings.commitModel !== "" && !seen.has(settings.commitModel)) {
-        options.push({
-          value: settings.commitModel,
-          text: settings.commitModel,
-        });
-      }
-      setGitCommitModelOptions(options);
-      return {
-        id: "git",
-        enabled: status?.enabled !== false,
-        ...settings,
-        commitModel: settings.commitModel || GIT_COMMIT_MODEL_DEFAULT,
-      };
-    },
-    save: async (api, values) => {
-      const config = normalizeGitSettings({
-        autoIsolate: values["autoIsolate"],
-        autoBaseline: values["autoBaseline"],
-        worktreesPath: values["worktreesPath"],
-        agentTool: values["agentTool"],
-        commitAiEnabled: values["commitAiEnabled"],
-        commitModel:
-          values["commitModel"] === GIT_COMMIT_MODEL_DEFAULT ? "" : values["commitModel"],
-      });
-      // Normalizing would replace a refused folder by the default and report success: the server
-      // gets the typed text and refuses it.
-      if (typeof values["worktreesPath"] === "string") {
-        config.worktreesPath = values["worktreesPath"];
-      }
-      const token = resolveHarnessApiToken();
-      const response = await fetch(`${api.baseUrl}/plugins/git/config`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ config, merge: true }),
-      });
-      if (response.ok) return;
-      let message = `Could not save the Git settings (${response.status})`;
-      try {
-        const body = (await response.json()) as { message?: unknown; error?: unknown };
-        const reason = body?.message ?? body?.error;
-        if (typeof reason === "string" && reason.length > 0) {
-          message = reason;
-        }
-      } catch {
-        // Keep the status message when the body is not JSON.
-      }
-      throw new HarnessError(message, "ValidationError", response.status);
-    },
-  },
-  {
-    key: "terminal",
-    plugin: "terminal",
-    label: "Terminal",
-    model: TerminalSettings as unknown as PluginSettingsModel,
-    load: async (api) => {
-      loadedTerminalSettings = await new TerminalPtyClient(api.baseUrl, {
-        token: resolveHarnessApiToken(),
-      }).getSettings();
-      return { ...loadedTerminalSettings, id: "terminal" };
-    },
-    save: async (api, values) => {
-      loadedTerminalSettings = await new TerminalPtyClient(api.baseUrl, {
-        token: resolveHarnessApiToken(),
-      }).saveSettings(
-        terminalSettingsFromValues(values, loadedTerminalSettings)
-      );
-    },
-  },
+  GIT_ENTRY,
+  TERMINAL_ENTRY,
   {
     key: "workflow",
     plugin: "workflow",

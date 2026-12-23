@@ -29,10 +29,15 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
 import type { IHarnessSettingsItemTheme } from "./theme";
 import { harnessSettingsItemTheme } from "./theme";
 
 type FieldDefinition = NonNullable<ReturnType<DcfRendererComponent["definition"]>>;
+
+/** Gives every option a text; what is not a list (a model class, a name) stays as it is. */
+const parseOptions = (source: unknown): unknown =>
+  Array.isArray(source) ? parseSelectOptions(source) : source;
 
 /** The element that takes the focus and the value in every library control. */
 const CONTROL = '[role="combobox"], input:not([type="hidden"]), select, textarea';
@@ -112,6 +117,19 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly maxlength = input<number>();
   readonly pattern = input<string>();
 
+  /**
+   * Options of the input, through `parseSelectOptions`. A function stays one, called when the input
+   * loads: its list may be filled later. Apart from `field`, so that another prop does not load again.
+   */
+  private readonly parsedOptions = computed<unknown>(() => {
+    const source = this.options();
+    if (typeof source !== "function") return parseOptions(source);
+    return () => {
+      const found: unknown = source();
+      return found instanceof Promise ? found.then(parseOptions) : parseOptions(found);
+    };
+  });
+
   /** Decaf input of a declared field, without label and helper; none when the control is projected. */
   protected readonly field = computed<FieldDefinition | undefined>(() => {
     if (!this.name()) return undefined;
@@ -123,7 +141,7 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
       operation: this.operation(),
       type: this.type(),
       value: this.value(),
-      options: this.options(),
+      options: this.parsedOptions(),
       startEmpty: this.startEmpty(),
       multiple: this.multiple(),
       translatable: this.translatable(),

@@ -34,7 +34,6 @@ import {
   Dynamic,
   getNgxToast,
 } from "@decaf-ts/for-angular";
-import { chatModelSelectorTheme } from "@harness/agent";
 import {
   GIT_WORKTREE_BRANCH_PREFIX,
   sanitizeWorktreeName,
@@ -93,8 +92,6 @@ export const GRAPH_INITIAL = 200;
 export class DcfHarnessGitBranchComponent {
   /** Class slots. */
   readonly theme: IHarnessGitBranchTheme = harnessGitBranchTheme;
-  /** Slots copied from the model selector (panel variant). */
-  readonly selector = chatModelSelectorTheme;
 
   /** Registered workspace whose repository is read. */
   readonly workspaceId = input<string | undefined>(undefined);

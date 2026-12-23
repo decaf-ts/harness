@@ -19,11 +19,13 @@ import {
 } from "@angular/core";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfDropdownComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfSelectComponent,
+  DcfTabComponent,
   Dynamic,
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
@@ -47,7 +49,7 @@ import { GIT_TRANSPORT, type GitSessionEvent, type GitTarget, type IGitTransport
 import { DcfHarnessGitCommitRowsComponent } from "../harness-git-commit-rows/harness-git-commit-rows.component";
 import { DcfHarnessGitDiffComponent } from "../harness-git-diff/harness-git-diff.component";
 import { DcfHarnessGitSessionComponent } from "../harness-git-session/harness-git-session.component";
-import { harnessGitChangesTheme } from "./theme";
+import { harnessGitChangesTheme, harnessGitHeaderButtonTheme, harnessGitTabTheme } from "./theme";
 import type { IHarnessGitChangesTheme } from "./theme";
 
 const STATUS_MS = 2000;
@@ -61,6 +63,9 @@ const EVENTS_CAP = 4000;
 const PANE_HEIGHT = 300;
 
 type Lens = "git" | "session";
+
+/** Index of the History tab; Changes is the first. */
+const HISTORY_TAB = 1;
 
 /** What the tab keeps with the layout. */
 interface SavedState {
@@ -124,11 +129,13 @@ function rowsOf(nodes: readonly ChangeNode[], band: string, folded: ReadonlySet<
     NgStyle,
     NgTemplateOutlet,
     TranslatePipe,
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfDropdownComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfSelectComponent,
+    DcfTabComponent,
     DcfHarnessGitCommitRowsComponent,
     DcfHarnessGitDiffComponent,
     DcfHarnessGitSessionComponent,
@@ -140,6 +147,9 @@ function rowsOf(nodes: readonly ChangeNode[], band: string, folded: ReadonlySet<
 export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   /** Class slots. */
   readonly theme: IHarnessGitChangesTheme = harnessGitChangesTheme;
+  protected readonly tabTheme = harnessGitTabTheme;
+  protected readonly headerButton = harnessGitHeaderButtonTheme;
+  protected readonly tabs = [{ title: "harness.git.changes" }, { title: "harness.git.history" }];
 
   readonly workspaceId = input<string | undefined>(undefined);
   readonly workspacePath = input("");
@@ -182,7 +192,9 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
 
   protected readonly stagedOpen = signal(true);
   protected readonly unstagedOpen = signal(true);
-  protected readonly historyOpen = signal(false);
+  protected readonly tab = signal(0);
+  /** The history of this checkout was shown: from then on it is read with the rest. */
+  private logShown = false;
   private readonly folded = signal<ReadonlySet<string>>(new Set());
 
   private readonly log = signal<readonly GitLogEntry[]>([]);
@@ -345,8 +357,11 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     });
   }
 
-  protected toggleHistory(): void {
-    this.historyOpen.update((open) => !open);
+  protected chooseTab(tab: number): void {
+    this.tab.set(tab);
+    if (tab !== HISTORY_TAB || this.logShown) return;
+    this.logShown = true;
+    void this.loadLog();
   }
 
   protected toggleGraph(): void {
@@ -544,9 +559,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       this.log.update((entries) => [...entries, ...next]);
       this.logEnded.set(next.length < LOG_PAGE);
     } catch (error) {
-      if (generation === this.generation) {
-        this.actionError.set(`${this.translate.instant("harness.git.historyError")}: ${gitFailureText(error)}`);
-      }
+      if (generation === this.generation) this.logFailed(error);
     } finally {
       if (generation === this.generation) this.logLoading.set(false);
     }
@@ -643,15 +656,35 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.loading.set(false);
     if (!this.status()?.isRepo) return;
     const target = this.target();
-    const [branches, log] = await Promise.all([
+    const [branches] = await Promise.all([
       this.api().branches(workspaceId, target).catch(() => null),
-      this.api().log(workspaceId, LOG_PAGE, 0, target).catch(() => [] as GitLogEntry[]),
+      this.loadLog(),
     ]);
     if (generation !== this.generation) return;
     this.branchNames.set(branches?.branches.map((row) => row.name) ?? []);
-    this.log.set(log);
-    this.logEnded.set(log.length < LOG_PAGE);
     void this.loadGraph();
+  }
+
+  /** First page of the history, once its tab was shown. */
+  private async loadLog(): Promise<void> {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId || !this.logShown || !this.repository()) return;
+    const generation = this.generation;
+    this.logLoading.set(true);
+    try {
+      const log = await this.api().log(workspaceId, LOG_PAGE, 0, this.target());
+      if (generation !== this.generation) return;
+      this.log.set(log);
+      this.logEnded.set(log.length < LOG_PAGE);
+    } catch (error) {
+      if (generation === this.generation) this.logFailed(error);
+    } finally {
+      if (generation === this.generation) this.logLoading.set(false);
+    }
+  }
+
+  private logFailed(error: unknown): void {
+    this.actionError.set(`${this.translate.instant("harness.git.historyError")}: ${gitFailureText(error)}`);
   }
 
   private async loadGraph(): Promise<void> {
@@ -741,7 +774,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     if (generation !== this.generation) return;
     this.busy.set(false);
     // History and branches are read again: the action may have moved them.
-    this.log.set([]);
     await this.load(true);
   }
 
@@ -813,6 +845,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.log.set([]);
     this.logEnded.set(false);
     this.logLoading.set(false);
+    this.logShown = this.tab() === HISTORY_TAB;
     this.graph.set([]);
     this.commit.set(undefined);
     this.graphBranch.set("");

@@ -47,6 +47,9 @@ export class BrowserSettings extends Model {
 
 - The same class is stored by the server and drawn by the screen. Never a second one for the form.
 - Validation, label and hint are on the field. Labels are translation keys. A switch takes `switcher: true`.
+- Every select goes through `parseSelectOptions` (`@decaf-ts/harness-plugin-sdk/utils`): each option has a text, none
+  repeats, a blank value is `default`. The settings item applies it; call it to label values, add the default entry or keep
+  a stored value (`stored`).
 - A field the user must not change takes `readonly: true`; one that is only stored has no `@uielement`
   (`updatedAt`).
 - The name `enabled` is the switch of the plugin itself in the settings card. A setting of the plugin that turns

@@ -19,7 +19,6 @@ import {
 import { DomSanitizer, type SafeResourceUrl } from "@angular/platform-browser";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
-import { DcfChatArtifactDiffComponent } from "@harness/agent";
 import { HarnessFilePreviewComponent, ShellResizeHandleComponent } from "@harness/ui";
 import {
   buildDiffSegments,
@@ -45,6 +44,7 @@ import { GIT_HOST, type GitDiffRef } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
 import { GitClient } from "../../transport/git.client";
 import { GitPluginError } from "../../../shared/index";
+import { DcfHarnessGitArtifactDiffComponent } from "../artifact-diff/artifact-diff.component";
 import { harnessGitDiffTheme } from "./theme";
 import type { IHarnessGitDiffTheme } from "./theme";
 
@@ -113,7 +113,7 @@ function view(key: string, file: DiffFile): FileView {
     TranslatePipe,
     DcfButtonComponent,
     DcfIconComponent,
-    DcfChatArtifactDiffComponent,
+    DcfHarnessGitArtifactDiffComponent,
     HarnessFilePreviewComponent,
     ShellResizeHandleComponent,
   ],

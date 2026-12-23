@@ -2,7 +2,7 @@
   <div [class]="theme.root" data-testid="git-branch">
     <button
       type="button"
-      [class]="selector.panelTrigger"
+      [class]="theme.trigger"
       [attr.aria-expanded]="branchOpen()"
       [attr.aria-haspopup]="'menu'"
       [attr.aria-label]="'harness.git.selector.aria' | translate"
@@ -11,7 +11,7 @@
       (click)="togglePopover()"
     >
       <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
-      <span [class]="selector.panelTriggerName" data-testid="git-branch-name">{{ branchLabel() }}</span>
+      <span [class]="theme.triggerName" data-testid="git-branch-name">{{ branchLabel() }}</span>
       <ngx-decaf-icon name="chevron-down" [size]="12" aria-hidden="true" />
     </button>
 
@@ -24,12 +24,12 @@
         data-testid="git-branch-popover"
         (keydown)="onPanelKeydown($event)"
       >
-        <div [class]="selector.panelSearchWrap">
-          <span [class]="selector.panelSearchGlyph" aria-hidden="true"></span>
+        <div [class]="theme.searchWrap">
+          <span [class]="theme.searchGlyph" aria-hidden="true"></span>
           <ngx-decaf-input
             type="search"
             size="small"
-            [className]="selector.panelSearchField"
+            [className]="theme.searchField"
             name="git-branch-search"
             [label]="''"
             [placeholder]="'harness.git.selector.search' | translate"
@@ -46,12 +46,12 @@
           </div>
         }
 
-        <div [class]="selector.panelList">
+        <div [class]="theme.list">
           @for (branch of filteredBranches(); track branch.name) {
             <button
               type="button"
               role="menuitemradio"
-              [class]="selector.panelRow"
+              [class]="theme.row"
               [attr.aria-checked]="branch.current ? 'true' : 'false'"
               [attr.aria-current]="branch.current ? 'true' : null"
               [attr.aria-label]="branch.name"
@@ -62,13 +62,13 @@
               (click)="switchTo(branch.name)"
             >
               <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
-              <span [class]="selector.panelRowName">{{ branch.name }}</span>
+              <span [class]="theme.rowName">{{ branch.name }}</span>
               @if (branch.current) {
                 <ngx-decaf-icon [class]="theme.check" name="check" [size]="14" aria-hidden="true" />
               }
             </button>
           } @empty {
-            <div role="status" aria-live="polite" [class]="selector.empty" data-testid="git-branch-empty">
+            <div role="status" aria-live="polite" [class]="theme.empty" data-testid="git-branch-empty">
               {{ 'harness.git.selector.empty' | translate }}
             </div>
           }
@@ -81,43 +81,43 @@
           <div role="alert" [class]="theme.noticeError" data-testid="git-branch-error">{{ error }}</div>
         }
 
-        <div [class]="selector.panelDivider"></div>
+        <div [class]="theme.divider"></div>
         <div [class]="theme.actions">
           <button
             type="button"
-            [class]="selector.panelRow"
+            [class]="theme.row"
             data-testid="git-branch-create"
             (click)="openCreate()"
           >
             <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
-            <span [class]="selector.panelRowName">{{ 'harness.git.selector.create' | translate }}</span>
+            <span [class]="theme.rowName">{{ 'harness.git.selector.create' | translate }}</span>
           </button>
           <button
             type="button"
-            [class]="selector.panelRow"
+            [class]="theme.row"
             data-testid="git-branch-graph"
             (click)="openGraph()"
           >
             <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
-            <span [class]="selector.panelRowName">{{ 'harness.git.selector.graph' | translate }}</span>
+            <span [class]="theme.rowName">{{ 'harness.git.selector.graph' | translate }}</span>
           </button>
           <button
             type="button"
-            [class]="selector.panelRow"
+            [class]="theme.row"
             data-testid="git-branch-worktree-create"
             (click)="openWorktreeCreate()"
           >
             <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
-            <span [class]="selector.panelRowName">{{ 'harness.git.selector.worktree.create' | translate }}</span>
+            <span [class]="theme.rowName">{{ 'harness.git.selector.worktree.create' | translate }}</span>
           </button>
           <button
             type="button"
-            [class]="selector.panelRow"
+            [class]="theme.row"
             data-testid="git-branch-worktree-manage"
             (click)="openManager()"
           >
             <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
-            <span [class]="selector.panelRowName">{{ 'harness.git.selector.worktree.manage' | translate }}</span>
+            <span [class]="theme.rowName">{{ 'harness.git.selector.worktree.manage' | translate }}</span>
           </button>
         </div>
       </div>

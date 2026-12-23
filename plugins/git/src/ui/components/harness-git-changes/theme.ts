@@ -3,20 +3,27 @@
  * @description Tailwind class map of the changes tab.
  */
 
+import type { DcfButtonComponent, DcfTabComponent } from "@decaf-ts/for-angular";
+
 /** Class slots of the changes tab. */
 export interface IHarnessGitChangesTheme {
   readonly root: string;
+  readonly lensRow: string;
   readonly lenses: string;
   readonly scroll: string;
   readonly row: string;
   readonly label: string;
   readonly grow: string;
+  readonly tabs: string;
+  readonly commitBox: string;
+  readonly commitRow: string;
   readonly messageField: string;
   readonly previewHost: string;
   readonly section: string;
   readonly sectionHeader: string;
   readonly sectionToggle: string;
-  readonly count: string;
+  readonly bandToggle: string;
+  readonly bandAction: string;
   readonly link: string;
   readonly empty: string;
   readonly error: string;
@@ -43,12 +50,19 @@ export interface IHarnessGitChangesTheme {
 
 export const harnessGitChangesTheme = {
   root: "flex h-full min-h-0 w-full flex-col text-xs text-[var(--dcf-harness-fg)]",
-  lenses: "flex gap-1 px-2 py-1.5",
+  // As tall as the refresh button, so that nothing moves on the Session side, which has none.
+  lensRow: "flex min-h-[calc(var(--dcf-control-height)+0.5rem)] shrink-0 items-center justify-between gap-2 px-2",
+  lenses: "flex gap-1",
   // The list keeps a few rows when the preview below is taller than what is left.
-  scroll: "min-h-24 flex-1 overflow-auto overscroll-contain",
+  // No scrollbar: it takes 10px of the width once the list overflows, and the dividers stop there.
+  scroll: "min-h-24 flex-1 overflow-auto overscroll-contain [scrollbar-width:none]!",
   row: "flex flex-wrap items-center gap-2 px-2 py-1",
   label: "shrink-0 text-[var(--dcf-harness-fg-muted)]",
   grow: "min-w-0 flex-1",
+  tabs: "mt-1 border-t border-[var(--dcf-harness-color-border)]",
+  // The section spacing without its divider: the tab list above draws one.
+  commitBox: "py-1",
+  commitRow: "flex flex-wrap items-center justify-end gap-2 px-2 py-1",
   // Its own line: beside the two buttons it is too narrow to read at the default panel width.
   messageField: "min-w-0 basis-full",
   previewHost: "flex min-h-0 flex-col",
@@ -56,10 +70,12 @@ export const harnessGitChangesTheme = {
   sectionHeader: "flex items-center gap-2 px-2",
   sectionToggle:
     "flex min-w-0 flex-1 cursor-pointer items-center gap-2 bg-transparent py-1 text-left text-[11px] uppercase text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
-  count: "rounded bg-[var(--dcf-harness-interactive-hover)] px-1.5",
+  // The header buttons keep 4px of padding for hover and focus; the margin puts their text on the inset.
+  bandToggle: "-ml-1 min-w-0 flex-1",
+  bandAction: "-mr-1 shrink-0",
   link: "cursor-pointer bg-transparent text-primary-700 hover:underline disabled:opacity-50 dark:text-primary-300",
-  empty: "px-3 py-1 text-[var(--dcf-harness-fg-muted)]",
-  error: "px-3 py-1 break-words whitespace-pre-wrap text-[var(--dcf-harness-color-text-danger)]",
+  empty: "px-2 py-1 text-[var(--dcf-harness-fg-muted)]",
+  error: "px-2 py-1 break-words whitespace-pre-wrap text-[var(--dcf-harness-color-text-danger)]",
   treeRow: "flex items-center gap-1 pr-1 pl-[calc(0.5rem+var(--dcf-git-level)*0.75rem)] hover:bg-[var(--dcf-harness-interactive-hover)]",
   treeRowSelected: "bg-[var(--dcf-harness-interactive-hover)]",
   treeMain:
@@ -69,7 +85,7 @@ export const harnessGitChangesTheme = {
   added: "shrink-0 text-[11px] text-emerald-700 dark:text-emerald-400",
   removed: "shrink-0 text-[11px] text-red-700 dark:text-red-400",
   logRow:
-    "flex w-full min-w-0 cursor-pointer flex-col bg-transparent px-3 py-1 text-left text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+    "flex w-full min-w-0 cursor-pointer flex-col bg-transparent px-2 py-1 text-left text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
   logLine: "flex min-w-0 items-center gap-2",
   logMeta: "flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] text-[var(--dcf-harness-fg-muted)]",
   refBadge: "shrink-0 rounded border border-[var(--dcf-harness-color-border)] px-1",
@@ -84,3 +100,17 @@ export const harnessGitChangesTheme = {
   menuItemDanger: "text-[var(--dcf-harness-color-text-danger)]!",
   menuDivider: "my-1 h-px bg-[var(--dcf-harness-color-border)]",
 } as const satisfies IHarnessGitChangesTheme;
+
+/** Tab slots changed here: the list keeps the inset of the sections and the panel has none. */
+export const harnessGitTabTheme = {
+  tabList: () =>
+    "flex flex-row items-center gap-2 overflow-x-auto overflow-y-clip border-b border-[var(--dcf-harness-color-border)] px-2",
+  panel: "min-w-0 text-[var(--dcf-harness-fg)]",
+} satisfies NonNullable<ReturnType<DcfTabComponent["theme"]>>;
+
+/** Small button in the header of a band: the preset with less side padding and the header text size. */
+export const harnessGitHeaderButtonTheme = {
+  size: {
+    small: "h-[calc(var(--dcf-control-height)-0.5rem)] px-1 text-[11px]",
+  } as NonNullable<NonNullable<ReturnType<DcfButtonComponent["theme"]>>["size"]>,
+} satisfies NonNullable<ReturnType<DcfButtonComponent["theme"]>>;
