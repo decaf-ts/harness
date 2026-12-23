@@ -1,0 +1,154 @@
+import "reflect-metadata";
+import { RamAdapter } from "@decaf-ts/core/ram";
+import manifest from "../../package.json";
+import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
+import { VoiceSettings } from "../../src/shared/models/VoiceSettings.js";
+import {
+  VOICE_SECRET_NAME,
+  VoiceSettingsService,
+  isVoiceCredentialToken,
+  voiceCredentialToken,
+} from "../../src/backend/services/VoiceSettingsService.js";
+import { FakeSecrets, resetVoiceServices } from "./support.js";
+
+describe("voice settings service", () => {
+  let service: VoiceSettingsService;
+  let secrets: FakeSecrets;
+
+  beforeAll(async () => {
+    await new RamAdapter({}, "voice-settings");
+  });
+
+  beforeEach(() => {
+    resetVoiceServices();
+    secrets = new FakeSecrets();
+    service = new VoiceSettingsService();
+    service.attachSecrets(secrets as never);
+  });
+
+  it("start with the defaults and keep a valid patch", async () => {
+    expect({ ...(await service.get()) }).toEqual({
+      id: "voice",
+      enabled: false,
+      backend: "native",
+      language: "auto",
+      endpoint: "",
+      model: "whisper-1",
+      credential: "",
+      device: "",
+      keywords: "",
+      maxRecordingSeconds: 29,
+      shortcut: "F8",
+    });
+    const saved = await service.update({
+      enabled: true,
+      backend: "remote",
+      language: "en",
+      endpoint: "http://localhost:8080",
+      maxRecordingSeconds: "12",
+    });
+    expect(saved.enabled).toBe(true);
+    expect(saved.backend).toBe("remote");
+    expect(saved.maxRecordingSeconds).toBe(12);
+  });
+
+  it("survive a restart: a fresh service reads the stored row", async () => {
+    await service.update({ enabled: true, device: "pulse-device" });
+    // The next boot builds its own service; the row is what survives.
+    const stored = JSON.parse(JSON.stringify(await service.get()));
+    resetVoiceServices();
+    const fresh = new VoiceSettingsService();
+    fresh.attachSecrets(secrets as never);
+    expect({ ...(await fresh.get()) }).toEqual(stored);
+    expect(stored.device).toBe("pulse-device");
+  });
+
+  it.each([
+    [{ backend: "voxtype" }],
+    [{ language: "pt" }],
+    [{ backend: "remote", endpoint: "" }],
+    [{ endpoint: "notaurl" }],
+    [{ endpoint: "ftp://x" }],
+    [{ maxRecordingSeconds: 1 }],
+    [{ maxRecordingSeconds: 30 }],
+    [{ maxRecordingSeconds: "2.5" }],
+    [{ shortcut: "Escape" }],
+    [{ shortcut: "Ctrl+F8" }],
+    [{ enabled: "yes" }],
+    [{ unknownField: 1 }],
+    ["not-an-object"],
+    [[]],
+  ])("refuse %j and change nothing", async (patch) => {
+    await service.update({ shortcut: "F8" });
+    const before = JSON.parse(JSON.stringify(await service.get()));
+    await expect(service.update(patch)).rejects.toThrow();
+    expect(JSON.parse(JSON.stringify(await service.get()))).toEqual(before);
+  });
+
+  it("a remote backend without an endpoint is refused even when the patch only switches the backend", async () => {
+    await expect(service.update({ backend: "remote", endpoint: "" })).rejects.toThrow(/endpoint/);
+    // The endpoint may come from an earlier save; the patch only switches the backend.
+    await service.update({ endpoint: "https://example.test" });
+    const saved = await service.update({ backend: "remote" });
+    expect(saved.backend).toBe("remote");
+  });
+
+  it("move a raw key to the secret store and keep only the reference on the row", async () => {
+    const saved = await service.update({ credential: "sk-super-secret" });
+    expect(saved.credential).toBe(voiceCredentialToken());
+    expect(isVoiceCredentialToken(saved.credential)).toBe(true);
+    expect(secrets.stored.get(VOICE_SECRET_NAME)).toBe("sk-super-secret");
+    // No answer carries the key material.
+    expect(JSON.stringify(saved)).not.toContain("sk-super-secret");
+    const read = await service.get();
+    expect(JSON.stringify(read)).not.toContain("sk-super-secret");
+  });
+
+  it("keep a stored key when a save does not touch the credential", async () => {
+    await service.update({ credential: "sk-super-secret" });
+    await service.update({ enabled: true });
+    expect((await service.get()).credential).toBe(voiceCredentialToken());
+    expect(secrets.stored.get(VOICE_SECRET_NAME)).toBe("sk-super-secret");
+    expect(secrets.stored.size).toBe(1);
+  });
+
+  it("delete the stored secret when the credential is cleared", async () => {
+    await service.update({ credential: "sk-super-secret" });
+    await service.update({ credential: "" });
+    expect(secrets.deleted).toEqual([VOICE_SECRET_NAME]);
+    expect((await service.get()).credential).toBe("");
+  });
+
+  it("resolve the key only through the store, and answer nothing when it is absent", async () => {
+    await service.update({ credential: "sk-super-secret" });
+    const row = await service.get();
+    expect(await service.resolveKey(row)).toBe("sk-super-secret");
+    await service.update({ credential: "" });
+    expect(await service.resolveKey(await service.get())).toBeUndefined();
+  });
+
+  it("refuse a raw key when no secret store is wired", async () => {
+    // A server that never wired the store: a fresh service without `attachSecrets`.
+    resetVoiceServices();
+    const bare = new VoiceSettingsService();
+    await expect(bare.update({ credential: "sk-super-secret" })).rejects.toThrow(/credential store/);
+    expect((await service.get()).credential).toBe("");
+  });
+
+  it("notify the listeners of every persisted update, once each", async () => {
+    const updates: string[] = [];
+    const dispose = service.addListener((next) => updates.push(next.shortcut));
+    await service.update({ shortcut: "F9" });
+    dispose();
+    await service.update({ shortcut: "F10" });
+    expect(updates).toEqual(["F9"]);
+  });
+
+  it("repeat the settings panel of the model in the manifest", () => {
+    const [{ id, title, description, order }] = getPluginContributions(
+      VoiceSettings,
+      "panel"
+    ) as never as Record<string, unknown>[];
+    expect(manifest.decaf.plugin.settings).toEqual({ id, title, description, order });
+  });
+});
