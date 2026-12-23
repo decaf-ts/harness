@@ -19,6 +19,7 @@ import { DcfHarnessProvidersModelsComponent } from "../components/models/models.
 import { DcfHarnessProvidersPaneComponent } from "../components/pane/pane.component";
 import { PROVIDER_FORM } from "../handlers/form.handler";
 import { ProvidersHeadingHandler } from "../handlers/heading.handler";
+import { providersCardTheme } from "./theme";
 
 /** The refresh icon of the sprite, as the button takes an icon. */
 const REFRESH_ICON =
@@ -167,6 +168,12 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true })
   heading?: ProvidersHeadingModel;
 
-  @uichild(ProvidersCardModel.name, "ngx-decaf-section", { framed: true })
+  @uichild(ProvidersCardModel.name, "ngx-decaf-section", {
+    framed: true,
+    // The list beside the form: see `./theme`. Columns stretch, so the line runs the whole height.
+    className: providersCardTheme.root,
+    theme: { layout: providersCardTheme.layout },
+    centered: false,
+  })
   card?: ProvidersCardModel;
 }

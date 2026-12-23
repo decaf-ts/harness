@@ -12,6 +12,7 @@ import { AngularEngineKeys, DcfRendererComponent, I18nParser, NgxMediaService } 
 import { harnessProvidersListTheme } from '../components/list/theme';
 import { harnessProvidersModelsTheme } from '../components/models/theme';
 import { harnessProvidersPaneTheme } from '../components/pane/theme';
+import { providersCardTheme } from './theme';
 import { en as appEn, pt as appPt } from '../../../../../src/ui/harness/testing/catalogs';
 import pluginEn from '../i18n/en.json';
 import pluginPt from '../i18n/pt.json';
@@ -179,6 +180,18 @@ describe('providers settings', () => {
     expect(find('[role="tab"]')).toBeNull();
     expect(ProvidersLayoutModel.ownCard).toBe(true);
     expect(root().textContent).not.toContain('harness.ai.');
+  });
+
+  it('lays the list and the selected provider out as the two positions of one section', async () => {
+    await open(provider('acme'));
+    const list = find('ngx-decaf-harness-providers-list')!;
+    const grid = list.closest('ngx-decaf-grid')!;
+    const columns = [...grid.children];
+    for (const name of providersCardTheme.layout.split(' ')) expect(grid.classList).toContain(name);
+    expect(grid.closest('[data-testid="section"]')!.classList).toContain(providersCardTheme.root);
+    expect(columns).toHaveLength(2);
+    expect(columns[0].contains(list)).toBe(true);
+    expect(columns[1].querySelector('form')).not.toBeNull();
   });
 
   it('lists the providers as tabs with their status, moved by the arrows', async () => {
