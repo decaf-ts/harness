@@ -51,8 +51,8 @@ Not from the DSH (approved in the plan): level microphone for the browser engine
 - `check_proofs.py voice-5a-microphone`: 26 pass, 0 fail (`proofs.md`), at `3202f85a`.
 - Screen specs: 131 passed, 6 files. Server: 86 passed, 9 suites.
 - `tsc` (root, app) and the voice build: no error. `eslint` on the changed files: clean.
-- `tests/unit/structure`: 118 passed, 1 failed (`usage plugin structure > C48`, fails on the base too; not touched).
-- The chat spec prints `this.api.sessionApprovals is not a function` four times and still passes; not part of this change.
+- `tests/unit/structure`: 118 passed, 1 failed (`usage plugin structure > C48`, the task says it fails on the base too; not re-run there, not touched).
+- The chat spec prints `this.api.sessionApprovals is not a function` four times and still passes; the chat spec fake has no such method, not checked on the base.
 
 ## Not verified
 
