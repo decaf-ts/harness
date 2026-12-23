@@ -7,6 +7,7 @@ import { resetVoiceServices } from "./support.js";
 
 /** What the fake engine saw, per call. */
 interface EngineLog {
+  probed: number;
   prepared: number;
   started: number;
   stopped: number;
@@ -30,8 +31,10 @@ function testGate(): TestGate {
 
 /** A recording engine of the tests, driven by the knobs each test sets. */
 interface FakeEngineKnobs {
-  /** Answer of `available()`. */
+  /** Answer of `available()`; a test may change it later. */
   availability?: VoiceEngineAvailability;
+  /** Resolved when `available()` is asked, so a test holds the probe mid-flight. */
+  gateProbe?: TestGate;
   /** Resolved when `prepare()` is asked, so a test holds the start mid-flight. */
   gatePrepare?: TestGate;
   /** Resolved when `start()` is asked, so a test holds the seat mid-flight. */
@@ -45,12 +48,16 @@ interface FakeEngineKnobs {
 }
 
 function fakeEngine(knobs: FakeEngineKnobs = {}): { engine: VoiceEngine; log: EngineLog } {
-  const log: EngineLog = { prepared: 0, started: 0, stopped: 0, cancelled: 0, disposed: 0 };
+  const log: EngineLog = { probed: 0, prepared: 0, started: 0, stopped: 0, cancelled: 0, disposed: 0 };
   let session = 0;
   const engine: VoiceEngine = {
     id: "fake",
     label: "fake",
-    available: async () => knobs.availability ?? { available: true, detail: "fake ok" },
+    available: async () => {
+      log.probed += 1;
+      if (knobs.gateProbe) await knobs.gateProbe.promise;
+      return knobs.availability ?? { available: true, detail: "fake ok" };
+    },
     prepare: async () => {
       log.prepared += 1;
       if (knobs.gatePrepare) await knobs.gatePrepare.promise;
@@ -79,8 +86,12 @@ function fakeEngine(knobs: FakeEngineKnobs = {}): { engine: VoiceEngine; log: En
 /** The engine the next engine build receives; named for the jest.mock hoisting rule. */
 let mockNextEngine: { engine: VoiceEngine; log: EngineLog } | undefined;
 
+/** Engines built since the start of the test; named for the jest.mock hoisting rule. */
+let mockBuilt = 0;
+
 jest.mock("../../src/backend/engines/index.js", () => ({
   createVoiceEngine: () => {
+    mockBuilt += 1;
     if (!mockNextEngine) throw new Error("the test set no fake engine");
     return mockNextEngine.engine;
   },
@@ -88,7 +99,7 @@ jest.mock("../../src/backend/engines/index.js", () => ({
 
 /** Drains pending microtasks, so an in-flight start reaches its awaited step. */
 async function flushAsync(): Promise<void> {
-  for (let tick = 0; tick < 50; tick += 1) await Promise.resolve();
+  for (let tick = 0; tick < 200; tick += 1) await Promise.resolve();
 }
 
 describe("voice service", () => {
@@ -265,8 +276,9 @@ describe("voice service", () => {
   });
 
   it("the plugin going off ends the recording and refuses every later start", async () => {
-    const { log } = mockNextEngine!;
     await startSettings();
+    mockNextEngine = fakeEngine();
+    const { log } = mockNextEngine;
     await voice.start();
     await voice.dispose();
     expect(log.cancelled).toBe(1);
@@ -276,8 +288,9 @@ describe("voice service", () => {
   });
 
   it("rebuilds the engine when the settings change", async () => {
-    const first = mockNextEngine!;
     await startSettings();
+    const first = fakeEngine();
+    mockNextEngine = first;
     await voice.start();
     await voice.stop();
     const second = fakeEngine();
@@ -368,5 +381,132 @@ describe("voice service", () => {
     expect(status.backend).toBe("native");
     await startSettings();
     expect((await voice.status()).enabled).toBe(true);
+  });
+
+  describe("engine availability without a start", () => {
+    const DETAIL = "ffmpeg is not on PATH";
+
+    /** Turns the plugin off and on again over the given engine, as a boot does. */
+    const reattach = async (next: ReturnType<typeof fakeEngine>): Promise<void> => {
+      await voice.dispose();
+      mockNextEngine = next;
+      mockBuilt = 0;
+      await voice.attach(settings);
+    };
+
+    it("is known right after the attach, with nothing prepared or recorded", async () => {
+      const next = fakeEngine();
+      await reattach(next);
+      expect(mockBuilt).toBe(1);
+      expect(next.log).toMatchObject({ probed: 1, prepared: 0, started: 0 });
+      const status = await voice.status();
+      expect(status).toMatchObject({ engineAvailable: true, detail: "fake ok", phase: "idle" });
+      expect(next.log.probed).toBe(1);
+    });
+
+    it("names what is missing right after the attach", async () => {
+      await reattach(fakeEngine({ availability: { available: false, detail: DETAIL } }));
+      expect(await voice.status()).toMatchObject({ engineAvailable: false, detail: DETAIL });
+    });
+
+    it("follows a settings change without a start", async () => {
+      const first = fakeEngine();
+      await reattach(first);
+      mockNextEngine = fakeEngine({ availability: { available: false, detail: "endpoint down" } });
+      await settings.update({ device: "other-mic" });
+      expect(await voice.status()).toMatchObject({ engineAvailable: false, detail: "endpoint down" });
+      expect(first.log.disposed).toBe(1);
+    });
+
+    it("a settings change during a recording waits for its end", async () => {
+      const first = fakeEngine();
+      await reattach(first);
+      await startSettings();
+      await voice.start();
+      const second = fakeEngine({ availability: { available: false, detail: DETAIL } });
+      mockNextEngine = second;
+      await settings.update({ device: "during-recording" });
+      expect(await voice.status()).toMatchObject({ phase: "recording", engineAvailable: true });
+      expect(first.log).toMatchObject({ cancelled: 0 });
+      expect(second.log.probed).toBe(0);
+      expect(await voice.stop()).toBe("spoken words");
+      expect(await voice.status()).toMatchObject({ engineAvailable: false, detail: DETAIL });
+    });
+
+    it("becomes available later, and a poll each second does not probe each second", async () => {
+      const knobs: FakeEngineKnobs = { availability: { available: false, detail: DETAIL } };
+      const next = fakeEngine(knobs);
+      await reattach(next);
+      knobs.availability = { available: true, detail: "found" };
+      for (let second = 0; second < 9; second += 1) {
+        await jest.advanceTimersByTimeAsync(1000);
+        expect((await voice.status()).engineAvailable).toBe(false);
+      }
+      expect(next.log.probed).toBe(1);
+      await jest.advanceTimersByTimeAsync(1000);
+      await voice.status();
+      await flushAsync();
+      expect(await voice.status()).toMatchObject({ engineAvailable: true, detail: "found" });
+      expect(next.log.probed).toBe(2);
+      // An engine that is available is not probed again.
+      await jest.advanceTimersByTimeAsync(60_000);
+      await voice.status();
+      await flushAsync();
+      expect(next.log.probed).toBe(2);
+      expect(mockBuilt).toBe(1);
+    });
+
+    it("calls at once build one engine", async () => {
+      await reattach(fakeEngine());
+      await startSettings();
+      mockBuilt = 0;
+      await Promise.all([voice.status(), voice.start(), voice.status()]);
+      expect(mockBuilt).toBe(1);
+    });
+
+    it("the plugin going off during the probe leaves nothing behind", async () => {
+      await voice.dispose();
+      const gate = testGate();
+      const next = fakeEngine({ gateProbe: gate });
+      mockNextEngine = next;
+      const attaching = voice.attach(settings);
+      await flushAsync();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(next.log.probed).toBe(1);
+      await voice.dispose();
+      expect(next.log.disposed).toBe(1);
+      gate.resolve();
+      await attaching;
+      const status = await voice.status();
+      expect(status.engineAvailable).toBe(false);
+      expect(status.detail).toBeUndefined();
+      expect(next.log.probed).toBe(1);
+    });
+
+    it("the plugin going off before the engine is built builds none", async () => {
+      await voice.dispose();
+      mockBuilt = 0;
+      const attaching = voice.attach(settings);
+      await voice.dispose();
+      await attaching;
+      expect(mockBuilt).toBe(0);
+      await expect(voice.start()).rejects.toThrow(/VoiceNotRunningError/);
+    });
+
+    it("the plugin going off while a start prepares opens no microphone", async () => {
+      const gate = testGate();
+      const next = fakeEngine({ gatePrepare: gate });
+      await reattach(next);
+      await startSettings();
+      const starting = voice.start();
+      const refused = expect(starting).rejects.toThrow(/VoiceNotRunningError/);
+      await flushAsync();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(next.log.prepared).toBe(1);
+      await voice.dispose();
+      gate.resolve();
+      await refused;
+      expect(next.log.started).toBe(0);
+    });
   });
 });

@@ -152,6 +152,27 @@ describe("the voice mic button", () => {
     expect(transport.routes.filter((route) => route === "status").length).toBeGreaterThan(polls);
   });
 
+  it("a click starts from the status the server gives at boot, with nothing recorded before", async () => {
+    // The answer of GET /voice/status right after the plugin is attached, with ffmpeg present.
+    mockStatus = {
+      enabled: true,
+      backend: "native",
+      shortcut: "F8",
+      phase: "idle",
+      engineAvailable: true,
+      detail: "ffmpeg found.",
+      recording: null,
+      hasPendingText: false,
+      recordingId: null,
+    };
+    fixture = await mount();
+    expect(button(fixture).getAttribute("aria-disabled")).not.toBe("true");
+    expect(button(fixture).disabled).toBe(false);
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(called("start")).toBe(true);
+  });
+
   it("starts on a click and shows the recording state", async () => {
     fixture = await mount();
     button(fixture).click();

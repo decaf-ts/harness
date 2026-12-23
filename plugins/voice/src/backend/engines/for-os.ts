@@ -43,14 +43,18 @@ let modulePromise: Promise<ForOsVoiceModule | null> | null = null;
 
 /**
  * @description Loads `@decaf-ts/for-os/voice`, or answers `null` when the package is absent
- * @summary The resolution is asked once and kept: a missing package stays missing.
+ * @summary A loaded module is kept; a missing one is asked again by the next call, so a
+ * package installed later is found.
  * @return {Promise<ForOsVoiceModule | null>} the module, or `null` when it cannot be imported.
  * @function loadVoiceModule
  */
 export function loadVoiceModule(): Promise<ForOsVoiceModule | null> {
   modulePromise ??= import("@decaf-ts/for-os/voice")
     .then((module) => module as ForOsVoiceModule)
-    .catch(() => null);
+    .catch(() => {
+      modulePromise = null;
+      return null;
+    });
   return modulePromise;
 }
 
@@ -133,7 +137,11 @@ export function createForOsEngine(
   let facePromise: Promise<{ face: ForOsVoiceEngine; context: EngineContext } | null> | null = null;
   const engine = async (): Promise<{ face: ForOsVoiceEngine; context: EngineContext } | null> => {
     facePromise ??= loader().then((module) => {
-      if (!module) return null;
+      if (!module) {
+        // Not kept: the package may be installed before the next probe.
+        facePromise = null;
+        return null;
+      }
       const face = module.createEngine(input.backend);
       const context = module.createEngineContext(
         config,

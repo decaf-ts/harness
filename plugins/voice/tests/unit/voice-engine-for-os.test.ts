@@ -88,6 +88,15 @@ describe("for-os engine", () => {
     await expect(engine.dispose()).resolves.toBeUndefined();
   });
 
+  it("finds the package installed after a first probe", async () => {
+    const log: FaceLog = { probed: 0, prepared: 0, started: 0, stopped: [], transcripts: [], cleanups: [], disposed: 0 };
+    let installed = false;
+    const engine = createForOsEngine(input, async () => (installed ? (fakeModule(log) as never) : null));
+    expect((await engine.available()).available).toBe(false);
+    installed = true;
+    expect(await engine.available()).toEqual({ available: true, detail: "ffmpeg found" });
+  });
+
   it("probes, prepares once, records and answers the transcript text", async () => {
     const log: FaceLog = { probed: 0, prepared: 0, started: 0, stopped: [], transcripts: [], cleanups: [], disposed: 0 };
     const engine = createForOsEngine(input, async () => fakeModule(log) as never);

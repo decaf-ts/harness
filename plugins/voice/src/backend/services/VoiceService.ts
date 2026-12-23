@@ -18,6 +18,12 @@ import { type VoiceSettingsService } from "./VoiceSettingsService.js";
 
 /** Id of the only engine this build registers. */
 const VOICE_ENGINE_ID = "for-os";
+/** Shortest time between two probes of an engine that is not available, in milliseconds. */
+const VOICE_REPROBE_MS = 10_000;
+
+function notRunning(): VoiceError {
+  return new VoiceError("The voice plugin is not running", "VoiceNotRunningError", 409);
+}
 
 /**
  * @description The dictation service of the voice plugin
@@ -25,7 +31,9 @@ const VOICE_ENGINE_ID = "for-os";
  * time. A start reserves its seat synchronously, so two calls at once never make two
  * recordings; a recording ends at the settings cap and then hands its text to the stop that
  * comes later, once; a cancel ends it without text, also while it is still starting or while
- * its stop or limit end is transcribing. The
+ * its stop or limit end is transcribing. The engine is built and probed when the plugin is
+ * attached and again after a settings change, never during a recording; one that is not
+ * available is probed again, at most every ten seconds, while the status is asked. The
  * plugin going off and the server stopping run `dispose()`, which ends any recording. The
  * transcript, the audio and the key are never logged.
  * Registered as `harness-voice`.
@@ -41,7 +49,16 @@ export class VoiceService extends Service {
   private engine?: VoiceEngine;
   /** Bumped by every persisted settings change; a change rebuilds the engine. */
   private settingsEpoch = 0;
-  private engineKey = "";
+  /** Settings epoch the present engine was built from. */
+  private engineEpoch = -1;
+  /** Settings epoch of the last finished probe; another epoch means the answer is stale. */
+  private probedEpoch = -1;
+  /** Epoch milliseconds of the last finished probe. */
+  private probedAt = 0;
+  /** The build and probe in flight, shared by every caller, so two calls build one engine. */
+  private checking?: Promise<void>;
+  /** Bumped by every dispose; work begun before it publishes nothing after it. */
+  private lifecycle = 0;
   /** Phase of the service; written synchronously, so a second caller never passes the check. */
   private phase: VoicePhase = "idle";
   private session?: VoiceEngineSession;
@@ -69,14 +86,15 @@ export class VoiceService extends Service {
   }
 
   /**
-   * @description Binds the settings service and probes the engine
-   * @summary Called once by the plugin bundle; `dispose()` unwinds it.
+   * @description Binds the settings service, builds the engine and probes it
+   * @summary Called once by the plugin bundle; `dispose()` unwinds it, also while the probe
+   * runs. Nothing is recorded and no model is downloaded. A failed probe never rejects.
    * @param {VoiceSettingsService} settings - the settings service.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<void>} resolves once the engine availability is probed.
    */
   async attach(settings: VoiceSettingsService, ...args: MaybeContextualArg<any>): Promise<void> {
-    const { log } = (await this.logCtx(args, "attach", true)).for(this.attach);
+    // Bound before the first await, so a dispose that comes during it is not undone.
     this.settingsService = settings;
     this.disposed = false;
     // Kept so a disable (dispose) removes it: no turn-on cycle leaks one.
@@ -84,7 +102,8 @@ export class VoiceService extends Service {
     this.settingsListener = settings.addListener(() => {
       this.settingsEpoch += 1;
     });
-    await this.probeEngine();
+    const { log } = (await this.logCtx(args, "attach", true)).for(this.attach);
+    await this.refreshEngine();
     log.info("Attached the voice service", { engine: VOICE_ENGINE_ID });
   }
 
@@ -94,15 +113,20 @@ export class VoiceService extends Service {
    * @return {Promise<void>} resolves once the mic is closed and the engine is released.
    */
   async dispose(): Promise<void> {
+    // Everything is taken before the first await, so a turn-on that follows is not touched.
     this.disposed = true;
-    const { log } = (await this.logCtx([], "dispose", true)).for(this.dispose);
+    this.lifecycle += 1;
+    this.checking = undefined;
     this.settingsListener?.();
     this.settingsListener = undefined;
     this.clearLimitTimer();
     const engine = this.engine;
     const session = this.session;
     this.engine = undefined;
-    this.engineKey = "";
+    this.engineEpoch = -1;
+    this.probedEpoch = -1;
+    this.engineAvailable = false;
+    this.engineDetail = "";
     this.session = undefined;
     this.startedAt = 0;
     this.recordingId = null;
@@ -111,6 +135,7 @@ export class VoiceService extends Service {
     this.cancelRequested = false;
     this.transcriptionCancelled = false;
     if (!engine) return;
+    const { log } = (await this.logCtx([], "dispose", true)).for(this.dispose);
     if (session) await engine.cancel(session).catch(() => undefined);
     try {
       await engine.dispose();
@@ -123,12 +148,15 @@ export class VoiceService extends Service {
 
   /**
    * @description Reports what the mic button and the status page show
-   * @summary Never carries the transcript, the audio or the key.
+   * @summary Never carries the transcript, the audio or the key. After a settings change it
+   * waits for the probe of the new engine; an engine that is not available is probed again in
+   * the background, at most every ten seconds. Neither happens during a recording.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<VoiceStatusView>} the status of the dictation service.
    */
   async status(...args: MaybeContextualArg<any>): Promise<VoiceStatusView> {
     const { ctxArgs } = (await this.logCtx(args, "status", true)).for(this.status);
+    await this.refreshEngine();
     const settings = this.settingsService
       ? await this.settingsService.get(...ctxArgs)
       : new VoiceSettings({ id: VOICE_SETTINGS_ID });
@@ -156,13 +184,14 @@ export class VoiceService extends Service {
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<VoiceStatusView>} the status right after the recording started.
    * @throws {VoiceAlreadyRecordingError} (409) when a recording or a stop is already running.
-   * @throws {VoiceError} (409) when dictation is disabled in the settings.
+   * @throws {VoiceError} (409) when dictation is disabled in the settings, or the plugin goes
+   * off while the recording is starting.
    * @throws {VoiceError} (499) when a cancel arrived while the recording was starting.
    * @throws {VoiceEngineUnavailableError} (503) when the engine cannot record on this machine.
    */
   async start(...args: MaybeContextualArg<any>): Promise<VoiceStatusView> {
     // The seat is reserved before the first await, so two calls at once cannot both start.
-    if (this.disposed) throw new VoiceError("The voice plugin is not running", "VoiceNotRunningError", 409);
+    if (this.disposed) throw notRunning();
     if (this.phase !== "idle") {
       throw new VoiceAlreadyRecordingError(
         this.pendingText !== null
@@ -170,6 +199,7 @@ export class VoiceService extends Service {
           : "A recording is already in progress"
       );
     }
+    const life = this.lifecycle;
     this.phase = "preparing";
     this.recordingId = randomUUID();
     this.cancelRequested = false;
@@ -182,13 +212,18 @@ export class VoiceService extends Service {
       if (!settings.enabled) {
         throw new VoiceError("Voice dictation is disabled in the settings", "VoiceDisabledError", 409);
       }
-      const engine = await this.ensureEngine(settings, ...ctxArgs);
+      const engine = await this.ensureEngine(life);
       if (!this.engineAvailable) {
         throw new VoiceEngineUnavailableError(this.engineDetail || "The recording engine is not available");
       }
       await engine.prepare();
+      if (life !== this.lifecycle) throw notRunning();
       if (this.cancelRequested) throw new VoiceError("Recording cancelled", "VoiceCancelledError", 499);
       const session = await engine.start();
+      if (life !== this.lifecycle) {
+        await engine.cancel(session);
+        throw notRunning();
+      }
       if (this.cancelRequested) {
         await engine.cancel(session);
         throw new VoiceError("Recording cancelled", "VoiceCancelledError", 499);
@@ -200,6 +235,8 @@ export class VoiceService extends Service {
       log.info("Recording started", { backend: settings.backend, maxSeconds: settings.maxRecordingSeconds });
       return await this.status(...ctxArgs);
     } catch (error: unknown) {
+      // A dispose already released the seat, and a later start may hold it.
+      if (life !== this.lifecycle) throw error;
       this.phase = "idle";
       this.session = undefined;
       this.startedAt = 0;
@@ -331,62 +368,101 @@ export class VoiceService extends Service {
   }
 
   /**
-   * @description Builds or keeps the engine of the resolved settings
-   * @summary Rebuilds and re-probes when the settings changed; the local model is downloaded
-   * once per engine instance. The key is resolved from the secret store here only.
-   * @param {VoiceSettings} settings - the resolved settings row.
-   * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Promise<VoiceEngine>} the live engine.
+   * @description Keeps the engine and its availability up to date while nothing records
+   * @summary Waits for the check when the settings changed since the last probe. An engine
+   * that is not available is checked again in the background once {@link VOICE_REPROBE_MS}
+   * passed. A check that fails leaves the last answer, and the next call tries again.
+   * @return {Promise<void>} resolves once the availability matches the present settings.
    */
-  private async ensureEngine(settings: VoiceSettings, ...args: MaybeContextualArg<any>): Promise<VoiceEngine> {
-    const fingerprint = `${VOICE_ENGINE_ID}#${this.settingsEpoch}`;
-    if (this.engine && this.engineKey === fingerprint) return this.engine;
-    const old = this.engine;
-    this.engine = undefined;
-    if (old) await old.dispose().catch(() => undefined);
-    const key = this.settingsService ? await this.settingsService.resolveKey(settings) : undefined;
-    const engine = createVoiceEngine(VOICE_ENGINE_ID, {
-      backend: settings.backend,
-      language: settings.language,
-      device: settings.device,
-      keywords: settings.keywords
-        .split(",")
-        .map((word) => word.trim())
-        .filter(Boolean),
-      maxRecordingSeconds: settings.maxRecordingSeconds,
-      endpoint: settings.endpoint,
-      model: settings.model,
-      ...(key && { key }),
-    });
-    if (!engine) throw new VoiceError(`Unknown recording engine "${VOICE_ENGINE_ID}"`, "VoiceEngineUnknownError", 500);
-    this.engine = engine;
-    this.engineKey = fingerprint;
-    await this.probeEngine(...args);
-    return engine;
+  private async refreshEngine(): Promise<void> {
+    if (this.disposed || !this.settingsService || this.phase !== "idle") return;
+    if (this.probedEpoch !== this.settingsEpoch) {
+      await this.checkEngine().catch(() => undefined);
+    } else if (!this.engineAvailable && Date.now() - this.probedAt >= VOICE_REPROBE_MS) {
+      void this.checkEngine().catch(() => undefined);
+    }
   }
 
   /**
-   * @description Probes the engine availability and keeps the answer
-   * @summary A failed probe is reported by the status route, never thrown.
-   * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Promise<void>}
+   * @description Answers the engine of the present settings, probed
+   * @summary An engine that was not available is probed again now. The caller holds the seat,
+   * so nothing replaces the engine after this resolves.
+   * @param {number} life - lifecycle the caller belongs to.
+   * @return {Promise<VoiceEngine>} the live engine, available or not.
+   * @throws {VoiceError} (409) when the plugin goes off meanwhile.
    */
-  private async probeEngine(...args: MaybeContextualArg<any>): Promise<void> {
-    const { log } = (await this.logCtx(args, "probeEngine", true)).for(this.probeEngine);
-    const engine = this.engine;
-    if (!engine) {
-      this.engineAvailable = false;
-      return;
+  private async ensureEngine(life: number): Promise<VoiceEngine> {
+    if (this.probedEpoch !== this.settingsEpoch || !this.engineAvailable) {
+      do {
+        await this.checkEngine();
+        if (life !== this.lifecycle) throw notRunning();
+      } while (this.probedEpoch !== this.settingsEpoch);
     }
-    try {
-      const availability = await engine.available();
-      this.engineAvailable = availability.available;
-      this.engineDetail = availability.detail;
-    } catch (error: unknown) {
-      this.engineAvailable = false;
-      this.engineDetail = error instanceof Error ? error.message : String(error);
+    return this.requireEngine();
+  }
+
+  /**
+   * @description Builds the engine when needed and probes it, one run at a time
+   * @return {Promise<void>} resolves once the running check ended.
+   */
+  private checkEngine(): Promise<void> {
+    if (!this.checking) {
+      const run = this.runEngineCheck().finally(() => {
+        if (this.checking === run) this.checking = undefined;
+      });
+      this.checking = run;
     }
-    log.debug("Probed the recording engine", { available: this.engineAvailable });
+    return this.checking;
+  }
+
+  /**
+   * @description Replaces an engine of older settings and keeps the answer of the probe
+   * @summary The key is resolved from the secret store here only. A probe that fails is an
+   * engine that is not available, never an error.
+   * @return {Promise<void>} resolves once the availability is known.
+   * @throws {VoiceError} (409) when the plugin goes off meanwhile; nothing is published then.
+   */
+  private async runEngineCheck(): Promise<void> {
+    const life = this.lifecycle;
+    const epoch = this.settingsEpoch;
+    let engine = this.engine;
+    if (!engine || this.engineEpoch !== epoch) {
+      this.engine = undefined;
+      if (engine) await engine.dispose().catch(() => undefined);
+      const settings = this.settingsService
+        ? await this.settingsService.get()
+        : new VoiceSettings({ id: VOICE_SETTINGS_ID });
+      const key = await this.settingsService?.resolveKey(settings);
+      // No await between this check and the publication: a dispose always finds the engine.
+      if (life !== this.lifecycle) throw notRunning();
+      engine = createVoiceEngine(VOICE_ENGINE_ID, {
+        backend: settings.backend,
+        language: settings.language,
+        device: settings.device,
+        keywords: settings.keywords
+          .split(",")
+          .map((word) => word.trim())
+          .filter(Boolean),
+        maxRecordingSeconds: settings.maxRecordingSeconds,
+        endpoint: settings.endpoint,
+        model: settings.model,
+        ...(key && { key }),
+      });
+      if (!engine) throw new VoiceError(`Unknown recording engine "${VOICE_ENGINE_ID}"`, "VoiceEngineUnknownError", 500);
+      this.engine = engine;
+      this.engineEpoch = epoch;
+    }
+    const availability = await engine.available().catch((error: unknown) => ({
+      available: false,
+      detail: error instanceof Error ? error.message : String(error),
+    }));
+    if (life !== this.lifecycle) throw notRunning();
+    this.engineAvailable = availability.available;
+    this.engineDetail = availability.detail;
+    this.probedEpoch = epoch;
+    this.probedAt = Date.now();
+    const { log } = (await this.logCtx([], "runEngineCheck", true)).for(this.runEngineCheck);
+    log.debug("Probed the recording engine", { available: availability.available });
   }
 
   /**

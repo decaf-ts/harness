@@ -5,7 +5,7 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
-import { NotFoundError } from "@decaf-ts/db-decorators";
+import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import {
   DEFAULT_VOICE_SETTINGS,
   VOICE_SETTINGS_ID,
@@ -117,7 +117,13 @@ export class VoiceSettingsService extends Service {
       return new VoiceSettings(await this.repo().read(VOICE_SETTINGS_ID, ...ctxArgs));
     } catch (error: unknown) {
       if (!(error instanceof NotFoundError)) throw error;
-      return this.repo().create(new VoiceSettings(), ...ctxArgs);
+      try {
+        return await this.repo().create(new VoiceSettings(), ...ctxArgs);
+      } catch (failure: unknown) {
+        // Another first read (the probe at boot, a status poll) may have created the row.
+        if (!(failure instanceof ConflictError)) throw failure;
+        return new VoiceSettings(await this.repo().read(VOICE_SETTINGS_ID, ...ctxArgs));
+      }
     }
   }
 

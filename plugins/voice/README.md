@@ -9,7 +9,10 @@ the status says what to install without it).
 
 - `GET /voice/status` — phase (`idle`/`preparing`/`recording`/`transcribing`), `enabled`,
   `backend`, `shortcut`, engine availability with its reason, the running recording and whether
-  a recording ended by the cap still holds its text. Never a key, a transcript or audio.
+  a recording ended by the cap still holds its text. Never a key, a transcript or audio. The
+  engine is probed when the plugin starts and after a settings change (after the recording, when
+  one is running); while it is not available, again at most every 10 seconds, so an ffmpeg
+  installed later or an endpoint that comes up needs no restart.
 - `POST /voice/start`, `POST /voice/stop` (answers `{ text }`), `POST /voice/cancel` — the
   microphone of the machine: only the machine itself, by the peer socket address (same rule as
   `plugins/open-with/src/backend/loopback.ts`). A stop with nothing recording refuses with a
