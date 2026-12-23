@@ -39,6 +39,20 @@ const HOLD_MS = 500;
 /** Interval of the status poll, in milliseconds. */
 const POLL_MS = 1000;
 
+/**
+ * Whether a surface that owns Escape is open: a dialog, a menu, a listbox, an Ionic modal or
+ * popover, or an open native dialog. The mic button leaves the key to them.
+ * @returns {boolean} `true` when one is in the document.
+ * @function overlayOpen
+ */
+function overlayOpen(): boolean {
+  return (
+    document.querySelector(
+      '[role="dialog"],[role="menu"],[role="listbox"],ion-modal,ion-popover,dialog[open]'
+    ) !== null
+  );
+}
+
 /** Microphone button of the chat composer, wired to the voice plugin of the server. */
 @Dynamic()
 @Component({
@@ -284,11 +298,15 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   private readonly handleKeydown = (event: KeyboardEvent): void => {
     const status = this.status();
     if (!status || this.host.nativeElement.contains(event.target as Node)) return;
-    if (event.key === "Escape" && this.phase() !== "idle") {
+    if (event.key === "Escape") {
+      // A dialog, a menu or a popup of the application owns Escape; when nothing is ours to
+      // cancel, the event goes on untouched.
+      if (overlayOpen() || this.phase() === "idle") return;
       event.preventDefault();
       void this.cancel();
       return;
     }
+    if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
     if (event.code !== status.shortcut || event.repeat || !status.enabled) return;
     event.preventDefault();
     if (this.phase() === "idle") {

@@ -74,6 +74,10 @@ describe("voice settings service", () => {
     [{ maxRecordingSeconds: "2.5" }],
     [{ shortcut: "Escape" }],
     [{ shortcut: "Ctrl+F8" }],
+    [{ shortcut: "KeyA" }],
+    [{ shortcut: "Digit1" }],
+    [{ shortcut: "Space" }],
+    [{ shortcut: "F25" }],
     [{ enabled: "yes" }],
     [{ unknownField: 1 }],
     ["not-an-object"],
@@ -83,6 +87,12 @@ describe("voice settings service", () => {
     const before = JSON.parse(JSON.stringify(await service.get()));
     await expect(service.update(patch)).rejects.toThrow();
     expect(JSON.parse(JSON.stringify(await service.get()))).toEqual(before);
+  });
+
+  it("the shortcut accepts only F1 to F24, with a clear refusal", async () => {
+    await service.update({ shortcut: "F24" });
+    expect((await service.get()).shortcut).toBe("F24");
+    await expect(service.update({ shortcut: "KeyA" })).rejects.toThrow(/F1 to F24/);
   });
 
   it("a remote backend without an endpoint is refused even when the patch only switches the backend", async () => {

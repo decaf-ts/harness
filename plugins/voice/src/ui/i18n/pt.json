@@ -18,7 +18,8 @@
       "deviceHelp": "Vazio usa o microfone padrão.",
       "keywords": "Palavras-chave",
       "maxRecordingSeconds": "Limite da gravação (segundos)",
-      "shortcut": "Tecla"
+      "shortcut": "Tecla",
+      "shortcutHelp": "Por enquanto apenas F1 a F24, para não tomar nenhuma tecla necessária para digitar. Escape cancela uma gravação."
     },
     "mic": {
       "panel": "Microfone",

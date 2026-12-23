@@ -166,6 +166,7 @@ export class VoiceSettings extends Model {
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "voice.settings.shortcut",
+    helperText: "voice.settings.shortcutHelp",
     type: "text",
   })
   shortcut!: VoiceShortcutCode;

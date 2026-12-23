@@ -41,8 +41,8 @@ export function isVoiceCredentialToken(value: unknown): boolean {
 /** What each field accepts; the message names the field, so the page shows it there. */
 const BACKENDS: readonly VoiceBackend[] = ["native", "remote"];
 const LANGUAGES: readonly VoiceLanguage[] = ["auto", "en", "de", "fr", "es", "it", "nl", "pl"];
-/** Keys the shortcut accepts, as `KeyboardEvent.code` names; Escape stays free to cancel. */
-const SHORTCUT_PATTERN = /^(?:F(?:[1-9]|1[0-9]|2[0-4])|Key[A-Z]|Digit[0-9]|Space|Enter|Tab)$/u;
+/** Keys the shortcut accepts: only the function keys, so no key needed to type is taken. */
+const SHORTCUT_PATTERN = /^F(?:[1-9]|1[0-9]|2[0-4])$/u;
 const MAX_TEXT_LENGTH = 200;
 
 function invalid(message: string): VoiceError {
@@ -279,7 +279,7 @@ export class VoiceSettingsService extends Service {
         const text = acceptsText(value, "shortcut").trim();
         if (!SHORTCUT_PATTERN.test(text)) {
           throw invalid(
-            "shortcut must be one keyboard key: F1-F24, a letter (KeyA), a digit (Digit1), Space, Enter or Tab"
+            "shortcut accepts only F1 to F24 for now: a key needed to type is never taken"
           );
         }
         out.shortcut = text;

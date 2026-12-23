@@ -18,7 +18,8 @@
       "deviceHelp": "Empty uses the default microphone.",
       "keywords": "Keywords",
       "maxRecordingSeconds": "Recording limit (seconds)",
-      "shortcut": "Key"
+      "shortcut": "Key",
+      "shortcutHelp": "Only F1 to F24 for now, so no key needed to type is taken. Escape cancels a recording."
     },
     "mic": {
       "panel": "Microphone",

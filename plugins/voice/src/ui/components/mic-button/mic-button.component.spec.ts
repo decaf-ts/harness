@@ -301,6 +301,43 @@ describe("the voice mic button", () => {
     expect(called("start")).toBe(false);
   });
 
+  it("escape leaves the key to an open dialog, menu or popup", async () => {
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 } });
+    fixture = await mount();
+    const surface = document.createElement("div");
+    surface.setAttribute("role", "dialog");
+    document.body.appendChild(surface);
+    try {
+      const event = new KeyboardEvent("keydown", { key: "Escape", code: "Escape" });
+      document.dispatchEvent(event);
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(called("cancel")).toBe(false);
+      expect(event.defaultPrevented).toBe(false);
+    } finally {
+      surface.remove();
+    }
+  });
+
+  it("escape does nothing while idle and lets the event go on", async () => {
+    fixture = await mount();
+    const event = new KeyboardEvent("keydown", { key: "Escape", code: "Escape" });
+    document.dispatchEvent(event);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(called("cancel")).toBe(false);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("a key down with ctrl, alt, shift or meta is not the shortcut", async () => {
+    fixture = await mount();
+    for (const modifier of ["ctrlKey", "altKey", "shiftKey", "metaKey"] as const) {
+      document.dispatchEvent(new KeyboardEvent("keydown", { code: "F8", [modifier]: true }));
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("start")).toBe(false);
+  });
+
   it("delivers the text by itself when the recording it drew ends by the limit", async () => {
     const spy = vi.spyOn(insert, "insert");
     fixture = await mount();
