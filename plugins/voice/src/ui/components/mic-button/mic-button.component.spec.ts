@@ -19,11 +19,20 @@ function statusOf(overrides: Partial<VoiceStatusView> = {}): VoiceStatusView {
     engineAvailable: true,
     recording: null,
     hasPendingText: false,
+    recordingId: null,
     ...overrides,
   };
 }
 
-/** The transport of the tests: a log of the routes, the phase transitions and a failure knob. */
+/** Sequence of the recording ids the shared fake server hands out. */
+let recordingSequence = 0;
+
+/**
+ * The transport of the tests: one fake server shared by every instance (the module
+ * `mockStatus`), a log of the routes per instance, and a failure knob. The transitions mirror
+ * the real service: a start refuses while a recording or a pending text holds the seat, a
+ * stop consumes the recording or the pending text once, a stale id refuses.
+ */
 class FakeTransport implements VoiceTransport {
   readonly routes: string[] = [];
   stopText = "spoken words";
@@ -40,18 +49,32 @@ class FakeTransport implements VoiceTransport {
   async start(): Promise<VoiceStatusView> {
     this.routes.push("start");
     if (this.fail) throw new HarnessError(this.fail, "VoiceClientError", 409);
+    if (mockStatus.phase !== "idle" || mockStatus.hasPendingText) {
+      throw new HarnessError("A recording is already in progress", "VoiceClientError", 409);
+    }
     mockStatus = {
       ...mockStatus,
       phase: this.startPhase,
+      hasPendingText: false,
+      recordingId: `rec-${(recordingSequence += 1)}`,
       recording: this.startPhase === "recording" ? { startedAt: Date.now(), maxSeconds: 29 } : null,
     };
     return mockStatus;
   }
 
-  async stop(): Promise<string> {
+  async stop(id?: string): Promise<string> {
     this.routes.push("stop");
     if (this.fail) throw new HarnessError(this.fail, "VoiceClientError", 500);
-    mockStatus = { ...mockStatus, phase: "idle", recording: null, hasPendingText: false };
+    if (id && mockStatus.recordingId !== id) {
+      throw new HarnessError(`The recording "${id}" is not the present one`, "VoiceClientError", 409);
+    }
+    mockStatus = {
+      ...mockStatus,
+      phase: "idle",
+      recording: null,
+      hasPendingText: false,
+      recordingId: null,
+    };
     return this.stopText;
   }
 
@@ -63,7 +86,7 @@ class FakeTransport implements VoiceTransport {
   async cancel(): Promise<void> {
     this.routes.push("cancel");
     if (this.fail) throw new HarnessError(this.fail, "VoiceClientError", 500);
-    mockStatus = { ...mockStatus, phase: "idle", recording: null };
+    mockStatus = { ...mockStatus, phase: "idle", recording: null, recordingId: null };
   }
 }
 
@@ -144,7 +167,7 @@ describe("the voice mic button", () => {
     const spy = vi.spyOn(insert, "insert");
     button(fixture).click();
     await vi.advanceTimersByTimeAsync(0);
-    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 } });
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 }, recordingId: mockStatus.recordingId });
     await vi.advanceTimersByTimeAsync(1000);
     fixture.detectChanges();
     button(fixture).click();
@@ -190,7 +213,7 @@ describe("the voice mic button", () => {
     fixture = await mount();
     await press("F8");
     expect(called("start")).toBe(true);
-    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 } });
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 }, recordingId: mockStatus.recordingId });
     await vi.advanceTimersByTimeAsync(1000);
     fixture.detectChanges();
     // A held key fires repeated keydowns: none of them ends the recording.
@@ -218,16 +241,21 @@ describe("the voice mic button", () => {
     document.dispatchEvent(new KeyboardEvent("keyup", { code: "F8" }));
     await vi.advanceTimersByTimeAsync(0);
     expect(called("stop")).toBe(false);
-    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 } });
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 }, recordingId: mockStatus.recordingId });
     await vi.advanceTimersByTimeAsync(1000);
     fixture.detectChanges();
     await press("F8");
     expect(called("stop")).toBe(true);
   });
 
-  it("escape cancels the recording", async () => {
-    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 } });
+  it("escape cancels the recording this component started", async () => {
     fixture = await mount();
+    await press("F8");
+    // The press settled the start (the fake answers preparing or recording): the poll catches up.
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 }, recordingId: mockStatus.recordingId });
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    expect(tooltip(fixture)).toBe("voice.mic.recording");
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape" }));
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
@@ -262,7 +290,7 @@ describe("the voice mic button", () => {
     fixture.detectChanges();
     expect(called("cancel")).toBe(false);
     // The prepare settles into the recording the tap asked for.
-    mockStatus = statusOf({ phase: "recording", recording: { startedAt: Date.now(), maxSeconds: 29 } });
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: Date.now(), maxSeconds: 29 }, recordingId: mockStatus.recordingId });
     await vi.advanceTimersByTimeAsync(1000);
     fixture.detectChanges();
     expect(tooltip(fixture)).toBe("voice.mic.recording");
@@ -336,6 +364,102 @@ describe("the voice mic button", () => {
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     expect(called("start")).toBe(false);
+  });
+
+  it("two tabs: only the one that started delivers the cap text, once, with no error in the other", async () => {
+    const spy = vi.spyOn(insert, "insert");
+    fixture = await mount();
+    const owner = fixture;
+    button(owner).click();
+    await vi.advanceTimersByTimeAsync(0);
+    owner.detectChanges();
+    const other = TestBed.createComponent(DcfHarnessVoiceMicButtonComponent);
+    other.detectChanges();
+    await vi.advanceTimersByTimeAsync(1000);
+    other.detectChanges();
+    // The other tab sees the live recording as busy and asks for nothing.
+    expect(
+      (other.nativeElement.querySelector('[data-testid="chat-mic-button"] button') as HTMLButtonElement).hasAttribute("aria-disabled")
+    ).toBe(true);
+    transport.limitReached();
+    await vi.advanceTimersByTimeAsync(1000);
+    owner.detectChanges();
+    other.detectChanges();
+    expect(transport.routes.filter((route) => route === "stop")).toHaveLength(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith("spoken words");
+    expect((other.nativeElement.querySelector('[role="tooltip"]') as HTMLElement).textContent).not.toContain("voice.mic.error");
+  });
+
+  it("two tabs: when the other tab polls first, the text still lands in the one that started", async () => {
+    const spy = vi.spyOn(insert, "insert");
+    // The other tab mounts first, so its poll answers before the owner's.
+    const other = TestBed.createComponent(DcfHarnessVoiceMicButtonComponent);
+    other.detectChanges();
+    fixture = await mount();
+    const owner = fixture;
+    button(owner).click();
+    await vi.advanceTimersByTimeAsync(0);
+    owner.detectChanges();
+    transport.limitReached();
+    await vi.advanceTimersByTimeAsync(1000);
+    owner.detectChanges();
+    other.detectChanges();
+    expect(transport.routes.filter((route) => route === "stop")).toHaveLength(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((other.nativeElement.querySelector('[role="tooltip"]') as HTMLElement).textContent).not.toContain("voice.mic.error");
+  });
+
+  it("a refused start claims nothing, and a pending text of another tab waits for a press", async () => {
+    const spy = vi.spyOn(insert, "insert");
+    transport.fail = "The engine cannot record on this machine";
+    fixture = await mount();
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(tooltip(fixture)).toContain("voice.mic.error");
+    transport.fail = null;
+    // The cap of another tab's recording: this component delivers nothing by itself.
+    mockStatus = statusOf({ hasPendingText: true, recordingId: "rec-other-tab" });
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    expect(called("stop")).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    // The first press takes it.
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("stop")).toBe(true);
+    expect(spy).toHaveBeenCalledWith("spoken words");
+  });
+
+  it("a recording of another tab shows busy, sends nothing, and ends without an error here", async () => {
+    fixture = await mount();
+    mockStatus = statusOf({
+      phase: "recording",
+      recording: { startedAt: Date.now(), maxSeconds: 29 },
+      recordingId: "rec-another-tab",
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    expect(tooltip(fixture)).toBe("voice.mic.busy");
+    expect(button(fixture).hasAttribute("aria-disabled")).toBe(true);
+    // Clicks and the shortcut key ask for nothing.
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(0);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape" }));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("stop")).toBe(false);
+    expect(called("cancel")).toBe(false);
+    // It ends with no error shown here.
+    transport.limitReached();
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    expect(called("stop")).toBe(false);
+    expect(tooltip(fixture)).not.toContain("voice.mic.error");
   });
 
   it("delivers the text by itself when the recording it drew ends by the limit", async () => {

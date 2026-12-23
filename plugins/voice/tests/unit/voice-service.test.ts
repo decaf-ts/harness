@@ -318,6 +318,40 @@ describe("voice service", () => {
     expect(listeners()).toBe(1);
   });
 
+  it("start answers the id of the recording, and stop consumes only its holder", async () => {
+    await startSettings();
+    const started = await voice.start();
+    expect(typeof started.recordingId).toBe("string");
+    expect(started.recordingId!.length).toBeGreaterThan(0);
+    expect((await voice.status()).recordingId).toBe(started.recordingId);
+    // A stop naming another id refuses with a clear error, and consumes nothing.
+    await expect(voice.stop("voice-not-the-present-one")).rejects.toThrow(/not the present/);
+    expect((await voice.status()).hasPendingText).toBe(false);
+    expect(await voice.stop(started.recordingId!)).toBe("spoken words");
+    expect((await voice.status()).recordingId).toBeNull();
+  });
+
+  it("a stop without an id keeps working as today", async () => {
+    await startSettings();
+    await voice.start();
+    expect(await voice.stop()).toBe("spoken words");
+    expect((await voice.status()).recordingId).toBeNull();
+  });
+
+  it("the id of the pending text survives the cap and is cleared when consumed", async () => {
+    await startSettings();
+    const started = await voice.start();
+    await jest.advanceTimersByTimeAsync(2000);
+    const status = await voice.status();
+    expect(status.hasPendingText).toBe(true);
+    expect(status.recordingId).toBe(started.recordingId);
+    // A wrong id refuses even for a pending text; the right one consumes once.
+    await expect(voice.stop("voice-stale")).rejects.toThrow(/not the present/);
+    expect(status.hasPendingText).toBe(true);
+    expect(await voice.stop(started.recordingId!)).toBe("spoken words");
+    expect((await voice.status()).recordingId).toBeNull();
+  });
+
   it("status reflects the settings row it read, enabled or not", async () => {
     const status = await voice.status();
     expect(status.enabled).toBe(false);

@@ -146,8 +146,8 @@ orchestrator's job, not this round's.
 | 1 — limit text delivered without a press | Commit `fix(voice): the text of a recording ended by the limit is delivered without a press`: the component that drew the recording (`drewRecording`) asks for the stop itself when the status says `hasPendingText`, once; a click or a press in that state delivers instead of starting; a component that drew no recording (a page reload) leaves the text for the first press. Tests: mic spec `delivers the text by itself…`, `a press while a text is pending…`, `a key press while a text is pending…` (all fail-first) |
 | 2 — cancel during the transcription delivers no text | Commit `fix(voice): a cancel during the transcription delivers no text`: `transcriptionCancelled` set by `cancel()` while a stop or a limit end is transcribing — the stop answers empty, the limit end stores nothing. Tests: `a cancel during the transcription of the limit delivers no text`, `a cancel during a stop delivers no text` (fail-first, gated fake engine) |
 | 3 — cleanup on a failed transcription + reason in the tooltip | Commit `fix(voice): the recording artifacts go on a failed transcription, and the reason is shown`: the engine `end()` runs `cleanup` in a `finally` (no temporary audio survives a failed transcript); `finishByLimit()` failures set `engineDetail`, so the status detail (and the tooltip) name the reason. Tests: `cleans the artifacts up even when the transcription fails` (engine), `a limit end that fails to transcribe names the reason in the status detail` (service), both fail-first |
-| 4 — release/blur during preparing cancels | Commit `fix(voice): a hold released while the start prepares is cancelled, and the window takes the key`: a keyup or a window `blur` past the hold threshold (500 ms) while `preparing` asks for the cancel — no recording opens with no key held; a short tap still records; the blur only clears the hold of a live recording. Tests: `a key released while it is preparing cancels…`, `a short tap during preparing still records`, `losing the window while it is preparing cancels…`, `losing the window clears the key held` (fail-first) |
-| 5 — Escape yields, F1-F24 only, modifiers ignored | Commit `fix(voice): Escape yields to the surfaces that own it, and the shortcut key is F1-F24`: Escape cancels only with no dialog/menu/listbox/popup in the document and only when there is something to cancel (never a `preventDefault` it did not earn); ctrl/alt/shift/meta never match the shortcut; the server accepts only `F1`-`F24` now (`shortcut accepts only F1 to F24 for now…`) and the settings help says it in en and pt (`voice.settings.shortcutHelp`). Tests: mic spec `escape leaves the key to an open dialog…`, `escape does nothing while idle…`, `a key down with ctrl, alt, shift or meta…`; settings tests `refuse {"shortcut":"KeyA"/"Digit1"/"Space"/"F25"}…`, `the shortcut accepts only F1 to F24…` (fail-first) |
+| 4 — release/blur during preparing cancels | Commit `fix(voice): a hold released while the start prepares is cancelled, and the window takes the key`: a keyup or a window `blur` past the hold threshold (500 ms) while `preparing` asks for the cancel — no recording opens with no key held; a short tap still records; the blur only clears the hold of a live recording. Tests: `a key released while it is preparing cancels…`, `a short tap during preparing still records`, `losing the window while it is preparing cancels…`, `losing the window clears the key held` (fail-first; correction after REVIEW-2 note a): `a short tap during preparing still records` also pins non-regression and passes without the fix too — it is not a fail-first proof) |
+| 5 — Escape yields, F1-F24 only, modifiers ignored | Commit `fix(voice): Escape yields to the surfaces that own it, and the shortcut key is F1-F24`: Escape cancels only with no dialog/menu/listbox/popup in the document and only when there is something to cancel (never a `preventDefault` it did not earn); ctrl/alt/shift/meta never match the shortcut; the server accepts only `F1`-`F24` now (`shortcut accepts only F1 to F24 for now…`) and the settings help says it in en and pt (`voice.settings.shortcutHelp`). Tests: mic spec `escape leaves the key to an open dialog…`, `escape does nothing while idle…`, `a key down with ctrl, alt, shift or meta…`; settings tests `refuse {"shortcut":"KeyA"/"Digit1"/"Space"/"F25"}…`, `the shortcut accepts only F1 to F24…` (fail-first; correction after REVIEW-2 note a): `escape does nothing while idle and lets the event go on` also pins non-regression and passes without the fix too — it is not a fail-first proof) |
 | 6 — no AI attribution in new commits | Applied: every commit of this round has none; the five old commits keep theirs (not rewritten here) |
 | Notes — `attach()` listener leak | Commit `fix(voice): the settings listener does not leak across turn-on cycles…`: `dispose()` removes the listener of `attach()`; test `dispose removes the settings listener, so no turn-on cycle leaks one` (fail-first) |
 | Notes — `void voice.attach(...)` | Same commit: the bundle catches the attach promise and logs it (no unhandled rejection) |
@@ -170,6 +170,52 @@ Gates of the round (real output):
 
 The Angular build of the other tracks did not block this round: every spec run passed whole
 (no `CliLayoutModel`/`models.component` failure at the time of this run).
+
+## Fix round 2
+
+REVIEW-2 of this folder closed findings 1-5 and refuses one: the ownership of a recording.
+Same method — the failing tests first, then the fix; one commit; no AI attribution line.
+
+Commit `fix(voice): a recording is owned by the component that started it`:
+
+- Server: `POST /voice/start` answers `recordingId` (a fresh id per recording, part of the
+  status view); `GET /voice/status` carries the id of the live recording or of its pending
+  cap-end text (`null` when neither); `POST /voice/stop` accepts `{ "id": "..." }` and refuses
+  with `VoiceStaleRecordingError` (409, "The recording ... is not the present one") when the
+  id is not the present one; a stop without an id keeps the old behaviour (all previous tests
+  unchanged). The id is assigned with the synchronous seat reservation, rolls back on a failed
+  start, survives the cap with the pending text, and is cleared when the text is consumed,
+  discarded, cancelled or disposed.
+- Client: the component claims the recording only when its own start answers (`ownership`;
+  a refused start claims nothing); it delivers a cap-end text by itself only when the pending
+  id is its own; a press while a text is pending takes it with or without ownership (another
+  tab's pending text, a reload — as before); a recording of another tab is `busy` in the
+  tooltip, disabled (clicks swallowed), and its key and Escape are left alone — no stop, no
+  cancel, no error when it ends.
+- Tests (fail-first): server — `start answers the id of the recording, and stop consumes only
+  its holder`, `a stop without an id keeps working as today`, `the id of the pending text
+  survives the cap and is cleared when consumed`; mic spec — `two tabs: only the one that
+  started delivers the cap text, once, with no error in the other`, `two tabs: when the other
+  tab polls first, the text still lands in the one that started`, `a refused start claims
+  nothing, and a pending text of another tab waits for a press`, `a recording of another tab
+  shows busy, sends nothing, and ends without an error here`. The two-tab tests mount two
+  components on the shared fake server; the second also orders the other tab's poll first.
+- Notes b) to e) of REVIEW-2 stay as they are; note a) is corrected in the Fix round 1 rows
+  above. The spec texts (AGENTS.md, PARITY.md, README.md, workdocs) belong to another agent:
+  untouched, except this REPORT.
+
+Gates of the round (real output):
+
+| Gate | Result |
+|:--|:--|
+| Plugin unit tests | `Tests: 72 passed, 72 total` (settings 29, service 20, for-os engine 10, loopback 13) |
+| Structure tests (`voice-plugin-structure`, `plugin-list`) | `Tests: 6 passed, 6 total` |
+| Angular specs, one call (mic button, voice plugin, workspaces, chat host) | `Test Files 4 passed (4)` / `Tests 77 passed (77)` (mic button 26, voice plugin 2, workspaces 3, chat host 46) |
+| `npx tsc -p tsconfig.json --noEmit` | `TypeScript: No errors found` |
+| `npx tsc -p tsconfig.app.json --noEmit` / `tsconfig.spec.json` | exit 0 both |
+| `npm --prefix plugins/voice run build` | clean |
+| `npm --prefix plugins/voice run lint` | clean |
+| `npm run lint` (root) | no problem in any file of this task |
 
 ## Tokens
 

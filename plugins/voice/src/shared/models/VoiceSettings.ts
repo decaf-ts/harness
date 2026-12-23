@@ -215,4 +215,9 @@ export interface VoiceStatusView {
   readonly recording: { readonly startedAt: number; readonly maxSeconds: number } | null;
   /** Whether a recording ended by the limit and still holds its text for the next stop. */
   readonly hasPendingText: boolean;
+  /**
+   * Id of the live recording, or of the pending text of one that ended by the cap; `null`
+   * when nothing is recorded and no text waits. A stop that names another id refuses.
+   */
+  readonly recordingId: string | null;
 }

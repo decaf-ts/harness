@@ -18,7 +18,8 @@ import type { VoiceStatusView } from "../../shared/models/VoiceSettings";
 export interface VoiceTransport {
   status(): Promise<VoiceStatusView>;
   start(): Promise<VoiceStatusView>;
-  stop(): Promise<string>;
+  /** Stops the recording; `id` names the one this caller started, and a stale id refuses. */
+  stop(id?: string): Promise<string>;
   cancel(): Promise<void>;
 }
 
@@ -72,10 +73,13 @@ export class VoiceClient implements VoiceTransport {
 
   /**
    * @description Stops the recording and answers its transcript text
+   * @summary `id` names the recording this caller started; a stop without one keeps the old
+   * behaviour.
+   * @param {string} [id] - id of the recording, as the start answer carried it.
    * @return {Promise<string>} the transcript text, possibly empty.
    */
-  async stop(): Promise<string> {
-    const answer = await this.call<{ text: string }>("POST", "stop");
+  async stop(id?: string): Promise<string> {
+    const answer = await this.call<{ text: string }>("POST", "stop", id ? { id } : undefined);
     return answer.text;
   }
 
@@ -87,15 +91,17 @@ export class VoiceClient implements VoiceTransport {
     await this.call<{ cancelled: boolean }>("POST", "cancel");
   }
 
-  private async call<T>(method: "GET" | "POST", route: string): Promise<T> {
+  private async call<T>(method: "GET" | "POST", route: string, body?: unknown): Promise<T> {
     let response: Response;
     try {
       response = await this.fetchImpl(`${this.baseUrl}/voice/${route}`, {
         method,
         headers: {
           accept: "application/json",
+          ...(body !== undefined && { "content-type": "application/json" }),
           ...(this.token && { Authorization: `Bearer ${this.token}` }),
         },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
       });
     } catch (error: unknown) {
       throw new HarnessError(
@@ -104,12 +110,12 @@ export class VoiceClient implements VoiceTransport {
         503
       );
     }
-    const body: unknown = await response.json().catch(() => undefined);
+    const answer: unknown = await response.json().catch(() => undefined);
     if (!response.ok) {
       const reason =
-        typeof body === "object" && body !== null
-          ? ((body as { message?: unknown; error?: unknown }).message ??
-            (body as { error?: unknown }).error)
+        typeof answer === "object" && answer !== null
+          ? ((answer as { message?: unknown; error?: unknown }).message ??
+            (answer as { error?: unknown }).error)
           : undefined;
       throw new HarnessError(
         typeof reason === "string" && reason ? reason : `The voice ${route} failed (${response.status})`,
@@ -117,6 +123,6 @@ export class VoiceClient implements VoiceTransport {
         response.status
       );
     }
-    return body as T;
+    return answer as T;
   }
 }

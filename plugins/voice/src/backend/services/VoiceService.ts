@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   VOICE_SETTINGS_ID,
@@ -53,6 +54,11 @@ export class VoiceService extends Service {
   private transcriptionCancelled = false;
   /** Text of a recording ended by the cap, waiting for the stop that comes later. */
   private pendingText: string | null = null;
+  /**
+   * Id of the live recording, kept with the pending text of a cap end until it is consumed;
+   * a stop that names another id refuses.
+   */
+  private recordingId: string | null = null;
   /** Cached engine availability and its diagnostic, served by the status route. */
   private engineAvailable = false;
   private engineDetail = "";
@@ -99,6 +105,7 @@ export class VoiceService extends Service {
     this.engineKey = "";
     this.session = undefined;
     this.startedAt = 0;
+    this.recordingId = null;
     this.phase = "idle";
     this.pendingText = null;
     this.cancelRequested = false;
@@ -137,6 +144,7 @@ export class VoiceService extends Service {
           ? { startedAt: this.startedAt, maxSeconds: settings.maxRecordingSeconds }
           : null,
       hasPendingText: this.pendingText !== null,
+      recordingId: this.recordingId,
     };
   }
 
@@ -163,6 +171,7 @@ export class VoiceService extends Service {
       );
     }
     this.phase = "preparing";
+    this.recordingId = randomUUID();
     this.cancelRequested = false;
     this.transcriptionCancelled = false;
     const { log, ctxArgs } = (await this.logCtx(args, "start", true)).for(this.start);
@@ -194,6 +203,7 @@ export class VoiceService extends Service {
       this.phase = "idle";
       this.session = undefined;
       this.startedAt = 0;
+      this.recordingId = null;
       this.cancelRequested = false;
       if (!(error instanceof VoiceError)) {
         // The reason reaches the tooltip of the mic button through the status detail.
@@ -206,16 +216,32 @@ export class VoiceService extends Service {
   /**
    * @description Ends the recording and answers its transcript text
    * @summary Consumes a recording ended by the cap once; with nothing recording and nothing
-   * pending it refuses with a clear error. The seat of the transcription is reserved
-   * synchronously, so a second stop never reaches the engine.
+   * pending it refuses with a clear error. A caller may name the id of the recording it
+   * started: an id that is not the present one refuses, and a stop without an id keeps the
+   * old behaviour. The seat of the transcription is reserved synchronously, so a second stop
+   * never reaches the engine.
+   * @param {unknown} [id] - id of the recording, as the status view carries it.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<string>} the transcript text, possibly empty.
    * @throws {VoiceNotRecordingError} (409) when nothing is recording or a stop already runs.
+   * @throws {VoiceError} (409) when `id` names a recording that is not the present one.
    */
-  async stop(...args: MaybeContextualArg<any>): Promise<string> {
+  async stop(id?: unknown, ...args: MaybeContextualArg<any>): Promise<string> {
+    const raw = typeof id === "string" ? id.trim() : id === undefined || id === null ? "" : String(id);
+    const claimed = raw || undefined;
+    if (claimed !== undefined && claimed !== this.recordingId) {
+      throw new VoiceError(
+        claimed
+          ? `The recording "${claimed}" is not the present one${this.recordingId ? ` ("${this.recordingId}")` : ""}`
+          : "The recording is not the present one",
+        "VoiceStaleRecordingError",
+        409
+      );
+    }
     if (this.phase === "idle" && this.pendingText !== null) {
       const text = this.pendingText;
       this.pendingText = null;
+      this.recordingId = null;
       const { log } = (await this.logCtx(args, "stop", true)).for(this.stop);
       log.info("Answered the text of a recording ended by its limit", { characters: text.length });
       return text;
@@ -238,11 +264,13 @@ export class VoiceService extends Service {
       this.transcriptionCancelled = false;
       this.phase = "idle";
       this.startedAt = 0;
+      this.recordingId = null;
       log.info("Recording stopped", { characters: text.length });
       return text;
     } catch (error: unknown) {
       this.phase = "idle";
       this.startedAt = 0;
+      this.recordingId = null;
       this.engineDetail = error instanceof Error ? error.message : String(error);
       throw error;
     }
@@ -260,6 +288,7 @@ export class VoiceService extends Service {
     if (this.phase === "idle") {
       if (this.pendingText !== null) {
         this.pendingText = null;
+        this.recordingId = null;
         const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
         log.info("Discarded the text of a recording ended by its limit");
       }
@@ -283,6 +312,7 @@ export class VoiceService extends Service {
     const session = this.session;
     this.session = undefined;
     this.startedAt = 0;
+    this.recordingId = null;
     this.clearLimitTimer();
     this.phase = "idle";
     const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);

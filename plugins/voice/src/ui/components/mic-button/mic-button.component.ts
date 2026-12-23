@@ -4,7 +4,9 @@
  * @summary Wraps the always-disabled mic button of the chat: it polls the dictation status,
  * starts on a click or on the configured key, stops on the next press (or when the key is let
  * go after a hold), cancels on Escape and puts the transcript in the composer at the caret
- * through {@link DcfHarnessComposerInsertService}. It never sends the message. The tooltip
+ * through {@link DcfHarnessComposerInsertService}. It never sends the message. A component
+ * delivers a limit-end text by itself only for the recording its own start answered; a
+ * recording of another tab shows as busy and receives nothing from here. The tooltip
  * names the phase and carries the failure reason. The key listener is owned here, so it dies
  * with the plugin: no conversation on the screen means no listener.
  */
@@ -94,10 +96,13 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   /** Whether a key press is held down, for push-to-talk. */
   private keyDownAt = 0;
   /**
-   * Set when this component started a recording or saw one live in a poll; a limit-end text
-   * seen in that state is delivered by itself, without a press.
+   * Id of the recording this component started, as its successful start answered it; a
+   * refused start claims nothing, and a component that only sees another tab's recording by
+   * the poll stays out of it.
    */
-  private drewRecording = false;
+  private ownership: string | null = null;
+  /** While this component's own start is in flight, its preparing phase is its own. */
+  private starting = false;
   /** The automatic delivery of a limit-end text, so one limit end is asked once. */
   private delivering = false;
   private readonly insert = inject(DcfHarnessComposerInsertService);
@@ -127,16 +132,31 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   }
 
   protected readonly phase = computed<VoicePhase>(() => this.status()?.phase ?? "idle");
+
   /**
-   * The chat button swallows clicks while disabled, so it is disabled only when nothing can be
-   * done: dictation off, engine unavailable, or a phase that ignores clicks. A recording is
-   * never disabled: its click stops it.
+   * Whether the recording in the status belongs to this component: it started it (its
+   * successful start answered the id), or its own start is still in flight.
+   * @returns {boolean} `true` when the component owns the recording.
+   */
+  private mine(): boolean {
+    const status = this.status();
+    if (!status) return false;
+    if (this.ownership !== null && status.recordingId === this.ownership) return true;
+    return this.starting && status.phase === "preparing";
+  }
+
+  /**
+   * The chat button swallows clicks while disabled, so it is disabled only when nothing can
+   * be done here: dictation off, engine unavailable, a phase that ignores clicks, or a
+   * recording another tab started — this component sends nothing for it. The recording this
+   * component owns is never disabled: its click stops it.
    */
   protected readonly disabled = computed(() => {
     const status = this.status();
     if (!status) return true;
     if (!status.enabled || !status.engineAvailable) return true;
     const phase = this.phase();
+    if (phase === "recording") return !this.mine();
     return phase === "preparing" || phase === "transcribing";
   });
   protected readonly recording = computed(() => this.phase() === "recording");
@@ -160,6 +180,10 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (!status.enabled) return this.translate.instant("voice.mic.off");
     if (!status.engineAvailable) {
       return `${this.translate.instant("voice.mic.off")}: ${status.detail ?? ""}`.trim();
+    }
+    // A recording of another tab is busy here: this component stays out of it.
+    if (this.phase() === "recording" && !this.mine()) {
+      return this.translate.instant("voice.mic.busy");
     }
     return this.translate.instant(key[this.phase()]);
   });
@@ -204,18 +228,26 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (phase === "idle") {
       if (this.status()?.hasPendingText) await this.deliverPending();
       else await this.start();
-    } else if (phase === "recording") await this.stop();
+    } else if (phase === "recording" && this.mine()) await this.stop();
   }
 
-  /** Asks the server to start the recording. */
+  /**
+   * Asks the server to start the recording. Only a successful answer claims the recording:
+   * its id becomes the ownership of this component.
+   * @returns {Promise<void>} resolves once the start was asked.
+   */
   private async start(): Promise<void> {
     if (this.phase() !== "idle") return;
     this.failure.set(null);
+    this.starting = true;
     try {
-      this.drewRecording = true;
-      this.status.set(await this.transport().start());
+      const status = await this.transport().start();
+      this.ownership = status.recordingId ?? null;
+      this.status.set(status);
     } catch (error: unknown) {
       this.fail(error);
+    } finally {
+      this.starting = false;
     }
   }
 
@@ -224,7 +256,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (this.phase() !== "recording") return;
     this.failure.set(null);
     try {
-      const text = (await this.transport().stop()).trim();
+      const text = (await this.transport().stop(this.ownership ?? undefined)).trim();
+      this.ownership = null;
       this.transcriptEvent.emit(text);
       if (text) this.insert.insert(text);
     } catch (error: unknown) {
@@ -250,10 +283,16 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   private async refresh(): Promise<void> {
     try {
       const status = await this.transport().status();
-      if (status.phase === "recording" || status.phase === "preparing") this.drewRecording = true;
+      if (status.recordingId === null) this.ownership = null;
       this.status.set(status);
-      // A recording this component drew ended by the cap: its text is asked now, once.
-      if (status.phase === "idle" && status.hasPendingText && this.drewRecording) {
+      // A recording this component owns ended by the cap: its text is asked now, once. A
+      // pending text of another tab waits for a press here.
+      if (
+        status.phase === "idle" &&
+        status.hasPendingText &&
+        this.ownership !== null &&
+        status.recordingId === this.ownership
+      ) {
         void this.deliverPending();
       }
     } catch {
@@ -269,10 +308,10 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   private async deliverPending(): Promise<void> {
     if (this.delivering) return;
     this.delivering = true;
-    this.drewRecording = false;
     this.failure.set(null);
     try {
-      const text = (await this.transport().stop()).trim();
+      const text = (await this.transport().stop(this.ownership ?? undefined)).trim();
+      this.ownership = null;
       this.transcriptEvent.emit(text);
       if (text) this.insert.insert(text);
     } catch (error: unknown) {
@@ -305,6 +344,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       // A dialog, a menu or a popup of the application owns Escape; when nothing is ours to
       // cancel, the event goes on untouched.
       if (overlayOpen() || this.phase() === "idle") return;
+      if (!this.mine()) return;
       event.preventDefault();
       void this.cancel();
       return;
@@ -321,7 +361,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       void this.start();
       return;
     }
-    if (this.phase() === "recording") void this.stop();
+    // A recording of another tab is left alone: this component sends nothing for it.
+    if (this.phase() === "recording" && this.mine()) void this.stop();
   };
 
   /**
@@ -338,8 +379,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     this.keyDownAt = 0;
     if (heldMs < HOLD_MS) return;
     const phase = this.phase();
-    if (phase === "recording") void this.stop();
-    else if (phase === "preparing") void this.cancel();
+    if (phase === "recording" && this.mine()) void this.stop();
+    else if (phase === "preparing" && this.mine()) void this.cancel();
   };
 
   /**
@@ -351,6 +392,6 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (!this.keyDownAt) return;
     const heldMs = Date.now() - this.keyDownAt;
     this.keyDownAt = 0;
-    if (heldMs >= HOLD_MS && this.phase() === "preparing") void this.cancel();
+    if (heldMs >= HOLD_MS && this.phase() === "preparing" && this.mine()) void this.cancel();
   };
 }

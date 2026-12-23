@@ -28,6 +28,7 @@
       "recording": "Gravando — pressione de novo para transcrever",
       "transcribing": "Transcrevendo…",
       "off": "O ditado por voz está desativado",
+      "busy": "Uma gravação está em curso em outra aba",
       "error": "Falha de voz"
     }
   },

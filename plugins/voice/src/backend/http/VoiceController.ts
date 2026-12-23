@@ -72,13 +72,20 @@ export class VoiceController {
 
   /**
    * @description Stops the recording and answers its transcript text
+   * @summary A body may name the id of the recording (`{ "id": "..." }`, as the start answer
+   * and the status carry it): an id that is not the present one refuses. A stop without a
+   * body keeps the old behaviour.
    * @param {VoiceHttpRequest} request - request carrying the peer socket address.
+   * @param {{ id?: string }} [body] - optional id of the recording.
    * @return {Promise<{ text: string }>} the transcript text, possibly empty.
    */
   @Post("stop")
-  async stop(@Req() request: VoiceHttpRequest): Promise<{ text: string }> {
+  async stop(
+    @Req() request: VoiceHttpRequest,
+    @Body() body?: { id?: string }
+  ): Promise<{ text: string }> {
     this.assertLocal(request);
-    return { text: await voiceService().stop(this.context) };
+    return { text: await voiceService().stop(body?.id, this.context) };
   }
 
   /**
