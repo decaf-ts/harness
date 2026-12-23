@@ -185,12 +185,12 @@ class FreshAfterWriteResolver implements SecretReferenceSource {
 
   constructor(private readonly store: CredentialReferenceStore) {}
 
-  resolve(value: string): Promise<string> {
-    return this.current((resolver) => resolver.resolve(value));
+  resolve(value: string, options?: unknown): Promise<string> {
+    return this.current((resolver) => resolver.resolve(value, options as never));
   }
 
-  refresh(value: string): Promise<string> {
-    return this.current((resolver) => resolver.refresh(value));
+  refresh(value: string, options?: unknown): Promise<string> {
+    return this.current((resolver) => resolver.refresh(value, options as never));
   }
 
   private async current(read: (resolver: CredentialResolver) => Promise<string>): Promise<string> {

@@ -896,17 +896,20 @@ export class ProvidersService extends Service {
       await this.deleteProviderCredential(current, updated);
     }
     this.noteAddress(updated.id, updated.baseUrl);
-    // The service the selector holds keeps the old address and protocol: bind it again.
-    const rebind =
+    // The service the selector holds keeps the old address, protocol and key reference.
+    const held =
       !!this.deps.llm?.ready &&
       this.deps.llm.provider === updated.id &&
       (current.baseUrl !== updated.baseUrl ||
+        current.credentialRef !== updated.credentialRef ||
         (current.protocol ?? DEFAULT_PROVIDER_PROTOCOL) !==
-          (updated.protocol ?? DEFAULT_PROVIDER_PROTOCOL));
+          (updated.protocol ?? DEFAULT_PROVIDER_PROTOCOL))
+        ? { model: this.deps.llm.modelName }
+        : undefined;
     this.unregister(updated.id);
     if (updated.enabled) this.register(updated);
     else this.dropAdapter(updated.id);
-    if (rebind && updated.enabled) await this.rebindProtocol(updated, ...args);
+    if (held && updated.enabled) await this.rebind(updated, held.model, ...args);
     await this.alignDefaultSelection(updated);
     log.info(`Updated custom LLM provider "${updated.id}"`, {
       enabled: updated.enabled,
@@ -1344,9 +1347,14 @@ export class ProvidersService extends Service {
     this.adapters.delete(providerId);
   }
 
-  /** Binds the selector again to a provider it served before the protocol changed. */
-  private async rebindProtocol(row: CustomProvider, ...args: MaybeContextualArg<any>): Promise<void> {
-    const model = preferredModel(enabledModels(row.models));
+  /** Binds the selector again to a provider it serves, on the model it had while still offered. */
+  private async rebind(
+    row: CustomProvider,
+    held: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const offered = enabledModels(row.models);
+    const model = offered.some((entry) => entry.id === held) ? held : preferredModel(offered);
     if (!model) return;
     await this.deps.llm?.selectProvider?.(row.id, { model }, ...(args as []));
   }

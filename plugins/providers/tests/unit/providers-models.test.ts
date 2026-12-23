@@ -6,6 +6,10 @@ import { join } from "node:path";
 import { Adapter, Repository } from "@decaf-ts/core";
 import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persistence/HarnessFilesystemAdapter";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import {
+  getDefaultLlmCredentialResolver,
+  setDefaultLlmCredentialResolver,
+} from "../../../../src/backend/core/credentials";
 import * as llmCore from "../../../../src/backend/core/llm/public";
 import { createChatCompletionsAdapter } from "../../src/backend/adapters";
 import { testProviderModel } from "../../src/backend/services/connection-test";
@@ -507,5 +511,25 @@ describe("model records, protocol and listing of a provider", () => {
     }
     await service.remove("acme");
     expect(llm.providerDescriptor("acme")).toBeUndefined();
+  });
+
+  it("binds the selected provider again when its key or address changes, on the same model", async () => {
+    const before = getDefaultLlmCredentialResolver();
+    setDefaultLlmCredentialResolver({ resolve: async (value) => `key-of-${value}` });
+    try {
+      await service.create(request({ models: ["alpha", "beta"], credentialRef: "${credential:FIRST}" }));
+      await llm.boot({ provider: "mock", baseUrl: "mock://llm", model: "mock-model" });
+      await llm.selectProvider("acme", { model: "beta" });
+      const bound = (): Record<string, any> => (llm.providerService as any).config;
+
+      await service.update("acme", { credentialRef: "${credential:SECOND}" });
+      expect(bound().apiKey).toContain("SECOND");
+      expect(llm.modelName).toBe("beta");
+
+      await service.update("acme", { baseUrl: `${BASE_URL}/other`, credentialRef: "${credential:SECOND}" });
+      expect([bound().baseUrl, llm.modelName]).toEqual([`${BASE_URL}/other`, "beta"]);
+    } finally {
+      setDefaultLlmCredentialResolver(before);
+    }
   });
 });

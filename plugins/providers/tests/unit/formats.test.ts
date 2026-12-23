@@ -297,7 +297,12 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
 
   it("keeps the thinking of the open tool round when it is by budget", async () => {
     if (format !== "anthropic-messages") return;
-    for (const [using, kept] of [["claude-sonnet-4-5", true], ["claude-sonnet-4-6", false]] as const) {
+    for (const [using, kept] of [
+      ["claude-sonnet-4-5", true],
+      ["claude-sonnet-4-6", false],
+      ["glm-5", true],
+    ] as const) {
+      server.reset();
       server.replies.push({ frames: answerCall(format) });
       const bare = new (base as new () => any)();
       await bare.boot({
@@ -309,6 +314,8 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
       });
       const ask = { ...say("hi"), reasoning: { effort: "high" } };
       const answer = await bare.stream(ask, () => undefined);
+      // the exception is for what the SDK sends as thinking by budget, and only for that
+      expect(server.requests[0].body.thinking?.type === "enabled").toBe(kept);
       server.reset();
       await bare.stream(
         {
