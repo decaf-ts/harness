@@ -7,7 +7,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   AngularEngineKeys,
+  DcfBadgeComponent,
   DcfButtonComponent,
+  DcfCardComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
   NgxMediaService,
@@ -390,6 +392,63 @@ describe('DcfChatTelemetryComponent', () => {
     f.componentRef.setInput('title', null);
     f.detectChanges();
     expect(button.getAttribute('aria-label')).toBe('Run telemetry');
+  });
+
+  it('renders the turn lines, the badge count and the row cards of the turn variant', () => {
+    const f = mount({
+      variant: 'turn',
+      turn: {
+        status: 'completed',
+        startedAt: 0,
+        durationMs: 2000,
+        entries: [
+          { seq: 1, kind: 'system', title: 'prompt', text: 'Be brief.' },
+          { seq: 2, kind: 'input', title: 'Input', text: 'Hello' },
+        ],
+      },
+    });
+    const host = element(f);
+    const click = (testId: string) => {
+      host.querySelector<HTMLButtonElement>(`[data-testid="${testId}"] button`)!.click();
+      f.detectChanges();
+    };
+    click('turn-trigger');
+    click('turn-injection-row');
+    click('turn-entry-trigger');
+
+    expect(host.querySelector('[data-testid="turn-divider"]')).toBeNull();
+    const badge = f.debugElement.query(By.directive(DcfBadgeComponent)).nativeElement as HTMLElement;
+    expect(normalize(badge.textContent)).toBe('1');
+    for (const testId of ['turn-context-toggle', 'turn-injection-row', 'turn-entry-trigger']) {
+      const button = host.querySelector(`[data-testid="${testId}"] button`)!;
+      expect(button.lastElementChild?.tagName, testId).toBe('NGX-DECAF-CHAT-ICON');
+      for (const token of chatTelemetryTheme.turnRow.split(' ')) expect(button.classList.contains(token), token).toBe(true);
+      const controlled = host.querySelector(`[id="${button.getAttribute('aria-controls')}"]`);
+      expect(controlled, testId).not.toBeNull();
+    }
+    expect(f.debugElement.queryAll(By.directive(DcfCardComponent))).toHaveLength(2);
+    for (const testId of ['turn-injection-body', 'turn-entry-body']) {
+      const card = host.querySelector(`ngx-decaf-card[data-testid="${testId}"]`)!;
+      for (const token of chatTelemetryTheme.turnBody.split(' '))
+        expect(card.querySelector('.dcf-card')!.classList.contains(token), token).toBe(true);
+      expect(card.querySelector('pre')?.getAttribute('tabindex')).toBe('0');
+    }
+  });
+
+  it('renders a failed turn as an alert card with a scrollable message and retry', () => {
+    const f = mount({
+      variant: 'turn',
+      turn: { status: 'failed', startedAt: 0, entries: [], error: 'Provider down' },
+    });
+    let retries = 0;
+    f.componentInstance.retryEvent.subscribe(() => retries++);
+    const card = element(f).querySelector('ngx-decaf-card[data-testid="turn-error"]')!;
+
+    expect(card.getAttribute('role')).toBe('alert');
+    expect(card.querySelector('pre')?.textContent).toBe('Provider down');
+    expect(card.querySelector('pre')?.getAttribute('tabindex')).toBe('0');
+    card.querySelector<HTMLButtonElement>('[data-testid="turn-retry"] button')!.click();
+    expect(retries).toBe(1);
   });
 
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {

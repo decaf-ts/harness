@@ -16,7 +16,9 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AngularEngineKeys,
+  DcfBadgeComponent,
   DcfButtonComponent,
+  DcfCardComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
   Dynamic,
@@ -53,7 +55,7 @@ export interface ChatTelemetryTurn {
 
 /**
  * Collapsible telemetry strip for per-roundtrip duration, token counts, function/trace ids and
- * runtime context, plus the `turn` variant for the turn timer header, pane divider, injected
+ * runtime context, plus the `turn` variant for the turn timer header, injected
  * context group and expandable Input, Thinking, Usage and Request bodies. A turn with no panel
  * entries renders only the timer label without a chevron or expanded-state trigger.
  */
@@ -64,7 +66,9 @@ export interface ChatTelemetryTurn {
   imports: [
     CommonModule,
     DcfChatIconComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
+    DcfCardComponent,
     DcfEmptyStateComponent,
     DcfIconComponent,
     TranslatePipe,

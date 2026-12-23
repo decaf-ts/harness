@@ -30,7 +30,6 @@ export interface IChatTelemetryTheme {
   readonly turnChevron: string;
   readonly turnChevronOpen: string;
   readonly turnLabel: string;
-  readonly turnDivider: string;
   readonly turnPanel: string;
   readonly turnGroup: string;
   readonly turnGroupTrigger: string;
@@ -40,7 +39,8 @@ export interface IChatTelemetryTheme {
   readonly turnRowWrap: string;
   readonly turnRow: string;
   readonly turnRowLabel: string;
-  readonly turnRowChevron: string;
+  readonly turnCardHost: string;
+  readonly turnCardContent: string;
   readonly turnBody: string;
   readonly turnBodyHeader: string;
   readonly turnPre: string;
@@ -51,6 +51,14 @@ export interface IChatTelemetryTheme {
   readonly turnRetry: string;
   readonly turnSrOnly: string;
 }
+
+/** Borderless line of the `turn` variant, in the look of the skill row of the chat. */
+const turnLine =
+  'flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md border-0 py-0.5 pr-1 pl-0 text-left text-sm text-[var(--dcf-harness-fg-muted)] transition-colors hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none';
+
+/** Monospace scrollable text block of the `turn` variant cards. */
+const turnBlock =
+  'm-0 max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere px-4 pb-3 font-mono text-sm leading-[1.5] text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]';
 
 /** Tailwind theme for the telemetry disclosure. */
 export const chatTelemetryTheme = {
@@ -87,38 +95,32 @@ export const chatTelemetryTheme = {
   },
   turnRoot: 'dcf-chat-telemetry-turn min-w-0',
   turnHeader: 'flex min-w-0 flex-col pb-2',
-  turnTrigger:
-    'inline-flex h-7 min-h-0 min-w-0 max-w-full items-center gap-1.5 rounded-none border-0 bg-transparent p-0 text-left text-[length:calc(var(--dcf-font-size)*12/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)] transition-colors duration-100 ease-out hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none forced-colors:focus-visible:outline-[Highlight]',
+  turnTrigger: turnLine,
   turnChevron:
-    'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)] transition-transform duration-100 ease-out motion-reduce:transition-none',
-  turnChevronOpen: '[transform:rotate(90deg)]',
-  turnLabel: 'min-w-0 whitespace-nowrap text-[length:calc(var(--dcf-font-size)*12/14)] leading-[calc(var(--dcf-font-size)*20/14)]',
-  turnDivider: 'h-px w-full bg-[var(--dcf-harness-color-border)]',
-  turnPanel: 'flex min-w-0 flex-col gap-2 pt-2',
-  turnGroup: 'flex min-w-0 flex-col',
-  turnGroupTrigger:
-    'inline-flex h-7 min-h-0 min-w-0 max-w-full items-center gap-1.5 rounded-none border-0 bg-transparent p-0 text-left text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)] transition-colors duration-100 ease-out hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none forced-colors:focus-visible:outline-[Highlight]',
-  turnGroupLabel: 'min-w-0 whitespace-nowrap text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] font-medium',
-  turnCount: 'rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
-  turnGroupRows: 'flex min-w-0 flex-col',
-  turnRowWrap: 'flex min-w-0 flex-col',
-  turnRow:
-    'inline-flex h-7 min-h-0 min-w-0 max-w-full items-center justify-between gap-2 rounded-none border-0 bg-transparent p-0 text-left text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)] transition-colors duration-100 ease-out hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none forced-colors:focus-visible:outline-[Highlight]',
-  turnRowLabel: 'min-w-0 flex-1 truncate whitespace-nowrap text-left text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)]',
-  turnRowChevron:
-    'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)] transition-transform duration-100 ease-out motion-reduce:transition-none',
+    'inline-flex size-4 shrink-0 items-center justify-center transition-transform duration-150 motion-reduce:transition-none',
+  turnChevronOpen: 'rotate-90',
+  turnLabel: 'min-w-0 truncate',
+  turnPanel: 'flex min-w-0 flex-col gap-2 pt-2 pl-3',
+  turnGroup: 'flex min-w-0 flex-col gap-2',
+  turnGroupTrigger: turnLine,
+  turnGroupLabel: 'min-w-0 truncate',
+  turnCount:
+    'shrink-0 bg-[var(--dcf-harness-bg-2)]! px-1.5! py-0! text-[var(--dcf-harness-fg-muted)]!',
+  turnGroupRows: 'flex min-w-0 flex-col gap-2',
+  turnRowWrap: 'flex min-w-0 flex-col gap-2',
+  turnRow: turnLine,
+  turnRowLabel: 'min-w-0 truncate',
+  turnCardHost: 'h-auto! w-full min-w-0',
+  turnCardContent: 'flex min-w-0 flex-col',
   turnBody:
-    'my-1 min-w-0 overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)]',
-  turnBodyHeader:
-    'border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-1.5 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
-  turnPre:
-    'm-0 max-h-[141px] overflow-auto px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] whitespace-pre-wrap text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] forced-colors:focus-visible:outline-[Highlight]',
-  turnError: 'mt-2 flex w-full min-w-0 flex-col items-start gap-1.5',
-  turnErrorTitleRow: 'inline-flex items-center gap-1.5 text-[var(--dcf-harness-color-danger)]',
-  turnErrorTitle: 'text-xs font-medium leading-[calc(var(--dcf-font-size)*16/14)]',
-  turnErrorMessage:
-    'm-0 w-full whitespace-pre-wrap break-words rounded-[8px] bg-[var(--dcf-harness-bg-1)] px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
+    'h-auto! min-w-0 overflow-hidden! rounded-xl! bg-[var(--dcf-harness-bg-1)]!',
+  turnBodyHeader: 'min-w-0 px-4 pt-3 pb-2 text-sm text-[var(--dcf-harness-fg-muted)]',
+  turnPre: turnBlock,
+  turnError: 'mt-2',
+  turnErrorTitleRow: 'flex items-center gap-2 px-4 pt-3 pb-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
+  turnErrorTitle: 'font-medium',
+  turnErrorMessage: turnBlock,
   turnRetry:
-    'inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs leading-none text-[var(--dcf-harness-fg-muted)] transition-colors duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none forced-colors:border-[ButtonText]',
+    'mx-1.5 mb-2 inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs leading-none text-[var(--dcf-harness-fg-muted)] transition-colors duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none forced-colors:border-[ButtonText]',
   turnSrOnly: 'sr-only',
 } as const satisfies IChatTelemetryTheme;

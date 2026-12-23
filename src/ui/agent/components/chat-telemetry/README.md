@@ -2,7 +2,7 @@
 
 `ngx-decaf-chat-telemetry` has two presentation variants. The default `strip` variant is a
 disclosure for telemetry rows supplied by the caller and performs no I/O. The `turn` variant
-renders one turn's timer header, divider, injected-context panel, expandable producer bodies and
+renders one turn's timer header, injected-context panel, expandable producer bodies and
 failed-turn error block. It is presentational only: the host folds the turn and supplies it.
 
 ## Consumer API
@@ -30,8 +30,8 @@ optional `error` message.
   replay marker, errors, token metadata, trace data and runtime context when present. Durations
   use milliseconds below one second and one decimal second otherwise; timestamp pairs are used
   when `durationMs` is absent.
-- Turn variant: 28 px header button (8 px padding-bottom, 1 px column divider, 12 px text like the
-  message actions) with a chevron and
+- Turn variant: a borderless header line in the look of the skill row of the chat (`text-sm`, muted,
+  `gap-2`, same hover and focus) with a chevron and
   the label `Working for Ns` while live (1000 ms tick) or `Completed in <duration>`, `Stopped`,
   `Failed` once settled; durations format through `formatTurnDuration` (`1s`, `3s`, `1m 5s`,
   `1h 2m`). When the turn has no panel entries (no injected context and no Input, Thinking, Usage
@@ -42,13 +42,16 @@ optional `error` message.
   a collapsible "Injected context" group with one row per injected entry in log order labelled
   `Injected context · <producer>` followed by the remaining non-tool turn entries in log order
   (`Input`, `Thinking` for reasoning, `Usage` and `Request` for a recorded `request/header`).
-  Activating a row expands a body card — headed `<producer> · loaded` for injected entries or the
-  entry title for the other rows — with a focusable monospace `pre` (max-height 141 px,
-  `overflow: auto`, `tabindex="0"`) showing the entry text or its stringified data; a second
+  The group and entry rows are lines in the header style, indented under it, with the chevron after
+  the text; the group count is an `ngx-decaf-badge`. Activating a row expands an `ngx-decaf-card`
+  with the title on top — `<producer> · loaded` for injected entries or the entry title for the other
+  rows — and a focusable monospace `pre` (`max-h-52`, `overflow: auto`, `tabindex="0"`) showing the
+  entry text or its stringified data; a second
   activation collapses it. Each body starts collapsed. Tool rows stay inline in the assistant
   message and are not repeated in the panel.
-- Failed turns render the error block under the divider with the translated title, the provider
-  message (or `harness.workspace.turn.error_unknown`) and a Retry button wired to `retryEvent`.
+- Failed turns render an `ngx-decaf-card` alert under the header with the translated danger title and
+  icon, the provider message (or `harness.workspace.turn.error_unknown`) in the same monospace block
+  and, at the bottom, a Retry button wired to `retryEvent`.
 - All controls are keyboard operable with a visible focus ring; hover/chevron transitions are
   suppressed under `prefers-reduced-motion`, and the injected context column uses the
   `--dcf-harness-*` tokens in both palettes.
@@ -64,12 +67,15 @@ optional `error` message.
   default theme.
 - Keep the timer header's accessible expanded state on turns with entries and keep the single
   live-region element; an entry-less turn renders only the timer label.
+- Card surfaces need `h-auto!` on host and `.dcf-card`: the workspace chat page stretches every card.
+- Give a body card its `aria-controls` target through `uid`: the card host binds `id` from `uid` and overwrites `[id]`.
 - Keep tool entries out of the turn panel; they stay inline in the assistant message.
 - The monospace font of the body panel comes from the component stylesheet selector
-  `[data-slot='turn-pre']`; the app-wide universal font rule overrides `font-mono`.
+  `[data-slot='turn-pre']` and
+  `[data-slot='error-message']`; the app-wide universal font rule overrides `font-mono`.
 
 ## Verification
 
 `chat-telemetry.component.spec.ts` preserves all 13 upstream tests and adds the eight generic
-component checks. `src/stories/agent/chat-telemetry.stories.ts` ports collapsed, expanded,
+component checks, and covers the `turn` variant rows, cards, badge and failed state. `src/stories/agent/chat-telemetry.stories.ts` ports collapsed, expanded,
 single-run and empty states, with Controls, status coverage and dark mode.

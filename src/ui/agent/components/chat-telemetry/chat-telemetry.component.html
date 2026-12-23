@@ -19,26 +19,36 @@
           <span [ngClass]="t.turnLabel" data-slot="turn-label" data-testid="turn-label">{{ turnLabel() }}</span>
         </ngx-decaf-button>
       </div>
-      <div [ngClass]="t.turnDivider" data-slot="divider" aria-hidden="true" data-testid="turn-divider"></div>
       @if (current.status === 'failed') {
-        <div [ngClass]="t.turnError" data-slot="turn-error" role="alert" data-testid="turn-error">
-          <div [ngClass]="t.turnErrorTitleRow">
-            <ngx-decaf-chat-icon name="alert-circle" [size]="16" />
-            <span [ngClass]="t.turnErrorTitle">{{ 'harness.workspace.turn.error_title' | translate }}</span>
+        <ngx-decaf-card
+          size="blank"
+          [borders]="true"
+          [enableDarkMode]="enableDarkMode()"
+          [ngClass]="[t.turnCardHost, t.turnError]"
+          [className]="t.turnBody"
+          data-slot="turn-error"
+          role="alert"
+          data-testid="turn-error"
+        >
+          <div [ngClass]="t.turnCardContent">
+            <div [ngClass]="t.turnErrorTitleRow">
+              <ngx-decaf-chat-icon name="alert-circle" [size]="16" />
+              <span [ngClass]="t.turnErrorTitle">{{ 'harness.workspace.turn.error_title' | translate }}</span>
+            </div>
+            <pre [ngClass]="t.turnErrorMessage" data-slot="error-message" tabindex="0">{{ errorText() }}</pre>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="t.turnRetry"
+              [ariaLabel]="'harness.workspace.turn.retry' | translate"
+              data-testid="turn-retry"
+              (clickEvent)="handleRetry()"
+            >
+              <ngx-decaf-chat-icon name="refresh" [size]="14" />
+              <span>{{ 'harness.workspace.turn.retry' | translate }}</span>
+            </ngx-decaf-button>
           </div>
-          <pre [ngClass]="t.turnErrorMessage" data-slot="error-message">{{ errorText() }}</pre>
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="t.turnRetry"
-            [ariaLabel]="'harness.workspace.turn.retry' | translate"
-            data-testid="turn-retry"
-            (clickEvent)="handleRetry()"
-          >
-            <ngx-decaf-chat-icon name="refresh" [size]="14" />
-            <span>{{ 'harness.workspace.turn.retry' | translate }}</span>
-          </ngx-decaf-button>
-        </div>
+        </ngx-decaf-card>
       }
       @if (panelOpen()) {
         <div [ngClass]="t.turnPanel" data-slot="panel" [id]="contentId()" role="region" [attr.aria-label]="'component.agent.chat_telemetry.turn.panel' | translate" data-testid="turn-panel">
@@ -53,9 +63,9 @@
               data-testid="turn-context-toggle"
               (clickEvent)="handleToggleContext()"
             >
-              <ngx-decaf-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (contextOpen() ? t.turnChevronOpen : '')" />
               <span [ngClass]="t.turnGroupLabel" data-slot="group-label">{{ 'component.agent.chat_telemetry.turn.injected_context' | translate }}</span>
-              <span [ngClass]="t.turnCount" data-slot="group-count">{{ injections().length }}</span>
+              <ngx-decaf-badge size="small" color="light" [className]="t.turnCount" data-slot="group-count">{{ injections().length }}</ngx-decaf-badge>
+              <ngx-decaf-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (contextOpen() ? t.turnChevronOpen : '')" />
             </ngx-decaf-button>
             @if (contextOpen()) {
               <div [ngClass]="t.turnGroupRows" data-slot="injection-rows" [id]="rowId(0, 'group')">
@@ -72,13 +82,15 @@
                       (clickEvent)="handleToggleRow(rowKey(entry, $index))"
                     >
                       <span [ngClass]="t.turnRowLabel" data-slot="row-label">{{ rowLabel(entry) }}</span>
-                      <ngx-decaf-chat-icon name="chevron-right" [size]="14" [className]="t.turnRowChevron + ' ' + (isRowOpen(rowKey(entry, $index)) ? t.turnChevronOpen : '')" />
+                      <ngx-decaf-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (isRowOpen(rowKey(entry, $index)) ? t.turnChevronOpen : '')" />
                     </ngx-decaf-button>
                     @if (isRowOpen(rowKey(entry, $index))) {
-                      <div [ngClass]="t.turnBody" data-slot="injection-body" [id]="rowId($index, 'body')" data-testid="turn-injection-body">
-                        <div [ngClass]="t.turnBodyHeader" data-slot="body-header">{{ loadedLabel(entry) }}</div>
-                        <pre [ngClass]="t.turnPre" data-slot="turn-pre" data-testid="turn-injection-text" tabindex="0">{{ entry.text ?? '' }}</pre>
-                      </div>
+                      <ngx-decaf-card size="blank" [borders]="true" [enableDarkMode]="enableDarkMode()" [ngClass]="t.turnCardHost" [className]="t.turnBody" data-slot="injection-body" [uid]="rowId($index, 'body')" data-testid="turn-injection-body">
+                        <div [ngClass]="t.turnCardContent">
+                          <div [ngClass]="t.turnBodyHeader" data-slot="body-header">{{ loadedLabel(entry) }}</div>
+                          <pre [ngClass]="t.turnPre" data-slot="turn-pre" data-testid="turn-injection-text" tabindex="0">{{ entry.text ?? '' }}</pre>
+                        </div>
+                      </ngx-decaf-card>
                     }
                   </div>
                 }
@@ -98,13 +110,15 @@
                 (clickEvent)="handleToggleRow(rowKey(entry, $index))"
               >
                 <span [ngClass]="t.turnRowLabel" data-slot="entry-label">{{ entryLabel(entry) }}</span>
-                <ngx-decaf-chat-icon name="chevron-right" [size]="14" [className]="t.turnRowChevron + ' ' + (isRowOpen(rowKey(entry, $index)) ? t.turnChevronOpen : '')" />
+                <ngx-decaf-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (isRowOpen(rowKey(entry, $index)) ? t.turnChevronOpen : '')" />
               </ngx-decaf-button>
               @if (isRowOpen(rowKey(entry, $index))) {
-                <div [ngClass]="t.turnBody" data-slot="entry-body" [id]="rowId($index, 'entry-body')" data-testid="turn-entry-body">
-                  <div [ngClass]="t.turnBodyHeader" data-slot="entry-body-header">{{ entry.title }}</div>
-                  <pre [ngClass]="t.turnPre" data-slot="turn-pre" data-testid="turn-entry-text" tabindex="0">{{ entryBody(entry) }}</pre>
-                </div>
+                <ngx-decaf-card size="blank" [borders]="true" [enableDarkMode]="enableDarkMode()" [ngClass]="t.turnCardHost" [className]="t.turnBody" data-slot="entry-body" [uid]="rowId($index, 'entry-body')" data-testid="turn-entry-body">
+                  <div [ngClass]="t.turnCardContent">
+                    <div [ngClass]="t.turnBodyHeader" data-slot="entry-body-header">{{ entry.title }}</div>
+                    <pre [ngClass]="t.turnPre" data-slot="turn-pre" data-testid="turn-entry-text" tabindex="0">{{ entryBody(entry) }}</pre>
+                  </div>
+                </ngx-decaf-card>
               }
             </div>
           }
