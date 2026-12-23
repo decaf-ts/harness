@@ -36,6 +36,7 @@ import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
+import { modelKey } from '../../agent/utils/modelKey';
 import { findModel, modelOfProvider, startingModel } from './model-choice';
 import type {
   HarnessSession,
@@ -357,8 +358,8 @@ export class WorkspaceService {
   private readonly sessionsSettled = signal(false);
   /** Session whose stored model the composer already shows. */
   private restoredModelOf: string | null = null;
-  /** Conversation the user picked a model or effort in; that pick stands. */
-  private pickedFor: string | null | undefined;
+  /** What the user picked in each conversation; a pick stands over what is read later. */
+  private readonly picks = new Map<string, IModelRoute & { effort: string | null }>();
 
   // FUTURE SPLIT -> WorkspaceSessionsService: init/transcript bookkeeping fields
   private initPromise: Promise<void> | null = null;
@@ -774,8 +775,8 @@ export class WorkspaceService {
   // FUTURE SPLIT -> WorkspaceChatSettingsService: model/effort/approval setters and payload
   /** The user's model pick; what is read later does not replace it. */
   selectModel(model: AgentChatModel): void {
-    this.pickedFor = this.conversationId();
     this.showModel(model);
+    this.keepPick();
   }
 
   /** The user chose a provider: go to the last model used of it, or its first one. */
@@ -789,28 +790,34 @@ export class WorkspaceService {
     return this.activeSessionId() ?? this.draftSessionId();
   }
 
+  /** Records what the composer shows as the pick of the open conversation. */
+  private keepPick(): void {
+    const conversation = this.conversationId();
+    const model = this.selectedModel();
+    if (!conversation || !model?.providerId) return;
+    this.restoredModelOf = conversation;
+    this.picks.set(conversation, {
+      provider: model.providerId,
+      model: model.id,
+      effort: this.selectedEffort(),
+    });
+  }
+
   /**
-   * Gives the open conversation its model: the pick of the user while it is offered, else the rule of
-   * {@link startingModel}.
+   * Gives the open conversation its model by the rule of {@link startingModel}; what the user picked
+   * in it counts as the model it used.
    */
   private resolveModel(): void {
     const models = this.models();
-    const sessionId = this.activeSessionId();
-    if (this.restoredModelOf !== sessionId) this.restoredModelOf = null;
+    const conversation = this.conversationId();
+    if (this.restoredModelOf !== conversation) this.restoredModelOf = null;
     if (!models.length) return;
-    const selected = this.selectedModel();
-    const route = selected?.providerId ? { provider: selected.providerId, model: selected.id } : null;
-    if (this.pickedFor === this.conversationId()) {
-      const picked = findModel(models, route);
-      if (picked) {
-        this.refreshModel(picked);
-        return;
-      }
-      this.pickedFor = undefined;
-    }
     const session = this.activeSession();
-    const used =
-      session?.provider && session.model ? { provider: session.provider, model: session.model } : null;
+    const stored =
+      session?.provider && session.model
+        ? { provider: session.provider, model: session.model, effort: session.reasoningEffort }
+        : null;
+    const used = (conversation ? this.picks.get(conversation) : undefined) ?? stored;
     if (!used && !this.sessionsSettled()) return;
     const workspaceId = this.activeWorkspaceId();
     const model = startingModel(models, {
@@ -819,16 +826,16 @@ export class WorkspaceService {
       saved: this.savedDefault(),
     });
     if (!model) return;
-    const opened = !!used && this.restoredModelOf !== sessionId;
-    if (!opened && model.id === route?.model && model.providerId === route.provider) {
+    const opened = !!used && this.restoredModelOf !== conversation;
+    const selected = this.selectedModel();
+    if (!opened && selected && modelKey(selected) === modelKey(model)) {
       this.refreshModel(model);
       return;
     }
     this.showModel(model);
-    if (!opened) return;
-    this.restoredModelOf = sessionId;
-    const effort = session?.reasoningEffort;
-    if (effort && model.reasoning?.efforts.some((entry) => entry.id === effort)) {
+    if (used) this.restoredModelOf = conversation;
+    const effort = used?.effort;
+    if (effort && findModel([model], used) && model.reasoning?.efforts.some((entry) => entry.id === effort)) {
       this.selectedEffort.set(effort);
     }
   }
@@ -918,8 +925,8 @@ export class WorkspaceService {
 
   /** Sets the selected reasoning effort, or `null` for the provider default. */
   selectEffort(effort: string | null): void {
-    this.pickedFor = this.conversationId();
     this.selectedEffort.set(effort);
+    this.keepPick();
   }
 
   /**

@@ -235,6 +235,13 @@ describe("model records, protocol and listing of a provider", () => {
     expect(plain).not.toHaveProperty("max_tokens");
   });
 
+  it("publishes the registered context window of a model", async () => {
+    await service.create(request({ models: [{ id: "alpha", contextWindow: 32000 }] }));
+    expect(llm.providerDescriptor("acme")?.modelCapabilities).toEqual({
+      alpha: { contextWindow: 32000 },
+    });
+  });
+
   it("keeps the effort table for a provider whose models bring no level", async () => {
     await service.create(request({ id: "openai" }));
     expect(llm.effortsOf("openai", "alpha")).toContain("high");

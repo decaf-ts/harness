@@ -6,6 +6,7 @@
  */
 import { Component, ElementRef, computed, input, signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -635,9 +636,14 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     fixture.detectChanges();
     expect(notice()).toBeNull();
 
-    page.models.set([{ ...page.models()[0], vision: false }]);
+    page.models.set([{ ...page.models()[0], vision: false, contextWindow: 32_000 }]);
+    page.contextReading.set({ used: 10, window: 200_000 });
+    page.activeSessionId.set('s1');
     await flushAll();
     expect(notice()).not.toBeNull();
+    // The window of the selected model, not the one of the last run.
+    const meter = fixture.debugElement.query(By.css('ngx-decaf-chat-context-meter'));
+    expect(meter.componentInstance.window()).toBe(32_000);
   });
 
   it('C16 popup select filters and opens on the current value', async () => {

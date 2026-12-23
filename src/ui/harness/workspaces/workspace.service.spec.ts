@@ -329,4 +329,45 @@ describe('WorkspaceService fork and rewind', () => {
     await service.refresh();
     expect(service.modelSelection()).toEqual({ provider: 'p', model: 'm' });
   });
+
+  it('gives each conversation its own pick back', () => {
+    const efforts = [{ id: 'low', name: 'Low' }];
+    const alpha = { id: 'alpha', name: 'alpha', providerId: 'p', reasoning: { efforts } };
+    const beta = { id: 'beta', name: 'beta', providerId: 'p' };
+    service.models.set([alpha, beta]);
+    service.sessions.set([
+      row('source', 'A') as never,
+      { ...row('child', 'B'), provider: 'p', model: 'beta' } as never,
+    ]);
+    service.selectModel(alpha);
+    service.selectEffort('low');
+    service.activeSessionId.set('child');
+    TestBed.tick();
+    expect(service.modelSelection()).toEqual({ provider: 'p', model: 'beta' });
+
+    service.activeSessionId.set('source');
+    TestBed.tick();
+    expect(service.modelSelection()).toEqual({ provider: 'p', model: 'alpha', reasoningEffort: 'low' });
+  });
+
+  it('goes to the first model of the provider when the picked one is turned off', async () => {
+    const other = { id: 'o', label: 'O', models: ['o1'] };
+    const own = { id: 'p', label: 'P', models: ['y', 'x'] };
+    Object.assign(api, {
+      aiProviders: vi.fn(async () => [other, own]),
+      providerDefault: vi.fn(async () => null),
+      lastUsedModels: vi.fn(async () => ({
+        workspaces: { 'ws-1': { provider: 'o', model: 'o1' } },
+        providers: {},
+      })),
+    });
+    service.activeSessionId.set(null);
+    service.draftSessionId.set('draft');
+    await service.refresh();
+    service.selectModel(service.models().find((model) => model.id === 'x')!);
+
+    own.models = ['y'];
+    await service.refresh();
+    expect(service.modelSelection()).toEqual({ provider: 'p', model: 'y' });
+  });
 });
