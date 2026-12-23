@@ -186,6 +186,8 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly foldedGroups = signal<Set<string>>(new Set());
   /** Whether the scoped header workspace selector menu is open. */
   readonly workspaceMenuOpen = signal(false);
+  /** Search text of the workspace selector menu. */
+  readonly workspaceSearch = signal("");
 
   /** Whether the component runs in scoped single-workspace mode. */
   readonly scoped = computed(() => this.workspaceId() !== null);
@@ -195,6 +197,19 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   );
   /** DOM id of the scoped workspace selector menu. */
   readonly workspaceMenuId = computed(() => `${this.uid()}-workspace-menu`);
+  /** Workspace choices whose name or path contains the selector search text. */
+  readonly filteredWorkspaceOptions = computed<IHarnessWorkspaceOption[]>(
+    () => {
+      const query = sanitizeSearchQuery(
+        this.workspaceSearch()
+      ).toLocaleLowerCase();
+      return this.workspaceOptions().filter(({ label, path }) =>
+        [label, path ?? ""].some((text) =>
+          text.toLocaleLowerCase().includes(query)
+        )
+      );
+    }
+  );
   /** Derived workspace groups/sections. */
   readonly groups = computed<IHarnessSessionGroup[]>(() =>
     deriveGroups({
@@ -330,11 +345,48 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
 
   /**
    * @description Open or close the scoped header workspace selector menu.
+   * @summary Every opening starts with an empty search field that holds the focus.
    * @return {void}
    * @method
    */
   handleToggleWorkspaceMenu(): void {
     this.workspaceMenuOpen.update((open) => !open);
+    if (!this.workspaceMenuOpen()) return;
+    this.workspaceSearch.set("");
+    // The dropdown focuses its first item in the default phase of the same render; `read` runs after it.
+    afterNextRender(
+      { read: () => this.workspaceSearchInput()?.focus() },
+      { injector: this.injector }
+    );
+  }
+
+  /**
+   * @description Handle the keys of the workspace search field that the dropdown does not cover.
+   * @summary Enter picks the first match of a typed search. Home and End stay in the field, where
+   * they move the text cursor; the other keys go on to the dropdown.
+   * @param {KeyboardEvent} event - keydown event.
+   * @return {void}
+   * @method
+   */
+  handleWorkspaceSearchKeydown(event: KeyboardEvent): void {
+    if (event.key === "Home" || event.key === "End") event.stopPropagation();
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    if (this.workspaceSearch().trim()) this.firstWorkspaceItem()?.click();
+  }
+
+  /**
+   * @description Return from the first workspace of the list to the search field on ArrowUp.
+   * @param {KeyboardEvent} event - keydown event.
+   * @return {void}
+   * @method
+   */
+  handleWorkspaceListKeydown(event: KeyboardEvent): void {
+    if (event.key !== "ArrowUp" || event.target !== this.firstWorkspaceItem())
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.workspaceSearchInput()?.focus();
   }
 
   /**
@@ -579,6 +631,18 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   private clearSearch(): void {
     this.query.set("");
     this.queryInput.set("");
+  }
+
+  private workspaceSearchInput(): HTMLInputElement | null {
+    return this.host.nativeElement.querySelector<HTMLInputElement>(
+      '[data-testid="sessions-list-workspace-search"] input'
+    );
+  }
+
+  private firstWorkspaceItem(): HTMLButtonElement | null {
+    return this.host.nativeElement.querySelector<HTMLButtonElement>(
+      '[data-testid="sessions-list-workspace-menu"] [role="menuitemradio"]'
+    );
   }
 
   private focusSearchInput(): void {

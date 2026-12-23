@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Component, input, signal } from '@angular/core';
+import { Component, DebugElement, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -21,6 +21,7 @@ import {
 } from '@harness/ui';
 import { RootShellComponent } from './root-shell.component';
 import { ShellSlotDirective } from './slot.directive';
+import { loadSidebarState, saveSidebarState } from './store/sidebar-state';
 import { SHELL_LAYOUT_PERSIST_NAME, defaultShellLayout, normalizeShellLayout } from './store/shell-layout.store';
 import { rootShellTheme } from './theme';
 
@@ -170,11 +171,13 @@ describe('RootShellComponent', () => {
     });
     await TestBed.inject(Router).navigateByUrl('/');
     localStorage.removeItem(SHELL_LAYOUT_PERSIST_NAME);
+    localStorage.removeItem('harness.shell-sidebar.v1');
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     localStorage.removeItem(SHELL_LAYOUT_PERSIST_NAME);
+    localStorage.removeItem('harness.shell-sidebar.v1');
   });
 
   it('projects every slot into its region component', () => {
@@ -557,5 +560,123 @@ describe('RootShellComponent', () => {
       window.matchMedia = originalMatchMedia;
       vi.useRealTimers();
     }
+  });
+
+  it('keeps the open unpinned menu open when the pointer and the focus leave it', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: query.replace(/\s+/g, '') === '(min-width:1200px)',
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as MediaQueryList) as typeof window.matchMedia;
+    vi.useFakeTimers();
+    try {
+      const { fixture, menu } = create();
+      menu.fixed.set(false);
+      menu.collapsed.set(false);
+      fixture.detectChanges();
+      TestBed.tick();
+      const imenu = fixture.debugElement.query(By.directive(DcfIMenuComponent))?.componentInstance as
+        | (DcfIMenuComponent & {
+            handlePanelMouseLeave(relatedTarget: EventTarget | null): void;
+            handlePanelFocusOut(event: FocusEvent): void;
+          })
+        | undefined;
+      expect(imenu).toBeTruthy();
+      imenu!.handlePanelMouseLeave(document.body);
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      expect(menu.collapsed()).toBe(false);
+      imenu!.handlePanelFocusOut(new FocusEvent('focusout', { relatedTarget: document.body }));
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      expect(menu.collapsed()).toBe(false);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      vi.useRealTimers();
+    }
+  });
+
+  describe('sidebar of a page with a left part', () => {
+    const RAIL = { collapsed: true, fixed: false };
+    const PINNED = { collapsed: false, fixed: true };
+    const FLOATING = { collapsed: false, fixed: false };
+    const state = (menu: NgxMenuService) => ({ collapsed: menu.collapsed(), fixed: menu.fixed() });
+    const rendered = (fixture: { debugElement: DebugElement }) => {
+      const imenu = fixture.debugElement.query(By.directive(DcfIMenuComponent)).componentInstance as DcfIMenuComponent;
+      return { collapsed: imenu.collapsed(), fixed: imenu.fixed() };
+    };
+    const apply = (menu: NgxMenuService, next: typeof RAIL) => {
+      menu.fixed.set(next.fixed);
+      menu.collapsed.set(next.collapsed);
+    };
+
+    it('switches between the rail and the pinned menu with the header button', () => {
+      stubViewport(1400);
+      const { fixture, el, menu } = createWithMenuHeader();
+      apply(menu, RAIL);
+      fixture.detectChanges();
+      const label = () => q(el, 'root-shell-menu-pin')!.getAttribute('aria-label');
+      expect(label()).toBe('shell.expandSidebar');
+      for (const [expected, text] of [[PINNED, 'menu.collapse'], [RAIL, 'shell.expandSidebar']] as const) {
+        q(el, 'root-shell-menu-pin')!.click();
+        fixture.detectChanges();
+        expect(state(menu)).toEqual(expected);
+        expect(rendered(fixture)).toEqual(expected);
+        expect(loadSidebarState()).toEqual(expected);
+        expect(label()).toBe(text);
+      }
+    });
+
+    it('opens a stored floating state pinned, without writing the stored state', () => {
+      stubViewport(1400);
+      saveSidebarState(FLOATING);
+      const { fixture, menu } = createWithMenuHeader();
+      expect(state(menu)).toEqual(PINNED);
+      expect(rendered(fixture)).toEqual(PINNED);
+      expect(loadSidebarState()).toEqual(FLOATING);
+    });
+
+    it('keeps the unpinned open menu on a page without a left part', () => {
+      stubViewport(1400);
+      const { fixture, menu } = create();
+      apply(menu, FLOATING);
+      fixture.detectChanges();
+      expect(state(menu)).toEqual(FLOATING);
+    });
+
+    it.each([
+      ['pinned', PINNED],
+      ['rail', RAIL],
+    ])('returns from the drawer to the state of before (%s), without writing the stored state', (_, before) => {
+      const resize = stubViewport(1400);
+      saveSidebarState(before);
+      const { fixture, menu } = createWithMenuHeader();
+      expect(state(menu)).toEqual(before);
+      resize(1199);
+      fixture.detectChanges();
+      expect(state(menu)).toEqual(FLOATING);
+      resize(1400);
+      fixture.detectChanges();
+      expect(state(menu)).toEqual(before);
+      expect(rendered(fixture)).toEqual(before);
+      expect(loadSidebarState()).toEqual(before);
+    });
+
+    it('applies the stored rail when the window grows after a start in the drawer', () => {
+      const resize = stubViewport(1000);
+      saveSidebarState(RAIL);
+      const { fixture, menu } = createWithMenuHeader();
+      expect(state(menu)).toEqual(FLOATING);
+      resize(1400);
+      fixture.detectChanges();
+      expect(state(menu)).toEqual(RAIL);
+    });
   });
 });

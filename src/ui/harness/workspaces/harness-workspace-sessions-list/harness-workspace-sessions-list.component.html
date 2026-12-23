@@ -58,20 +58,46 @@
               data-testid="sessions-list-workspace-menu"
               (closeEvent)="workspaceMenuOpen.set(false)"
             >
-              @for (option of workspaceOptions(); track option.workspaceId) {
-                <ngx-decaf-dropdown-item
-                  [baseClassName]="option.workspaceId === group.workspaceId ? theme.workspaceItemActive : theme.workspaceItem"
-                  [checked]="option.workspaceId === group.workspaceId"
-                  [ariaLabel]="option.label"
-                  [attr.data-testid]="'sessions-list-workspace-option-' + option.workspaceId"
-                  (clickEvent)="handleSelectWorkspaceOption(option)"
-                >
-                  <span [class]="theme.workspaceItemLabel" [attr.title]="option.path">{{ option.label }}</span>
-                  @if (option.workspaceId === group.workspaceId) {
-                    <ngx-decaf-icon name="check" [size]="14" aria-hidden="true" />
-                  }
-                </ngx-decaf-dropdown-item>
-              }
+              <div [class]="theme.workspaceSearchWrap">
+                <span [class]="theme.workspaceSearchIcon" aria-hidden="true">
+                  <ngx-decaf-icon name="search" [size]="14" aria-hidden="true" />
+                </span>
+                <ngx-decaf-input
+                  type="search"
+                  size="small"
+                  name="workspace-search"
+                  [className]="theme.workspaceSearchField"
+                  [placeholder]="'harness.projects.workspace.search'"
+                  [value]="workspaceSearch()"
+                  [harnessInnerAria]="{ 'aria-label': ('harness.projects.workspace.search' | translate) }"
+                  data-testid="sessions-list-workspace-search"
+                  (inputEvent)="workspaceSearch.set(($event.value ?? '').toString())"
+                  (keydown)="handleWorkspaceSearchKeydown($event)"
+                />
+              </div>
+              <div [class]="theme.workspaceDivider"></div>
+              <div [class]="theme.workspaceList" (keydown)="handleWorkspaceListKeydown($event)">
+                @for (option of filteredWorkspaceOptions(); track option.workspaceId) {
+                  <ngx-decaf-dropdown-item
+                    [baseClassName]="theme.workspaceItem"
+                    [checked]="option.workspaceId === group.workspaceId"
+                    [ariaLabel]="option.label"
+                    [attr.data-testid]="'sessions-list-workspace-option-' + option.workspaceId"
+                    (clickEvent)="handleSelectWorkspaceOption(option)"
+                  >
+                    <span [class]="theme.workspaceItemLabel" [attr.title]="option.path">{{ option.label }}</span>
+                    @if (option.workspaceId === group.workspaceId) {
+                      <span [class]="theme.workspaceItemCheck" aria-hidden="true">
+                        <ngx-decaf-icon name="check" [size]="14" aria-hidden="true" />
+                      </span>
+                    }
+                  </ngx-decaf-dropdown-item>
+                } @empty {
+                  <p [class]="theme.searchEmpty" role="status" aria-live="polite" data-testid="sessions-list-workspace-empty">
+                    {{ 'harness.workspaces.list.emptyFiltered' | translate }}
+                  </p>
+                }
+              </div>
             </ngx-decaf-dropdown>
           } @else {
             <span [class]="theme.folder" aria-hidden="true">

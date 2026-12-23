@@ -70,7 +70,13 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   entry (dropdown `ngx-decaf-dropdown` with checked active item and `workspace.selector.aria`
   label); otherwise it is a plain title with no chevron. The selector flexes to the full header
   row when the header actions are hidden (`headerActions=false`), and the trigger and its title
-  span carry the full workspace name as `title`; the dropdown spans the selector row. Fixadas
+  span carry the full workspace name as `title`; the dropdown spans the selector row. The
+  dropdown has a search field on top (same look as the panel of `chat-model-selector`) and the
+  list below, which scrolls inside the panel. The field filters by name and path ignoring case,
+  takes the focus on every opening and starts empty. The arrows walk the list, ArrowUp on the
+  first item returns to the field, Enter in the field picks the first match, Escape closes and
+  returns the focus to the trigger. The focus is set in the `read` phase of `afterNextRender`,
+  because `ngx-decaf-dropdown` focuses its first item in the same render (do not regress). Fixadas
   (collapsible, starts open, empty text `pinned.empty`) then Sessões (collapsible, starts open,
   5 ordinary rows with overflow `sessions.expand` / `sessions.collapse`, blank rows always shown
   and not counted). The search button is disabled when the scope has no sessions.

@@ -24,9 +24,14 @@
  * @property {string} workspaceTrigger - Scoped workspace selector trigger (chevron pill geometry).
  * @property {string} selectorChevron - 14 px selector chevron slot.
  * @property {string} workspaceMenu - Workspace selector dropdown panel.
- * @property {string} workspaceItem - Workspace selector menu item.
- * @property {string} workspaceItemActive - Active workspace selector menu item.
+ * @property {string} workspaceSearchWrap - Relative wrapper of the selector search field.
+ * @property {string} workspaceSearchIcon - Search icon laid over the start of the field.
+ * @property {string} workspaceSearchField - Selector search field (36 px, borderless fill).
+ * @property {string} workspaceDivider - Line between the search field and the list.
+ * @property {string} workspaceList - Scrolling list of the selector.
+ * @property {string} workspaceItem - Workspace selector menu item (32 px row).
  * @property {string} workspaceItemLabel - Workspace selector item label.
+ * @property {string} workspaceItemCheck - Check mark of the current workspace.
  * @property {string} headerActions - Trailing icon button group.
  * @property {string} orchestrationButton - Orchestration pill (28 px, 12/18 px, 0.5 px outline).
  * @property {string} iconButton - 28 px circle icon button.
@@ -82,9 +87,14 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly workspaceTrigger: string;
   readonly selectorChevron: string;
   readonly workspaceMenu: string;
+  readonly workspaceSearchWrap: string;
+  readonly workspaceSearchIcon: string;
+  readonly workspaceSearchField: string;
+  readonly workspaceDivider: string;
+  readonly workspaceList: string;
   readonly workspaceItem: string;
-  readonly workspaceItemActive: string;
   readonly workspaceItemLabel: string;
+  readonly workspaceItemCheck: string;
   readonly headerActions: string;
   readonly orchestrationButton: string;
   readonly iconButton: string;
@@ -149,12 +159,18 @@ export const harnessWorkspaceSessionsListTheme = {
     'flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-transparent px-2 text-left text-sm leading-5 text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   selectorChevron: 'flex size-[14px] shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
   workspaceMenu:
-    'absolute left-0 right-0 top-full z-40 mt-1 flex max-h-72 flex-col gap-1 overflow-y-auto rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1 shadow-lg',
+    'absolute left-0 right-0 top-full z-40 mt-1 flex max-h-72 flex-col gap-1 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
+  workspaceSearchWrap: 'relative flex w-full shrink-0 items-center',
+  workspaceSearchIcon:
+    'pointer-events-none absolute left-2.5 top-1/2 z-10 flex -translate-y-1/2 text-[var(--dcf-harness-fg-muted)]',
+  workspaceSearchField:
+    'h-9! w-full! rounded-lg! border-0! bg-[var(--dcf-harness-interactive-hover)]! pl-8! pr-3! text-[13px]! text-[var(--dcf-harness-fg)]! placeholder:text-[var(--dcf-harness-fg-muted)]! shadow-none! focus:ring-2! focus:ring-[var(--dcf-harness-color-brand-logo)]/20! focus:border-0! focus:outline-hidden! dark:bg-[var(--dcf-harness-interactive-hover)]! dark:text-[var(--dcf-harness-fg)]! dark:placeholder:text-[var(--dcf-harness-fg-muted)]! dark:border-0! dark:focus:ring-[var(--dcf-harness-color-brand-logo)]/20!',
+  workspaceDivider: 'my-1 h-px w-full shrink-0 bg-[var(--dcf-harness-color-border-overlay)]',
+  workspaceList: 'flex min-h-0 flex-1 flex-col overflow-y-auto',
   workspaceItem:
-    'flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs font-semibold text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)]',
-  workspaceItemActive:
-    'flex w-full items-center justify-between gap-2 rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-2 text-left text-xs font-semibold text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)]',
-  workspaceItemLabel: 'truncate',
+    'flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 text-left text-[13px] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  workspaceItemLabel: 'min-w-0 flex-1 truncate',
+  workspaceItemCheck: 'flex size-[14px] shrink-0 items-center justify-center',
   headerActions: 'flex shrink-0 items-center gap-1',
   orchestrationButton:
     'inline-flex h-7 items-center rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-[10px] text-xs leading-[18px] font-medium text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',

@@ -101,8 +101,10 @@ const PERSIST_DEBOUNCE_MS = 250;
  * logo config sets `iconSize`, collapse/pin button at the row end) above its own-line actions
  * row (`app-shell-menu-actions`, icons or list mode) and the page-left header; the 48px rail
  * holds a 36px logo/toggle slot (pin overlaid, revealed on hover/focus) with the actions 4px
- * below. The shell also neutralises the library imenu hover/focus auto-expand for its rendered
- * menu instance so the collapsed rail stays collapsed until the toggle is activated.
+ * below. The shell also neutralises the library imenu hover/focus auto-expand and auto-collapse
+ * for its rendered menu instance so the menu changes state only when the toggle is activated.
+ * With a page left part the menu is either the rail or expanded and pinned, never floating over
+ * the content.
  * The right sidebar menu moves it to another edge,
  * expands it over the center column (also Ctrl+Shift+]) or detaches it to a floating window.
  * Each region renders only when the caller projects content into its slot (the projecting
@@ -248,11 +250,21 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     // Pin first: a freshly mounted desktop menu re-collapses unless it is fixed.
     this.menuService.fixed.set(true);
     this.menuService.collapsed.set(false);
-    this.saveSidebar();
+    this.storeSidebar();
+  }
+
+  /**
+   * @description Stores a state change made by the library menu.
+   * @summary Skipped with a page left part: the library button is not rendered there, so its
+   * changes come from the breakpoint and are not a user choice.
+   * @returns {void}
+   */
+  protected saveSidebar(): void {
+    if (!this.menuHeader()) this.storeSidebar();
   }
 
   /** Stores the sidebar state the user just chose, so it survives a reload. */
-  protected saveSidebar(): void {
+  private storeSidebar(): void {
     // Below the split pane the library forces the rail open; that is not a user choice.
     if (typeof matchMedia === 'function' && !matchMedia(this.shellModel().menu.when).matches) return;
     saveSidebarState({
@@ -297,10 +309,11 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   protected readonly menuReady = signal(this.shellRouter.navigated);
 
   /**
-   * @description Rendered library menu instance whose hover/focus auto-expand is neutralised.
-   * @summary The shell replaces `handlePanelMouseEnter`/`handlePanelFocusIn` on this instance
-   * (library gap: no auto-expand input) so the collapsed rail stays collapsed on hover/focus
-   * and the toggle is revealed in place, as in upstream dsh.
+   * @description Rendered library menu instance whose hover/focus auto-expand and auto-collapse are neutralised.
+   * @summary The shell replaces `handlePanelMouseEnter`/`handlePanelFocusIn` and
+   * `handlePanelMouseLeave`/`handlePanelFocusOut` on this instance (library gap: no input for
+   * either) so the collapsed rail stays collapsed on hover/focus, with the toggle revealed in
+   * place as in upstream dsh, and an open unpinned menu stays open when the pointer or focus leaves.
    * @type {Signal<DcfIMenuComponent | undefined>}
    */
   private readonly imenu = viewChild(DcfIMenuComponent);
@@ -308,8 +321,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   /**
    * @description Whether the sidebar renders in its 48px collapsed rail state.
    * @summary Drives the Workspace menu header: the 36px logo/toggle slot with Home 4px below
-   * in the rail, the logo row above the own-line actions row and page-left header when expanded
-   * or pinned.
+   * in the rail, the logo row above the own-line actions row and page-left header when expanded.
    * @type {Signal<boolean>}
    */
   protected readonly menuHeaderRail = computed(
@@ -317,22 +329,15 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   );
 
   /**
-   * @description Cycles the menu like the library button: collapsed to expanded, expanded to
-   * pinned, pinned back to the collapsed rail.
+   * @description Switches the menu of a page left part between its two states: the collapsed rail
+   * and the expanded, pinned menu.
    * @returns {void}
    */
   protected toggleMenuCollapse(): void {
-    const { collapsed, fixed } = this.menuService;
-    if (collapsed()) {
-      collapsed.set(false);
-      fixed.set(false);
-    } else if (fixed()) {
-      fixed.set(false);
-      collapsed.set(true);
-    } else {
-      fixed.set(true);
-    }
-    this.saveSidebar();
+    const expand = this.menuHeaderRail();
+    this.menuService.fixed.set(expand);
+    this.menuService.collapsed.set(!expand);
+    this.storeSidebar();
   }
 
   protected readonly menuConfig = inject<IDecafMenuConfig | null>(DECAF_MENU_CONFIG, { optional: true });
@@ -574,19 +579,25 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
     // Library gap: DcfIMenuComponent auto-expands an unpinned collapsed rail on mouseenter
     // (200 ms) and on focusin, while upstream dsh keeps the rail collapsed and reveals the
-    // toggle in place (evidence: upstream-toggle.md; verified in a browser prototype). The
-    // library is read-only and has no auto-expand input, so neutralise those two handlers on
-    // the rendered instance; mouseleave/focusout and the button click still work. The effect
-    // re-applies when the rendered imenu instance changes (footer/no-footer branches).
+    // toggle in place (evidence: upstream-toggle.md; verified in a browser prototype). It also
+    // collapses an open unpinned menu on mouseleave and focusout, so reaching for the right
+    // sidebar toggle closed it. The library is read-only and has no input for either, so
+    // neutralise the four handlers on the rendered instance; only the button click changes the
+    // state. The effect re-applies when the rendered imenu instance changes (footer/no-footer
+    // branches).
     effect(() => {
       const imenu = this.imenu();
       if (!imenu) return;
       const handlers = imenu as unknown as {
         handlePanelMouseEnter: () => void;
         handlePanelFocusIn: () => void;
+        handlePanelMouseLeave: () => void;
+        handlePanelFocusOut: () => void;
       };
       handlers.handlePanelMouseEnter = () => undefined;
       handlers.handlePanelFocusIn = () => undefined;
+      handlers.handlePanelMouseLeave = () => undefined;
+      handlers.handlePanelFocusOut = () => undefined;
     });
 
     const stored = loadSidebarState();
@@ -604,6 +615,37 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       sync();
       query.addEventListener('change', sync);
       onCleanup(() => query.removeEventListener('change', sync));
+    });
+
+    // With a page left part the menu is the rail or pinned, never open over the content. The
+    // library collapses an unpinned menu when the window grows back from the drawer, so the state
+    // of before the drawer is applied again. Runs before the drawer reset below, which discards
+    // the state a page applies on entry.
+    let rail = false;
+    let drawer = false;
+    effect(() => {
+      const collapsed = this.menuService.collapsed();
+      const fixed = this.menuService.fixed();
+      const compact = this.compact();
+      if (!this.menuHeader()) {
+        rail = drawer = false;
+        return;
+      }
+      if (compact) {
+        drawer = true;
+        if (collapsed || fixed) rail = !fixed;
+        return;
+      }
+      if (!drawer) rail = collapsed && !fixed;
+      else {
+        drawer = false;
+        // The library changed its own copy: the binding does not see a value that went and came back.
+        const imenu = untracked(this.imenu);
+        imenu?.fixed.set(!rail);
+        imenu?.collapsed.set(rail);
+        this.menuService.collapsed.set(rail);
+      }
+      if (!rail) this.menuService.fixed.set(true);
     });
 
     // The drawer has no rail or pinned mode. The library resets both flags only when the breakpoint
