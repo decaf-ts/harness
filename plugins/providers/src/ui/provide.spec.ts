@@ -1,7 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { HARNESS_PROVIDERS_API, HARNESS_UI_API_BASE } from '@harness/ui';
+import { provideTranslateService, type TranslationObject } from '@ngx-translate/core';
+import { I18nLoader } from '@decaf-ts/for-angular';
+import { of } from 'rxjs';
+import en from './i18n/en.json';
+import pt from './i18n/pt.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { provideProvidersChat } from './providers-chat.provider';
+import { provideHarnessProviders } from './provide';
 
 describe('providers chat', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -13,7 +18,7 @@ describe('providers chat', () => {
     });
     vi.stubGlobal('fetch', fetch);
     TestBed.configureTestingModule({
-      providers: [{ provide: HARNESS_UI_API_BASE, useValue: 'http://harness.test' }, provideProvidersChat()],
+      providers: [{ provide: HARNESS_UI_API_BASE, useValue: 'http://harness.test' }, provideTranslateService(), provideHarnessProviders()],
     });
     return { api: TestBed.inject(HARNESS_PROVIDERS_API), fetch };
   }
@@ -35,5 +40,21 @@ describe('providers chat', () => {
     expect(await unset.api.providerDefault()).toBeNull();
     TestBed.resetTestingModule();
     await expect(mount({}).api.providerDefault()).rejects.toThrow('HTTP 404');
+  });
+});
+
+describe('texts of the providers plugin', () => {
+  it('name no key the library catalog already has: that one would win over the plugin', () => {
+    for (const [lang, mine] of [
+      ['en', en],
+      ['pt', pt],
+    ] as const) {
+      let library: TranslationObject = {};
+      new I18nLoader({ get: () => of({}) } as never, [{ prefix: '', suffix: '.json' }])
+        .getTranslation(lang)
+        .subscribe((texts) => (library = texts));
+      const theirs = (library as any).harness?.ai?.providers ?? {};
+      expect(Object.keys(mine.harness.ai.providers).filter((key) => key in theirs && theirs[key] !== (mine.harness.ai.providers as any)[key])).toEqual([]);
+    }
   });
 });

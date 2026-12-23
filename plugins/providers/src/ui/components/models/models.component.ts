@@ -343,7 +343,7 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
     }
     const id = textOf(values["id"]).trim();
     if (!id || /\s/.test(id))
-      return refuse("id", this.translate.instant("harness.ai.providers.invalidModels"));
+      return refuse("id", this.translate.instant("harness.ai.providers.modelIdInvalid"));
     if (this.models().some((model, at) => model.id === id && at !== open.index))
       return refuse("id", this.translate.instant("harness.ai.providers.duplicateModel"));
     const numbers: Record<string, number> = {};

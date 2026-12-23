@@ -21,8 +21,7 @@ import {
   webhookSettingsFromValues,
 } from "@decaf-ts/harness-webhook/ui";
 import { MemorySettings } from "@decaf-ts/harness-memory/ui";
-import { ProvidersLayoutModel } from "@decaf-ts/harness-providers/ui";
-import { ProvidersClient } from "@decaf-ts/harness-providers/ui/shell";
+import { ProvidersClient, ProvidersSettingsPanel, providersApiOf } from "@decaf-ts/harness-providers/ui/shell";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import { TerminalSettingsPanel } from "@decaf-ts/harness-terminal/ui/shell";
 import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
@@ -49,7 +48,6 @@ import {
 } from "@harness/ui";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { resolveHarnessApiToken } from "../../services/harness-api.client";
-import { providersApiOf } from "../../plugins/providers-chat.provider";
 /** Constructor of a decorated settings model. */
 export type PluginSettingsModel = new (
   props?: Record<string, unknown>
@@ -167,6 +165,17 @@ const GIT_ENTRY: PluginSettingsEntry = {
     }),
   save: (api, values) =>
     GitSettingsPanel.save({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }, values),
+};
+
+/** Providers section, as the plugin declares it with `@panel`: a layout, which the renderer draws. */
+const PROVIDERS_PANEL = getPluginContributions(ProvidersSettingsPanel, "panel")[0];
+const PROVIDERS_ENTRY: PluginSettingsEntry = {
+  key: PROVIDERS_PANEL.pluginId!,
+  plugin: PROVIDERS_PANEL.pluginId,
+  label: PROVIDERS_PANEL.title!,
+  // Outside the form of the settings models.
+  component: DcfRendererComponent,
+  load: async () => ({ model: new (await ProvidersSettingsPanel.layout())() }),
 };
 
 /** Terminal section, as the plugin declares it with `@panel`. */
@@ -328,14 +337,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
       ),
     }),
   },
-  {
-    key: "providers",
-    plugin: "providers",
-    label: "settings.menu.providers",
-    // The library renderer draws the layout, outside the form of the settings models.
-    component: DcfRendererComponent,
-    load: async () => ({ model: new ProvidersLayoutModel() }),
-  },
+  PROVIDERS_ENTRY,
   {
     key: "browser",
     plugin: "browser",

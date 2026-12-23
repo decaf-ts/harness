@@ -424,3 +424,11 @@ So if you can, if this project in any way. either by learning something or simpl
 This project is licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE.md).
 
 By developers, for developers...
+
+## In the application
+
+The plugin declares itself from `@decaf-ts/harness-providers/ui/shell`: `ProvidersSettingsPanel`
+(`@panel`, slot `sidebar.settings`), whose layout is imported when the section opens, and
+`provideHarnessProviders()`, which answers `HARNESS_PROVIDERS_API` and adds the texts of
+`src/ui/i18n`. A key the catalogue of `@decaf-ts/for-angular` already has would win over the plugin's,
+so none is reused.

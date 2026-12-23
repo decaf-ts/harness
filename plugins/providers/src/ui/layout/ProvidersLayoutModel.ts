@@ -38,7 +38,7 @@ export class ProvidersHeadingModel extends Model {
   }
 
   @uielement("ngx-decaf-card-title", {
-    content: "harness.ai.providers.title",
+    content: "harness.ai.providers.heading",
     translatable: true,
     ariaLevel: "2",
   })

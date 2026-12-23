@@ -15,7 +15,7 @@
               type="text"
               name="provider-name"
               autocomplete="off"
-              [ariaLabel]="'harness.ai.providers.labelLabel' | translate"
+              [ariaLabel]="'harness.ai.providers.displayName' | translate"
               [value]="renaming() ?? ''"
               (inputEvent)="typeName($event)"
             />
@@ -42,7 +42,7 @@
           @if (state.tests()[provider.id] === null) {
             <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
           }
-          {{ "harness.ai.providers.test" | translate }}
+          {{ "harness.ai.providers.testConnection" | translate }}
         </ngx-decaf-button>
         <div [class]="resolvedTheme().menuAnchor">
           <ngx-decaf-button

@@ -1,0 +1,77 @@
+{
+  "harness": {
+    "ai": {
+      "providers": {
+        "listTitle": "Provedores",
+        "addProvider": "Adicionar provedor",
+        "displayName": "Nome de exibição",
+        "protocolLabel": "Formato da API",
+        "baseUrlField": "URL base",
+        "keyForNewHost": "O host mudou: informe a chave da API de novo.",
+        "fetchModels": "Buscar modelos disponíveis",
+        "addModel": "Adicionar modelo",
+        "modelsEmpty": "Nenhum modelo ainda. O chat oferece este provedor quando um estiver ligado: busque os modelos ou adicione à mão.",
+        "modelId": "ID do modelo",
+        "modelName": "Nome",
+        "modelContextWindow": "Janela de contexto",
+        "modelMaxTokens": "Máximo de tokens de saída",
+        "modelVision": "Aceita imagens",
+        "modelReasoningEfforts": "Níveis de raciocínio (do menor ao maior)",
+        "modelReasoningParameters": "Parâmetros de raciocínio",
+        "modelIdInvalid": "O modelo precisa de um ID sem espaços.",
+        "duplicateModel": "Cada ID de modelo só pode aparecer uma vez.",
+        "invalidTokens": "A janela de contexto e o máximo de tokens devem ser números inteiros positivos.",
+        "fetchFailed": "Não foi possível ler os modelos: {reason}",
+        "fetchUnsupported": "Este provedor não lista modelos. Adicione os modelos à mão.",
+        "noProviders": "Nenhum provedor ainda.",
+        "noProvidersHint": "Adicione um provedor para enviar mensagens. Uma chave em variável de ambiente, sozinha, não adiciona mais nenhum.",
+        "actionError": "A ação falhou: {message}",
+        "loadError": "Não foi possível carregar os provedores: {message}",
+        "removeSessions": "{count} sessão(ões) usam este provedor e vão precisar de outro:",
+        "address": {
+          "required": "Informe a URL base.",
+          "insecure": "http:// não é aceito. Use um endereço https://.",
+          "invalid": "Informe um endereço https:// válido, sem usuário, query ou fragmento."
+        },
+        "heading": "Configurações de modelos",
+        "intro": "Gerencie seus próprios provedores de modelos. Depois de configurados, podem ser escolhidos no chat.",
+        "refresh": "Atualizar provedores",
+        "newProvider": "Novo provedor",
+        "status": {
+          "ready": "Pronto",
+          "missing": "Falta configurar",
+          "off": "Desligado"
+        },
+        "enabled": "Usar este provedor",
+        "testConnection": "Testar conexão",
+        "menu": "Mais ações de {provider}",
+        "rename": "Renomear",
+        "keyStored": "Há uma chave guardada. Digite outra para trocar.",
+        "saving": "Salvando…",
+        "saved": "{provider} salvo",
+        "draftHint": "É salvo sozinho quando tiver uma URL base válida.",
+        "modelList": "Lista de modelos",
+        "searchModels": "Buscar modelos",
+        "vision": "Visão",
+        "moveModel": "Mover {model} com as setas para cima e para baixo",
+        "testModel": "Testar o modelo {model}",
+        "editModel": "Editar o modelo {model}",
+        "useModel": "Usar {model}",
+        "testModelSuccess": "O modelo respondeu em {latency} ms",
+        "fetched": "{count} modelos adicionados, desligados",
+        "editModelTitle": "Editar modelo",
+        "advancedSettings": "Configurações avançadas",
+        "saveModel": "Salvar",
+        "cancel": "Cancelar",
+        "deleteModel": "Excluir modelo",
+        "deleteModelTitle": "Excluir modelo",
+        "deleteModelMessage": "Excluir {model} deste provedor?"
+      }
+    }
+  },
+  "settings": {
+    "menu": {
+      "providers": "Fornecedores"
+    }
+  }
+}

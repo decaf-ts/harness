@@ -94,7 +94,7 @@ export class CustomProvider extends Model {
   /** HTTPS base URL used for completions and the connection test. */
   @required()
   @uielement("ngx-decaf-crud-field", {
-    label: "harness.ai.providers.baseUrlLabel",
+    label: "harness.ai.providers.baseUrlField",
     placeholder: "https://api.example.com/v1",
     type: "text",
   })

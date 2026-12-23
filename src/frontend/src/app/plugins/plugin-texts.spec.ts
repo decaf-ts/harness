@@ -2,6 +2,7 @@ import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Model } from "@decaf-ts/decorator-validation";
 import { provideHarnessGit } from "@decaf-ts/harness-git/ui/shell";
+import { ProvidersSettingsPanel, provideHarnessProviders } from "@decaf-ts/harness-providers/ui/shell";
 import { TerminalSettingsPanel, provideHarnessTerminal } from "@decaf-ts/harness-terminal/ui/shell";
 import { HARNESS_UI_API_BASE, HarnessUiApi, WorkspaceService } from "@harness/ui";
 import {
@@ -16,6 +17,8 @@ import { type Observable, firstValueFrom, of } from "rxjs";
 import { describe, expect, it, vi } from "vitest";
 import gitEn from "../../../../../plugins/git/src/ui/i18n/en.json";
 import gitPt from "../../../../../plugins/git/src/ui/i18n/pt.json";
+import providersEn from "../../../../../plugins/providers/src/ui/i18n/en.json";
+import providersPt from "../../../../../plugins/providers/src/ui/i18n/pt.json";
 import terminalEn from "../../../../../plugins/terminal/src/ui/i18n/en.json";
 import terminalPt from "../../../../../plugins/terminal/src/ui/i18n/pt.json";
 import en from "../../assets/i18n/en.json";
@@ -52,17 +55,18 @@ describe("texts of the plugins", () => {
         },
         provideHarnessGit(),
         provideHarnessTerminal(),
+        provideHarnessProviders(),
       ],
     });
     const translate = TestBed.inject(TranslateService);
-    for (const [lang, git, terminal] of [
-      ["en", gitEn, terminalEn],
-      ["pt", gitPt, terminalPt],
-      ["en", gitEn, terminalEn],
+    for (const [lang, git, terminal, providers] of [
+      ["en", gitEn, terminalEn, providersEn],
+      ["pt", gitPt, terminalPt, providersPt],
+      ["en", gitEn, terminalEn, providersEn],
     ] as const) {
       await firstValueFrom(translate.use(lang));
       const texts = new Map(leaves(TestBed.inject(TranslateStore).getTranslations(lang)));
-      for (const [key, value] of [...leaves(git), ...leaves(terminal), ...leaves(APP[lang])]) {
+      for (const [key, value] of [...leaves(git), ...leaves(terminal), ...leaves(providers), ...leaves(APP[lang])]) {
         if (key === "settings.terminal.shell.label" && lang === "en") continue;
         expect(texts.get(key), `${lang} ${key}`).toBe(value);
       }
@@ -75,6 +79,16 @@ describe("texts of the plugins", () => {
     const keys = leaves(terminalEn).map(([key]) => key);
     expect(leaves(terminalPt).map(([key]) => key)).toEqual(keys);
     for (const [key, value] of [...leaves(terminalEn), ...leaves(terminalPt)]) expect(String(value).trim(), key).not.toBe("");
+    for (const catalogue of [en, pt]) {
+      const own = new Set(leaves(catalogue).map(([key]) => key));
+      expect(keys.filter((key) => own.has(key))).toEqual([]);
+    }
+  });
+
+  it("keeps the texts of the providers in the plugin, in both languages", () => {
+    const keys = leaves(providersEn).map(([key]) => key);
+    expect(leaves(providersPt).map(([key]) => key)).toEqual(keys);
+    expect(keys).toContain(ProvidersSettingsPanel.label);
     for (const catalogue of [en, pt]) {
       const own = new Set(leaves(catalogue).map(([key]) => key));
       expect(keys.filter((key) => own.has(key))).toEqual([]);

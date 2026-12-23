@@ -12,7 +12,9 @@ import { AngularEngineKeys, DcfRendererComponent, I18nParser, NgxMediaService } 
 import { harnessProvidersListTheme } from '../components/list/theme';
 import { harnessProvidersModelsTheme } from '../components/models/theme';
 import { harnessProvidersPaneTheme } from '../components/pane/theme';
-import { en, pt } from '../../../../../src/ui/harness/testing/catalogs';
+import { en as appEn, pt as appPt } from '../../../../../src/ui/harness/testing/catalogs';
+import pluginEn from '../i18n/en.json';
+import pluginPt from '../i18n/pt.json';
 import { DcfHarnessProvidersPaneComponent } from '../components/pane/pane.component';
 import { DcfHarnessProvidersModelsComponent } from '../components/models/models.component';
 import { DcfHarnessProvidersService } from '../services/providers.service';
@@ -27,6 +29,15 @@ import { ProvidersLayoutModel } from './ProvidersLayoutModel';
 class HostComponent {
   readonly layout = new ProvidersLayoutModel();
 }
+
+/** The texts as the application shows them: those of the plugin under its own. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const withPlugin = (app: any, plugin: typeof pluginEn) => ({
+  ...app,
+  harness: { ...app['harness'], ai: { ...app['harness'].ai, providers: { ...plugin.harness.ai.providers, ...app['harness'].ai.providers } } },
+});
+const en = withPlugin(appEn, pluginEn);
+const pt = withPlugin(appPt, pluginPt);
 
 const provider = (id: string, more: Record<string, unknown> = {}) => ({
   id,
@@ -164,7 +175,7 @@ describe('providers settings', () => {
 
   it('shows the title, the empty state and no card of the settings page', async () => {
     await open();
-    expect(find('[role="heading"][aria-level="2"]')!.textContent).toContain(en['harness'].ai.providers.title);
+    expect(find('[role="heading"][aria-level="2"]')!.textContent).toContain(en['harness'].ai.providers.heading);
     expect(find('form')!.hidden).toBe(true);
     expect(find('[role="tab"]')).toBeNull();
     expect(ProvidersLayoutModel.ownCard).toBe(true);
