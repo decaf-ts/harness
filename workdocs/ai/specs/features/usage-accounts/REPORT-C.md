@@ -70,8 +70,15 @@ Tests:       12 passed, 12 total
 - DECISION FLAGGED FOR REVIEW: a `429` with no valid `retry-after` waits five minutes, `refresh` included vs allowing the refresh -
   it is the rule of the DSH, and avoids a longer block. Any other failure is reused for five minutes, but `refresh` asks again.
 - DECISION FLAGGED FOR REVIEW: a `200` body that repeats the key is `unreadable` vs masking the key in it - criterion 14 covers answers.
+- DECISION FLAGGED FOR REVIEW: in the connection test and the model listing, a body that starts and then stops is now a timeout vs
+  the previous successful but empty listing - both requests share `boundedGet`.
 - A key changed outside a save of the provider (an environment variable, the credentials surface) is not noticed until the kept
   answer expires or a refresh is asked.
+
+## On screen
+
+This track has no screen. No browser validation was done, by decision of the owner. Optional look, as the listing request was
+refactored: Settings, Provedores, a saved provider: test the connection and list its models; both answer as before.
 
 ## For other tracks
 
