@@ -267,7 +267,7 @@ than through `Environment.accumulate`.
 | `HARNESS__SECRETS__KEY_SECRET_FILE` | Override the generated master-key file path (default `${HARNESS__HOME:-~/.decaf-harness}/provider-secrets.key`) |
 | `HARNESS__SECRETS__KEY_ID` | Key identifier passed to the underlying `ModelSecretService` (default `harness-provider`) |
 | `HARNESS__PROVIDERS__ENV_CREDENTIALS` | Comma-separated allowlist of environment-variable names the credential resolver may fall back to when the encrypted store has no entry. Empty by default: unlisted environment keys are never read for provider credentials |
-| `HARNESS__PROVIDERS__ALLOWED_HOSTS` | Comma-separated dev-host allowlist for provider connection tests (for example a local test endpoint); provider requests cannot widen it |
+| `HARNESS__PROVIDERS__ALLOWED_HOSTS` | Comma-separated host allowlist for provider connection tests, for hosts the egress policy blocks; this machine and the local network need no entry, and provider requests cannot widen it |
 
 The generated key file is a fresh 32-byte key created with `O_CREAT | O_EXCL |
 O_NOFOLLOW` at mode `0600` inside a real, user-owned `0700` directory. An
@@ -1857,9 +1857,10 @@ Credential handling through the write paths (`POST /providers`,
   Disabling a provider or dropping its selected model clears an invalid
   persisted default.
 - `POST /providers/:id/test` calls only the stored base URL plus `/models`
-  (https only, no redirects, 8 s timeout) through the central egress policy,
-  which blocks private, loopback, link-local, and metadata targets unless the
-  host is operator-allowlisted in `HARNESS__PROVIDERS__ALLOWED_HOSTS`. The
+  (http or https, no redirects, 8 s timeout) through the central egress policy.
+  A provider on this machine or on the local network is reached; link-local and
+  other reserved targets are blocked unless the host is operator-allowlisted in
+  `HARNESS__PROVIDERS__ALLOWED_HOSTS`. The
   result reports `{ ok, providerId, url, status?, latencyMs, models?, reason?,
   timedOut? }` and never returns the key or the raw provider body.
 
