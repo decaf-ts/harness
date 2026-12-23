@@ -11,6 +11,7 @@ import {
   extractCredentialReferences,
   type CredentialReferenceStore,
 } from "@decaf-ts/integrations/secrets";
+import type { AccountAnswer, AccountQuery, ProviderAccount } from "../../shared/accounts";
 import {
   PROVIDER_ADDED_EVENT,
   PROVIDER_CATALOG_CHANGED_EVENT,
@@ -63,11 +64,13 @@ import {
   isReasoningLevel,
   listProviderModels,
   MAX_REASONING_LEVELS,
+  requestAccount,
   requireProviderAddress,
   testProviderConnection,
   testProviderModel,
   type TestProviderConnectionOptions,
 } from "./connection-test";
+import { AccountAnswers } from "./account-answers";
 import { createSdkAdapter } from "../adapters";
 import { composeProviderAddress, providerAddress, providerHostChanged } from "../../shared/address";
 import type { LlmCore } from "@decaf-ts/harness/llm";
@@ -451,6 +454,10 @@ export class ProvidersService extends Service {
   private readonly stored = new Set<string>();
   /** The write in progress of each provider: the next one of the same provider waits for it. */
   private readonly writes = new Map<string, Promise<unknown>>();
+  /** What the providers answered about their accounts. */
+  private readonly accountAnswers = new AccountAnswers();
+  /** Whether the plugin is on: between `attach` and `dispose`. */
+  private attached = false;
 
   constructor() {
     super();
@@ -494,6 +501,7 @@ export class ProvidersService extends Service {
   ): Promise<void> {
     const { log } = (await this.logCtx(args, "attach", true)).for(this.attach);
     this.deps = deps;
+    this.attached = true;
     this.deps.llm?.setDefaultSelectionStore?.({
       load: () => this.readDefaultSelection(),
       save: (selection) => this.writeDefaultSelection(selection),
@@ -540,11 +548,13 @@ export class ProvidersService extends Service {
    * @description Unwind runtime registrations
    * @summary Removes every custom provider from the selector/catalog, restores
    * the default selection when it named a removed provider, and detaches the
-   * persistence store. Persisted rows are retained.
+   * persistence store. Persisted rows are retained. The answers about accounts are dropped.
    * @return {void}
    * @method
    */
   dispose(): void {
+    this.attached = false;
+    this.accountAnswers.clear();
     for (const id of this.stored) this.deps.llm?.setStoredAddress?.(id);
     this.stored.clear();
     const defaultProvider = this.deps.llm?.defaultSelectionSnapshot?.provider;
@@ -601,6 +611,82 @@ export class ProvidersService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<ProviderSettingsView> {
     return this.view(await this.requireRow(providerId, ...args));
+  }
+
+  /**
+   * @description The registered providers whose account another plugin can ask about
+   * @summary Only the ones that are on, in the order of {@link ProvidersService.list}. No key and
+   * no reference to one is in it, and no request is made.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<ProviderAccount[]>} the providers; none while the plugin is off.
+   * @method
+   */
+  async accounts(...args: MaybeContextualArg<any>): Promise<ProviderAccount[]> {
+    if (!this.attached) return [];
+    return (await this.list(...args))
+      .filter((provider) => provider.enabled)
+      .map(({ id, label, baseUrl }) => ({
+        id,
+        label,
+        host: URL.canParse(baseUrl) ? new URL(baseUrl).host : "",
+      }));
+  }
+
+  /**
+   * @description Ask a provider about its account, without handing the key
+   * @summary A `GET` to the origin of the stored address, with the stored key. Two callers share
+   * one request, an answer is reused for five minutes, and after a failure the last good body comes
+   * back with `stale: true`. A wait asked by a `429` holds for the whole provider, `refresh`
+   * included. A failure is a status, never an exception: `blocked` for a path that leaves the origin
+   * (the key is not read), `unauthorized` when there is no usable key (nothing is sent), and
+   * `unavailable` when a save changed the address or the key meanwhile.
+   * @param {string} id - the provider.
+   * @param {AccountQuery} query - the path, the form of the key and whether to skip a recent answer.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<AccountAnswer>} the answer; it never carries the key, a header or a message of the provider.
+   * @throws {ProviderNotFoundError} when the provider is unknown or off, or the plugin is off.
+   * @throws {ProviderValidationError} when the id is empty.
+   * @method
+   */
+  async queryAccount(
+    id: string,
+    query: AccountQuery,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AccountAnswer> {
+    const { log } = (await this.logCtx(args, "queryAccount", true)).for(this.queryAccount);
+    const providerId = typeof id === "string" ? id.trim() : "";
+    // A save in progress may have written only half of the change.
+    while (this.writes.has(providerId)) await this.writes.get(providerId);
+    // Taken before the row is read: a change of the address or key from here on replaces it.
+    const answers = this.accountAnswers.of(providerId);
+    const row = await this.requireRow(providerId, ...args).catch((error: unknown) => {
+      if (isNotFound(error)) this.accountAnswers.forget(providerId);
+      throw error;
+    });
+    if (!this.attached || !row.enabled) {
+      throw new ProviderNotFoundError(`LLM provider "${providerId}" is off`);
+    }
+    const { path, auth = "bearer", refresh = false } = query;
+    const changed = (): boolean => !this.accountAnswers.isCurrent(providerId, answers);
+    const answer = await this.accountAnswers.get(answers, `${auth} ${path}`, refresh, async () => {
+      const result = await requestAccount({
+        ...this.deps.egress,
+        providerId,
+        baseUrl: row.baseUrl,
+        credentialRef: row.credentialRef,
+        path,
+        auth,
+        resolveCredential: async (reference) => {
+          const key = await this.keyOfRow(row, reference, row.credentialBindingId, ...args);
+          // A rotated key keeps its reference, so the row alone does not show it.
+          if (changed()) throw new ProviderEgressError("The provider changed while the request was starting");
+          return key;
+        },
+      });
+      log.info(`Asked LLM provider "${providerId}" about its account`, { status: result.status });
+      return result;
+    });
+    return changed() ? { status: "unavailable", stale: false } : answer;
   }
 
   /**
@@ -829,6 +915,15 @@ export class ProvidersService extends Service {
       );
     }
     requireKeyHost(patch.apiKey, patch.apiKeyOrigin, baseUrl);
+    // Before the first write: a request about the account that is starting must see the change.
+    if (
+      baseUrl !== current.baseUrl ||
+      String(patch.apiKey ?? "").trim() ||
+      ("credentialRef" in patch &&
+        normalizeCredentialReference(patch.credentialRef) !== (current.credentialRef || undefined))
+    ) {
+      this.accountAnswers.forget(current.id);
+    }
     const provisioned = await this.provisionCredential(
       current.id,
       patch.apiKey,
@@ -949,6 +1044,7 @@ export class ProvidersService extends Service {
     const { log } = (await this.logCtx(args, "remove", true)).for(this.remove);
     const current = await this.requireRow(providerId, ...args);
     const sessionsPinned = await this.pinnedSessions(current, ...args);
+    this.accountAnswers.forget(current.id);
     await this.deleteProviderCredential(current);
     await this.repo().delete(current.id, ...args);
     // Read before the address goes: the snapshot may read another stored default as this one.

@@ -20,9 +20,11 @@ import {
   anthropicKeyHeaders,
   type ProviderAddressProblem,
 } from "../../shared/address";
+import type { AccountQuery, AccountStatus } from "../../shared/accounts";
 import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
 import {
   ProviderEgressError,
+  ProvidersError,
   ProviderValidationError,
 } from "../../shared/errors";
 import { SdkClient, type SdkProtocol } from "../llm/sdk-client";
@@ -33,6 +35,12 @@ export const PROVIDER_TEST_ALLOWLIST_ENV =
 
 /** Default bounded connection-test timeout. */
 export const PROVIDER_TEST_TIMEOUT_MS = 8_000;
+
+/** Longest wait for the answer about an account, its body included. */
+export const ACCOUNT_TIMEOUT_MS = 15_000;
+
+/** Largest answer about an account that is read: 1 MiB. */
+export const ACCOUNT_MAX_BYTES = 1_048_576;
 
 /**
  * @description Options accepted by {@link testProviderConnection}
@@ -423,6 +431,44 @@ async function bearerKey(
 }
 
 /**
+ * One `GET` through the central egress policy, with no redirect. The deadline covers the body
+ * too, and is its own: a transport may not abort a body that already started and then stalls.
+ * It rejects with an error named `TimeoutError` when the deadline passes.
+ */
+async function boundedGet<T>(
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number,
+  policy: EgressPolicy,
+  fetchImpl: typeof fetch | undefined,
+  read: (response: Response) => Promise<T>
+): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const send = async (): Promise<T> => {
+    const { response } = await egressFetch(
+      url,
+      { method: "GET", headers, signal: controller.signal },
+      { ...policy, maxRedirects: 0, ...(fetchImpl ? { fetchImpl } : {}) }
+    );
+    return read(response);
+  };
+  try {
+    return await Promise.race([
+      send(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new DOMException("timeout", "TimeoutError"));
+          controller.abort();
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Requests `/models` under the provider's address through the central egress
  * policy: bounded, no redirect, and no link-local or metadata target unless the
  * operator allowlisted the host. A provider may be on this machine or on the local
@@ -444,45 +490,36 @@ async function requestListing(
   const headers = listingHeaders(options.protocol, url, await bearerKey(options));
 
   const started = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const { response } = await egressFetch(
-      url,
-      { method: "GET", headers, signal: controller.signal },
-      {
-        ...policy,
-        maxRedirects: 0,
-        ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    return await boundedGet(url, headers, timeoutMs, policy, options.fetchImpl, async (response) => {
+      const latencyMs = Date.now() - started;
+      const { status } = response;
+      if (response.ok) {
+        return {
+          url,
+          latencyMs,
+          status,
+          payload: listingOfProtocol(
+            options.protocol,
+            await response.json().catch(() => undefined)
+          ),
+        };
       }
-    );
-    const latencyMs = Date.now() - started;
-    const { status } = response;
-    if (response.ok) {
+      // a body that cannot be cancelled does not change the result
+      await response.body?.cancel().catch(() => undefined);
       return {
         url,
         latencyMs,
         status,
-        payload: listingOfProtocol(
-          options.protocol,
-          await response.json().catch(() => undefined)
-        ),
+        reason:
+          status === 401 || status === 403
+            ? "The provider rejected the configured credential"
+            : `The provider responded with status ${status}`,
       };
-    }
-    // a body that cannot be cancelled does not change the result
-    await response.body?.cancel().catch(() => undefined);
-    return {
-      url,
-      latencyMs,
-      status,
-      reason:
-        status === 401 || status === 403
-          ? "The provider rejected the configured credential"
-          : `The provider responded with status ${status}`,
-    };
+    });
   } catch (error: unknown) {
     const latencyMs = Date.now() - started;
-    if (isAbort(error) || controller.signal.aborted) {
+    if (isAbort(error)) {
       return { url, latencyMs, timedOut: true, reason: timeoutReason(timeoutMs) };
     }
     if (isWebError(error)) {
@@ -498,8 +535,132 @@ async function requestListing(
         error instanceof Error ? error.message : String(error)
       }`,
     };
-  } finally {
-    clearTimeout(timer);
+  }
+}
+
+/**
+ * @description What one request about an account gave
+ * @summary `body` is there only with the status `ok`. `sent` is false when it was refused before
+ * the request. `retryAfterMs` is the wait a `429` asked for, when it said one.
+ * @interface AccountRequestResult
+ * @category Providers
+ */
+export interface AccountRequestResult {
+  status: AccountStatus;
+  body?: unknown;
+  sent: boolean;
+  retryAfterMs?: number;
+}
+
+/**
+ * The URL of a path in the origin of a provider, or nothing for a path that leaves it. The
+ * origins are compared after the URL is composed: the parser reads `/\\host` as another host, and
+ * drops tabs and line breaks.
+ */
+function accountUrl(baseUrl: string, path: unknown): string | undefined {
+  if (typeof path !== "string" || !/^\/(?![/\\])/.test(path)) return undefined;
+  try {
+    const { origin } = new URL(requireProviderAddress(baseUrl));
+    const url = new URL(path, origin);
+    return url.origin === origin && !url.username && !url.password ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The text of a body, or nothing when it has more than {@link ACCOUNT_MAX_BYTES}. */
+async function boundedText(response: Response): Promise<string | undefined> {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks).toString("utf8");
+    size += value.byteLength;
+    if (size > ACCOUNT_MAX_BYTES) {
+      void reader.cancel().catch(() => undefined);
+      return undefined;
+    }
+    chunks.push(value);
+  }
+}
+
+/** The wait of a `retry-after` header, which is a number of seconds or a date. */
+function retryAfterMs(header: string | null): number | undefined {
+  const value = header?.trim() ?? "";
+  const wait = /^\d+$/.test(value) ? Number(value) * 1_000 : Date.parse(value) - Date.now();
+  return Number.isFinite(wait) ? Math.max(0, wait) : undefined;
+}
+
+/** The result of an answer. A body that repeats the key is not given to anyone. */
+async function accountResult(response: Response, key: string): Promise<AccountRequestResult> {
+  const { status } = response;
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => undefined);
+    if (status === 401 || status === 403) return { status: "unauthorized", sent: true };
+    if (status !== 429) return { status: "unavailable", sent: true };
+    const wait = retryAfterMs(response.headers.get("retry-after"));
+    return {
+      status: "rate-limited",
+      sent: true,
+      ...(wait !== undefined ? { retryAfterMs: wait } : {}),
+    };
+  }
+  const text = await boundedText(response);
+  try {
+    const body: unknown = JSON.parse(text ?? "");
+    // Written again, so that an escaped key is found too.
+    if (!JSON.stringify(body).includes(JSON.stringify(key).slice(1, -1))) {
+      return { status: "ok", body, sent: true };
+    }
+  } catch {
+    // not JSON
+  }
+  return { status: "unreadable", sent: true };
+}
+
+/**
+ * @description Ask a provider about its account, through the central egress policy
+ * @summary The order is the security of it: the URL is composed and its origin compared, the
+ * egress policy accepts the target, and only then the key is read and the request sent. No redirect
+ * is followed, and time and size are bounded. A failure is a status: no message of the provider or
+ * of the transport is repeated, as it can carry the key or data of the account.
+ * @param {TestProviderConnectionOptions} options - the provider, the resolver of its key and the {@link AccountQuery}.
+ * @return {Promise<AccountRequestResult>} the secret-safe result; it does not throw.
+ * @function requestAccount
+ * @category Providers
+ */
+export async function requestAccount(
+  options: TestProviderConnectionOptions & AccountQuery
+): Promise<AccountRequestResult> {
+  const url = accountUrl(options.baseUrl, options.path);
+  if (!url) return { status: "blocked", sent: false };
+  let sent = false;
+  try {
+    const policy = await providerPolicy(url, options);
+    await resolveEgressTarget(url, policy);
+    const key = await bearerKey(options);
+    if (!key) return { status: "unauthorized", sent };
+    const headers = {
+      accept: "application/json",
+      authorization: options.auth === "raw" ? key : `Bearer ${key}`,
+    };
+    sent = true;
+    return await boundedGet(
+      url,
+      headers,
+      options.timeoutMs ?? ACCOUNT_TIMEOUT_MS,
+      policy,
+      options.fetchImpl,
+      (response) => accountResult(response, key)
+    );
+  } catch (error: unknown) {
+    if (isAbort(error)) return { status: "timeout", sent };
+    if (isWebError(error) && error.webCode === "WEB_BLOCKED_URL") return { status: "blocked", sent };
+    // before the request, an error of this plugin is a key that cannot be used
+    if (!sent && error instanceof ProvidersError) return { status: "unauthorized", sent };
+    return { status: "unavailable", sent };
   }
 }
 

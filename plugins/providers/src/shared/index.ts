@@ -4,6 +4,7 @@
  * @summary Read by the server and by the screen; there is one model of each kind, here.
  */
 import "reflect-metadata";
+export * from "./accounts";
 export * from "./address";
 export * from "./constants/tables";
 export * from "./contracts";
