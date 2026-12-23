@@ -363,7 +363,7 @@ Hard rules (from the library contract):
   `@decaf-ts/harness-terminal/ui`.
 - **One class per plugin.** `plugins/<id>/src/ui/plugin.ts` exports a class that extends `HarnessPlugin`; `bin/plugin-list.mjs`
   writes the list the application uses (`src/frontend/src/app/plugins/plugins.generated.ts`, never edited by hand). Today
-  the commands, providers, terminal and workspaces plugins work this way, and the dummy, which is a reference and not in the list; the other plugins still register one by one. A plugin that draws
+  the commands, git, providers, terminal and workspaces plugins work this way, and the dummy, which is a reference and not in the list; the other plugins still register one by one. A plugin that draws
   the panels of others declares its slots (`registerPanelSlots`): the workspaces plugin owns those of the Workspace page.
 - New frontend components extend or compose library components; a library
   template copied into the app is re-synced by hand and must say so in its JSDoc.

@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-diff/theme
+ * @module harness-git/ui/components/diff/theme
  * @description Tailwind class map of the diff pane.
  */
 import type { TokenType } from "../../helpers/diff-highlight";

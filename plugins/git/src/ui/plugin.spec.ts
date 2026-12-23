@@ -1,4 +1,4 @@
-import { signal } from "@angular/core";
+import { inject, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import {
   HARNESS_UI_API_BASE,
@@ -8,6 +8,8 @@ import {
   pendingRightPanelRequest,
   setActivePlugins,
 } from "@harness/ui";
+import { WORKSPACE_FILES_TABS } from "@decaf-ts/harness-files/ui/shell";
+import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import {
   TranslateLoader,
   TranslateService,
@@ -15,12 +17,12 @@ import {
   provideTranslateService,
   type TranslationObject,
 } from "@ngx-translate/core";
-import { Observable, Subject, firstValueFrom, of } from "rxjs";
-import type { GitFileOpener } from "./helpers/host.service";
+import { Observable, firstValueFrom, of } from "rxjs";
+import { getGitCommitModelOptions } from "../shared/models/GitSettings";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
-import { provideHarnessGit } from "./provide";
-import { GIT_HOST } from "./transport/git-host";
+import { GitPlugin } from "./plugin";
+import { GIT_HOST, type IGitHost } from "./transport/git-host";
 
 const CATALOGS: Record<string, TranslationObject> = {
   en: { harness: { chat: { send: "Send" } }, title: "Harness" },
@@ -35,8 +37,20 @@ class Loader extends TranslateLoader {
   }
 }
 
-/** Starts an application with the git provider and no git screen. */
-async function start(fileOpener?: GitFileOpener): Promise<TranslateService> {
+/** The plugin, keeping the host its injector built. */
+class Probe extends GitPlugin {
+  host?: IGitHost;
+  starts = 0;
+  override start(): void {
+    super.start();
+    this.starts++;
+    this.host = inject(GIT_HOST);
+  }
+}
+
+/** Starts an application with the git plugin and no git screen. */
+async function start(openFile?: (path: string) => void) {
+  const plugin = new Probe();
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService({ fallbackLang: "en", loader: provideTranslateLoader(Loader) }),
@@ -46,15 +60,16 @@ async function start(fileOpener?: GitFileOpener): Promise<TranslateService> {
         useValue: { createWorkspace: ({ path }: { path: string }) => of({ workspace: { workspaceId: `new:${path}` } }) },
       },
       { provide: WorkspaceService, useValue: { workspaces: signal([{ workspaceId: "w1", path: "/repo" }]) } },
-      provideHarnessGit({ fileOpener }),
+      ...(openFile ? [{ provide: WORKSPACE_FILES_TABS, useValue: { openFile } }] : []),
+      provideHarnessPlugins([plugin]),
     ],
   });
   const translate = TestBed.inject(TranslateService);
-  await TestBed.inject(GIT_HOST);
-  return translate;
+  TestBed.tick();
+  return { translate, plugin };
 }
 
-describe("provideHarnessGit", () => {
+describe("GitPlugin", () => {
   beforeEach(() => (load = (lang) => of(CATALOGS[lang] ?? {})));
   afterEach(() => {
     setActivePlugins(null);
@@ -62,8 +77,7 @@ describe("provideHarnessGit", () => {
   });
 
   it("provides GIT_HOST, whose diff opens in the lower pane, once per change", async () => {
-    await start();
-    const host = TestBed.inject(GIT_HOST);
+    const host = (await start()).plugin.host!;
     const ref = { kind: "worktree" as const, path: "src/a.ts", staged: false };
     host.openDiff?.("w1", ref);
     const first = pendingRightPanelRequest();
@@ -74,20 +88,17 @@ describe("provideHarnessGit", () => {
     expect(pendingRightPanelRequest()?.instance?.key).toBe(first?.instance?.key);
   });
 
-  it("opens a file only while the application can", async () => {
+  it("opens a file only while the files plugin is on", async () => {
     const open = vi.fn();
-    const available = signal(false);
-    await start(() => (available() ? open : undefined));
-    const host = TestBed.inject(GIT_HOST);
-    expect(host.openFile).toBeUndefined();
-    available.set(true);
+    const host = (await start(open)).plugin.host!;
     host.openFile?.("src/a.ts");
     expect(open).toHaveBeenCalledWith("src/a.ts");
+    setActivePlugins(["git"]);
+    expect(host.openFile).toBeUndefined();
   });
 
-  it("draws no file control in an application that gives no opener", async () => {
-    await start();
-    expect(TestBed.inject(GIT_HOST).openFile).toBeUndefined();
+  it("draws no file control in an application that has no files tabs", async () => {
+    expect((await start()).plugin.host!.openFile).toBeUndefined();
   });
 
   it("isolates a new session before any git screen is opened, and not while the plugin is off", async () => {
@@ -99,38 +110,52 @@ describe("provideHarnessGit", () => {
     };
     const send = vi.fn(async (url: string) => new Response(JSON.stringify(answers[url.split("/git/")[1].split("?")[0]])));
     vi.stubGlobal("fetch", send);
-    await start();
-    expect(await currentNewSessionTarget()?.("w1")).toBe("new:/repo/.trees/s-1");
-    send.mockClear();
+    const { plugin } = await start();
+    const target = currentNewSessionTarget();
+    expect(await target?.("w1")).toBe("new:/repo/.trees/s-1");
     setActivePlugins(["files"]);
-    expect(await currentNewSessionTarget()?.("w1")).toBeNull();
-    expect(send).not.toHaveBeenCalled();
+    TestBed.tick();
+    expect(currentNewSessionTarget()).toBeNull();
+    setActivePlugins(["files", "git"]);
+    TestBed.tick();
+    expect(plugin.starts).toBe(2);
+    expect(currentNewSessionTarget()).not.toBeNull();
+    expect(currentNewSessionTarget()).not.toBe(target);
+    // Turned off again, nothing of the first run is left behind it.
+    setActivePlugins([]);
+    TestBed.tick();
+    expect(currentNewSessionTarget()).toBeNull();
+  });
+
+  it("reads the settings with the models of the providers, and sends only the fields of the form", async () => {
+    const stored = { id: "git", autoIsolate: false, commitAiEnabled: true, commitModel: "gone/m" };
+    const send = vi.fn(async (...[url]: [string, RequestInit?]) =>
+      new Response(url.endsWith("/ai/providers") ? '[{"id":"p","label":"P","models":["m"]}]' : JSON.stringify(stored))
+    );
+    vi.stubGlobal("fetch", send);
+    const plugin = new GitPlugin();
+    expect(await plugin.loadSettings({ baseUrl: "http://x" })).toEqual(stored);
+    // The default first, and the stored model that left the list last.
+    expect(getGitCommitModelOptions().map(({ value }) => value)).toEqual(["default", "p/m", "gone/m"]);
+    send.mockClear();
+    await plugin.saveSettings(
+      { baseUrl: "http://x" },
+      { id: "git", enabled: true, redactDiff: false, updatedAt: 1, worktreesPath: "../x", commitModel: "" }
+    );
+    expect(send.mock.calls[0][0]).toBe("http://x/git/settings");
+    expect(send.mock.calls[0][1]?.method).toBe("PUT");
+    // As typed, for the server to refuse; a hidden commit model is not sent.
+    expect(JSON.parse(send.mock.calls[0][1]?.body as string)).toEqual({ worktreesPath: "../x" });
+    vi.stubGlobal("fetch", async () => new Response('{"error":"bad folder"}', { status: 400 }));
+    await expect(plugin.saveSettings({ baseUrl: "http://x" }, { worktreesPath: "../x" })).rejects.toThrow("bad folder");
   });
 
   describe("texts", () => {
     it("are there with the first catalogue, in the language the application starts in", async () => {
-      const translate = await start();
+      const { translate } = await start();
       await firstValueFrom(translate.use("pt"));
       expect(translate.instant("harness.git.panel.label")).toBe(pt.harness.git.panel.label);
       expect(translate.instant("harness.chat.send")).toBe("Enviar");
-    });
-
-    it("never stop the catalogue of the application from being asked, and are written once per load", async () => {
-      const answers: Record<string, Subject<TranslationObject>> = {};
-      const asked = vi.fn((lang: string) => (answers[lang] = new Subject<TranslationObject>()));
-      load = asked;
-      const translate = await start();
-      const changes = vi.fn();
-      translate.onTranslationChange.subscribe(changes);
-      const used = firstValueFrom(translate.use("pt"));
-      expect(asked).toHaveBeenCalledWith("pt");
-      expect(changes).not.toHaveBeenCalled();
-      answers["pt"].next(CATALOGS["pt"]);
-      answers["pt"].complete();
-      await used;
-      // The load, and the texts of the plugin.
-      expect(changes).toHaveBeenCalledTimes(2);
-      expect(translate.instant("harness.git.panel.label")).toBe(pt.harness.git.panel.label);
     });
 
     it("say the same things in both languages", () => {

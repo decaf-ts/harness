@@ -4,7 +4,7 @@ import { GIT_HOST } from "../../transport/git-host";
 import { layoutGraph } from "../../helpers/graph-layout";
 import { gitSessionBadge } from "../../helpers/session-count";
 import { FAKE_STATUS, fakeTransport } from "../../testing/fake-transport";
-import type { DcfHarnessGitChangesComponent as Changes } from "./harness-git-changes.component";
+import type { DcfHarnessGitChangesComponent as Changes } from "./changes.component";
 
 // The mocked module is read while the imports load: the spy is created before them.
 const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
@@ -22,7 +22,7 @@ describe("DcfHarnessGitChangesComponent", () => {
   // Imported after the mock is in place: the component pulls the mocked module.
   let DcfHarnessGitChangesComponent: typeof Changes;
   beforeAll(async () => {
-    ({ DcfHarnessGitChangesComponent } = await import("./harness-git-changes.component"));
+    ({ DcfHarnessGitChangesComponent } = await import("./changes.component"));
   });
 
   let fixture: ComponentFixture<Changes>;

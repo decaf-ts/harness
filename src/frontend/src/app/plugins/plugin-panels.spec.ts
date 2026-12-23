@@ -4,7 +4,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { provideTranslateService } from "@ngx-translate/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import { GIT_PANELS } from "@decaf-ts/harness-git/ui/shell";
+import { GitPlugin } from "@decaf-ts/harness-git/ui/shell";
 import { provideHarnessPlugins, registerPluginPanels, type HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import { HARNESS_PLUGINS } from "./plugins.generated";
@@ -23,6 +23,7 @@ vi.mock("@xterm/xterm", async () => await import("../../../../../plugins/termina
 vi.mock("@xterm/addon-fit", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
 
 const TERMINAL_PANELS: HarnessPlugin["panels"] = new TerminalPlugin().panels;
+const GIT_PANELS: HarnessPlugin["panels"] = new GitPlugin().panels;
 
 @panel({ id: "x.elsewhere", pluginId: "x", slot: "dock", component: "Any" })
 class ElsewherePanel {

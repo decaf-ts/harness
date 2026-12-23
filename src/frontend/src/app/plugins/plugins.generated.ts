@@ -4,8 +4,9 @@
  */
 import type { HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
 import { CommandsPlugin } from "@decaf-ts/harness-commands/ui/shell";
+import { GitPlugin } from "@decaf-ts/harness-git/ui/shell";
 import { ProvidersPlugin } from "@decaf-ts/harness-providers/ui/shell";
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 
-export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new CommandsPlugin(), new ProvidersPlugin(), new TerminalPlugin(), new WorkspacesPlugin()];
+export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new CommandsPlugin(), new GitPlugin(), new ProvidersPlugin(), new TerminalPlugin(), new WorkspacesPlugin()];

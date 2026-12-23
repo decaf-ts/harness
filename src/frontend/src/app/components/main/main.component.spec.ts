@@ -288,7 +288,8 @@ describe('settings form save', () => {
     it.each(PLUGINS)('shows the switch of %s and reads nothing', async (key, plugin) => {
       api['pluginStatuses'].mockResolvedValue([status(plugin, false)]);
       const terminal = { pluginId: 'terminal', id: 'terminal.settings', title: 'Terminal', enabled: false };
-      api['uiContributions'].mockResolvedValue({ settings: [terminal] });
+      const git = { pluginId: 'git', id: 'git.settings', title: 'Git', enabled: false };
+      api['uiContributions'].mockResolvedValue({ settings: [git, terminal] });
       await TestBed.inject(Router).navigateByUrl(`/settings/${key}`);
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(toggle()?.checked).toBe(false));
@@ -439,9 +440,11 @@ describe('settings form save', () => {
   });
 
   it('hides the commit model of the git settings while its switch is off', async () => {
-    api['pluginStatuses'].mockResolvedValue([
-      { id: 'git', name: '@decaf-ts/harness-git', enabled: true, config: { current: { commitAiEnabled: true } } },
-    ]);
+    api['pluginStatuses'].mockResolvedValue([{ id: 'git', name: '@decaf-ts/harness-git', enabled: true }]);
+    api['uiContributions'].mockResolvedValue({ settings: [{ pluginId: 'git', id: 'git.settings', title: 'Git', order: 10, enabled: true }] });
+    vi.stubGlobal('fetch', async (url: string) =>
+      new Response(url.endsWith('/ai/providers') ? '[]' : JSON.stringify({ commitAiEnabled: true, commitModel: 'default' }))
+    );
     await TestBed.inject(Router).navigateByUrl('/settings/git');
     fixture = TestBed.createComponent(SettingsHostComponent);
     const model = (): Element | null => root().querySelector('[data-name="commitModel"]');

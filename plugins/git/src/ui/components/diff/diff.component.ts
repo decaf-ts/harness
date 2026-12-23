@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-diff
+ * @module harness-git/ui/components/diff
  * @description The diff of one change: the preview of the changes tab and the diff tab.
  */
 import { NgStyle, NgTemplateOutlet } from "@angular/common";
@@ -117,8 +117,8 @@ function view(key: string, file: DiffFile): FileView {
     HarnessFilePreviewComponent,
     ShellResizeHandleComponent,
   ],
-  templateUrl: "./harness-git-diff.component.html",
-  styleUrl: "./harness-git-diff.component.scss",
+  templateUrl: "./diff.component.html",
+  styleUrl: "./diff.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessGitDiffComponent implements OnDestroy {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandsLayoutModel } from '@decaf-ts/harness-commands/ui';
 import { ProvidersLayoutModel } from '@decaf-ts/harness-providers/ui';
-import { GitSettings, getGitCommitModelOptions } from '@decaf-ts/harness-git/ui';
+import { GitSettings } from '@decaf-ts/harness-git/ui';
 import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-terminal/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import { SkillSettings } from '@decaf-ts/harness/shared';
@@ -16,65 +16,6 @@ vi.mock('@decaf-ts/harness-browser/ui', () => ({ BrowserSettings: class {} }));
 const TERMINAL: HarnessSettingsSection = {
   pluginId: 'terminal', id: 'terminal.settings', title: 'Shells', description: 'About shells', order: 60, enabled: false,
 };
-
-describe('git settings section', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('C36 git settings save their fields', async () => {
-    const entry = findPluginSettings('git')!;
-    expect(entry).toMatchObject({ plugin: 'git', label: 'Git' });
-    expect(entry.model).toBe(GitSettings);
-    const api = {
-      baseUrl: 'http://x',
-      pluginStatuses: async () => [
-        { id: 'git', name: '@decaf-ts/harness-git', enabled: false, config: { current: { commitModel: 'gone/m' } } },
-      ],
-    } as unknown as HarnessApiClient;
-    const catalogue = async () => new Response('[{"id":"p","label":"P","models":["m"]}]');
-    vi.stubGlobal('fetch', catalogue);
-    const values = await entry.load!(api);
-    expect(values).toMatchObject({ enabled: false, autoIsolate: false, commitModel: 'gone/m' });
-    // The default first, and the stored model that left the list last.
-    expect(getGitCommitModelOptions().map(({ value }) => value)).toEqual(['default', 'p/m', 'gone/m']);
-    // The default has a value of its own, stored as it is.
-    const chosen = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 201 }));
-    vi.stubGlobal('fetch', chosen);
-    await entry.save!(api, { ...values, commitModel: 'default' });
-    expect(JSON.parse((chosen.mock.calls[0][1] as RequestInit).body as string).config.commitModel).toBe('default');
-    const empty = { ...api, pluginStatuses: async () => [] } as unknown as HarnessApiClient;
-    vi.stubGlobal('fetch', catalogue);
-    expect(await entry.load!(empty)).toMatchObject({ commitModel: 'default' });
-    const old = { ...api, pluginStatuses: async () => [{ id: 'git', config: { current: { commitModel: '' } } }] };
-    expect(await entry.load!(old as unknown as HarnessApiClient)).toMatchObject({ commitModel: 'default' });
-    expect(getGitCommitModelOptions().map(({ value }) => value)).toEqual(['default', 'p/m']);
-    vi.stubGlobal('fetch', catalogue);
-    await entry.load!(api);
-
-    const send = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 201 }));
-    vi.stubGlobal('fetch', send);
-    // The configuration takes no other field: `id` and `enabled` are values of the form.
-    await entry.save!(api, { ...values, redactDiff: false, updatedAt: 1, autoIsolate: true, worktreesPath: 'trees' });
-    expect(send.mock.calls[0][0]).toBe('http://x/plugins/git/config');
-    expect(JSON.parse((send.mock.calls[0][1] as RequestInit).body as string).config).toEqual({
-      autoIsolate: true,
-      autoBaseline: 'current',
-      worktreesPath: 'trees',
-      agentTool: false,
-      commitAiEnabled: true,
-      commitModel: 'gone/m',
-    });
-
-    // A folder the server refuses reaches it as typed, never replaced by the default.
-    await entry.save!(api, { ...values, worktreesPath: '../x' });
-    expect(JSON.parse((send.mock.calls[1][1] as RequestInit).body as string).config.worktreesPath).toBe('../x');
-
-    vi.stubGlobal('fetch', async () => new Response('{"message":"refused"}', { status: 400 }));
-    await expect(entry.save!(api, values)).rejects.toThrow('refused');
-    // The plugin routes give the reason as `error`.
-    vi.stubGlobal('fetch', async () => new Response('{"error":"bad folder"}', { status: 400 }));
-    await expect(entry.save!(api, values)).rejects.toThrow('bad folder');
-  });
-});
 
 describe('terminal settings section', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -207,7 +148,10 @@ describe('settings menu', () => {
   });
 
   it('keeps each plugin section in its place', () => {
-    expect(settingsEntries([TERMINAL]).map(({ key }) => key)).toEqual([
+    const git = { ...TERMINAL, pluginId: 'git', id: 'git.settings', title: 'Git', order: 10 };
+    const entries = settingsEntries([git, TERMINAL]);
+    expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings });
+    expect(entries.map(({ key }) => key)).toEqual([
       'general', 'hooks', 'webhooks', 'skills', 'commands', 'providers', 'browser', 'genui', 'memory',
       'modlens', 'git', 'terminal', 'workflow',
     ]);

@@ -3,7 +3,7 @@ import { provideTranslateParser, provideTranslateService, TranslateService } fro
 import { I18nParser } from "@decaf-ts/for-angular";
 import { GIT_HOST } from "../../transport/git-host";
 import { fakeTransport } from "../../testing/fake-transport";
-import { DcfHarnessGitBranchComponent } from "./harness-git-branch.component";
+import { DcfHarnessGitBranchComponent } from "./branch.component";
 
 const BRANCHES = {
   root: "/w",

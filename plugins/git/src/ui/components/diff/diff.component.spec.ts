@@ -1,7 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { TranslateModule } from "@ngx-translate/core";
 import { fakeTransport } from "../../testing/fake-transport";
-import { DcfHarnessGitDiffComponent } from "./harness-git-diff.component";
+import { DcfHarnessGitDiffComponent } from "./diff.component";
 import { harnessGitDiffTheme } from "./theme";
 
 describe("DcfHarnessGitDiffComponent", () => {

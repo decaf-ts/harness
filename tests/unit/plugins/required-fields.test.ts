@@ -173,13 +173,12 @@ describe("rows stored before the fields were required", () => {
     await ModelService.forModel(GitSettings).delete("git");
   });
 
-  test.each(["update", "setRedactDiff", "applyConfig"] as const)("a git row with an empty commit model is saved as default through %s", async (method) => {
+  test.each(["update", "setRedactDiff"] as const)("a git row with an empty commit model is saved as default through %s", async (method) => {
     await seed(defaultGitSettingsRow({ commitModel: "" }));
     const service = new GitSettingsService();
     expect((await service.get()).commitModel).toBe("default");
     if (method === "update") await service.update({ autoIsolate: true });
-    else if (method === "setRedactDiff") await service.setRedactDiff(false);
-    else await service.applyConfig({ commitModel: "" });
+    else await service.setRedactDiff(false);
     expect((await ModelService.forModel(GitSettings).read("git")).commitModel).toBe("default");
     await ModelService.forModel(GitSettings).delete("git");
   });

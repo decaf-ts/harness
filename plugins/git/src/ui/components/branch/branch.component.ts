@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-branch
+ * @module harness-git/ui/components/branch
  * @description Branch selector of the chat footer and its four panels.
  * @summary Draws a trigger with the current branch and opens a searchable panel above it (the
  * markup and classes of the model selector, panel variant) with the uncommitted count, the local
@@ -49,7 +49,7 @@ import {
 } from "../../../shared/index";
 import { gitErrorMessage } from "../../helpers/error-copy";
 import { layoutGraph } from "../../helpers/graph-layout";
-import { DcfHarnessGitCommitRowsComponent } from "../harness-git-commit-rows/harness-git-commit-rows.component";
+import { DcfHarnessGitCommitRowsComponent } from "../commit-rows/commit-rows.component";
 import { GitClient } from "../../transport/git.client";
 import { GIT_HOST } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
@@ -85,8 +85,8 @@ export const GRAPH_INITIAL = 200;
     DcfHarnessModalComponent,
     DcfHarnessGitCommitRowsComponent,
   ],
-  templateUrl: "./harness-git-branch.component.html",
-  styleUrl: "./harness-git-branch.component.scss",
+  templateUrl: "./branch.component.html",
+  styleUrl: "./branch.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessGitBranchComponent {

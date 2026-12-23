@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
+import { GitSettings } from "../../../plugins/git/src/shared/models/GitSettings";
 
 const ROOT = resolve(__dirname, "../../..");
 const PLUGIN = join(ROOT, "plugins/git");
@@ -100,14 +102,21 @@ describe("C2 git and files keep their boundaries", () => {
     for (const screen of screens) {
       const reached = [...closure(screen)];
       expect(reached).not.toContain(join(SRC, "ui/helpers/host.service.ts"));
-      expect(reached).not.toContain(join(SRC, "ui/provide.ts"));
+      expect(reached).not.toContain(join(SRC, "ui/plugin.ts"));
     }
   });
 
-  it("the application names git in one provider and imports no screen of it", () => {
-    const config = read(join(ROOT, "src/frontend/src/app/app.config.ts"));
-    expect(config.match(/provideHarnessGit\(/g)).toHaveLength(1);
-    const app = sourceFiles(join(ROOT, "src/frontend/src/app")).filter((file) => !file.endsWith(".spec.ts"));
-    expect(app.filter((file) => /@decaf-ts\/harness-git\/ui["']/.test(read(file)))).toEqual([]);
+  it("manifest repeats the @panel", () => {
+    const { capabilities, settings } = JSON.parse(read(join(PLUGIN, "package.json"))).decaf.plugin;
+    const [{ id, title, order }] = getPluginContributions(GitSettings, "panel") as PanelContribution[];
+    expect(settings).toEqual({ id, title, order });
+    expect(capabilities).toContain("panels");
+  });
+
+  it("the application names git nowhere and imports no screen of it", () => {
+    const app = sourceFiles(join(ROOT, "src/frontend/src/app")).filter(
+      (file) => !file.endsWith(".spec.ts") && !file.endsWith("plugins.generated.ts")
+    );
+    expect(app.filter((file) => /["']@decaf-ts\/harness-git(\/[^"']*)?["']/.test(read(file)))).toEqual([]);
   });
 });

@@ -25,7 +25,6 @@ import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ProvidersClient, providersApiOf } from "@decaf-ts/harness-providers/ui/shell";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
-import { GitSettingsPanel } from "@decaf-ts/harness-git/ui/shell";
 import {
   DcfHarnessFilesExtrasComponent,
   FilesSettings,
@@ -154,23 +153,6 @@ const WORKSPACE_BLOCK: PluginSettingsEntry = {
         },
       }
     ),
-};
-
-/** Git section, as the plugin declares it with `@panel`. */
-const GIT_PANEL = getPluginContributions(GitSettingsPanel, "panel")[0];
-const GIT_ENTRY: PluginSettingsEntry = {
-  key: GIT_PANEL.pluginId!,
-  plugin: GIT_PANEL.pluginId,
-  label: GIT_PANEL.title!,
-  model: GitSettingsPanel.model as unknown as PluginSettingsModel,
-  load: (api) =>
-    GitSettingsPanel.load({
-      baseUrl: api.baseUrl,
-      pluginStatuses: () => api.pluginStatuses(),
-      aiProviders: providersOf(api).aiProviders,
-    }),
-  save: (api, values) =>
-    GitSettingsPanel.save({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }, values),
 };
 
 /**
@@ -404,7 +386,6 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     label: "Modlens",
     model: ModlensSettings as unknown as PluginSettingsModel,
   },
-  GIT_ENTRY,
   {
     key: "workflow",
     plugin: "workflow",
@@ -444,11 +425,11 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
 /**
  * @description Every section of the settings menu
  * @param {ReadonlyArray<HarnessSettingsSection>} sections - sections listed by the catalogue of the server.
- * @returns {PluginSettingsEntry[]} the static sections, with the published ones after Git.
+ * @returns {PluginSettingsEntry[]} the static sections, with the published ones before Workflow.
  */
 export function settingsEntries(sections: readonly HarnessSettingsSection[]): PluginSettingsEntry[] {
   const entries = [...PLUGIN_SETTINGS];
-  entries.splice(entries.indexOf(GIT_ENTRY) + 1, 0, ...publishedEntries(sections));
+  entries.splice(entries.findIndex(({ key }) => key === "workflow"), 0, ...publishedEntries(sections));
   return entries;
 }
 

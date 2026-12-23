@@ -1,0 +1,70 @@
+/**
+ * @module harness-git/ui/plugin
+ * @description The git plugin in the browser.
+ */
+import { inject } from "@angular/core";
+import { HarnessPlugin, type HarnessPluginApi, type HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
+import { ProvidersClient } from "@decaf-ts/harness-providers/ui/shell";
+import { providerModelOptions } from "@decaf-ts/harness-plugin-sdk/utils";
+import { GitSettings, setGitCommitModelOptions } from "../shared/models/GitSettings";
+import { DcfHarnessGitHostService } from "./helpers/host.service";
+import en from "./i18n/en.json";
+import pt from "./i18n/pt.json";
+import { GIT_PANELS } from "./panels";
+import { GIT_HOST } from "./transport/git-host";
+
+/** Fields of the form the server takes: `id`, `enabled` and the diff masking are not set by it. */
+const FORM_FIELDS = [
+  "autoIsolate",
+  "autoBaseline",
+  "worktreesPath",
+  "agentTool",
+  "commitAiEnabled",
+  "commitModel",
+] as const;
+
+/** The Changes and Diff tabs, the branch selector, the isolation of new sessions and the settings section. */
+export class GitPlugin extends HarnessPlugin {
+  readonly id = "git";
+  override readonly settings = GitSettings;
+  override readonly panels = GIT_PANELS;
+  override readonly texts = { en, pt };
+  override readonly providers = [DcfHarnessGitHostService, { provide: GIT_HOST, useExisting: DcfHarnessGitHostService }];
+
+  /** Builds the host: a new session asks it first, whether or not a git screen was opened. */
+  override start(): void {
+    inject(DcfHarnessGitHostService);
+  }
+
+  /** Also reads the models the commit-message select offers. */
+  override async loadSettings(api: HarnessPluginApi): Promise<HarnessPluginSettings> {
+    const [stored, providers] = await Promise.all([
+      super.loadSettings(api),
+      // The providers plugin may be off: the select then keeps the default and the stored model.
+      new ProvidersClient(api.baseUrl, { token: api.token }).available().catch(() => []),
+    ]);
+    setGitCommitModelOptions(
+      providerModelOptions(providers, (provider, model) => `${provider}/${model}`, {
+        defaultText: "harness.git.settings.commitModel.options.default",
+        // A stored pick the catalogue no longer lists stays visible and selectable.
+        stored: stored["commitModel"] as string,
+      })
+    );
+    return stored;
+  }
+
+  /**
+   * Sends the fields of the form as typed, for the server to refuse. A commit model the form does not
+   * give (its field is hidden while commit messages are off) is left as stored.
+   */
+  override saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
+    return super.saveSettings(
+      api,
+      Object.fromEntries(
+        FORM_FIELDS.map((field) => [field, values[field]]).filter(
+          ([field, value]) => value !== undefined && value !== null && !(field === "commitModel" && value === "")
+        )
+      )
+    );
+  }
+}

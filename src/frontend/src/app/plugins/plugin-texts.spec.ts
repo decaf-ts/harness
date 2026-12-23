@@ -1,7 +1,7 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Model } from "@decaf-ts/decorator-validation";
-import { provideHarnessGit } from "@decaf-ts/harness-git/ui/shell";
+import { GitPlugin } from "@decaf-ts/harness-git/ui/shell";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
 import { CommandsPlugin } from "@decaf-ts/harness-commands/ui/shell";
@@ -58,8 +58,7 @@ describe("texts of the plugins", () => {
           provide: WorkspaceService,
           useValue: { workspaces: signal([]), activeSessionId: signal(null), activeWorkspaceId: signal(null) },
         },
-        provideHarnessGit(),
-        provideHarnessPlugins([new TerminalPlugin(), new ProvidersPlugin()]),
+        provideHarnessPlugins([new GitPlugin(), new TerminalPlugin(), new ProvidersPlugin()]),
       ],
     });
     const translate = TestBed.inject(TranslateService);

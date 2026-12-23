@@ -34,7 +34,7 @@ const references = manifests.filter(({ decaf }) => decaf.plugin.reference).map((
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-commands", "@decaf-ts/harness-providers", "@decaf-ts/harness-terminal", "@decaf-ts/harness-workspaces"]);
+    expect(packages).toEqual(["@decaf-ts/harness-commands", "@decaf-ts/harness-git", "@decaf-ts/harness-providers", "@decaf-ts/harness-terminal", "@decaf-ts/harness-workspaces"]);
     expect(references).toEqual(["@decaf-ts/harness-dummy"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);

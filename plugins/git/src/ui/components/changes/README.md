@@ -27,4 +27,4 @@ Contracts:
 - A repository is sent only when the user picked one of `status.repositories`; `status.root` only
   resolves paths.
 
-Spec: `harness-git-changes.component.spec.ts`.
+Spec: `changes.component.spec.ts`.

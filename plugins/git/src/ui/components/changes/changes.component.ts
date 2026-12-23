@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-changes
+ * @module harness-git/ui/components/changes
  * @description The changes tab: the repository side and the session side over one preview.
  */
 import { NgStyle, NgTemplateOutlet } from "@angular/common";
@@ -46,9 +46,9 @@ import { gitErrorMessage, gitFailureText } from "../../helpers/error-copy";
 import { GitClient } from "../../transport/git.client";
 import { GIT_HOST, type GitDiffRef } from "../../transport/git-host";
 import { GIT_TRANSPORT, type GitSessionEvent, type GitTarget, type IGitTransport } from "../../transport/git.transport";
-import { DcfHarnessGitCommitRowsComponent } from "../harness-git-commit-rows/harness-git-commit-rows.component";
-import { DcfHarnessGitDiffComponent } from "../harness-git-diff/harness-git-diff.component";
-import { DcfHarnessGitSessionComponent } from "../harness-git-session/harness-git-session.component";
+import { DcfHarnessGitCommitRowsComponent } from "../commit-rows/commit-rows.component";
+import { DcfHarnessGitDiffComponent } from "../diff/diff.component";
+import { DcfHarnessGitSessionComponent } from "../session/session.component";
 import { harnessGitChangesTheme, harnessGitHeaderButtonTheme, harnessGitTabTheme } from "./theme";
 import type { IHarnessGitChangesTheme } from "./theme";
 
@@ -140,8 +140,8 @@ function rowsOf(nodes: readonly ChangeNode[], band: string, folded: ReadonlySet<
     DcfHarnessGitDiffComponent,
     DcfHarnessGitSessionComponent,
   ],
-  templateUrl: "./harness-git-changes.component.html",
-  styleUrl: "./harness-git-changes.component.scss",
+  templateUrl: "./changes.component.html",
+  styleUrl: "./changes.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {

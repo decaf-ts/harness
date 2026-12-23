@@ -1,13 +1,11 @@
 /**
  * @module harness-git/ui/panels
  * @description What the git plugin adds to the application, declared with `@panel`.
- * @summary The application lists these classes and each host draws the slots it has; a slot nobody
+ * @summary `GitPlugin` lists these classes and each host draws the slots it has; a slot nobody
  * draws is ignored. `components` holds the loader of the component each class names, so a screen is
  * downloaded when it is first drawn. Nothing here may import a component.
  */
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import { GitSettings } from "../shared/models/GitSettings";
-import { loadGitSettings, saveGitSettings } from "./helpers/settings-section";
 
 /** Changes tab of the right panel. */
 export const GIT_CHANGES_ID = "git.changes";
@@ -33,7 +31,7 @@ export const GIT_DIFF_ID = "git.diff";
 export class GitChangesPanel {
   static readonly components = {
     DcfHarnessGitChangesComponent: () =>
-      import("./components/harness-git-changes/harness-git-changes.component").then((m) => m.DcfHarnessGitChangesComponent),
+      import("./components/changes/changes.component").then((m) => m.DcfHarnessGitChangesComponent),
   };
 }
 
@@ -67,7 +65,7 @@ export class GitChangesTitlePanel {
 export class GitDiffPanel {
   static readonly components = {
     DcfHarnessGitDiffComponent: () =>
-      import("./components/harness-git-diff/harness-git-diff.component").then((m) => m.DcfHarnessGitDiffComponent),
+      import("./components/diff/diff.component").then((m) => m.DcfHarnessGitDiffComponent),
   };
 }
 
@@ -83,17 +81,9 @@ export class GitDiffPanel {
 export class GitBranchPanel {
   static readonly components = {
     DcfHarnessGitBranchComponent: () =>
-      import("./components/harness-git-branch/harness-git-branch.component").then((m) => m.DcfHarnessGitBranchComponent),
+      import("./components/branch/branch.component").then((m) => m.DcfHarnessGitBranchComponent),
   };
 }
 
-/** The settings section: the form of its model. It opens with the plugin off, so it is never asked of the server. */
-@panel({ id: "git.settings", pluginId: "git", slot: "sidebar.settings", title: "Git" })
-export class GitSettingsPanel {
-  static readonly model = GitSettings;
-  static readonly load = loadGitSettings;
-  static readonly save = saveGitSettings;
-}
-
-/** What the workspace page lists. */
+/** What `GitPlugin` lists. */
 export const GIT_PANELS = [GitChangesPanel, GitChangesTitlePanel, GitDiffPanel, GitBranchPanel] as const;

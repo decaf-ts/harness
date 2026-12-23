@@ -3,6 +3,7 @@ import { pk, table } from "@decaf-ts/core";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { panel } from "@decaf-ts/ui-decorators/plugin";
 import type { SelectOption } from "@decaf-ts/harness-plugin-sdk/utils";
 import { DEFAULT_GIT_SETTINGS, GIT_COMMIT_MODEL_DEFAULT } from "../settings.js";
 
@@ -50,7 +51,11 @@ export const GIT_SETTINGS_TABLE = "harness_git_settings";
  * @class GitSettings
  * @extends Model
  */
+// The `@panel` feeds the catalogue the server publishes (`GET /plugins/ui-contributions`), where the settings page
+// reads the title and the order of the section. `decaf.plugin.settings` of package.json repeats them for when the
+// plugin is off.
 @table(GIT_SETTINGS_TABLE)
+@panel({ id: "git.settings", pluginId: "git", slot: "sidebar.settings", title: "Git", order: 10 })
 @uimodel("ngx-decaf-crud-form", { class: "dcf-git-settings-model" })
 @model()
 export class GitSettings extends Model {

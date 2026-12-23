@@ -9,6 +9,7 @@ export * from "./poll-guard.js";
 export * from "./worktree-home.js";
 export * from "./workspace-gate.js";
 export * from "./http/GitController.js";
+export * from "./http/GitSettingsController.js";
 export * from "./http/git-preview.route.js";
 export * from "./services/GitRepositoryService.js";
 export * from "./services/GitBranchService.js";

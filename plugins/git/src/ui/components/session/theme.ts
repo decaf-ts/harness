@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-session/theme
+ * @module harness-git/ui/components/session/theme
  * @description Tailwind class map of the session lens.
  */
 

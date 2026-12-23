@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-branch/theme
+ * @module harness-git/ui/components/branch/theme
  * @description Tailwind class slots of the branch selector and its panels.
  * @summary The trigger, search, divider, list and row slots look like the panel of the model selector
  * of the chat.

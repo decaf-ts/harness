@@ -1,10 +1,10 @@
 /**
  * @module harness-git/backend/bundle
  * @description Bundle registration of the git plugin.
- * @summary Registers the persisted settings model and the workspace git
- * controller, keeps the live settings updated through `onConfigChange`,
- * registers the sandboxed preview route and keeps the opt-in `git_worktree`
- * tool in step with the `agentTool` setting. Every registration and the
+ * @summary Registers the persisted settings model, the workspace git and
+ * settings controllers, writes what `onConfigChange` changed to the settings
+ * row, registers the sandboxed preview route and keeps the opt-in
+ * `git_worktree` tool in step with the stored `agentTool` setting. Every registration and the
  * abortable git runner are pushed through `ctx.effect`.
  */
 import "reflect-metadata";
@@ -12,9 +12,10 @@ import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
 import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
-import { normalizeGitSettings } from "../shared/settings.js";
+import { normalizeGitSettings, type GitSettingsValues } from "../shared/settings.js";
 import { GitSettings } from "../shared/models/GitSettings.js";
 import { GitController } from "./http/GitController.js";
+import { GitSettingsController } from "./http/GitSettingsController.js";
 import {
   createGitPreviewHandler,
   GitPreviewService,
@@ -34,7 +35,7 @@ interface GitBundleContext {
     ) => void | Promise<void>
   ) => () => void;
   registerModel?: (model: unknown, options?: { always?: boolean }) => () => void;
-  registerController?: (controller: unknown) => () => void;
+  registerController?: (controller: unknown, options?: { always?: boolean }) => () => void;
   registerRoute?: (route: {
     method?: string;
     path: string;
@@ -49,14 +50,10 @@ interface GitBundleContext {
 
 const pluginLog = Logging.for("HarnessGitPlugin");
 
-/**
- * @description Git harness bundle
- * @const gitBundle
- * @category Plugins
- */
-export const gitBundle = defineBundle({
+/** What the git plugin registers while it is on. */
+const activation = defineBundle({
   name: "git",
-  register(context: PluginContext): void {
+  async register(context: PluginContext): Promise<void> {
     const ctx = context as unknown as GitBundleContext;
     const settings = Service.get<GitSettingsService>("harness-git-settings");
     settings.configureSeed(ctx.config ?? {});
@@ -73,10 +70,9 @@ export const gitBundle = defineBundle({
       ctx.effect(ctx.registerModel(GitSettings));
     }
 
-    let current = normalizeGitSettings(ctx.config ?? {});
     let disposeTool: (() => void) | undefined;
-    const syncTool = (): void => {
-      if (current.agentTool) {
+    const syncTool = ({ agentTool }: GitSettingsValues): void => {
+      if (agentTool) {
         if (
           disposeTool === undefined &&
           ctx.tools &&
@@ -96,14 +92,24 @@ export const gitBundle = defineBundle({
 
     if (typeof ctx.onConfigChange === "function") {
       ctx.effect(
-        ctx.onConfigChange(async (config) => {
-          current = normalizeGitSettings(config);
-          await settings.applyConfig(config, ctx.context);
-          syncTool();
+        ctx.onConfigChange(async (config, changedKeys) => {
+          settings.configureSeed(config);
+          // Only what changed: the rest of the row may have been saved by the settings routes.
+          const values = normalizeGitSettings(config) as unknown as Record<string, unknown>;
+          await settings.update(
+            Object.fromEntries(changedKeys.map((key) => [key, values[key]])),
+            ctx.context
+          );
         })
       );
     }
-    syncTool();
+    ctx.effect(settings.onChange(syncTool));
+    // With no model registry there is no row to read: the configuration is all there is.
+    syncTool(
+      typeof ctx.registerModel === "function"
+        ? await settings.get(ctx.context)
+        : normalizeGitSettings(ctx.config ?? {})
+    );
 
     const preview = Service.get<GitPreviewService>("harness-git-preview");
     ctx.effect(() => preview.clear());
@@ -125,6 +131,24 @@ export const gitBundle = defineBundle({
     pluginLog.info("Registered git harness bundle");
   },
 });
+
+/**
+ * @description Git harness bundle with what outlives a disable
+ * @summary `registerAlways` mounts the settings routes and their model, so the settings page still saves after the
+ * plugin is turned off at run time. `defineBundle` keeps only `register`, so it is added here.
+ */
+export const gitBundle = {
+  ...activation,
+  registerAlways(context: PluginContext): void {
+    const ctx = context as unknown as GitBundleContext;
+    if (typeof ctx.registerModel === "function") {
+      ctx.effect(ctx.registerModel(GitSettings, { always: true }));
+    }
+    if (typeof ctx.registerController === "function") {
+      ctx.effect(ctx.registerController(GitSettingsController, { always: true }));
+    }
+  },
+};
 
 /**
  * @description Bundles exported by this package

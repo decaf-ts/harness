@@ -4,7 +4,8 @@
  * @summary No component imports it: they ask for {@link GIT_HOST}, so that another application can
  * draw them with a host of its own.
  */
-import { Injectable, InjectionToken, inject } from "@angular/core";
+import { DestroyRef, Injectable, inject } from "@angular/core";
+import { WORKSPACE_FILES_TABS } from "@decaf-ts/harness-files/ui/shell";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
@@ -21,23 +22,17 @@ import type { GitDiffRef, IGitHost } from "../transport/git-host";
 import { autoIsolationTarget } from "./auto-isolation";
 import { diffTabOf } from "./diff-target";
 
-/** Answers how to open a workspace file now, or nothing while nobody can. */
-export type GitFileOpener = () => ((path: string) => void) | undefined;
-
-/** Given by the application through `provideHarnessGit`. */
-export const GIT_FILE_OPENER = new InjectionToken<GitFileOpener>("GIT_FILE_OPENER");
-
 /**
  * @description The host of the git screens, with the actions that need the workspaces
- * @summary Built at application start. A new session asks it first, so that `autoIsolate` can open
- * it in a fresh worktree, also before any git screen is loaded.
+ * @summary Built when the plugin is turned on, in its injector. A new session asks it first, so that
+ * `autoIsolate` can open it in a fresh worktree, also before any git screen is loaded.
  * @class DcfHarnessGitHostService
  */
-@Injectable({ providedIn: "root" })
+@Injectable()
 export class DcfHarnessGitHostService implements IGitHost {
   private readonly api = inject(HarnessUiApi);
   private readonly page = inject(WorkspaceService);
-  private readonly fileOpener = inject(GIT_FILE_OPENER, { optional: true });
+  private readonly files = inject(WORKSPACE_FILES_TABS, { optional: true });
 
   constructor() {
     const isolate = autoIsolationTarget({
@@ -48,12 +43,13 @@ export class DcfHarnessGitHostService implements IGitHost {
         this.page.workspaces().find((workspace) => workspace.workspaceId === id)?.path,
       createWorkspace: (path) => this.register(path),
     });
-    registerNewSessionTarget(async (id) => (isPluginActive("git") ? isolate(id) : null));
+    inject(DestroyRef).onDestroy(registerNewSessionTarget(isolate));
   }
 
-  /** Absent while no plugin can open a file, so its control is not drawn. */
+  /** Absent while the files plugin cannot open a file, so its control is not drawn. */
   get openFile(): IGitHost["openFile"] {
-    return this.fileOpener?.();
+    const files = this.files;
+    return files && isPluginActive("files") ? (path) => files.openFile(path) : undefined;
   }
 
   /** Opens a change in its own tab of the lower pane. */

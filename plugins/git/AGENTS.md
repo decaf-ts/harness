@@ -10,21 +10,23 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
 - `src/shared/` holds pure, isomorphic contracts, settings, name rules, errors
   and the decorated `GitSettings` model. It never imports `node:*` or Nest.
 - `src/backend/` holds the git runner, parsers, repository, branch, commit
-  message and preview services, the `/workspaces/:workspaceId/git` controller,
+  message and preview services, the `/workspaces/:workspaceId/git` and `/git/settings` controllers (the second
+  one, with its model, stays after a disable: `registerAlways`),
   the `/git-preview/*` route and the `git_worktree` tool.
 - `src/ui/` holds the Angular screens (branch selector with its dialogs,
   Changes tab with its Git and Session sides, diff preview) and the transport,
   whose change stream is one per browser and connects again after it closes. A
   late answer of a workspace or checkout left behind is dropped, and a
   destructive action checks the branch again after its question. It imports only
-  `../shared`, the harness UI entries, `@decaf-ts/harness-plugin-sdk/sse` and `/utils`, never `../backend`.
-- The plugin registers its own UI. `src/ui/panels.ts` declares every tab, seat and section with `@panel`;
-  `src/ui/provide.ts` is the one provider of the application (host, isolation of new sessions, texts). Both are
-  in the light `ui/shell` entry, which never imports a component. `src/ui/helpers/host.service.ts` is never
-  imported by a component: the screens ask for `GIT_HOST` and work without it.
+  `../shared`, the harness UI entries, the `ui/shell` of the core, files and providers plugins, `@decaf-ts/harness-plugin-sdk/sse` and `/utils`, never `../backend`.
+- The plugin registers its own UI. `src/ui/plugin.ts` (`GitPlugin`, in the light `ui/shell` entry, which never
+  imports a component) lists the panels of `src/ui/panels.ts`, the texts, the settings model and the providers.
+  `src/ui/helpers/host.service.ts` lives in the plugin's injector and is never imported by a component: the screens
+  ask for `GIT_HOST` and work without it.
 - Texts live in `src/ui/i18n/{en,pt}.json`, the same keys in both; a text of the application wins.
 - `DEFAULT_GIT_SETTINGS` holds every default of the row. `normalizeGitSettings` answers only the fields of the
-  plugin configuration: `id`, `enabled` and `redactDiff` never go to `POST /plugins/git/config`.
+  plugin configuration: `id`, `enabled` and `redactDiff` are never set
+  through `PUT /git/settings` nor `POST /plugins/git/config`.
 - Every git command runs through `GitRunner`: no shell, the limits of the
   plugin contracts, inherited `GIT_*` variables removed, read commands without
   repository hooks, external diff or text conversion.

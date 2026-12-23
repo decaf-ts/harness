@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-changes/theme
+ * @module harness-git/ui/components/changes/theme
  * @description Tailwind class map of the changes tab.
  */
 

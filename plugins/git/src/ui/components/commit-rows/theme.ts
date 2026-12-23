@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-commit-rows/theme
+ * @module harness-git/ui/components/commit-rows/theme
  * @description Tailwind class map of the commit rows.
  */
 

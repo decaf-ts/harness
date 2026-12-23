@@ -22,4 +22,4 @@ Contracts:
   secrets stay hidden while it cannot be read.
 - The HTML frame keeps its static `sandbox` attribute; never bind it.
 
-Spec: `harness-git-diff.component.spec.ts`.
+Spec: `diff.component.spec.ts`.

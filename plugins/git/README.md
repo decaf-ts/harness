@@ -36,22 +36,15 @@ Turning it off would show wrong changes in repositories that use Git LFS.
 Manifest config defaults: `autoIsolate` false, `autoBaseline` `current`,
 `worktreesPath` `.harness/worktrees`, `agentTool` false, `commitAiEnabled`
 true, `commitModel` `default` (the harness default model). Runtime settings are the `GitSettings` singleton row
-(`harness_git_settings`) kept through decaf persistence; updates arrive through
-the plugin config route and take effect without a restart. Whether the diff viewer masks
+(`harness_git_settings`) kept through decaf persistence; `GET`/`PUT /git/settings` read and save it, also after the plugin is turned off at run time (a refused
+value answers 400), and a change through the plugin config route writes the keys it changed. Both take effect without a
+restart. Whether the diff viewer masks
 secrets (`redactDiff`, default true) is a field of the same row, saved through
 `POST /workspaces/:workspaceId/git/redaction`.
 
 ## Screens
 
-```ts
-import { GIT_PANELS, provideHarnessGit } from "@decaf-ts/harness-git/ui/shell";
-
-// Application providers. The option is optional: without it no "open file" control is drawn.
-provideHarnessGit({ fileOpener: () => (path) => openInEditor(path) });
-
-// The page that draws the panels lists the classes; a slot it does not have is ignored.
-registerPluginPanels(GIT_PANELS);
-```
-
-`GitSettingsPanel` (same entry) is the settings section: its model, `load` and `save`. The texts are added to
-ngx-translate in `en` and `pt` when the catalogue of the application loads, and the ones of the application win.
+`GitPlugin` (`@decaf-ts/harness-git/ui/shell`) is the plugin in the browser: the panels, the `en`/`pt` texts (the ones of
+the application win), the settings section and, in its injector, the host of the screens (`GIT_HOST`) with the isolation
+of new sessions. The application lists it with `provideHarnessPlugins`; turned off, all of that ends. A file opens
+through `WORKSPACE_FILES_TABS` of the files plugin; without it, or with files off, no "open file" control is drawn.

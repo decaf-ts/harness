@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-commit-rows
+ * @module harness-git/ui/components/commit-rows
  * @description Commit rows with their rails.
  * @summary Used by the graph of the changes tab and by the graph panel.
  */
@@ -26,8 +26,8 @@ const laneX = (lane: number): number => 10 + lane * 12;
   selector: "ngx-decaf-harness-git-commit-rows",
   standalone: true,
   imports: [TranslatePipe],
-  templateUrl: "./harness-git-commit-rows.component.html",
-  styleUrl: "./harness-git-commit-rows.component.scss",
+  templateUrl: "./commit-rows.component.html",
+  styleUrl: "./commit-rows.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessGitCommitRowsComponent {

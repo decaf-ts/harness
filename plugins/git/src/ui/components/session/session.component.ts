@@ -1,5 +1,5 @@
 /**
- * @module harness-git/ui/components/harness-git-session
+ * @module harness-git/ui/components/session
  * @description The session side of the changes tab: file operations by file, newest first.
  */
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from "@angular/core";
@@ -31,8 +31,8 @@ function size(op: GitFileOp): string | undefined {
   selector: "ngx-decaf-harness-git-session",
   standalone: true,
   imports: [TranslatePipe, DcfButtonComponent],
-  templateUrl: "./harness-git-session.component.html",
-  styleUrl: "./harness-git-session.component.scss",
+  templateUrl: "./session.component.html",
+  styleUrl: "./session.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessGitSessionComponent {
