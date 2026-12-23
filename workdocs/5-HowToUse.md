@@ -1397,7 +1397,7 @@ microphone button of the chat composer records the microphone of the browser,
 transcribes it and puts the text where the caret was. It never sends the
 message. Press the button or `F8` to start and again to stop, or hold the key
 while speaking; Escape cancels. A recording shows a row with bars that follow the
-voice; silence or the longest duration of the settings also end it. With another
+voice; silence or 600 seconds also end it. With another
 conversation open when the text arrives, the button offers "Insert here".
 
 Turn the plugin on in Settings, Voice, or at boot:
@@ -1409,11 +1409,13 @@ node bin/harness.cjs web
 
 Engines: the browser, local Whisper, local Parakeet, the light model of the
 optional `@decaf-ts/for-os` peer, or an OpenAI-compatible endpoint (its key goes
-to the encrypted secret store). "Automatic" takes the first usable one.
+to the encrypted secret store). "Automatic" takes the first usable one: for-os, Whisper,
+Parakeet, the endpoint, then the browser.
 
 Limits and repairs:
 
-- A recording has at most the seconds of the settings: 2 to 600, default 120.
+- A recording has at most 600 seconds. The server cuts it at pauses only for the engines
+  that cannot take it whole: for-os (30 seconds minus 1) and Parakeet (20).
 - Models and engines are downloaded to `<harness home>/externals/models/` and
   `externals/voice/`, checked by hash. Settings, Voice, Models installs and
   removes them.

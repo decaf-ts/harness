@@ -17,6 +17,7 @@ import en from "../i18n/en.json";
 import pt from "../i18n/pt.json";
 import { VoicePlugin } from "../plugin";
 import { VOICE_CONFIRM } from "../services/confirm";
+import { DcfHarnessVoiceSettingsService } from "../services/settings.service";
 import { VOICE_SETTINGS_TRANSPORT, VOICE_TRANSPORT } from "../transport/voice.client";
 
 /** Stands for the confirmation of a removal. */
@@ -1023,6 +1024,17 @@ describe("voice section of the settings", () => {
     await pick("backend", "Whisper local");
     expect(id("voice-test-result")).toBeNull();
     expect(status()).toBe("Mecanismo: Whisper local");
+
+    // "Automatic" resolves to another engine after a test: the engine of that test is not named any more.
+    api.resolved = "whisper";
+    await pick("backend", "Automático");
+    await click(button("voice-test-start"));
+    await until(() => expect(id("voice-test-stop")).not.toBeNull());
+    await click(button("voice-test-stop"));
+    await until(() => expect(id("voice-test-result")).not.toBeNull());
+    api.resolved = "parakeet";
+    await TestBed.inject(DcfHarnessVoiceSettingsService).save({ whisperModel: "small" });
+    await until(() => expect(status()).toBe("Mecanismo: Parakeet local"));
   });
 
   it("N11 shows the engines of each option", async () => {

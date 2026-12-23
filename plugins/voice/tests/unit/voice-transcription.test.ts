@@ -385,5 +385,23 @@ describe("voice choice of the engine", () => {
     } finally {
       await new Promise((resolve) => slow.close(resolve));
     }
+
+    // for-os has the same limit, and the recording after it still runs.
+    let hang = true;
+    const light = {
+      createEngine: () => ({
+        prepare: async () => undefined,
+        dispose: async () => undefined,
+        transcript: async () => (hang ? new Promise<never>(() => undefined) : { text: "next" }),
+      }),
+      createEngineContext: () => ({}),
+      createRuntime: () => ({}),
+    };
+    await stack.close();
+    stack = await voiceStack({ transcription: { timeoutMs: 100, load: async () => light as never } });
+    await stack.settings.update({ backend: "native" });
+    await expect(stack.transcription.transcribe(piece(0.1), signal())).rejects.toMatchObject({ code: 504 });
+    hang = false;
+    expect((await stack.transcription.transcribe(piece(0.1), signal())).text).toBe("next");
   });
 });

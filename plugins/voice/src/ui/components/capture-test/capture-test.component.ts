@@ -86,6 +86,13 @@ export class DcfHarnessVoiceCaptureTestComponent {
         this.failure.set(null);
       });
     });
+    // "Automatic" resolved to another engine: the one of the last test is no longer the one to name.
+    effect(() => {
+      this.store.engine();
+      untracked(() => {
+        if (this.run.phase() === "idle" && !this.starting()) this.used.set("");
+      });
+    });
   }
 
   protected async start(): Promise<void> {
