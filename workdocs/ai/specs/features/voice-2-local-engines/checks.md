@@ -163,6 +163,6 @@ Proof: run server | ✓ C33 answers the statuses of models and card
 
 - **Settled mid-build:** none
 - **Dispatched:** none
-- **Boundary:** none
+- **Boundary:** all 33 checks closed by `007c22a7`, `f9c30492` (C19 to C22 by `8c1203a9`); no Verifier yet
 - **Abandoned:** none
 - **Walked:** no new screen in this spec

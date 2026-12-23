@@ -1,8 +1,6 @@
 # Report: voice-2-local-engines
 
-**Base commit:** f99f4470
-
-When this step is dispatched, replace the base commit above by the commit that closed `voice-1-installer-and-health`.
+**Base commit:** db25bc80 (the commit that closed `voice-1-installer-and-health`)
 
 ## Playbook
 
@@ -66,3 +64,70 @@ Decisions:
 - "um" is in the list of DSH and is also a Portuguese word: a piece with only "um" gives an empty text, as C22 asks.
 
 Tokens (lane B implementer): not available
+
+## Lane A: engines, models, graphics card, fallback
+
+### What was built
+
+- Settings: the fields and ids of door 1, `language` gains `pt`; `GET /voice/status` gains `resolved`, `engines`, `limits`.
+- `shared/catalog.ts`: seven models, pinned npm archives (hashes from the DSH lock file, in hex), graphics packs, card and recommendation rules.
+- `backend/install/plans.ts`: plans of models, engines and packs for the core installer, with a load check in a process apart.
+- `backend/engines/`: `resolver.ts`, `worker.ts` (one child for Whisper or Parakeet, 60 s warm), `remote.ts`, `transcribeWithForOs` in `for-os.ts`, `wav.ts`.
+- `backend/services/`: `VoiceTranscriptionService`, `VoiceModelsService`, `VoiceGpuService`; health rows `whisper-engine`, `parakeet-engine`, `model`, `gpu`.
+- Routes of the plan's `Surface` table.
+
+Data shape: as planned. `VoiceSettings.backend` is the choice, `EngineResolver` turns it into an engine, `AudioPiece` is the unit of work. Failures of the graphics drivers live in memory only.
+
+### Proofs
+
+- `check_proofs.py voice-2-local-engines` at `23924964`: `36 pass, 0 fail` (`proofs.md`). After it, only the mocks of one Angular spec changed.
+- Plugin unit suite: `Tests: 117 passed, 117 total`.
+- `voice-transcriptions.test.ts` and `voice-health.test.ts`: `Tests: 8 passed, 8 total`.
+- `tests/unit/structure`: `Tests: 89 passed, 89 total`.
+- `tsc -p tsconfig.json --noEmit`, plugin `typecheck`, eslint on `plugins/voice` and the new integration test: clean.
+
+Live scenario (on fakes): C24 gives the piece to Whisper when Parakeet fails; C10 keeps three pieces in order in one process; C21 joins them.
+
+### Not verified
+
+- No real engine, pack, model or card ran. The calls into `@fugood/whisper.node` and `sherpa-onnx-node` follow the DSH and are proven only against fakes.
+- Angular specs not run: `npm run test:frontend` stops in this worktree before any test (two `node_modules` trees: `TS2416` in `slot-outlet.component.ts`, and an unresolved `apexcharts.scss`). `tsc -p tsconfig.spec.json` shows no error left in the changed spec.
+- `npm run docs` (rebuilds the whole `docs/`) not run.
+- No independent Verifier or reviewer pass in this run.
+- Not visually verified. Steps: Settings > Voice, the engine select has six names and the language list has `pt`; with "Automatic" (the default of a new row) the chat microphone answers `409` until step 4; "Light local model" keeps dictating.
+
+### Deviations and decisions
+
+- DECISION FLAGGED FOR REVIEW: for-os receives `{ file, directory, startedAt }` cast to `RecordingSession`, with `prepare()` before each piece vs the full type - its source may not be read.
+- DECISION FLAGGED FOR REVIEW: an engine that is not installed under an explicit choice gives `422` (`503` for for-os) vs `503` - "not installed" and "does not load" are told apart.
+- DECISION FLAGGED FOR REVIEW: explicit `remote` needs only an address, `auto` also a key vs a key for both - a local server without a key keeps working.
+- DECISION FLAGGED FOR REVIEW: the old recording routes stop at 29 s whatever `maxRecordingSeconds` says vs refusing - the light model takes no more.
+- DECISION FLAGGED FOR REVIEW: `gpuEnabled` is true while the packs install and false when all fail vs true only after success.
+- DECISION FLAGGED FOR REVIEW: `POST /voice/gpu/enable` during an install answers `202` with the view; `409` is for a machine with no card or pack.
+- DECISION FLAGGED FOR REVIEW: dictation switched off gives `409` on the new route.
+- DECISION FLAGGED FOR REVIEW: the language of the recommendation is the one of the settings, else the locale of the server process.
+- DECISION FLAGGED FOR REVIEW: `engines[].reason` is a translation key `voice.engine.*`, and `limits` is `{ maxRecordingSeconds, silenceSeconds, noiseGate }` - the plan names no shape.
+- DECISION FLAGGED FOR REVIEW: health rows gained an optional `shown()`, so the `gpu` row is registered at once and listed only with a card.
+- DECISION FLAGGED FOR REVIEW: the Parakeet child gets `LD_LIBRARY_PATH` of its platform package on Linux; the DSH sets none.
+- Under `auto` the chat button still looks enabled when the light model is present, and its press answers `409` (the roadmap accepts this until step 4).
+- The check C32 lists the rows; the health `fix` of `model` installs the model only, the engine has its own row.
+
+### Security (self review)
+
+- Downloads: `https`, pinned hashes, no address from a request. Native code loads only in a child with the scrubbed environment. No redirect is followed to the endpoint. No text, audio or key in a log (C31).
+- Open, present before this step: a saved key follows a new `endpoint` typed without a new key, and `PUT /voice/settings` is not machine-only. With `auto` the audio now goes there too. The repository rule for provider keys ("never to a host it was not typed for") is not applied to this key.
+- A server killed during a piece leaves that WAV in a `0700` folder of the temporary directory.
+- Pieces wait in one queue with no limit; the route needs the token.
+
+### Changed files
+
+`plugins/voice/src/{shared,backend}/**`, `src/ui/i18n/{en,pt}.json`, `tests/unit/**`, `README.md`, `AGENTS.md`, `PARITY.md`, `tests/integration/server/voice-transcriptions.test.ts`.
+Outside the list: `plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts` (its mocks of the status lacked the new fields).
+
+### Documented symbols
+
+`catalog.ts` types and `VOICE_MODELS`, `VOICE_ENGINE_PACKAGES`, `VOICE_GPU_PACKS`, `gpuVariants`, `parseNvidiaSmi`, `parseLspci`, `recommendModel`; `VoiceTranscriptionError`; `VoiceEngineId`, `VoiceEngineState`, the new settings fields; the plan functions of `plans.ts`; `toWav`, `SpeechWorker`, `transcriptionUrl`, `transcribeRemote`, `transcribeWithForOs`, `EngineResolver`, `AUTO_ORDER`; the three services and two controllers; `VoiceService.describeWith`.
+Commits: `007c22a7`, `f9c30492`, `23924964`, and the spec-mock fix and report commits after them.
+Prompt read for the documentation: the start of `prompts/documentation/typescript/doc.md` only.
+
+Tokens (lane A implementer): not available
