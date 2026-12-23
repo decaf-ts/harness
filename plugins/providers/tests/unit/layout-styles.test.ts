@@ -49,7 +49,7 @@ const MODEL = readFileSync(join(__dirname, "../../src/ui/layout/ProvidersLayoutM
 const declared = (pattern: RegExp): string => pattern.exec(MODEL)![1]!;
 
 const COLUMNS = declared(/cols: (\d+),/);
-const LIST = declared(/DcfHarnessProvidersListComponent, "main", undefined, \{ layout: (\d+) \}/);
+const LIST = declared(/DcfHarnessProvidersListComponent, \{\}, \{ layout: (\d+) \}/);
 const DETAIL = declared(/col: (\d+) \}\)/);
 const THEME = declared(/layout: "([^"]*dcf-grid-divider[^"]*)"/);
 

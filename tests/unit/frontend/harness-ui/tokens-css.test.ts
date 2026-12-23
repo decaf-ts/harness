@@ -804,8 +804,9 @@ describe("[C12] app theme stylesheets untouched against base", () => {
       "--",
       "src/frontend/src/tailwind.css",
     ]);
+    // The CLIs are a second entry of the providers plugin, with a screen of their own in `src/cli/ui`.
     const pluginUiSource =
-      /^@source "(?:\.\.\/\.\.\/\.\.\/plugins\/[a-z0-9][a-z0-9._-]*\/src\/ui|\.\.\/\.\.\/ui\/[a-z0-9][a-z0-9._-]*)\/\*\*\/\*\.\{html,ts\}";$/;
+      /^@source "(?:\.\.\/\.\.\/\.\.\/plugins\/(?:[a-z0-9][a-z0-9._-]*\/src|providers\/src\/cli)\/ui|\.\.\/\.\.\/ui\/[a-z0-9][a-z0-9._-]*)\/\*\*\/\*\.\{html,ts\}";$/;
     const removed: string[] = [];
     const added: string[] = [];
     for (const line of diff.split("\n")) {
