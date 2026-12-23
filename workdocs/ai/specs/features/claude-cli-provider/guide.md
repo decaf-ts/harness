@@ -54,6 +54,10 @@ tool instead; keep that.
 
 ## The gate
 
+> This section describes the first version of the gate (track G); the
+> approval mode of the chat goes to the program since track K — read
+> [REPORT-K.md](REPORT-K.md) for the current decision by mode.
+
 One call of the program to `canUseTool`, in this order:
 
 1. No session: deny. `AskUserQuestion`: deny with the text of the DSH.
@@ -122,6 +126,10 @@ signed out and still prints the answer**: read the output before the exit code. 
 email, so two of them are never called repeated.
 
 ## Live process
+
+> This section describes the first version of the live process (track G);
+> the approval mode of the chat goes to the program since track K — read
+> [REPORT-K.md](REPORT-K.md) for the current decision by mode.
 
 `prompt` is an `AsyncIterable` that stays open: each message is pushed to it, and one answer ends at the message `result`.
 `setModel` and `applyFlagSettings` (level) are methods of the query; if the level cannot change alive, end the process and resume. A stop
