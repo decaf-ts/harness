@@ -102,4 +102,30 @@ describe("voice models", () => {
     await until(async () => (await ids()).includes("gpu"));
     expect(await ids()).toEqual(["ffmpeg", "for-os", "whisper-engine", "parakeet-engine", "model", "gpu"]);
   });
+
+  it("R3 says that the engine of a model failed to install", async () => {
+    stack = await voiceStack();
+    (stack.installer.plans.get("voice.engine.whisper") as any).verify = async () => {
+      throw new Error("does not load");
+    };
+    await stack.models.install("base");
+    await until(async () => (await stack.models.state("base")).state !== "downloading");
+    expect(await stack.models.state("base")).toEqual({ id: "base", state: "failed", code: "verify" });
+    // Another model was never asked for.
+    expect((await stack.models.state("tiny")).state).toBe("absent");
+    await stack.models.cancel("base");
+    expect((await stack.models.state("base")).state).toBe("absent");
+  });
+
+  it("R4 keeps the engine install another model waits for", async () => {
+    stack = await voiceStack();
+    stack.installer.held.add("voice.engine.whisper");
+    await stack.models.install("base");
+    await stack.models.install("tiny");
+    await stack.models.cancel("base");
+    expect((await stack.models.state("tiny")).state).toBe("downloading");
+    expect((await stack.installer.state("voice.engine.whisper")).state).toBe("downloading");
+    await stack.models.cancel("tiny");
+    expect((await stack.installer.state("voice.engine.whisper")).state).toBe("absent");
+  });
 });

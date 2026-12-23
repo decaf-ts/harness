@@ -64,6 +64,8 @@ export class VoiceModelsService extends Service {
   /** Models whose engine is being installed first. */
   private readonly chains = new Map<string, AbortController>();
   private readonly used = new Map<string, number>();
+  /** Models whose engine failed to install, until the next try. */
+  private readonly failed = new Map<string, VoiceInstallState>();
 
   constructor() {
     super();
@@ -86,6 +88,7 @@ export class VoiceModelsService extends Service {
     this.installer = installer;
     this.settings = settings;
     this.options = options;
+    this.failed.clear();
     const { platform = process.platform, arch = process.arch } = options;
     const env = captureEnvironment();
     const disposers: (() => void)[] = [];
@@ -178,7 +181,10 @@ export class VoiceModelsService extends Service {
       const engine = await this.planState(enginePlanId(model.engine));
       return { ...engine, id, ...(engine.state === "ready" && { state: "downloading" as const, progress: 0 }) };
     }
-    return { ...(await this.planState(modelPlanId(id))), id };
+    const own = await this.planState(modelPlanId(id));
+    const failure = this.failed.get(id);
+    if (failure && own.state === "absent" && !(await this.engineReady(model.engine))) return { ...failure, id };
+    return { ...own, id };
   }
 
   /**
@@ -193,6 +199,7 @@ export class VoiceModelsService extends Service {
     const model = this.model(id);
     const installer = this.required();
     if (this.chains.has(id)) return this.state(id);
+    this.failed.delete(id);
     if (await this.engineReady(model.engine)) {
       log.info("Installing a voice model", { model: id });
       return { ...installer.start(modelPlanId(id)), id };
@@ -227,11 +234,14 @@ export class VoiceModelsService extends Service {
     const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
     const model = this.model(id);
     const installer = this.required();
+    this.failed.delete(id);
     const chain = this.chains.get(id);
     if (chain) {
       chain.abort();
       this.chains.delete(id);
-      await installer.cancel(enginePlanId(model.engine));
+      // The engine install goes on while another model waits for it.
+      const awaited = [...this.chains.keys()].some((other) => this.model(other).engine === model.engine);
+      if (!awaited) await installer.cancel(enginePlanId(model.engine));
     }
     await installer.cancel(modelPlanId(id));
     log.info("Cancelled a voice model install", { model: id });
@@ -253,6 +263,7 @@ export class VoiceModelsService extends Service {
     if (installing || this.used.has(id)) {
       throw new VoiceError("The model is being used or installed", "VoiceModelBusyError", 409);
     }
+    this.failed.delete(id);
     await rm(this.required().path(model.folder), { recursive: true, force: true });
     const settings = await this.settings?.get(...ctxArgs);
     if (settings?.whisperModel === id) await this.settings?.update({ whisperModel: "" }, ...ctxArgs);
@@ -272,7 +283,9 @@ export class VoiceModelsService extends Service {
       await new Promise((resolve) => setTimeout(resolve, this.options.pollMs ?? 500));
       state = await installer.state(enginePlanId(model.engine));
     }
-    if (!chain.signal.aborted && state.state === "ready") installer.start(modelPlanId(model.id));
+    if (chain.signal.aborted) return;
+    if (state.state === "ready") installer.start(modelPlanId(model.id));
+    else if (state.state === "failed") this.failed.set(model.id, state);
   }
 
   private async planState(plan: string): Promise<VoiceInstallState> {
