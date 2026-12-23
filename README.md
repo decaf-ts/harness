@@ -1476,28 +1476,34 @@ defaults to `<workspaceRoot>/.harness/office/outputs`. See
 ### Shipped plugin: `@decaf-ts/harness-voice`
 
 Voice dictation (`plugins/voice`, manifest id `voice`, off by default): the
-microphone button of the chat composer records, transcribes and puts the text at
-the caret. It never sends the message. Click the button or press `F8` to start
-and again to stop, or hold the key while speaking; Escape cancels.
+microphone button of the chat composer records the microphone of the browser,
+transcribes it and puts the text where the caret was. It never sends the
+message. Press the button or `F8` to start and again to stop, or hold the key
+while speaking; Escape cancels. A recording shows a row with bars that follow the
+voice; silence or the longest duration of the settings also end it. With another
+conversation open when the text arrives, the button offers "Insert here".
 
-The recording engine is `@decaf-ts/for-os`, an optional peer: without it the
-plugin starts and `GET /voice/status` says what is missing. Turn the plugin on
-in Settings, Voice, or at boot:
+Turn the plugin on in Settings, Voice, or at boot:
 
 ```bash
 PLUGINS__ENABLED__0=@decaf-ts/harness-voice \
 node bin/harness.cjs web
 ```
 
-The same settings choose between the local model (`native`) and an
-OpenAI-compatible endpoint (`remote`), whose key goes to the encrypted secret
-store.
+Engines: the browser, local Whisper, local Parakeet, the light model of the
+optional `@decaf-ts/for-os` peer, or an OpenAI-compatible endpoint (its key goes
+to the encrypted secret store). "Automatic" takes the first usable one.
 
-Limits:
+Limits and repairs:
 
-- A recording has at most 29 seconds; the text of one that reaches the limit is kept for the next stop.
-- It uses the microphone of the machine that runs the server, so start, stop and cancel answer only to that machine.
-- The local model does not list Portuguese: use a remote endpoint for it.
+- A recording has at most the seconds of the settings: 2 to 600, default 120.
+- Models and engines are downloaded to `<harness home>/externals/models/` and
+  `externals/voice/`, checked by hash. Settings, Voice, Models installs and
+  removes them.
+- What is missing shows in Settings, Voice, Health, with a fix where the harness
+  has one and the command to run where it has none.
+- The browser opens the microphone only on HTTPS or `localhost`.
+- The light model has no Portuguese: use Whisper, Parakeet or an endpoint.
 
 See `plugins/voice/README.md` for the routes and every setting.
 

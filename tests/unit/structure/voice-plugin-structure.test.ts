@@ -43,4 +43,26 @@ describe("voice plugin structure", () => {
     const ui = readdirSync(join(PLUGIN_SRC, "ui"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
     expect(ui.filter((file) => /from ["'][^"']*backend/.test(read(join("ui", file))))).toEqual([]);
   });
+
+  it("C19 the server opens no microphone", () => {
+    const files = readdirSync(PLUGIN_SRC, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
+    const source = (file: string): string => readFileSync(join(PLUGIN_SRC, file), "utf8");
+    // A capture is a for-os recording started, or an FFmpeg run on an input device.
+    const capturing = files.filter(
+      (file) => !file.startsWith("ui") && /\.start\(\s*(?:\w+\.)?context\b|["']-f["'],\s*["'](?:pulse|alsa|avfoundation|dshow)/.test(source(file))
+    );
+    expect(capturing).toEqual([]);
+    expect(source("backend/engines/for-os.ts")).not.toMatch(/\.start\(/);
+    expect(files.filter((file) => /from ["']@decaf-ts\/for-os|import\(["']@decaf-ts\/for-os/.test(source(file)))).toEqual([
+      "backend/engines/for-os.ts",
+    ]);
+  });
+
+  it("C20 the guides have the new limits", () => {
+    for (const guide of ["plugins/voice/README.md", "README.md", "workdocs/5-HowToUse.md", "PARITY.md"]) {
+      const text = readFileSync(join(ROOT, guide), "utf8");
+      expect([guide, /29 ?s(econds?)?\b|2\.\.29|voice\/(start|stop|cancel)/.test(text)]).toEqual([guide, false]);
+      expect([guide, text.includes("externals/models")]).toEqual([guide, true]);
+    }
+  });
 });
