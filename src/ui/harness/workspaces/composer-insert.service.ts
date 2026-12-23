@@ -19,6 +19,25 @@ export interface ComposerInsertRequest {
   readonly id: number;
   /** Literal text to insert at the composer caret. */
   readonly text: string;
+  /** Where the text was asked to go; absent for the caret of the moment it is applied. */
+  readonly at?: ComposerInsertionPoint;
+}
+
+/**
+ * Where a text that arrives later has to go: the caret of one conversation's draft at the moment
+ * the point was taken.
+ * @interface ComposerInsertionPoint
+ * @memberOf module:harness-ui/workspaces/composer-insert
+ */
+export interface ComposerInsertionPoint {
+  /** Conversation of the draft; the key of its chips, so unstarted conversations differ by workspace. */
+  readonly sessionId: string;
+  /** Start of the selection. */
+  readonly start: number;
+  /** End of the selection; equal to `start` for a plain caret. */
+  readonly end: number;
+  /** Draft at that moment; the selection is only used while the draft is still this one. */
+  readonly draft: string;
 }
 
 /**
@@ -49,7 +68,8 @@ export interface ComposerReference {
 /**
  * @description Root signal store of composer insertions.
  * @summary `insert(text)` publishes a new request; the chat component applies each request
- * once. `addReference(path)` wraps a workspace-relative path as `@path ` for the files tab
+ * once. A text that arrives later (dictation) takes a point with `captureInsertion()` first and
+ * passes it to `insert(text, at)`. `addReference(path)` wraps a workspace-relative path as `@path ` for the files tab
  * `Add to chat` action.
  * @class DcfHarnessComposerInsertService
  * @memberOf module:harness-ui/workspaces/composer-insert
@@ -61,14 +81,43 @@ export class DcfHarnessComposerInsertService {
   /** Last insertion request, or `null` before the first one. */
   readonly request = signal<ComposerInsertRequest | null>(null);
 
+  private caretReader: (() => ComposerInsertionPoint | null) | null = null;
+
   /**
-   * Publishes text to insert at the composer caret.
-   * @param {string} text - Literal text, including any mention prefix and trailing space.
-   * @returns {void}
+   * Gives the service the caret of the composer on screen.
+   * @param {Function} read - Reads the open conversation's id (`""` before its first message), the
+   * selection and the draft, or `null` while there is no composer.
+   * @returns {() => void} Disposer that removes the reader while it is still the registered one.
    */
-  insert(text: string): void {
+  registerCaret(read: () => ComposerInsertionPoint | null): () => void {
+    this.caretReader = read;
+    return () => {
+      if (this.caretReader === read) this.caretReader = null;
+    };
+  }
+
+  /**
+   * Where the caret is now.
+   * @returns {ComposerInsertionPoint | null} The point, or `null` without a composer on screen.
+   */
+  captureInsertion(): ComposerInsertionPoint | null {
+    const point = this.caretReader?.() ?? null;
+    return point && { ...point, sessionId: this.keyOf(point.sessionId) };
+  }
+
+  /**
+   * Publishes text to insert in the composer.
+   * @param {string} text - Literal text, including any mention prefix and trailing space.
+   * @param {ComposerInsertionPoint} [at] - Point taken earlier; the text goes there, or to the
+   * present caret when the draft changed since. Without it, the present caret.
+   * @returns {boolean} `false`, with nothing published, when `at` is of a conversation that is not
+   * the open one: the caller keeps the text.
+   */
+  insert(text: string, at?: ComposerInsertionPoint): boolean {
+    if (at && this.captureInsertion()?.sessionId !== at.sessionId) return false;
     this.sequence += 1;
-    this.request.set({ id: this.sequence, text });
+    this.request.set({ id: this.sequence, text, at });
+    return true;
   }
 
   /**

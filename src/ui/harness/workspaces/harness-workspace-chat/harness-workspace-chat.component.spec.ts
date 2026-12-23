@@ -22,7 +22,7 @@ import type { AgentChatMessageView } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActivePlugins } from '../../right-panel/harness-right-panel/plugin-activity';
 import { registerWorkspaceBranchEntry } from '../workspace-branch.registry';
-import { registerWorkspaceComposerMicEntry } from '../composer-mic.registry';
+import { registerWorkspaceComposerMicEntry, workspaceComposerMicExpanded } from '../composer-mic.registry';
 import { GENERAL_VALUES } from '../../testing/general-values';
 import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
 import { DcfHarnessComposerInsertService } from '../composer-insert.service';
@@ -1549,6 +1549,92 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     } finally {
       dispose();
       setActivePlugins(null);
+    }
+  });
+
+  /** Puts a draft in the composer with the given selection. */
+  function draftWithSelection(value: string, start: number, end = start): void {
+    typeInto(value);
+    textarea().setSelectionRange(start, end);
+  }
+
+  /** Lets the insertion effect and the caret restore run. */
+  async function applyInsert(): Promise<void> {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    await flushAll();
+  }
+
+  it('C5 puts the text where the caret was', async () => {
+    const store = TestBed.inject(DcfHarnessComposerInsertService);
+    const send = vi.spyOn(fixture.componentInstance, 'handleSend');
+    draftWithSelection('abc', 1);
+    const caret = store.captureInsertion()!;
+    textarea().setSelectionRange(3, 3);
+
+    expect(store.insert('x', caret)).toBe(true);
+    await applyInsert();
+    expect(textarea().value).toBe('axbc');
+    expect([textarea().selectionStart, textarea().selectionEnd]).toEqual([2, 2]);
+
+    draftWithSelection('hello world', 0, 5);
+    store.insert('bye', store.captureInsertion()!);
+    await applyInsert();
+    expect(textarea().value).toBe('bye world');
+    expect(send).not.toHaveBeenCalled();
+    expect(store.request()).toBeNull();
+  });
+
+  it('C6 loses no typed letter', async () => {
+    const store = TestBed.inject(DcfHarnessComposerInsertService);
+    draftWithSelection('abc', 0, 2);
+    const caret = store.captureInsertion()!;
+    draftWithSelection('abcd', 4);
+
+    store.insert('x', caret);
+    await applyInsert();
+    expect(textarea().value).toBe('abcdx');
+  });
+
+  it('refuses a text meant for a conversation that is not the open one', async () => {
+    const store = TestBed.inject(DcfHarnessComposerInsertService);
+    page.activeSessionId.set('session-a');
+    await flushAll();
+    draftWithSelection('abc', 1);
+    const caret = store.captureInsertion()!;
+    page.activeSessionId.set('session-b');
+    await flushAll();
+    const before = textarea().value;
+
+    expect(store.insert('x', caret)).toBe(false);
+    await applyInsert();
+    expect(textarea().value).toBe(before);
+  });
+
+  it('hides the other controls while the mic seat has the row, and keeps Stop', async () => {
+    const dispose = registerWorkspaceComposerMicEntry({ id: 'test.mic', component: TestMicSeatComponent });
+    const hidden = (selector: string): boolean => root().querySelector(selector)!.closest('.hidden') !== null;
+    const plus = '[data-testid="workspace-composer-plus"]';
+    const approval = 'ngx-decaf-harness-workspace-approval-selector';
+    try {
+      workspaceComposerMicExpanded.set(true);
+      await flushAll();
+      const seat = root().querySelector('[data-testid="test-mic-seat"]');
+      expect([hidden(plus), hidden(approval), hidden('[data-action="send"] button')]).toEqual([true, true, true]);
+      expect(hidden('[data-testid="test-mic-seat"]')).toBe(false);
+
+      chat.running.set(true);
+      await flushAll();
+      expect(hidden('[data-action="stop"] button')).toBe(false);
+
+      chat.running.set(false);
+      workspaceComposerMicExpanded.set(false);
+      await flushAll();
+      expect([hidden(plus), hidden(approval), hidden('[data-action="send"] button')]).toEqual([false, false, false]);
+      expect(root().querySelector('[data-testid="test-mic-seat"]')).toBe(seat);
+    } finally {
+      workspaceComposerMicExpanded.set(false);
+      dispose();
     }
   });
 });

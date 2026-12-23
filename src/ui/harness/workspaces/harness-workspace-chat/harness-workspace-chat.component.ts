@@ -102,11 +102,15 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../api/harness-api
 import { HarnessPreferencesService } from "../../settings/harness-preferences.service";
 import { isPluginActive } from "../../right-panel/harness-right-panel/plugin-activity";
 import { workspaceBranchEntry } from "../workspace-branch.registry";
-import { workspaceComposerMicEntry } from "../composer-mic.registry";
+import {
+  workspaceComposerMicEntry,
+  workspaceComposerMicExpanded,
+} from "../composer-mic.registry";
 import { componentOf, requestComponent } from "../../right-panel/harness-right-panel/lazy-component";
 import {
   harnessWorkspaceAttachmentInputTheme,
   harnessWorkspaceChatTheme,
+  harnessWorkspaceCaptureComposerTheme,
   harnessWorkspaceComposerTheme,
   harnessWorkspaceCodeBlockTheme,
   harnessWorkspaceConversationTheme,
@@ -194,6 +198,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly messageActionsTheme = harnessWorkspaceMessageActionsTheme;
   /** Composer theme override carrying the harness card look. */
   protected readonly composerTheme = harnessWorkspaceComposerTheme;
+  protected readonly captureComposerTheme = harnessWorkspaceCaptureComposerTheme;
   /** Attachment-input theme override for the 28 px ghost-circle attach button. */
   protected readonly attachmentInputTheme = harnessWorkspaceAttachmentInputTheme;
   /** Context reading of the open session, or `null` when no session is open. */
@@ -251,6 +256,10 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     const type = componentOf(entry);
     return type ? { entry, type } : null;
   });
+  /** Whether the microphone seat has the whole row: the other controls of the row are hidden. */
+  protected readonly micExpanded = computed(
+    () => this.micSeat() !== null && workspaceComposerMicExpanded()
+  );
   /** Host inputs forwarded to the microphone-seat component. */
   protected readonly micSeatInputs = computed<Record<string, unknown>>(() =>
     this.seatInputs(this.micSeat()?.entry)
@@ -358,7 +367,14 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       const composer = this.composer();
       if (!request || !composer || request.id === this.appliedInsertId) return;
       this.appliedInsertId = request.id;
-      untracked(() => composer.insertAtCursor(request.text));
+      untracked(() => {
+        if (!request.at) return composer.insertAtCursor(request.text);
+        // Consumed: a chat mounted later must not put a dictated text in the draft a second time.
+        this.composerInsert.request.set(null);
+        if (this.composerInsert.captureInsertion()?.sessionId === request.at.sessionId) {
+          composer.insertAtCursor(request.text, request.at);
+        }
+      });
     });
     effect(() => {
       this.navigationItems();
@@ -383,6 +399,14 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
         this.applyClaim(row);
       });
     });
+    this.destroyRef.onDestroy(
+      this.composerInsert.registerCaret(() => {
+        const composer = this.composer();
+        return composer
+          ? { sessionId: this.page.activeSessionId() ?? "", ...composer.insertionPoint() }
+          : null;
+      })
+    );
     this.destroyRef.onDestroy(() => {
       this.transcriptScroller?.removeEventListener("scroll", this.onTranscriptScroll);
     });

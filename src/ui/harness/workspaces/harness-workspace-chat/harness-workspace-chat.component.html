@@ -249,7 +249,7 @@
     <ngx-decaf-chat-composer
       #composer
       [className]="theme.composerCard"
-      [theme]="composerTheme"
+      [theme]="micExpanded() ? captureComposerTheme : composerTheme"
       [background]="'default'"
       [placeholder]="'harness.workspace.composer.placeholder'"
       [sendLabel]="'harness.workspace.composer.send'"
@@ -353,7 +353,7 @@
         />
       </div>
       <div chatComposerEnd [class]="theme.endSelectors">
-        <ngx-decaf-harness-workspace-approval-selector [disabled]="running()" />
+        <ngx-decaf-harness-workspace-approval-selector [class.hidden]="micExpanded()" [disabled]="running()" />
         @if (micSeat(); as seat) {
           <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="micSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
         } @else {

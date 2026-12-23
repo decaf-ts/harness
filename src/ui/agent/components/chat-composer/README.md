@@ -61,6 +61,9 @@ The composer owns the rounded card and bottom action row. Project an attachment 
 
 Visible labels and status text use the `component.agent.composer` English and Portuguese catalog entries. The prompt placeholder uses `promptPlaceholder`. Focus indicators and action target sizes are included in the component theme.
 
+- `insertionPoint()` reads the selection and the draft; `insertAtCursor(text, at)` replaces that selection
+  while the draft is unchanged, and uses the present caret otherwise.
+
 ## Testing
 
 The spec checks the signal contract, both projected slots and the default slot, send/stop click and Enter behavior, every theme slot, dark mode, accessible names, and focus targets.

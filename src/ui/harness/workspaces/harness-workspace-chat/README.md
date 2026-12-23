@@ -60,6 +60,14 @@ button stays. The voice plugin registers its working mic button here.
 When the composer is 468 px wide or less the approval selector shows only its icon, with the
 current mode in a tooltip.
 
+While the component in the seat sets `workspaceComposerMicExpanded` (it records), the row is its
+own: the plus, context meter, model and approval selectors and Send are hidden with a class, not
+destroyed, so their state stays. Stop of a running agent stays visible.
+
+A text that arrives later goes through `DcfHarnessComposerInsertService`: `captureInsertion()` takes
+the caret first and `insert(text, at)` puts the text there. A draft changed meanwhile gets it at the
+present caret; another open conversation gets nothing and `insert` returns `false`.
+
 ## Model of a conversation
 
 A model is identified by provider and id. `WorkspaceService` chooses it with `startingModel`

@@ -156,6 +156,18 @@ export const harnessWorkspaceComposerTheme: Partial<IChatComposerTheme> = {
     'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/arrow-up.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
 };
 
+/**
+ * Composer theme while the microphone seat has the whole row: the selectors and Send are hidden,
+ * still in the page with their state, and the end slot takes the width. Stop stays: a running agent
+ * can be stopped during a recording.
+ */
+export const harnessWorkspaceCaptureComposerTheme: Partial<IChatComposerTheme> = {
+  ...harnessWorkspaceComposerTheme,
+  start: 'hidden',
+  end: 'flex min-w-0 flex-1 items-center justify-end gap-1.5',
+  send: 'hidden',
+};
+
 /** Attachment-input theme override: the 28 px ghost-circle attach button of the workspace toolbar. */
 export const harnessWorkspaceAttachmentInputTheme: Partial<IChatAttachmentInputTheme> = {
   root: 'dcf-chat-attachment-input relative inline-flex items-center',

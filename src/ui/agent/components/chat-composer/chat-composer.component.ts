@@ -302,12 +302,21 @@ export class DcfChatComposerComponent implements IDecafComponent {
     this.setDraft(this.draft().slice(0, start) + this.draft().slice(end));
   }
 
-  /** Insert text at the current selection and restore the caret after it. No-op when disabled. */
-  insertAtCursor(text: string): void {
-    if (this.disabled()) return;
+  /** The current selection of the input and the draft it belongs to. */
+  insertionPoint(): { start: number; end: number; draft: string } {
     const textarea = this.textareaElement();
     const start = textarea?.selectionStart ?? this.draft().length;
-    const end = textarea?.selectionEnd ?? start;
+    return { start, end: textarea?.selectionEnd ?? start, draft: this.draft() };
+  }
+
+  /**
+   * Insert text at the current selection and restore the caret after it. No-op when disabled.
+   * With `at`, taken earlier by {@link insertionPoint}, the text replaces that selection instead,
+   * as long as the draft is still the one it was taken from.
+   */
+  insertAtCursor(text: string, at?: { start: number; end: number; draft: string }): void {
+    if (this.disabled()) return;
+    const { start, end } = at && at.draft === this.draft() ? at : this.insertionPoint();
     const next = this.draft().slice(0, start) + text + this.draft().slice(end);
     this.draft.set(next);
     this.valueChange.emit(next);

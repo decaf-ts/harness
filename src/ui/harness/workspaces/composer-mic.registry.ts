@@ -5,7 +5,8 @@
  * microphone button of the composer (`chat-region.composer.microphone`): the voice plugin
  * registers its mic button here, with the id of the plugin that owns it. The chat draws the
  * entry while its plugin is active; otherwise (and while no entry is registered) it keeps the
- * always-disabled plain button of today.
+ * always-disabled plain button of today. While the seat asks for the row
+ * ({@link workspaceComposerMicExpanded}) the chat hides its other controls.
  */
 import { signal, type EnvironmentInjector, type Type } from '@angular/core';
 import type { ComponentLoader } from '../right-panel/harness-right-panel/lazy-component';
@@ -37,6 +38,13 @@ export interface WorkspaceComposerMicEntry {
 }
 
 const registered = signal<WorkspaceComposerMicEntry | null>(null);
+
+/**
+ * Set by the component in the seat while it needs the whole row of the composer (recording): the
+ * chat hides the other controls of the row without destroying them, except the button that stops a
+ * running agent. The component sets it back to `false`, also when it is destroyed.
+ */
+export const workspaceComposerMicExpanded = signal(false);
 
 /** Entry registered for the chat composer microphone seat, or `null`. */
 export const workspaceComposerMicEntry = registered.asReadonly();

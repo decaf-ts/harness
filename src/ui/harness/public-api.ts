@@ -289,7 +289,7 @@ export type {
 export { HarnessWorkspaceSessionPage } from "./workspaces/harness-workspace-session.page";
 export { HarnessWorkspaceChatComponent } from "./workspaces/harness-workspace-chat/harness-workspace-chat.component";
 export { DcfHarnessComposerInsertService } from "./workspaces/composer-insert.service";
-export type { ComposerInsertRequest, ComposerReference } from "./workspaces/composer-insert.service";
+export type { ComposerInsertRequest, ComposerInsertionPoint, ComposerReference } from "./workspaces/composer-insert.service";
 export { DcfHarnessComposerReferenceChipComponent } from "./workspaces/harness-composer-reference-chip/harness-composer-reference-chip.component";
 export { HarnessWorkspaceSidebarComponent } from "./workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component";
 export { HarnessWorkspaceTopbarComponent } from "./workspaces/harness-workspace-topbar/harness-workspace-topbar.component";
@@ -307,6 +307,7 @@ export type { WorkspaceBranchEntry } from "./workspaces/workspace-branch.registr
 export {
   registerWorkspaceComposerMicEntry,
   workspaceComposerMicEntry,
+  workspaceComposerMicExpanded,
 } from "./workspaces/composer-mic.registry";
 export type { WorkspaceComposerMicEntry } from "./workspaces/composer-mic.registry";
 export {
