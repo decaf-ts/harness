@@ -1,6 +1,6 @@
 # Voice 5a: implementation report
 
-Branch `voice-microphone`. Commits `2fec2aa0` (server), `e7ee85fc` (chat), `3202f85a` (settings).
+Branch `voice-microphone`. Commits `2fec2aa0` (server), `e7ee85fc` (chat), `3202f85a` (settings), `f2063298` (release on a left page, conversation test, chat README).
 
 ## What changed
 
@@ -36,7 +36,8 @@ Not from the DSH (approved in the plan): level microphone for the browser engine
 ## Decisions flagged
 
 - DECISION FLAGGED FOR REVIEW: tests the plan did not list were changed, because approved criteria contradict them. Layout spec: C6 (restore also saves `shortcutMode`), C21 (one level microphone now opens; language `pt`, not the browser's `pt-BR`), C9 (note text), C20 "waits", C23 "refused choice" and "engine that cannot run" (`mockClear` after open, since the card itself asks status and microphone; claim unchanged), C19 retitled "opens the microphone only for the card". Server: the defaults test lists `shortcutMode`. Mic spec C12 retitled.
-- DECISION FLAGGED FOR REVIEW: the microphone card also releases when another route is shown (`Router` `NavigationEnd`) vs only on destroy and hidden tab (DSH). `IonicRouteStrategy` can keep a left page alive (AC 7).
+- DECISION FLAGGED FOR REVIEW: `plugins/chat/src/ui/components/chat/README.md` changed (outside the plan's list): it said Send is hidden during a capture.
+- DECISION FLAGGED FOR REVIEW: the microphone card also releases when another route is shown (`Router` `NavigationEnd`) vs only on destroy and hidden tab (DSH). `IonicRouteStrategy` keeps a left page alive (AC 7; `settings-menu.component.ts:134`) and Ionic detaches it from change detection, so the release is done in the handlers, not only in the effect. The voice card is shown only at `/settings/voice` (`settings-menu.component.ts:105,154`, `findPluginSettings` in `plugin-settings.registry.ts:265`), so comparing with the path at construction does not close it while looked at.
 - DECISION FLAGGED FOR REVIEW: a microphone that has an id but no name is listed as "Microfone sem nome", and choosing it saves the system default vs not listing it. The row keeps names.
 - DECISION FLAGGED FOR REVIEW: `shortcutMode` has no `@required`, like the other later fields, so a row without it is accepted and reads `toggle`.
 - DECISION FLAGGED FOR REVIEW: the capture test card keeps its level bar hidden with the browser engine (its look must not change), although its level microphone now opens.
@@ -48,15 +49,25 @@ Not from the DSH (approved in the plan): level microphone for the browser engine
 
 ## Proofs
 
-- `check_proofs.py voice-5a-microphone`: 26 pass, 0 fail (`proofs.md`), at `3202f85a`.
-- Screen specs: 131 passed, 6 files. Server: 86 passed, 9 suites.
+- `check_proofs.py voice-5a-microphone`: 26 pass, 0 fail (`proofs.md`), at `f2063298`.
+- Screen specs: 132 passed, 6 files. Server: 86 passed, 9 suites.
 - `tsc` (root, app) and the voice build: no error. `eslint` on the changed files: clean.
 - `tests/unit/structure`: 118 passed, 1 failed (`usage plugin structure > C48`, the task says it fails on the base too; not re-run there, not touched).
 - The chat spec prints `this.api.sessionApprovals is not a function` four times and still passes; the chat spec fake has no such method, not checked on the base.
 
+## Builds
+
+After the last code change: `npm run build` and `npm run build:plugins`, exit 0. `npm run build` rewrote `src/frontend/src/environments/environment.ts` (patch-env); it was restored, and `npm start` writes it again. The Angular client is compiled by the dev server of `npm start`; no `ng build` was run.
+
+Pending for the orchestrator: asking each `VoiceClient` route once on the built server (plan, Implementation notes). No server was started here.
+
+## Documented symbols
+
+`VoiceShortcutMode`, `voiceShortcutModeOptions`, `VoiceSettings.shortcutMode`, `VoiceStatusView.shortcutMode`, `VoiceRecorder` (class, `preview`, `start`, `setGain`, `level`), `DictationOptions.locale`, `DictationRun.start`, `DictationRun.level`, `VoiceDevices`, `DcfHarnessVoiceMicrophoneComponent` (class, `level`, `failure`, `browserEngine`, `options`, `handleVisibility`, `open`, `describe`), `DcfHarnessVoiceShortcutComponent`, `DcfHarnessVoiceMicButtonComponent` (module, key and focus handlers), `voiceMicrophoneTheme`, `harnessWorkspaceCaptureComposerTheme`, `FakeBrowser`.
+
 ## Not verified
 
-Nothing was run in a browser or with a real microphone: the permission prompt, the real levels, the look of the 8 bars beside the list, the capture row, window blur and the route release in the running application.
+Nothing was run in a browser or with a real microphone: the permission prompt, the real levels, the look of the 8 bars beside the list, the capture row, window blur and the route release in the running application. With no language chosen the recognition now gets the code of the application (`pt`, no region) instead of the browser's `pt-BR`, as AC 17 asks: try it with a real recognition.
 
 ## Tokens
 

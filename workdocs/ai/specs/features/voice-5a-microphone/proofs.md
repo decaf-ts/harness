@@ -1,6 +1,6 @@
 # voice-5a-microphone proofs
 
-**HEAD**: 3202f85a
+**HEAD**: f2063298
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 26 pass, 0 fail
@@ -61,17 +61,17 @@ TypeError: this.api.sessionApprovals is not a function
 ```
     ✓ allows the loopback address ::ffff:127.0.0.1
     ✓ refuses 192.168.0.10 with the machine-only reason
-    ✓ refuses 10.0.0.2 with the machine-only reason
+    ✓ refuses 10.0.0.2 with the machine-only reason (1 ms)
     ✓ refuses ::2 with the machine-only reason
     ✓ refuses ::ffff:192.168.0.10 with the machine-only reason
     ✓ refuses  with the machine-only reason
     ✓ refuses    with the machine-only reason
     ✓ refuses undefined with the machine-only reason
-    ✓ refuses null with the machine-only reason
+    ✓ refuses null with the machine-only reason (1 ms)
 
 Test Suites: 9 passed, 9 total
 Tests:       86 passed, 86 total
 Snapshots:   0 total
-Time:        6.644 s, estimated 7 s
+Time:        6.49 s, estimated 7 s
 Ran all test suites matching /tests/unit.
 ```
