@@ -150,6 +150,15 @@ describe("the saved calls", () => {
     await expect(service.days("2026-02-30", "2026-12-31")).rejects.toMatchObject({ code: 400 });
   });
 
+  it("answers no saved call while the tracking is off", async () => {
+    await start();
+    call();
+    expect(await service.saved("2026-12-10", "2026-12-10")).toHaveLength(1);
+    await service.dispose();
+    expect(await service.saved("2026-12-10", "2026-12-10")).toEqual([]);
+    expect(await service.days("2026-12-10", "2026-12-10")).toEqual([]);
+  });
+
   it("C6 a failed save does not break the turn", async () => {
     await start();
     const failing = jest
