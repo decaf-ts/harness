@@ -13,8 +13,25 @@ export default [
   ...tseslint.configs.recommended,
   eslintConfigPrettier,
   {
+    files: ["src/ui/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?:\\.\\./)+(?:src/)?(?:backend|frontend)(?:/|$)",
+              message: "the chat ui imports no backend folder and nothing of src/frontend",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }],
     },
   },
 ];

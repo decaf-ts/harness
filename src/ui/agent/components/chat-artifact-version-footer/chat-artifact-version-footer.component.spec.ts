@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DcfChatArtifactVersionFooterComponent } from './chat-artifact-version-footer.component';
 import { chatArtifactVersionFooterTheme } from './theme';
-import type { AgentChatArtifactVersionEntry } from '../../types';
+import type { AgentChatArtifactVersionEntry } from '@decaf-ts/harness-chat/shared';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_version_footer.navigation': 'Artifact versions',

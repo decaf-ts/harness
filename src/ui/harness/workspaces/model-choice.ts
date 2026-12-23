@@ -3,7 +3,7 @@
  * @description Which model a conversation starts with.
  */
 import type { IModelRoute } from '@decaf-ts/harness/shared';
-import type { AgentChatModel } from '../../agent/types';
+import type { AgentChatModel } from '@decaf-ts/harness-chat/shared';
 
 /** The offered model of a provider and id, or `null`. */
 export function findModel(

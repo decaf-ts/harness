@@ -27,9 +27,9 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatVisibility } from '../../types';
+import type { AgentChatVisibility } from '@decaf-ts/harness-chat/shared';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { chatVisibilitySelectorTheme } from './theme';
 import type { IChatVisibilitySelectorTheme } from './theme';
 
@@ -40,7 +40,7 @@ const VISIBILITIES: AgentChatVisibility[] = ['private', 'shared'];
 @Component({
   selector: 'ngx-decaf-chat-visibility-selector',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, DcfChatIconComponent, HarnessInnerAriaDirective],
+  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, DcfHarnessChatIconComponent, HarnessInnerAriaDirective],
   templateUrl: './chat-visibility-selector.component.html',
   styleUrl: './chat-visibility-selector.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,4 +1,4 @@
-import { resolveProviderMark } from "../../../src/ui/agent/utils/providerMark";
+import { resolveProviderMark } from "../../../plugins/chat/src/shared/providerMark";
 
 describe("resolveProviderMark", () => {
   it("gives the mock provider the decaf brand mark", () => {

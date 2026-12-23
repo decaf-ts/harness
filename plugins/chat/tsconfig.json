@@ -20,7 +20,8 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": { "@decaf-ts/harness/shared": ["../../lib/types/shared/index.d.mts"] }
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist", "tests", "src/ui"]

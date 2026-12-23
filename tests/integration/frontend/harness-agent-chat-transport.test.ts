@@ -26,7 +26,7 @@ import { GraphExecutionEventType } from "@decaf-ts/as-graph/shared";
 import type {
   AgentChatRunDescriptor,
   AgentChatTransportHandlers,
-} from "@harness/agent";
+} from "@decaf-ts/harness-chat/shared";
 import type { GraphRunEventEnvelope } from "@decaf-ts/as-graph/shared";
 import { HarnessError } from "../../../src/shared/errors";
 import {

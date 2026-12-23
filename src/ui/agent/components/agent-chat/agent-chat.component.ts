@@ -39,9 +39,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { GraphWorkflowDocument } from '@decaf-ts/as-graph/shared';
 import { graphAuthMetadataOf } from '@decaf-ts/as-graph/shared';
 import { GraphTranslateService } from '@decaf-ts/for-angular/diagrams';
-import { AgentTranslateFallbackPipe } from '../../i18n/agent-translate-fallback.pipe';
-import { AgentChatService } from '../../services/AgentChatService';
-import { AGENT_CHAT_HISTORY_SOURCE, AGENT_CHAT_KNOWLEDGE_BASE_SOURCE } from '../../tokens/agent-chat.tokens';
+import { AgentTranslateFallbackPipe } from '@decaf-ts/harness-chat/ui';
+import { AgentChatService } from '@decaf-ts/harness-chat/ui';
+import { AGENT_CHAT_HISTORY_SOURCE, AGENT_CHAT_KNOWLEDGE_BASE_SOURCE } from '@decaf-ts/harness-chat/ui';
 import type {
   AgentChatAttachment,
   AgentChatHistoryEntry,
@@ -58,23 +58,23 @@ import type {
   AgentChatStagedAttachment,
   AgentChatTranscriptDownload,
   AgentChatVisibility,
-} from '../../types';
-import { DcfChatConversationComponent } from '../chat-conversation/chat-conversation.component';
-import { DcfChatMessageComponent } from '../chat-message/chat-message.component';
-import { DcfChatMessageActionsComponent } from '../chat-message-actions/chat-message-actions.component';
+} from '@decaf-ts/harness-chat/shared';
+import { DcfHarnessChatConversationComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatMessageComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatMessageActionsComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatMessageEditorComponent } from '../chat-message-editor/chat-message-editor.component';
-import { DcfChatThinkingMessageComponent } from '../chat-thinking-message/chat-thinking-message.component';
-import { DcfChatGreetingComponent } from '../chat-greeting/chat-greeting.component';
-import { DcfChatComposerComponent } from '../chat-composer/chat-composer.component';
-import { DcfChatAttachmentInputComponent } from '../chat-attachment-input/chat-attachment-input.component';
-import { DcfChatAttachmentPreviewComponent } from '../chat-attachment-preview/chat-attachment-preview.component';
+import { DcfHarnessChatThinkingMessageComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatGreetingComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatComposerComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatAttachmentInputComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatAttachmentPreviewComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatSuggestedActionsComponent } from '../chat-suggested-actions/chat-suggested-actions.component';
-import { DcfChatSlashCommandsComponent } from '../chat-slash-commands/chat-slash-commands.component';
-import { DcfChatModelSelectorComponent } from '../chat-model-selector/chat-model-selector.component';
+import { DcfHarnessChatSlashCommandsComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatModelSelectorComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatVisibilitySelectorComponent } from '../chat-visibility-selector/chat-visibility-selector.component';
 import { DcfChatHistoryComponent } from '../chat-history/chat-history.component';
 import { DcfChatKnowledgeBaseSelectorComponent } from '../chat-knowledge-base-selector/chat-knowledge-base-selector.component';
-import { DcfChatTelemetryComponent } from '../chat-telemetry/chat-telemetry.component';
+import { DcfHarnessChatTelemetryComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatStructuredObjectComponent } from '../chat-structured-object/chat-structured-object.component';
 import { DcfChatHeaderComponent } from '../chat-header/chat-header.component';
 import { AngularEngineKeys, Dynamic, NgxMediaService } from '@decaf-ts/for-angular';
@@ -96,22 +96,22 @@ import type { IAgentChatTheme } from './theme';
   imports: [
     CommonModule,
     AgentTranslateFallbackPipe,
-    DcfChatConversationComponent,
-    DcfChatMessageComponent,
-    DcfChatMessageActionsComponent,
+    DcfHarnessChatConversationComponent,
+    DcfHarnessChatMessageComponent,
+    DcfHarnessChatMessageActionsComponent,
     DcfChatMessageEditorComponent,
-    DcfChatThinkingMessageComponent,
-    DcfChatGreetingComponent,
-    DcfChatComposerComponent,
-    DcfChatAttachmentInputComponent,
-    DcfChatAttachmentPreviewComponent,
+    DcfHarnessChatThinkingMessageComponent,
+    DcfHarnessChatGreetingComponent,
+    DcfHarnessChatComposerComponent,
+    DcfHarnessChatAttachmentInputComponent,
+    DcfHarnessChatAttachmentPreviewComponent,
     DcfChatSuggestedActionsComponent,
-    DcfChatSlashCommandsComponent,
-    DcfChatModelSelectorComponent,
+    DcfHarnessChatSlashCommandsComponent,
+    DcfHarnessChatModelSelectorComponent,
     DcfChatVisibilitySelectorComponent,
     DcfChatHistoryComponent,
     DcfChatKnowledgeBaseSelectorComponent,
-    DcfChatTelemetryComponent,
+    DcfHarnessChatTelemetryComponent,
     DcfChatStructuredObjectComponent,
     DcfChatHeaderComponent,
   ],
@@ -200,9 +200,9 @@ export class DcfAgentChatComponent implements IDecafComponent, OnInit {
   /** Local visibility state (optimistic; there is no backend in demo mode). */
   readonly currentVisibility = signal<AgentChatVisibility>('private');
   /** Reference to the composed composer for slash-command insertion and focus. */
-  readonly composer = viewChild(DcfChatComposerComponent);
+  readonly composer = viewChild(DcfHarnessChatComposerComponent);
   /** Hidden attachment input reference used by the legacy attach action. */
-  readonly attachmentInput = viewChild(DcfChatAttachmentInputComponent);
+  readonly attachmentInput = viewChild(DcfHarnessChatAttachmentInputComponent);
 
   /** Transcript messages (from {@link AgentChatService.messages}). */
   readonly messages = computed(() => this.service.messages());

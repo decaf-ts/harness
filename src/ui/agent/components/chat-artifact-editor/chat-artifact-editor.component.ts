@@ -22,9 +22,9 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfCodeEditorComponent } from '@decaf-ts/for-angular/code-editor';
-import type { AgentChatArtifactKind } from '../../types';
-import { safeMediaUrl } from '../../utils/agentMediaUrl';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import type { AgentChatArtifactKind } from '@decaf-ts/harness-chat/shared';
+import { safeMediaUrl } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { chatArtifactEditorTheme } from './theme';
 import type { IChatArtifactEditorTheme } from './theme';
 
@@ -40,7 +40,7 @@ const KIND_ICONS: Record<AgentChatArtifactKind, string> = {
 @Component({
   selector: 'ngx-decaf-chat-artifact-editor',
   standalone: true,
-  imports: [CommonModule, DcfChatIconComponent, DcfCodeEditorComponent, DcfEmptyStateComponent, DcfImageComponent, TranslatePipe],
+  imports: [CommonModule, DcfHarnessChatIconComponent, DcfCodeEditorComponent, DcfEmptyStateComponent, DcfImageComponent, TranslatePipe],
   templateUrl: './chat-artifact-editor.component.html',
   styleUrl: './chat-artifact-editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -28,8 +28,8 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { Observable, Subscription } from 'rxjs';
-import { AGENT_CHAT_HISTORY_SOURCE } from '../../tokens/agent-chat.tokens';
-import type { AgentChatHistoryEntry, AgentChatHistorySource } from '../../types';
+import { AGENT_CHAT_HISTORY_SOURCE } from '@decaf-ts/harness-chat/ui';
+import type { AgentChatHistoryEntry, AgentChatHistorySource } from '@decaf-ts/harness-chat/shared';
 import { DcfChatHistoryItemComponent } from '../chat-history-item/chat-history-item.component';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatHistoryTheme } from './theme';

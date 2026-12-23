@@ -33,7 +33,7 @@ join and the dark palette through the DOM.
 
 The footer projects attachment intake into the composer's `chatComposerStart` slot, with model and visibility selectors in `chatComposerEnd`. Suggested actions, slash commands, and staged attachment previews stay above the composer card.
 
-Content marked `agentChatTrailing` is projected inside `ngx-decaf-chat-conversation`, after the thinking indicator, so a host can append its own trailing status row to the transcript (`agent-chat.component.spec.ts`, the `agentChatTrailing` test).
+Content marked `agentChatTrailing` is projected inside `ngx-decaf-harness-chat-conversation`, after the thinking indicator, so a host can append its own trailing status row to the transcript (`agent-chat.component.spec.ts`, the `agentChatTrailing` test).
 
 ## Consumer API
 

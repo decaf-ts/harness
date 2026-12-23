@@ -5,7 +5,7 @@
 >
   <header [class]="theme.header">
     <span [class]="theme.kind" data-slot="kind">
-      <ngx-decaf-chat-icon [name]="kindIcon()" [size]="13" />
+      <ngx-decaf-harness-chat-icon [name]="kindIcon()" [size]="13" />
       {{ ('component.agent.artifact_editor.kind.' + kind()) | translate }}
     </span>
     @if (language()) {

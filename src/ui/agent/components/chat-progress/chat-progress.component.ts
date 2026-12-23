@@ -21,7 +21,7 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatProgressEvent } from '../../types';
+import type { AgentChatProgressEvent } from '@decaf-ts/harness-chat/shared';
 import { chatProgressTheme } from './theme';
 import type { IChatProgressTheme } from './theme';
 

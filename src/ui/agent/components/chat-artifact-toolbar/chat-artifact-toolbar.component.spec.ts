@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { of, Subject } from 'rxjs';
-import type { AgentChatArtifactKind, AgentChatArtifactTool } from '../../types';
+import type { AgentChatArtifactKind, AgentChatArtifactTool } from '@decaf-ts/harness-chat/shared';
 import { DcfChatArtifactToolbarComponent } from './chat-artifact-toolbar.component';
 import { DEFAULT_AGENT_CHAT_ARTIFACT_TOOLS, chatArtifactToolbarTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';
@@ -125,7 +125,7 @@ describe('DcfChatArtifactToolbarComponent', () => {
   it('renders library components for every control and state', () => {
     const fixture = mount();
     expect(tools(fixture)).toHaveLength(4);
-    expect(host(fixture).querySelectorAll('ngx-decaf-chat-icon')).toHaveLength(4);
+    expect(host(fixture).querySelectorAll('ngx-decaf-harness-chat-icon')).toHaveLength(4);
   });
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
     const fixture = mount({ selected: 'image', tools: [{ kind: 'text', labelKey: 'custom.text' }] });

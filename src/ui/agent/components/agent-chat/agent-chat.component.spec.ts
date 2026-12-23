@@ -32,7 +32,7 @@ import { isGraphRunTerminalEventType } from '@decaf-ts/as-graph/shared';
 import type { GraphRunEventEnvelope } from '@decaf-ts/as-graph/shared';
 import type { UIMessageChunk } from 'ai';
 
-import { AGENT_CHAT_HISTORY_SOURCE, AGENT_CHAT_TRANSPORT } from '../../tokens/agent-chat.tokens';
+import { AGENT_CHAT_HISTORY_SOURCE, AGENT_CHAT_TRANSPORT } from '@decaf-ts/harness-chat/ui';
 import type {
   AgentChatHistoryEntry,
   AgentChatMessageAction,
@@ -40,13 +40,13 @@ import type {
   AgentChatSdkTransport,
   AgentChatSideChannelHandlers,
   AgentChatUIMessage,
-} from '../../types';
-import { AgentChatEnvelopeChunkProducer } from '../../services/agentEnvelopeChunks';
-import { DcfChatAttachmentInputComponent } from '../chat-attachment-input/chat-attachment-input.component';
-import { DcfChatComposerComponent } from '../chat-composer/chat-composer.component';
-import { DcfChatConversationComponent } from '../chat-conversation/chat-conversation.component';
+} from '@decaf-ts/harness-chat/shared';
+import { AgentChatEnvelopeChunkProducer } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatAttachmentInputComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatComposerComponent } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatConversationComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatHeaderComponent } from '../chat-header/chat-header.component';
-import { DcfChatMessageActionsComponent } from '../chat-message-actions/chat-message-actions.component';
+import { DcfHarnessChatMessageActionsComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatHistoryComponent } from '../chat-history/chat-history.component';
 import { DcfChatMessageEditorComponent } from '../chat-message-editor/chat-message-editor.component';
 import { DcfAgentChatComponent } from './agent-chat.component';
@@ -342,7 +342,7 @@ describe('DcfAgentChatComponent', () => {
   it('renders the empty transcript state before any message', () => {
     fixture = mount(transport);
 
-    expect(element().querySelector('ngx-decaf-chat-conversation [data-slot="empty"]')).not.toBeNull();
+    expect(element().querySelector('ngx-decaf-harness-chat-conversation [data-slot="empty"]')).not.toBeNull();
     // The greeting has its own `message` slot; chat messages carry a role.
     expect(element().querySelectorAll('[data-slot="message"][data-role]')).toHaveLength(0);
     expect(element().querySelector('[data-slot="typing"]')).toBeNull();
@@ -351,19 +351,19 @@ describe('DcfAgentChatComponent', () => {
   it('renders the projected chat-greeting in the empty conversation slot until a message exists', async () => {
     fixture = mount(transport);
 
-    const empty = element().querySelector('ngx-decaf-chat-conversation [data-slot="empty"]') as HTMLElement;
+    const empty = element().querySelector('ngx-decaf-harness-chat-conversation [data-slot="empty"]') as HTMLElement;
     expect(empty).not.toBeNull();
-    const greeting = empty.querySelector('ngx-decaf-chat-greeting') as HTMLElement;
+    const greeting = empty.querySelector('ngx-decaf-harness-chat-greeting') as HTMLElement;
     expect(greeting).not.toBeNull();
-    expect(greeting.closest('ngx-decaf-chat-conversation [data-slot="empty"]')).toBe(empty);
+    expect(greeting.closest('ngx-decaf-harness-chat-conversation [data-slot="empty"]')).toBe(empty);
     expect(greeting.querySelector('.dcf-chat-greeting')).not.toBeNull();
     expect(greeting.querySelector('[data-slot="title"]')).not.toBeNull();
 
     await sendAndStream(fixture, transport, 'hello');
     await complete(fixture, transport);
 
-    expect(element().querySelector('ngx-decaf-chat-conversation [data-slot="empty"]')).toBeNull();
-    expect(element().querySelector('ngx-decaf-chat-greeting')).toBeNull();
+    expect(element().querySelector('ngx-decaf-harness-chat-conversation [data-slot="empty"]')).toBeNull();
+    expect(element().querySelector('ngx-decaf-harness-chat-greeting')).toBeNull();
   });
 
   it('renders the configured header title fallback', () => {
@@ -400,7 +400,7 @@ describe('DcfAgentChatComponent', () => {
     await flush();
     await fixture.detectChanges();
 
-    const attachments = element().querySelectorAll('ngx-decaf-chat-message [data-role="user"] [data-slot="attachment"]');
+    const attachments = element().querySelectorAll('ngx-decaf-harness-chat-message [data-role="user"] [data-slot="attachment"]');
     expect(attachments).toHaveLength(1);
     expect(attachments[0].textContent).toContain('notes.txt');
   });
@@ -431,7 +431,7 @@ describe('DcfAgentChatComponent', () => {
     hostFixture.detectChanges();
 
     const host = hostFixture.nativeElement as HTMLElement;
-    const conversation = host.querySelector('ngx-decaf-chat-conversation') as HTMLElement;
+    const conversation = host.querySelector('ngx-decaf-harness-chat-conversation') as HTMLElement;
     const probe = host.querySelector('[data-testid="trailing-probe"]') as HTMLElement;
     const typing = conversation.querySelector('[data-slot="typing"]') as HTMLElement;
     expect(probe).not.toBeNull();
@@ -515,12 +515,12 @@ describe('DcfAgentChatComponent', () => {
   it('adds and removes attachments through the composed attachment input', async () => {
     fixture = mount(transport);
     const file = new File(['abc'], 'notes.txt', { type: 'text/plain' });
-    const attachmentInput = fixture.debugElement.query(By.directive(DcfChatAttachmentInputComponent))
-      .componentInstance as DcfChatAttachmentInputComponent;
+    const attachmentInput = fixture.debugElement.query(By.directive(DcfHarnessChatAttachmentInputComponent))
+      .componentInstance as DcfHarnessChatAttachmentInputComponent;
     attachmentInput.processFiles([file]);
     await fixture.detectChanges();
 
-    const chips = element().querySelectorAll('ngx-decaf-chat-attachment-preview [data-slot="item"]');
+    const chips = element().querySelectorAll('ngx-decaf-harness-chat-attachment-preview [data-slot="item"]');
     expect(chips).toHaveLength(1);
     expect(chips[0].textContent).toContain('notes.txt');
 
@@ -528,7 +528,7 @@ describe('DcfAgentChatComponent', () => {
       new MouseEvent('click', { bubbles: true })
     );
     await fixture.detectChanges();
-    expect(element().querySelectorAll('ngx-decaf-chat-attachment-preview [data-slot="item"]')).toHaveLength(0);
+    expect(element().querySelectorAll('ngx-decaf-harness-chat-attachment-preview [data-slot="item"]')).toHaveLength(0);
   });
 
   it('passes attachments and selected knowledge sources through the send request', async () => {
@@ -549,14 +549,14 @@ describe('DcfAgentChatComponent', () => {
     (checkboxes[1] as HTMLInputElement).click();
     await fixture.detectChanges();
 
-    const attachmentInput = fixture.debugElement.query(By.directive(DcfChatAttachmentInputComponent))
-      .componentInstance as DcfChatAttachmentInputComponent;
+    const attachmentInput = fixture.debugElement.query(By.directive(DcfHarnessChatAttachmentInputComponent))
+      .componentInstance as DcfHarnessChatAttachmentInputComponent;
     attachmentInput.processFiles([new File(['abc'], 'notes.txt', { type: 'text/plain' })]);
 
     typeInto(fixture, 'with extras');
 
-    const composer = fixture.debugElement.query(By.directive(DcfChatComposerComponent))
-      .componentInstance as DcfChatComposerComponent;
+    const composer = fixture.debugElement.query(By.directive(DcfHarnessChatComposerComponent))
+      .componentInstance as DcfHarnessChatComposerComponent;
     composer.submit();
     await flush();
     await fixture.detectChanges();
@@ -572,13 +572,13 @@ describe('DcfAgentChatComponent', () => {
     fixture = mount(transport);
     await sendAndStream(fixture, transport);
 
-    expect(element().querySelector('ngx-decaf-chat-telemetry [data-slot="content"]')).toBeNull();
+    expect(element().querySelector('ngx-decaf-harness-chat-telemetry [data-slot="content"]')).toBeNull();
 
     const toggle = headerAction(element(), 'Telemetry');
     toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.detectChanges();
 
-    const content = element().querySelector('ngx-decaf-chat-telemetry [data-slot="content"]') as HTMLElement;
+    const content = element().querySelector('ngx-decaf-harness-chat-telemetry [data-slot="content"]') as HTMLElement;
     expect(content).not.toBeNull();
     const rows = content.querySelectorAll('[data-slot="row"]');
     expect(rows).toHaveLength(1);
@@ -587,7 +587,7 @@ describe('DcfAgentChatComponent', () => {
 
     toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.detectChanges();
-    expect(element().querySelector('ngx-decaf-chat-telemetry [data-slot="content"]')).toBeNull();
+    expect(element().querySelector('ngx-decaf-harness-chat-telemetry [data-slot="content"]')).toBeNull();
   });
 
   it('wires the structured object panel to the composed structured-object view', async () => {
@@ -712,7 +712,7 @@ describe('DcfAgentChatComponent', () => {
     await fixture.detectChanges();
 
     expect(fixture.componentInstance.draft()).toBe('/summarize ');
-    expect(element().querySelector('ngx-decaf-chat-slash-commands')).toBeNull();
+    expect(element().querySelector('ngx-decaf-harness-chat-slash-commands')).toBeNull();
   });
 
   describe('model selection', () => {
@@ -748,7 +748,7 @@ describe('DcfAgentChatComponent', () => {
       expect(fixture.componentInstance.selectedModel()).toMatchObject({ id: 'demo-reasoning' });
       expect(fixture.componentInstance.selectedEffort()).toBe('balanced');
       expect(
-        element().querySelector('ngx-decaf-chat-model-selector ngx-decaf-button[data-action="trigger"] button')
+        element().querySelector('ngx-decaf-harness-chat-model-selector ngx-decaf-button[data-action="trigger"] button')
           ?.textContent
       ).toContain('Demo Reasoning');
     });
@@ -757,7 +757,7 @@ describe('DcfAgentChatComponent', () => {
       fixture = mount(transport, [], { models, defaultModelId: 'demo-fast' });
       fixture.componentInstance.onEffortChange('high');
       const selector = element().querySelector(
-        'ngx-decaf-chat-model-selector ngx-decaf-button[data-action="trigger"] button'
+        'ngx-decaf-harness-chat-model-selector ngx-decaf-button[data-action="trigger"] button'
       ) as HTMLButtonElement;
       selector.click();
       await fixture.detectChanges();
@@ -772,7 +772,7 @@ describe('DcfAgentChatComponent', () => {
     it('stores the chosen effort', async () => {
       fixture = mount(transport, [], { models, defaultModelId: 'demo-reasoning' });
       element()
-        .querySelector<HTMLButtonElement>('ngx-decaf-chat-model-selector ngx-decaf-button[data-action="trigger"] button')!
+        .querySelector<HTMLButtonElement>('ngx-decaf-harness-chat-model-selector ngx-decaf-button[data-action="trigger"] button')!
         .click();
       await fixture.detectChanges();
       element().querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')[1].click();
@@ -783,7 +783,7 @@ describe('DcfAgentChatComponent', () => {
       await fixture.detectChanges();
       expect(fixture.componentInstance.selectedEffort()).toBe('deep');
       element()
-        .querySelector<HTMLButtonElement>('ngx-decaf-chat-model-selector ngx-decaf-button[data-action="trigger"] button')!
+        .querySelector<HTMLButtonElement>('ngx-decaf-harness-chat-model-selector ngx-decaf-button[data-action="trigger"] button')!
         .click();
       await fixture.detectChanges();
       expect(element().querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')[1].textContent).toContain('Deep');
@@ -814,9 +814,9 @@ describe('DcfAgentChatComponent', () => {
     fixture.componentRef.setInput('models', [{ id: 'demo-fast', name: 'Demo Fast', provider: 'local' }]);
     await fixture.detectChanges();
 
-    const composer = element().querySelector('ngx-decaf-chat-composer')!;
-    expect(composer.querySelector('[data-role="start"] ngx-decaf-chat-attachment-input')).not.toBeNull();
-    expect(composer.querySelector('[data-role="end"] ngx-decaf-chat-model-selector')).not.toBeNull();
+    const composer = element().querySelector('ngx-decaf-harness-chat-composer')!;
+    expect(composer.querySelector('[data-role="start"] ngx-decaf-harness-chat-attachment-input')).not.toBeNull();
+    expect(composer.querySelector('[data-role="end"] ngx-decaf-harness-chat-model-selector')).not.toBeNull();
     expect(composer.querySelector('[data-role="end"] ngx-decaf-chat-visibility-selector')).not.toBeNull();
     expect(composer.querySelector('[data-slot="composer-toolbar"]')).toBeNull();
   });
@@ -969,8 +969,8 @@ describe('DcfAgentChatComponent', () => {
     await complete(fixture, transport, 9);
 
     const bars = fixture.debugElement
-      .queryAll(By.directive(DcfChatMessageActionsComponent))
-      .map((debug) => debug.componentInstance as DcfChatMessageActionsComponent);
+      .queryAll(By.directive(DcfHarnessChatMessageActionsComponent))
+      .map((debug) => debug.componentInstance as DcfHarnessChatMessageActionsComponent);
     expect(bars.length).toBeGreaterThan(0);
     for (const bar of bars) {
       expect(bar.messageActions()).toEqual(actions);
@@ -1064,7 +1064,7 @@ describe('DcfAgentChatComponent', () => {
     await fixture.detectChanges();
 
     expect(header().telemetryOpen()).toBe(true);
-    expect(element().querySelector('ngx-decaf-chat-telemetry [data-slot="content"]')).not.toBeNull();
+    expect(element().querySelector('ngx-decaf-harness-chat-telemetry [data-slot="content"]')).not.toBeNull();
   });
 
   it('exposes the upstream inputs and outputs and the IDecafComponent members as signals', () => {
@@ -1167,7 +1167,7 @@ describe('DcfAgentChatComponent', () => {
     expect(fixture.debugElement.query(By.directive(DcfIconComponent))).toBeTruthy();
     expect(fixture.debugElement.query(By.directive(DcfChatHeaderComponent))).toBeTruthy();
     expect(fixture.debugElement.query(By.directive(DcfChatHistoryComponent))).toBeTruthy();
-    expect(fixture.debugElement.query(By.directive(DcfChatConversationComponent))).toBeTruthy();
+    expect(fixture.debugElement.query(By.directive(DcfHarnessChatConversationComponent))).toBeTruthy();
   });
 
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {

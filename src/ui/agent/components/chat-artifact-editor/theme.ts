@@ -1,5 +1,5 @@
 /** @module agent/components/chat-artifact-editor/theme */
-import type { AgentChatArtifactKind } from '../../types';
+import type { AgentChatArtifactKind } from '@decaf-ts/harness-chat/shared';
 
 export interface IChatArtifactEditorTheme {
   readonly root: string;

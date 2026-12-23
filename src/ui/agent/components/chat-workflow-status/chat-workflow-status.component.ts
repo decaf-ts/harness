@@ -20,8 +20,8 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
-import type { AgentChatWorkflowStep, AgentChatWorkflowStepStatus } from '../../types';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
+import type { AgentChatWorkflowStep, AgentChatWorkflowStepStatus } from '@decaf-ts/harness-chat/shared';
 import { chatWorkflowStatusTheme } from './theme';
 
 /** Workflow step list rendered inside a tool message, with status and optional serialized output. */
@@ -31,7 +31,7 @@ import { chatWorkflowStatusTheme } from './theme';
   standalone: true,
   imports: [
     CommonModule,
-    DcfChatIconComponent,
+    DcfHarnessChatIconComponent,
     DcfEmptyStateComponent,
     DcfIconComponent,
     DcfSpinnerComponent,

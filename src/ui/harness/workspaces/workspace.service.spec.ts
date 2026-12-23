@@ -7,7 +7,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService } from '@decaf-ts/for-angular';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HARNESS_CHAT_ENGINE } from './chat-engine';
 import { GenuiActionEvents } from '@harness/gen-ui';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
@@ -82,6 +82,12 @@ describe('WorkspaceService fork and rewind', () => {
     service.activeWorkspaceId.set('ws-1');
     service.activeSessionId.set('source');
     service.openTabs.set(TABS);
+  });
+
+  // A typed token is kept for the tab: without this it reaches the specs that run after in the same worker.
+  afterEach(() => {
+    sessionStorage.clear();
+    delete (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'];
   });
 
   it('shows the mode the server applies, and asks for what the server wants to widen it', async () => {

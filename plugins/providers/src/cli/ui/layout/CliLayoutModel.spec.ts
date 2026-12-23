@@ -456,7 +456,7 @@ describe('the tab of the CLIs', () => {
     expect(named((from) => from === '@decaf-ts/harness-core/ui')).toEqual(['DcfHarnessSettingsCardComponent', 'DcfHarnessSettingsEmptyComponent', 'DcfHarnessSettingsFormComponent', 'DcfHarnessSettingsItemComponent', 'DcfHarnessSettingsSaveQueueService', 'harnessSettingsRowTheme', 'withinLimit']);
     // The progress bar of the library.
     expect(named((from) => from === '@decaf-ts/for-angular')).toContain('DcfProgressComponent');
-    const allowed = /^(@angular\/(core|forms)|rxjs|@ngx-translate\/core|@decaf-ts\/(for-angular|ui-decorators|decorator-validation|harness-core\/ui)|@angular\/common|@harness\/(agent|ui|slots)|\.\.?\/)/;
+    const allowed = /^(@angular\/(core|forms)|rxjs|@ngx-translate\/core|@decaf-ts\/(for-angular|ui-decorators|decorator-validation|harness-core\/ui|harness-chat\/shared)|@angular\/common|@harness\/(agent|ui|slots)|\.\.?\/)/;
     expect(imports.map(({ from }) => from).filter((from) => !allowed.test(from))).toEqual([]);
     // The only new components: the collapsible rows and the rows of the quota.
     expect(sources.filter(({ source }) => source.includes('@Component(')).map(({ file }) => file).sort()).toEqual([

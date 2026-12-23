@@ -6,7 +6,7 @@
 >
   <header [class]="theme.header">
     <span [class]="theme.tool">
-      <ngx-decaf-chat-icon name="file" [size]="13" />
+      <ngx-decaf-harness-chat-icon name="file" [size]="13" />
       {{ 'component.agent.artifact_document.tool_call' | translate }}
       @if (toolName()) { <code [class]="theme.toolName" data-slot="tool-name">{{ toolName() }}</code> }
     </span>
@@ -24,7 +24,7 @@
     }
     @case ('failed') {
       <div [class]="theme.error" data-slot="error" role="alert" aria-live="assertive">
-        <span [class]="theme.errorIcon" aria-hidden="true"><ngx-decaf-chat-icon name="x" [size]="16" /></span>
+        <span [class]="theme.errorIcon" aria-hidden="true"><ngx-decaf-harness-chat-icon name="x" [size]="16" /></span>
         <p [class]="theme.errorMessage" data-slot="error-message">{{ errorMessage() || ('component.agent.artifact_document.error' | translate) }}</p>
         @if (documentId() && loader()) {
           <ngx-decaf-button type="button" [className]="theme.retry" (clickEvent)="reload()">
@@ -67,7 +67,7 @@
     }
     @default {
       <div [class]="theme.placeholder" data-slot="placeholder" role="status" aria-live="polite">
-        <ngx-decaf-chat-icon name="loader" [size]="16" />
+        <ngx-decaf-harness-chat-icon name="loader" [size]="16" />
         <span>{{ 'component.agent.artifact_document.pending' | translate }}</span>
       </div>
     }

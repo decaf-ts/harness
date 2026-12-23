@@ -3,7 +3,7 @@
 ## What it is
 
 `DcfAgentComposerShellComponent` (`ngx-decaf-agent-composer-shell`) is the composer card of the
-agent harness. It wraps one `ngx-decaf-chat-composer` in a themed card and surrounds it with four
+agent harness. It wraps one `ngx-decaf-harness-chat-composer` in a themed card and surrounds it with four
 projection slots (accessory, dock, tools, footer) plus an optional notice and a permissions trigger.
 
 ## Consumer API
@@ -64,7 +64,7 @@ Structure hooks: `data-slot` attributes `root`, `notice`, `dock`, `card`, `acces
 
 ## Behavior contracts
 
-- Exactly one `ngx-decaf-chat-composer` renders, inside the card region, between the dock and the
+- Exactly one `ngx-decaf-harness-chat-composer` renders, inside the card region, between the dock and the
   footer.
 - `value`, `running`, `disabled`, `placeholder`, `minRows` and `maxRows` forward to the composer;
   `send`, `stop`, `valueChange` and `slashQuery` forward back out unchanged.

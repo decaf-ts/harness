@@ -1,4 +1,4 @@
-import type { AgentChatApprovalStatus } from '../../types';
+import type { AgentChatApprovalStatus } from '@decaf-ts/harness-chat/shared';
 
 /** Tailwind class slots for the approval prompt. */
 export interface IChatApprovalTheme {

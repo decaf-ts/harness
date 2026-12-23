@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import { DcfChatComposerComponent } from '../chat-composer/chat-composer.component';
+import { DcfHarnessChatComposerComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfAgentComposerShellComponent } from './agent-composer-shell.component';
 import { AgentComposerSlotDirective } from './agent-composer-slot.directive';
 import { agentComposerShellTheme } from './theme';
@@ -84,10 +84,10 @@ function expectTokens(target: HTMLElement | null, classes: string): void {
   }
 }
 
-function composerOf(fixture: ComponentFixture<DcfAgentComposerShellComponent>): DcfChatComposerComponent {
-  const debugElement = fixture.debugElement.query(By.directive(DcfChatComposerComponent));
+function composerOf(fixture: ComponentFixture<DcfAgentComposerShellComponent>): DcfHarnessChatComposerComponent {
+  const debugElement = fixture.debugElement.query(By.directive(DcfHarnessChatComposerComponent));
   expect(debugElement).not.toBeNull();
-  return debugElement.componentInstance as DcfChatComposerComponent;
+  return debugElement.componentInstance as DcfHarnessChatComposerComponent;
 }
 
 describe('DcfAgentComposerShellComponent', () => {
@@ -95,7 +95,7 @@ describe('DcfAgentComposerShellComponent', () => {
     TestBed.configureTestingModule({
       imports: [
         DcfAgentComposerShellComponent,
-        DcfChatComposerComponent,
+        DcfHarnessChatComposerComponent,
         ComposerShellSlotsHostComponent,
         ComposerShellEmptyHostComponent,
       ],
@@ -111,8 +111,8 @@ describe('DcfAgentComposerShellComponent', () => {
   it('renders exactly one chat composer', () => {
     const fixture = mount();
 
-    expect(element(fixture).querySelectorAll('ngx-decaf-chat-composer')).toHaveLength(1);
-    expect(fixture.debugElement.queryAll(By.directive(DcfChatComposerComponent))).toHaveLength(1);
+    expect(element(fixture).querySelectorAll('ngx-decaf-harness-chat-composer')).toHaveLength(1);
+    expect(fixture.debugElement.queryAll(By.directive(DcfHarnessChatComposerComponent))).toHaveLength(1);
   });
 
   it('forwards all six inputs to the chat composer', () => {
@@ -166,7 +166,7 @@ describe('DcfAgentComposerShellComponent', () => {
     TestBed.configureTestingModule({
       imports: [
         DcfAgentComposerShellComponent,
-        DcfChatComposerComponent,
+        DcfHarnessChatComposerComponent,
         ComposerShellSlotsHostComponent,
         ComposerShellEmptyHostComponent,
       ],
@@ -220,7 +220,7 @@ describe('DcfAgentComposerShellComponent', () => {
     TestBed.configureTestingModule({
       imports: [
         DcfAgentComposerShellComponent,
-        DcfChatComposerComponent,
+        DcfHarnessChatComposerComponent,
         ComposerShellSlotsHostComponent,
         ComposerShellEmptyHostComponent,
       ],

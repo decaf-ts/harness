@@ -1,7 +1,7 @@
 <section [ngClass]="elementClass()" data-tool-call-suspended="true" [attr.data-status]="resolvedStatus()"
   [attr.aria-label]="'component.agent.chat_approval.title' | translate">
   <header [ngClass]="theme.header" data-slot="header">
-    <ngx-decaf-chat-icon name="info" [size]="16" aria-hidden="true" />
+    <ngx-decaf-harness-chat-icon name="info" [size]="16" aria-hidden="true" />
     <div [ngClass]="theme.heading" data-slot="heading">
       <h3 [ngClass]="theme.title" data-slot="title">{{ 'component.agent.chat_approval.title' | translate }}</h3>
       @if (toolName()) { <span [ngClass]="theme.tool" data-slot="tool">{{ toolName() }}</span> }

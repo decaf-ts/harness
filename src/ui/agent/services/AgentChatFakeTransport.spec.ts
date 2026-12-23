@@ -14,7 +14,7 @@ import type { Mock, MockInstance } from 'vitest';
 import { GraphExecutionEventType } from '@decaf-ts/as-graph/shared';
 import type { GraphRunEventEnvelope } from '@decaf-ts/as-graph/shared';
 
-import { agentChatFoldEnvelope, emptyAgentChatFoldState } from './agentEnvelopeFold';
+import { agentChatFoldEnvelope, emptyAgentChatFoldState } from '@decaf-ts/harness-chat/ui';
 import { AGENT_CHAT_DEMO_WORKFLOW_ID, AgentChatFakeTransport } from './AgentChatFakeTransport';
 import type {
   AgentChatDemoEvent,
@@ -22,7 +22,7 @@ import type {
   AgentChatRunDescriptor,
   AgentChatSendRequest,
   AgentChatTransportHandlers,
-} from '../types';
+} from '@decaf-ts/harness-chat/shared';
 
 const REQUEST: AgentChatSendRequest = {
   message: 'show me the full roundtrip',

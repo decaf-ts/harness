@@ -14,14 +14,14 @@
       [attr.data-state]="ghost() ? 'ghost' : 'committed'"
     >
       @if (ghost()) {
-        <ngx-decaf-chat-icon
+        <ngx-decaf-harness-chat-icon
           name="loader"
           [size]="12"
           class="motion-reduce:animate-none"
           [class.animate-spin]="ghost()"
         />
       } @else {
-        <ngx-decaf-chat-icon name="check" [size]="12" />
+        <ngx-decaf-harness-chat-icon name="check" [size]="12" />
       }
       {{ stateLabelKey() | translate }}
     </span>
@@ -31,7 +31,7 @@
     @if (emptyVariant()) {
       <div [class]="theme.empty" data-slot="empty" role="note">
         <span [class]="theme.emptyIcon" data-slot="empty-icon" aria-hidden="true">
-          <ngx-decaf-chat-icon name="info" [size]="20" />
+          <ngx-decaf-harness-chat-icon name="info" [size]="20" />
         </span>
         <div>
           <p [class]="theme.emptyTitle" data-slot="empty-title">

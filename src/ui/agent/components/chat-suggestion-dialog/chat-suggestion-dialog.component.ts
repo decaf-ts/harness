@@ -26,7 +26,7 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatSuggestionDialogTheme } from './theme';
 import type { IChatSuggestionDialogTheme } from './theme';
@@ -38,7 +38,7 @@ let dialogSequence = 0;
 @Component({
   selector: 'ngx-decaf-chat-suggestion-dialog',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, DcfChatIconComponent, HarnessInnerAriaDirective],
+  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, DcfHarnessChatIconComponent, HarnessInnerAriaDirective],
   templateUrl: './chat-suggestion-dialog.component.html',
   styleUrl: './chat-suggestion-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

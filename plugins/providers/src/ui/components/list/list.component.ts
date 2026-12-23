@@ -31,7 +31,7 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { resolveProviderMark } from "@harness/agent";
+import { resolveProviderMark } from "@decaf-ts/harness-chat/shared";
 import { HarnessInnerAriaDirective } from "@harness/ui";
 import { ProvidersHeadingHandler } from "../../handlers/heading.handler";
 import { followTheme } from "../../helpers/theme";

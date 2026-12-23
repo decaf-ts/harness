@@ -189,7 +189,7 @@ describe('DcfChatArtifactComponent', () => {
   it('renders library components for every control and state', () => {
     const fixture = mount({ closable: true });
     expect(host(fixture).querySelector('ngx-decaf-button')).toBeTruthy();
-    expect(host(fixture).querySelectorAll('ngx-decaf-chat-icon')).toHaveLength(3);
+    expect(host(fixture).querySelectorAll('ngx-decaf-harness-chat-icon')).toHaveLength(3);
     expect(host(fixture).querySelectorAll('button')).toHaveLength(1);
     const unavailable = mount({ kind: 'image', content: 'javascript:alert(1)' });
     expect(unavailable.debugElement.query(By.directive(DcfEmptyStateComponent))).toBeTruthy();

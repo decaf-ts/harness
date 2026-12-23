@@ -20,7 +20,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { agentSessionHeaderTheme } from './theme';
 import type { IAgentSessionHeaderTheme } from './theme';
-import { AgentTranslateFallbackPipe } from '../../i18n/agent-translate-fallback.pipe';
+import { AgentTranslateFallbackPipe } from '@decaf-ts/harness-chat/ui';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 
 /** Session lifecycle status shown by the header status chip. */

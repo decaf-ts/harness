@@ -22,9 +22,9 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatArtifactKind, AgentChatArtifactVisibility } from '../../types';
-import { safeMediaUrl } from '../../utils/agentMediaUrl';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import type { AgentChatArtifactKind, AgentChatArtifactVisibility } from '@decaf-ts/harness-chat/shared';
+import { safeMediaUrl } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { chatArtifactTheme } from './theme';
 import type { IChatArtifactTheme } from './theme';
 
@@ -33,7 +33,7 @@ import type { IChatArtifactTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-artifact',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfImageComponent, DcfChatIconComponent, TranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfImageComponent, DcfHarnessChatIconComponent, TranslatePipe],
   templateUrl: './chat-artifact.component.html',
   styleUrl: './chat-artifact.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

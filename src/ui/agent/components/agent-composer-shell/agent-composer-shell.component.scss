@@ -4,7 +4,7 @@
 }
 
 /*
- * Irreducible: the embedded `ngx-decaf-chat-composer` is a child component with its own
+ * Irreducible: the embedded `ngx-decaf-harness-chat-composer` is a child component with its own
  * theme utilities, so this shell cannot restyle its inner DOM from the host template.
  * These rules flatten the child card inside this shell; the focus ring and send-button
  * colours use the palette variables with their dark-palette pair.

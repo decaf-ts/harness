@@ -11,7 +11,7 @@ import type {
   AgentChatAttachment,
   AgentChatConfiguration,
   AgentChatModelSelection,
-} from "@harness/agent";
+} from "@decaf-ts/harness-chat/shared";
 import type { UIMessage } from "ai";
 
 /** The running chat, as the Workspace page drives it. */

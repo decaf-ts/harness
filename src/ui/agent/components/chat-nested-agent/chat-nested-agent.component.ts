@@ -20,8 +20,8 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
-import type { AgentChatNestedAgentToolError, AgentChatWorkflowStepStatus } from '../../types';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
+import type { AgentChatNestedAgentToolError, AgentChatWorkflowStepStatus } from '@decaf-ts/harness-chat/shared';
 import { chatNestedAgentTheme } from './theme';
 
 /** Nested sub-agent transcript block with ancestry, streamed text, status and reported tool errors. */
@@ -29,7 +29,7 @@ import { chatNestedAgentTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-nested-agent',
   standalone: true,
-  imports: [CommonModule, DcfChatIconComponent, DcfIconComponent, DcfSpinnerComponent, TranslatePipe],
+  imports: [CommonModule, DcfHarnessChatIconComponent, DcfIconComponent, DcfSpinnerComponent, TranslatePipe],
   templateUrl: './chat-nested-agent.component.html',
   styleUrl: './chat-nested-agent.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

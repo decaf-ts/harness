@@ -30,6 +30,12 @@ const WORKSPACES_CONTRACT =
 const FILES_CONTRACT =
   /^import (type )?\{ (FILES_SECTION|provideHarnessFiles|AtFileSettings, AtFileSettingsUpdate) \} from ["']@decaf-ts\/harness-files\/ui(\/shell)?["'];$/gm;
 
+/** The application binds the tokens and the service of the chat, and the two transports take their contracts. */
+const CHAT_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harness-chat\/(shared|ui\/shell)["'];$/gm;
+
+/** The Workspace page mounts the screen of the workspaces plugin. */
+const WORKSPACE_PAGE_CONTRACT = /^import \{ DcfHarnessWorkspacesChatComponent \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
+
 /** The Usage page mounts the screens of the usage plugin. */
 const USAGE_CONTRACT = /^import \{ DcfHarnessUsageScreensComponent \} from ["']@decaf-ts\/harness-usage\/ui["'];$/gm;
 
@@ -65,7 +71,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, ""))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, ""))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

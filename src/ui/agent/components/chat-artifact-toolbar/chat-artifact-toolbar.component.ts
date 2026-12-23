@@ -21,17 +21,17 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatArtifactKind, AgentChatArtifactTool } from '../../types';
+import type { AgentChatArtifactKind, AgentChatArtifactTool } from '@decaf-ts/harness-chat/shared';
 import { DEFAULT_AGENT_CHAT_ARTIFACT_TOOLS, chatArtifactToolbarTheme } from './theme';
 import type { IChatArtifactToolbarTheme } from './theme';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 
 /** Artifact kind toolbar that emits the selected kind and supports controlled or internal selection. */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-artifact-toolbar',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfChatIconComponent, TranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfHarnessChatIconComponent, TranslatePipe],
   templateUrl: './chat-artifact-toolbar.component.html',
   styleUrl: './chat-artifact-toolbar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

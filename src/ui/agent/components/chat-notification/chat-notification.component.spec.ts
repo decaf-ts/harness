@@ -5,7 +5,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject, of } from 'rxjs';
 import { AngularEngineKeys, DcfButtonComponent, DcfIconComponent, NgxMediaService } from '@decaf-ts/for-angular';
 
-import type { AgentChatNotification } from '../../types';
+import type { AgentChatNotification } from '@decaf-ts/harness-chat/shared';
 import { DcfChatNotificationComponent } from './chat-notification.component';
 import { chatNotificationTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';

@@ -24,7 +24,7 @@ import type {
   AgentChatModelReasoning,
   AgentChatModelSelection,
   AgentChatStagedAttachment,
-} from '@harness/agent';
+} from '@decaf-ts/harness-chat/shared';
 import { projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
 import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
@@ -35,7 +35,7 @@ import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
-import { modelKey } from '../../agent/utils/modelKey';
+import { modelKey } from '@decaf-ts/harness-chat/shared';
 import { findModel, modelOfProvider, startingModel } from './model-choice';
 import type {
   WorkspaceApprovalAccess,

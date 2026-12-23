@@ -54,7 +54,7 @@
     }
 
     <div [ngClass]="theme.main" data-slot="main">
-      <ngx-decaf-chat-conversation
+      <ngx-decaf-harness-chat-conversation
         [messages]="messages()"
         [running]="running()"
         [showEmptyMessage]="false"
@@ -65,7 +65,7 @@
           [ngClass]="theme.empty"
           data-slot="chat-empty"
         >
-          <ngx-decaf-chat-greeting
+          <ngx-decaf-harness-chat-greeting
             [title]="
               'agent.chat.greeting.title' | translateFallback: 'How can I help?'
             "
@@ -100,7 +100,7 @@
               />
             } @else {
               <div [ngClass]="theme.messageContent" data-slot="message-content">
-                <ngx-decaf-chat-message
+                <ngx-decaf-harness-chat-message
                   [role]="message.role"
                   [content]="message.content"
                   [createdAt]="message.createdAt"
@@ -112,7 +112,7 @@
                   [sessionId]="service.sessionId"
                 />
               </div>
-              <ngx-decaf-chat-message-actions
+              <ngx-decaf-harness-chat-message-actions
                 [messageId]="message.id"
                 [role]="message.role"
                 [copyText]="message.content"
@@ -129,13 +129,13 @@
         }
 
         @if (showThinking()) {
-          <ngx-decaf-chat-thinking-message [ngClass]="theme.typing" data-slot="typing" />
+          <ngx-decaf-harness-chat-thinking-message [ngClass]="theme.typing" data-slot="typing" />
         }
 
         <ng-content select="[agentChatTrailing]" />
-      </ngx-decaf-chat-conversation>
+      </ngx-decaf-harness-chat-conversation>
 
-      <ngx-decaf-chat-telemetry
+      <ngx-decaf-harness-chat-telemetry
         [ngClass]="theme.telemetry"
         data-slot="telemetry"
         [roundtrips]="roundtrips()"
@@ -166,7 +166,7 @@
     }
 
     @if (showSlashCommands()) {
-      <ngx-decaf-chat-slash-commands
+      <ngx-decaf-harness-chat-slash-commands
         [commands]="slashCommands()"
         [query]="slashQuery() ?? ''"
         [open]="true"
@@ -175,12 +175,12 @@
       />
     }
 
-    <ngx-decaf-chat-attachment-preview
+    <ngx-decaf-harness-chat-attachment-preview
       [attachments]="attachments()"
       (remove)="removeAttachment($event)"
     />
 
-    <ngx-decaf-chat-composer
+    <ngx-decaf-harness-chat-composer
       [value]="draft()"
       [running]="running()"
       (valueChange)="onDraftInput($event)"
@@ -188,7 +188,7 @@
       (stop)="cancel()"
       (slashQuery)="onSlashQuery($event)"
     >
-      <ngx-decaf-chat-attachment-input
+      <ngx-decaf-harness-chat-attachment-input
         chatComposerStart
         [disabled]="running()"
         (filesSelected)="onFilesSelected($event)"
@@ -200,7 +200,7 @@
         data-slot="composer-selectors"
       >
         @if (models().length) {
-          <ngx-decaf-chat-model-selector
+          <ngx-decaf-harness-chat-model-selector
             [models]="models()"
             [model]="selectedModel()"
             [effort]="selectedEffort() ?? null"
@@ -215,7 +215,7 @@
           (visibilityChange)="onVisibilityChange($event)"
         />
       </div>
-    </ngx-decaf-chat-composer>
+    </ngx-decaf-harness-chat-composer>
   </footer>
 
   @if (showKnowledgeBase()) {

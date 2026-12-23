@@ -8,11 +8,11 @@ import { NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfChatAgentStepComponent } from './chat-agent-step/chat-agent-step.component';
 import { DcfChatApprovalComponent } from './chat-approval/chat-approval.component';
 import { DcfChatArtifactEditorComponent } from './chat-artifact-editor/chat-artifact-editor.component';
-import { DcfChatCodeBlockComponent } from './chat-code-block/chat-code-block.component';
+import { DcfHarnessChatCodeBlockComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatHistoryItemComponent } from './chat-history-item/chat-history-item.component';
 import { DcfChatNestedAgentComponent } from './chat-nested-agent/chat-nested-agent.component';
 import { DcfChatNotificationComponent } from './chat-notification/chat-notification.component';
-import { DcfChatTelemetryComponent } from './chat-telemetry/chat-telemetry.component';
+import { DcfHarnessChatTelemetryComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatToolTrackerComponent } from './chat-tool-tracker/chat-tool-tracker.component';
 
 const sprite = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/icons-sprites.svg'), 'utf8');
@@ -70,7 +70,7 @@ describe('agent chat icons resolve to existing sprite symbols', () => {
   });
 
   it('telemetry trigger shows the info icon', () => {
-    expect(symbols(mount(DcfChatTelemetryComponent).nativeElement)).toContain('tabler-info-circle');
+    expect(symbols(mount(DcfHarnessChatTelemetryComponent).nativeElement)).toContain('tabler-info-circle');
   });
 
   it('approval header shows the info icon', () => {
@@ -107,7 +107,7 @@ describe('agent chat icons resolve to existing sprite symbols', () => {
       configurable: true,
       value: { writeText: () => Promise.resolve() },
     });
-    const fixture = mount(DcfChatCodeBlockComponent, { code: 'const x = 1;' });
+    const fixture = mount(DcfHarnessChatCodeBlockComponent, { code: 'const x = 1;' });
     const host: HTMLElement = fixture.nativeElement;
     expect(symbols(host)).toContain('tabler-copy');
     expect(host.querySelector('button')?.textContent).toContain('component.agent.codeBlock.copy');

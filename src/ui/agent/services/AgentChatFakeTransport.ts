@@ -35,7 +35,7 @@ import type {
   AgentChatTransportHandlers,
   AgentChatWeather,
   AgentChatWorkflowStep,
-} from '../types';
+} from '@decaf-ts/harness-chat/shared';
 
 /** Demo workflow id stamped on every scripted envelope. */
 export const AGENT_CHAT_DEMO_WORKFLOW_ID = 'wf-agent-chat-demo';

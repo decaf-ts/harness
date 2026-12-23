@@ -43,7 +43,7 @@ describe("moved at-file components", () => {
       `${FILES_DIR}/components/at-file-composer/at-file-composer.component.ts`
     );
     expect(
-      /import\s*\{[^}]*\bDcfChatComposerComponent\b[^}]*\}\s*from\s*['"]@harness\/agent['"]/s.test(
+      /import\s*\{[^}]*\bDcfHarnessChatComposerComponent\b[^}]*\}\s*from\s*['"]@decaf-ts\/harness-chat\/ui['"]/s.test(
         composer
       )
     ).toBe(true);
@@ -58,7 +58,7 @@ describe("moved at-file components", () => {
     }
   });
 
-  it("C6 at-file composer binds the @harness/agent composer outputs and keeps its public outputs", () => {
+  it("C6 at-file composer binds the chat plugin composer outputs and keeps its public outputs", () => {
     const template = read(
       `${FILES_DIR}/components/at-file-composer/at-file-composer.component.html`
     );

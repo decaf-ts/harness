@@ -5,7 +5,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AngularEngineKeys, DcfIconComponent, DcfSpinnerComponent, NgxMediaService } from '@decaf-ts/for-angular';
-import type { AgentChatNestedAgentToolError, AgentChatWorkflowStepStatus } from '../../types';
+import type { AgentChatNestedAgentToolError, AgentChatWorkflowStepStatus } from '@decaf-ts/harness-chat/shared';
 import { DcfChatNestedAgentComponent } from './chat-nested-agent.component';
 import { chatNestedAgentTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';

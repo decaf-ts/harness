@@ -324,7 +324,7 @@ describe('DcfChatSuggestionDialogComponent', () => {
   it('renders library components for every control and state', () => {
     const fixture = mount({ open: true, suggestion: 'A suggestion' });
     expect(element(fixture).querySelectorAll('ngx-decaf-button')).toHaveLength(3);
-    expect(element(fixture).querySelector('ngx-decaf-chat-icon')).not.toBeNull();
+    expect(element(fixture).querySelector('ngx-decaf-harness-chat-icon')).not.toBeNull();
     expect(element(fixture).querySelectorAll('button, select, input, textarea')).toHaveLength(3);
   });
 

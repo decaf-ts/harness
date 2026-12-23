@@ -18,14 +18,14 @@ import { GraphExecutionEventType } from '@decaf-ts/as-graph/shared';
 
 import type { UIMessageChunk } from 'ai';
 
-import { AgentChatService } from '../../services/AgentChatService';
-import { AGENT_CHAT_TRANSPORT } from '../../tokens/agent-chat.tokens';
+import { AgentChatService } from '@decaf-ts/harness-chat/ui';
+import { AGENT_CHAT_TRANSPORT } from '@decaf-ts/harness-chat/ui';
 import type {
   AgentChatMessageEdit,
   AgentChatMessageView,
   AgentChatSdkTransport,
   AgentChatUIMessage,
-} from '../../types';
+} from '@decaf-ts/harness-chat/shared';
 import { DcfChatMessageEditorComponent } from './chat-message-editor.component';
 import { chatMessageEditorTheme } from './theme';
 

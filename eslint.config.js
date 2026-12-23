@@ -174,4 +174,14 @@ export default [
     ],
     "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk"
   ),
+  // The chat is a plugin: `src/ui` takes only its contracts. The frozen `src/ui/agent` and the at-file
+  // composer use its components until they are deleted.
+  {
+    ...boundaryBlock(
+      "src/ui/**/*.ts",
+      [{ regex: "^@decaf-ts/harness-chat(?!/shared$)(?:/|$)" }],
+      "src/ui may import only @decaf-ts/harness-chat/shared"
+    ),
+    ignores: ["src/ui/agent/**", "src/ui/files/components/at-file-composer/**"],
+  },
 ];

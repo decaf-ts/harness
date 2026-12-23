@@ -1,0 +1,50 @@
+# DcfHarnessChatAtFilePickerComponent (`ngx-decaf-harness-chat-at-file-picker`)
+
+Presentational `@` workspace path picker mounted above the workspace composer while an `@` query
+is active. The host loads the index (`GET /files/search`), ranks/filters it with the dsh rules
+and owns the active index; the picker renders the small `at-file` header, folder/file library
+icons, highlighted active row and the loading, error, empty and truncated states. Every visual
+class comes from `harnessAtFilePickerTheme` (`theme.ts`); the component implements
+`IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
+
+## Consumer API
+
+```html
+<ngx-decaf-harness-chat-at-file-picker
+  [candidates]="candidates"        <!-- readonly HarnessAtFileCandidate[] -->
+  [activeIndex]="activeIndex"      <!-- number, clamped to the list -->
+  [loading]="loading"              <!-- boolean -->
+  [error]="error"                  <!-- string | null -->
+  [truncated]="truncated"          <!-- boolean -->
+  (pick)="onPick($event)"          <!-- HarnessAtFileCandidate -->
+  (navigate)="onNavigate($event)"  <!-- folder candidate; also emitted on row dblclick -->
+  (dismiss)="onDismiss()"          <!-- Escape while focus is inside the picker -->
+/>
+```
+
+`HarnessAtFileCandidate` is `{ relative, kind: 'file' | 'dir', name, description? }`. Methods
+`pickActive()` and `navigateActive()` let the host forward the composer's `atPick` and ArrowRight
+intents; `pickActive` emits `pick` for the active row and `navigateActive` emits `navigate` only
+for directory rows.
+
+## Contracts
+
+- `role="listbox"` sits on the scrollable list; rows are `role="option"` with `aria-selected`,
+  per-instance ids derived from `uid()` and `aria-activedescendant` pointing at the active row.
+- Rows keep `tabindex="-1"` and prevent `mousedown` default so the composer textarea keeps focus
+  while a click picks the row.
+- The header text is the translated `harness.atFile.header` (`at-file`); all visible strings use
+  `DcfTranslatePipe` keys from `harness.atFile.*`.
+- `loading` and `error` lines render above the list; the empty state only renders when neither
+  loading nor error is set; `truncated` renders a note below the list.
+- `row` and `rowActive` are complete class alternatives; `rowActive` restates its own hover and
+  `dark:` utilities so the base hover never repaints the active row.
+- Folder icons use the library `ngx-decaf-icon` (`folder` / `file`); selection is appended by the
+  host as `@relative` plus `/` for directories and a trailing space.
+
+## Gotchas
+
+- Do not add a focusable row or steal focus from the textarea: the composer owns the keyboard
+  model (ArrowUp/Down/Enter/Escape) and the host forwards ArrowRight/Tab.
+- The host must reset `activeIndex` when the candidate list changes; the picker clamps only for
+  rendering and picking.

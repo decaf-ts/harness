@@ -16,21 +16,20 @@ import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import "../../plugins/open-with.registration";
 import "../../plugins/inspector-panel.registration";
-import "../../plugins/skill-source-panel.registration";
 import "../../plugins/panel-stubs.registration";
 import {
   DcfHarnessWorkspacesBottomComponent,
-  HarnessWorkspaceChatComponent,
   HarnessRightPanelComponent,
   HarnessWorkspaceTopbarHostComponent,
 } from "@harness/ui";
+import { DcfHarnessWorkspacesChatComponent } from "@decaf-ts/harness-workspaces/ui";
 import { WorkspaceSidebarHostComponent } from "../../components/workspace-sidebar-host/workspace-sidebar-host.component";
 import { HarnessPageModel, uislot } from "@harness/slots";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
 export class WorkspacePageModel extends HarnessPageModel {
-  static ngxProviders = [HarnessWorkspaceChatComponent];
+  static ngxProviders = [DcfHarnessWorkspacesChatComponent];
 
   constructor(args: ModelArg<WorkspacePageModel> = {}) {
     super(args);
@@ -42,7 +41,7 @@ export class WorkspacePageModel extends HarnessPageModel {
   @uislot(WorkspaceSidebarHostComponent)
   override left!: string;
 
-  @uislot(HarnessWorkspaceChatComponent)
+  @uislot(DcfHarnessWorkspacesChatComponent)
   override main!: string;
 
   @uislot(DcfHarnessWorkspacesBottomComponent)

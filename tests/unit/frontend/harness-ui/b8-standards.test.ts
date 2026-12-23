@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { baselineOf } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
@@ -10,7 +11,7 @@ const B8_FOLDERS = [
   "src/ui/agent/components/chat-artifact-document",
   "src/ui/agent/components/chat-artifact-editor",
   "src/ui/agent/components/chat-attachment-part",
-  "src/ui/agent/components/chat-attachment-preview",
+  "plugins/chat/src/ui/components/attachment-preview",
   "src/ui/agent/components/chat-tool-orders",
 ];
 
@@ -120,7 +121,7 @@ describe("batch B8 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B8_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOf(folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {

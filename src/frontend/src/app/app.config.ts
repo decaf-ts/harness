@@ -33,7 +33,7 @@ import {
   AGENT_SKILL_PREVIEW_OPENER,
   AGENT_SKILL_TRANSPORT,
   AgentChatService,
-} from '@harness/agent';
+} from '@decaf-ts/harness-chat/ui/shell';
 import { AppRoutes } from './AppRoutes';
 import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';

@@ -36,7 +36,7 @@ import {
   isSafeMarkdownHref,
   parseChatMarkdown,
   tokenizeChatMarkdownInline,
-} from "@harness/agent";
+} from "@decaf-ts/harness-chat/shared";
 import type {
   ChatMarkdownBlock,
   ChatMarkdownCodeBlock,
@@ -46,7 +46,7 @@ import type {
   ChatMarkdownParagraphBlock,
   ChatMarkdownQuoteBlock,
   ChatMarkdownTableBlock,
-} from "@harness/agent";
+} from "@decaf-ts/harness-chat/shared";
 import { GenuiMermaidComponent } from "@harness/gen-ui";
 import { headingSlug, jsonlRecords, markdownSegments, withImages } from "./preview-content";
 import type { HarnessFilePreviewKind, IHarnessFilePreviewTheme } from "./theme";

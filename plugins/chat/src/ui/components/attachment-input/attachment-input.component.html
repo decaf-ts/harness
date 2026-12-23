@@ -1,0 +1,92 @@
+<div
+  [class]="elementClass()"
+  [attr.data-uid]="uid()"
+>
+  <ngx-decaf-button
+    type="button"
+    [className]="resolvedTheme().trigger"
+    [unstyled]="true"
+    data-action="attach"
+    [harnessInnerAria]="{ 'data-slot': 'trigger' }"
+    [disabled]="disabled()"
+    [aria-label]="
+      ariaLabel() || ('component.agent.attachment_input.add' | translate)
+    "
+    [attr.title]="tooltip() | translate"
+    (clickEvent)="openPicker($event)"
+  >
+    @if (resolvedTheme().glyph) {
+      <span [class]="resolvedTheme().glyph" aria-hidden="true"></span>
+    } @else {
+      <ngx-decaf-harness-chat-icon
+        name="plus"
+        [size]="iconSize()"
+        aria-hidden="true"
+      />
+    }
+    <span class="sr-only">
+      {{ 'component.agent.attachment_input.add' | translate }}
+    </span>
+  </ngx-decaf-button>
+
+  <ngx-decaf-file-input
+    data-role="file-input"
+    [valueType]="'files'"
+    [maxFileSize]="0"
+    [accept]="accept()"
+    [multiple]="multiple()"
+    [label]="
+      ariaLabel() ||
+      ('component.agent.attachment_input.files_label' | translate)
+    "
+    [className]="resolvedTheme().file"
+    [disabled]="disabled()"
+    (change)="onFileInputChange($event)"
+    (changeEvent)="onFileInputChange($any($event).event)"
+  />
+
+  @if (showHint()) {
+    <p [class]="resolvedTheme().hint" data-slot="hint">
+      {{ 'component.agent.attachment_input.paste_hint' | translate }}
+    </p>
+  }
+
+  @if (rejectedCount() > 0) {
+    <p
+      [class]="resolvedTheme().error"
+      data-slot="error"
+      role="alert" aria-live="assertive"
+    >
+      <ngx-decaf-harness-chat-icon
+        name="info"
+        [size]="14"
+        aria-hidden="true"
+      />
+      <span>
+        {{ 'component.agent.attachment_input.invalid_type' | translate }}
+      </span>
+    </p>
+  }
+</div>
+
+@if (dragging()) {
+  <div
+    [class]="resolvedTheme().overlay"
+    data-role="drop-overlay"
+    aria-hidden="true"
+  >
+    <div [class]="resolvedTheme().overlayCard" data-slot="overlay-card">
+      <ngx-decaf-harness-chat-icon
+        name="upload"
+        [size]="32"
+        aria-hidden="true"
+      />
+      <p [class]="resolvedTheme().overlayTitle" data-slot="overlay-title">
+        {{ 'component.agent.attachment_input.drop_title' | translate }}
+      </p>
+      <p [class]="resolvedTheme().overlayHint" data-slot="overlay-hint">
+        {{ 'component.agent.attachment_input.drop_hint' | translate }}
+      </p>
+    </div>
+  </div>
+}

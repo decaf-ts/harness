@@ -38,6 +38,13 @@ const ruledClasses = (css: string): Set<string> =>
 const themeClasses = (file: string): string[] => {
   const classes: string[] = [];
   const visit = (node: ts.Node): void => {
+    // The icon names and their glyphs are data of the icon theme file, not classes.
+    if (ts.isVariableDeclaration(node) && /(_NAMES|Glyphs)$/.test(node.name.getText())) return;
+    // Keys and the icon of a tool state are not classes either.
+    if (ts.isPropertyAssignment(node)) {
+      if (node.name.getText() !== "statusIcon") visit(node.initializer);
+      return;
+    }
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node) || ts.isInterfaceDeclaration(node)) return;
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
       classes.push(...node.text.split(/\s+/).filter((name) => name && !/^(dcf-|(group|peer)(\/|$))/.test(name)));
@@ -71,8 +78,7 @@ describe("chat plugin structure", () => {
     ));
 
   it("C2 src/ui/harness names no chat service nor chat screen class", () => {
-    // The chat screen still sits here and leaves for the plugin in slice 3, which removes this exception.
-    const files = sources("src/ui/harness").filter((file) => !file.includes("/workspaces/harness-workspace-chat/"));
+    const files = sources("src/ui/harness");
     expect(files.length).toBeGreaterThan(100);
     expect(files.filter((file) => /AgentChatService|DcfAgentChatComponent/.test(read(file)))).toEqual([]);
   });
@@ -98,11 +104,12 @@ describe("chat plugin structure", () => {
   });
 
   it("C9 the compiled stylesheet holds every class of the chat and workspaces themes", () => {
-    const themes = ["plugins/chat/src/ui", "plugins/workspaces/src/ui"]
-      .flatMap((folder) => sources(folder, /(^|\/)theme(\.ts|\/[^/]+\.ts)$/))
-      .filter((file) => !file.endsWith(".spec.ts"))
-      .map((file) => join(ROOT, file));
-    expect(themes.length).toBeGreaterThan(0);
+    const themes = ["plugins/chat/src/ui", "plugins/workspaces/src/ui"].flatMap((folder) => {
+      const found = sources(folder, /(^|\/)theme(\.ts|\/[^/]+\.ts)$/).filter((file) => !file.endsWith(".spec.ts"));
+      // Each of the two plugins must have a theme covered, or its half of the check proves nothing.
+      expect({ folder, themes: found.length > 0 }).toEqual({ folder, themes: true });
+      return found.map((file) => join(ROOT, file));
+    });
     expect(unstyled(themes, ruled())).toEqual([]);
   });
 

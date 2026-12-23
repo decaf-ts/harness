@@ -13,8 +13,8 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { AngularEngineKeys, Dynamic, NgxMediaService } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
-import type { AgentChatTrackerStatus } from '../../types';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
+import type { AgentChatTrackerStatus } from '@decaf-ts/harness-chat/shared';
 import { chatToolTrackerTheme, TRACKER_STEPS, TRACKER_PROGRESS } from './theme';
 
 /** Delivery tracker tool-result renderer: three-step progress (packed, in transit, delivered), derived percentage, and status copy. */
@@ -22,7 +22,7 @@ import { chatToolTrackerTheme, TRACKER_STEPS, TRACKER_PROGRESS } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-tool-tracker',
   standalone: true,
-  imports: [CommonModule, DcfChatIconComponent, TranslatePipe],
+  imports: [CommonModule, DcfHarnessChatIconComponent, TranslatePipe],
   templateUrl: './chat-tool-tracker.component.html',
   styleUrl: './chat-tool-tracker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

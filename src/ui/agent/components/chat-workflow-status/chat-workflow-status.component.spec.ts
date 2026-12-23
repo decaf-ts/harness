@@ -12,7 +12,7 @@ import {
   DcfSpinnerComponent,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
-import type { AgentChatWorkflowStep, AgentChatWorkflowStepStatus } from '../../types';
+import type { AgentChatWorkflowStep, AgentChatWorkflowStepStatus } from '@decaf-ts/harness-chat/shared';
 import { DcfChatWorkflowStatusComponent } from './chat-workflow-status.component';
 import { chatWorkflowStatusTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';

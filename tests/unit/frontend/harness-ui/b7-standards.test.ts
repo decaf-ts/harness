@@ -1,18 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { baselineOf } from "./chat-moved-folders";
 import * as ts from "typescript";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B7_FOLDERS = [
-  "src/ui/agent/components/chat-composer",
+  "plugins/chat/src/ui/components/composer",
   "src/ui/agent/components/chat-knowledge-base-selector",
-  "src/ui/agent/components/chat-message-actions",
-  "src/ui/agent/components/chat-model-selector",
-  "src/ui/harness/chat/skill-row",
-  "src/ui/agent/components/chat-slash-commands",
+  "plugins/chat/src/ui/components/message-actions",
+  "plugins/chat/src/ui/components/model-selector",
+  "plugins/chat/src/ui/components/skill-row",
+  "plugins/chat/src/ui/components/slash-commands",
   "src/ui/agent/components/chat-visibility-selector",
 ];
 
@@ -31,7 +32,7 @@ const B7_STALE_SELECTOR_RE =
  * listbox/option semantics the library button does not offer.
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/agent/components/chat-model-selector/chat-model-selector.component.html": [
+  "plugins/chat/src/ui/components/model-selector/model-selector.component.html": [
     /<button\b/,
   ],
 };
@@ -124,7 +125,7 @@ describe("batch B7 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B7_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOf(folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {

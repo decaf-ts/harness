@@ -1,4 +1,4 @@
-import type { AgentChatWorkflowStepStatus } from '../../types';
+import type { AgentChatWorkflowStepStatus } from '@decaf-ts/harness-chat/shared';
 
 /** Tailwind slots for the nested agent transcript block. */
 export interface IChatNestedAgentTheme {

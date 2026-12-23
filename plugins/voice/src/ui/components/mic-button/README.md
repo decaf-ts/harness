@@ -3,7 +3,7 @@
 `<ngx-decaf-harness-voice-mic-button>` (`DcfHarnessVoiceMicButtonComponent`): the working
 microphone button the voice plugin puts in the composer microphone seat
 (`chat-region.composer.microphone`, host `harness-workspace-chat`). It wraps
-`ngx-decaf-chat-mic-button` (`@harness/agent`), which is always disabled when no plugin fills
+`ngx-decaf-harness-chat-mic-button` (`@harness/agent`), which is always disabled when no plugin fills
 the seat.
 
 ## Behaviour

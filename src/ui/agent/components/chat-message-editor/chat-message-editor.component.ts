@@ -24,8 +24,8 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { AgentChatService } from '../../services/AgentChatService';
-import type { AgentChatMessageEdit, AgentChatMessageView } from '../../types';
+import { AgentChatService } from '@decaf-ts/harness-chat/ui';
+import type { AgentChatMessageEdit, AgentChatMessageView } from '@decaf-ts/harness-chat/shared';
 import { chatMessageEditorTheme } from './theme';
 
 let editorSequence = 0;

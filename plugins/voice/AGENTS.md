@@ -34,5 +34,5 @@ skill `harness-settings`.
 
 `tests/unit/**/*.test.ts` (`npm run test:unit`): settings, service, for-os engine (fake module),
 loopback. Angular specs beside `src/ui`: the mic button states, shortcut and Escape; the empty
-seat keeps the disabled button (`src/ui/harness/workspaces/harness-workspace-chat` spec).
+seat keeps the disabled button (`plugins/workspaces/src/ui/components/chat` spec).
 No real microphone, model or network in a test.

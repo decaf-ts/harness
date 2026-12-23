@@ -31,15 +31,15 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { AGENT_CHAT_KNOWLEDGE_BASE_SOURCE } from '../../tokens/agent-chat.tokens';
+import { AGENT_CHAT_KNOWLEDGE_BASE_SOURCE } from '@decaf-ts/harness-chat/ui';
 import type {
   AgentChatKnowledgeBaseEntry,
   AgentChatKnowledgeBaseSource,
   AgentChatKnowledgeSource,
   AgentChatKnowledgeUpload,
-} from '../../types';
+} from '@decaf-ts/harness-chat/shared';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { chatKnowledgeBaseSelectorTheme } from './theme';
 import type { IChatKnowledgeBaseSelectorTheme } from './theme';
 
@@ -59,7 +59,7 @@ let uploadSequence = 0;
     DcfEmptyStateComponent,
     DcfFileInputComponent,
     DcfTranslatePipe,
-    DcfChatIconComponent,
+    DcfHarnessChatIconComponent,
     HarnessInnerAriaDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

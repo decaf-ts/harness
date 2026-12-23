@@ -27,7 +27,7 @@ export interface TurnMessageCandidate {
   createdAt?: string | null;
 }
 
-/** Presentational turn view consumed by `ngx-decaf-chat-telemetry`. */
+/** Presentational turn view consumed by `ngx-decaf-harness-chat-telemetry`. */
 export interface TurnTelemetryView {
   status: 'live' | 'completed' | 'stopped' | 'failed';
   startedAt: number;

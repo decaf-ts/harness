@@ -1,5 +1,5 @@
 /** @module agent/components/chat-artifact-console/theme */
-import type { AgentChatConsoleLevel } from '../../types';
+import type { AgentChatConsoleLevel } from '@decaf-ts/harness-chat/shared';
 
 export interface IChatArtifactConsoleTheme {
   readonly root: string;

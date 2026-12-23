@@ -22,8 +22,8 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatConsoleLevel, AgentChatConsoleRow } from '../../types';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import type { AgentChatConsoleLevel, AgentChatConsoleRow } from '@decaf-ts/harness-chat/shared';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatArtifactConsoleTheme } from './theme';
 import type { IChatArtifactConsoleTheme } from './theme';
@@ -37,7 +37,7 @@ const KEYBOARD_STEP = 16;
 @Component({
   selector: 'ngx-decaf-chat-artifact-console',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfChatIconComponent, TranslatePipe, HarnessInnerAriaDirective],
+  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfHarnessChatIconComponent, TranslatePipe, HarnessInnerAriaDirective],
   templateUrl: './chat-artifact-console.component.html',
   styleUrl: './chat-artifact-console.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

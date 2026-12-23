@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tokenizeChatMarkdownInline } from '@harness/agent';
+import { tokenizeChatMarkdownInline } from '@decaf-ts/harness-chat/shared';
 
 import { headingSlug, jsonlRecords, markdownSegments, withImages } from './preview-content';
 

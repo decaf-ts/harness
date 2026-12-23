@@ -8,8 +8,8 @@ import type { Observable } from 'rxjs';
 import type { WritableSignal } from '@angular/core';
 import { DcfIconComponent, NgxMediaService } from '@decaf-ts/for-angular';
 
-import type { AgentChatProgressEvent } from '../../types';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import type { AgentChatProgressEvent } from '@decaf-ts/harness-chat/shared';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { DcfChatProgressComponent } from './chat-progress.component';
 import { chatProgressTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';
@@ -341,7 +341,7 @@ describe('DcfChatProgressComponent', () => {
     expect(running.nativeElement.querySelector('ngx-decaf-spinner')).not.toBeNull();
     expect(done.nativeElement.querySelector('ngx-decaf-icon')).not.toBeNull();
     expect(empty.nativeElement.querySelector('ngx-decaf-empty-state')).not.toBeNull();
-    expect(running.debugElement.query(By.directive(DcfChatIconComponent))).toBeNull();
+    expect(running.debugElement.query(By.directive(DcfHarnessChatIconComponent))).toBeNull();
   });
 
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {

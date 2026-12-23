@@ -21,8 +21,8 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { agentComposerShellTheme } from './theme';
 import type { IAgentComposerShellTheme } from './theme';
-import { AgentTranslateFallbackPipe } from '../../i18n/agent-translate-fallback.pipe';
-import { DcfChatComposerComponent } from '../chat-composer/chat-composer.component';
+import { AgentTranslateFallbackPipe } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessChatComposerComponent } from '@decaf-ts/harness-chat/ui';
 import { AgentComposerSlotDirective } from './agent-composer-slot.directive';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 
@@ -31,7 +31,7 @@ import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/h
   selector: 'ngx-decaf-agent-composer-shell',
   templateUrl: './agent-composer-shell.component.html',
   styleUrl: './agent-composer-shell.component.scss',
-  imports: [DcfChatComposerComponent, DcfButtonComponent, AgentTranslateFallbackPipe, HarnessInnerAriaDirective],
+  imports: [DcfHarnessChatComposerComponent, DcfButtonComponent, AgentTranslateFallbackPipe, HarnessInnerAriaDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

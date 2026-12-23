@@ -34,7 +34,7 @@ import {
   DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsFormComponent,
 } from "@decaf-ts/harness-core/ui";
-import { resolveProviderMark } from "@harness/agent";
+import { resolveProviderMark } from "@decaf-ts/harness-chat/shared";
 import { DcfHarnessProvidersModelsComponent } from "../../../../ui/components/models/models.component";
 import { DcfHarnessProvidersPaneComponent } from "../../../../ui/components/pane/pane.component";
 import { followTheme } from "../../../../ui/helpers/theme";

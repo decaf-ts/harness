@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { DcfButtonComponent, NgxMediaService } from '@decaf-ts/for-angular';
 import { GraphIoViewerComponent } from '@decaf-ts/for-angular/diagrams';
 
-import type { AgentChatStructuredObjectEntry } from '../../types';
+import type { AgentChatStructuredObjectEntry } from '@decaf-ts/harness-chat/shared';
 import {
   DcfChatStructuredObjectComponent,
   flattenAgentChatStructuredObject,

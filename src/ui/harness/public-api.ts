@@ -128,10 +128,6 @@ export {
   type HarnessDecision,
 } from "./chat/harness-decisions/harness-decisions.component";
 export {
-  HarnessAtFilePickerComponent,
-  type HarnessAtFileCandidate,
-} from "./chat/harness-at-file-picker/harness-at-file-picker.component";
-export {
   HarnessMemorySkillsComponent,
   HarnessMemorySkills,
 } from "./memory/harness-memory-skills/harness-memory-skills.component";
@@ -192,7 +188,6 @@ export { HarnessEvalRunPage } from "./evals/harness-eval-run.page";
 export { HarnessEvalResultsPage } from "./evals/harness-eval-results.page";
 export { HarnessPromptEvalPage } from "./evals/harness-prompt-eval.page";
 export { HarnessRewindConfirmComponent } from "./chat/harness-rewind-confirm/harness-rewind-confirm.component";
-export { DcfHarnessChatSkillRowComponent } from "./chat/skill-row/skill-row.component";
 export { HarnessSessionActivitiesComponent } from "./chat/session-activities/harness-session-activities.component";
 export {
   SESSION_ACTIVITY_DEFAULT_ORDER,
@@ -288,10 +283,8 @@ export type {
   RelativeTimeBucket,
 } from "./workspaces/harness-workspace-sessions-list/harness-session-list.model";
 export { HarnessWorkspaceSessionPage } from "./workspaces/harness-workspace-session.page";
-export { HarnessWorkspaceChatComponent } from "./workspaces/harness-workspace-chat/harness-workspace-chat.component";
 export { DcfHarnessComposerInsertService } from "./workspaces/composer-insert.service";
 export type { ComposerInsertRequest, ComposerReference } from "./workspaces/composer-insert.service";
-export { DcfHarnessComposerReferenceChipComponent } from "./workspaces/harness-composer-reference-chip/harness-composer-reference-chip.component";
 export { HarnessWorkspaceSidebarComponent } from "./workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component";
 export { HarnessWorkspaceTopbarComponent } from "./workspaces/harness-workspace-topbar/harness-workspace-topbar.component";
 export { HarnessWorkspaceApprovalSelectorComponent } from "./workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component";
@@ -317,6 +310,7 @@ export {
 export type { NewSessionTarget } from "./workspaces/workspace-new-session.registry";
 export type { WorkspaceApprovalMode, WorkspaceTab } from "./workspaces/workspace.service";
 export { sessionTranscript } from "./workspaces/harness-session-transcript";
+export { turnTelemetryByMessage } from "./workspaces/workspace-turn-state";
 export { HARNESS_CHAT_ENGINE } from "./workspaces/chat-engine";
 export type { HarnessChatEngine } from "./workspaces/chat-engine";
 export { HARNESS_WORKSPACE_API } from "./workspaces/workspace-api";

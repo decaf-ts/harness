@@ -13,8 +13,8 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { AngularEngineKeys, DcfSpinnerComponent, Dynamic, NgxMediaService } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
-import type { AgentChatAgentStepStatus } from '../../types';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
+import type { AgentChatAgentStepStatus } from '@decaf-ts/harness-chat/shared';
 import { chatAgentStepTheme } from './theme';
 
 /** Renders one agent step in a workflow transcript: identity, lifecycle status and optional payloads. */
@@ -22,7 +22,7 @@ import { chatAgentStepTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-agent-step',
   standalone: true,
-  imports: [CommonModule, DcfChatIconComponent, DcfSpinnerComponent, TranslatePipe],
+  imports: [CommonModule, DcfHarnessChatIconComponent, DcfSpinnerComponent, TranslatePipe],
   templateUrl: './chat-agent-step.component.html',
   styleUrl: './chat-agent-step.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

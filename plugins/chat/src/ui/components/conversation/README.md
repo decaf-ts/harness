@@ -1,0 +1,80 @@
+# DcfHarnessChatConversationComponent
+
+## What it is
+
+`DcfHarnessChatConversationComponent` (`ngx-decaf-harness-chat-conversation`) renders the scrollable transcript,
+empty message, scroll-to-bottom action, and markdown download action. Messages themselves are
+projected content, so the consumer chooses the message component.
+
+## Consumer API
+
+Import `DcfHarnessChatConversationComponent` from `@decaf-ts/for-angular/agent` and project message
+components into its content. Use `chatConversationEmpty` for optional content inside the empty
+state.
+
+```html
+<ngx-decaf-harness-chat-conversation [messages]="messages()" [running]="running()">
+  @for (message of messages(); track message.id) {
+    <ngx-decaf-harness-chat-message [message]="message" />
+  }
+</ngx-decaf-harness-chat-conversation>
+```
+
+Signal inputs: `messages`, `running`, `autoscroll`, `downloadFilename`, `downloadTitle`,
+`downloadText`, `downloadEnabled`, `emptyMessage`, `showEmptyMessage`, `scrollThreshold`.
+The `download` output emits the filename and the generated markdown.
+`className`, `uid`, `locale`, `refreshing`, and `enableDarkMode` implement `IDecafComponent`.
+
+## Behavior contracts
+
+- The transcript is an `aria-live="polite"` log (`role="log"`, `aria-relevant="additions"`) and
+  reflects the streaming state in `aria-busy`.
+- The empty state renders while `isEmpty()` is true (no messages and not running); the projected
+  `chatConversationEmpty` slot sits above the optional default message.
+- `autoscroll` follows new content unless the reader scrolled above `scrollThreshold`; the
+  scroll-to-bottom button appears only when scrolled up and returns to the newest message.
+- `handleDownloadTranscript` emits `{ filename, markdown }`: `downloadText` wins over the
+  `agentChatTranscriptMarkdown` generation of `messages`, and the object URL is revoked after the
+  download click.
+- `theme.ts` owns utility classes and state variants. SCSS only defines host sizing.
+
+## Gotchas
+
+- The scroll affordance and the download toolbar are separate states: `downloadEnabled=false`
+  removes the toolbar, while the scroll button is driven by `scrolledUp()`.
+- The transcript scroll flow is unchanged from upstream: the tests drive `scrollTop`/`scrollHeight`
+  manually because the browser layout is not exercised in unit tests.
+- When `URL.createObjectURL` is unavailable the download still emits the payload; only the anchor
+  click is skipped.
+- Every user-visible string resolves through a `component.agent.conversation.*` translation key in
+  both `en` and `pt`; this component adds no hard-coded label.
+
+## Testing
+
+```bash
+npm run test:fast -- --include='**/chat-conversation.component.spec.ts'
+```
+
+The spec preserves the upstream test titles and proves the signal inputs, the empty and scroll
+states, the transcript export, the dark palette, the library controls, the accessibility contract
+and every theme slot by name through the DOM.
+
+## Theme and empty-state overrides
+
+`theme` accepts a partial `IChatConversationTheme` merged by `mergeTheme`, letting a host make the
+root transparent, adjust transcript padding/gap, restyle the scroll affordance (`scroll`) and place
+its host element (`scrollHost`). `scrollLabel`
+overrides the scroll-to-bottom accessible name (the workspace passes
+`component.agent.conversation.jump_to_latest`), `showEmptyMessage` hides the default empty copy,
+and `downloadEnabled` turns off the download toolbar. Projected empty content is still matched by
+the `ngx-decaf-harness-chat-greeting, [chatConversationEmpty]` selector, so wrap projected content in an
+element carrying `chatConversationEmpty` when it needs extra layout.
+
+
+## Workspace fill layout
+
+In the workspace chat the conversation root stays `h-full min-h-0` / `flex-1` inside a
+parent-relative fill column (`h-full min-h-0`), so `[data-slot="transcript"]` is the only
+vertical scroller and the composer, footer and turn navigation rail stay fixed around it; the
+transcript carries the `data-nav-id` anchors on user message wrappers used by the navigation
+rail. No input or output changed.

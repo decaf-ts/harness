@@ -29,7 +29,7 @@ import { NgxMediaService, Dynamic, AngularEngineKeys } from "@decaf-ts/for-angul
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
-import { DcfChatMicButtonComponent } from "@harness/agent";
+import { DcfHarnessChatMicButtonComponent } from "@decaf-ts/harness-chat/ui";
 import { DcfHarnessComposerInsertService } from "@harness/ui";
 import type { VoicePhase, VoiceStatusView } from "../../../shared/models/VoiceSettings";
 import { VOICE_TRANSPORT, VoiceClient, type VoiceTransport } from "../../transport/voice.client";
@@ -60,7 +60,7 @@ function overlayOpen(): boolean {
 @Component({
   selector: "ngx-decaf-harness-voice-mic-button",
   standalone: true,
-  imports: [CommonModule, DcfChatMicButtonComponent],
+  imports: [CommonModule, DcfHarnessChatMicButtonComponent],
   templateUrl: "./mic-button.component.html",
   styleUrl: "./mic-button.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

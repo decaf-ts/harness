@@ -19,7 +19,7 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatWeatherState } from '../../types';
+import type { AgentChatWeatherState } from '@decaf-ts/harness-chat/shared';
 import { chatToolWeatherTheme } from './theme';
 
 /** Tool-result renderer for the demo weather tool: location, condition, temperature range, and loading/error states. */

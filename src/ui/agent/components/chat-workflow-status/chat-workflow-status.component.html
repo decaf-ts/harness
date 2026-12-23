@@ -12,7 +12,7 @@
             @if (resolvedStatus(step.status) === 'running' || resolvedStatus(step.status) === 'waiting') {
               <ngx-decaf-spinner name="dots" size="small" [label]="('component.agent.chat_workflow_status.status.' + resolvedStatus(step.status)) | translate" />
             } @else {
-              @if (statusIcon(step.status)) { <ngx-decaf-chat-icon [name]="statusIcon(step.status)" [size]="14" /> }
+              @if (statusIcon(step.status)) { <ngx-decaf-harness-chat-icon [name]="statusIcon(step.status)" [size]="14" /> }
             }
             <span [ngClass]="theme.name" data-slot="name">{{ step.name }}</span>
             <span [ngClass]="theme.chip" data-slot="chip">{{ ('component.agent.chat_workflow_status.status.' + resolvedStatus(step.status)) | translate }}</span>

@@ -34,7 +34,7 @@ Rows default to the `log` level when no level is supplied. Stable row ids are pr
 
 ## Rendering and accessibility
 
-The clear action is `DcfButtonComponent`, and its glyph uses `DcfChatIconComponent`. The output container uses `role="log"` with polite announcements. The resize handle uses a horizontal separator with a keyboard focus target, current height and min/max values. Its focus outline is visible, and the clear target is at least 44 by 44 pixels.
+The clear action is `DcfButtonComponent`, and its glyph uses `DcfHarnessChatIconComponent`. The output container uses `role="log"` with polite announcements. The resize handle uses a horizontal separator with a keyboard focus target, current height and min/max values. Its focus outline is visible, and the clear target is at least 44 by 44 pixels.
 
 Severity colors are independent theme states for `log`, `info`, `warn`, `error` and `debug`. All labels and the empty message come from `component.agent.artifact_console` in the English and Portuguese catalogs.
 
