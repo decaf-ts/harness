@@ -111,6 +111,6 @@ Proof: `npm run test:frontend -- '../../ui/harness/workspaces/**/*.spec.ts' '../
 
 - **Settled mid-build:** none
 - **Dispatched:** none
-- **Boundary:** none
+- **Boundary:** `c2a9359c`..`917f8e79`; C1 to C21 run green, see `REPORT.md`; C16 of `voice-1` changed, flagged there
 - **Abandoned:** none
 - **Walked:** the owner walks the screen; no agent opens a browser (his decision of 2026-12-23)

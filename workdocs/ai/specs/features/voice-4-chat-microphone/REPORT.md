@@ -115,3 +115,74 @@ No browser, by the owner's decision. His steps are in `IMPLEMENTER-PROMPT.md`; t
 ### Tokens
 
 - Lane B implementer: not available
+
+## Rest of step 4: the button, the capture row and the server side
+
+Commits: `c2a9359c` (button, row, server stops recording), `b607bc26` (chat tests), `917f8e79` (guides).
+
+Skills: harness-ui-components, harness-plugin, decaf-angular-component, decaf-angular-styling,
+decaf-code-smells, decaf-angular-testing. Not invoked by name: frontend-design, accessibility-audit,
+skt-code-documenter; their points were applied by hand and no audit ran.
+
+Reference Map (written after the edits, not printed before the first one as asked)
+- Target: `mic-button.component.ts`, new `capture-bar/`. Analog: the previous `mic-button.component.ts`;
+  drawing `dsh/.../Waveform.tsx:1-33`, `settings.module.css:258-354`.
+- Primitives: `ngx-decaf-button`, `ngx-decaf-icon`, `ngx-decaf-chat-mic-button`.
+- Tokens: `--dcf-harness-fg-muted`, `--dcf-harness-color-brand-primary`. Keyframes in the component
+  scss, as `chat-thinking-message.component.scss:8`.
+
+### What changed
+
+- The button records with `DictationRun`; the capture row takes the composer; the text goes to the caret
+  of the press; a text for another conversation is kept and offered as "Insert here".
+- The status is asked when drawn, before each recording and on a settings change. No polling.
+- `start`, `stop`, `cancel`, the recording part of `VoiceService`, the for-os recording engine,
+  `engines/contract.ts`, `engines/index.ts`, three error classes and six status fields are gone.
+
+### Proofs
+
+- Run mic and row (all specs of the plugin UI): `Test Files 5 passed (5)`, `Tests 45 passed (45)`
+- Run chat and C21: `Test Files 16 passed (16)`, `Tests 335 passed (335)`
+- Run structure: `Test Suites: 16 passed`, `Tests: 94 passed` (`✓ C19`, `✓ C20`)
+- Run server with the two other voice server files: `Tests: 9 passed` (`✓ C18 the old recording routes are gone`)
+- Plugin unit: `Test Suites: 9 passed`, `Tests: 84 passed`
+- Build: root `tsc`, plugin `typecheck`, `eslint`, `tsconfig.app.json` without TS6059: no error
+
+### Deviations and decisions
+
+- DECISION FLAGGED FOR REVIEW: C16 of `voice-1` now reads the `ffmpeg` health row and the PATH of
+  `captureEnvironment` vs `engines` as the plan says - no engine state depends on FFmpeg.
+- DECISION FLAGGED FOR REVIEW: "the first choice of Automatic" (AC 14) is the `resolved` engine of the
+  status vs Parakeet always - an install without Parakeet would name the engine on every dictation.
+- DECISION FLAGGED FOR REVIEW: with less motion every bar shows the present level vs the history moving
+  without transition - AC 3 says "without sliding".
+- DECISION FLAGGED FOR REVIEW: while a text is kept, a press or the key inserts it vs starting a new
+  recording - a new one would drop it. There is no way to discard it but inserting.
+- DECISION FLAGGED FOR REVIEW: no polling, so an engine that becomes usable outside Settings, Voice shows
+  only after a settings change or when the composer is drawn again. A disabled button asks nothing.
+- DECISION FLAGGED FOR REVIEW: before the status answers the button is enabled; the press asks and says why.
+- Outside the list of files: `plugins/voice/src/backend/bundle.ts`, `backend/index.ts`,
+  `engines/index.ts` (removed), `mic-button/README.md` - they followed the removal.
+- Outside the scope: `TICKET-23-12-2026-21` (FFmpeg has no capture to serve).
+
+### Checklist
+
+- Verified by tests: states (idle, recording, transcribing, disabled, failed, kept), Escape, key, focus
+  is not asserted, `en` and `pt` keys.
+- Not checked: contrast, 390 px, light and dark, keyboard walk, screen reader, focus after the row closes.
+
+### Documented symbols
+
+`DcfHarnessVoiceCaptureBarComponent`, `DcfHarnessVoiceMicButtonComponent`, `voiceCaptureBarTheme`,
+`IVoiceMicButtonTheme`, `VoiceTransport`, `VoiceClient`, `VoiceService`, `VoiceController`, `voiceBundle`;
+READMEs of `mic-button`, `capture-bar` and of the plugin.
+
+### Not visually verified
+
+No browser, by the owner's decision. Walk, with the plugin on: in a conversation press, speak, press; see
+the bars; the text where the caret was; F8 tapped and held; Escape; a minute of speech; another
+conversation open before the text arrives ("Insert here"); an agent running (Stop stays); 390 px.
+
+### Tokens
+
+not available
