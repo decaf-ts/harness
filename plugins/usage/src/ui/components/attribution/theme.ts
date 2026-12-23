@@ -89,7 +89,7 @@ export const harnessUsageAttributionTheme = {
   header: "flex flex-wrap items-start justify-between gap-3",
   intro: "max-w-prose text-sm",
   actions: "flex flex-wrap items-center gap-2",
-  tiles: "grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3",
+  tiles: "grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3",
   tileLabel: "m-0 text-xs font-medium text-[var(--dcf-harness-fg-muted)]",
   tileValue: "m-0 mt-1 text-xl font-bold tabular-nums",
   tileNote: "m-0 mt-0.5 text-xs text-[var(--dcf-harness-fg-muted)]",

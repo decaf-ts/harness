@@ -49,7 +49,7 @@
 
   <div [ngClass]="slots.tiles" data-testid="usage-cost-tiles">
     @for (total of totals(); track total.currency) {
-      <ngx-decaf-card size="small" [attr.data-testid]="'usage-cost-total-' + total.currency">
+      <ngx-decaf-card size="small" className="h-full" [attr.data-testid]="'usage-cost-total-' + total.currency">
         <div>
           <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.total" | translate }} · {{ total.currency }}</p>
           <p [ngClass]="slots.tileValue">{{ money(total.totalCost, total.currency) }}</p>
@@ -60,7 +60,7 @@
         </div>
       </ngx-decaf-card>
     }
-    <ngx-decaf-card size="small" data-testid="usage-cost-tokens">
+    <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-tokens">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.tokens" | translate }}</p>
         <p [ngClass]="slots.tileValue">
@@ -70,21 +70,21 @@
         <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.cacheSavings" | translate }}: {{ count(tokens().cache) }}</p>
       </div>
     </ngx-decaf-card>
-    <ngx-decaf-card size="small" data-testid="usage-cost-avg">
+    <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-avg">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.costPerCall" | translate }}</p>
         <p [ngClass]="slots.tileValue">{{ average() }}</p>
         <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.perCall" | translate }}</p>
       </div>
     </ngx-decaf-card>
-    <ngx-decaf-card size="small" data-testid="usage-cost-today">
+    <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-today">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.today" | translate }}</p>
         <p [ngClass]="slots.tileValue">{{ money(today(), currency()) }}</p>
         <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.todayHint" | translate }}</p>
       </div>
     </ngx-decaf-card>
-    <ngx-decaf-card size="small" data-testid="usage-cost-mtd">
+    <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-mtd">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.monthToDate" | translate }}</p>
         <p [ngClass]="slots.tileValue">{{ money(month(), currency()) }}</p>
@@ -98,14 +98,14 @@
         </p>
       </div>
     </ngx-decaf-card>
-    <ngx-decaf-card size="small" data-testid="usage-cost-cache-savings">
+    <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-cache-savings">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.savedByCache" | translate }}</p>
         <p [ngClass]="slots.tileValue">{{ tokens().cacheHitRate }}%</p>
         <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.cacheTokens" | translate }}: {{ count(tokens().cache) }}</p>
       </div>
     </ngx-decaf-card>
-    <ngx-decaf-card size="small" data-testid="usage-cost-projected">
+    <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-projected">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.projected" | translate }}</p>
         <p [ngClass]="slots.tileValue">{{ money(projected(), currency()) }}</p>

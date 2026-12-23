@@ -58,7 +58,7 @@ export const harnessUsageSummaryTheme = {
   header: "flex flex-wrap items-start justify-between gap-3",
   intro: "max-w-prose text-sm",
   status: "flex items-center gap-2 text-[var(--dcf-harness-fg-muted)]",
-  totals: "m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 p-0",
+  totals: "m-0 grid auto-rows-fr list-none grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 p-0",
   total: "flex flex-col gap-2",
   currency: "m-0 text-xs font-semibold text-[var(--dcf-harness-fg-muted)]",
   value: "m-0 text-2xl leading-tight font-bold tabular-nums",
