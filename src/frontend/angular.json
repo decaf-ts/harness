@@ -24,7 +24,8 @@
               "src/tailwind.css",
               "../ui/harness/styles/variables.css",
               "src/global.scss",
-              "src/theme/variables.scss"
+              "src/theme/variables.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
             ],
             "assets": [
               {
@@ -130,7 +131,8 @@
               "src/tailwind.css",
               "../ui/harness/styles/variables.css",
               "src/global.scss",
-              "src/theme/variables.scss"
+              "src/theme/variables.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
             ],
             "assets": [
               {

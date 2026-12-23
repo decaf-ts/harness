@@ -488,6 +488,7 @@ export {
   rightPanelEntries,
   rightPanelRequest,
 } from "./right-panel/harness-right-panel/right-panel.registry";
+export { componentFailed, componentOf, requestComponent, retryComponent } from './right-panel/harness-right-panel/lazy-component';
 export type { ComponentLoader } from './right-panel/harness-right-panel/lazy-component';
 export type {
   RightPanelEntry,

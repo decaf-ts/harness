@@ -1,40 +1,18 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import type { HarnessContributionCatalogLike, HarnessCostRow } from '@harness/ui';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flat, setup, texts } from '../../testing/setup';
+import { DcfHarnessUsageSummaryComponent } from './summary.component';
+import { harnessUsageSummaryTheme } from './theme';
 
-import {
-  HarnessUsagePage,
-  type HarnessContributionCatalogLike,
-  type HarnessCostRow,
-} from '@harness/ui';
-import { en } from '../testing/catalogs';
-
-function resolve(source: unknown, path: string): string {
-  return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], source) as string;
-}
-
-function setupTranslations(): void {
-  const translate = TestBed.inject(TranslateService);
-  translate.setDefaultLang('en');
-  translate.use('en');
-  translate.setTranslation('en', en, true);
-}
-
-function mount(inputs: Record<string, unknown> = {}): ComponentFixture<HarnessUsagePage> {
-  const fixture = TestBed.createComponent(HarnessUsagePage);
-  for (const [key, value] of Object.entries(inputs)) {
-    fixture.componentRef.setInput(key, value);
-  }
+function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfHarnessUsageSummaryComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessUsageSummaryComponent);
+  for (const [key, value] of Object.entries(inputs)) fixture.componentRef.setInput(key, value);
   fixture.detectChanges();
   return fixture;
 }
 
-function root(fixture: ComponentFixture<HarnessUsagePage>): HTMLElement {
-  return fixture.nativeElement as HTMLElement;
-}
-
-function normalize(value: string | null | undefined): string {
-  return (value ?? '').replace(/\s+/g, ' ').trim();
-}
+const root = (fixture: ComponentFixture<DcfHarnessUsageSummaryComponent>): HTMLElement => fixture.nativeElement;
 
 function expectedNumber(value: number): string {
   return new Intl.NumberFormat().format(value);
@@ -101,39 +79,30 @@ const WIDGET_CATALOG: HarnessContributionCatalogLike = {
   },
 };
 
-describe('HarnessUsagePage', () => {
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [HarnessUsagePage],
-      providers: [provideTranslateService()],
-    });
-    setupTranslations();
-  });
+describe('DcfHarnessUsageSummaryComponent', () => {
+  beforeEach(() => setup());
+  afterEach(() => vi.restoreAllMocks());
 
-  afterEach(() => {
-    TestBed.resetTestingModule();
-  });
-
-  it('renders every table column from the CostRow contract', () => {
-    const fixture = mount({ rows: ROWS });
-    const headers = Array.from(root(fixture).querySelectorAll('thead th')).map((node) => normalize(node.textContent));
+  it('C36 the summary shows the same data', () => {
+    const fixture = mount({ rows: ROWS, catalog: WIDGET_CATALOG });
+    const headers = Array.from(root(fixture).querySelectorAll('thead th')).map((node) => flat(node));
 
     expect(headers).toEqual([
-      resolve(en, 'harness.ai.usage.createdAt'),
-      resolve(en, 'harness.ai.usage.provider'),
-      resolve(en, 'harness.ai.usage.model'),
-      resolve(en, 'harness.ai.usage.project'),
-      resolve(en, 'harness.ai.usage.task'),
-      resolve(en, 'harness.ai.usage.agent'),
-      resolve(en, 'harness.ai.usage.run'),
-      resolve(en, 'harness.ai.usage.session'),
-      resolve(en, 'harness.ai.usage.inputTokens'),
-      resolve(en, 'harness.ai.usage.outputTokens'),
-      resolve(en, 'harness.ai.usage.cost'),
+      texts.createdAt,
+      texts.provider,
+      texts.model,
+      texts.project,
+      texts.task,
+      texts.agent,
+      texts.run,
+      texts.session,
+      texts.inputTokens,
+      texts.outputTokens,
+      texts.cost,
     ]);
 
     const firstRow = root(fixture).querySelectorAll('tbody tr')[0];
-    const cells = Array.from(firstRow.querySelectorAll('td')).map((cell) => normalize(cell.textContent));
+    const cells = Array.from(firstRow.querySelectorAll('td')).map((cell) => flat(cell));
 
     expect(cells).toEqual([
       expectedTimestamp(ROWS[0].createdAt),
@@ -148,12 +117,39 @@ describe('HarnessUsagePage', () => {
       expectedNumber(200),
       expectedCost(1.5, 'USD'),
     ]);
+
+    const totals = Array.from(root(fixture).querySelectorAll('[data-slot="total"]')) as HTMLElement[];
+
+    expect(totals).toHaveLength(2);
+
+    const byCurrency = new Map(
+      totals.map((total) => [flat(total.querySelector('[data-slot="total-currency"]')), total])
+    );
+    expect([...byCurrency.keys()]).toEqual(['EUR', 'USD']);
+
+    const usd = byCurrency.get('USD') as HTMLElement;
+    expect(flat(usd.querySelector('[data-slot="total-value"]'))).toBe(expectedCost(2, 'USD'));
+    expect(
+      Array.from(usd.querySelectorAll('[data-slot="total-stats"] dd')).map((node) => flat(node))
+    ).toEqual([expectedNumber(2), expectedNumber(110), expectedNumber(220)]);
+
+    const eur = byCurrency.get('EUR') as HTMLElement;
+    expect(flat(eur.querySelector('[data-slot="total-value"]'))).toBe(expectedCost(2, 'EUR'));
+    expect(
+      Array.from(eur.querySelectorAll('[data-slot="total-stats"] dd')).map((node) => flat(node))
+    ).toEqual([expectedNumber(1), expectedNumber(50), expectedNumber(60)]);
+
+    expect(Array.from(root(fixture).querySelectorAll('[data-slot="widgets"] [data-slot="chip"]')).map(flat)).toEqual([
+      'Spend trend',
+      'Top models',
+    ]);
+    expect(flat(root(fixture).querySelector('[data-testid="usage-summary-calls"]'))).toContain('3');
   });
 
   it('renders an em dash for optional ids that are absent', () => {
     const fixture = mount({ rows: ROWS });
     const secondRow = root(fixture).querySelectorAll('tbody tr')[1];
-    const cells = Array.from(secondRow.querySelectorAll('td')).map((cell) => normalize(cell.textContent));
+    const cells = Array.from(secondRow.querySelectorAll('td')).map((cell) => flat(cell));
 
     expect(cells[3]).toBe('—');
     expect(cells[4]).toBe('—');
@@ -162,39 +158,6 @@ describe('HarnessUsagePage', () => {
     expect(cells[7]).toBe('—');
   });
 
-  it('renders one total card per currency with aggregated spend and tokens', () => {
-    const fixture = mount({ rows: ROWS });
-    const totals = Array.from(root(fixture).querySelectorAll('[data-slot="total"]')) as HTMLElement[];
-
-    expect(totals).toHaveLength(2);
-
-    const byCurrency = new Map(
-      totals.map((total) => [normalize(total.querySelector('[data-slot="total-currency"]')?.textContent), total])
-    );
-    expect([...byCurrency.keys()]).toEqual(['EUR', 'USD']);
-
-    const usd = byCurrency.get('USD') as HTMLElement;
-    expect(normalize(usd.querySelector('[data-slot="total-value"]')?.textContent)).toBe(expectedCost(2, 'USD'));
-    expect(
-      Array.from(usd.querySelectorAll('[data-slot="total-stats"] dd')).map((node) => normalize(node.textContent))
-    ).toEqual([expectedNumber(2), expectedNumber(110), expectedNumber(220)]);
-
-    const eur = byCurrency.get('EUR') as HTMLElement;
-    expect(normalize(eur.querySelector('[data-slot="total-value"]')?.textContent)).toBe(expectedCost(2, 'EUR'));
-    expect(
-      Array.from(eur.querySelectorAll('[data-slot="total-stats"] dd')).map((node) => normalize(node.textContent))
-    ).toEqual([expectedNumber(1), expectedNumber(50), expectedNumber(60)]);
-  });
-
-  it('consumes catalog.byKind.usageWidget widgets', () => {
-    const fixture = mount({ rows: ROWS, catalog: WIDGET_CATALOG });
-
-    expect(
-      Array.from(root(fixture).querySelectorAll('[data-slot="widgets"] [data-slot="chip"]')).map((node) =>
-        normalize(node.textContent)
-      )
-    ).toEqual(['Spend trend', 'Top models']);
-  });
 
   it('includes explicit usageWidgets input alongside the catalog', () => {
     const fixture = mount({
@@ -205,7 +168,7 @@ describe('HarnessUsagePage', () => {
 
     expect(
       Array.from(root(fixture).querySelectorAll('[data-slot="widgets"] [data-slot="chip"]')).map((node) =>
-        normalize(node.textContent)
+        flat(node)
       )
     ).toEqual(['Spend trend', 'Top models', 'Coverage']);
   });
@@ -216,7 +179,7 @@ describe('HarnessUsagePage', () => {
 
     expect(empty).not.toBeNull();
     expect(empty?.getAttribute('role')).toBe('status');
-    expect(normalize(empty?.textContent)).toBe(resolve(en, 'harness.ai.usage.empty'));
+    expect(flat(empty)).toBe(texts.empty);
     expect(root(fixture).querySelector('table')).toBeNull();
   });
 
@@ -225,8 +188,7 @@ describe('HarnessUsagePage', () => {
     const status = root(fixture).querySelector('[data-slot="status"]');
 
     expect(status).not.toBeNull();
-    expect(status?.getAttribute('role')).toBe('status');
-    expect(normalize(status?.textContent)).toBe(resolve(en, 'harness.ai.usage.loading'));
+    expect(flat(status!.querySelector('[role="status"]'))).toBe(texts.loading);
     expect(root(fixture).querySelector('[data-slot="empty"]')).toBeNull();
   });
 
@@ -235,8 +197,13 @@ describe('HarnessUsagePage', () => {
     const alert = root(fixture).querySelector('[data-slot="error"]');
 
     expect(alert).not.toBeNull();
-    expect(alert?.getAttribute('role')).toBe('alert');
-    expect(normalize(alert?.textContent)).toBe('network down');
+    expect(flat(alert!.querySelector('[role="alert"]'))).toBe('network down');
     expect(root(fixture).querySelector('[data-slot="empty"]')).toBeNull();
+  });
+
+  it('lets the caller change a slot and keeps the others', () => {
+    const fixture = mount({ rows: ROWS, theme: { table: 'w-auto' } });
+    expect(root(fixture).querySelector('table')!.className).toBe('w-auto');
+    expect(root(fixture).querySelector('th')!.className).toContain(harnessUsageSummaryTheme.headCell.split(' ')[0]);
   });
 });

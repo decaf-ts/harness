@@ -1,51 +1,32 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { DcfApexBarChartComponent, DcfApexLineChartComponent } from '@decaf-ts/for-angular/charts';
+import type { HarnessCostRow } from '@harness/ui';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { costRow } from '../../../../../../src/ui/harness/evals/eval-fixtures';
+import { usageCsv, usageJson } from '../../helpers/export';
+import { flat, setup, texts } from '../../testing/setup';
+import { DcfHarnessUsageAttributionComponent, type HarnessProviderLimit } from './attribution.component';
 
-import { HarnessCostAttributionPage, type HarnessProviderLimit } from '@harness/ui';
-import { en } from '../testing/catalogs';
-import { costRow } from '../evals/eval-fixtures';
+type Fixture = ComponentFixture<DcfHarnessUsageAttributionComponent>;
 
-function setupTranslations(): void {
-  const translate = TestBed.inject(TranslateService);
-  translate.setDefaultLang('en');
-  translate.use('en');
-  translate.setTranslation('en', en, true);
-}
-
-function mount(inputs: Record<string, unknown> = {}): ComponentFixture<HarnessCostAttributionPage> {
-  const fixture = TestBed.createComponent(HarnessCostAttributionPage);
-  for (const [key, value] of Object.entries(inputs)) {
-    fixture.componentRef.setInput(key, value);
-  }
+function mount(inputs: Record<string, unknown> = {}): Fixture {
+  const fixture = TestBed.createComponent(DcfHarnessUsageAttributionComponent);
+  for (const [key, value] of Object.entries(inputs)) fixture.componentRef.setInput(key, value);
   fixture.detectChanges();
   return fixture;
 }
 
-function root(fixture: ComponentFixture<HarnessCostAttributionPage>): HTMLElement {
-  return fixture.nativeElement as HTMLElement;
-}
-
-function byTestId<T extends HTMLElement = HTMLElement>(
-  fixture: ComponentFixture<HarnessCostAttributionPage>,
-  testId: string
-): T | null {
-  return root(fixture).querySelector(`[data-testid="${testId}"]`);
-}
-
-function normalize(value: string | null | undefined): string {
-  return (value ?? '').replace(/\s+/g, ' ').trim();
-}
-
-function money(value: number, currency: string): string {
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency,
-  }).format(value);
-}
-
-function count(value: number): string {
-  return new Intl.NumberFormat().format(value);
-}
+const root = (fixture: Fixture): HTMLElement => fixture.nativeElement;
+const byTestId = (fixture: Fixture, id: string): HTMLElement | null => root(fixture).querySelector(`[data-testid="${id}"]`);
+const count = (value: number): string => new Intl.NumberFormat().format(value);
+const money = (value: number, currency: string): string =>
+  new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
+const day = (date: string): string => new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const lines = (fixture: Fixture) =>
+  fixture.debugElement.queryAll(By.directive(DcfApexLineChartComponent)).map((node) => node.componentInstance as DcfApexLineChartComponent);
+const bars = (fixture: Fixture) =>
+  fixture.debugElement.queryAll(By.directive(DcfApexBarChartComponent)).map((node) => node.componentInstance as DcfApexBarChartComponent);
 
 function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -135,17 +116,183 @@ const LIMITS: HarnessProviderLimit[] = [
   { id: 'anthropic', label: 'Anthropic', used: 10, limit: 10 },
 ];
 
-describe('HarnessCostAttributionPage', () => {
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [HarnessCostAttributionPage],
-      providers: [provideTranslateService()],
-    });
-    setupTranslations();
+const DAYS: HarnessCostRow[] = [
+  costRow({
+    id: 'stack-1',
+    projectId: 'project-1',
+    taskId: 'task-1',
+    agentId: 'agent-1',
+    provider: 'openai',
+    model: 'gpt-4o',
+    totalCost: 1,
+    createdAt: '2026-01-02T03:04:05.000Z',
+  }),
+  costRow({
+    id: 'stack-2',
+    projectId: 'project-1',
+    taskId: 'task-1',
+    agentId: 'agent-1',
+    provider: 'openai',
+    model: 'gpt-4o',
+    totalCost: 0.5,
+    createdAt: '2026-01-03T03:04:05.000Z',
+  }),
+  costRow({
+    id: 'stack-3',
+    projectId: 'project-2',
+    taskId: 'task-2',
+    agentId: 'agent-2',
+    provider: 'anthropic',
+    model: 'claude-3',
+    totalCost: 2,
+    createdAt: '2026-01-03T04:04:05.000Z',
+  }),
+];
+
+const TREE: HarnessCostRow[] = [
+  costRow({
+    id: 'drill-1',
+    projectId: 'project-1',
+    taskId: 'task-1',
+    agentId: 'agent-1',
+    provider: 'openai',
+    model: 'gpt-4o',
+    totalCost: 1.5,
+  }),
+  costRow({
+    id: 'drill-2',
+    projectId: 'project-1',
+    taskId: 'task-1',
+    agentId: 'agent-2',
+    provider: 'openai',
+    model: 'gpt-4o',
+    totalCost: 0.5,
+  }),
+  costRow({
+    id: 'drill-3',
+    projectId: 'project-2',
+    taskId: 'task-2',
+    agentId: 'agent-3',
+    provider: 'anthropic',
+    model: 'claude-3',
+    totalCost: 2,
+  }),
+];
+
+describe('DcfHarnessUsageAttributionComponent', () => {
+  beforeEach(() => setup());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  afterEach(() => {
-    TestBed.resetTestingModule();
+  it('C39 the attribution shows the same data', () => {
+    // Midday of the last day of the rows, so that today, the month and the projection have numbers.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-03T12:00:00.000Z') });
+    const fixture = mount({ rows: DAYS });
+    const tile = (id: string): string => flat(byTestId(fixture, `usage-cost-${id}`));
+    expect(tile('calls')).toBe(`${count(3)} ${texts.calls}`);
+    expect(tile('total-USD')).toContain(money(3.5, 'USD'));
+    expect(tile('avg')).toContain(money(3.5 / 3, 'USD'));
+    expect(tile('today')).toContain(money(2.5, 'USD'));
+    expect(tile('mtd')).toContain(money(3.5, 'USD'));
+    expect(tile('projected')).toContain(money((3.5 / 3) * 31, 'USD'));
+    expect(tile('cache-savings')).toContain('%');
+
+    expect(tile('project-project-1')).toBe(`project-1${money(1.5, 'USD')}`);
+    expect(tile('project-project-2')).toBe(`project-2${money(2, 'USD')}`);
+    expect(tile('model-gpt-4o')).toBe(`gpt-4o${money(1.5, 'USD')}`);
+    expect(tile('model-claude-3')).toBe(`claude-3${money(2, 'USD')}`);
+    expect(lines(fixture)[0].data()).toMatchObject([{ cost: 1 }, { cost: 2.5 }]);
+
+    const first = byTestId(fixture, 'usage-cost-attribution')!.querySelector('tbody tr')!;
+    expect(first.getAttribute('data-testid')).toBe('usage-cost-row-project-2-anthropic-claude-3');
+    expect([...first.querySelectorAll('td')].map(flat)).toEqual([
+      'project-2',
+      'claude-3',
+      'anthropic',
+      count(1),
+      count(DAYS[2].inputTokens),
+      count(DAYS[2].outputTokens),
+      money(2, 'USD'),
+      money(2, 'USD'),
+    ]);
+
+    // The files hold what is on screen.
+    const files: [string, Blob][] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => (files.push(['', blob]), 'blob:x'), revokeObjectURL: () => undefined }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      files.at(-1)![0] = this.download;
+    });
+    for (const format of ['csv', 'json']) byTestId(fixture, `usage-export-${format}`)!.querySelector('button')!.click();
+    expect(files.map(([name, { type }]) => [name.replace(/^harness-usage-.+\./, ''), type])).toEqual([
+      ['csv', 'text/csv;charset=utf-8'],
+      ['json', 'application/json;charset=utf-8'],
+    ]);
+    expect(files.map(([, { size }]) => size)).toEqual([usageCsv(DAYS).length, usageJson(DAYS).length]);
+    expect(parseCsv(usageCsv(DAYS))).toHaveLength(4);
+    expect(JSON.parse(usageJson(DAYS))).toMatchObject({ totals: [{ currency: 'USD', totalCost: 3.5, calls: 3 }], rows: DAYS });
+  });
+
+  it('C51 draws the two charts with Apex', () => {
+    const fixture = mount({ rows: DAYS });
+    const first = day('2026-01-02T03:04:05.000Z');
+    const second = day('2026-01-03T03:04:05.000Z');
+    expect(lines(fixture)).toHaveLength(1);
+    expect(lines(fixture)[0].data()).toEqual([
+      { label: first, cost: 1, series: texts.actualSpend },
+      { label: second, cost: 2.5, series: texts.actualSpend },
+    ]);
+    expect(bars(fixture)).toHaveLength(1);
+    expect(bars(fixture)[0].config()).toMatchObject({ xField: 'label', yField: 'cost', seriesField: 'project', stack: true });
+    expect(bars(fixture)[0].data()).toEqual([
+      { label: first, project: 'project-1', cost: 1 },
+      { label: second, project: 'project-1', cost: 0.5 },
+      { label: second, project: 'project-2', cost: 2 },
+    ]);
+  });
+
+  it('gives each currency its own charts, and the budget a second line in the one of its currency', () => {
+    const fixture = mount({ rows: ROWS, budget: { currency: 'USD', limit: 30, spent: 4 } });
+    expect(lines(fixture).map((chart) => chart.data())).toMatchObject([
+      [{ cost: 1, series: texts.actualSpend }],
+      [{ cost: 4, series: texts.actualSpend }, { cost: 1, series: texts.dailyBudget }],
+    ]);
+    expect(bars(fixture)).toHaveLength(2);
+  });
+
+  it('groups the spend by month and quarter', () => {
+    const fixture = mount({ rows: [...DAYS, costRow({ id: 'april', provider: 'openai', model: 'gpt-4o', totalCost: 4, createdAt: '2026-04-15T12:00:00.000Z' })] });
+    const press = (scope: string) => {
+      byTestId(fixture, `usage-cost-scope-${scope}`)!.querySelector('button')!.click();
+      fixture.detectChanges();
+      return lines(fixture)[0].data();
+    };
+    expect(press('month')).toMatchObject([{ cost: 3.5 }, { cost: 4 }]);
+    expect(press('quarter')).toMatchObject([{ label: 'Q1 2026' }, { label: 'Q2 2026' }]);
+    expect(byTestId(fixture, 'usage-cost-scope-quarter')!.querySelector('button')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('C49 draws no part without data', () => {
+    const parts = ['usage-cost-budget', 'usage-cost-provider-limits', 'usage-guardrail-hard-stop', 'usage-cost-chrome'];
+    const fixture = mount({ rows: DAYS });
+    expect(parts.map((id) => byTestId(fixture, id))).toEqual([null, null, null, null]);
+    // A budget alone brings no guardrail.
+    fixture.componentRef.setInput('budget', BUDGET);
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'usage-cost-budget')).not.toBeNull();
+    expect(root(fixture).querySelector('[data-testid^="usage-guardrail-"]')).toBeNull();
+    fixture.componentRef.setInput('guardrails', { hardStop: true, fallback: false });
+    fixture.detectChanges();
+    const states = [...root(fixture).querySelectorAll('[data-testid^="usage-guardrail-"]')].map((row) => [
+      row.getAttribute('data-testid'),
+      row.querySelector('[data-state]')!.getAttribute('data-state'),
+    ]);
+    expect(states).toEqual([
+      ['usage-guardrail-hard-stop', 'on'],
+      ['usage-guardrail-fallback', 'off'],
+    ]);
   });
 
   it('renders spend, token, call and average-cost KPIs per currency', () => {
@@ -173,7 +320,7 @@ describe('HarnessCostAttributionPage', () => {
     expect(first).not.toBeNull();
     expect(second).not.toBeNull();
 
-    const cells = Array.from(first!.querySelectorAll('td')).map((cell) => normalize(cell.textContent));
+    const cells = Array.from(first!.querySelectorAll('td')).map((cell) => flat(cell));
     expect(cells).toEqual([
       'project-1',
       'gpt-4o',
@@ -203,43 +350,10 @@ describe('HarnessCostAttributionPage', () => {
     fixture.componentRef.setInput('budget', { ...BUDGET, spent: 10 });
     fixture.detectChanges();
     expect(byTestId(fixture, 'usage-cost-budget')?.textContent).toContain('hard stop');
-
-    // Guardrail card carries the hard-stop and ask-first toggles.
-    expect(byTestId(fixture, 'usage-guardrail-hard-stop')).not.toBeNull();
-    expect(byTestId(fixture, 'usage-guardrail-ask-first')).not.toBeNull();
   });
 
   it('renders the project → task → agent drill-down from attributed rows', () => {
-    const rows = [
-      costRow({
-        id: 'drill-1',
-        projectId: 'project-1',
-        taskId: 'task-1',
-        agentId: 'agent-1',
-        provider: 'openai',
-        model: 'gpt-4o',
-        totalCost: 1.5,
-      }),
-      costRow({
-        id: 'drill-2',
-        projectId: 'project-1',
-        taskId: 'task-1',
-        agentId: 'agent-2',
-        provider: 'openai',
-        model: 'gpt-4o',
-        totalCost: 0.5,
-      }),
-      costRow({
-        id: 'drill-3',
-        projectId: 'project-2',
-        taskId: 'task-2',
-        agentId: 'agent-3',
-        provider: 'anthropic',
-        model: 'claude-3',
-        totalCost: 2,
-      }),
-    ];
-    const fixture = mount({ rows });
+    const fixture = mount({ rows: TREE });
 
     expect(byTestId(fixture, 'usage-cost-drilldown')).not.toBeNull();
     expect(byTestId(fixture, 'usage-cost-drill-project-project-1')).not.toBeNull();
@@ -249,61 +363,9 @@ describe('HarnessCostAttributionPage', () => {
     expect(byTestId(fixture, 'usage-cost-drill-agent-project-1-task-1-agent-2')).not.toBeNull();
 
     const project = byTestId(fixture, 'usage-cost-drill-project-project-1');
-    expect(normalize(project?.querySelector('summary')?.textContent)).toContain('project-1');
+    expect(flat(project?.querySelector('summary'))).toContain('project-1');
     // Drill-down total reconciles with the flat attribution total (1.5 + 0.5).
-    expect(normalize(project?.textContent)).toContain(money(2, 'USD'));
-  });
-
-  it('renders daily stacked spend and per-project / per-model breakdowns', () => {
-    const rows = [
-      costRow({
-        id: 'stack-1',
-        projectId: 'project-1',
-        taskId: 'task-1',
-        agentId: 'agent-1',
-        provider: 'openai',
-        model: 'gpt-4o',
-        totalCost: 1,
-        createdAt: '2026-01-02T03:04:05.000Z',
-      }),
-      costRow({
-        id: 'stack-2',
-        projectId: 'project-1',
-        taskId: 'task-1',
-        agentId: 'agent-1',
-        provider: 'openai',
-        model: 'gpt-4o',
-        totalCost: 0.5,
-        createdAt: '2026-01-03T03:04:05.000Z',
-      }),
-      costRow({
-        id: 'stack-3',
-        projectId: 'project-2',
-        taskId: 'task-2',
-        agentId: 'agent-2',
-        provider: 'anthropic',
-        model: 'claude-3',
-        totalCost: 2,
-        createdAt: '2026-01-03T04:04:05.000Z',
-      }),
-    ];
-    const fixture = mount({ rows });
-
-    const byProject = byTestId(fixture, 'usage-cost-by-project');
-    expect(byProject).not.toBeNull();
-    expect(byTestId(fixture, 'usage-cost-project-project-1')).not.toBeNull();
-    expect(byTestId(fixture, 'usage-cost-project-project-2')).not.toBeNull();
-    expect(normalize(byProject?.textContent)).toContain('project-1');
-    expect(normalize(byProject?.textContent)).toContain('project-2');
-
-    const byModel = byTestId(fixture, 'usage-cost-by-model');
-    expect(byModel).not.toBeNull();
-    expect(byTestId(fixture, 'usage-cost-model-gpt-4o')).not.toBeNull();
-    expect(byTestId(fixture, 'usage-cost-model-claude-3')).not.toBeNull();
-
-    expect(byTestId(fixture, 'usage-cost-daily-stacked')).not.toBeNull();
-    // One stacked column per distinct day (2026-01-02 and 2026-01-03).
-    expect(root(fixture).querySelectorAll('[data-testid^="usage-cost-stacked-"]').length).toBe(2);
+    expect(flat(project)).toContain(money(2, 'USD'));
   });
 
   it('renders provider usage limits with clamped percentages', () => {
@@ -347,20 +409,7 @@ describe('HarnessCostAttributionPage', () => {
         })
       ),
     ];
-    const fixture = mount({ rows });
-    const downloads: Array<{ filename: string; content: string }> = [];
-    const instance = fixture.componentInstance as unknown as {
-      exportUsage: (format: 'csv' | 'json') => void;
-      downloadFile: (filename: string, mime: string, content: string) => void;
-    };
-    instance.downloadFile = (filename, _mime, content) => {
-      downloads.push({ filename, content });
-    };
-
-    instance.exportUsage('csv');
-
-    expect(downloads).toHaveLength(1);
-    const table = parseCsv(downloads[0].content);
+    const table = parseCsv(usageCsv(rows));
     const header = table[0];
     const idColumn = header.indexOf('id');
     const providerColumn = header.indexOf('provider');
@@ -383,5 +432,10 @@ describe('HarnessCostAttributionPage', () => {
       expect(cells![providerColumn].slice(1)).toBe(value);
       expect(cells![modelColumn].slice(1)).toBe(value);
     });
+  });
+
+  it('does not say that there are no calls before it knows', () => {
+    const fixture = mount({ loading: true });
+    expect(byTestId(fixture, 'usage-cost-empty')).toBeNull();
   });
 });

@@ -1,0 +1,20 @@
+/**
+ * @module app/guards/usage
+ * @description Route guard of the Usage page.
+ */
+import { inject } from '@angular/core';
+import { Router, type CanActivateFn } from '@angular/router';
+import { isPluginActive } from '@harness/ui';
+import { DcfHarnessPluginActivity } from '../plugins/plugin-activity.provider';
+
+/**
+ * @description Leads to Home while the usage plugin is off
+ * @summary Waits for the first list of plugins: until it arrives every plugin counts as active, and a reload would
+ * open the page of one that is off.
+ * @returns {Promise<true | UrlTree>} `true`, or the address of Home.
+ */
+export const usageGuard: CanActivateFn = async () => {
+  const router = inject(Router);
+  await inject(DcfHarnessPluginActivity).ready;
+  return isPluginActive('usage') || router.createUrlTree(['/home']);
+};

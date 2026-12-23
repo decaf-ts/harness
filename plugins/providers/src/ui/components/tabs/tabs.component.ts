@@ -5,7 +5,7 @@
  * `settings.providers.tab`; each is created when it is first opened and stays, as every panel does.
  */
 import { NgComponentOutlet } from "@angular/common";
-import { ChangeDetectionStrategy, Component, computed, input, model, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, model } from "@angular/core";
 import {
   DcfAlertComponent,
   DcfButtonComponent,
@@ -84,14 +84,19 @@ export class DcfHarnessProvidersTabsComponent implements IDecafComponent {
     this.tabs().length > 1 ? undefined : { tabList: () => this.resolvedTheme().noList }
   );
 
-  /** Id of the open tab, none for the one of the keys: a tab that leaves gives its place to that one. */
-  private readonly openId = signal<string | undefined>(undefined);
+  /** Tabs opened since they arrived: one that leaves is forgotten. */
+  protected readonly visited = linkedSignal<readonly Tab[], ReadonlySet<string>>({
+    source: this.tabs,
+    computation: (tabs, previous) => new Set(tabs.flatMap(({ entry }) => (entry && previous?.value.has(entry.id) ? [entry.id] : []))),
+  });
+  /** Id of the open tab, none for the one of the keys, which opens when the open one leaves. */
+  private readonly openId = linkedSignal<readonly Tab[], string | undefined>({
+    source: this.tabs,
+    computation: (tabs, previous) => tabs.find(({ entry }) => entry?.id === previous?.value)?.entry?.id,
+  });
   protected readonly active = computed(() =>
     Math.max(0, this.tabs().findIndex(({ entry }) => entry?.id === this.openId()))
   );
-  /** Tabs already opened. */
-  protected readonly visited = signal<ReadonlySet<string>>(new Set());
-
   constructor() {
     followTheme(this.enableDarkMode);
   }

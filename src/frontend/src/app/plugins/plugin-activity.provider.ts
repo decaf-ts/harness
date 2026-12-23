@@ -80,8 +80,11 @@ export class DcfHarnessPluginActivity {
     void this.refresh(false);
   };
 
+  /** Ends with the first read of the statuses, also when it fails; before it every plugin counts as active. */
+  readonly ready: Promise<void>;
+
   constructor() {
-    void this.refresh(false);
+    this.ready = this.refresh(false);
     this.stream = this.api
       .startCatalogStream({
         onFrame: (frame) => {

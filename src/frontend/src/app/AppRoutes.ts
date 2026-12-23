@@ -9,6 +9,7 @@ import type {
 } from "@decaf-ts/for-angular";
 import { uicanactivate, uicandeactivate, uipage, uiroutes } from "@decaf-ts/for-angular";
 import { leaveWorkspaceGuard } from "@harness/ui";
+import { usageGuard } from "./guards/usage.guard";
 import { workspaceEntryGuard } from "./guards/workspace-entry.guard";
 
 @uiroutes()
@@ -56,6 +57,17 @@ export class AppRoutes {
   })
   @uicandeactivate(leaveWorkspaceGuard)
   workspace!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: "usage",
+    model: () =>
+      import("./pages/usage/UsagePageModel").then((m) => m.UsagePageModel),
+    isCrud: false,
+    title: "harness.ai.usage.title",
+    page: { fullscreen: true, card: "blank" },
+  })
+  @uicanactivate(usageGuard)
+  usage!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
     path: "settings",

@@ -2,7 +2,7 @@
  * @module harness/tests/unit/structure/plugin-list.test
  * @summary The plugins of the application come from a generated list (`bin/plugin-list.mjs`): it holds every
  * plugin with `src/ui/plugin.ts` but the ones marked `decaf.plugin.reference`, and no other file of the application names one of them, the providers
- * contract, the client of the custom commands, the workspace settings and the files contract apart.
+ * contract, the client of the custom commands, the workspace settings, the files contract and the Usage page apart.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -29,6 +29,9 @@ const WORKSPACES_CONTRACT =
 const FILES_CONTRACT =
   /^import (type )?\{ (FILES_SECTION|provideHarnessFiles|AtFileSettings, AtFileSettingsUpdate) \} from ["']@decaf-ts\/harness-files\/ui(\/shell)?["'];$/gm;
 
+/** The Usage page mounts the screens of the usage plugin. */
+const USAGE_CONTRACT = /^import \{ DcfHarnessUsageScreensComponent \} from ["']@decaf-ts\/harness-usage\/ui["'];$/gm;
+
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 const manifests = readdirSync(join(ROOT, "plugins"))
   .filter((folder) => existsSync(join(ROOT, "plugins", folder, "src/ui/plugin.ts")))
@@ -38,7 +41,7 @@ const references = manifests.filter(({ decaf }) => decaf.plugin.reference).map((
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-git", "@decaf-ts/harness-providers", "@decaf-ts/harness-terminal", "@decaf-ts/harness-workspaces"]);
+    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-git", "@decaf-ts/harness-providers", "@decaf-ts/harness-terminal", "@decaf-ts/harness-usage", "@decaf-ts/harness-workspaces"]);
     expect(references).toEqual(["@decaf-ts/harness-dummy"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);
@@ -49,7 +52,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, ""))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(USAGE_CONTRACT, ""))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

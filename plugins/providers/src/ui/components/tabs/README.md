@@ -12,4 +12,4 @@
 **Do not regress:** the tab list is hidden and never removed, so the first panel is not created again (which would save
 the form and drop a draft) when a tab arrives or leaves.
 
-Proof: `tabs.component.spec.ts`, and C40, C42, C44 and C45 in `plugins/usage/src/ui/tab.spec.ts`.
+Proof: `tabs.component.spec.ts`.
