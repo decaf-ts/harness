@@ -1,9 +1,9 @@
 /**
  * @module harness-voice/backend/engines/contract
  * @description The recording engine contract of the voice plugin.
- * @summary `VoiceService` sees only this face: one engine per recognition backend. A later
- * engine (Whisper, Parakeet) is one more file implementing it and one line in the list of
- * `engines/index.ts`; the for-os implementation is the only file that imports `@decaf-ts/for-os`.
+ * @summary `VoiceService` sees only this face, for the engines that record on the server; the
+ * for-os implementation is the only file that imports `@decaf-ts/for-os`. Whisper, Parakeet and
+ * the remote request do not implement it: they take pieces of audio (`worker.ts`, `remote.ts`).
  */
 
 /** Availability of an engine on this machine, with the reason when it is not usable. */

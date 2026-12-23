@@ -197,7 +197,7 @@ export class VoiceSettingsService extends Service {
   /**
    * @description Resolves the bearer key of the remote backend
    * @summary Follows the reference stored on the row into the encrypted secret store. The
-   * key is handed to the recording engine only and is never logged, returned or echoed.
+   * key is handed to the recording engine and to the remote request only and is never logged, returned or echoed.
    * @param {VoiceSettings} settings - the settings row.
    * @return {Promise<string | undefined>} the key, or `undefined` when none is stored.
    */

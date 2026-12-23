@@ -1,8 +1,9 @@
 /**
  * @module harness-voice/backend/engines
  * @description The list of the recording engines of the voice plugin.
- * @summary A later engine (Whisper, Parakeet) is one more file implementing the contract of
- * `contract.ts` and one line in {@link VOICE_ENGINE_FACTORIES}.
+ * @summary An engine that records on the server is one file implementing the contract of
+ * `contract.ts` and one line in {@link VOICE_ENGINE_FACTORIES}. Whisper and Parakeet take
+ * pieces of audio instead: `resolver.ts` and `worker.ts`.
  */
 import type { VoiceEngine } from "./contract.js";
 import { createForOsEngine, type VoiceEngineInput } from "./for-os.js";
