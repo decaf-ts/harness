@@ -41,6 +41,9 @@
             @if (badgeOf(tab); as count) {
               <span [class]="theme.badge" data-testid="harness-right-panel-badge">{{ count }}</span>
             }
+            @if (titleOf(tab); as title) {
+              <ng-container [ngComponentOutlet]="title" />
+            }
           </button>
           <button
             type="button"

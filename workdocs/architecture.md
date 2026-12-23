@@ -458,7 +458,7 @@ composes these libraries and owns routing, shell layout, and transport.
   `@harness/agent` conversation/composer and hosts model/reasoning/approval
   selectors and the `@` file-reference picker; the right panel is a tabbed
   host (`app/components/shell/right/`) fed by `rightPanelEntries()` in
-  `app/plugins/right-panel.registration.ts` (ordered, signal-reactive entries;
+  `src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts` (ordered, signal-reactive entries;
   `workspace-inspector.registration.ts` and `browser-panel.registration.ts`
   register the workspace inspector and browser panel on import). Shared page
   state lives in `WorkspacePageService`.
@@ -601,7 +601,7 @@ channel.
   frames to the client.
 - The client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/`)
   reconciles by revision and remounts only what changed; the Angular shell also
-  keeps a right-panel registry (`app/plugins/right-panel.registration.ts`) for
+  keeps a right-panel registry (`right-panel.registry.ts` in `src/ui/harness/right-panel`) for
   workspace tabs.
 
 Keys and precedence:

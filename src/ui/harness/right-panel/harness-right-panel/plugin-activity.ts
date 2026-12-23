@@ -1,11 +1,12 @@
 /**
  * @module ui/harness/right-panel/harness-right-panel/plugin-activity
- * @description Which harness plugins are active right now.
+ * @description What the application knows about its plugins: which ones are active and the texts they bring.
  * @summary One application-wide signal, fed from `GET /plugins` by the shell, that the right panel and
  * other plugin seats read to know whether an entry may open. `null` means the list has not been read
  * yet and counts as active, so a first render never hides a panel before the status arrives.
  */
-import { signal } from '@angular/core';
+import { inject, signal } from '@angular/core';
+import { TranslateService, TranslateStore, mergeDeep, type TranslationObject } from '@ngx-translate/core';
 
 const active = signal<ReadonlySet<string> | null>(null);
 
@@ -42,4 +43,34 @@ export function isPluginActive(id: string | null | undefined): boolean {
   const current = active();
   if (current === null) return true;
   return current.has(id);
+}
+
+/**
+ * @description Adds the texts of a plugin under those of the application, which win
+ * @summary Called from an app initializer of the plugin. Only a language that is loaded gets them:
+ * writing one before that would make the translate service believe it has the catalogue of the
+ * application, and never ask for it.
+ * @param {Readonly<Record<string, TranslationObject>>} texts - texts of the plugin by language.
+ * @returns {void}
+ * @function addPluginTexts
+ */
+export function addPluginTexts(texts: Readonly<Record<string, TranslationObject>>): void {
+  const translate = inject(TranslateService);
+  const store = inject(TranslateStore);
+  let adding = false;
+  const add = (lang: string): void => {
+    // The store and not the announced catalogue: another plugin may have added its texts since.
+    const loaded = store.getTranslations(lang) as TranslationObject | undefined;
+    // Writing the merged catalogue announces a change too.
+    if (adding || !loaded || !texts[lang]) return;
+    adding = true;
+    try {
+      translate.setTranslation(lang, mergeDeep(texts[lang], loaded) as TranslationObject);
+    } finally {
+      adding = false;
+    }
+  };
+  // Each load replaces the catalogue of the language.
+  translate.onTranslationChange.subscribe(({ lang }) => add(lang));
+  Object.keys(texts).forEach(add);
 }

@@ -1,0 +1,24 @@
+<section [class]="elementClass()" [attr.aria-label]="'component.agent.artifact_diff.label' | translate">
+  <div [class]="slots.inline" data-slot="inline" role="list">
+    @for (row of rows(); track $index) {
+      @if (row.kind === 'equal') {
+        @if (row.current; as line) {
+          <div [class]="slots.line + ' ' + slots.lineState.equal" data-slot="line" data-line-kind="equal" role="listitem">
+            <span [class]="slots.number">{{ row.previous?.number }}</span><span [class]="slots.number">{{ line.number }}</span><span [class]="slots.sign" aria-hidden="true"> </span><span [class]="slots.text"><ng-container *ngTemplateOutlet="lineTemplate(); context: { $implicit: line, side: 'current' }" /></span>
+          </div>
+        }
+      } @else {
+        @if (row.previous; as line) {
+          <div [class]="slots.line + ' ' + slots.lineState.removed" data-slot="line" data-line-kind="removed" role="listitem">
+            <span [class]="slots.number">{{ line.number }}</span><span [class]="slots.number"></span><span [class]="slots.sign" aria-hidden="true">−</span><span [class]="slots.text"><ng-container *ngTemplateOutlet="lineTemplate(); context: { $implicit: line, side: 'previous' }" /></span><span [class]="slots.sr" data-slot="sr">{{ 'component.agent.artifact_diff.removed_line' | translate }}</span>
+          </div>
+        }
+        @if (row.current; as line) {
+          <div [class]="slots.line + ' ' + slots.lineState.added" data-slot="line" data-line-kind="added" role="listitem">
+            <span [class]="slots.number"></span><span [class]="slots.number">{{ line.number }}</span><span [class]="slots.sign" aria-hidden="true">+</span><span [class]="slots.text"><ng-container *ngTemplateOutlet="lineTemplate(); context: { $implicit: line, side: 'current' }" /></span><span [class]="slots.sr" data-slot="sr">{{ 'component.agent.artifact_diff.added_line' | translate }}</span>
+          </div>
+        }
+      }
+    }
+  </div>
+</section>

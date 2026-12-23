@@ -35,8 +35,23 @@ Turning it off would show wrong changes in repositories that use Git LFS.
 
 Manifest config defaults: `autoIsolate` false, `autoBaseline` `current`,
 `worktreesPath` `.harness/worktrees`, `agentTool` false, `commitAiEnabled`
-true, `commitModel` empty. Runtime settings are the `GitSettings` singleton row
+true, `commitModel` `default` (the harness default model). Runtime settings are the `GitSettings` singleton row
 (`harness_git_settings`) kept through decaf persistence; updates arrive through
 the plugin config route and take effect without a restart. Whether the diff viewer masks
 secrets (`redactDiff`, default true) is a field of the same row, saved through
 `POST /workspaces/:workspaceId/git/redaction`.
+
+## Screens
+
+```ts
+import { GIT_PANELS, provideHarnessGit } from "@decaf-ts/harness-git/ui/shell";
+
+// Application providers. The option is optional: without it no "open file" control is drawn.
+provideHarnessGit({ fileOpener: () => (path) => openInEditor(path) });
+
+// The page that draws the panels lists the classes; a slot it does not have is ignored.
+registerPluginPanels(GIT_PANELS);
+```
+
+`GitSettingsPanel` (same entry) is the settings section: its model, `load` and `save`. The texts are added to
+ngx-translate in `en` and `pt` when the catalogue of the application loads, and the ones of the application win.

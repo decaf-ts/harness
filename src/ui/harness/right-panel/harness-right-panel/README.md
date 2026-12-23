@@ -56,6 +56,8 @@ plugin keeps them in its light `ui/shell` entry.
 - `unsaved(key, context)`: marks the tab; `context.state` is what the tab saved. An update with a
   `workspaceId` changes only that workspace's tabs and recently closed entries.
 - `badge(key, context)`: the context lets a count follow the tab's session.
+- `loadTitle`: loader of a component drawn after the title of the tab, for a count a plugin draws itself. No
+  inputs; asked with the first tab; it draws nothing, not even a box, when it has nothing to say.
 - `setRightPanelGuests(entryId, instances)`: tabs the server decides; leaving the list never calls
   `closed`, closing one does and keeps it closed while listed.
 

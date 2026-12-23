@@ -502,6 +502,7 @@ export type {
   RightPanelTabContext,
 } from "./right-panel/harness-right-panel/right-panel.registry";
 export {
+  addPluginTexts,
   isPluginActive,
   setActivePlugins,
 } from "./right-panel/harness-right-panel/plugin-activity";

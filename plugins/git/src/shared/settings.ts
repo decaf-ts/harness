@@ -5,11 +5,15 @@
  * service and the settings screen.
  */
 
+import { isPlainObject, valueOrDefault } from "@decaf-ts/harness-plugin-sdk/utils";
 import type { Model } from "@decaf-ts/decorator-validation";
 import type { GitSettings } from "./models/GitSettings.js";
 
 /** Default folder of managed worktrees, relative to the repository root. */
 export const DEFAULT_WORKTREES_PATH = ".harness/worktrees";
+
+/** `commitModel` value that stands for the default model of the harness. */
+export const GIT_COMMIT_MODEL_DEFAULT = "default";
 
 /** Resolved settings of the git plugin: the fields of {@link GitSettings} the configuration holds. */
 export type GitSettingsValues = Omit<
@@ -17,14 +21,17 @@ export type GitSettingsValues = Omit<
   keyof Model | "id" | "enabled" | "redactDiff" | "updatedAt"
 >;
 
-/** Default values of every git plugin setting. */
-export const DEFAULT_GIT_SETTINGS: GitSettingsValues = {
+/** Default value of every field of the {@link GitSettings} row, with the fixed id of the only one. */
+export const DEFAULT_GIT_SETTINGS: Readonly<Omit<GitSettings, keyof Model | "updatedAt">> = {
+  id: "git",
+  enabled: true,
   autoIsolate: false,
   autoBaseline: "current",
   worktreesPath: DEFAULT_WORKTREES_PATH,
   agentTool: false,
   commitAiEnabled: true,
-  commitModel: "",
+  commitModel: GIT_COMMIT_MODEL_DEFAULT,
+  redactDiff: true,
 };
 
 /**
@@ -50,23 +57,18 @@ export function isValidWorktreesPath(value: unknown): boolean {
 /**
  * @description Merge a stored configuration over the defaults
  * @summary Tolerant: every field falls back to its default when absent or of
- * the wrong type; an invalid `worktreesPath` falls back to the default.
+ * the wrong type; an invalid `worktreesPath` or a blank
+ * `commitModel` (older rows and configurations) falls back to the default.
  * @param {unknown} raw - stored or partial configuration.
  * @return {GitSettingsValues} the normalized settings.
  * @function normalizeGitSettings
  */
 export function normalizeGitSettings(raw: unknown): GitSettingsValues {
-  const record =
-    raw !== null && typeof raw === "object" && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {};
+  const record = isPlainObject(raw) ? raw : {};
   const baseline = record["autoBaseline"];
   const worktreesPath = record["worktreesPath"];
   return {
-    autoIsolate:
-      typeof record["autoIsolate"] === "boolean"
-        ? record["autoIsolate"]
-        : DEFAULT_GIT_SETTINGS.autoIsolate,
+    autoIsolate: valueOrDefault(record["autoIsolate"], DEFAULT_GIT_SETTINGS.autoIsolate),
     autoBaseline:
       baseline === "current" || baseline === "default"
         ? baseline
@@ -74,17 +76,9 @@ export function normalizeGitSettings(raw: unknown): GitSettingsValues {
     worktreesPath: isValidWorktreesPath(worktreesPath)
       ? (worktreesPath as string).trim()
       : DEFAULT_GIT_SETTINGS.worktreesPath,
-    agentTool:
-      typeof record["agentTool"] === "boolean"
-        ? record["agentTool"]
-        : DEFAULT_GIT_SETTINGS.agentTool,
-    commitAiEnabled:
-      typeof record["commitAiEnabled"] === "boolean"
-        ? record["commitAiEnabled"]
-        : DEFAULT_GIT_SETTINGS.commitAiEnabled,
+    agentTool: valueOrDefault(record["agentTool"], DEFAULT_GIT_SETTINGS.agentTool),
+    commitAiEnabled: valueOrDefault(record["commitAiEnabled"], DEFAULT_GIT_SETTINGS.commitAiEnabled),
     commitModel:
-      typeof record["commitModel"] === "string"
-        ? record["commitModel"].trim()
-        : DEFAULT_GIT_SETTINGS.commitModel,
+      valueOrDefault(record["commitModel"], "").trim() || DEFAULT_GIT_SETTINGS.commitModel,
   };
 }

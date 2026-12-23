@@ -101,7 +101,8 @@ subpath serves the `shared` build, without the component.
 
 | File | Place |
 |:--|:--|
-| Routes, menu, registrations, providers (transport), boot wiring, i18n | `src/frontend` |
+| Routes, menu, list of the plugins of a page, boot wiring, i18n of the core | `src/frontend` |
+| What a plugin adds to a page (`panels.ts`), its provider (`provide.ts`) and its texts (`i18n/`) | `plugins/<id>/src/ui` (reference: `plugins/git`) |
 | Plugin backend, shared models, registration metadata | `plugins/<id>/src/{backend,shared}` |
 
 Code in `src/ui` or `plugins/*/src/ui` never imports from `src/frontend`: take API

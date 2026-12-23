@@ -9,8 +9,10 @@
  * starts as today; a half-created worktree is removed again.
  */
 import { GIT_WORKTREE_BRANCH_PREFIX } from "../../shared/index";
-import type { NewSessionTarget } from "@harness/ui";
 import type { IGitTransport } from "../transport/git.transport";
+
+/** Resolves the workspace a new session starts in, or nothing to keep the present one. */
+export type NewSessionTarget = (workspaceId: string) => Promise<string | null | undefined>;
 
 /** What the auto-isolation target needs from the application that mounts it. */
 export interface AutoIsolationContext {

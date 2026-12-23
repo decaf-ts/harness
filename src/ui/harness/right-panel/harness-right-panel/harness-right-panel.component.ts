@@ -31,6 +31,7 @@ import {
   untracked,
   ElementRef,
   viewChildren,
+  type Type,
 } from "@angular/core";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { Router } from "@angular/router";
@@ -258,7 +259,11 @@ export class HarnessRightPanelComponent {
       // Every tab stays mounted, so a tab asks for its component as soon as it exists.
       for (const tab of this.tabs()) {
         const entry = this.entryOf(tab);
-        if (entry) untracked(() => requestComponent(entry));
+        if (!entry) continue;
+        untracked(() => {
+          requestComponent(entry);
+          requestComponent({ loadComponent: entry.loadTitle });
+        });
       }
     });
     effect(() => {
@@ -337,6 +342,11 @@ export class HarnessRightPanelComponent {
   /** Count or text of the entry on a tab. */
   protected badgeOf(tab: RightPanelTab): number | string | null | undefined {
     return this.entryOf(tab)?.badge?.(tab.instance?.key, this.store.contextFor(tab.context));
+  }
+
+  /** Component drawn after the title of a tab, once it is here; its failure leaves the tab as it is. */
+  protected titleOf(tab: RightPanelTab): Type<unknown> | undefined {
+    return componentOf({ loadComponent: this.entryOf(tab)?.loadTitle });
   }
 
   /** Whether the tab is marked as unsaved. */

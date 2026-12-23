@@ -32,7 +32,7 @@ and `theme.ts` to see what it already does before saying that it does not serve.
 | Button, input, select, badge, tabs, search bar, empty state, progress, toast, upload | the library ones |
 | Settings form | a decorated model drawn by the renderer; no component |
 | Markdown, code block | `chat-markdown`, `chat-code-block` |
-| Diff | `chat-artifact-diff` |
+| Diff | `plugins/git/src/ui/components/artifact-diff` (inline, one hunk) |
 | Mermaid | `genui-mermaid` |
 | Code editor, terminal | `ngx-decaf-code-editor`, the library terminal emulator |
 | Tab in the right panel | `registerRightPanelEntry`; from outside, `requestRightPanelEntry` |

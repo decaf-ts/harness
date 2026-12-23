@@ -172,7 +172,12 @@ describe("harness server integration: git commit message", () => {
     });
     expect(requests[0].provider).toBe("prov");
     expect(requests[0].model).toBe("vendor/model-x");
-    await configure({ commitModel: "" });
+    // An old configuration holds "": it and "default" use the default model of the harness.
+    for (const commitModel of ["", "default"]) {
+      await configure({ commitModel });
+      const fallback = await postJson<Record<string, any>>(url("suggest"), {}, headers);
+      expect(fallback.body).toMatchObject({ provider: "mock", model: "mock-model" });
+    }
 
     nextText = "";
     const empty = await postJson<Record<string, any>>(url("suggest"), {}, headers);

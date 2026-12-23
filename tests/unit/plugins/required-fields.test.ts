@@ -131,13 +131,25 @@ describe("rows stored before the fields were required", () => {
     expect((await service.save({ sessionPermission: "server" })).sessionPermission).toBe("");
   });
 
-  test.each(["update", "setRedactDiff"] as const)("a git row without redactDiff saves through %s", async (method) => {
-    await seed(defaultGitSettingsRow({ redactDiff: undefined }));
+  test.each(["update", "setRedactDiff"] as const)("a git row without the newer fields loads and saves through %s", async (method) => {
+    const old = defaultGitSettingsRow({ autoIsolate: true });
+    // The constructor fills the defaults: an old row is one that lost them.
+    for (const field of ["redactDiff", "agentTool", "commitAiEnabled", "commitModel"] as const) delete (old as any)[field];
+    await seed(old);
     const service = new GitSettingsService();
+    expect(await service.get()).toEqual({
+      autoIsolate: true,
+      autoBaseline: "current",
+      worktreesPath: ".harness/worktrees",
+      agentTool: false,
+      commitAiEnabled: true,
+      commitModel: "default",
+    });
     expect(await service.redactDiff()).toBe(true);
-    if (method === "update") await service.update({ autoIsolate: true });
+    if (method === "update") await service.update({ autoIsolate: false });
     else await service.setRedactDiff(false);
     expect(await service.redactDiff()).toBe(method === "update");
+    expect((await service.get()).autoIsolate).toBe(method !== "update");
     await ModelService.forModel(GitSettings).delete("git");
   });
 });

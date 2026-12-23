@@ -14,6 +14,7 @@ describe('git settings section', () => {
 
   it('C36 git settings save their fields', async () => {
     const entry = findPluginSettings('git')!;
+    expect(entry).toMatchObject({ plugin: 'git', label: 'Git' });
     expect(entry.model).toBe(GitSettings);
     const api = {
       baseUrl: 'http://x',
@@ -27,20 +28,24 @@ describe('git settings section', () => {
     expect(values).toMatchObject({ enabled: false, autoIsolate: false, commitModel: 'gone/m' });
     // The default first, and the stored model that left the list last.
     expect(getGitCommitModelOptions().map(({ value }) => value)).toEqual(['default', 'p/m', 'gone/m']);
-    // An empty value leaves the select blank: the default has a value of its own, stored as ''.
+    // The default has a value of its own, stored as it is.
     const chosen = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 201 }));
     vi.stubGlobal('fetch', chosen);
     await entry.save!(api, { ...values, commitModel: 'default' });
-    expect(JSON.parse((chosen.mock.calls[0][1] as RequestInit).body as string).config.commitModel).toBe('');
+    expect(JSON.parse((chosen.mock.calls[0][1] as RequestInit).body as string).config.commitModel).toBe('default');
     const empty = { ...api, pluginStatuses: async () => [] } as unknown as HarnessApiClient;
     vi.stubGlobal('fetch', catalogue);
     expect(await entry.load!(empty)).toMatchObject({ commitModel: 'default' });
+    const old = { ...api, pluginStatuses: async () => [{ id: 'git', config: { current: { commitModel: '' } } }] };
+    expect(await entry.load!(old as unknown as HarnessApiClient)).toMatchObject({ commitModel: 'default' });
+    expect(getGitCommitModelOptions().map(({ value }) => value)).toEqual(['default', 'p/m']);
     vi.stubGlobal('fetch', catalogue);
     await entry.load!(api);
 
     const send = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 201 }));
     vi.stubGlobal('fetch', send);
-    await entry.save!(api, { ...values, autoIsolate: true, worktreesPath: 'trees' });
+    // The configuration takes no other field: `id` and `enabled` are values of the form.
+    await entry.save!(api, { ...values, redactDiff: false, updatedAt: 1, autoIsolate: true, worktreesPath: 'trees' });
     expect(send.mock.calls[0][0]).toBe('http://x/plugins/git/config');
     expect(JSON.parse((send.mock.calls[0][1] as RequestInit).body as string).config).toEqual({
       autoIsolate: true,
