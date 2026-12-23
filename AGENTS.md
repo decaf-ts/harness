@@ -160,7 +160,7 @@ package is retired; this single package replaces both profiles.
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
   `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`,
-  `@decaf-ts/harness-providers` and `@decaf-ts/harness-workspaces` are default plugins
+  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces` and `@decaf-ts/harness-usage` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
   (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`) can never be turned off or removed: neither
@@ -230,7 +230,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   browser/     agent browser tools, live screencast panel, site permissions and the browser settings section
   commands/    custom slash commands: the command files of the user and of each workspace, their switches, the import from other agents, the `/custom-commands` routes and the settings layout (`plugins/commands/src/ui`, `@decaf-ts/harness-commands/ui`); the dispatcher and the built-in commands stay in core
   core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`) and the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`)
-  cost/        AI usage/cost screen, usage widgets and budget settings
+  usage/       what the AI calls cost and what is left at each provider: the two screens, their widgets, `/usage/accounts` with one reader by host, on by default
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
   dummy/       reference only, never installed (`decaf.plugin.reference`): the smallest complete plugin, to copy: a route, a tab of the right panel, a command and settings
   evals/       eval-plane screens for suites, runs, results and prompt evaluation
@@ -245,7 +245,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe
   open-with/   open-with backend: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder (client split button lives in `src/ui/harness/open-with`)
   projects/    projects page and settings contributions
-  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
+  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
