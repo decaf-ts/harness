@@ -83,10 +83,10 @@ describe("the move of the chat into its plugin", () => {
   });
 
   it("C12 import rules between src/ui and the chat plugin", async () => {
-    const lint = async (config: string, file: string, specifier: string): Promise<boolean> => {
+    const lint = async (config: string, file: string, specifier: string, dynamic = false): Promise<boolean> => {
       const eslint = new ESLint({ cwd: join(ROOT, config, ".."), overrideConfigFile: join(ROOT, config) });
-      const [result] = await eslint.lintText(`import { x } from "${specifier}";\nexport const y = x;`, { filePath: join(ROOT, file) });
-      return result.messages.some((message) => message.ruleId === "no-restricted-imports");
+      const [result] = await eslint.lintText(dynamic ? `export const y = () => import("${specifier}");` : `import { x } from "${specifier}";\nexport const y = x;`, { filePath: join(ROOT, file) });
+      return result.messages.some((message) => message.ruleId === (dynamic ? "no-restricted-syntax" : "no-restricted-imports"));
     };
     const ui = "src/ui/harness/probe.ts";
     expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/ui")).toBe(true);
@@ -96,11 +96,23 @@ describe("the move of the chat into its plugin", () => {
       expect(await lint("eslint.config.js", frozen, "@decaf-ts/harness-chat/ui")).toBe(false);
       expect(await lint("eslint.config.js", frozen, "@decaf-ts/harness-chat/shared")).toBe(false);
     }
+    for (const dynamic of [false, true]) {
+      expect(await lint("eslint.config.js", ui, "../../../plugins/chat/src/ui/public-api", dynamic)).toBe(true);
+      expect(await lint("eslint.config.js", ui, "../../../plugins/chat/src/backend/bundle", dynamic)).toBe(true);
+      expect(await lint("eslint.config.js", ui, "../../../plugins/chat/src/shared/types", dynamic)).toBe(false);
+    }
+    expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/ui", true)).toBe(true);
+    expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/shared", true)).toBe(false);
     const chat = `${CHAT}/tool/probe.ts`;
     const config = "plugins/chat/eslint.config.js";
     expect(await lint(config, chat, "../../../backend/bundle")).toBe(true);
     expect(await lint(config, chat, "../../../../../../src/frontend/src/app/app.config")).toBe(true);
     expect(await lint(config, chat, "../../../shared/types")).toBe(false);
+    expect(await lint(config, chat, "@decaf-ts/harness-chat/backend")).toBe(true);
+    expect(await lint(config, chat, "@decaf-ts/harness-files/backend")).toBe(true);
+    expect(await lint(config, chat, "@decaf-ts/harness-files/backend", true)).toBe(true);
+    expect(await lint(config, chat, "../../../backend/bundle", true)).toBe(true);
+    expect(await lint(config, chat, "@decaf-ts/harness-files/ui", true)).toBe(false);
   });
 
   it("C17 provider marks come from the shared contracts of the chat", () => {

@@ -3,6 +3,10 @@ import pluginJs from "@eslint/js";
 import tseslint from "typescript-eslint";
 import eslintConfigPrettier from "eslint-config-prettier";
 
+// The browser side takes no server code, of this plugin or of another, and nothing of the application.
+const outsideUi = "^(?:\\.\\./)+(?:src/)?(?:backend|frontend)(?:/|$)|^@decaf-ts/harness[^/]*/backend(?:/|$)";
+const outsideUiMessage = "the chat ui imports no backend folder and nothing of src/frontend";
+
 export default [
   { files: ["**/*.{js,mjs,cjs,ts}"] },
   {
@@ -15,16 +19,11 @@ export default [
   {
     files: ["src/ui/**/*.ts"],
     rules: {
-      "no-restricted-imports": [
+      "no-restricted-imports": ["error", { patterns: [{ regex: outsideUi, message: outsideUiMessage }] }],
+      // `no-restricted-imports` does not see `import()`.
+      "no-restricted-syntax": [
         "error",
-        {
-          patterns: [
-            {
-              regex: "^(?:\\.\\./)+(?:src/)?(?:backend|frontend)(?:/|$)",
-              message: "the chat ui imports no backend folder and nothing of src/frontend",
-            },
-          ],
-        },
+        { selector: `ImportExpression[source.value=/${outsideUi.replaceAll("/", "\\u002F")}/]`, message: outsideUiMessage },
       ],
     },
   },
