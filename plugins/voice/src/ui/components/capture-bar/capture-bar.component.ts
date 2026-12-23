@@ -52,8 +52,11 @@ export class DcfHarnessVoiceCaptureBarComponent {
       this.bars.update((bars) => (still ? Array(BARS).fill(next) : [...bars.slice(1), next]));
     }, EVERY_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
-    // The pressed button left the page: the keyboard goes on from the stop.
-    afterNextRender(() => host.nativeElement.querySelector<HTMLElement>('[data-testid="voice-capture-stop"] button')?.focus());
+    // Only when the pressed button left the page: a shortcut leaves the keyboard where the user types.
+    afterNextRender(() => {
+      const { activeElement, body } = host.nativeElement.ownerDocument;
+      if (activeElement === body) host.nativeElement.querySelector<HTMLElement>('[data-testid="voice-capture-stop"] button')?.focus();
+    });
   }
 
   /** A press on the row, outside its buttons, ends the recording. */

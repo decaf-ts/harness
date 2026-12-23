@@ -4,7 +4,7 @@
  * id of a live message, and the message id itself for a reopened one. Roll back retracts the first user
  * message that the session log, not the screen, holds after the reply.
  */
-import { Component, ElementRef, computed, input, signal } from '@angular/core';
+import { Component, ElementRef, EnvironmentInjector, computed, createEnvironmentInjector, input, signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
@@ -19,7 +19,7 @@ import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
 import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, DcfHarnessClientCommandsService, agentChatMessagesFromUI } from '@harness/agent';
 import { DcfHarnessCommandDirectoryService } from '@harness/agent';
 import type { AgentChatMessageView } from '@harness/agent';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActivePlugins } from '../../right-panel/harness-right-panel/plugin-activity';
 import { registerWorkspaceBranchEntry } from '../workspace-branch.registry';
 import { registerWorkspaceComposerMicEntry, workspaceComposerMicExpanded } from '../composer-mic.registry';
@@ -31,6 +31,10 @@ import { HARNESS_PROVIDERS_API } from '../../settings/harness-providers-api';
 import { sessionTranscript } from '../harness-session-transcript';
 import { WorkspaceService } from '../workspace.service';
 import { HarnessWorkspaceChatComponent } from './harness-workspace-chat.component';
+import { DcfHarnessVoiceMicButtonComponent } from '../../../../../plugins/voice/src/ui/components/mic-button/mic-button.component';
+import { fakeBrowser } from '../../../../../plugins/voice/src/ui/helpers/fakes';
+import { VOICE_SETTINGS_TRANSPORT, VOICE_TRANSPORT } from '../../../../../plugins/voice/src/ui/transport/voice.client';
+import { DEFAULT_VOICE_SETTINGS } from '../../../../../plugins/voice/src/shared/models/VoiceSettings';
 
 const COMMAND_TRANSPORT = {
   list: vi.fn(async () => []),
@@ -1665,6 +1669,115 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       dispose();
     }
   });
+  describe('with the voice mic button in the seat', () => {
+    let release: () => void;
+    let hold: Promise<void> | undefined;
+    let dispose: () => void;
+    const settle = async (): Promise<void> => {
+      for (let turn = 0; turn < 5; turn += 1) await applyInsert();
+    };
+    const bar = () => root().querySelector('[data-testid="voice-capture-bar"]');
+    /** Presses the shortcut with the keyboard where it is. */
+    const f8 = async (): Promise<void> => {
+      for (const type of ['keydown', 'keyup']) {
+        (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, code: 'F8' }));
+      }
+      await settle();
+    };
+    const press = async (testid: string): Promise<void> => {
+      const button = root().querySelector<HTMLButtonElement>(`[data-testid="${testid}"] button`)!;
+      button.focus();
+      button.click();
+      await settle();
+    };
+    const holdText = (): void => {
+      hold = new Promise<void>((resolve) => (release = resolve));
+    };
+
+    beforeEach(async () => {
+      hold = undefined;
+      fakeBrowser();
+      const server = {
+        status: async () => ({
+          enabled: true,
+          backend: 'auto',
+          resolved: 'parakeet',
+          engines: [{ id: 'parakeet', usable: true }],
+          limits: { maxRecordingSeconds: 120, silenceSeconds: 0, noiseGate: 0.01 },
+          shortcut: 'F8',
+        }),
+        settings: async () => ({ ...DEFAULT_VOICE_SETTINGS, silenceSeconds: 0 }),
+        transcribe: async () => {
+          await hold;
+          return { text: 'x', engine: 'parakeet' };
+        },
+      };
+      const injector = createEnvironmentInjector(
+        [{ provide: VOICE_TRANSPORT, useValue: server }, { provide: VOICE_SETTINGS_TRANSPORT, useValue: server }],
+        TestBed.inject(EnvironmentInjector)
+      );
+      dispose = registerWorkspaceComposerMicEntry({ id: 'voice.mic', component: DcfHarnessVoiceMicButtonComponent, injector });
+      document.body.appendChild(fixture.nativeElement);
+      await settle();
+    });
+
+    afterEach(() => {
+      dispose();
+      vi.unstubAllGlobals();
+      workspaceComposerMicExpanded.set(false);
+      fixture.nativeElement.remove();
+    });
+
+    it('leaves the keyboard in the field through a dictation started by the key', async () => {
+      holdText();
+      draftWithSelection('abc', 3);
+      textarea().focus();
+      await f8();
+      expect(bar()).not.toBeNull();
+      expect(document.activeElement).toBe(textarea());
+      // A letter typed during the recording reaches the draft.
+      draftWithSelection('abcd', 4);
+      await f8();
+      expect(bar()).toBeNull();
+      expect(document.activeElement).toBe(textarea());
+      release();
+      await settle();
+      expect(textarea().value).toBe('abcdx');
+    });
+
+    it('moves the keyboard to the control that replaces the pressed one', async () => {
+      holdText();
+      await press('chat-mic-button');
+      expect(document.activeElement?.closest('[data-testid="voice-capture-stop"]')).not.toBeNull();
+      await press('voice-capture-stop');
+      expect(document.activeElement?.closest('[data-testid="voice-mic-busy"]')).not.toBeNull();
+      release();
+      await settle();
+    });
+
+    it('writes a kept text once, also in the next chat', async () => {
+      page.activeSessionId.set('session-a');
+      await flushAll();
+      draftWithSelection('', 0);
+      holdText();
+      await press('chat-mic-button');
+      await press('voice-capture-stop');
+      page.activeSessionId.set('session-b');
+      await flushAll();
+      release();
+      await settle();
+      await press('voice-mic-insert');
+      expect(textarea().value).toBe('x');
+
+      fixture.destroy();
+      page.activeSessionId.set('session-c');
+      fixture = TestBed.createComponent(HarnessWorkspaceChatComponent);
+      document.body.appendChild(fixture.nativeElement);
+      await settle();
+      expect(textarea().value).toBe('');
+    });
+  });
+
 });
 
 describe('HarnessWorkspaceChatComponent composer reference', () => {

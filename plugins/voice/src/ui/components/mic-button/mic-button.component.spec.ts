@@ -295,7 +295,7 @@ describe("the voice mic button", () => {
     expect(here.textContent).toContain("voice.mic.insertHere");
     here.click();
     await tick();
-    expect(spy).toHaveBeenLastCalledWith("spoken words");
+    expect(spy).toHaveBeenLastCalledWith("spoken words", undefined);
     expect(find('[data-testid="voice-mic-insert"]')).toBeNull();
   });
 });

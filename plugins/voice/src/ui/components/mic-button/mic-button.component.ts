@@ -252,7 +252,10 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (this.run.phase() !== "recording") return;
     const generation = this.generation;
     try {
-      const { text, engine, missed } = await this.run.stop();
+      const result = this.run.stop();
+      // The row is gone at once; the busy button takes the keyboard while the text is produced.
+      keepFocus(this.host.nativeElement);
+      const { text, engine, missed } = await result;
       if (generation !== this.generation) return;
       const notes: string[] = [];
       if (missed) notes.push(this.translate.instant("voice.mic.missed", { count: missed }));
@@ -285,7 +288,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     const text = this.held();
     if (text === null) return;
     this.held.set(null);
-    this.insert.insert(text);
+    // With a point the chat consumes the request: a chat drawn later does not write it again.
+    this.insert.insert(text, this.insert.captureInsertion() ?? undefined);
     keepFocus(this.host.nativeElement);
   }
 
