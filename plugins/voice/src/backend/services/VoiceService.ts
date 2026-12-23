@@ -34,6 +34,8 @@ const VOICE_ENGINE_ID = "for-os";
 @service("harness-voice")
 export class VoiceService extends Service {
   private settingsService?: VoiceSettingsService;
+  /** Disposer of the settings listener registered by `attach()`. */
+  private settingsListener?: () => void;
   private engine?: VoiceEngine;
   /** Bumped by every persisted settings change; a change rebuilds the engine. */
   private settingsEpoch = 0;
@@ -70,7 +72,9 @@ export class VoiceService extends Service {
     const { log } = (await this.logCtx(args, "attach", true)).for(this.attach);
     this.settingsService = settings;
     this.disposed = false;
-    settings.addListener(() => {
+    // Kept so a disable (dispose) removes it: no turn-on cycle leaks one.
+    this.settingsListener?.();
+    this.settingsListener = settings.addListener(() => {
       this.settingsEpoch += 1;
     });
     await this.probeEngine();
@@ -85,6 +89,8 @@ export class VoiceService extends Service {
   async dispose(): Promise<void> {
     this.disposed = true;
     const { log } = (await this.logCtx([], "dispose", true)).for(this.dispose);
+    this.settingsListener?.();
+    this.settingsListener = undefined;
     this.clearLimitTimer();
     const engine = this.engine;
     const session = this.session;

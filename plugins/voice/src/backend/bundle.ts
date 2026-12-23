@@ -5,6 +5,7 @@
  * the encrypted secret store of the host to the settings service. Every registration is
  * pushed through `ctx.effect`, so disabling the plugin unwinds it and ends any recording.
  */
+import { Logging } from "@decaf-ts/logging";
 import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
 import { expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
@@ -55,8 +56,13 @@ export const voiceBundle = defineBundle({
     ctx.effect(() => {
       void voice.dispose();
     });
-    // The attach runs outside the synchronous register; a failed probe never blocks the boot.
-    void voice.attach(settings);
+    // The attach runs outside the synchronous register; a failed probe never blocks the boot,
+    // and a failure of the attach itself is logged, never an unhandled rejection.
+    voice.attach(settings).catch((error: unknown) => {
+      Logging.for("HarnessVoicePlugin").warn("The voice service failed to attach", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   },
 });
 

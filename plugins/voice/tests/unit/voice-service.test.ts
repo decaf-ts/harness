@@ -307,6 +307,17 @@ describe("voice service", () => {
     await voice.stop();
   });
 
+  it("dispose removes the settings listener, so no turn-on cycle leaks one", async () => {
+    const listeners = () =>
+      (settings as unknown as { listeners: Set<unknown> }).listeners.size;
+    expect(listeners()).toBe(1);
+    await voice.dispose();
+    expect(listeners()).toBe(0);
+    // A next attach (the plugin turned on again) registers one listener, not two.
+    await voice.attach(settings);
+    expect(listeners()).toBe(1);
+  });
+
   it("status reflects the settings row it read, enabled or not", async () => {
     const status = await voice.status();
     expect(status.enabled).toBe(false);
