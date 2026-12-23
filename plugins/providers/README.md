@@ -77,7 +77,7 @@ While enabled the plugin contributes the `providers` capabilities (`models`,
 
 | Part | What it is |
 |:--|:--|
-| `main` | the model `CustomProvider` drawn by the library renderer, with `ProvidersFormHandler`; its `models` field is `DcfHarnessProvidersModelsComponent`, which opens the picker |
+| `main` | the model `CustomProvider` drawn by the renderer with the settings form (`ngx-decaf-harness-settings-form`, one row per field) and `ProvidersFormHandler`; its `models` field is `DcfHarnessProvidersModelsComponent`, at full width, which opens the picker |
 | `bottom` | `DcfHarnessProvidersListComponent`: test, edit, remove, set default |
 
 They share `DcfHarnessProvidersService`, over the token `PROVIDERS_TRANSPORT`.
@@ -156,7 +156,9 @@ format:
 
 - `models` is a list of records inside the row. A row of an older version, with
   models as text or without `protocol`, is read as `{ id }` and
-  `openai-completions`, and is rewritten only when saved.
+  `openai-completions`, and is rewritten only when saved. One without
+  `enabled` stays off, and missing timestamps are filled in the same way.
+- The default values of a new provider are `DEFAULT_CUSTOM_PROVIDER` (`protocol`, `enabled`).
 - Rows survive a restart. On `attach` the service replays every enabled row and
   re-registers it, then loads the persisted default through
   `LlmSelector.loadDefaultSelection()`.

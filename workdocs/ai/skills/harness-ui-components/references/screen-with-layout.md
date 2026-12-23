@@ -26,8 +26,9 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   // Components drawn by name: listed here, the build keeps them.
   static ngxProviders = [
     DcfSectionComponent,
-    DcfCrudFormComponent,
     DcfCrudFieldComponent,
+    DcfHarnessSettingsFormComponent,
+    DcfHarnessSettingsItemComponent,
     DcfHarnessProvidersListComponent,
     DcfHarnessProvidersModelsComponent,
   ];
@@ -66,12 +67,17 @@ No page class and no page file in `src/frontend`: a section of the settings is o
 
 ## 3. The parts
 
-- **The form** here is the model `CustomProvider` given to the renderer. It is a possibility, not a rule.
+- **The form** here is the model `CustomProvider` given to the renderer with
+  `tag: "ngx-decaf-harness-settings-form"`, as `main.component.html` does: one settings row per field, no
+  `@uilayout` grid. Its fields are declared `ngx-decaf-harness-settings-item`
+  ([persistence](../../harness-plugin/references/persistence.md)). A field that does not fit the control column
+  takes `fullWidth: true`.
 - **The handler** is optional. This form has one because it corrects the address before saving and fills itself
   to edit a row; a form that does neither needs none. It extends `NgxEventHandler`: skill
   `decaf-angular-renderer`, `references/handler-driven-state.md`.
 - **The other part** can be the same model in read mode, or a component of ours when each row has its own
-  actions. Here it is a component: test, edit, remove and set default.
+  actions. Here it is a component (test, edit, remove, set default) built with
+  `ngx-decaf-harness-settings-section` and `-item`, with the library buttons as they are.
 - **What they share**, the row in edit and the list to refresh, lives in one service of the plugin.
 - **A field the library does not draw** can be a component named by `@uielement` in that field
   (`plugins/providers/src/ui/components/models`), with a ticket for the library.

@@ -20,6 +20,8 @@
 ## Rules
 
 - A provider is listed because it has an enabled row. An adapter lists nothing.
+- Screen parts are built with the settings components (`@decaf-ts/harness-settings/ui`) and library buttons
+  and inputs; a `theme.ts` holds only what no component gives. Default values are `DEFAULT_CUSTOM_PROVIDER`.
 - The base URL goes through `providerAddress` (`src/shared/address.ts`) in the form and in the server.
 - A key goes to the secret store; the row holds the reference and no view carries the key. The stored key
   is sent only to the stored address.

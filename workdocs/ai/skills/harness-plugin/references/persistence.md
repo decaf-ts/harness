@@ -68,6 +68,18 @@ private repo(): ModelService<SessionQuotes> {
    `read` throws `NotFoundError` for a missing row; every call passes the trailing `...args`.
 5. Validate and bound what comes from outside before it reaches the record: keys, lengths, count.
 
+## A model the screen draws
+
+- Drawn fields are `@uielement("ngx-decaf-harness-settings-item", { label, type, ... })`: no `@uilayout` grid.
+- `@required()` on every field that is always there, the stored-only ones included (`enabled`, `updatedAt`).
+  Never `required: true` inside `@uielement`. When in doubt whether it may be blank, ask the owner.
+- One constant holds the default values (`DEFAULT_BROWSER_SETTINGS`, `DEFAULT_CUSTOM_PROVIDER`). The
+  constructor applies it with `super(data); Object.assign(this, DEFAULT_X);`, and whoever fills an empty form
+  reads it. No default repeated in a field, handler or service. `super({ ...DEFAULT_X, ...data })` does not
+  work: `Model` ignores it.
+- A field that becomes required needs a test that a row stored without it still loads and saves. The adapter
+  does not apply constructor defaults to what it reads: fill it where the row is read.
+
 ## Choices
 
 - **Id with meaning.** The same name in two scopes is two records (`global:<name>`,
