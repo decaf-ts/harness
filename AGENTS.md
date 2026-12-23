@@ -24,16 +24,17 @@ design; update it with every token or menu change.
 1. Client-server: `for-nest` backend + `for-angular` frontend. Electron is a
    later carrier; nothing in the architecture blocks it.
 2. LLM seam is a `ClientBasedService` (`BaseLlmService`), not a decaf adapter.
-   Core holds no vendor service, address, model or key name: the one adapter,
-   `ChatCompletionsLlmService` (protocol `openai-completions`), belongs to
-   `@decaf-ts/harness-providers` (on by default) and serves any provider id;
-   `MockLlmService` (`mock`) is the offline one. A provider exists because the
+   Core holds no vendor service, address, model or key name. The adapters belong
+   to `@decaf-ts/harness-providers` (on by default): `ChatCompletionsLlmService`
+   (protocol `openai-completions`) serves any provider id, and each provider of
+   `openai-responses`, `anthropic-messages` or `google-generative-ai` gets its own
+   over the AI SDK. `MockLlmService` (`mock`) is the offline one. A provider exists because the
    user registered it (one `CustomProvider` row with its protocol, address, key
    reference and models) or the operator set `HARNESS__LLM__PROVIDER`,
    `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL`; a vendor key variable
    alone lists nothing and is never sent. The environment key goes only to the
-   environment address. A message runs on the provider and model it names, which
-   the session stores.
+   environment address, and a saved key never to a host it was not typed for. A
+   message runs on the provider and model it names, which the session stores.
 3. Persistence: `SessionEvent` log through decaf `ModelService`; fs adapter by
    default, RAM for unit tests, CouchDB switchable by config. A plugin with settings
    has **one** settings model (`@table`); a new option is a field of it. Rules:
@@ -244,7 +245,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe
   open-with/   open-with backend: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder (client split button lives in `src/ui/harness/open-with`)
   projects/    projects page and settings contributions
-  providers/   the user's AI providers: `CustomProvider` rows with their models, the chat-completions adapter, model listing and test, and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
+  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
