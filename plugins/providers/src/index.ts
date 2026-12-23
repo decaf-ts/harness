@@ -3,8 +3,9 @@
  * @description The user's LLM providers for the decaf harness
  * @summary Owns everything about them: the stored {@link CustomProvider} and
  * {@link ProviderDefault} rows, the LLM adapters that run them, the `/providers`
- * REST routes and the settings screen (`src/ui`). The package entry exports the
- * shared contracts and the `providersBundle` registration.
+ * REST routes and the settings screen (`src/ui`). The CLIs installed on this computer are a
+ * second entry, in `src/cli`. The package entry exports the shared contracts and the two
+ * registrations, `providersBundle` and `cliBundle`.
  * @category Plugins
  */
 import "reflect-metadata";
@@ -13,8 +14,10 @@ import type {
   HarnessBundleContext,
   ProvidersBundleContext,
 } from "./shared/contracts";
+import { cliBundle } from "./cli";
 
 export * from "./shared";
+export { cliBundle };
 
 /**
  * @description Plugin bundle for user-managed LLM providers
@@ -42,7 +45,7 @@ export const providersBundle: HarnessBundle = {
  * @const bundles
  * @category Providers
  */
-export const bundles = [providersBundle];
+export const bundles = [providersBundle, cliBundle];
 
 /**
  * @description Default export of the single providers bundle

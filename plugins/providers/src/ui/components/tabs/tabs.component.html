@@ -1,0 +1,43 @@
+<div [class]="className()">
+  @if (active() > 0) {
+    <!-- The first tab brings the title of the page; while it is hidden, screen readers still need one. -->
+    <ngx-decaf-card-title [className]="resolvedTheme().title" content="settings.menu.providers" [translatable]="true" />
+  }
+  <ngx-decaf-harness-settings-tabs
+    [tabs]="tabs()"
+    [activeIndex]="active()"
+    [theme]="listTheme()"
+    (activeIndexChange)="handleOpen($event)"
+  >
+    <ng-template let-tab>
+      @let entry = $any(tab).entry;
+      @if (!entry) {
+        <div [class]="tabs().length > 1 ? resolvedTheme().panel : ''">
+          <ngx-decaf-renderer [model]="layout" />
+        </div>
+      } @else if (visited().has(entry.id)) {
+        <div [class]="resolvedTheme().panel">
+          @if (componentOf(entry); as type) {
+            <ng-container [ngComponentOutlet]="type" [ngComponentOutletEnvironmentInjector]="entry.injector" />
+          } @else if (componentFailed(entry)) {
+            <ngx-decaf-alert
+              data-testid="provider-tab-failed"
+              color="danger"
+              message="harness.workspace.rightPanel.loadFailed"
+              [closable]="false"
+              [animated]="false"
+            >
+              <ngx-decaf-button type="button" fill="outline" size="small" (clickEvent)="retryComponent(entry)">
+                {{ "settings.retry" | translate }}
+              </ngx-decaf-button>
+            </ngx-decaf-alert>
+          } @else {
+            <div [class]="resolvedTheme().state">
+              <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+            </div>
+          }
+        </div>
+      }
+    </ng-template>
+  </ngx-decaf-harness-settings-tabs>
+</div>

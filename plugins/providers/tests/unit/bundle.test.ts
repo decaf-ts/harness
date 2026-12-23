@@ -27,6 +27,7 @@ import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
 import {
   bundles,
+  cliBundle,
   providersBundle,
 } from "../../src/index.js";
 import { CustomProvider } from "../../src/shared/models/CustomProvider";
@@ -153,9 +154,9 @@ function disable(ctx: FakeContext): void {
 }
 
 describe("providers plugin bundle", () => {
-  it("identifies itself and exports the single providers bundle", () => {
+  it("identifies itself and exports the providers bundle, then the one of the CLIs", () => {
     expect(providersBundle.name).toBe("providers");
-    expect(bundles).toEqual([providersBundle]);
+    expect(bundles).toEqual([providersBundle, cliBundle]);
   });
 
   it("does nothing on a context with no server surface", () => {

@@ -23,6 +23,7 @@
   "exclude": [
     "node_modules",
     "dist",
-    "src/ui"
+    "src/ui",
+    "src/cli/ui"
   ]
 }
