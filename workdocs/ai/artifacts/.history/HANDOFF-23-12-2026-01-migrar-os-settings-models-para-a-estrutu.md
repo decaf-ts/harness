@@ -3,6 +3,10 @@ generated_at: 2026-12-23T00:37:24Z
 author: claude-code/claude-sonnet-5-6
 session: da09d83a-5581-448d-b329-488b6601be6a
 goal: "Migrate the settings models to the structure approved on BrowserSettings"
+resolved_by: "claude-code/claude-opus-5-6"
+resolved_session: "f8494da2-10d4-4633-aa7e-b9c9c70e2695"
+resolved_at: "2026-12-23"
+resolution: "resumed"
 ---
 
 # Handoff — settings models migration

@@ -53,8 +53,8 @@
                   type="button"
                   [class]="shellTheme.menuPinButtonRail"
                   [attr.aria-pressed]="menuService.fixed()"
-                  [attr.title]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
-                  [attr.aria-label]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
+                  [attr.title]="(menuService.fixed() ? 'menu.collapse' : 'shell.expandSidebar') | translate"
+                  [attr.aria-label]="(menuService.fixed() ? 'menu.collapse' : 'shell.expandSidebar') | translate"
                   data-testid="root-shell-menu-pin"
                   (click)="toggleMenuCollapse()"
                 >
@@ -78,8 +78,8 @@
                   type="button"
                   [class]="shellTheme.menuPinButton"
                   [attr.aria-pressed]="menuService.fixed()"
-                  [attr.title]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
-                  [attr.aria-label]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
+                  [attr.title]="(menuService.fixed() ? 'menu.collapse' : 'shell.expandSidebar') | translate"
+                  [attr.aria-label]="(menuService.fixed() ? 'menu.collapse' : 'shell.expandSidebar') | translate"
                   data-testid="root-shell-menu-pin"
                   (click)="toggleMenuCollapse()"
                 >

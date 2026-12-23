@@ -429,6 +429,137 @@ describe('HarnessWorkspaceSessionsList', () => {
     });
   });
 
+  describe('workspace selector search', () => {
+    const options = [
+      { workspaceId: 'ws-1', label: 'Angular', path: '/home/user/angular' },
+      { workspaceId: 'ws-2', label: 'Other', path: '/srv/Clients/other' },
+      { workspaceId: 'ws-3', label: 'Third' },
+    ];
+
+    async function openMenu(): Promise<ComponentFixture<HarnessWorkspaceSessionsList>> {
+      const fixture = mount({ workspaceId: 'ws-1', workspaceOptions: options });
+      document.body.appendChild(harnessRoot(fixture));
+      await toggleMenu(fixture);
+      return fixture;
+    }
+
+    async function toggleMenu(fixture: ComponentFixture<HarnessWorkspaceSessionsList>): Promise<void> {
+      clickable(fixture, 'sessions-list-workspace-trigger').focus();
+      clickTestId(fixture, 'sessions-list-workspace-trigger');
+      await fixture.whenStable();
+    }
+
+    function field(fixture: ComponentFixture<HarnessWorkspaceSessionsList>): HTMLInputElement {
+      return byTestId(fixture, 'sessions-list-workspace-search')!.querySelector('input')!;
+    }
+
+    function type(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, value: string): void {
+      field(fixture).value = value;
+      field(fixture).dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    function press(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, key: string): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      document.activeElement!.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    function labels(fixture: ComponentFixture<HarnessWorkspaceSessionsList>): (string | null)[] {
+      return Array.from(harnessRoot(fixture).querySelectorAll('[role="menuitemradio"]')).map((item) =>
+        item.getAttribute('aria-label')
+      );
+    }
+
+    it('filters by name and by path ignoring case', async () => {
+      const fixture = await openMenu();
+      expect(labels(fixture)).toEqual(['Angular', 'Other', 'Third']);
+
+      type(fixture, ' THIRD ');
+      expect(labels(fixture)).toEqual(['Third']);
+
+      type(fixture, 'clients');
+      expect(labels(fixture)).toEqual(['Other']);
+    });
+
+    it('shows a short text when nothing matches', async () => {
+      const fixture = await openMenu();
+      expect(byTestId(fixture, 'sessions-list-workspace-empty')).toBeNull();
+
+      type(fixture, 'zzz');
+      expect(labels(fixture)).toEqual([]);
+      const empty = byTestId(fixture, 'sessions-list-workspace-empty');
+      expect(empty?.getAttribute('role')).toBe('status');
+      expect(normalizeText(empty?.textContent)).toBe('harness.workspaces.list.emptyFiltered');
+      expectSlotRendered([empty!], harnessWorkspaceSessionsListTheme.searchEmpty);
+
+      press(fixture, 'Enter');
+      expect(byTestId(fixture, 'sessions-list-workspace-empty')).not.toBeNull();
+    });
+
+    it('focuses a named field on open and empties it on every opening', async () => {
+      const fixture = await openMenu();
+      expect(document.activeElement).toBe(field(fixture));
+      expect(field(fixture).getAttribute('aria-label')).toBe('harness.projects.workspace.search');
+
+      type(fixture, 'third');
+      await toggleMenu(fixture);
+      expect(byTestId(fixture, 'sessions-list-workspace-search')).toBeNull();
+
+      await toggleMenu(fixture);
+      expect(field(fixture).value).toBe('');
+      expect(labels(fixture)).toEqual(['Angular', 'Other', 'Third']);
+      expect(document.activeElement).toBe(field(fixture));
+    });
+
+    it('walks the list with the arrows and returns to the field', async () => {
+      const fixture = await openMenu();
+      const item = (id: string) => clickable(fixture, `sessions-list-workspace-option-${id}`);
+
+      press(fixture, 'ArrowDown');
+      expect(document.activeElement).toBe(item('ws-1'));
+      press(fixture, 'ArrowDown');
+      expect(document.activeElement).toBe(item('ws-2'));
+      press(fixture, 'ArrowUp');
+      press(fixture, 'ArrowUp');
+      expect(document.activeElement).toBe(field(fixture));
+
+      expect(press(fixture, 'End').defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(field(fixture));
+    });
+
+    it('picks the first match with Enter, closes and returns the focus to the trigger', async () => {
+      const fixture = await openMenu();
+      const selected: { workspaceId?: string }[] = [];
+      fixture.componentInstance.workspaceSelected.subscribe((event) => selected.push(event));
+
+      press(fixture, 'Enter');
+      expect(selected).toEqual([]);
+
+      type(fixture, 'oth');
+      press(fixture, 'Enter');
+      expect(selected).toEqual([{ workspaceId: 'ws-2' }]);
+      expect(byTestId(fixture, 'sessions-list-workspace-search')).toBeNull();
+      expect(document.activeElement).toBe(clickable(fixture, 'sessions-list-workspace-trigger'));
+    });
+
+    it('closes on Escape with the focus back on the trigger, and on an outside press', async () => {
+      const fixture = await openMenu();
+      press(fixture, 'Escape');
+      expect(byTestId(fixture, 'sessions-list-workspace-search')).toBeNull();
+      expect(document.activeElement).toBe(clickable(fixture, 'sessions-list-workspace-trigger'));
+
+      await toggleMenu(fixture);
+      field(fixture).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'sessions-list-workspace-search')).not.toBeNull();
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'sessions-list-workspace-search')).toBeNull();
+    });
+  });
+
   describe('search', () => {
     it('expands, filters by title, renders results and emits selection', () => {
       const fixture = mount({ workspaceId: 'ws-1' });
