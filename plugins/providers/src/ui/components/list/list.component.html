@@ -5,7 +5,7 @@
   data-testid="provider-list"
 >
   @if (state.failure(); as message) {
-    <p [class]="theme.error" role="alert" data-testid="provider-action-error">
+    <p [class]="theme.sectionError" role="alert" data-testid="provider-action-error">
       {{ "harness.ai.providers.actionError" | translate: { message: message } }}
     </p>
   }

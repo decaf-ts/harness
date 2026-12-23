@@ -7,6 +7,8 @@ export interface IHarnessProvidersListTheme {
   readonly badge: string;
   readonly success: string;
   readonly error: string;
+  /** A failure of the section itself, which no row holds: it takes the inset of the rows. */
+  readonly sectionError: string;
   readonly text: string;
   readonly pinned: string;
   readonly footer: string;
@@ -19,7 +21,8 @@ export const harnessProvidersListTheme = {
   badge:
     "rounded-full border border-[var(--dcf-harness-color-border)] px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-[var(--dcf-harness-fg-muted)]",
   success: "m-0 text-xs text-[var(--dcf-harness-color-text-success)]",
-  error: "m-0 px-6 py-3 text-xs text-[var(--dcf-harness-color-text-danger)]",
+  error: "m-0 text-xs text-[var(--dcf-harness-color-text-danger)]",
+  sectionError: "m-0 px-6 py-3 text-xs text-[var(--dcf-harness-color-text-danger)]",
   text: "m-0 text-sm break-words text-[var(--dcf-harness-fg)]",
   pinned:
     "mt-3 mb-0 flex max-h-48 list-disc flex-col gap-1 overflow-y-auto pl-5 text-sm",
