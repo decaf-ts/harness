@@ -2,8 +2,8 @@
 
 Voice dictation for the harness: the microphone button of the chat composer records the
 microphone of the browser, transcribes it and puts the text where the caret was. It never sends
-the message. The server opens no microphone: it takes pieces of audio at
-`POST /voice/transcriptions` and turns them into text with Whisper, Parakeet, the light model of
+the message. The server opens no microphone: it takes the whole recording at
+`POST /voice/transcriptions` and turns it into text with Whisper, Parakeet, the light model of
 `@decaf-ts/for-os/voice` (optional peer) or an OpenAI-compatible endpoint.
 
 ## Surfaces
@@ -11,12 +11,15 @@ the message. The server opens no microphone: it takes pieces of audio at
 - `GET /voice/status` — `enabled`, `backend`, `resolved` (the engine a dictation uses now),
   `engines` (each one, usable or why not), `limits`, `shortcut` and `shortcutMode`. Never a key, a transcript or
   audio.
-- `POST /voice/transcriptions` — `{ pcm }`, base64 of 16 kHz mono PCM16LE, at most 30 seconds;
-  answers `{ text, engine, device }` (`device`: `cuda`, `vulkan`, `cpu` or `null`). `400` bad
-  piece, `409` the engine is the browser or dictation is off, `413` too long, `422` nothing
-  installed or configured, `502` the endpoint, `503` the engine does not load, `504` no answer
-  in 120 seconds. Cut and join long recordings with `cutAtPauses` and `joinPieces` of
-  `@decaf-ts/harness-voice/shared`.
+- `POST /voice/transcriptions` — the raw 16 kHz mono PCM16LE of one whole recording
+  (`application/octet-stream`, at most 19200000 bytes, 600 seconds); answers
+  `{ text, engine, device }` (`device`: `cuda`, `vulkan`, `cpu` or `null`), never a part of the
+  text. `400` empty or half a sample, `409` the engine is the browser or dictation is off, `413`
+  too long, `415` another content type, `422` nothing installed or configured, `502` the endpoint,
+  `503` the engine does not load, `504` no answer in 120 seconds or two times the length of the
+  recording, the longer. The server cuts at pauses for the engines of `VOICE_PIECE_SECONDS`
+  (for-os 30 seconds minus 1, Parakeet 20) and joins the texts; Whisper and the endpoint get the
+  whole recording.
 - `GET /voice/models`; `POST /voice/models/:id/install` (`202`) and `.../cancel`;
   `DELETE /voice/models/:id` (`409` in use or installing). Whisper `tiny` to `turbo` and Parakeet
   TDT 0.6B v3, in `<harness home>/externals/models/<engine>/<id>/`, checked by size and SHA-256;
@@ -40,15 +43,15 @@ the message. The server opens no microphone: it takes pieces of audio at
 `enabled`, `backend` (`auto` default | `browser` | `whisper` | `parakeet` | `native` light
 model of for-os | `remote` OpenAI-compatible endpoint), `language` (`auto` first; `pt` is never
 given to for-os), `endpoint`/`model`/`credential` (remote and `auto`), `device`, `keywords`,
-`maxRecordingSeconds` (2..600, default 120), `shortcut` (one key,
+`shortcut` (one key,
 `F8` default; Escape stays free to cancel), `shortcutMode` (`toggle` default: press to start and
 press to stop; `hold`: records while the key is held), `whisperModel`, `silenceSeconds`, `noiseGate`,
 `gpuEnabled`, `gpuVariant`, `gain`, `echoCancellation`, `noiseSuppression`, `autoGainControl`,
 `normalize`. `device` is the name of a microphone as the browser gives it, found again by name in
 each browser; empty, or a name this browser does not have, is the default one.
 
-`auto` takes Parakeet, then the active Whisper model, then the endpoint (address and key), then
-the browser; an engine that does not load is left out until the settings or installs change. An
+`auto` takes the light model of for-os, then the active Whisper model, then Parakeet, then the
+endpoint (address and key), then the browser; an engine that does not load is left out until the settings or installs change. An
 explicit choice never goes to another engine.
 
 A raw `credential` value is stored in the encrypted secret store under
@@ -63,22 +66,23 @@ endpoint to another origin needs the key typed again or emptied, else `400` nami
 `chat-region.composer.microphone` seat of the composer (declared by the workspaces plugin). A
 press or the configured key starts `DictationRun`, and `DcfHarnessVoiceCaptureBarComponent`
 (`components/capture-bar/`) takes the row of the composer with cancel, live bars and stop. The
-next press, a press on the row, silence or the longest duration end it, and with `hold` so does
+next press, a press on the row, silence or 600 seconds end it, and with `hold` so does
 letting the key go. Escape, leaving the window, hiding the tab and opening another conversation
 cancel a recording. The text goes where the caret was, through
-`DcfHarnessComposerInsertService`. The tooltip says why dictation is off or failed, how many parts
-were missed and which engine answered.
+`DcfHarnessComposerInsertService`. The tooltip says why dictation is off or failed, which engine
+answered.
 
-Settings, Voice is a layout (`src/ui/layout/VoiceLayoutModel.ts`) of seven cards, each a
-component: graphics card (only with a card), microphone, recognition, models, capture test,
-shortcut and health. Each change is saved by itself. While the microphone card is looked at it
+Settings, Voice is a layout (`src/ui/layout/VoiceLayoutModel.ts`) of six cards, each a
+component: graphics card (only with a card), microphone, recognition, models, shortcut and
+health. The capture test is a row of the recognition card, under the language. An option that not
+every engine uses shows one badge for each of its engines (`components/engine-badges`). Each change is saved by itself. While the microphone card is looked at it
 keeps the chosen microphone open without recording, which asks the permission, gives the names and
 drives 8 level bars. The models and health cards ask again once a
 second while something installs.
 
 `DictationRun` (`src/ui/helpers/dictation.ts`) is the capture of the browser: it records
-(`recorder.ts`), cuts at pauses, sends each piece to `POST /voice/transcriptions` (a second try
-for a failed one) and joins the texts; with the browser engine it uses the speech recognition of
+(`recorder.ts`) and sends the whole recording to `POST /voice/transcriptions` (a second try when
+it fails); with the browser engine it uses the speech recognition of
 the browser (`browser-speech.ts`), started again when it ends on its own (at most 3 times in a row without listening), with silence counted only once it listens. It sends no audio to the harness; a microphone
 is opened on the system default only for the level bars. With no language chosen the recognition
 uses the language of the application. The capture test uses it and
@@ -95,7 +99,7 @@ of the commands of for-os gets that folder. On other machines the row carries th
 ## Engines
 
 `src/backend/engines/`: `for-os.ts` is the only file that imports `@decaf-ts/for-os`, always by
-dynamic import, and only to transcribe a file. Pieces go through `resolver.ts`, then `worker.ts`
+dynamic import, and only to transcribe a file. Recordings go through `resolver.ts`, then `worker.ts`
 (Whisper and Parakeet, one child process that stays 60 seconds), `for-os.ts` or `remote.ts`. The
 for-os `Config` object is built in code: `parseConfig` would read `VOICE_*` variables and a
 `voice.config.json` of the current folder, and neither may reach a transcription. The capture,

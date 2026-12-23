@@ -2,9 +2,9 @@
  * @module harness-voice/ui/services/settings.service
  * @description The stored settings as the section reads and saves them.
  */
-import { Injectable, inject, signal } from "@angular/core";
+import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
-import type { VoiceSettings } from "../../shared/models/VoiceSettings";
+import type { VoiceEngineId, VoiceSettings } from "../../shared/models/VoiceSettings";
 import { VOICE_SETTINGS_TRANSPORT } from "../transport/voice.client";
 
 /** The fields of the row. */
@@ -35,8 +35,47 @@ export class DcfHarnessVoiceSettingsService {
   /** Goes up when something was installed or removed, so the other cards read again. */
   readonly installs = signal(0);
 
+  /** The engine the server resolves for "Automatic"; empty while it is asked. */
+  private readonly resolved = signal<VoiceEngineId | "">("");
+  /** The engine a dictation would use: the chosen one, or the one of "Automatic". */
+  readonly engine = computed<VoiceEngineId | "">(() => {
+    const backend = this.values()?.backend;
+    if (!backend) return "";
+    return backend === "auto" ? this.resolved() : backend;
+  });
+  /** What the engine of "Automatic" depends on; `undefined` with another choice. */
+  private readonly autoInputs = computed(() => {
+    const values = this.values();
+    return values?.backend === "auto" ? [values.endpoint, values.credential, values.whisperModel].join("|") : undefined;
+  });
+  /** Goes up at each question, so only the last answer counts. */
+  private asked = 0;
+
   /** The row as the server has it. */
   private stored: VoiceSettingsValues | null = null;
+
+  constructor() {
+    effect(() => {
+      const inputs = this.autoInputs();
+      this.installs();
+      untracked(() => {
+        this.resolved.set("");
+        if (inputs !== undefined) void this.askEngine();
+      });
+    });
+  }
+
+  /** Asks the server which engine "Automatic" would use, after what was just chosen is saved. */
+  private async askEngine(): Promise<void> {
+    const turn = ++this.asked;
+    try {
+      await this.settled();
+      const { resolved } = await withinLimit(this.transport.status());
+      if (turn === this.asked) this.resolved.set(resolved);
+    } catch {
+      // Without an answer no engine is named; a test says what failed.
+    }
+  }
 
   /** Resolves once no save is left to send. */
   settled(): Promise<void> {

@@ -1,6 +1,6 @@
 /**
  * @module harness-voice/backend/engines/remote
- * @description One piece sent to an OpenAI compatible endpoint
+ * @description One recording sent to an OpenAI compatible endpoint
  */
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";

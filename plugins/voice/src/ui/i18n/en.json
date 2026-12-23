@@ -60,7 +60,6 @@
       "microphone": "Microphone",
       "recognition": "Recognition",
       "models": "Models",
-      "test": "Test capture",
       "shortcut": "Shortcut",
       "health": "Health"
     },
@@ -163,6 +162,7 @@
       }
     },
     "test": {
+      "title": "Test capture",
       "hint": "Records a sample and shows its text here. The bar follows your voice when the engine receives audio.",
       "start": "Record test",
       "stop": "Stop",
@@ -172,6 +172,16 @@
       "live": "Hearing now",
       "result": "Transcript",
       "level": "Input level"
+    },
+    "badges": {
+      "applies": "Applies to: {engines}",
+      "engine": {
+        "native": "for-os",
+        "browser": "Browser",
+        "whisper": "Whisper",
+        "parakeet": "Parakeet",
+        "remote": "OpenAI"
+      }
     },
     "capture": {
       "denied": "Access to the microphone was denied. Allow the microphone in the site settings of the browser.",

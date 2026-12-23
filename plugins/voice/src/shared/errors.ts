@@ -42,8 +42,8 @@ export class VoiceForbiddenError extends VoiceError {
 
 /**
  * @description Raised when an engine or a model cannot take the audio
- * @summary `code` says why: 400 a bad piece, 409 the engine is the browser or dictation is off,
- * 413 a piece too long, 422 nothing installed or configured, 502 the endpoint, 503 the engine
+ * @summary `code` says why: 400 an empty or odd body, 409 the engine is the browser or dictation is off,
+ * 413 a recording over 600 seconds, 415 a body that is not raw, 422 nothing installed or configured, 502 the endpoint, 503 the engine
  * does not load, 504 no answer in time. The message never has the audio, the text or the key.
  * @param {string} msg - the reason.
  * @param {number} code - the HTTP status.

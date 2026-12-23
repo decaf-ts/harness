@@ -56,7 +56,7 @@ interface GpuCapableContext extends PluginContext {
 /**
  * @description Voice harness bundle
  * @summary Registers the `VoiceSettings` model, the `/voice` controllers, the install plans of FFmpeg, the engines, the
- * models and the graphics packs, the transcription of pieces and the `harness-voice` service of the status.
+ * models and the graphics packs, the transcription of recordings and the `harness-voice` service of the status.
  * @const voiceBundle
  * @category Plugins
  */

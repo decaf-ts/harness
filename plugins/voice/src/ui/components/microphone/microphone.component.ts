@@ -15,13 +15,12 @@ import {
 import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
 import { TranslateService } from "@ngx-translate/core";
 import { filter } from "rxjs";
-import type { VoiceEngineId } from "../../../shared/models/VoiceSettings";
 import { VoiceCaptureError, type VoiceCaptureFailure } from "../../helpers/capture-error";
 import { textOf } from "../../helpers/format";
 import { VoiceRecorder } from "../../helpers/recorder";
 import { DcfHarnessVoiceDevicesService } from "../../services/devices.service";
 import { DcfHarnessVoiceSettingsService } from "../../services/settings.service";
-import { VOICE_SETTINGS_TRANSPORT } from "../../transport/voice.client";
+import { DcfHarnessVoiceEngineBadgesComponent } from "../engine-badges/engine-badges.component";
 import { voiceSectionTheme } from "../theme";
 import { voiceMicrophoneTheme } from "./theme";
 
@@ -47,6 +46,7 @@ const METER_MS = 50;
     DcfCheckboxComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
+    DcfHarnessVoiceEngineBadgesComponent,
     DcfRangeComponent,
     DcfSelectComponent,
     DcfTranslatePipe,
@@ -59,7 +59,6 @@ export class DcfHarnessVoiceMicrophoneComponent {
   protected readonly theme = voiceSectionTheme;
   protected readonly meterTheme = voiceMicrophoneTheme;
   private readonly devices = inject(DcfHarnessVoiceDevicesService);
-  private readonly transport = inject(VOICE_SETTINGS_TRANSPORT);
   private readonly translate = inject(TranslateService);
   private readonly language = toSignal(this.translate.onLangChange);
 
@@ -75,17 +74,8 @@ export class DcfHarnessVoiceMicrophoneComponent {
 
   private readonly device = computed(() => this.store.values()?.device);
   private readonly gain = computed(() => this.store.values()?.gain);
-  /** What the engine of "Automatic" depends on. */
-  private readonly engineInputs = computed(() => {
-    const values = this.store.values();
-    return values && [values.backend, values.endpoint, values.credential, values.whisperModel].join("|");
-  });
-  private readonly resolved = signal<VoiceEngineId | "">("");
   /** Whether the recognition of the browser would be used: it hears the default microphone by itself. */
-  protected readonly browserEngine = computed(() => {
-    const backend = this.store.values()?.backend;
-    return backend === "browser" || (backend === "auto" && this.resolved() === "browser");
-  });
+  protected readonly browserEngine = computed(() => this.store.engine() === "browser");
 
   protected readonly filters: readonly { field: Filter; label: string }[] = [
     { field: "echoCancellation", label: "voice.microphone.echo" },
@@ -144,11 +134,6 @@ export class DcfHarnessVoiceMicrophoneComponent {
       const gain = this.gain();
       if (gain !== undefined) this.preview?.setGain(gain);
     });
-    effect(() => {
-      this.engineInputs();
-      this.store.installs();
-      untracked(() => void this.describe());
-    });
   }
 
   protected chooseDevice(event: unknown): void {
@@ -199,16 +184,5 @@ export class DcfHarnessVoiceMicrophoneComponent {
     this.preview?.release();
     this.preview = undefined;
     this.level.set(0);
-  }
-
-  /** Asks the server which engine "Automatic" would use. */
-  private async describe(): Promise<void> {
-    if (this.store.values()?.backend !== "auto") return;
-    try {
-      await this.store.settled();
-      this.resolved.set((await this.transport.status()).resolved);
-    } catch {
-      // Without an answer the note is not shown; the recognition card says what failed.
-    }
   }
 }

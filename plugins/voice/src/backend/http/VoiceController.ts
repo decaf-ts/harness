@@ -17,7 +17,7 @@ function settingsService(): VoiceSettingsService {
 /**
  * @description Routes of the voice plugin
  * @summary `GET /voice/status` and `GET`/`PUT /voice/settings`. The server records nothing: the
- * browser captures and sends the pieces to `POST /voice/transcriptions`.
+ * browser captures and sends the recording to `POST /voice/transcriptions`.
  * @param {DecafRequestContext} context - the decaf request context injected by `for-nest`.
  * @class VoiceController
  * @category Plugins

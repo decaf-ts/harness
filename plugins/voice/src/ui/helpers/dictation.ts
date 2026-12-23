@@ -66,7 +66,7 @@ export class DictationRun {
    * @description Opens the microphone; with the engine of the browser one for the level, then the recognition
    * @summary A level microphone that fails for another reason than the permission leaves the
    * recognition going, with level 0.
-   * @param {DictationOptions} options - engine, settings and the transport of the pieces.
+   * @param {DictationOptions} options - engine, settings and the transport of the recording.
    * @return {Promise<void>} once it listens.
    * @throws {VoiceCaptureError} what kept it from listening; `cancelled` when cancelled meanwhile.
    */

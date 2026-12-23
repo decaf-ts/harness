@@ -40,12 +40,15 @@
         [value]="values.language"
         (changeEvent)="choose('language', $event)"
       />
+      <ngx-decaf-harness-voice-engine-badges itemText field="language" />
       @if (store.errors()["language"]; as reason) {
         <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
       }
     </ngx-decaf-harness-settings-item>
+    <ngx-decaf-harness-voice-capture-test />
     <ngx-decaf-harness-settings-item label="voice.settings.keywords">
       <ngx-decaf-input type="text" name="voice-keywords" [value]="values.keywords" (change)="write('keywords', $event)" />
+      <ngx-decaf-harness-voice-engine-badges itemText field="keywords" />
       @if (store.errors()["keywords"]; as reason) {
         <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
       }
@@ -59,6 +62,7 @@
           [value]="values[row.field]"
           (change)="count(row.field, $event)"
         />
+        <ngx-decaf-harness-voice-engine-badges itemText [field]="row.field" />
         @if (store.errors()[row.field]; as reason) {
           <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
         }

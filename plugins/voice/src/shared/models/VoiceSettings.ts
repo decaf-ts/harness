@@ -268,6 +268,25 @@ export const VOICE_PIECE_SECONDS: Readonly<Partial<Record<VoiceEngineId, number>
   parakeet: 20,
 };
 
+/** The engines that take the recording of the microphone of the browser from the server. */
+const RECORDED: readonly VoiceEngineId[] = ["native", "whisper", "parakeet", "remote"];
+
+/**
+ * The engines each option applies to, for the badges of the screen. An option that is not here is
+ * used by every engine.
+ */
+export const VOICE_OPTION_ENGINES: Readonly<Record<string, readonly VoiceEngineId[]>> = {
+  device: RECORDED,
+  gain: RECORDED,
+  echoCancellation: RECORDED,
+  noiseSuppression: RECORDED,
+  autoGainControl: RECORDED,
+  normalize: RECORDED,
+  noiseGate: RECORDED,
+  keywords: ["native"],
+  language: ["native", "browser", "whisper", "remote"],
+};
+
 /** Whether one engine can be used now, and why not. */
 export interface VoiceEngineState {
   readonly id: VoiceEngineId;

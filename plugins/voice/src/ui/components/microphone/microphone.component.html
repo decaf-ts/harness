@@ -18,6 +18,7 @@
           }
         </span>
       </div>
+      <ngx-decaf-harness-voice-engine-badges itemText field="device" />
       @if (failure(); as kind) {
         <p itemText [class]="theme.error" role="alert" data-testid="voice-device-error">{{ "voice.capture." + kind | translate }}</p>
       }
@@ -35,6 +36,7 @@
         [value]="volume()"
         (changeEvent)="setVolume($event)"
       />
+      <ngx-decaf-harness-voice-engine-badges itemText field="gain" />
       @if (store.errors()["gain"]; as reason) {
         <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
       }
@@ -48,6 +50,7 @@
           [checked]="values[filter.field]"
           (changeEvent)="toggle(filter.field, $event)"
         />
+        <ngx-decaf-harness-voice-engine-badges itemText [field]="filter.field" />
         @if (store.errors()[filter.field]; as reason) {
           <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
         }

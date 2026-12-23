@@ -10,7 +10,7 @@ import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceHealthRow } from "../../shared/health";
-import { DEFAULT_VOICE_SETTINGS } from "../../shared/models/VoiceSettings";
+import { DEFAULT_VOICE_SETTINGS, VOICE_OPTION_ENGINES } from "../../shared/models/VoiceSettings";
 import { DcfHarnessVoiceMicButtonComponent } from "../components/mic-button/mic-button.component";
 import { fakeBrowser, type FakeBrowser } from "../helpers/fakes";
 import en from "../i18n/en.json";
@@ -183,13 +183,12 @@ describe("voice section of the settings", () => {
     const api = server();
     api.card = { vendor: "nvidia", name: "RTX", computeCapability: 8 };
     await open(api);
-    await until(() => expect(titles()).toHaveLength(7));
+    await until(() => expect(titles()).toHaveLength(6));
     expect(titles()).toEqual([
       "Aceleração por GPU",
       "Microfone",
       "Reconhecimento",
       "Modelos",
-      "Testar captura",
       "Atalho",
       "Saúde",
     ]);
@@ -334,7 +333,7 @@ describe("voice section of the settings", () => {
     api.rows = [{ id: "for-os", ok: true, level: "error", detail: "voice.health.forOs.present" }];
     for (const language of ["pt", "en"]) {
       await open(api, language);
-      await until(() => expect(titles()).toHaveLength(7));
+      await until(() => expect(titles()).toHaveLength(6));
       expect(document.body.textContent).not.toMatch(/voice\.[a-z]/i);
       close();
     }
@@ -970,6 +969,95 @@ describe("voice section of the settings", () => {
     } finally {
       chat.destroy();
       workspaceComposerMicExpanded.set(false);
+    }
+  });
+
+  /** The settings row with this label. */
+  const row = (label: string): HTMLElement =>
+    all('[data-testid="settings-item"]').find(
+      (item) => item.querySelector('[data-testid="settings-item-label"]')!.textContent!.trim() === label
+    )!;
+  const badges = (label: string): string[] => all("[data-engine]", row(label)).map((badge) => badge.textContent!.trim());
+
+  it("N9 tests the capture under the language", async () => {
+    await open();
+    const shown = labels("voice-recognition");
+    const at = shown.indexOf("Idioma");
+    expect(shown.slice(at, at + 3)).toEqual(["Idioma", "Testar captura", "Palavras-chave"]);
+    expect(id("voice-recognition")!.querySelector('[data-testid="voice-test"]')).not.toBeNull();
+    expect(id("voice-test")!.querySelector('[data-testid="settings-card-title"], .dcf-card')).toBeNull();
+    expect(titles()).not.toContain("Testar captura");
+    expect(button("voice-test-start")).not.toBeNull();
+  });
+
+  it("N10 names the engine as soon as it is chosen", async () => {
+    const api = server();
+    api.resolved = "parakeet";
+    await open(api);
+    await until(() => expect(status()).toBe("Mecanismo: Parakeet local"));
+
+    api.status.mockClear();
+    await pick("backend", "Whisper local");
+    expect(status()).toBe("Mecanismo: Whisper local");
+    expect(api.status).not.toHaveBeenCalled();
+    api.resolved = "remote";
+    await pick("backend", "Automático");
+    await until(() => expect(status()).toBe("Mecanismo: Compatível com OpenAI"));
+
+    // A test that is recording is cancelled.
+    await click(button("voice-test-start"));
+    await until(() => expect(id("voice-test-stop")).not.toBeNull());
+    const track = browser.tracks.at(-1)!;
+    await pick("backend", "Parakeet local");
+    expect(track.stop).toHaveBeenCalled();
+    expect(id("voice-test-stop")).toBeNull();
+    expect(status()).toBe("Mecanismo: Parakeet local");
+    expect(api.transcribe).not.toHaveBeenCalled();
+
+    // And the text of the engine before goes away.
+    api.resolved = "parakeet";
+    await click(button("voice-test-start"));
+    await until(() => expect(id("voice-test-stop")).not.toBeNull());
+    await click(button("voice-test-stop"));
+    await until(() => expect(id("voice-test-result")).not.toBeNull());
+    await pick("backend", "Whisper local");
+    expect(id("voice-test-result")).toBeNull();
+    expect(status()).toBe("Mecanismo: Whisper local");
+  });
+
+  it("N11 shows the engines of each option", async () => {
+    await open();
+    const recorded = ["for-os", "Whisper", "Parakeet", "OpenAI"];
+    expect(VOICE_OPTION_ENGINES["keywords"]).toEqual(["native"]);
+    for (const label of [
+      "Dispositivo de entrada",
+      "Volume do microfone · 100%",
+      "Cancelamento de eco",
+      "Redução de ruído",
+      "Controle automático de ganho",
+      "Normalizar volume",
+      "Limiar de ruído (nível do microfone)",
+    ])
+      expect([label, badges(label)]).toEqual([label, recorded]);
+    expect(badges("Palavras-chave")).toEqual(["for-os"]);
+    expect(badges("Idioma")).toEqual(["for-os", "Navegador", "Whisper", "OpenAI"]);
+    expect(badges("Mecanismo de reconhecimento")).toEqual([]);
+    expect(badges("Parar após silêncio (segundos)")).toEqual([]);
+    // Under the text of the row, not beside the control.
+    const helper = row("Idioma").querySelector('[data-testid="settings-item-helper"]')!;
+    expect(helper.nextElementSibling!.tagName.toLowerCase()).toBe("ngx-decaf-harness-voice-engine-badges");
+  });
+
+  it("N12 says the engines in words", async () => {
+    for (const [language, label, phrase] of [
+      ["pt", "Idioma", "Vale para: for-os, Navegador, Whisper, OpenAI"],
+      ["en", "Language", "Applies to: for-os, Browser, Whisper, OpenAI"],
+    ] as const) {
+      await open(server(), language);
+      const host = row(label).querySelector<HTMLElement>("ngx-decaf-harness-voice-engine-badges")!;
+      expect(host.querySelector(".sr-only")!.textContent!.trim()).toBe(phrase);
+      for (const badge of all("[data-engine]", host)) expect(badge.closest('[aria-hidden="true"]')).not.toBeNull();
+      close();
     }
   });
 });

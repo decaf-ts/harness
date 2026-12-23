@@ -3,8 +3,8 @@
  * @description The working microphone button of the composer, registered by the voice plugin.
  * @summary A press (or the configured key) records the microphone of the browser with
  * {@link DictationRun}; while it records the capture row takes the composer, through
- * {@link workspaceComposerMicExpanded}. The next press, a press on the row, silence or the longest
- * duration end it; with the shortcut in `hold`, so does letting the key go. Escape, leaving the
+ * {@link workspaceComposerMicExpanded}. The next press, a press on the row, silence or 600
+ * seconds end it; with the shortcut in `hold`, so does letting the key go. Escape, leaving the
  * window, hiding the tab and opening another conversation cancel a recording, never an opening or a
  * transcription (DSH `MicButton.tsx`). The text goes where the caret was when the recording began,
  * through {@link DcfHarnessComposerInsertService}; with another conversation opened during the

@@ -10,7 +10,7 @@ the seat; recording, the `capture-bar`; transcribing, four small bars.
 
 - Asks `GET /voice/status` when drawn, before each recording and after a change of the settings.
 - A press or the configured key records the microphone of the browser (`DictationRun`); the next
-  press, a press on the row, silence or the longest duration end it.
+  press, a press on the row, silence or 600 seconds end it. The whole recording goes to the server in one request.
 - `shortcutMode` `toggle`: how long the key is held changes nothing. `hold`: letting the key go
   ends the recording; let go while the microphone is still opening, nothing is recorded. The button
   is always press to start, press to stop.
@@ -19,7 +19,7 @@ the seat; recording, the `capture-bar`; transcribing, four small bars.
 - While it records it sets `workspaceComposerMicExpanded`, so the chat hides its other controls.
 - The text goes where the caret was (`DcfHarnessComposerInsertService`). With another
   conversation open it is kept and the button is "Insert here". The message is never sent.
-- The tooltip is the accessible name: why it is off or failed, the parts missed, or the engine
+- The tooltip is the accessible name: why it is off or failed, or the engine
   that answered in place of the first choice of "Automatic". A live region says the state.
 - The key listener is a capture listener on `document`, owned by this component.
 

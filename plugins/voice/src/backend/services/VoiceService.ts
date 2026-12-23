@@ -12,7 +12,7 @@ import { type VoiceSettingsService } from "./VoiceSettingsService.js";
 /**
  * @description The status of dictation
  * @summary What the button of the chat and the settings ask: whether dictation is on, which engine
- * a piece would use, the limits and the shortcut. The server records nothing; the pieces go to
+ * a dictation would use, the limits and the shortcut. The server records nothing; the recordings go to
  * `VoiceTranscriptionService`. Registered as `harness-voice`.
  * @class VoiceService
  * @extends Service
@@ -21,7 +21,7 @@ import { type VoiceSettingsService } from "./VoiceSettingsService.js";
 @service("harness-voice")
 export class VoiceService extends Service {
   private settingsService?: VoiceSettingsService;
-  /** Says which engine a piece would use; set by the bundle. */
+  /** Says which engine a dictation would use; set by the bundle. */
   private describer?: (settings: VoiceSettings) => Promise<{ resolved: VoiceEngineId; engines: VoiceEngineState[] }>;
 
   constructor() {

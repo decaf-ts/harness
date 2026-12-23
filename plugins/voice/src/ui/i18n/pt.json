@@ -60,7 +60,6 @@
       "microphone": "Microfone",
       "recognition": "Reconhecimento",
       "models": "Modelos",
-      "test": "Testar captura",
       "shortcut": "Atalho",
       "health": "Saúde"
     },
@@ -163,6 +162,7 @@
       }
     },
     "test": {
+      "title": "Testar captura",
       "hint": "Grava uma amostra e mostra a transcrição aqui. A barra se move com sua voz quando o mecanismo é local.",
       "start": "Gravar teste",
       "stop": "Parar",
@@ -172,6 +172,16 @@
       "live": "Ouvindo agora",
       "result": "Transcrição",
       "level": "Nível de entrada"
+    },
+    "badges": {
+      "applies": "Vale para: {engines}",
+      "engine": {
+        "native": "for-os",
+        "browser": "Navegador",
+        "whisper": "Whisper",
+        "parakeet": "Parakeet",
+        "remote": "OpenAI"
+      }
     },
     "capture": {
       "denied": "O acesso ao microfone foi negado. Permita o microfone nas configurações do site no navegador.",

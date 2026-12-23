@@ -75,7 +75,7 @@ describe("DictationRun", () => {
   });
 
   it("N8 ends a forgotten recording at 600 seconds", async () => {
-    const transcribe = vi.fn(async (_samples: Int16Array) => ({ text: "text", engine: "whisper" }));
+    const transcribe = vi.fn<DictationOptions["transcribe"]>(async () => ({ text: "text", engine: "whisper" }));
     for (const engine of ["whisper", "browser"] as const) {
       const onEnd = vi.fn();
       await run.start(options({ silenceSeconds: 0 }, { engine, onEnd, transcribe }));
@@ -155,7 +155,7 @@ describe("DictationRun", () => {
   it("N5 sends the whole recording once", async () => {
     browser.seconds = 65;
     for (const engine of ["native", "whisper", "parakeet", "remote"] as const) {
-      const transcribe = vi.fn(async (_samples: Int16Array) => ({ text: "tudo", engine }));
+      const transcribe = vi.fn<DictationOptions["transcribe"]>(async () => ({ text: "tudo", engine }));
       await run.start(options({}, { engine, transcribe }));
       expect(await run.stop()).toEqual({ text: "tudo", engine });
       expect(transcribe).toHaveBeenCalledOnce();
@@ -163,7 +163,7 @@ describe("DictationRun", () => {
     }
 
     let calls = 0;
-    const flaky = vi.fn(async (_samples: Int16Array) => {
+    const flaky = vi.fn<DictationOptions["transcribe"]>(async () => {
       if (++calls === 1) throw new Error("once");
       return { text: "again", engine: "whisper" };
     });
@@ -183,7 +183,7 @@ describe("DictationRun", () => {
     expect(unused).not.toHaveBeenCalled();
 
     // On the wire: the samples as they are, with the token of the other calls.
-    const fetchImpl = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response('{"text":"a","engine":"whisper"}'));
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response('{"text":"a","engine":"whisper"}'));
     const client = new VoiceClient({ baseUrl: "http://h", token: "t", fetchImpl });
     await client.transcribe(Int16Array.from([1, -2]));
     const [url, init] = fetchImpl.mock.calls[0];

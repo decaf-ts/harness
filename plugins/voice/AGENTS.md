@@ -7,7 +7,8 @@ skill `harness-settings`.
 ## Boundaries
 
 - `src/shared/`: the `VoiceSettings` row (`harness_voice_settings`, singleton `voice`), the
-  status view and the `VoiceError` hierarchy. No `node:*`, Nest or Angular import.
+  status view, the piece of each engine (`VOICE_PIECE_SECONDS`), the engines of each option
+  (`VOICE_OPTION_ENGINES`) and the `VoiceError` hierarchy. No `node:*`, Nest or Angular import.
 - `src/backend/`: `bundle.ts` registers the model, the controller and the service; `loopback.ts`
   holds the machine-only decision (same rule as `plugins/open-with/src/backend/loopback.ts`);
   `engines/` holds the for-os transcription, the resolver, the
@@ -37,6 +38,9 @@ skill `harness-settings`.
 - The key of the remote backend lives only in the encrypted secret store
   (`HARNESS_VOICE_API_KEY`); rows, answers and logs carry only the `${credential:...}`
   reference. Never log the transcript, the audio or the key.
+- A recording is one request with the raw samples (`application/octet-stream`, at most 600 seconds).
+  Only `VoiceTranscriptionService` cuts it, for the engine that really runs: for-os (30 seconds
+  minus 1) and Parakeet (20); Whisper and the remote server get it whole. No duration is a setting.
 - Only the reference of `HARNESS_VOICE_API_KEY` is accepted and resolved, and a saved key never
   goes to an origin it was not typed for.
 - Native engines and packs load only in a child process, never in the server, with the scrubbed
@@ -53,7 +57,7 @@ skill `harness-settings`.
 
 `tests/unit/**/*.test.ts` (`npm run test:unit`): settings, for-os (fake module),
 loopback, models, graphics card, worker and choice of the engine (fake engine packages, fake
-installer). Angular specs beside `src/ui`: the mic button states, shortcut and Escape, the capture row; the empty
+installer). The route on the host guard: `tests/unit/server/voice-raw-body.test.ts`. Angular specs beside `src/ui`: the mic button states, shortcut and Escape, the capture row; the empty
 seat keeps the disabled button (`plugins/workspaces/src/ui/components/chat` spec);
 `layout/VoiceLayoutModel.spec.ts` draws the whole settings section on a fake server;
 `helpers/dictation.spec.ts` the capture. The browser objects are faked in `helpers/fakes.ts`.

@@ -1,8 +1,8 @@
 /**
  * @module harness-voice/ui/layout/VoiceLayoutModel
  * @description Layout of the voice section of the settings.
- * @summary `top` the title and the state of the reading, then seven cards in order, three positions
- * of `main` and `bottom` more than the six of one model. Each card draws its own title.
+ * @summary `top` the title and the state of the reading, then six cards in order, more positions
+ * than the six of one model. Each card draws its own title.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout } from "@decaf-ts/ui-decorators";
@@ -10,7 +10,6 @@ import { DcfSectionComponent } from "@decaf-ts/for-angular";
 import { harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessVoiceAccelerationComponent } from "../components/acceleration/acceleration.component";
-import { DcfHarnessVoiceCaptureTestComponent } from "../components/capture-test/capture-test.component";
 import { DcfHarnessVoiceHealthComponent } from "../components/health/health.component";
 import { DcfHarnessVoiceMicrophoneComponent } from "../components/microphone/microphone.component";
 import { DcfHarnessVoiceModelsComponent } from "../components/models/models.component";
@@ -54,16 +53,13 @@ export class VoiceSetupModel extends Model {
   footer!: string;
 }
 
-/** The last three cards. */
+/** The last two cards. */
 @uilayout("ngx-decaf-section", 1)
 @model()
 export class VoiceUseModel extends Model {
   constructor(args: ModelArg<VoiceUseModel> = {}) {
     super(args);
   }
-
-  @uislot(DcfHarnessVoiceCaptureTestComponent)
-  top!: string;
 
   @uislot(DcfHarnessVoiceShortcutComponent)
   main!: string;
@@ -90,7 +86,6 @@ export class VoiceLayoutModel extends HarnessLayoutModel {
     DcfHarnessVoiceMicrophoneComponent,
     DcfHarnessVoiceRecognitionComponent,
     DcfHarnessVoiceModelsComponent,
-    DcfHarnessVoiceCaptureTestComponent,
     DcfHarnessVoiceShortcutComponent,
     DcfHarnessVoiceHealthComponent,
   ];

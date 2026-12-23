@@ -1,6 +1,6 @@
 /**
  * @module harness-voice/ui/components/recognition
- * @description The card of the recognition: engine, remote server and limits of a recording.
+ * @description The card of the recognition: engine, remote server, the test and limits of a recording.
  */
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import {
@@ -18,6 +18,8 @@ import {
 } from "../../../shared/models/VoiceSettings";
 import { textOf } from "../../helpers/format";
 import { DcfHarnessVoiceSettingsService, type VoiceSettingsValues } from "../../services/settings.service";
+import { DcfHarnessVoiceCaptureTestComponent } from "../capture-test/capture-test.component";
+import { DcfHarnessVoiceEngineBadgesComponent } from "../engine-badges/engine-badges.component";
 import { voiceSectionTheme } from "../theme";
 
 /** The fields "Restaurar padrões" of this card writes. */
@@ -35,7 +37,7 @@ const FIELDS = [
 type TextField = "endpoint" | "credential" | "model" | "keywords";
 type NumberField = "silenceSeconds" | "noiseGate";
 
-/** Engine, language, remote server and the limits of a recording. */
+/** Engine, language, the test of the capture, remote server and the limits of a recording. */
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-voice-recognition",
@@ -45,6 +47,8 @@ type NumberField = "silenceSeconds" | "noiseGate";
     DcfButtonComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
+    DcfHarnessVoiceCaptureTestComponent,
+    DcfHarnessVoiceEngineBadgesComponent,
     DcfInputFieldComponent,
     DcfSelectComponent,
     DcfTranslatePipe,

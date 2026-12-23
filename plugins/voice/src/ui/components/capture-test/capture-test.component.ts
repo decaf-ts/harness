@@ -1,15 +1,25 @@
 /**
  * @module harness-voice/ui/components/capture-test
- * @description The card that records a sample and shows its text.
+ * @description The row that records a sample and shows its text.
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from "@angular/core";
 import {
   DcfButtonComponent,
   DcfProgressComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsCardComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
 import { TranslateService } from "@ngx-translate/core";
 import { voiceBackendOptions, type VoiceEngineId } from "../../../shared/models/VoiceSettings";
 import { VoiceCaptureError, type VoiceCaptureFailure } from "../../helpers/capture-error";
@@ -19,6 +29,7 @@ import { DcfHarnessVoiceDevicesService } from "../../services/devices.service";
 import { DcfHarnessVoiceSettingsService, reasonOf } from "../../services/settings.service";
 import { VOICE_SETTINGS_TRANSPORT } from "../../transport/voice.client";
 import { voiceSectionTheme } from "../theme";
+import { voiceCaptureTestTheme } from "./theme";
 
 /** Time between two reads of the level for the bar. */
 const BAR_MS = 100;
@@ -32,13 +43,14 @@ const BAR_MS = 100;
   selector: "ngx-decaf-harness-voice-capture-test",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, DcfHarnessSettingsCardComponent, DcfProgressComponent, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfHarnessSettingsItemComponent, DcfProgressComponent, DcfTranslatePipe],
   templateUrl: "./capture-test.component.html",
   host: { class: "block w-full", "(document:keydown.escape)": "escape()" },
 })
 export class DcfHarnessVoiceCaptureTestComponent {
   protected readonly store = inject(DcfHarnessVoiceSettingsService);
   protected readonly theme = voiceSectionTheme;
+  protected readonly rowTheme = voiceCaptureTestTheme;
   private readonly transport = inject(VOICE_SETTINGS_TRANSPORT);
   private readonly devices = inject(DcfHarnessVoiceDevicesService);
   private readonly translate = inject(TranslateService);
@@ -46,7 +58,10 @@ export class DcfHarnessVoiceCaptureTestComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly starting = signal(false);
-  protected readonly engine = signal<VoiceEngineId | "">("");
+  /** The engine of the last test of this choice. */
+  private readonly used = signal<VoiceEngineId | "">("");
+  /** The engine the row names: the one of the last test, else the one that would be used. */
+  protected readonly engine = computed(() => this.used() || this.store.engine());
   protected readonly level = signal(0);
   protected readonly result = signal<DictationResult | null>(null);
   /** `unsaved`: a refused choice; `unusable`: the engine cannot run, `reason` being a translation key. */
@@ -60,6 +75,17 @@ export class DcfHarnessVoiceCaptureTestComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancel());
+    const chosen = computed(() => this.store.values()?.backend);
+    // Another engine was chosen: what was recorded or said by the one before goes away.
+    effect(() => {
+      chosen();
+      untracked(() => {
+        this.cancel();
+        this.used.set("");
+        this.result.set(null);
+        this.failure.set(null);
+      });
+    });
   }
 
   protected async start(): Promise<void> {
@@ -79,10 +105,10 @@ export class DcfHarnessVoiceCaptureTestComponent {
       if (turn !== this.turn) return;
       const engine = engines.find((one) => one.id === resolved);
       if (engine && !engine.usable) {
-        this.engine.set("");
+        this.used.set("");
         return this.failure.set({ kind: "unusable", reason: engine.reason ?? "voice.engine.unavailable" });
       }
-      this.engine.set(resolved);
+      this.used.set(resolved);
       await this.run.start({
         engine: resolved,
         locale: this.translate.currentLang,
@@ -109,7 +135,7 @@ export class DcfHarnessVoiceCaptureTestComponent {
       if (turn === this.turn) {
         this.result.set(result);
         // The server may have answered with another engine than the one asked about.
-        this.engine.set(result.engine as VoiceEngineId);
+        this.used.set(result.engine as VoiceEngineId);
       }
     } catch (error: unknown) {
       if (turn === this.turn) this.fail(error);
