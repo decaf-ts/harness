@@ -75,6 +75,7 @@ const KEY_CAPABILITIES: Readonly<
   sessions: ["services"],
   agents: ["services"],
   secrets: ["services"],
+  installer: ["services"],
   llm: ["llm", "services"],
   llmCore: ["llm"],
   plugins: ["services"],

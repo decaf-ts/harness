@@ -397,3 +397,15 @@ export function resolvePersistenceRoot(): string {
 export function harnessHomePath(...segments: string[]): string {
   return join(resolveHarnessHome(), ...segments);
 }
+
+/**
+ * @description Resolve a path inside the one folder of what is downloaded
+ * @summary `<harness home>/externals`; models live in `externals/models/<kind>/<id>/`.
+ * @param {...string} segments - path segments appended to the externals folder.
+ * @return {string} the joined absolute path.
+ * @function harnessExternalsPath
+ * @category Core
+ */
+export function harnessExternalsPath(...segments: string[]): string {
+  return harnessHomePath("externals", ...segments);
+}

@@ -42,6 +42,9 @@
 /plugins/*/dist
 # browser builds downloaded by the in-app installer
 externals/
+# The installer of `externals` is source, not a download.
+!src/**/externals/
+!tests/unit/core/externals/
 .apiKey
 .provider
 /workdocs/screenshots

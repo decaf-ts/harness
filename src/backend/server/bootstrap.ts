@@ -29,6 +29,7 @@ import "../core/scoping/IntegrationBindingService";
 import "../core/scoping/EffectiveBindingResolver";
 import "../core/scoping/ScopedCredentialResolver";
 import "../core/credentials/secretStore";
+import { ExternalInstallerService } from "../core/externals/ExternalInstallerService";
 import "../core/studio/AgentProfileService";
 import "../core/hierarchy/AgentHierarchyService";
 import "../core/agentic/AgenticRunService";
@@ -1710,6 +1711,7 @@ export async function bootstrapHarnessServer(
   );
   const defaultScope = { organizationId: DEFAULT_ORGANIZATION_ID };
   const secretStore = Service.get<HarnessSecretStore>("harness-secret-store");
+  const installer = Service.get<ExternalInstallerService>("harness-external-installer");
   const credentialStore = new HarnessCredentialStore(secretStore);
   const defaultOrgResolver = scopedCredentialResolver(
     effectiveBindings,
@@ -1864,6 +1866,7 @@ export async function bootstrapHarnessServer(
       llm,
       llmCore,
       secrets: secretStore,
+      installer,
       plugins: loader,
       pluginWatcher,
       contributions,
@@ -1961,6 +1964,7 @@ export async function bootstrapHarnessServer(
       "context",
       "registry",
       "llmCore",
+      "installer",
       "plugins",
       "contributions",
       "pluginHttp",
@@ -1988,6 +1992,8 @@ export async function bootstrapHarnessServer(
     createBaseContext(plugin, new PluginServiceScope(registry));
 
   const unwinders: Array<EffectDisposer> = [];
+  // Pushed first, so it runs last: plugins remove their plans before the jobs are awaited.
+  unwinders.push(() => installer.dispose());
   log.info(`Mounting harness profile "${profile.name}"`, {
     bundles: profile.bundles,
   });
