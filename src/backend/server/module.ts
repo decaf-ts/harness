@@ -32,6 +32,7 @@ import { SkillRecord } from "./models/SkillRecord";
 import { CustomCommandRecord } from "./models/CustomCommandRecord";
 import { SkillImport } from "./models/SkillImport";
 import { BrandingAsset } from "./models/BrandingAsset";
+import { LastUsedModel } from "./models/LastUsedModel";
 import { Attachment } from "../core/attachment/models";
 import { Secret } from "@decaf-ts/integrations/secrets";
 import { Task, TaskDependency } from "../core/task/models";
@@ -138,6 +139,7 @@ export const HARNESS_SERVER_MODELS = [
   SkillImport,
   CustomCommandRecord,
   BrandingAsset,
+  LastUsedModel,
   Attachment,
   Secret,
   Task,
@@ -288,6 +290,7 @@ export function resolveHarnessControllerExposure(
     SkillImport: false,
     CustomCommandRecord: false,
     BrandingAsset: false,
+    LastUsedModel: false,
     Task: false,
     TaskDependency: false,
     Project: false,

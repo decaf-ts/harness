@@ -72,8 +72,11 @@ export interface LlmProviderDescriptor {
    * its models declare their own in {@link modelCapabilities}.
    */
   efforts?: string[];
-  /** Reasoning efforts and vision of the models that declare them, by model id. */
-  modelCapabilities?: Record<string, Pick<LlmModelSettings, "efforts" | "vision">>;
+  /** Reasoning efforts, vision and context window of the models that declare them, by model id. */
+  modelCapabilities?: Record<
+    string,
+    Pick<LlmModelSettings, "efforts" | "vision"> & { contextWindow?: number }
+  >;
   label?: string;
   description?: string;
   defaultModel?: string;

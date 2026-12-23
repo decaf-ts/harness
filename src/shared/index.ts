@@ -12,6 +12,7 @@ export * from "./errors";
 export * from "./constants";
 export * from "./commands";
 export * from "./session/models";
+export type * from "./session/lastUsed";
 export * from "./session/projections";
 export { projectSessionTurns, formatTurnDuration } from "./session/projections";
 export * from "./llm/decorators";

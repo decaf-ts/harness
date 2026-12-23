@@ -152,20 +152,16 @@ function publicDescriptor(
   const baseUrl = override?.baseUrl ?? entry.baseUrl;
   const defaultModel = override?.defaultModel ?? entry.defaultModel;
   const efforts = hasOwnLevels(entry) ? undefined : REASONING_EFFORTS[entry.id];
-  const capabilities = Object.entries(entry.modelSettings ?? {}).flatMap(
-    ([model, { efforts: levels, vision }]) =>
-      levels?.length || vision !== undefined
-        ? [
-            [
-              model,
-              {
-                ...(levels?.length ? { efforts: [...levels] } : {}),
-                ...(vision !== undefined ? { vision } : {}),
-              },
-            ],
-          ]
-        : []
-  );
+  const capabilities = entry.models.flatMap((model) => {
+    const { efforts: levels, vision } = entry.modelSettings?.[model] ?? {};
+    const contextWindow = entry.contextWindows?.[model];
+    const declared = {
+      ...(levels?.length ? { efforts: [...levels] } : {}),
+      ...(vision !== undefined ? { vision } : {}),
+      ...(contextWindow !== undefined ? { contextWindow } : {}),
+    };
+    return Object.keys(declared).length ? [[model, declared]] : [];
+  });
   return {
     id: entry.id,
     models: [...entry.models],
