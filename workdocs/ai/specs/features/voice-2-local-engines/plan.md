@@ -195,9 +195,11 @@ Ten minutes of speech become one text, in order.
 | Rows already saved with 29 seconds | keep 29 | nothing tells a chosen 29 from the old default | n |
 | Remote model | keeps its own field | DSH sends the name of the local model to the server, as `tiny`, which no server knows | n |
 
-**Open questions:** Q3 (`open`) - may "Automatic" send audio to the configured server when no local engine works? Default: yes, as in
+**Open questions:** Q1 (`blocks`) - capture in the browser, as the DSH? Default: yes. With a no, the route of pieces, the cut by the
+caller (door 4) and the `409` of the old routes are planned again; catalogue, installs, engines and graphics card stay. Q3 (`open`) - may "Automatic" send audio to the configured server when no local engine works? Default: yes, as in
 DSH, only with an address and a key saved. Q6 (`blocks go-live`) - native engines downloaded into `externals` with a fixed hash, or
-npm dependencies of the plugin? Default: downloaded.
+npm dependencies of the plugin? Default: downloaded. Q10 (`open`) - the text is made after the recording ends, and not while
+the person speaks? Default: after; a long recording then waits longer.
 
 ## Sources
 
@@ -207,4 +209,5 @@ npm dependencies of the plugin? Default: downloaded.
 
 ## Differences from the source
 
-None - matches the dictation; where the code of DSH does not do what it says, the choice is in Assumptions for the owner
+None - matches the dictation, which is newer than the handoff: the handoff wanted the pieces transcribed while the person speaks,
+and the dictation starts the transcription when the button is released (Q10)

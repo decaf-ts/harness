@@ -6,8 +6,8 @@ Run voice: `cd plugins/voice && NODE_OPTIONS=--experimental-vm-modules npx jest 
 Run server: `npm run build && npm --prefix plugins/voice run build && NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/integration/server/voice-health.test.ts --verbose`
 Plan: `workdocs/ai/specs/features/voice-1-installer-and-health/plan.md`
 
-No test named here exists yet: each `it` starts with its check id. The HTTP server is local, the processes are fakes that record
-their arguments; no test runs a real `pkexec`, reaches the network or opens a microphone.
+No test named here exists yet: each `it` starts with its check id. The installer takes its `fetch` and its process launcher as options,
+and the tests give fakes that answer for `https` addresses and record what was asked; no test runs a real `pkexec`, reaches the network or opens a microphone.
 
 22 checks in 4 slices · 4 one-way doors · 1 open, of which 0 block
 
@@ -27,7 +27,7 @@ Proof: run core | ✓ C3 a wrong file leaves nothing and keeps the older install
 **C4** - A cancel in the middle ends `absent`, or `ready` over an older install, with no sibling folder (AC 4)
 Proof: run core | ✓ C4 a cancel leaves nothing
 
-**C5** - Two starts at once make one request to the server and give the same state (AC 5)
+**C5** - Two starts at once make one request for each file and give the same state (AC 5)
 Proof: run core | ✓ C5 two starts make one download
 
 **C6** - `start("nobody")` throws with code 404 and starts no process (AC 6)
@@ -58,10 +58,10 @@ Proof: run core | ✓ C13 runs one privileged step at a time
 
 ### S3 - FFmpeg
 
-**C14** - With an `ffmpeg` in the path, the row is ok, has that path, and the local server saw no request (AC 14)
+**C14** - With an `ffmpeg` in the path, the row is ok, has that path, and the fake `fetch` saw no request (AC 14)
 Proof: run voice | ✓ C14 uses the ffmpeg of the machine
 
-**C15** - Without it, the fix installs from the fake release into `externals/ffmpeg`, compared with its checksum file; an archive that does not open gives `extract`, and a binary that ends with 1 for `-version` gives `verify` (AC 15)
+**C15** - Without it, the fix installs from the release of the fake `fetch` into `externals/ffmpeg`, compared with its checksum file; an archive that does not open gives `extract`, and a binary that ends with 1 for `-version` gives `verify` (AC 15)
 Proof: run voice | ✓ C15 installs its own ffmpeg
 
 **C16** - After the install the next status has `engineAvailable: true`, and `process.env.PATH` is the same text as before (AC 16)

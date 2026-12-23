@@ -25,7 +25,7 @@ Fixed plans registered in code and started by id, in the core. Rejected: a handl
 
 ## Live scenario
 
-a machine without `ffmpeg`: health says it is missing, the fix installs it from a local server, the next status has the engine available (C15, C16). On fakes, in the named tests: no browser in this round, by the owner's decision.
+a machine without `ffmpeg`: health says it is missing, the fix installs it from the release of a fake `fetch`, the next status has the engine available (C15, C16). On fakes, in the named tests: no browser in this round, by the owner's decision.
 
 ## Baseline
 

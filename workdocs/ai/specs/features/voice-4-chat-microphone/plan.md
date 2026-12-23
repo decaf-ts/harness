@@ -58,7 +58,7 @@ sequenceDiagram
 | --- | --- |
 | domain | `phase` was the state of one recording of the server, seen by every tab; it becomes the state of the tab that records |
 | routes | `POST /voice/start`, `/voice/stop` and `/voice/cancel` leave, with the recording part of `VoiceService` and of `engines/for-os.ts`; only the button uses them |
-| status | `GET /voice/status` loses `phase`, `recording`, `hasPendingText` and `recordingId`; the button asks for it when it is drawn, before it starts and after a change of the settings, not every second |
+| status | `GET /voice/status` loses `phase`, `recording`, `hasPendingText`, `recordingId`, `engineAvailable` and `detail` (`engines` says it for each one; the test C16 of `voice-1` then reads `engines`); the button asks for it when it is drawn, before it starts and after a change of the settings, not every second |
 | stored data | nothing |
 | readers | `README.md`, `workdocs/5-HowToUse.md` and `PARITY.md` say 29 seconds and name the old routes |
 

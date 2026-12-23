@@ -3,6 +3,9 @@
 Base commit: `f99f4470`, branch `spec/voice-dsh-parity`. The steps run one after the other: each one uses the code of the one before,
 and they share `VoiceSettings`, `bundle.ts`, the texts and the guides. One implementer at a time.
 
+**Nothing merges into `refactoring` before step 4 closes.** Between step 2 and step 4 the chat microphone still records by the old way: it
+refuses the new engines, and with the light model a limit over 29 seconds is refused by the model.
+
 | Step | What | Folder | Score |
 | --- | --- | --- | --- |
 | 0 | Independent review of `3ad52bd6`, already in `origin/refactoring` and never reviewed | `workdocs/ai/tasks/voice-mic-disabled` | - |
@@ -18,7 +21,7 @@ The handoff of the long recording (`HANDOFF-23-12-2026-04`) is step 2 (cuts, AC 
 
 1. **Approval.** No plan has an `**Approved**` line: the owner has not read them. `validate_checks.py` stays red on that one line until he
    approves, and his words are then written there. An agent never writes it for him.
-2. **Answers.** Q1 blocks step 3 and step 4; Q6 should be known before step 2.
+2. **Answers.** Q1 blocks steps 2, 3 and 4; Q6 should be known before step 2.
 3. **Dependencies of the worktree.** It has no `node_modules`, and `npm ci` was recorded as failing on the lock file
    (`specs/.history/usage-accounts/REPORT.md`). Who creates the worktree makes them available; a delegate installs nothing.
 4. `.specs` is `workdocs/ai/specs` here: link it from the root for the scripts of `spec-lean`, and do not commit the link.
@@ -27,7 +30,7 @@ The handoff of the long recording (`HANDOFF-23-12-2026-04`) is step 2 (cuts, AC 
 
 | Id | Question | Default used in the specs | Blocks |
 | --- | --- | --- | --- |
-| Q1 | Is the sound captured by the browser, as in the DSH, with the recording through the FFmpeg of the machine leaving? | yes | steps 3 and 4 |
+| Q1 | Is the sound captured by the browser, as in the DSH, with the recording through the FFmpeg of the machine leaving? | yes | steps 2, 3 and 4 |
 | Q2 | With "Compatível com OpenAI", do duration, silence and noise leave the screen? | no: they stay, as in his print | - |
 | Q3 | May "Automático" send audio to the configured server when no local engine works? | yes, only with address and key saved | - |
 | Q4 | Is the card "Voz no Desktop" of the second print wanted? | no | - |
@@ -36,9 +39,11 @@ The handoff of the long recording (`HANDOFF-23-12-2026-04`) is step 2 (cuts, AC 
 | Q7 | Does the text go to the caret, and not under the mouse arrow? | the caret, where it was when the recording began | - |
 | Q8 | Does holding the mouse on the button and letting it go also end the recording? | no: a press begins, a press ends; the key works held | - |
 | Q9 | What does "mais ou menos" mean in the use of today? | nothing assumed | - |
+| Q10 | Is the text made only after the recording ends, and not while the person speaks, as the handoff wanted? | yes, as he dictated; a long recording waits longer | - |
 
 With Q1 as the default, FFmpeg is needed only by the light model of for-os, whose check refuses to work without it. The install is
-still made, as he asked. If the answer to Q1 is no, steps 3 and 4 are planned again and steps 1 and 2 stay.
+still made, as he asked. If the answer to Q1 is no, step 1 stays, step 2 keeps only catalogue, installs, engines and
+graphics card, and the rest is planned again.
 
 ## Found in the DSH, not copied
 

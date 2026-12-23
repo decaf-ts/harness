@@ -12,7 +12,7 @@ Each `it` starts with its check id. The native engines, the card and the endpoin
 like the real one, a fake `nvidia-smi` and a local HTTP server. No test downloads a model or a driver or opens a microphone. The
 samples are made in the test.
 
-33 checks in 6 slices · 4 one-way doors · 2 open, of which 0 block the build
+33 checks in 6 slices · 4 one-way doors · 4 open, of which 1 blocks
 
 ## Checks
 

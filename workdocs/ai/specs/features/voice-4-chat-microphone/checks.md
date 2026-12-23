@@ -71,7 +71,7 @@ Proof: run chat | ✓ C17 keeps the stop button of the agent
 
 ### S3 - What leaves
 
-**C18** - The three old routes answer 404; the status answers 200 without `phase` and `recordingId`, and 401 without a token (AC 18)
+**C18** - The three old routes answer 404; the status answers 200 without the six fields that leave, and 401 without a token (AC 18)
 Proof: run server | ✓ C18 the old recording routes are gone
 
 **C19** - No file of `plugins/voice/src` starts a capture of FFmpeg, and one file imports for-os (AC 19)
