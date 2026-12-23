@@ -13,7 +13,7 @@ A plugin is an npm package under `plugins/<name>/` (workspace) with a
 `src/shared` (isomorphic models and contracts), `src/backend` (server side and
 registration) and `src/ui` (its Angular components, in `src/ui/components/<name>/`;
 folder rules, naming and wiring in skill `harness-ui-components`; component folder and file names never
-repeat `harness` or the plugin name: its section File and folder names). Reference model: `plugins/dummy` (smallest plugin:
+repeat `harness` or the plugin name: its section Folder and names). Reference model: `plugins/dummy` (smallest plugin:
 one `@panel` plus one Nest controller). Always copy its layout; do not invent
 a new one.
 

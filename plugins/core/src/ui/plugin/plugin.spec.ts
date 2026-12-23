@@ -43,6 +43,17 @@ describe("HarnessPlugin", () => {
     expect(new Bare().layout).toBeUndefined();
   });
 
+  it("keeps the loader of its layout for when the section opens", async () => {
+    const load = vi.fn(async () => NotesSettings);
+    class Laid extends HarnessPlugin {
+      readonly id = "laid";
+      override readonly layout = load;
+    }
+    const plugin = new Laid();
+    expect(load).not.toHaveBeenCalled();
+    expect(await plugin.layout!()).toBe(NotesSettings);
+  });
+
   it("reads its settings from its own route", async () => {
     const send = answer('{"folder":"a"}');
     expect(await new NotesPlugin().loadSettings(api)).toEqual({ folder: "a" });

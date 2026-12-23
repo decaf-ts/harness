@@ -32,6 +32,7 @@ The vendored `upstream/deepseek` tree is a reference-only copy of the original p
 > |:--|:--|
 > | Any plugin: models, persistence, services, routes, tools, registration | [`harness-plugin`](./ai/skills/harness-plugin/SKILL.md) |
 > | Any screen, panel, menu or form | [`harness-ui-components`](./ai/skills/harness-ui-components/SKILL.md) |
+> | A settings page or settings model | [`harness-settings`](./ai/skills/harness-settings/SKILL.md) |
 >
 > A feature with data and a screen needs both, read before the first file. The usual mistakes they prevent: a plugin with settings
 > and no model, a second settings model where a field was enough, settings kept in a JSON file or in the browser, and a hand-made

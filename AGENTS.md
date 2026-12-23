@@ -353,8 +353,8 @@ Hard rules (from the library contract):
   from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
   or `.../files`:
   those library entries resolve through the `node_modules` symlink to the old
-  `angular-lib` build and are stale. Look for a ready component in `src/ui/*`
-  first, and change it there; a change made only in the library has to be
+  `angular-lib` build and are stale. Look for a ready component in `plugins/*/src/ui`
+  and `src/ui/*`, and change it where it is; a change made only in the library has to be
   rebuilt and copied back by hand, which is the work this rule avoids. Other
   library entries (for example the `terminal` emulator) stay in
   `@decaf-ts/for-angular` until the owner moves them. The terminal panel is not a

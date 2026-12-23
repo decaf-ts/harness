@@ -7,7 +7,8 @@ transport services, plugin contribution plane and i18n dictionaries.
 
 ## Where components live
 
-Harness, gen-ui, slots, agent and files components are NOT here: they live in
+No component of a feature lives here: it lives in the plugin that owns it
+(`plugins/<id>/src/ui`). Harness, gen-ui, slots, agent and files components that have not moved yet live in
 `src/ui` and are imported through the `@harness/ui`, `@harness/gen-ui`,
 `@harness/slots`, `@harness/agent` and `@harness/files` aliases. Before any
 UI edit read `workdocs/ai/skills/harness-ui-components/SKILL.md` and the
