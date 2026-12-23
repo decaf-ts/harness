@@ -136,9 +136,11 @@ describe("plugin and skill settings are stored as models", () => {
     expect(stored("harness_workspace_settings")).toBe(true);
   });
 
-  it("settings of the reference plugin: validated and read back", () => {
-    expect(saved.dummy).toEqual({ invalid: 400, saved: 200 });
-    expect(read.dummy).toEqual({ id: "dummy", reply: "kept", repeat: 2 });
+  it("settings and notes of the reference plugin: validated and read back", () => {
+    expect(saved.dummy).toEqual({ invalid: 400, saved: 200, note: 200 });
+    expect(read.dummy.settings).toEqual({ id: "dummy", reply: "kept", repeat: 2, letters: "upper", lines: true });
+    expect(read.dummy.notes).toEqual([expect.objectContaining({ text: "kept", order: 1 })]);
+    expect(stored("harness_dummy_notes")).toBe(true);
     expect(stored("harness_dummy_settings")).toBe(true);
   });
 
@@ -148,6 +150,6 @@ describe("plugin and skill settings are stored as models", () => {
   });
 
   it("no generated route reaches what decides what may run or enter", () => {
-    expect(read.generated).toEqual({ control: 200, webhook: 404, hooks: 404, skills: 404, general: 404, workspace: 404, dummy: 404 });
+    expect(read.generated).toEqual({ control: 200, webhook: 404, hooks: 404, skills: 404, general: 404, workspace: 404, dummy: 404, dummyNotes: 404 });
   });
 });
