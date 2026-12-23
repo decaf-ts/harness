@@ -21,7 +21,7 @@ import {
   testProviderModel,
 } from "../../src/backend/services/connection-test";
 import { providerApiBase } from "../../src/shared/address";
-import { answerCall, answerHalf, answerText, FormatServer, type Format } from "./formats-server";
+import { answerCall, answerCut, answerHalf, answerText, FormatServer, type Format } from "./formats-server";
 
 const MARKER = "MARKER-FROM-THE-ENVIRONMENT";
 const ENVIRONMENT = [
@@ -351,6 +351,26 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
     expect(await limit("glm-5.2", undefined, 100)).toBe(100);
     // the SDK knows the limit of a Claude model
     expect(await limit("claude-sonnet-4-5")).toBe(64000);
+  });
+
+  it("does not run a tool call the token limit cut, and says why", async () => {
+    if (format === "google-generative-ai") return; // its calls arrive whole
+    const executed = jest.spyOn(PingTool.prototype, "execute");
+    // also a call cut before its first argument
+    for (const fragments of [['{"word":"h'], []]) {
+      executed.mockClear();
+      server.reset();
+      server.replies.push({ frames: answerCut(format, fragments) });
+      const { sessionId } = await sessions.createSession({ model });
+      await expect(run(sessionId)).rejects.toThrow(/output token limit.*ping/s);
+      expect(executed).not.toHaveBeenCalled();
+      expect(server.requests).toHaveLength(1);
+      // the session goes on: no call is left without its result
+      server.reset();
+      await run(sessionId);
+      expect(JSON.stringify(server.requests[0].body)).not.toMatch(/"tool_use"|"function_call"/);
+    }
+    executed.mockRestore();
   });
 
   it("takes the address with or without the version", async () => {

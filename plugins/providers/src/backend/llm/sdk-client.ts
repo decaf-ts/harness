@@ -319,6 +319,9 @@ export class SdkClient implements LlmClient {
     const argumentsFrame = (index: number, text: string): string =>
       frame({ tool_calls: [{ index, function: { arguments: text } }] });
 
+    // Arguments that came whole with no delta: the SDK gives `{}` also for a call the token
+    // limit cut before its first one, so they wait for the finish reason.
+    const whole: string[] = [];
     let finished = false;
     for (;;) {
       const { done, value: part } = await reader.read();
@@ -368,7 +371,7 @@ export class SdkClient implements LlmClient {
           const state = calls.get(part.toolCallId) as { wrote: boolean };
           if (!state.wrote) {
             state.wrote = true;
-            yield argumentsFrame(index, part.input);
+            whole.push(argumentsFrame(index, part.input));
           }
           break;
         }
@@ -376,6 +379,7 @@ export class SdkClient implements LlmClient {
           throw part.error;
         case "finish": {
           finished = true;
+          if (part.finishReason.unified !== "length") yield* whole;
           yield JSON.stringify({
             choices: [{ delta: {}, finish_reason: FINISH[part.finishReason.unified] ?? "error" }],
             usage: usageFrame(part.usage),
