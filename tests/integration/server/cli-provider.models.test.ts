@@ -25,8 +25,8 @@ describe("the models and the quota of a CLI, in the built server", () => {
   };
   const route = (path = "") => `${server!.url}/cli/claude${path}`;
   const offered = async () =>
-    (await request<any>(`${server!.url}/ai/providers`)).body.providers.find(
-      ({ id }: { id: string }) => id === "claude-cli"
+    (await request<Array<{ id: string; models: string[] }>>(`${server!.url}/ai/providers`)).body.find(
+      ({ id }) => id === "claude-cli"
     );
 
   beforeEach(() => {
@@ -56,7 +56,7 @@ describe("the models and the quota of a CLI, in the built server", () => {
     await start();
     await putJson(route(), { on: true });
     await putJson(route(), { models: [{ id: "large", enabled: false }, { id: "small" }] });
-    expect((await offered()).models).toEqual(["small"]);
+    expect((await offered())?.models).toEqual(["small"]);
   });
 
   it("C13 asks the program without a message", async () => {
