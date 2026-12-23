@@ -74,16 +74,16 @@ While enabled the plugin contributes the `providers` capabilities (`models`,
 ### Settings screen (`./ui`)
 
 `ProvidersLayoutModel` (`src/ui/layout`) draws title, text, "Refresh providers" and "Add provider" with library
-components, then one framed section around a layout (`ngx-decaf-layout`) with two columns, a quarter and three
-quarters, side by side from a window of 640px.
+components (`top`), then one framed section of two columns (`main`), a quarter and three quarters with a line
+between them, side by side from a window of 640px. Inside `main`, every part is named after a position:
 
 | Position | What it is |
 |:--|:--|
-| Left | `DcfHarnessProvidersListComponent`: the providers as tabs, each with a dot: ready, needs setup or turned off |
-| Right, header | `DcfHarnessProvidersPaneComponent`: name (renamed in place), switch, "Test connection", "Cancel" on a new provider, menu with Rename and Delete |
-| Right, form | the model `CustomProvider` (base URL, API format, key) drawn by the renderer (`ngx-decaf-crud-form`), with `ProvidersFormHandler` |
-| Right, models | `DcfHarnessProvidersModelsComponent`; its window is the model `CustomProviderModel` |
-| Right, notices | the pane: save notice, failed save |
+| `left` | `DcfHarnessProvidersListComponent`: the providers as tabs, each with a dot: ready, needs setup or turned off |
+| `main`, `top` | `DcfHarnessProvidersPaneComponent`: name (renamed in place), switch, "Test connection", "Cancel" on a new provider, menu with Rename and Delete |
+| `main`, `main` | the model `CustomProvider` (base URL, API format, key) drawn by the renderer (`ngx-decaf-crud-form`), with `ProvidersFormHandler` |
+| `main`, `bottom` | `DcfHarnessProvidersModelsComponent`; its window is the model `CustomProviderModel` |
+| `main`, `footer` | the pane: save notice, failed save |
 
 There is no save button: a field saves when it is left or on Enter, a switch, a select, the order and a model
 at once, one request per provider at a time (the save queue of the settings,
