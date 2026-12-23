@@ -61,6 +61,7 @@ the Effort row, the conditional Fast mode row and the Auto-compact segmented row
 | `fastModeChange` | `boolean` output | — | Requested Fast mode state. |
 | `autoCompactChange` | `'auto' \| '200k' \| '1m'` output | — | Requested Auto-compact setting. |
 | `favoriteToggleEvent` | `AgentChatModelFavorite` output | — | Star toggled without selecting the model. |
+| `providerPickEvent` | `string` output | — | Provider id chosen in the tray when it is not the one of the selected model; the host picks its model. |
 | `manageProvidersEvent` | `void` output | — | Manage providers button activated (the panel closes first). |
 
 `providerMark(providerId, baseUrl)` is the public resolver method (provider id plus base URL

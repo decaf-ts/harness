@@ -5,6 +5,7 @@
  * pieces use, so `src/ui/harness` never imports the app's `HarnessApiClient`. The host application
  * provides {@link HARNESS_WORKSPACE_API} bound to its own client (for example with `useExisting`).
  */
+import type { ILastUsedModels } from '@decaf-ts/harness/shared';
 import { InjectionToken } from '@angular/core';
 import type {
   TerminalApprovalDecision,
@@ -50,6 +51,8 @@ export interface HarnessSession {
   projectId?: string;
   /** Workspace scope when the session is bound to a workspace folder. */
   workspaceId?: string;
+  /** How the session was created; unset for one the user opened. */
+  origin?: string;
   /** Task/graph subtree root when the session was opened from a graph. */
   rootTaskId?: string;
   /** Session-specific settings; absent when the session has none. */
@@ -184,6 +187,8 @@ export interface HarnessWorkspaceApi {
   branch(workspaceId: string): Promise<{ branch: string | null }>;
   /** List durable sessions newest first. */
   listSessions(): Promise<HarnessSession[]>;
+  /** The models the user used last, by workspace and by provider. */
+  lastUsedModels(): Promise<ILastUsedModels>;
   /** Read a session's durable event history. */
   history(sessionId: string): Promise<HarnessSessionEvent[]>;
   /** Replace the session's stored settings object through `POST /sessions/:id/settings`. */

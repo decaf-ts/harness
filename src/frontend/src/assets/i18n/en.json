@@ -403,6 +403,7 @@
       "no_provider": "No AI provider is configured.",
       "no_provider_link": "Add a provider",
       "mock_notice": "Mock provider: answers are not real",
+      "vision_notice": "This model does not read images",
       "footer": {
         "branch": "Branch",
         "turns": "Turns: {count}",

@@ -403,6 +403,7 @@
       "no_provider": "Nenhum provedor de IA está configurado.",
       "no_provider_link": "Adicionar provedor",
       "mock_notice": "Provedor mock: as respostas não são reais",
+      "vision_notice": "Este modelo não lê imagens",
       "footer": {
         "branch": "Branch",
         "turns": "Turnos: {count}",

@@ -32,6 +32,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatModel, AgentChatModelEffort, AgentChatModelFavorite } from '../../types';
+import { modelKey } from '../../utils/modelKey';
 import { resolveProviderMark } from '../../utils/providerMark';
 import type { ProviderMark } from '../../utils/providerMark';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
@@ -103,6 +104,8 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   /** Whether this component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
+  /** Emits the provider id chosen in the tray when it is not the one of the selected model. */
+  readonly providerPickEvent = output<string>();
   /** Emits the selected model. */
   readonly modelChange = output<AgentChatModel>();
   /** Emits the selected effort id, or `undefined` for provider default. */
@@ -138,56 +141,59 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
     return model?.reasoning?.efforts.find((item) => item.id === effortId) ?? null;
   });
   readonly providerGroups = computed(() => {
-    const groups = new Map<string, AgentChatModel[]>();
+    const groups = new Map<string, { name: string; models: AgentChatModel[] }>();
     const withoutProvider: AgentChatModel[] = [];
     for (const item of this.models()) {
       if (!item.provider) {
         withoutProvider.push(item);
         continue;
       }
-      const group = groups.get(item.provider) ?? [];
-      group.push(item);
-      groups.set(item.provider, group);
+      const key = this.providerKey(item);
+      const group = groups.get(key) ?? { name: item.provider, models: [] };
+      group.models.push(item);
+      groups.set(key, group);
     }
     const query = this.search().trim().toLocaleLowerCase();
     const matches = (item: AgentChatModel) =>
       !query ||
       [item.name, item.id, item.description ?? '', item.provider ?? ''].join(' ').toLocaleLowerCase().includes(query);
     const result = [...groups]
-      .map(([name, items]) => ({ name, models: items.filter(matches) }))
+      .map(([key, group]) => ({ key, name: group.name, models: group.models.filter(matches) }))
       .filter((group) => group.models.length);
     const other = withoutProvider.filter(matches);
-    if (other.length) result.push({ name: 'component.agent.model_selector.other', models: other });
+    if (other.length) {
+      const name = 'component.agent.model_selector.other';
+      result.push({ key: name, name, models: other });
+    }
     return result;
   });
   readonly hasModelMatches = computed(() => this.providerGroups().some((group) => group.models.length));
   readonly efforts = computed<AgentChatModelEffort[]>(() => this.selected()?.reasoning?.efforts ?? []);
   /** Providers in catalogue order with the metadata needed for their mark. */
-  readonly providers = computed<{ name: string; providerId?: string; baseUrl?: string }[]>(() => {
-    const out: { name: string; providerId?: string; baseUrl?: string }[] = [];
+  readonly providers = computed<{ key: string; name: string; providerId?: string; baseUrl?: string }[]>(() => {
+    const out: { key: string; name: string; providerId?: string; baseUrl?: string }[] = [];
     const seen = new Set<string>();
     for (const item of this.models()) {
-      const name = item.provider ?? 'component.agent.model_selector.other';
-      if (seen.has(name)) continue;
-      seen.add(name);
+      const key = this.providerKey(item);
+      if (seen.has(key)) continue;
+      seen.add(key);
       out.push({
-        name,
+        key,
+        name: item.provider ?? 'component.agent.model_selector.other',
         ...(item.providerId ? { providerId: item.providerId } : {}),
         ...(item.baseUrl ? { baseUrl: item.baseUrl } : {}),
       });
     }
     return out;
   });
-  /** Currently active provider of the single panel. */
+  /** Key of the provider the single panel shows: its id, else its label. */
   readonly activeProvider = signal<string | null>(null);
   /** Whether the Effort choices are expanded inside the single panel. */
   readonly effortOpen = signal(false);
   /** Models of the active provider, favourites first in starring order then catalogue order. */
   readonly activeModels = computed<AgentChatModel[]>(() => {
-    const name = this.activeProvider();
-    const all = name
-      ? this.models().filter((item) => (item.provider ?? 'component.agent.model_selector.other') === name)
-      : this.models();
+    const active = this.activeProvider();
+    const all = active ? this.models().filter((item) => this.providerKey(item) === active) : this.models();
     const favorites = this.favorites();
     const ordered: AgentChatModel[] = [];
     const used = new Set<string>();
@@ -195,15 +201,15 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
       const match = all.find(
         (item) =>
           item.id === fav.model &&
-          (fav.provider === (item.providerId ?? '') || fav.provider === (item.provider ?? ''))
+          fav.provider === (item.providerId ?? item.provider ?? '')
       );
-      if (match && !used.has(match.id)) {
+      if (match && !used.has(modelKey(match))) {
         ordered.push(match);
-        used.add(match.id);
+        used.add(modelKey(match));
       }
     }
     for (const item of all) {
-      if (!used.has(item.id)) ordered.push(item);
+      if (!used.has(modelKey(item))) ordered.push(item);
     }
     return ordered;
   });
@@ -265,7 +271,8 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
     this.search.set('');
     this.effortOpen.set(false);
     if (this.variant() === 'panel') {
-      this.activeProvider.set(this.selected()?.provider ?? this.providers()[0]?.name ?? null);
+      const selected = this.selected();
+      this.activeProvider.set(selected ? this.providerKey(selected) : (this.providers()[0]?.key ?? null));
     }
     this.isOpen.set(true);
     this.openChange.emit(true);
@@ -339,16 +346,35 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   isFavourite(item: AgentChatModel): boolean {
     return this.favorites().some(
       (entry) =>
-        entry.model === item.id &&
-        (entry.provider === (item.providerId ?? '') || entry.provider === (item.provider ?? ''))
+        entry.model === item.id && entry.provider === (item.providerId ?? item.provider ?? '')
     );
   }
 
-  /** Activates a provider in the tray. */
-  protected handleTrayPick(name: string): void {
-    this.activeProvider.set(name);
+  /** Whether the row is the selected model: same provider and id. */
+  protected isSelected(item: AgentChatModel): boolean {
+    const selected = this.selected();
+    return !!selected && modelKey(selected) === modelKey(item);
+  }
+
+  /** Identity of a row in a list. */
+  protected rowKey(item: AgentChatModel): string {
+    return modelKey(item);
+  }
+
+  private providerKey(item: AgentChatModel): string {
+    return item.providerId ?? item.provider ?? 'component.agent.model_selector.other';
+  }
+
+  /** Shows a provider of the tray and asks the host for its model. */
+  protected handleTrayPick(key: string): void {
+    this.activeProvider.set(key);
     this.search.set('');
     this.effortOpen.set(false);
+    const providerId = this.providers().find((entry) => entry.key === key)?.providerId;
+    const selected = this.selected();
+    if (!this.disabled() && providerId && providerId !== selected?.providerId) {
+      this.providerPickEvent.emit(providerId);
+    }
   }
 
   /** Closes the panel and asks the host to open the providers settings page. */

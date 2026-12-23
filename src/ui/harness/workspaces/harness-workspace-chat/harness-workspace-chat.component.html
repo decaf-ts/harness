@@ -332,7 +332,7 @@
           />
         </div>
         @if (contextReading(); as reading) {
-          <ngx-decaf-chat-context-meter [used]="reading.used" [window]="reading.window" />
+          <ngx-decaf-chat-context-meter [used]="reading.used" [window]="selectedModel()?.contextWindow ?? reading.window" />
         }
         <ngx-decaf-chat-model-selector
           [variant]="'panel'"
@@ -344,6 +344,7 @@
           [favorites]="page.favorites()"
           [disabled]="running()"
           (modelChange)="handleModelChange($event)"
+          (providerPickEvent)="page.selectProvider($event)"
           (effortChange)="handleEffortChange($event)"
           (fastModeChange)="page.selectFastMode($event)"
           (autoCompactChange)="page.selectAutoCompact($event)"
@@ -402,6 +403,9 @@
     <div [class]="theme.mockNotice" role="status" data-testid="workspace-mock-notice">
       @if (selectedModel()?.providerId === 'mock') {
         <ngx-decaf-badge size="small" shape="rounded" fill="light" color="warning">{{ 'harness.workspace.mock_notice' | translate }}</ngx-decaf-badge>
+      }
+      @if (imageIgnored()) {
+        <ngx-decaf-badge size="small" shape="rounded" fill="light" color="warning" data-testid="workspace-vision-notice">{{ 'harness.workspace.vision_notice' | translate }}</ngx-decaf-badge>
       }
     </div>
   </div>

@@ -294,4 +294,39 @@ describe('WorkspaceService fork and rewind', () => {
     TestBed.tick();
     expect(service.selectedModel()).toEqual(beta);
   });
+
+  it('tells two providers with the same model apart and reads the efforts of the model', async () => {
+    const catalogue = [
+      { id: 'p', label: 'Same', models: ['m'], efforts: ['low'] },
+      {
+        id: 'q',
+        label: 'Same',
+        models: ['m'],
+        efforts: ['low'],
+        modelCapabilities: { m: { efforts: ['deep'], vision: false } },
+      },
+    ];
+    Object.assign(api, {
+      aiProviders: vi.fn(async () => catalogue),
+      providerDefault: vi.fn(async () => ({ provider: 'q', model: 'm' })),
+      lastUsedModels: vi.fn(async () => ({ workspaces: {}, providers: {} })),
+    });
+    service.activeSessionId.set(null);
+    service.draftSessionId.set('draft');
+    await service.refresh();
+    expect(service.models().map((model) => model.providerId)).toEqual(['p', 'q']);
+    expect(service.selectedModel()?.providerId).toBe('q');
+    expect(service.selectedModel()?.reasoning?.efforts.map((effort) => effort.id)).toEqual(['deep']);
+    expect(service.selectedModel()?.vision).toBe(false);
+
+    service.selectProvider('p');
+    service.selectEffort('low');
+    TestBed.tick();
+    expect(service.modelSelection()).toEqual({ provider: 'p', model: 'm', reasoningEffort: 'low' });
+
+    // The level is gone from the model: it is not sent any more.
+    catalogue[0].efforts = ['high'];
+    await service.refresh();
+    expect(service.modelSelection()).toEqual({ provider: 'p', model: 'm' });
+  });
 });

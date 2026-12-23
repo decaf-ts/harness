@@ -79,16 +79,16 @@
             role="radiogroup"
             [attr.aria-label]="'harness.workspace.composer.model' | translate"
           >
-            @for (provider of providers(); track provider.name) {
+            @for (provider of providers(); track provider.key) {
               <button
                 type="button"
                 role="radio"
-                [attr.aria-checked]="activeProvider() === provider.name ? 'true' : 'false'"
+                [attr.aria-checked]="activeProvider() === provider.key ? 'true' : 'false'"
                 [attr.aria-label]="provider.name.startsWith('component.') ? (provider.name | translate) : provider.name"
                 [attr.title]="provider.name.startsWith('component.') ? (provider.name | translate) : provider.name"
-                [class]="activeProvider() === provider.name ? resolvedTheme().trayMarkActive : resolvedTheme().trayMark"
+                [class]="activeProvider() === provider.key ? resolvedTheme().trayMarkActive : resolvedTheme().trayMark"
                 [attr.data-provider]="provider.name"
-                (click)="handleTrayPick(provider.name)"
+                (click)="handleTrayPick(provider.key)"
               >
                 @if (markForProvider(provider); as mark) {
                   @if (mark.kind === 'image') {
@@ -138,14 +138,14 @@
         <div [class]="resolvedTheme().panelList">
           @if (search().trim().length > 0) {
             @if (hasModelMatches()) {
-              @for (group of providerGroups(); track group.name) {
-                @for (item of group.models; track item.id) {
+              @for (group of providerGroups(); track group.key) {
+                @for (item of group.models; track rowKey(item)) {
                   <div
                     role="menuitemradio"
                     tabindex="0"
                     [class]="resolvedTheme().panelRow"
-                    [attr.aria-checked]="selected()?.id === item.id ? 'true' : 'false'"
-                    [attr.aria-current]="selected()?.id === item.id ? 'true' : null"
+                    [attr.aria-checked]="isSelected(item) ? 'true' : 'false'"
+                    [attr.aria-current]="isSelected(item) ? 'true' : null"
                     [attr.data-model-id]="item.id"
                     (click)="selectModel(item)"
                     (keydown)="handleRowKeydown($event, item)"
@@ -180,13 +180,13 @@
               </div>
             }
           } @else {
-            @for (item of activeModels(); track item.id) {
+            @for (item of activeModels(); track rowKey(item)) {
               <div
                 role="menuitemradio"
                 tabindex="0"
                 [class]="resolvedTheme().panelRow"
-                [attr.aria-checked]="selected()?.id === item.id ? 'true' : 'false'"
-                [attr.aria-current]="selected()?.id === item.id ? 'true' : null"
+                [attr.aria-checked]="isSelected(item) ? 'true' : 'false'"
+                [attr.aria-current]="isSelected(item) ? 'true' : null"
                 [attr.data-model-id]="item.id"
                 (click)="selectModel(item)"
                 (keydown)="handleRowKeydown($event, item)"
@@ -478,7 +478,7 @@
         />
         <div [class]="resolvedTheme().list">
           @if (hasModelMatches()) {
-            @for (group of providerGroups(); track group.name) {
+            @for (group of providerGroups(); track group.key) {
               <div
                 role="group"
                 [attr.aria-label]="
@@ -495,7 +495,7 @@
                       : group.name
                   }}
                 </div>
-                @for (item of group.models; track item.id) {
+                @for (item of group.models; track rowKey(item)) {
                   <ngx-decaf-button
                     type="button"
                     [unstyled]="true"
@@ -503,12 +503,12 @@
                     [harnessInnerAria]="{
                       role: 'menuitem',
                       'data-model-id': item.id,
-                      'aria-current': selected()?.id === item.id ? 'true' : null
+                      'aria-current': isSelected(item) ? 'true' : null
                     }"
                     (clickEvent)="selectModel(item)"
                   >
                     <span [class]="resolvedTheme().rowCheck" data-slot="row-check">
-                      @if (selected()?.id === item.id) {
+                      @if (isSelected(item)) {
                         <ngx-decaf-chat-icon
                           name="check"
                           [size]="16"

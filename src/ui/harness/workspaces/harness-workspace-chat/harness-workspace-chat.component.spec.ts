@@ -626,6 +626,20 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/export' });
   });
 
+  it('says that the selected model does not read an attached image', async () => {
+    await flushAll();
+    const notice = () => root().querySelector('[data-testid="workspace-vision-notice"]');
+    (fixture.componentInstance as unknown as { handleFilesSelected(files: File[]): void }).handleFilesSelected([
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    ]);
+    fixture.detectChanges();
+    expect(notice()).toBeNull();
+
+    page.models.set([{ ...page.models()[0], vision: false }]);
+    await flushAll();
+    expect(notice()).not.toBeNull();
+  });
+
   it('C16 popup select filters and opens on the current value', async () => {
     const selectModel = vi.spyOn(page, 'selectModel');
     await openMenuWithSlash();
@@ -636,7 +650,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     const search = popup?.querySelector('ngx-decaf-input input') as HTMLInputElement;
     expect(document.activeElement).toBe(search);
     const modelOptions = Array.from(root().querySelectorAll('[data-testid="harness-command-popup-option"]'));
-    expect(modelOptions.map((option) => option.getAttribute('data-option-id'))).toEqual(['mock-model']);
+    expect(modelOptions.map((option) => option.getAttribute('data-option-id'))).toEqual(['mock/mock-model']);
     expect(modelOptions[0].getAttribute('aria-selected')).toBe('true');
     expect(modelOptions[0].querySelector('[data-slot="check"]')).not.toBeNull();
 
@@ -650,7 +664,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     search.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     (
-      root().querySelector('[data-option-id="mock-model"]') as HTMLElement
+      root().querySelector('[data-option-id="mock/mock-model"]') as HTMLElement
     ).click();
     await flushAll();
     expect(selectModel).toHaveBeenCalledWith(

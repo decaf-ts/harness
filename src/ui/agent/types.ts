@@ -196,6 +196,10 @@ export interface AgentChatModel {
   baseUrl?: string;
   /** True when the provider advertises a faster tier for this model. */
   supportsFast?: boolean;
+  /** `false` when the model does not read images; absent when unknown. */
+  vision?: boolean;
+  /** Registered context window in tokens, when known. */
+  contextWindow?: number;
   /** True for the provider's default model. */
   isDefault?: boolean;
   /** Optional reasoning effort choices supported by this model. */
