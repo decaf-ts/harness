@@ -120,3 +120,23 @@ Ran on fakes only (C3, C20). **Not visually verified**: no browser, by the owner
 ## Steps for the owner's walk
 
 Settings, Voz, light and dark, wide and 390 px: the order of the cards; each engine and the fields it shows; "Baixar", "Cancelar", "Ativar", "Remover"; the switch of the graphics card; "Gravar teste" with each engine; "Saúde" and the password dialog; the keyboard from the first to the last card. The microphone of the chat still refuses the new engines until step 4: this is expected.
+
+## Review fixes (CHANGES REQUESTED)
+
+| Finding | Fix | Test |
+| --- | --- | --- |
+| 1 browser silence before it listens | counted from `onstart`/`onaudiostart`; `onspeechstart` is voice | `dictation.spec` C22 counts the silence of the browser only once it listens |
+| 2 browser ends by itself | started again, text kept, at most 3 times without listening; no restart after a failure | `dictation.spec` C22 goes on when the browser ends by itself |
+| 3 graphics switch off after a good install | `VoiceGpuService.view` says it runs while turned on | `voice-gpu.test` runs until the driver is saved (red without the fix) |
+| 4 capture test and engine | waits the save queue; refuses with the reason when a field was refused; names `result.engine` | C20 names the engine that answered; C20 waits for the choice; C23 does not test a refused choice |
+| 5 engine with no model | `usable`/`reason` of the status before the microphone; keys translated | C23 does not open the microphone for an engine that cannot run |
+| small: Escape focus | `keepFocus` | C25 keeps the keyboard in the card after Escape |
+| probe P7 (not in the findings, breaks AC 5) | emptying a refused number brings the saved value back | C5 |
+
+- `DECISION FLAGGED FOR REVIEW: any refused field blocks the capture test vs only the fields of the engine - the test would use a value the server does not have.`
+- `DECISION FLAGGED FOR REVIEW: the browser is started again with silence above 0 too, as the DSH.`
+- `DictationRun` and `BrowserSpeech` are shared with the chat button of step 4: findings 1 and 2 change it too.
+- Seen, not changed (step 4): the chat button shows a refusal of the server as it comes, which can hold a `voice.engine.*` key.
+
+Gates: voice unit 85 passed; Angular specs of voice, settings, plugins and workspaces 372 passed (25 files); structure 94 passed; typechecks and `eslint plugins/voice` clean. Reviewer probes not rerun: only their output is in `evidence/`. Not visually verified.
+
