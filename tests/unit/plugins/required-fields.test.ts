@@ -6,6 +6,8 @@ import { SessionQuotes } from "../../../plugins/files/src/backend/models/Session
 import { GitSettingsService } from "../../../plugins/git/src/backend/services/GitSettingsService";
 import { GitSettings, defaultGitSettingsRow } from "../../../plugins/git/src/shared/models/GitSettings";
 import { HookTrustRecord } from "../../../plugins/hooks/src/backend/models/HookTrustRecord";
+import { CustomProvider } from "../../../plugins/providers/src/shared/models/CustomProvider";
+import { ProviderDefault } from "../../../plugins/providers/src/shared/models/ProviderDefault";
 import { HooksSettingsRecord } from "../../../plugins/hooks/src/backend/models/HooksSettingsRecord";
 import { UserHookRecord } from "../../../plugins/hooks/src/backend/models/UserHookRecord";
 import { DEFAULT_HOOKS_SETTINGS } from "../../../plugins/hooks/src/shared/settings";
@@ -44,6 +46,24 @@ const cases: [string, any, string[]][] = [
     "WebhookSettingsForm",
     new WebhookSettingsForm(row),
     ["ingress", "source", "path", "secretEnv", "maxBodyBytes", "updatedAt"],
+  ],
+  [
+    "CustomProvider",
+    new CustomProvider({
+      id: "acme",
+      label: "Acme",
+      baseUrl: "https://acme.test/v1",
+      models: [{ id: "alpha" }] as never,
+      defaultModel: "alpha",
+      createdAt: 1,
+      updatedAt: 1,
+    }),
+    ["id", "label", "protocol", "baseUrl", "models", "defaultModel", "enabled", "createdAt", "updatedAt"],
+  ],
+  [
+    "ProviderDefault",
+    new ProviderDefault({ id: "default", provider: "acme", model: "alpha", updatedAt: 1 }),
+    ["provider", "model", "updatedAt"],
   ],
   [
     "BrowserTabRecord",

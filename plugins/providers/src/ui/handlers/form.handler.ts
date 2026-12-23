@@ -10,11 +10,8 @@ import { TranslateService } from "@ngx-translate/core";
 import { take } from "rxjs";
 import { providerAddress, providerHostChanged } from "../../shared/address";
 import type { ProviderWriteRequest } from "../../shared/contracts";
-import {
-  CustomProvider,
-  DEFAULT_PROVIDER_PROTOCOL,
-} from "../../shared/models/CustomProvider";
-import { reasonOf, textOf } from "../helpers/theme";
+import { CustomProvider } from "../../shared/models/CustomProvider";
+import { reasonOf, textOf } from "../helpers/values";
 import {
   DcfHarnessProvidersService,
   type ProviderFormRef,
@@ -135,7 +132,9 @@ export class ProvidersFormHandler extends NgxEventHandler {
 
 /** Inputs that make the library renderer draw the provider form. */
 export const PROVIDER_FORM = {
-  model: new CustomProvider({ protocol: DEFAULT_PROVIDER_PROTOCOL }),
+  model: new CustomProvider(),
+  // The form of the settings pages: one row per field.
+  tag: "ngx-decaf-harness-settings-form",
   globals: {
     operation: "create",
     locale: "harness.ai.providers",

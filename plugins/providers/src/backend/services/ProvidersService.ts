@@ -42,6 +42,7 @@ import {
 } from "../../shared/errors";
 import {
   CustomProvider,
+  DEFAULT_CUSTOM_PROVIDER,
   DEFAULT_PROVIDER_PROTOCOL,
   PROVIDER_ID_PATTERN,
   PROVIDER_PROTOCOLS,
@@ -534,7 +535,7 @@ export class ProvidersService extends Service {
     const protocol = coerceProtocol(request.protocol);
     const enabled =
       request.enabled === undefined
-        ? true
+        ? DEFAULT_CUSTOM_PROVIDER.enabled
         : coerceBoolean(request.enabled, "enabled");
     const order = coerceOrder(request.order);
     const provisioned = await this.provisionCredential(
@@ -1277,14 +1278,18 @@ export class ProvidersService extends Service {
 
   /**
    * The row in its current shape. One saved before the model records and the
-   * protocol existed holds plain ids and no protocol; it changes on disk only when
-   * it is saved again.
+   * protocol existed holds plain ids and no protocol, and the timestamps were not
+   * required; it changes on disk only when it is saved again.
    */
   private current(row: CustomProvider): CustomProvider {
     row.models = providerModelRecords(row.models).map(
       (record) => new CustomProviderModel(record)
     );
     row.protocol ??= DEFAULT_PROVIDER_PROTOCOL;
+    // As read before the field was required: a row without it was never registered.
+    row.enabled ??= false;
+    row.createdAt ??= row.updatedAt ?? Date.now();
+    row.updatedAt ??= row.createdAt;
     return row;
   }
 

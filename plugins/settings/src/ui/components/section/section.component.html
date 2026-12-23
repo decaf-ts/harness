@@ -4,7 +4,7 @@
   data-testid="settings-section"
 >
   @if (label(); as text) {
-    <h3 [id]="titleId()" [class]="resolvedTheme().title">
+    <h3 [id]="titleId()" [class]="resolvedTheme().title" tabindex="-1">
       {{ text | translate }}
     </h3>
   }
@@ -32,6 +32,7 @@
       </ngx-decaf-harness-settings-item>
     }
   }
+  <ng-content />
 </section>
 
 <ng-template #control let-definition let-hidden="hidden">

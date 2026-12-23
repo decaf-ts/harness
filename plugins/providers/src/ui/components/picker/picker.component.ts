@@ -23,9 +23,13 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
+import {
+  DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsSectionComponent,
+} from "@decaf-ts/harness-settings/ui";
 import { DcfHarnessModalComponent } from "@harness/ui";
 import type { ProviderModelRecord } from "../../../shared/models/CustomProviderModel";
-import { textOf } from "../../helpers/theme";
+import { textOf } from "../../helpers/values";
 import {
   harnessProvidersPickerTheme,
   type IHarnessProvidersPickerTheme,
@@ -44,6 +48,8 @@ import {
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfHarnessModalComponent,
+    DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsSectionComponent,
     DcfInputFieldComponent,
     DcfTranslatePipe,
   ],

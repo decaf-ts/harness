@@ -8,10 +8,13 @@ import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import {
   DcfCrudFieldComponent,
-  DcfCrudFormComponent,
   DcfRendererComponent,
   DcfSectionComponent,
 } from "@decaf-ts/for-angular";
+import {
+  DcfHarnessSettingsFormComponent,
+  DcfHarnessSettingsItemComponent,
+} from "@decaf-ts/harness-settings/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessProvidersListComponent } from "../components/list/list.component";
 import { DcfHarnessProvidersModelsComponent } from "../components/models/models.component";
@@ -22,8 +25,9 @@ import { PROVIDER_FORM } from "../handlers/form.handler";
 export class ProvidersLayoutModel extends HarnessLayoutModel {
   static ngxProviders = [
     DcfSectionComponent,
-    DcfCrudFormComponent,
     DcfCrudFieldComponent,
+    DcfHarnessSettingsFormComponent,
+    DcfHarnessSettingsItemComponent,
     DcfHarnessProvidersListComponent,
     DcfHarnessProvidersModelsComponent,
   ];

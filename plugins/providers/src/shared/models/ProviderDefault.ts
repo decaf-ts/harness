@@ -47,6 +47,7 @@ export class ProviderDefault extends Model {
   model!: string;
 
   /** Last-update timestamp in epoch milliseconds. */
+  @required()
   @prop()
   updatedAt!: number;
 }

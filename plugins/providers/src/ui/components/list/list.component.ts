@@ -1,7 +1,8 @@
 /**
  * @module harness-providers/ui/components/list
  * @description The registered providers: edit, test, remove and set default.
- * @summary Shows the state of `DcfHarnessProvidersService`, which does the requests and puts the
+ * @summary A settings section with one row per provider and, for an enabled one, the row of its
+ * default model. Shows the state of `DcfHarnessProvidersService`, which does the requests and puts the
  * provider to edit in the form. A removal is confirmed in a dialog that names the sessions that run
  * on the provider.
  */
@@ -15,17 +16,20 @@ import {
 } from "@angular/core";
 import {
   DcfButtonComponent,
-  DcfEmptyStateComponent,
   DcfSelectComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
+import {
+  DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsSectionComponent,
+} from "@decaf-ts/harness-settings/ui";
 import { DcfHarnessModalComponent } from "@harness/ui";
 import type { ProviderSettingsView } from "../../../shared/contracts";
 import { PROVIDER_PROTOCOLS } from "../../../shared/models/CustomProvider";
-import { textOf } from "../../helpers/theme";
+import { textOf } from "../../helpers/values";
 import { DcfHarnessProvidersService } from "../../services/providers.service";
 import {
   harnessProvidersListTheme,
@@ -43,8 +47,9 @@ import {
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfEmptyStateComponent,
     DcfHarnessModalComponent,
+    DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsSectionComponent,
     DcfSelectComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,

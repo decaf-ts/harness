@@ -11,7 +11,6 @@
         autocomplete="off"
         [for]="uid() + '-search'"
         name="provider-picker-search"
-        [className]="theme.input"
         data-testid="provider-picker-search"
         [ariaLabel]="'harness.ai.providers.pickSearch' | translate"
         [placeholder]="'harness.ai.providers.pickSearch' | translate"
@@ -19,32 +18,35 @@
         (inputEvent)="find($event)"
       />
       @if (shown().length) {
-        <ngx-decaf-checkbox
-          [for]="uid() + '-all'"
-          name="provider-picker-all"
-          label="harness.ai.providers.pickAll"
-          [className]="theme.checkbox"
-          [checked]="allChecked()"
-          data-testid="provider-picker-all"
-          (changeEvent)="toggle(shown(), $event)"
-        />
-        <ul [class]="theme.list" role="list">
-          @for (entry of shown(); track entry.id) {
-            <li [class]="theme.row" data-testid="provider-picker-model">
-              <ngx-decaf-checkbox
-                [for]="uid() + '-' + entry.id"
-                [name]="entry.id"
+        <ngx-decaf-harness-settings-section>
+          <ngx-decaf-harness-settings-item label="harness.ai.providers.pickAll">
+            <ngx-decaf-checkbox
+              [for]="uid() + '-all'"
+              name="provider-picker-all"
+              [switcher]="true"
+              [checked]="allChecked()"
+              data-testid="provider-picker-all"
+              (changeEvent)="toggle(shown(), $event)"
+            />
+          </ngx-decaf-harness-settings-item>
+          <div [class]="theme.list">
+            @for (entry of shown(); track entry.id) {
+              <ngx-decaf-harness-settings-item
+                data-testid="provider-picker-model"
                 [label]="entry.id"
-                [className]="theme.checkbox"
-                [checked]="checked().has(entry.id)"
-                (changeEvent)="toggle([entry], $event)"
-              />
-              @if (entry.name && entry.name !== entry.id) {
-                <span [class]="theme.muted">{{ entry.name }}</span>
-              }
-            </li>
-          }
-        </ul>
+                [helperText]="entry.name !== entry.id ? entry.name : undefined"
+              >
+                <ngx-decaf-checkbox
+                  [for]="uid() + '-' + entry.id"
+                  [name]="entry.id"
+                  [switcher]="true"
+                  [checked]="checked().has(entry.id)"
+                  (changeEvent)="toggle([entry], $event)"
+                />
+              </ngx-decaf-harness-settings-item>
+            }
+          </div>
+        </ngx-decaf-harness-settings-section>
       } @else {
         <p [class]="theme.muted" role="status" data-testid="provider-picker-empty">
           {{ "harness.ai.providers.pickEmpty" | translate }}
@@ -55,8 +57,7 @@
   <div dcfModalFooter [class]="theme.footer">
     <ngx-decaf-button
       type="button"
-      [unstyled]="true"
-      [className]="theme.button"
+      fill="outline"
       data-testid="provider-picker-cancel"
       (clickEvent)="open.set(false)"
     >
@@ -64,8 +65,7 @@
     </ngx-decaf-button>
     <ngx-decaf-button
       type="button"
-      [unstyled]="true"
-      [className]="theme.buttonPrimary"
+      color="primary"
       data-testid="provider-picker-confirm"
       (clickEvent)="confirm()"
     >

@@ -144,25 +144,41 @@ describe('providers settings', () => {
     await until(() => expect(document.activeElement).toBe(input('id')));
   });
 
-  it('[C18] draws the form from the model: three rows, then the models', async () => {
+  it('[C18] draws the form of the settings pages from the model: one row per field, then the models', async () => {
     await open();
-    const grids = [...root().querySelectorAll('form ngx-decaf-grid')].map((grid) =>
-      [...grid.querySelectorAll('ngx-decaf-col')].map((column) =>
-        column.querySelector('[data-testid="provider-models"]')
-          ? 'models'
-          : (column.querySelector('[data-name]')?.getAttribute('data-name') ?? column.querySelector('input')?.name)
-      )
+    const form = root().querySelector('form')!;
+    expect(form.closest('ngx-decaf-harness-settings-form')).not.toBeNull();
+    const rows = [...form.querySelectorAll('[data-testid="settings-item"]')];
+    expect(rows.map((row) => row.querySelector('input')?.name ?? row.querySelector('[data-name]')?.getAttribute('data-name'))).toEqual(
+      ['id', 'label', 'protocol', 'baseUrl', 'apiKey']
     );
-    expect(grids).toEqual([['id', 'label'], ['protocol', 'baseUrl'], ['apiKey'], ['models']]);
+    expect(rows.every((row) => row.querySelector('[data-testid="settings-item-label"]')?.textContent?.trim())).toBe(true);
     expect(input('id').placeholder).toBe('acme-gateway');
-    expect(root().querySelector('[data-name="id"]')?.textContent).toContain(
-      'lowercase identifier starting with a letter'
-    );
+    expect(rows[0].textContent).toContain('lowercase identifier starting with a letter');
     expect([input('apiKey').type, input('apiKey').autocomplete]).toEqual(['password', 'new-password']);
+    // The list of models is no row: it takes the width of the form.
     const section = find('[data-testid="provider-models"]')!;
+    expect(section.closest('[data-testid="settings-item"]')).toBeNull();
     const texts = [...section.querySelectorAll('h3, button')].map((node) => node.textContent?.trim());
     expect(texts).toEqual(['Models', 'Fetch available models', expect.stringMatching(/^\+\s*Add model$/)]);
     expect(root().textContent).not.toContain('harness.ai.');
+  });
+
+  it('empties the form on cancel and saves a double submit once', async () => {
+    let answer!: (value: unknown) => void;
+    transport['update'].mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await open(provider('acme'));
+    await click('provider-edit-acme');
+    await until(() => expect(input('label').value).toBe('Provider acme'));
+    await click('secondary-btn');
+    await until(() => expect(input('label').value).toBe(''));
+    expect(input('id').disabled).toBe(false);
+
+    await click('provider-edit-acme');
+    await submit();
+    await submit();
+    expect(transport['update']).toHaveBeenCalledOnce();
+    answer(provider('acme'));
   });
 
   it('[C19] offers four protocols, one of them usable, and keeps the choice of the user', async () => {
@@ -190,7 +206,7 @@ describe('providers settings', () => {
     expect(input('apiKey').value).toBe('');
     await fill({ label: 'Renamed' });
     await submit();
-    await until(() => expect(find('[data-testid="provider-row-acme"] h3')?.textContent).toBe('Renamed'));
+    await until(() => expect(find('[data-testid="provider-row-acme"] [data-testid="settings-item-label"]')?.textContent?.trim()).toBe('Renamed'));
     expect(transport['update']).toHaveBeenCalledExactlyOnceWith('acme', {
       label: 'Renamed',
       protocol: 'openai-completions',
@@ -207,7 +223,7 @@ describe('providers settings', () => {
     await type(find<HTMLInputElement>('[data-testid="provider-model-id"] input')!, 'alpha');
     await submit();
     await until(() =>
-      expect(root().querySelector('[data-name="baseUrl"]')?.textContent).toContain('http:// is not accepted')
+      expect(input('baseUrl').closest('[data-testid="settings-item"]')?.textContent).toContain('http:// is not accepted')
     );
     expect(transport['create']).not.toHaveBeenCalled();
 
@@ -232,7 +248,7 @@ describe('providers settings', () => {
     await submit();
 
     const message = en['harness'].ai.providers.keyForNewHost;
-    await until(() => expect(input('apiKey').closest('ngx-decaf-col')?.textContent).toContain(message));
+    await until(() => expect(input('apiKey').closest('[data-testid="settings-item"]')?.textContent).toContain(message));
     expect(pt['harness'].ai.providers.keyForNewHost).toBeTruthy();
     expect(transport['update']).not.toHaveBeenCalled();
 
@@ -264,6 +280,8 @@ describe('providers settings', () => {
     await until(() => expect(find('[data-testid="provider-row-acme"]')).toBeNull());
     expect(transport['remove']).toHaveBeenCalledExactlyOnceWith('acme');
     expect(find('[data-testid="provider-row-other"]')).not.toBeNull();
+    // The row is gone: the title of the list takes the focus.
+    await until(() => expect(document.activeElement?.textContent?.trim()).toBe(en['harness'].ai.providers.listTitle));
   });
 
   it('[C21-test] shows the result of the test in the row', async () => {

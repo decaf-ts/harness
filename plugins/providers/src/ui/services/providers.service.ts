@@ -13,8 +13,8 @@ import type {
   ProviderSettingsView,
   ProviderWriteRequest,
 } from "../../shared/contracts";
-import { DEFAULT_PROVIDER_PROTOCOL } from "../../shared/models/CustomProvider";
-import { reasonOf } from "../helpers/theme";
+import { DEFAULT_CUSTOM_PROVIDER } from "../../shared/models/CustomProvider";
+import { reasonOf } from "../helpers/values";
 import { PROVIDERS_TRANSPORT } from "../transport/providers.transport";
 
 /** The form on screen, given by its handler when the renderer draws it. */
@@ -100,7 +100,7 @@ export class DcfHarnessProvidersService {
     group.reset({
       id: provider?.id ?? "",
       label: provider?.label ?? "",
-      protocol: provider?.protocol ?? DEFAULT_PROVIDER_PROTOCOL,
+      protocol: provider?.protocol ?? DEFAULT_CUSTOM_PROVIDER.protocol,
       baseUrl: provider?.baseUrl ?? "",
       apiKey: "",
       models: provider?.models ?? [],

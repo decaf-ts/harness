@@ -120,6 +120,29 @@ describe("model records, protocol and listing of a provider", () => {
     expect((await service.list()).map((row) => row.protocol)).toEqual(["openai-completions"]);
   });
 
+  it("loads and saves a row stored without the fields that became required", async () => {
+    await service.create(request());
+    await stop();
+    const stored = JSON.parse(readFileSync(file(), "utf8"));
+    delete stored.record.protocol;
+    delete stored.record.createdAt;
+    delete stored.record.updatedAt;
+    delete stored.record.enabled;
+    writeFileSync(file(), JSON.stringify(stored));
+
+    await start();
+    // Without the switch it stays off, as before.
+    expect((await service.get("acme")).enabled).toBe(false);
+    expect(llm.configuredProviders()).toEqual([]);
+    await service.update("acme", { label: "Renamed" });
+    expect(JSON.parse(readFileSync(file(), "utf8")).record).toMatchObject({
+      label: "Renamed",
+      enabled: false,
+      createdAt: expect.any(Number),
+      updatedAt: expect.any(Number),
+    });
+  });
+
   it("[C16] keeps fetched and typed records, and offers exactly their ids", async () => {
     const models = [
       { id: "fetched", name: "Fetched", contextWindow: 262_144, maxTokens: 8_192 },

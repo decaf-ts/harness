@@ -10,7 +10,7 @@ import {
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { readonly, transient } from "@decaf-ts/db-decorators";
-import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
+import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { CUSTOM_PROVIDER_TABLE } from "../constants/tables";
 import { CustomProviderModel } from "./CustomProviderModel";
 
@@ -44,6 +44,19 @@ export const PROVIDER_PROTOCOLS: ProviderProtocolOption[] = [
 export const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9._-]{1,62}$/;
 
 /**
+ * @description Values of a provider nobody has filled
+ * @summary Read by the constructor of {@link CustomProvider}, which the form and the server use, and
+ * by whoever empties the form.
+ * @const DEFAULT_CUSTOM_PROVIDER
+ */
+export const DEFAULT_CUSTOM_PROVIDER: Readonly<
+  Pick<CustomProvider, "protocol" | "enabled">
+> = {
+  protocol: DEFAULT_PROVIDER_PROTOCOL,
+  enabled: true,
+};
+
+/**
  * @description Persisted user-managed provider configuration
  * @summary One row per custom OpenAI-compatible provider. The row stores only a
  * credential reference (`credentialRef`), never key material; the referenced
@@ -54,7 +67,7 @@ export const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9._-]{1,62}$/;
  * @category Providers
  */
 @table(CUSTOM_PROVIDER_TABLE)
-@uilayout("ngx-decaf-crud-form", 2, 4, { borders: false })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-custom-provider-model" })
 @model()
 export class CustomProvider extends Model {
   static readonly description =
@@ -62,29 +75,27 @@ export class CustomProvider extends Model {
 
   constructor(data?: ModelArg<CustomProvider>) {
     super(data);
+    // `Model` ignores what `super` gets: after this constructor, `@model()` writes the given `data`
+    // over the defaults and skips what is `undefined`.
+    Object.assign(this, DEFAULT_CUSTOM_PROVIDER);
   }
 
   /** Stable provider id (also the selector key); it does not change once saved. */
   @pk()
   @readonly()
+  @required()
   @pattern(PROVIDER_ID_PATTERN.source)
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.ai.providers.idLabel",
     helperText: "harness.ai.providers.idHint",
     placeholder: "acme-gateway",
     type: "text",
-    required: true,
   })
-  @uilayoutprop(1, 1)
   id!: string;
 
   /** Human-readable provider label. */
   @required()
-  @uielement("ngx-decaf-crud-field", {
-    label: "harness.ai.providers.labelLabel",
-    type: "text",
-  })
-  @uilayoutprop(1, 1)
+  @uielement("ngx-decaf-harness-settings-item", { label: "harness.ai.providers.labelLabel", type: "text" })
   label!: string;
 
   /**
@@ -92,26 +103,23 @@ export class CustomProvider extends Model {
    * none; the service reads it as the default one.
    */
   @required()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.ai.providers.protocolLabel",
     type: "select",
     options: PROVIDER_PROTOCOLS,
-    value: DEFAULT_PROVIDER_PROTOCOL,
     startEmpty: false,
     translatable: false,
   })
-  @uilayoutprop(1, 2)
   protocol!: ProviderProtocol;
 
   /** HTTPS base URL used for completions and the connection test. */
   @required()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.ai.providers.baseUrlLabel",
     helperText: "harness.ai.providers.baseUrlHint",
     placeholder: "https://api.example.com/v1",
     type: "text",
   })
-  @uilayoutprop(1, 2)
   baseUrl!: string;
 
   /**
@@ -126,16 +134,13 @@ export class CustomProvider extends Model {
     placeholder: "harness.ai.providers.apiKeyPlaceholder",
     autocomplete: "new-password",
   })
-  @uilayoutprop("full", 3)
   apiKey?: string;
 
   /** Models offered by the provider. An older row holds plain ids here. */
   @required()
   @list(() => CustomProviderModel)
-  @uielement("ngx-decaf-harness-providers-models", {
-    label: "harness.ai.providers.models",
-  })
-  @uilayoutprop("full", 4)
+  // An editable list does not fit the control column of a settings row.
+  @uielement("ngx-decaf-harness-providers-models", { label: "harness.ai.providers.models", fullWidth: true })
   models!: CustomProviderModel[];
 
   /** Default model id; always the id of one of {@link models}. */
@@ -143,6 +148,7 @@ export class CustomProvider extends Model {
   defaultModel!: string;
 
   /** Whether the provider is registered with the selector. */
+  @required()
   @prop()
   enabled!: boolean;
 
@@ -164,10 +170,12 @@ export class CustomProvider extends Model {
   credentialBindingId?: string;
 
   /** Creation timestamp in epoch milliseconds. */
+  @required()
   @prop()
   createdAt!: number;
 
   /** Last-update timestamp in epoch milliseconds. */
+  @required()
   @prop()
   updatedAt!: number;
 }

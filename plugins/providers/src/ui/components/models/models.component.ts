@@ -29,6 +29,7 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsSectionComponent } from "@decaf-ts/harness-settings/ui";
 import { TranslateService } from "@ngx-translate/core";
 import {
   CustomProviderModel,
@@ -36,7 +37,7 @@ import {
 } from "../../../shared/models/CustomProviderModel";
 import { providerAddress } from "../../../shared/address";
 import { refuseField } from "../../handlers/form.handler";
-import { reasonOf, textOf } from "../../helpers/theme";
+import { reasonOf, textOf } from "../../helpers/values";
 import { PROVIDERS_TRANSPORT } from "../../transport/providers.transport";
 import { DcfHarnessProvidersPickerComponent } from "../picker/picker.component";
 import {
@@ -115,6 +116,7 @@ function problemOf(records: readonly ProviderModelRecord[]): string | null {
   imports: [
     DcfButtonComponent,
     DcfHarnessProvidersPickerComponent,
+    DcfHarnessSettingsSectionComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,

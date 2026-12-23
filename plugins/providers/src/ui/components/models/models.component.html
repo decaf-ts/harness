@@ -1,104 +1,103 @@
-<section
+<ngx-decaf-harness-settings-section
   [class]="theme.root"
-  [attr.aria-labelledby]="uid() + '-title'"
+  [uid]="uid()"
+  [label]="label()"
   data-testid="provider-models"
 >
-  <div [class]="theme.header">
-    <h3 [id]="uid() + '-title'" [class]="theme.heading">
-      {{ label() | translate }}
-    </h3>
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [className]="theme.button"
-      data-testid="provider-models-fetch"
-      [disabled]="!hasAddress() || loading()"
-      (clickEvent)="fetch()"
-    >
-      @if (loading()) {
-        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
-      }
-      {{ "harness.ai.providers.fetchModels" | translate }}
-    </ngx-decaf-button>
-  </div>
+  <div [class]="theme.body">
+    <div [class]="theme.actions">
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="provider-models-fetch"
+        [disabled]="!hasAddress() || loading()"
+        (clickEvent)="fetch()"
+      >
+        @if (loading()) {
+          <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+        }
+        {{ "harness.ai.providers.fetchModels" | translate }}
+      </ngx-decaf-button>
+    </div>
 
-  @if (notice(); as message) {
-    <p [class]="theme.notice" role="status" data-testid="provider-models-notice">
-      {{ message.key | translate: { reason: message.reason ?? "" } }}
-    </p>
-  }
+    @if (notice(); as message) {
+      <p [class]="theme.notice" role="status" data-testid="provider-models-notice">
+        {{ message.key | translate: { reason: message.reason ?? "" } }}
+      </p>
+    }
 
-  @if (rows().length) {
-    <ul [class]="theme.list" role="list">
-      @for (row of rows(); track row.key; let index = $index) {
-        <li
-          [class]="theme.row"
-          data-testid="provider-model-row"
-          [attr.aria-label]="row.id || null"
-        >
-          @for (field of fields; track field.name) {
-            @let fieldId = uid() + "-" + row.key + "-" + field.name;
-            <div [class]="theme.field">
-              <ngx-decaf-label
-                [for]="fieldId"
-                [label]="field.label"
-                [required]="field.required"
-                [className]="theme.label"
-              />
-              <ngx-decaf-input
-                type="text"
-                autocomplete="off"
-                [attr.inputmode]="numbers.includes(field.name) ? 'numeric' : null"
-                [for]="fieldId"
-                [name]="'model-' + index + '-' + field.name"
-                [className]="theme.input"
-                [attr.data-testid]="'provider-model-' + field.name"
-                [value]="row[field.name] ?? ''"
-                (inputEvent)="edit(row, field.name, $event)"
-              />
-            </div>
-          }
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.remove"
-            data-testid="provider-model-remove"
-            [ariaLabel]="
-              'harness.ai.providers.removeModel'
-                | translate: { model: row.id || index + 1 }
-            "
-            (clickEvent)="remove(row)"
+    @if (rows().length) {
+      <ul [class]="theme.list" role="list">
+        @for (row of rows(); track row.key; let index = $index) {
+          <li
+            [class]="theme.row"
+            data-testid="provider-model-row"
+            [attr.aria-label]="row.id || null"
           >
-            <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
-          </ngx-decaf-button>
-        </li>
-      }
-    </ul>
-  } @else {
-    <p [class]="theme.muted" data-testid="provider-models-empty">
-      {{ "harness.ai.providers.modelsEmpty" | translate }}
-    </p>
-  }
+            @for (field of fields; track field.name) {
+              @let fieldId = uid() + "-" + row.key + "-" + field.name;
+              <div [class]="theme.field">
+                <ngx-decaf-label
+                  [for]="fieldId"
+                  [label]="field.label"
+                  [required]="field.required"
+                />
+                <ngx-decaf-input
+                  type="text"
+                  autocomplete="off"
+                  [attr.inputmode]="numbers.includes(field.name) ? 'numeric' : null"
+                  [for]="fieldId"
+                  [name]="'model-' + index + '-' + field.name"
+                  [attr.data-testid]="'provider-model-' + field.name"
+                  [value]="row[field.name] ?? ''"
+                  (inputEvent)="edit(row, field.name, $event)"
+                />
+              </div>
+            }
+            <ngx-decaf-button
+              type="button"
+              color="danger"
+              fill="clear"
+              size="small"
+              data-testid="provider-model-remove"
+              [ariaLabel]="
+                'harness.ai.providers.removeModel'
+                  | translate: { model: row.id || index + 1 }
+              "
+              (clickEvent)="remove(row)"
+            >
+              <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+            </ngx-decaf-button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p [class]="theme.notice" data-testid="provider-models-empty">
+        {{ "harness.ai.providers.modelsEmpty" | translate }}
+      </p>
+    }
 
-  @if (touched() && problem(); as key) {
-    <p [class]="theme.error" role="alert" data-testid="provider-models-error">
-      {{ key | translate }}
-    </p>
-  }
+    @if (touched() && problem(); as key) {
+      <p [class]="theme.error" role="alert" data-testid="provider-models-error">
+        {{ key | translate }}
+      </p>
+    }
 
-  <div>
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [className]="theme.button"
-      data-testid="provider-models-add"
-      (clickEvent)="add()"
-    >
-      <span aria-hidden="true">+</span>
-      {{ "harness.ai.providers.addModel" | translate }}
-    </ngx-decaf-button>
+    <div>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="provider-models-add"
+        (clickEvent)="add()"
+      >
+        <span aria-hidden="true">+</span>
+        {{ "harness.ai.providers.addModel" | translate }}
+      </ngx-decaf-button>
+    </div>
   </div>
-</section>
+</ngx-decaf-harness-settings-section>
 
 <ngx-decaf-harness-providers-picker
   [(open)]="picking"

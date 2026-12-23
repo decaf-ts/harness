@@ -5,7 +5,9 @@
  * that component is drawn as it is; around any other one the section puts the row, which takes the
  * label and the helper, and the library control is drawn without them. A nested model
  * (`@uichild(Model.name, "ngx-decaf-harness-settings-section", { label })`) is a section with a
- * title inside the same form.
+ * title inside the same form. A field with `fullWidth: true` in its `@uielement` props is drawn
+ * without a row and keeps its label: its component takes the whole width and draws itself. A template
+ * may project rows, which come after the fields.
  */
 import { NgTemplateOutlet } from "@angular/common";
 import {
@@ -42,7 +44,7 @@ type RendererInputs = {
 };
 type FieldDefinition = NonNullable<RendererInputs["definition"]>;
 
-/** Tag of a field that draws its own row. */
+/** Tag of a field that draws its own row; `fullWidth` marks any other one that does. */
 const ITEM = "ngx-decaf-harness-settings-item";
 
 /**
@@ -113,10 +115,13 @@ export class DcfHarnessSettingsSectionComponent implements IDecafComponent {
   /** One row per field: its label and helper, and its definition without them unless it draws them. */
   protected readonly fields = computed(() =>
     this.children().map((definition, index) => {
-      const { label, helperText, ...props } = (definition.props ??
-        {}) as Record<string, unknown>;
+      const { fullWidth, ...own } = (definition.props ?? {}) as Record<
+        string,
+        unknown
+      >;
+      const { label, helperText, ...props } = own;
       const group = !!definition.children?.length;
-      const item = definition.tag === ITEM;
+      const item = definition.tag === ITEM || fullWidth === true;
       return {
         key: String(props["name"] ?? index),
         group,
@@ -125,7 +130,9 @@ export class DcfHarnessSettingsSectionComponent implements IDecafComponent {
         helperText: helperText ? String(helperText) : undefined,
         required: props["required"] === true,
         definition: (group || item
-          ? definition
+          ? fullWidth === undefined
+            ? definition
+            : { ...definition, props: own }
           : { ...definition, props }) as FieldDefinition,
       };
     })
