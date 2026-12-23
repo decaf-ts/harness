@@ -92,7 +92,9 @@
         "label": "Argumentos do shell"
       },
       "fontFamily": {
-        "label": "Família da fonte"
+        "label": "Família da fonte",
+        "default": "Padrão",
+        "defaultNamed": "Padrão ({{font}})"
       },
       "fontSize": {
         "label": "Tamanho da fonte"

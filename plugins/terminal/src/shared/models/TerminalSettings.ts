@@ -2,12 +2,45 @@ import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { TERMINAL_SETTINGS_TABLE } from "../constants/tables";
 import { DEFAULT_TERMINAL_SETTINGS } from "../settings";
+import { SELECT_DEFAULT_VALUE, parseSelectOptions, type SelectOption } from "@decaf-ts/harness-plugin-sdk/utils";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 
 export const TERMINAL_SETTINGS_PANEL_ID = "terminal.settings";
+
+/**
+ * @description Value of the font select that stands for the default, stored as an empty `fontFamily`
+ * @const TERMINAL_FONT_DEFAULT
+ * @type {string}
+ * @category Plugins
+ */
+export const TERMINAL_FONT_DEFAULT: string = SELECT_DEFAULT_VALUE;
+
+let fontOptions: SelectOption[] = [{ value: TERMINAL_FONT_DEFAULT, text: "Default" }];
+
+/**
+ * @description Replaces the options of the font select
+ * @summary Built by the browser when the settings section loads.
+ * @param {readonly string[]} fonts - installed fonts of the system.
+ * @param {string} defaultText - translated text of the default entry, which comes first.
+ * @param {string} stored - stored font; kept as an option when it is not in the list.
+ * @return {void}
+ * @function setTerminalFontOptions
+ */
+export function setTerminalFontOptions(fonts: readonly string[], defaultText: string, stored: string): void {
+  fontOptions = parseSelectOptions(fonts, { defaultText, stored });
+}
+
+/**
+ * @description Reads the options of the font select
+ * @return {SelectOption[]} the cached options.
+ * @function getTerminalFontOptions
+ */
+export function getTerminalFontOptions(): SelectOption[] {
+  return fontOptions;
+}
 
 /**
  * @description Primary key of the terminal settings singleton row
@@ -126,11 +159,14 @@ export class TerminalSettings extends Model {
   })
   shellArgs!: string;
 
-  /** Font family for open terminals; empty uses the application code font. */
+  /** Font of open terminals, chosen among the installed ones; empty uses the application code font. */
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.fontFamily.label",
-    type: "text",
+    type: "select",
+    startEmpty: false,
+    translatable: false,
+    options: () => getTerminalFontOptions(),
   })
   fontFamily!: string;
 

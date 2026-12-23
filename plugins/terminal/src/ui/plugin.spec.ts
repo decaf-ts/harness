@@ -3,11 +3,13 @@ import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 import { HARNESS_UI_API_BASE, WorkspaceService, rightPanelEntries, rightPanelGuests, setActivePlugins } from "@harness/ui";
-import { provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalInfo, TerminalStreamOptions } from "../shared/live";
 import { TERMINAL_PANEL_ID, resetTerminalTabs } from "./panel/terminal-tabs";
+import en from "./i18n/en.json";
 import { TerminalPlugin } from "./plugin";
+import { getTerminalFontOptions } from "../shared/models/TerminalSettings";
 import { resetTerminalConnections } from "./transport/terminal-live.connection";
 import { TERMINAL_PTY_TRANSPORT } from "./transport/terminal-pty.transport";
 
@@ -59,5 +61,52 @@ describe("TerminalPlugin", () => {
     await turn("terminal");
     expect([opens(), guests()]).toEqual([true, ["agent-1"]]);
     expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
+  });
+
+  it("fills the font select with the default and a missing stored font, and saves the default as empty", async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const plugin = new TerminalPlugin();
+    const sent: unknown[] = [];
+    let row: Record<string, unknown> = { fontFamily: "Gone Mono", fontSize: 12 };
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      if (init.body) sent.push((row = { ...row, ...JSON.parse(String(init.body)) }, JSON.parse(String(init.body))));
+      return new Response(JSON.stringify(row));
+    });
+    const api = { baseUrl: "http://x" };
+
+    expect(await plugin.loadSettings(api)).toEqual({ fontFamily: "Gone Mono", fontSize: 12 });
+    const options = getTerminalFontOptions();
+    expect(options[0]).toEqual({ value: "default", text: "Default" });
+    expect(options.at(-1)).toEqual({ value: "Gone Mono", text: "Gone Mono" });
+
+    expect(await plugin.saveSettings(api, { fontFamily: "default", fontSize: "12" })).toMatchObject({
+      fontFamily: "default",
+    });
+    expect(sent).toEqual([{ fontFamily: "" }]);
+    vi.unstubAllGlobals();
+  });
+
+  it("names the installed font the default stands for", async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", en);
+    translate.use("en");
+    const context = {
+      font: "",
+      measureText(): { width: number } {
+        return { width: this.font.includes('"Liberation Mono"') ? 99 : this.font.split(/px |, /).at(-1)!.length };
+      },
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+    document.documentElement.style.setProperty("--dcf-harness-font-mono", '"Geist Mono", "Liberation Mono", monospace');
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ fontFamily: "" })));
+    const plugin = new TerminalPlugin();
+    Object.assign(plugin, { translate });
+
+    expect(await plugin.loadSettings({ baseUrl: "http://x" })).toEqual({ fontFamily: "default" });
+    expect(getTerminalFontOptions()[0]).toEqual({ value: "default", text: "Default (Liberation Mono)" });
+    document.documentElement.style.removeProperty("--dcf-harness-font-mono");
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 });

@@ -65,6 +65,8 @@ const TREE = [
   "ui/components/terminal/theme.ts",
   "ui/helpers/emulator-access.spec.ts",
   "ui/helpers/emulator-access.ts",
+  "ui/helpers/font-list.spec.ts",
+  "ui/helpers/font-list.ts",
   "ui/helpers/terminal-colors.spec.ts",
   "ui/helpers/terminal-colors.ts",
   "ui/helpers/terminal-font.spec.ts",

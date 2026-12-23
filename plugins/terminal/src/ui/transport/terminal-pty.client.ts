@@ -22,6 +22,7 @@ import type {
   TerminalStreamOptions,
   TerminalWatchRequest,
 } from "../../shared/live";
+import { TERMINAL_FONT_DEFAULT } from "../../shared/models/TerminalSettings";
 
 /** Optional overrides for {@link TerminalPtyClient}. */
 export interface TerminalPtyClientOptions {
@@ -76,7 +77,10 @@ export function terminalSettingsFromValues(
     if (values[key] !== undefined && values[key] !== "") patch[key] = Number(values[key]);
   }
   for (const key of TEXT_SETTINGS) {
-    if (key in values) patch[key] = String(values[key] ?? "");
+    if (!(key in values)) continue;
+    const text = String(values[key] ?? "");
+    // The default entry of the font select is stored empty.
+    patch[key] = key === "fontFamily" && text === TERMINAL_FONT_DEFAULT ? "" : text;
   }
   for (const key of BOOLEAN_SETTINGS) {
     if (key in values) patch[key] = values[key] === true || values[key] === "true";

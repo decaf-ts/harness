@@ -3,8 +3,10 @@
  * @description The terminal plugin in the browser.
  */
 import { inject } from "@angular/core";
+import { TranslateService } from "@ngx-translate/core";
 import { HarnessPlugin, type HarnessPluginApi, type HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
-import { TerminalSettings } from "../shared/models/TerminalSettings";
+import { TERMINAL_FONT_DEFAULT, TerminalSettings, setTerminalFontOptions } from "../shared/models/TerminalSettings";
+import { defaultTerminalFont, installedTerminalFonts } from "./helpers/font-list";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { DcfHarnessTerminalPanelService } from "./panel/terminal-panel.service";
@@ -22,17 +24,36 @@ export class TerminalPlugin extends HarnessPlugin {
   /** Settings the form was filled with; a save sends only what differs. */
   private loaded: HarnessPluginSettings = {};
 
+  /** Translates the text of the default font, which names a font. */
+  private translate?: TranslateService;
+
   /** Builds the service of the tabs, so terminals of the agent and pinned ones show with no terminal tab open. */
   override start(): void {
+    this.translate = inject(TranslateService);
     inject(DcfHarnessTerminalPanelService);
   }
 
   override async loadSettings(api: HarnessPluginApi): Promise<HarnessPluginSettings> {
     this.loaded = await super.loadSettings(api);
-    return { ...this.loaded };
+    const font = defaultTerminalFont(
+      getComputedStyle(document.documentElement).getPropertyValue("--dcf-harness-font-mono").trim()
+    );
+    const key = `settings.terminal.fontFamily.${font ? "defaultNamed" : "default"}`;
+    setTerminalFontOptions(
+      installedTerminalFonts(),
+      this.translate?.instant(key, { font }) ?? "Default",
+      String(this.loaded["fontFamily"] ?? "")
+    );
+    return this.formValues(this.loaded);
   }
 
   override async saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
-    return (this.loaded = await super.saveSettings(api, { ...terminalSettingsFromValues(values, this.loaded) }));
+    this.loaded = await super.saveSettings(api, { ...terminalSettingsFromValues(values, this.loaded) });
+    return this.formValues(this.loaded);
+  }
+
+  /** The select is always filled: an empty font is its default entry. */
+  private formValues(settings: HarnessPluginSettings): HarnessPluginSettings {
+    return { ...settings, fontFamily: settings["fontFamily"] || TERMINAL_FONT_DEFAULT };
   }
 }
