@@ -1,6 +1,6 @@
 # Voice 5a verification
 
-**Verdict**: PASS, with two small findings to close
+**Verdict**: FAIL - two small findings to close
 **Proofs**: `proofs.md` at f2063298 (no code commit after it); screen specs, server suite, both `tsc` and `eslint` run again by the Verifier at e5e1d10a
 **Verifier**: independent sub-agent (author != verifier)
 
@@ -42,3 +42,9 @@ Own examples, run as throwaway tests at HEAD, all as expected: two quick choices
 | --- | --- | --- | --- |
 | 1. No test holds "denied" with the browser engine | with the `denied`/`notSecure` rethrow removed from `dictation.ts:110`, all 132 screen tests stay green; the code at HEAD is right | in `M11`, reject the level microphone with `NotAllowedError`: no recognition starts and the tooltip gives the reason | |
 | 2. A browser without speech recognition is asked for the microphone before it says it has none | `dictation.ts:101-113` opens the level microphone, then `browser-speech.ts:74` throws `noRecognition`; the DSH looks for the API first and opens nothing (`MicButton.tsx:179-180`) | look for the recognition before `meter.preview` | |
+
+## Decided, not findings
+
+- Language `pt` instead of `pt-BR`: the same as the DSH, which passes the active locale id (`MicButton.tsx:108`, `index.tsx:127`), and that id is `pt` in its engine (`engine/packages/client/locale/src/client/index.ts:583`). `web_speech_gets_full_tag` covers only a tag typed in the settings. AC 17 holds. The base sent the region of the browser, so a later improvement can send the entry of `navigator.languages` that begins with the application language, else the language alone. The recognition itself was not tried.
+- Focus that goes to an iframe of the page cancels a recording: the same as the DSH (`MicButton.tsx`, listener of `blur`).
+- The permission with the browser engine is asked before the phase `recording`, so the permission bubble cancels nothing.
