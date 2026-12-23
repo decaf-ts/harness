@@ -2,8 +2,10 @@ import type {
   BaseLlmService,
   LlmClient,
   LlmCore,
+  LlmRequest,
   LlmServiceConfig,
 } from "@decaf-ts/harness/llm";
+import { SdkClient, type SdkProtocol } from "./llm/sdk-client";
 
 /** Constructor of an LLM adapter; every call gives an instance of its own. */
 export type ProviderAdapter = new () => BaseLlmService;
@@ -34,6 +36,35 @@ export function createChatCompletionsAdapter(core: LlmCore): ProviderAdapter {
 
     protected createClient(config: LlmServiceConfig): LlmClient {
       return new core.ChatCompletionsClient(config);
+    }
+  };
+}
+
+/**
+ * @description Build an adapter of a protocol served by the AI SDK
+ * @summary `openai-responses`, `anthropic-messages` or `google-generative-ai`. The service
+ * takes the request whole: {@link SdkClient} turns it into the call of the SDK. Each call
+ * returns a new class, so removing the adapter of one provider unbinds no other.
+ * @param {LlmCore} core - the host's `@decaf-ts/harness/llm` module.
+ * @param {SdkProtocol} protocol - the protocol of the provider.
+ * @return {ProviderAdapter} the constructor of the service.
+ * @function createSdkAdapter
+ * @category Providers
+ */
+export function createSdkAdapter(core: LlmCore, protocol: SdkProtocol): ProviderAdapter {
+  return class SdkLlmService extends core.BaseLlmService {
+    protected readonly providerId: string = protocol;
+
+    protected resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig {
+      return core.resolveLlmConfig(explicit?.provider ?? this.providerId, explicit);
+    }
+
+    protected createClient(config: LlmServiceConfig): LlmClient {
+      return new SdkClient(protocol, config, core);
+    }
+
+    protected override buildRequestBody(request: LlmRequest): Record<string, unknown> {
+      return { request };
     }
   };
 }

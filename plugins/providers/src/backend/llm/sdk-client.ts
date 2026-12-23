@@ -1,0 +1,349 @@
+/**
+ * @module harness-providers/backend/llm/sdk-client
+ * @description The client of the protocols served by the AI SDK packages.
+ * @summary One `LlmClient` over a language model of the SDK. It takes the harness request and
+ * yields the frames `BaseLlmService.stream` already reads. The package of a protocol is
+ * imported when a provider of that protocol is first used. It calls `doStream` directly, so
+ * there is no retry, tool loop or telemetry in between.
+ */
+import type {
+  LanguageModelV4,
+  LanguageModelV4CallOptions,
+  LanguageModelV4StreamPart,
+  LanguageModelV4Usage,
+} from "@ai-sdk/provider";
+import type {
+  LlmClient,
+  LlmClientStreamOptions,
+  LlmCore,
+  LlmRequest,
+  LlmServiceConfig,
+} from "@decaf-ts/harness/llm";
+import { providerApiBase } from "../../shared/address";
+import type { ProviderProtocol } from "../../shared/models/CustomProvider";
+import { buildPrompt, toolOptions } from "./prompt";
+import { mergeMetadata, partsToKeep, type ProviderReplay, type ReplayPart } from "./replay";
+
+/** A protocol served by an AI SDK package. */
+export type SdkProtocol = Exclude<ProviderProtocol, "openai-completions">;
+
+interface ModelSettings {
+  baseURL: string;
+  apiKey: string;
+  fetch: typeof fetch;
+}
+
+/** The package of each protocol, loaded on first use. */
+const FACTORIES: Record<SdkProtocol, (model: string, settings: ModelSettings) => Promise<LanguageModelV4>> = {
+  "openai-responses": async (model, settings) =>
+    (await import("@ai-sdk/openai")).createOpenAI(settings).responses(model),
+  "anthropic-messages": async (model, settings) =>
+    (await import("@ai-sdk/anthropic")).createAnthropic(settings)(model),
+  "google-generative-ai": async (model, settings) =>
+    (await import("@ai-sdk/google")).createGoogle(settings)(model),
+};
+
+/** The levels each protocol takes as its own option; any other sends nothing. */
+const LEVELS: Record<SdkProtocol, readonly string[]> = {
+  "openai-responses": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+  "anthropic-messages": ["low", "medium", "high", "xhigh", "max"],
+  "google-generative-ai": ["minimal", "low", "medium", "high", "xhigh"],
+};
+
+const own = <T>(map: Record<string, T> | undefined, key: string): T | undefined =>
+  map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+
+/** The reasoning of a request: options of the SDK, or body fields the model maps the level to. */
+function reasoningOf(
+  protocol: SdkProtocol,
+  config: LlmServiceConfig,
+  request: LlmRequest,
+  model: string
+): { options: Partial<LanguageModelV4CallOptions>; body?: Record<string, unknown> } {
+  const settings = own(config.modelSettings, model);
+  const effort = request.reasoning?.effort;
+  const takes = !!effort && !!settings?.efforts?.includes(effort);
+  const body = takes ? own(settings?.reasoningParameters, effort) : undefined;
+  const level = takes && !body && LEVELS[protocol].includes(effort) ? effort : undefined;
+  if (protocol === "openai-responses") {
+    return {
+      body,
+      options: {
+        providerOptions: {
+          openai: {
+            store: false,
+            systemMessageMode: "system",
+            // A model the SDK does not know still reasons when the row says it has levels.
+            ...(settings?.efforts?.length ? { forceReasoning: true } : {}),
+            ...(level ? { reasoningEffort: level } : {}),
+          },
+        },
+      },
+    };
+  }
+  return {
+    body,
+    options: {
+      ...(level ? { reasoning: level as LanguageModelV4CallOptions["reasoning"] } : {}),
+      ...(level && protocol === "google-generative-ai"
+        ? { providerOptions: { google: { thinkingConfig: { includeThoughts: true } } } }
+        : {}),
+    },
+  };
+}
+
+/** The wire names of the finish reasons the service reads. */
+const FINISH: Record<string, string> = {
+  stop: "stop",
+  length: "length",
+  "tool-calls": "tool_calls",
+  "content-filter": "content_filter",
+};
+
+/**
+ * @description The usage frame of an answer
+ * @summary The buckets do not overlap, as the token totals of the harness expect: the input is
+ * what was not read from or written to the cache, and the total counts each token once.
+ */
+function usageFrame(usage: LanguageModelV4Usage): Record<string, unknown> {
+  const { total, noCache, cacheRead, cacheWrite } = usage.inputTokens;
+  const input = noCache ?? (total ?? 0) - (cacheRead ?? 0) - (cacheWrite ?? 0);
+  const output = usage.outputTokens.total ?? 0;
+  return {
+    prompt_tokens: input,
+    completion_tokens: output,
+    total_tokens: (total ?? input) + output,
+    cache_read_input_tokens: cacheRead,
+    cache_creation_input_tokens: cacheWrite,
+    completion_tokens_details: { reasoning_tokens: usage.outputTokens.reasoning },
+  };
+}
+
+const frame = (delta: Record<string, unknown>): string => JSON.stringify({ choices: [{ delta }] });
+
+/**
+ * @description `LlmClient` over a language model of the AI SDK
+ * @summary The key is always given to the SDK, which would otherwise read one from the
+ * environment: without a key nothing is loaded or sent. It goes only to the address of the
+ * provider, and a redirect is refused, since `fetch` would carry the `x-api-key` headers to
+ * another host. A failure keeps the status and a short cause without the key; the SDK error,
+ * which holds the request, is never passed on.
+ * @class SdkClient
+ * @category Providers
+ */
+export class SdkClient implements LlmClient {
+  readonly emitsReplay = true;
+
+  constructor(
+    private readonly protocol: SdkProtocol,
+    private readonly config: LlmServiceConfig,
+    private readonly core: LlmCore
+  ) {}
+
+  get provider(): string {
+    return this.config.provider;
+  }
+
+  private failure(error: unknown, apiKey: string): Error {
+    if (error instanceof this.core.LlmServiceError) return error;
+    const known = (error ?? {}) as Record<string, any>;
+    const status = typeof known["statusCode"] === "number" ? known["statusCode"] : undefined;
+    const detail = String(
+      known["responseBody"] || known["message"] || known["error"]?.message || known["type"] || error
+    )
+      .split(apiKey)
+      .join("[redacted]")
+      .replace(/\s+/g, " ")
+      .slice(0, 500);
+    return new this.core.LlmServiceError(
+      status
+        ? `LLM request failed with status ${status}${detail ? `: ${detail}` : ""}`
+        : `LLM provider error: ${detail}`
+    );
+  }
+
+  private send(body?: Record<string, unknown>): typeof fetch {
+    const transport = this.config.fetch ?? fetch;
+    return (async (input: any, init: RequestInit = {}) =>
+      transport(input, {
+        ...init,
+        redirect: "error",
+        ...(body && typeof init.body === "string"
+          ? { body: JSON.stringify({ ...JSON.parse(init.body), ...body }) }
+          : {}),
+      })) as typeof fetch;
+  }
+
+  async *stream(
+    body: Record<string, unknown>,
+    options: LlmClientStreamOptions = {}
+  ): AsyncIterable<string> {
+    const request = body["request"] as LlmRequest;
+    const provider = this.config.provider;
+    if (request.fim) {
+      throw new this.core.LlmServiceError(
+        `Fill-in-the-middle is not available with the "${this.protocol}" API format of "${provider}"`
+      );
+    }
+    const apiKey = (options.apiKey ?? this.config.apiKey)?.trim();
+    if (!apiKey) {
+      throw new this.core.LlmServiceError(`LLM API key is not configured for "${provider}"`);
+    }
+    if (/\s/.test(apiKey)) {
+      throw new this.core.LlmServiceError(
+        `The LLM API key of "${provider}" is invalid: it has white space inside`
+      );
+    }
+    const model = request.model ?? this.config.model;
+    const route = { providerId: provider, format: this.protocol, model };
+    const { prompt, prefix } = buildPrompt(request, route);
+    const reasoning = reasoningOf(this.protocol, this.config, request, model);
+    const declared = own(this.config.modelSettings, model)?.maxTokens;
+    const asked = request.maxTokens;
+    const maxOutputTokens =
+      asked !== undefined && declared !== undefined ? Math.min(asked, declared) : asked ?? declared;
+
+    const controller = new AbortController();
+    const timeout = this.config.timeoutMs
+      ? setTimeout(() => controller.abort("LLM request timed out"), this.config.timeoutMs)
+      : undefined;
+    const signal = options.signal
+      ? AbortSignal.any([options.signal, controller.signal])
+      : controller.signal;
+    let reader: ReadableStreamDefaultReader<LanguageModelV4StreamPart> | undefined;
+    try {
+      const languageModel = await FACTORIES[this.protocol](model, {
+        baseURL: providerApiBase(this.protocol, this.config.baseUrl),
+        apiKey,
+        fetch: this.send(reasoning.body),
+      });
+      const { stream } = await languageModel.doStream({
+        prompt,
+        ...toolOptions(request),
+        ...reasoning.options,
+        ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+        ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
+        ...(request.topP !== undefined ? { topP: request.topP } : {}),
+        ...(request.stop !== undefined ? { stopSequences: [request.stop].flat() } : {}),
+        headers: { ...this.config.headers, ...options.headers },
+        abortSignal: signal,
+      });
+      reader = stream.getReader();
+      yield* this.frames(reader, { providerId: provider, format: this.protocol, model, prefix });
+    } catch (error: unknown) {
+      throw this.failure(error, apiKey);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+      void reader?.cancel().catch(() => undefined);
+    }
+  }
+
+  /** The SDK stream as chat completion frames, then what to keep of the answer. */
+  private async *frames(
+    reader: ReadableStreamDefaultReader<LanguageModelV4StreamPart>,
+    answer: Omit<ProviderReplay, "parts">
+  ): AsyncIterable<string> {
+    const parts: ReplayPart[] = [];
+    const blocks = new Map<string, ReplayPart>();
+    const calls = new Map<string, { index: number; wrote: boolean }>();
+    const block = (type: ReplayPart["type"], id: string): ReplayPart => {
+      const key = `${type}:${id}`;
+      let held = blocks.get(key);
+      if (!held) {
+        held = type === "tool-call" ? { type, toolCallId: id } : { type, text: "" };
+        blocks.set(key, held);
+        parts.push(held);
+      }
+      return held;
+    };
+    const note = (held: ReplayPart, part: { providerMetadata?: any }): void => {
+      held.meta = mergeMetadata(held.meta, part.providerMetadata);
+    };
+    const call = (id: string, name: string): { index: number; wrote: boolean; start?: string } => {
+      const known = calls.get(id);
+      if (known) return known;
+      const state = { index: calls.size, wrote: false };
+      calls.set(id, state);
+      return {
+        ...state,
+        start: frame({
+          tool_calls: [{ index: state.index, id, function: { name, arguments: "" } }],
+        }),
+      };
+    };
+    const argumentsFrame = (index: number, text: string): string =>
+      frame({ tool_calls: [{ index, function: { arguments: text } }] });
+
+    let finished = false;
+    for (;;) {
+      const { done, value: part } = await reader.read();
+      if (done) break;
+      switch (part.type) {
+        case "text-start":
+        case "text-end":
+          note(block("text", part.id), part);
+          break;
+        case "reasoning-start":
+        case "reasoning-end":
+          note(block("reasoning", part.id), part);
+          break;
+        case "text-delta":
+        case "reasoning-delta": {
+          const type = part.type === "text-delta" ? "text" : "reasoning";
+          const held = block(type, part.id);
+          held.text += part.delta;
+          note(held, part);
+          if (part.delta) {
+            yield frame(type === "text" ? { content: part.delta } : { reasoning_content: part.delta });
+          }
+          break;
+        }
+        case "tool-input-start": {
+          if (part.providerExecuted) break;
+          const { start } = call(part.id, part.toolName);
+          note(block("tool-call", part.id), part);
+          if (start) yield start;
+          break;
+        }
+        case "tool-input-delta": {
+          const state = calls.get(part.id);
+          if (!state) break;
+          note(block("tool-call", part.id), part);
+          if (part.delta) {
+            state.wrote = true;
+            yield argumentsFrame(state.index, part.delta);
+          }
+          break;
+        }
+        case "tool-call": {
+          if (part.providerExecuted) break;
+          const { start, index } = call(part.toolCallId, part.toolName);
+          note(block("tool-call", part.toolCallId), part);
+          if (start) yield start;
+          const state = calls.get(part.toolCallId) as { wrote: boolean };
+          if (!state.wrote) {
+            state.wrote = true;
+            yield argumentsFrame(index, part.input);
+          }
+          break;
+        }
+        case "error":
+          throw part.error;
+        case "finish": {
+          finished = true;
+          yield JSON.stringify({
+            choices: [{ delta: {}, finish_reason: FINISH[part.finishReason.unified] ?? "error" }],
+            usage: usageFrame(part.usage),
+          });
+          break;
+        }
+      }
+    }
+    if (!finished) {
+      throw new this.core.LlmServiceError("LLM provider closed the stream before it finished");
+    }
+    const kept = partsToKeep(answer.format, parts);
+    if (kept) yield JSON.stringify({ provider_replay: { ...answer, parts: kept } });
+    yield "[DONE]";
+  }
+}

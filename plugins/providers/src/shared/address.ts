@@ -91,3 +91,28 @@ export function providerHostChanged(saved: string, next: string): boolean {
   };
   return origin(saved) !== origin(next);
 }
+
+/** Host of Google's own Gemini API: its paths start with a version people often leave out. */
+const GEMINI_HOST = "generativelanguage.googleapis.com";
+
+/**
+ * @description The base the requests of a protocol are appended to
+ * @summary The one place the stored address changes before a request, for the chat, the model
+ * listing and the tests; the stored address stays what the user typed. Anthropic addresses are
+ * published with and without `/v1`, so one trailing `/v1` is dropped and then added. Gemini's
+ * public host takes `/v1beta` when the address names no version. Other addresses are used as typed.
+ * @param {string} protocol - the protocol of the provider.
+ * @param {string} address - an address {@link providerAddress} accepted.
+ * @return {string} the base, without a trailing slash.
+ * @function providerApiBase
+ * @category Providers
+ */
+export function providerApiBase(protocol: string | undefined, address: string): string {
+  const base = address.replace(/\/+$/, "");
+  if (protocol === "anthropic-messages") return `${base.replace(/\/v1$/i, "")}/v1`;
+  if (protocol !== "google-generative-ai") return base;
+  const url = new URL(base);
+  return url.hostname === GEMINI_HOST && !/\/v\d+(?:alpha|beta)?(?:\/|$)/i.test(url.pathname)
+    ? `${base}/v1beta`
+    : base;
+}

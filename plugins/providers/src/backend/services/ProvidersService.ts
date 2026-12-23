@@ -67,6 +67,7 @@ import {
   testProviderModel,
   type TestProviderConnectionOptions,
 } from "./connection-test";
+import { createSdkAdapter } from "../adapters";
 import { composeProviderAddress, providerAddress, providerHostChanged } from "../../shared/address";
 import type { LlmCore } from "@decaf-ts/harness/llm";
 
@@ -435,6 +436,8 @@ export class ProvidersService extends Service {
   private defaultsPersistence?: ModelService<ProviderDefault>;
   private deps: ProvidersAttachOptions = {};
   private readonly disposers = new Map<string, () => void>();
+  /** The adapter of each provider whose protocol has one of its own. */
+  private readonly adapters = new Map<string, { protocol: string; dispose: () => void }>();
   /** Providers the selector was told the address of. */
   private readonly stored = new Set<string>();
   /** The write in progress of each provider: the next one of the same provider waits for it. */
@@ -545,6 +548,7 @@ export class ProvidersService extends Service {
       this.deps.llm?.clearProviderOverride?.(id);
     }
     this.disposers.clear();
+    for (const id of [...this.adapters.keys()]) this.dropAdapter(id);
     if (defaultProvider && RESERVED_PROVIDER_IDS.has(defaultProvider) === false) {
       const stillRegistered = this.deps.llm?.providers?.().some(
         (entry) => entry.id === defaultProvider
@@ -881,8 +885,14 @@ export class ProvidersService extends Service {
       await this.deleteProviderCredential(current, updated);
     }
     this.noteAddress(updated.id, updated.baseUrl);
+    const rebind =
+      !!this.deps.llm?.ready &&
+      this.deps.llm.provider === updated.id &&
+      (current.protocol ?? DEFAULT_PROVIDER_PROTOCOL) !== (updated.protocol ?? DEFAULT_PROVIDER_PROTOCOL);
     this.unregister(updated.id);
     if (updated.enabled) this.register(updated);
+    else this.dropAdapter(updated.id);
+    if (rebind && updated.enabled) await this.rebindProtocol(updated, ...args);
     await this.alignDefaultSelection(updated);
     log.info(`Updated custom LLM provider "${updated.id}"`, {
       enabled: updated.enabled,
@@ -929,6 +939,7 @@ export class ProvidersService extends Service {
     const snapshot = this.deps.llm?.defaultSelectionSnapshot;
     this.noteAddress(current.id);
     this.unregister(current.id);
+    this.dropAdapter(current.id);
     if ((saved ?? snapshot?.provider) === current.id) {
       await this.deps.llm?.applyDefaultSelection?.(undefined);
     }
@@ -1294,6 +1305,33 @@ export class ProvidersService extends Service {
   }
 
   /**
+   * Gives the selector the adapter of the protocol of a row. `openai-completions` has the one
+   * of every provider (`"*"`). The adapter stays while the protocol does: disposing it unbinds
+   * a selector that is using it, which saving a row must not do.
+   */
+  private useAdapter(row: CustomProvider): void {
+    const { llm, llmCore } = this.deps;
+    const protocol = row.protocol ?? DEFAULT_PROVIDER_PROTOCOL;
+    if (this.adapters.get(row.id)?.protocol === protocol) return;
+    this.dropAdapter(row.id);
+    if (protocol === "openai-completions" || !llmCore || !llm?.registerAdapter) return;
+    const dispose = llm.registerAdapter(row.id, createSdkAdapter(llmCore, protocol));
+    this.adapters.set(row.id, { protocol, dispose });
+  }
+
+  private dropAdapter(providerId: string): void {
+    this.adapters.get(providerId)?.dispose();
+    this.adapters.delete(providerId);
+  }
+
+  /** Binds the selector again to a provider it served before the protocol changed. */
+  private async rebindProtocol(row: CustomProvider, ...args: MaybeContextualArg<any>): Promise<void> {
+    const model = preferredModel(enabledModels(row.models));
+    if (!model) return;
+    await this.deps.llm?.selectProvider?.(row.id, { model }, ...(args as []));
+  }
+
+  /**
    * Lists the provider's `/models` catalogue through the egress-checked connection-test path
    * and returns the ids that advertise a fast tier; a tierless listing yields `[]` and any failure
    * yields `undefined`. A save waits for this, so the listing has a short limit;
@@ -1329,6 +1367,7 @@ export class ProvidersService extends Service {
     const offered = enabledModels(row.models);
     // Every model off: the provider is simply not offered.
     if (!offered.length) return;
+    this.useAdapter(row);
     const modelSettings = Object.fromEntries(
       offered.flatMap(
         ({ id, maxTokens, vision, reasoningEfforts, reasoningParameters }) => {
