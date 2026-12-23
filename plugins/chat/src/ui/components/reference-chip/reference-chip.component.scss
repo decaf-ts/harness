@@ -2,3 +2,9 @@
   display: inline-flex;
   max-width: 100%;
 }
+
+/* Classes that say mono must draw mono: beat the app-wide universal font rule. */
+[data-slot='code'],
+[data-slot='page'] {
+  font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}

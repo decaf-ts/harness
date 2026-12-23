@@ -4,6 +4,9 @@ code,
 [data-slot='command'],
 [data-slot='path'],
 [data-slot='counts'],
+[data-slot='title'],
+[data-slot='target'],
+[data-slot='tool-name'],
 [data-slot='counts'] span,
 [data-slot='diff'] > div {
   font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);

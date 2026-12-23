@@ -23,8 +23,8 @@
             >
               <ngx-decaf-icon name="trash" [size]="14" aria-hidden="true" />
             </ngx-decaf-button>
-            <span [class]="theme.code">{{ row.code }}</span>
-            <span [class]="theme.page">{{ row.page }}</span>
+            <span [class]="theme.code" data-slot="code">{{ row.code }}</span>
+            <span [class]="theme.page" data-slot="page">{{ row.page }}</span>
           </li>
         }
       </ol>

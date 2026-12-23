@@ -1,3 +1,10 @@
 :host {
   display: block;
 }
+
+/* Classes that say mono must draw mono: beat the app-wide universal font rule. */
+[data-slot='name'],
+[data-slot='chip'],
+[data-slot='body'] {
+  font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}

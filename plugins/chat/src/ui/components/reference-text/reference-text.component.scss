@@ -1,3 +1,8 @@
 :host {
   display: inline;
 }
+
+/* Classes that say mono must draw mono: beat the app-wide universal font rule. */
+[data-slot='label'] {
+  font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}

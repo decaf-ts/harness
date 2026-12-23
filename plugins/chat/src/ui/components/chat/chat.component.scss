@@ -1,4 +1,6 @@
 /* The error payload is a code surface; beat the app-wide universal font rule. */
-[data-slot='error-message'] {
+[data-slot='error-message'],
+[data-slot='command-name'],
+[data-slot='command-input'] {
   font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 }

@@ -2,3 +2,8 @@
   display: block;
   min-width: 0;
 }
+
+/* Classes that say mono must draw mono: beat the app-wide universal font rule. */
+pre {
+  font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}

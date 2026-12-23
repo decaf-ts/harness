@@ -2,6 +2,9 @@
 
 /* Injected context bodies are code surfaces; beat the app-wide universal font rule. */
 [data-slot='turn-pre'],
+[data-slot='run'],
+[data-slot='mono'],
+[data-slot='json'],
 [data-slot='error-message'] {
   font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 }

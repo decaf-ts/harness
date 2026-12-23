@@ -70,9 +70,8 @@ optional `error` message.
 - Card surfaces need `h-auto!` on host and `.dcf-card`: the workspace chat page stretches every card.
 - Give a body card its `aria-controls` target through `uid`: the card host binds `id` from `uid` and overwrites `[id]`.
 - Keep tool entries out of the turn panel; they stay inline in the assistant message.
-- The monospace font of the body panel comes from the component stylesheet selector
-  `[data-slot='turn-pre']` and
-  `[data-slot='error-message']`; the app-wide universal font rule overrides `font-mono`.
+- The app-wide universal font rule overrides `font-mono`: the mono font of the body panel, the run id,
+  the trace id and the JSON block comes from the selectors of the component stylesheet.
 
 ## Verification
 

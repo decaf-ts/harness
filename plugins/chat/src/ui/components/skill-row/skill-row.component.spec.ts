@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ElementRef, isSignal, signal } from "@angular/core";
 import { By } from "@angular/platform-browser";
@@ -310,6 +312,18 @@ describe("DcfHarnessChatSkillRowComponent", () => {
     // The surface of the card is the shared one; the chip has none of its own.
     expect(harnessChatSkillRowTheme.card).toBe(chatCard);
     expect(harnessChatSkillRowTheme.chip).not.toMatch(/(^|[\s:])(border|rounded|bg-)/);
+  });
+
+  it("draws every mono class of the card with the mono font of the component stylesheet", () => {
+    const scss = readFileSync(
+      join(process.cwd(), "../../plugins/chat/src/ui/components/skill-row/skill-row.component.scss"),
+      "utf8"
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    const selector = scss.match(/([^{}]+)\{[^{}]*font-family[^{}]*\}/)![1].trim();
+    const fixture = mount({ status: "succeeded", toolInput: { name: "review-pr" }, toolOutput: "x", open: true });
+    const mono = (fixture.nativeElement as HTMLElement).querySelectorAll(".font-mono");
+    expect(mono.length).toBe(3);
+    for (const element of Array.from(mono)) expect(element.matches(selector)).toBe(true);
   });
 
   it("[C19] toggles with the mouse, Enter and Space and flips aria-expanded", () => {
