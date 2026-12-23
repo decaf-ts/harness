@@ -7,9 +7,11 @@ In `plugins/core/src/ui/components/settings/`, imported from `@decaf-ts/harness-
 | `DcfHarnessSettingsItemComponent` (`ngx-decaf-harness-settings-item`) | one row: label and help left, control right | as the tag of every model field; in a template for a control of your own |
 | `DcfHarnessSettingsSectionComponent` (`ngx-decaf-harness-settings-section`) | the rows of one model, with a line between them; titled when nested; `gate` hides them behind a switch | as the tag of an `@uichild` model |
 | `DcfHarnessSettingsFormComponent` (`ngx-decaf-harness-settings-form`) | the settings form of a model | never: the application draws it |
-| `DcfHarnessSettingsCardComponent` (`ngx-decaf-harness-settings-card`) | the card of one group, its title above it | never: the application draws one per group |
+| `DcfHarnessSettingsCardComponent` (`ngx-decaf-harness-settings-card`) | the card of one group, its title above it | a layout with `static ownCard`; else never: the application draws one per group |
 | `DcfHarnessSettingsPageComponent` (`ngx-decaf-harness-settings-page`) | container, heading, tabs | never: the application renders it |
-| `DcfHarnessSettingsTabsComponent` (`ngx-decaf-harness-settings-tabs`) | tabs over the cards | when a layout needs tabs |
+| `DcfHarnessSettingsTabsComponent` (`ngx-decaf-harness-settings-tabs`) | tabs over the cards | when a layout needs tabs: `@uislot(DcfHarnessSettingsTabsComponent, { tabs: [{ title, layout: Model }] })` |
+| `DcfHarnessSettingsRowsComponent` (`ngx-decaf-harness-settings-rows`) | the infinite list of the library around the rows of a list | every list of records of a layout |
+| `harnessSettingsHeading`, `bindSettingsFilter`, `nameRefreshButton` | title line with its buttons; filter, count and search line | over a list: Commands, Skills, Hooks |
 | `HarnessThemeSettingsComponent` | the Theme row | only in the Theme tab |
 | `HarnessBrandingAssetRowComponent` | a logo or favicon upload row | only for branding |
 

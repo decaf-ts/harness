@@ -37,7 +37,7 @@ export interface ProvidersViewCommand {
 /**
  * @description What a list of installed programs changes in the three components
  * @summary Its items cannot be added, renamed, tested or removed, and their models come from the
- * program: they are only fetched, ordered and switched. Every text is a translation key.
+ * program: they are only fetched and switched. Every text is a translation key.
  * @interface ProvidersViewProgram
  * @category Harness UI
  */

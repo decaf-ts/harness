@@ -24,6 +24,7 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["sessionPermission", "sessionPermission"],
   ["language", "language"],
   ["fontSize", "fontSize"],
+  ["wideFontSize", "wideFontSize"],
   ["workDetail", "workDetail"],
   ["busySend", "busySend"],
 ];

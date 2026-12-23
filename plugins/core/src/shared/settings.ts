@@ -28,6 +28,7 @@ export const DEFAULT_GENERAL_SETTINGS: Readonly<Omit<GeneralSettings, keyof Mode
   workDetail: "standard",
   busySend: "queue",
   fontSize: 14,
+  wideFontSize: 16,
   heroHeadline: "",
   heroBadge: "",
   harnessName: "",
@@ -43,6 +44,7 @@ export type GeneralSettingsField =
   | "workDetail"
   | "busySend"
   | "fontSize"
+  | "wideFontSize"
   | "heroHeadline"
   | "heroBadge"
   | "harnessName"
@@ -74,7 +76,8 @@ const READERS: {
     value === BROWSER_LANGUAGE ? "" : oneOf(value, INTERFACE_LANGUAGES, "language", "", refusal),
   workDetail: (value) => oneOf(value, WORK_DETAILS, "workDetail", DEFAULT_GENERAL_SETTINGS.workDetail, refusal),
   busySend: (value) => oneOf(value, BUSY_SEND_BEHAVIOURS, "busySend", DEFAULT_GENERAL_SETTINGS.busySend, refusal),
-  fontSize,
+  fontSize: (value) => pixels(value, "fontSize"),
+  wideFontSize: (value) => pixels(value, "wideFontSize"),
   heroHeadline,
   heroBadge: (value) => text(value, "Hero badge"),
   harnessName: (value) => text(value, "Harness name").trim(),
@@ -88,10 +91,10 @@ function refusal(message: string): GeneralSettingsValidationError {
   return new GeneralSettingsValidationError(message);
 }
 
-function fontSize(value: unknown): number {
+function pixels(value: unknown, field: "fontSize" | "wideFontSize"): number {
   const size =
     value === undefined || value === null || value === ""
-      ? DEFAULT_GENERAL_SETTINGS.fontSize
+      ? DEFAULT_GENERAL_SETTINGS[field]
       : Number(value);
   if (
     !Number.isInteger(size) ||
@@ -99,7 +102,7 @@ function fontSize(value: unknown): number {
     size > MAX_CONVERSATION_FONT_SIZE
   ) {
     throw refusal(
-      `fontSize must be a whole number between ${MIN_CONVERSATION_FONT_SIZE} and ${MAX_CONVERSATION_FONT_SIZE}`
+      `${field} must be a whole number between ${MIN_CONVERSATION_FONT_SIZE} and ${MAX_CONVERSATION_FONT_SIZE}`
     );
   }
   return size;

@@ -2,7 +2,8 @@
  * @module harness-core/ui/components/settings/tabs
  * @description Tabs of a settings page.
  * @summary The library tab over the cards, with no inset of its own. The projected template is drawn
- * once per tab with the tab as its context. Every panel stays mounted, so what was typed in one tab is still
+ * once per tab with the tab as its context; without one, each tab draws its own `layout`, so a layout model can
+ * declare its tabs with `@uislot`. Every panel stays mounted, so what was typed in one tab is still
  * there after visiting another.
  */
 import { NgTemplateOutlet } from "@angular/common";
@@ -19,8 +20,10 @@ import {
   model,
   untracked,
 } from "@angular/core";
+import type { Model } from "@decaf-ts/decorator-validation";
 import {
   AngularEngineKeys,
+  DcfRendererComponent,
   DcfTabComponent,
   Dynamic,
   NgxMediaService,
@@ -34,6 +37,8 @@ import { harnessSettingsTabsTheme } from "./theme";
 /** One tab: its title is text or a translation key. */
 export interface IHarnessSettingsTab {
   readonly title: string;
+  /** Model of what the tab draws, for tabs declared in a layout model. */
+  readonly layout?: new () => Model;
 }
 
 /**
@@ -45,7 +50,7 @@ export interface IHarnessSettingsTab {
 @Component({
   selector: "ngx-decaf-harness-settings-tabs",
   standalone: true,
-  imports: [DcfTabComponent, NgTemplateOutlet],
+  imports: [DcfRendererComponent, DcfTabComponent, NgTemplateOutlet],
   templateUrl: "./tabs.component.html",
   styleUrl: "./tabs.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,11 +70,13 @@ export class DcfHarnessSettingsTabsComponent implements IDecafComponent {
   protected readonly items = computed(() =>
     this.tabs().map(({ title }) => ({ title }))
   );
+  /** One instance per screen: the engine writes what it resolves on the model it draws. */
+  protected readonly layouts = computed(() => this.tabs().map(({ layout }) => layout && new layout()));
   /** Index of the open tab. */
   readonly activeIndex = model(0);
   /** Template of a panel; its implicit context is the tab. */
   protected readonly panel =
-    contentChild.required<TemplateRef<{ $implicit: IHarnessSettingsTab }>>(TemplateRef);
+    contentChild<TemplateRef<{ $implicit: IHarnessSettingsTab }>>(TemplateRef);
   /** Caller-provided classes. */
   readonly className = input("");
   /** Unique component instance id. */

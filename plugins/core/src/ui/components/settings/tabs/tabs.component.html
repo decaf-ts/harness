@@ -5,8 +5,14 @@
   [className]="className()"
 >
   <ng-template let-index="index">
-    <ng-container
-      *ngTemplateOutlet="panel(); context: { $implicit: tabs()[index] }"
-    />
+    @if (panel(); as template) {
+      <ng-container
+        *ngTemplateOutlet="template; context: { $implicit: tabs()[index] }"
+      />
+    } @else if (layouts()[index]; as layout) {
+      <div class="min-w-0 pt-6">
+        <ngx-decaf-renderer [model]="layout" />
+      </div>
+    }
   </ng-template>
 </ngx-decaf-tab>

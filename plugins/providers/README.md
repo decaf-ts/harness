@@ -86,7 +86,7 @@ between them, side by side from a window of 640px. Inside `main`, every part is 
 | `main`, `bottom` | `DcfHarnessProvidersModelsComponent`; its window is the model `CustomProviderModel` |
 | `main`, `footer` | the pane: save notice, failed save |
 
-There is no save button: a field saves when it is left or on Enter, a switch, a select, the order and a model
+There is no save button: a field saves when it is left or on Enter, a switch, a select and a model
 at once, one request per provider at a time (the save queue of the settings,
 `DcfHarnessSettingsSaveQueueService`). A new provider is a draft until its address is valid, then it is created by itself;
 leaving before that discards it, and so does "Cancel", which is off while the creation runs.
@@ -103,7 +103,7 @@ not signed in, and the switch with its help. The form is the model `CliProvider`
 with a retry when the server refuses it; "MCP servers" is one line for each (`name command arguments` or
 `name address`, `#` before one that is off) and "Environment" one for each variable (`NAME=value`, `!` before a
 secret one, whose value is not shown again). Under it, the profiles and the quota
-(`DcfHarnessProvidersQuotaComponent`), then the models, which are only fetched, ordered and switched.
+(`DcfHarnessProvidersQuotaComponent`), then the models, which are only fetched and switched.
 
 ### What the application uses (`./ui/shell`)
 

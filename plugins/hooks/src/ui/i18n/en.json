@@ -10,6 +10,7 @@
     },
     "hooks": {
       "title": "Hooks",
+      "preferences": "Settings",
       "manage": {
         "scopeUser": "User",
         "settingsFile": "Settings file",
@@ -37,7 +38,6 @@
         "newTitle": "New hook",
         "editTitle": "Edit hook",
         "enable": "Enable",
-        "advanced": "Advanced",
         "untrustedTitle": "This project file does not run until you trust these commands.",
         "fieldEvent": "Event",
         "fieldMatcher": "Matcher (optional regex)",

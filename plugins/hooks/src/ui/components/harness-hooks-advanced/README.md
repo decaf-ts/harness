@@ -1,10 +1,12 @@
 # DcfHarnessHooksAdvancedComponent (`ngx-decaf-harness-hooks-advanced`)
 
-The "Advanced" group of Settings > Hooks: master switch, hook defaults and the
-configured source files. Emits `changed` after a save or a trust.
+The second tab of Settings > Hooks, in a settings card: master switch, hook defaults and the
+configured source files. A save or a trust reloads the list of the first tab, through `HooksSectionHandler`.
 
 ## Behavior contracts
 
+- Both tabs stay mounted. "Turn hooks on" of the list calls `turnedOn()`, which moves the switch and keeps what was
+  typed: without it, the next `Save` would turn the hooks off again.
 - Plugin off: the deployment's configuration from `GET /plugins` over the
   defaults, no source fetch (`GET /hooks/sources` answers 404 then). The saved
   settings are read only while the plugin is on.

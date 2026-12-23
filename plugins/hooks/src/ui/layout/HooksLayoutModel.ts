@@ -1,36 +1,98 @@
 /**
  * @module harness-hooks/ui/layout/HooksLayoutModel
  * @description Layout of the hooks section of the settings.
- * @summary `top` the title, `main` the framed hooks: the filter, the rows, the import candidates and the advanced
- * group work on one state, so one component draws them.
+ * @summary `top` the title with its buttons, `main` the tabs: the hooks, then the settings of the plugin. Each part
+ * draws its settings card.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uichild, uielement, uilayout } from "@decaf-ts/ui-decorators";
-import { DcfSectionComponent } from "@decaf-ts/for-angular";
+import { uielement, uilayout, uionclick, uionrender } from "@decaf-ts/ui-decorators";
+import {
+  DcfIconComponent,
+  DcfInputFieldComponent,
+  DcfSectionComponent,
+  DcfSelectComponent,
+} from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsTabsComponent, harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { DcfHarnessHooksAdvancedComponent } from "../components/harness-hooks-advanced/harness-hooks-advanced.component";
 import { DcfHarnessHooksSettingsComponent } from "../components/harness-hooks-settings/harness-hooks-settings.component";
+import { HooksSectionHandler } from "../handlers/section.handler";
 
-/** The title over the frame. */
-@uilayout("ngx-decaf-section", 1)
+/** The title, then the buttons: `main` refresh, `right` new. */
+@uilayout("ngx-decaf-section", true)
 @model()
-export class HooksTopModel extends Model {
-  constructor(args: ModelArg<HooksTopModel> = {}) {
+export class HooksHeadingModel extends Model {
+  constructor(args: ModelArg<HooksHeadingModel> = {}) {
     super(args);
   }
 
-  @uielement("ngx-decaf-card-title", { content: "settings.menu.hooks", translatable: true, ariaLevel: "1" })
+  @uielement("ngx-decaf-card-title", { ...harnessSettingsHeading.title, content: "settings.menu.hooks" })
   top!: string;
+
+  @uielement("ngx-decaf-icon", harnessSettingsHeading.refresh)
+  @uionclick(() => HooksSectionHandler)
+  main!: string;
+
+  @uielement("ngx-decaf-button", { ...harnessSettingsHeading.primary, label: "settings.hooks.manage.new" })
+  @uionclick(() => HooksSectionHandler)
+  right!: string;
 }
 
-/** The hooks: the library has no list for their rows. */
-@uilayout("ngx-decaf-section", 1)
+/** What is listed: `left` the scope, `main` how many hooks it has, `right` the search. */
+@uilayout("ngx-decaf-section", 4)
 @model()
-export class HooksBodyModel extends Model {
-  constructor(args: ModelArg<HooksBodyModel> = {}) {
+export class HooksFilterModel extends Model {
+  constructor(args: ModelArg<HooksFilterModel> = {}) {
     super(args);
   }
 
-  @uislot(DcfHarnessHooksSettingsComponent, "main")
+  @uielement("ngx-decaf-select", {
+    ariaLabel: "settings.hooks.scopeLabel",
+    placeholder: "settings.hooks.scopeLabel",
+    required: true,
+    col: 1,
+  })
+  @uionrender(() => HooksSectionHandler)
+  left!: string;
+
+  @uielement("ngx-decaf-card-description", { content: "", col: 1 })
+  @uionrender(() => HooksSectionHandler)
+  main!: string;
+
+  @uielement("ngx-decaf-input", {
+    type: "search",
+    placeholder: "settings.hooks.manage.filter",
+    ariaLabel: "settings.hooks.manage.filter",
+    col: 2,
+  })
+  @uionrender(() => HooksSectionHandler)
+  right!: string;
+}
+
+/** First tab: the hooks, and the ones found in other tools. */
+@uilayout("ngx-decaf-section", 1)
+@model()
+export class HooksListModel extends Model {
+  constructor(args: ModelArg<HooksListModel> = {}) {
+    super(args);
+  }
+
+  @uislot(HooksFilterModel, { cols: 4, breakpoint: "medium" })
+  top!: string;
+
+  @uislot(DcfHarnessHooksSettingsComponent)
+  main!: string;
+}
+
+/** Second tab: the master switch, the defaults and the source files. */
+@uilayout("ngx-decaf-section", 1)
+@model()
+export class HooksPreferencesModel extends Model {
+  constructor(args: ModelArg<HooksPreferencesModel> = {}) {
+    super(args);
+  }
+
+  @uislot(DcfHarnessHooksAdvancedComponent)
   main!: string;
 }
 
@@ -42,18 +104,31 @@ export class HooksBodyModel extends Model {
 @uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
 @model()
 export class HooksLayoutModel extends HarnessLayoutModel {
-  /** Read by the settings page: the section draws its own title and frame. */
+  /** Read by the settings page: the section draws its own title and cards. */
   static readonly ownCard = true;
   // Components drawn by name: listed here, the build keeps them.
-  static ngxProviders = [DcfSectionComponent, DcfHarnessHooksSettingsComponent];
+  static ngxProviders = [
+    DcfSectionComponent,
+    DcfSelectComponent,
+    DcfIconComponent,
+    DcfInputFieldComponent,
+    DcfHarnessSettingsTabsComponent,
+    DcfHarnessHooksSettingsComponent,
+    DcfHarnessHooksAdvancedComponent,
+  ];
 
   constructor(args: ModelArg<HooksLayoutModel> = {}) {
     super(args);
   }
 
-  @uichild(HooksTopModel.name, "ngx-decaf-section", { breakpoint: "medium" })
+  @uislot(HooksHeadingModel, { flexMode: true, breakpoint: "medium" })
   override top!: string;
 
-  @uichild(HooksBodyModel.name, "ngx-decaf-section", { framed: true, padding: "blank", breakpoint: "medium" })
+  @uislot(DcfHarnessSettingsTabsComponent, {
+    tabs: [
+      { title: "settings.hooks.title", layout: HooksListModel },
+      { title: "settings.hooks.preferences", layout: HooksPreferencesModel },
+    ],
+  })
   override main!: string;
 }

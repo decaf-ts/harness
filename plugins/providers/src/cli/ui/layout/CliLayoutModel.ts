@@ -9,7 +9,7 @@
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
 import { DcfCrudFieldComponent, DcfRendererComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsItemComponent, harnessSettingsCardSurfaceClass } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessProvidersListComponent } from "../../../ui/components/list/list.component";
 import { DcfHarnessProvidersModelsComponent } from "../../../ui/components/models/models.component";
@@ -159,6 +159,7 @@ export class CliLayoutModel extends HarnessLayoutModel {
   // The frame and the columns of the providers section (`ProvidersLayoutModel`).
   @uislot(CliBodyModel, {
     framed: true,
+    className: harnessSettingsCardSurfaceClass,
     cols: 4,
     breakpoint: "medium",
     gap: "small",

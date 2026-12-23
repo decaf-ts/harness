@@ -114,7 +114,7 @@ export const GENERAL_SECTION: {
       blocks: [],
     },
     {
-      ...group("theme", "appearance", ["fontSize"], HarnessThemeSettingsComponent),
+      ...group("theme", "appearance", ["fontSize", "wideFontSize"], HarnessThemeSettingsComponent),
       label: "settings.general.tabs.theme",
       blocks: [
         group("branding", "branding", ["harnessName", "logo", "favicon"]),

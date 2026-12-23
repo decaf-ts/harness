@@ -2,7 +2,8 @@
  * @module harness-commands/ui/layout/CommandsLayoutModel
  * @description Layout of the commands section of the settings.
  * @summary `top` holds the title with its buttons, the row that picks what is listed and the title of the list;
- * `main` is the framed section with the rows. The section brings its own frame, so the settings page draws no card.
+ * `main` the rows, whose component draws the settings card. The section brings its own title and card, so the settings
+ * page draws none.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import {
@@ -18,6 +19,7 @@ import {
   DcfSectionComponent,
   DcfSelectComponent,
 } from "@decaf-ts/for-angular";
+import { harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessCommandsListComponent } from "../components/list/list.component";
 import { CommandsFilterHandler } from "../handlers/filter.handler";
@@ -37,48 +39,18 @@ export class CommandsHeadingModel extends Model {
     super(args);
   }
 
-  @uielement("ngx-decaf-card-title", {
-    content: "settings.menu.commands",
-    translatable: true,
-    ariaLevel: "1",
-    col: "expand",
-  })
+  @uielement("ngx-decaf-card-title", { ...harnessSettingsHeading.title, content: "settings.menu.commands" })
   top!: string;
 
-  @uielement("ngx-decaf-button", {
-    label: "settings.commands.import",
-    type: "button",
-    fill: "outline",
-    size: "small",
-    col: "auto",
-  })
+  @uielement("ngx-decaf-button", { ...harnessSettingsHeading.secondary, label: "settings.commands.import" })
   @uionclick(() => CommandsHeadingHandler)
   left!: string;
 
-  // `@uielement` sets the `name` input of the icon, its glyph, to the property, which the engine needs
-  // there to find the click. The nested `props` are applied after it, so `name` comes first and empty.
-  // The icon translates no label.
-  @uielement("ngx-decaf-icon", {
-    name: "",
-    props: { name: "refresh" },
-    button: true,
-    fill: "outline",
-    color: "primary",
-    shape: "rounded",
-    size: 16,
-    className: "h-[calc(var(--dcf-control-height)-0.5rem)] dark:border-primary-300! dark:text-primary-300!",
-    col: "auto",
-  })
+  @uielement("ngx-decaf-icon", harnessSettingsHeading.refresh)
   @uionclick(() => CommandsHeadingHandler)
   main!: string;
 
-  @uielement("ngx-decaf-button", {
-    label: "settings.commands.new",
-    type: "button",
-    color: "primary",
-    size: "small",
-    col: "auto",
-  })
+  @uielement("ngx-decaf-button", { ...harnessSettingsHeading.primary, label: "settings.commands.new" })
   @uionclick(() => CommandsHeadingHandler)
   right!: string;
 }
@@ -119,7 +91,7 @@ export class CommandsFilterModel extends Model {
 }
 
 /**
- * @description Over the frame: `top` the heading, `bottom` what is listed, `footer` the title of the list
+ * @description Over the card: `top` the heading, `bottom` what is listed, `footer` the title of the list
  * @class CommandsTopModel
  * @extends Model
  */
@@ -142,7 +114,7 @@ export class CommandsTopModel extends Model {
 }
 
 /**
- * @description Inside the frame: the rows, which the library has no list for
+ * @description The rows, in their settings card
  * @class CommandsBodyModel
  * @extends Model
  */
@@ -158,14 +130,14 @@ export class CommandsBodyModel extends Model {
 }
 
 /**
- * @description Commands section: `top` over the frame, `main` the framed rows
+ * @description Commands section: `top` over the card, `main` the rows
  * @class CommandsLayoutModel
  * @extends HarnessLayoutModel
  */
 @uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
 @model()
 export class CommandsLayoutModel extends HarnessLayoutModel {
-  /** Read by the settings page: the section draws its own title and frame. */
+  /** Read by the settings page: the section draws its own title and card. */
   static readonly ownCard = true;
   // Components drawn by name: listed here, the build keeps them.
   static ngxProviders = [
@@ -183,7 +155,6 @@ export class CommandsLayoutModel extends HarnessLayoutModel {
   @uichild(CommandsTopModel.name, "ngx-decaf-section", { breakpoint: "medium" })
   override top!: string;
 
-  // The rows bring their own inset, so their lines reach the frame.
-  @uichild(CommandsBodyModel.name, "ngx-decaf-section", { framed: true, padding: "blank", breakpoint: "medium" })
+  @uichild(CommandsBodyModel.name, "ngx-decaf-section", { padding: "blank", breakpoint: "medium" })
   override main!: string;
 }

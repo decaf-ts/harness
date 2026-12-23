@@ -285,7 +285,7 @@ export class DcfHarnessProvidersCliService implements ProvidersViewState {
     }
   }
 
-  /** The switch of the header and the order and switches of the models, as the parts ask them. */
+  /** The switch of the header and the switches of the models, as the parts ask them. */
   patch({ enabled, models }: ProviderUpdateRequest): void {
     const change: CliUpdateRequest = {};
     if (enabled !== undefined) change.on = enabled;

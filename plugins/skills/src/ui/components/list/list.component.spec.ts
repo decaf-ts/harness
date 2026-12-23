@@ -100,7 +100,6 @@ describe("DcfHarnessSkillsListComponent", () => {
     const view = await mount();
 
     expect(view.all("skills-row").map((item) => item.dataset["skill"])).toEqual(["alpha", "beta"]);
-    expect(view.q("skills-heading")?.textContent?.trim()).toBe("Installed 2");
     // No "Installed" or "Not installed" beside the switch: the switch says it, the label is for screen readers.
     expect(view.all("skills-toggle").map((item) => item.textContent?.trim())).toEqual(["Enable skill", "Enable skill"]);
     expect(view.all("skills-toggle").map((item) => item.querySelector("input")!.checked)).toEqual([true, false]);
@@ -109,7 +108,6 @@ describe("DcfHarnessSkillsListComponent", () => {
     view.component.search.set("ALP");
     view.fixture.detectChanges();
     expect(view.all("skills-row")).toHaveLength(1);
-    expect(view.q("skills-heading")?.textContent?.trim()).toBe("Installed 1");
   });
 
   it("switches a skill through excludedSkills", async () => {
@@ -130,6 +128,9 @@ describe("DcfHarnessSkillsListComponent", () => {
     transport.deleteSkill.mockResolvedValueOnce(rows.slice(1)).mockResolvedValue([]);
     const view = await mount(transport);
     document.body.appendChild(view.fixture.nativeElement);
+    // The layout draws the search field.
+    const search = document.body.appendChild(document.createElement("input"));
+    search.type = "search";
     const buttons = () => view.all("skills-delete").map((item) => item.querySelector("button")!);
     expect(buttons().map((button) => button.disabled)).toEqual([false, false, true]);
     expect(view.all("skills-row")[2].textContent).toContain("not in the global skills folder");
@@ -153,7 +154,8 @@ describe("DcfHarnessSkillsListComponent", () => {
     await view.click(view.all("skills-delete")[0]);
     expect(component.confirmDelete).toHaveBeenLastCalledWith("linked", true);
     expect(view.all("skills-row")).toHaveLength(0);
-    expect(document.activeElement).toBe(view.q("skills-search")!.querySelector("input"));
+    expect(document.activeElement).toBe(search);
+    search.remove();
   });
 
   it("previews a skill source", async () => {
@@ -187,7 +189,8 @@ describe("DcfHarnessSkillsListComponent", () => {
     const view = await mount(makeTransport([row("gone", { error: "source-missing", content: "" })]));
 
     expect(view.q("skills-missing")?.textContent).toContain("Source missing: gone");
-    await view.click(view.q("skills-rescan"));
+    await view.component.rescan();
+    await settle(view.fixture);
     expect(view.transport.refreshSkillLibrary).toHaveBeenCalled();
     await view.click(view.q("skills-consolidate"));
     expect(view.transport.consolidateSkillLibrary).toHaveBeenCalled();
@@ -196,7 +199,8 @@ describe("DcfHarnessSkillsListComponent", () => {
 
   it("imports the selected candidates from collapsed groups", async () => {
     const view = await mount();
-    await view.click(view.q("skills-import"));
+    await view.component.openImport();
+    await settle(view.fixture);
 
     expect(view.all("skills-group")).toHaveLength(2);
     expect(view.all("skills-candidate")).toHaveLength(0);
@@ -232,7 +236,8 @@ describe("DcfHarnessSkillsListComponent", () => {
 
   it("selects and clears one group with its checkbox", async () => {
     const view = await mount();
-    await view.click(view.q("skills-import"));
+    await view.component.openImport();
+    await settle(view.fixture);
 
     await view.click(view.all("skills-group-check")[0]);
     expect(view.q("skills-selected")?.textContent?.trim()).toBe("1/1 selected");
@@ -250,7 +255,8 @@ describe("DcfHarnessSkillsListComponent", () => {
       rows: [],
     });
     const view = await mount(transport);
-    await view.click(view.q("skills-import"));
+    await view.component.openImport();
+    await settle(view.fixture);
     await view.click(view.q("skills-select-all"));
     await view.click(view.q("skills-run-import"));
 

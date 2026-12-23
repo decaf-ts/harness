@@ -778,7 +778,7 @@ pass-through to a vendor fetcher, no quota cooldown, and no CLI launcher.
   `<workspace>/.harness/settings[.local].json`), per-hook switch, confirmed
   enable, import from Claude Code and Codex switched off, `deny` before `ask`.
   Left out: protected hooks, plugin hooks and mods. Ours only: project
-  hooks run after sha256 trust, and the "Advanced" group.
+  hooks run after sha256 trust, and the "Settings" tab.
 - Ported behavior: the seven Claude Code events and five Codex events on the
   core seams `agent/created`, `agent/pre-step` (step 0 input), `tools/pre-execute`,
   `tools/post-execute`, `agent/turn-stop-decision` and `session/event`
@@ -1496,6 +1496,6 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
   patch overlay, route or tool turns them off or removes them (409); `GET /plugins` marks them `locked`. The core plugin was
   `@decaf-ts/harness-settings`: a patch overlay that names it is read with the new name (`src/backend/server/patch.ts`).
 - **Ported:** the upstream preferences as fields of `GeneralSettings`: default session
-  permission, language, font size of the whole application (shown in the Theme tab), work details and send behaviour while busy.
+  permission, language, font size of the whole application, for narrow and for wide windows (shown in the Theme tab), work details and send behaviour while busy.
 - **Differs:** upstream *Steer* adds a message to the running turn. The agent loop here reads its input only at the start of a
   turn, so the second behaviour is *Stop and send*. Work details has no *Compact* level: *Standard* already folds the tool calls.

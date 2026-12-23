@@ -24,8 +24,10 @@ export interface HarnessGeneralValues {
   sessionPermission: "" | "agent" | "edits" | "auto" | "full";
   /** Language of the interface; empty keeps the one of the browser. */
   language: "" | "en" | "pt";
-  /** Text size of the conversation, in pixels. */
+  /** Text size in windows narrower than 1400px, in pixels. */
   fontSize: number;
+  /** Text size in windows of 1400px or more, in pixels. */
+  wideFontSize: number;
   /** How much of the tool calls the conversation shows. */
   workDetail: "standard" | "detailed" | "verbose";
   /** What sending does while the agent is running. */

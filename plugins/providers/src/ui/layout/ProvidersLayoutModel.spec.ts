@@ -78,6 +78,8 @@ describe('providers settings', () => {
       models: vi.fn(),
       testModel: vi.fn(async () => ({ ok: true, latencyMs: 7 })),
       pinnedSessions: vi.fn(async () => []),
+      getDefault: vi.fn(async () => undefined),
+      setDefault: vi.fn(async (provider, model) => ({ provider, model, updatedAt: 1 })),
     };
     TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -191,7 +193,11 @@ describe('providers settings', () => {
     expect(grid.classList).toContain('dcf-grid-divider');
     // The library line, in the border colour of the theme; the frame is the section around the grid.
     expect(grid.classList).toContain('[&>*::before]:border-[var(--dcf-harness-color-border)]!');
-    expect(grid.closest('ngx-decaf-section')!.firstElementChild!.classList).toContain('border');
+    const frame = grid.closest('ngx-decaf-section')!.firstElementChild!;
+    expect(frame.classList).toContain('border');
+    // The surface of the settings card, on the frame only and without clipping its menus.
+    expect(frame.matches('.dcf-card:not(.bg-transparent, .overflow-hidden)')).toBe(true);
+    expect(all('section.dcf-card')).toEqual([frame]);
     expect(grid.classList).toContain('max-[640px]:[&>*::before]:hidden');
     expect(grid.classList).toContain('gap-y-3');
     expect(grid.classList).not.toContain('items-center');
@@ -531,28 +537,83 @@ describe('providers settings', () => {
     expect(transport['update'].mock.calls.at(-1)![1].models[0]).toEqual({ id: 'alpha', name: 'First', enabled: false });
   });
 
-  it('turns a model off and reorders by drag and by the arrows: the order is the preference', async () => {
+  const star = (id: string): HTMLButtonElement =>
+    find<HTMLButtonElement>(`[data-model="${id}"] [data-testid="provider-model-default"] button`)!;
+
+  it('turns a model off, which then cannot be the default', async () => {
     await open(provider('acme'));
     await flip(switchOf('provider-model-enabled', '[data-model="alpha"] '));
     expect(transport['update']).toHaveBeenLastCalledWith('acme', {
       models: [{ id: 'alpha', contextWindow: 1000, enabled: false }, { id: 'beta' }],
     });
-    find('[data-model="beta"] [data-handle] button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    await settle();
-    expect(modelIds()).toEqual(['beta', 'alpha']);
-    expect(document.activeElement).toBe(find('[data-model="beta"] [data-handle] button'));
-    const complete = vi.fn();
-    find('ion-reorder-group')!.dispatchEvent(new CustomEvent('ionReorderEnd', { detail: { from: 0, to: 1, complete } }));
-    await settle();
-    expect(complete).toHaveBeenCalledWith(false);
-    expect(modelIds()).toEqual(['alpha', 'beta']);
+    expect(star('alpha').disabled).toBe(true);
+    expect(star('beta').disabled).toBe(false);
   });
 
-  it('filters a long list, where the order cannot change', async () => {
+  it('sets the default model, says which one it is and shows why the server refused', async () => {
+    transport['getDefault'].mockResolvedValue({ provider: 'acme', model: 'alpha', updatedAt: 1 });
+    await open(provider('acme'), provider('other'));
+    const badged = (): string[] =>
+      all('[data-testid="provider-model-default-badge"]').map((badge) => badge.closest<HTMLElement>('[data-model]')!.dataset['model']!);
+    await until(() => expect(badged()).toEqual(['alpha']));
+    expect(star('alpha').getAttribute('aria-pressed')).toBe('true');
+    expect(star('beta').getAttribute('aria-pressed')).toBe('false');
+    expect(star('beta').getAttribute('aria-label')).toBe('Use beta as the default model');
+
+    transport['setDefault'].mockRejectedValueOnce(new Error('not offered'));
+    star('beta').click();
+    await settle();
+    expect(find('[data-testid="provider-models-notice"]')!.textContent).toContain('not offered');
+    expect(badged()).toEqual(['alpha']);
+
+    star('beta').click();
+    await settle();
+    expect(transport['setDefault']).toHaveBeenLastCalledWith('acme', 'beta');
+    expect(badged()).toEqual(['beta']);
+    expect(find('[data-testid="provider-models-notice"]')!.textContent!.trim()).toBe('');
+    // The same model id of another provider is not the default.
+    await click('provider-tab-other');
+    await until(() => expect(input('baseUrl').value).toBe('https://other.test/v1'));
+    expect(badged()).toEqual([]);
+  });
+
+  it('deletes a model from its row once accepted, and reads the default again', async () => {
+    transport['getDefault'].mockResolvedValue({ provider: 'acme', model: 'alpha', updatedAt: 1 });
+    await open(provider('acme'));
+    const confirm = vi
+      .spyOn(DcfHarnessProvidersModelsComponent.prototype as unknown as { confirmDeletion: (id: string) => Promise<boolean> }, 'confirmDeletion')
+      .mockResolvedValue(false);
+    const trash = '[data-model="alpha"] ';
+    expect(find(`${trash}[data-testid="provider-model-row-delete"] button`)!.getAttribute('aria-label')).toBe('Delete model alpha');
+    await click('provider-model-row-delete', trash);
+    expect(confirm).toHaveBeenCalledWith('alpha');
+    expect(transport['update']).not.toHaveBeenCalled();
+    confirm.mockResolvedValue(true);
+    // The server clears a default whose model is gone.
+    transport['getDefault'].mockResolvedValue(undefined);
+    await click('provider-model-row-delete', trash);
+    await until(() => expect(modelIds()).toEqual(['beta']));
+    expect(transport['update']).toHaveBeenCalledExactlyOnceWith('acme', { models: [{ id: 'beta' }] });
+    expect(document.activeElement).toBe(find('[data-model="beta"] [data-testid="provider-model-row-delete"] button'));
+    await until(() => expect(find('[data-testid="provider-model-default-badge"]')).toBeNull());
+  });
+
+  it('filters a long list', async () => {
     await open(provider('acme', { models: Array.from({ length: 9 }, (_, index) => ({ id: `m${index}` })) }));
     await type(find<HTMLInputElement>('[data-testid="provider-models-search"] input')!, 'm3');
     await until(() => expect(modelIds()).toEqual(['m3']));
-    expect(find<HTMLButtonElement>('[data-handle] button')!.disabled).toBe(true);
+    expect(find('ion-list [data-testid="provider-model-row"]')).not.toBeNull();
+  });
+
+  it('draws the models of the next provider after a search with no match', async () => {
+    const models = Array.from({ length: 9 }, (_, index) => ({ id: `m${index}` }));
+    await open(provider('acme', { models }), provider('other'));
+    await type(find<HTMLInputElement>('[data-testid="provider-models-search"] input')!, 'zzz');
+    await until(() => expect(modelIds()).toEqual([]));
+    await click('provider-tab-other');
+    await until(() => expect(modelIds()).toEqual(['alpha', 'beta']));
+    await click('provider-tab-acme');
+    await until(() => expect(modelIds()).toHaveLength(9));
   });
 
   it('writes nothing of one provider into another when the arrows are faster than the form', async () => {

@@ -1,12 +1,13 @@
 /**
  * @module harness-providers/ui/components/models
  * @description Models of the provider on screen.
- * @summary A list the library has no control for: each row has its own actions (drag or move with
- * the arrows, test, edit, switch), and the list asks the provider for its models. The window that
+ * @summary The infinite list of the settings, whose rows have their own actions (make it the default, test,
+ * edit, delete, switch), and which asks the provider for its models. The window that
  * adds or edits one is the model `CustomProviderModel` drawn by the renderer. Every change is a
- * patch of the service. The models of an installed program (`state.program`) are only fetched,
- * ordered and switched, and show their reasoning levels.
+ * patch of the service. The models of an installed program (`state.program`) are only fetched
+ * and switched, and show their reasoning levels.
  */
+import { SlicePipe } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,10 +20,10 @@ import {
   model,
   signal,
   untracked,
+  viewChild,
   viewChildren,
 } from "@angular/core";
 import type { FormGroup } from "@angular/forms";
-import { IonReorder, IonReorderGroup } from "@ionic/angular";
 import {
   DcfAlertComponent,
   DcfBadgeComponent,
@@ -42,9 +43,11 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
+import { DcfHarnessSettingsRowsComponent } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@harness/ui";
 import { TranslateService } from "@ngx-translate/core";
 import { providerAddress } from "../../../shared/address";
+import type { ProviderDefaultView } from "../../../shared/contracts";
 import {
   CustomProviderModel,
   providerModelRecords,
@@ -91,14 +94,14 @@ function sizeOf(tokens: number): string {
     DcfCardComponent,
     DcfCheckboxComponent,
     DcfHarnessModalComponent,
+    DcfHarnessSettingsRowsComponent,
     HarnessInnerAriaDirective,
     DcfIconComponent,
     DcfRendererComponent,
     DcfSearchbarComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
-    IonReorder,
-    IonReorderGroup,
+    SlicePipe,
   ],
   templateUrl: "./models.component.html",
   styleUrl: "./models.component.scss",
@@ -138,8 +141,11 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
       .map((model, index) => ({ model, index }))
       .filter(({ model }) => `${model.id} ${model.name ?? ""}`.toLowerCase().includes(text));
   });
-  /** The order is changed on the full list only. */
-  protected readonly filtered = computed(() => this.rows().length !== this.models().length);
+  private readonly list = viewChild(DcfHarnessSettingsRowsComponent);
+  /** The provider and model new conversations start on. Not read for an installed program. */
+  private readonly defaultModel = signal<ProviderDefaultView | undefined>(undefined);
+  /** The last question about the default: an answer to an older one changes nothing. */
+  private defaultTurn = 0;
   protected readonly loading = signal(false);
   /** Whether "Advanced settings" is open. */
   protected readonly advancedOpen = signal(false);
@@ -189,7 +195,13 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
       untracked(() => {
         this.search.set("");
         this.notice.set(null);
+        this.list()?.restart();
       });
+    });
+    // Read again after every save: the server clears the default when its model is deleted or turned off.
+    if (!this.state.program) effect(() => {
+      this.state.selectedId();
+      if (!this.state.save().saving) void this.readDefault();
     });
   }
 
@@ -203,18 +215,39 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
     this.write(this.models().map((model, at) => (at === index ? { ...model, enabled } : model)));
   }
 
-  /** The end of a drag of `ion-reorder-group`. */
-  protected handleDrag(event: Event): void {
-    const detail = (event as CustomEvent<{ from: number; to: number; complete: (move?: boolean) => void }>).detail;
-    // The list is redrawn from the data: Ionic must not move the nodes itself.
-    detail.complete(false);
-    this.move(detail.from, detail.to);
+  protected isDefaultModel(id: string): boolean {
+    const stored = this.defaultModel();
+    return stored?.provider === this.state.selectedId() && stored.model === id;
   }
 
-  /** The arrows on the handle move a model; the focus follows it. */
-  protected handleKey(event: Event, index: number, direction: -1 | 1): void {
-    event.preventDefault();
-    if (this.move(index, index + direction)) this.focus(`[data-handle="${index + direction}"] button`);
+  /** The server takes as default only a model that the chat offers. */
+  protected canBeDefault(model: ProviderModelRecord): boolean {
+    const provider = this.state.current();
+    return !!provider?.enabled && provider.id !== DRAFT_PROVIDER && model.enabled !== false;
+  }
+
+  /** Makes a model the one new conversations start on. */
+  protected async setDefault(model: string): Promise<void> {
+    const provider = this.state.selectedId();
+    if (this.isDefaultModel(model)) return;
+    this.notice.set(null);
+    try {
+      // A model just turned on is on its way: the server has to know it.
+      await this.state.settled();
+      const stored = await this.transport.setDefault(provider, model);
+      this.defaultTurn += 1;
+      this.defaultModel.set(stored);
+    } catch (error) {
+      if (provider === this.state.selectedId())
+        this.notice.set({ key: "harness.ai.providers.actionError", reason: reasonOf(error) });
+    }
+  }
+
+  private async readDefault(): Promise<void> {
+    const turn = ++this.defaultTurn;
+    // Not answered: no model is shown as the default.
+    const stored = await this.transport.getDefault().catch(() => undefined);
+    if (turn === this.defaultTurn) this.defaultModel.set(stored);
   }
 
   /** Opens the window; the advanced fields start open when one has a value. */
@@ -226,22 +259,24 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
     this.state.editingModel.set({ index });
   }
 
-  /** Asks, then takes the model of the window out of the list. */
-  protected async deleteModel(): Promise<void> {
-    const open = this.window();
-    if (!open?.record) return;
-    const confirmed = await this.confirmDeletion(open.record.id);
-    // The window may have moved on while the question was open.
-    if (!confirmed || this.window() !== open) return;
+  /** Asks, then takes a model out of the list. The focus goes to the same button of the next row. */
+  protected async deleteModel(index: number, button = "data-delete"): Promise<void> {
+    const provider = this.state.selectedId();
+    const id = this.models()[index]?.id;
+    // The list may have moved on while the question was open.
+    if (!id || !(await this.confirmDeletion(id)) || provider !== this.state.selectedId()) return;
     this.state.editingModel.set(null);
-    this.write(this.models().filter((model) => model.id !== open.record!.id));
-    // The next row's same action, else the previous, else the add button.
-    const next = Math.min(open.index, this.models().length - 1);
-    this.focus(
-      next < 0
-        ? '[data-testid="provider-models-add"] button'
-        : `[data-edit="${next}"] button`
-    );
+    this.write(this.models().filter((model) => model.id !== id));
+    // Else the previous row, else the add button.
+    const rows = this.rows();
+    const next = rows.find((row) => row.index >= index) ?? rows.at(-1);
+    this.focus(next ? `[${button}="${next.index}"] button` : '[data-testid="provider-models-add"] button');
+  }
+
+  /** Deletes the model of the window. */
+  protected async deleteEdited(): Promise<void> {
+    const open = this.window();
+    if (open?.record) await this.deleteModel(open.index, "data-edit");
   }
 
   /** The confirmation of the library: whether the user accepted to delete the model. */
@@ -307,7 +342,10 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
       const added = providerModelRecords(result.models)
         .filter((model) => !known.has(model.id))
         .map((model) => ({ ...model, enabled: false }));
-      if (added.length) this.write([...this.models(), ...added]);
+      if (added.length) {
+        this.write([...this.models(), ...added]);
+        this.list()?.restart();
+      }
       this.notice.set({ key: "harness.ai.providers.fetched", count: added.length });
     } catch (error) {
       if (asked === this.asked())
@@ -395,21 +433,16 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
       },
     ]);
     this.state.editingModel.set(null);
-    // A row just added takes the focus.
-    if (open.index < 0) this.focus(`[data-handle="${this.models().length}"] button`);
+    // A row just added is the last one, and takes the focus.
+    if (open.index < 0) {
+      this.list()?.showAll();
+      this.focus(`[data-edit="${this.models().length}"] button`);
+    }
     this.write(
       open.index < 0
         ? [...this.models(), record]
         : this.models().map((model, at) => (at === open.index ? record : model))
     );
-  }
-
-  private move(from: number, to: number): boolean {
-    const models = [...this.models()];
-    if (this.filtered() || to < 0 || to >= models.length || from === to) return false;
-    models.splice(to, 0, ...models.splice(from, 1));
-    this.write(models);
-    return true;
   }
 
   private write(models: ProviderModelRecord[]): void {

@@ -32,7 +32,7 @@
   <div role="status" data-testid="provider-models-notice">
     @if (notice(); as message) {
       <p [class]="resolvedTheme().label">
-        {{ message.key | translate: { reason: message.reason ?? "", count: message.count ?? 0 } }}
+        {{ message.key | translate: { reason: message.reason ?? "", count: message.count ?? 0, message: message.reason ?? "" } }}
       </p>
     }
   </div>
@@ -47,32 +47,21 @@
     />
   }
 
-  @if (models().length) {
+  @if (rows().length) {
     <ngx-decaf-card size="blank">
-    <ion-reorder-group [class]="resolvedTheme().list" [disabled]="filtered()" (ionReorderEnd)="handleDrag($event)">
-      @for (row of rows(); track row.model.id) {
+    <ngx-decaf-harness-settings-rows #list [rows]="rows()">
+      @for (row of rows() | slice: 0 : list.count(); track row.model.id) {
         @let model = row.model;
         @let test = state.modelTests()[testKey(model)];
-        <div [class]="resolvedTheme().row" data-testid="provider-model-row" [attr.data-model]="model.id">
+        @let isDefault = isDefaultModel(model.id);
+        <div role="listitem" [class]="resolvedTheme().row" data-testid="provider-model-row" [attr.data-model]="model.id">
           <div [class]="resolvedTheme().line">
-            <ion-reorder>
-              <ngx-decaf-button
-                type="button"
-                fill="clear"
-                color="medium"
-                size="small"
-                shape="round"
-                [className]="resolvedTheme().handle"
-                [attr.data-handle]="row.index"
-                [ariaLabel]="'harness.ai.providers.moveModel' | translate: { model: model.id }"
-                [disabled]="filtered()"
-                (keydown.arrowup)="handleKey($event, row.index, -1)"
-                (keydown.arrowdown)="handleKey($event, row.index, 1)"
-              >
-                <ngx-decaf-icon name="grip-vertical" size="small" aria-hidden="true" />
-              </ngx-decaf-button>
-            </ion-reorder>
             <span [class]="resolvedTheme().id">{{ model.name || model.id }}</span>
+            @if (isDefault) {
+              <ngx-decaf-badge fill="solid" color="primary" size="small" data-testid="provider-model-default-badge">
+                {{ "harness.ai.providers.defaultBadge" | translate }}
+              </ngx-decaf-badge>
+            }
             @if (model.contextWindow) {
               <ngx-decaf-badge fill="outline" color="dark" shape="rounded" size="small">{{ sizeOf(model.contextWindow) }}</ngx-decaf-badge>
             }
@@ -85,6 +74,19 @@
               <ngx-decaf-badge fill="outline" color="dark" size="small">{{ "harness.ai.providers.vision" | translate }}</ngx-decaf-badge>
             }
             @if (!state.program) {
+              <ngx-decaf-button
+                type="button"
+                fill="clear"
+                [color]="isDefault ? 'primary' : 'medium'"
+                size="small"
+                data-testid="provider-model-default"
+                [ariaPressed]="isDefault"
+                [ariaLabel]="'harness.ai.providers.setDefaultModel' | translate: { model: model.id }"
+                [disabled]="!canBeDefault(model)"
+                (clickEvent)="setDefault(model.id)"
+              >
+                <ngx-decaf-icon name="star" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
               <ngx-decaf-button
                 type="button"
                 fill="clear"
@@ -113,6 +115,18 @@
               >
                 <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
               </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                fill="clear"
+                color="medium"
+                size="small"
+                data-testid="provider-model-row-delete"
+                [attr.data-delete]="row.index"
+                [ariaLabel]="'harness.ai.providers.deleteModelNamed' | translate: { model: model.id }"
+                (clickEvent)="deleteModel(row.index)"
+              >
+                <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
             }
             <ngx-decaf-checkbox
               data-testid="provider-model-enabled"
@@ -138,9 +152,9 @@
           </div>
         </div>
       }
-    </ion-reorder-group>
+    </ngx-decaf-harness-settings-rows>
     </ngx-decaf-card>
-  } @else {
+  } @else if (!models().length) {
     <ngx-decaf-alert
       data-testid="provider-models-empty"
       color="light"
@@ -171,7 +185,7 @@
   }
   <div dcfModalFooter [class]="resolvedTheme().footer">
     @if (window()?.record) {
-      <ngx-decaf-button type="button" color="danger" fill="outline" size="small" data-testid="provider-model-delete" (clickEvent)="deleteModel()">
+      <ngx-decaf-button type="button" color="danger" fill="outline" size="small" data-testid="provider-model-delete" (clickEvent)="deleteEdited()">
         {{ "harness.ai.providers.deleteModel" | translate }}
       </ngx-decaf-button>
     }

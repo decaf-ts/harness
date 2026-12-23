@@ -44,8 +44,8 @@ With a width and no props write `@uislot(X, {}, { layout: 1 })`: after an `undef
 The inner models extend `Model`. A routed page of the application extends `HarnessPageModel` instead: there only `main`
 is drawn, and every other position is a region of the whole application (`shell.top`, ...). Never use it in a plugin section.
 
-The old form (`@uichild` for a position, `@uislot(X, "main")`) still works; the commands, skills and hooks layouts still
-have it (TICKET-23-12-2026-03). Do not copy it.
+The old form (`@uichild` for a position, `@uislot(X, "main")`) still works; the commands layout still
+has it (TICKET-23-12-2026-03). Do not copy it.
 
 ## Skeleton to copy
 

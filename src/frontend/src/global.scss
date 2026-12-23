@@ -147,6 +147,12 @@ ngx-decaf-imenu[data-menu-instant] aside.dcf-menu-panel {
   color: var(--dcf-harness-color-primary-contrast);
 }
 
+// The library checkbox keeps its own corner (`rounded-md`, 6px): the 8px the harness gives that step
+// turn its 20px box into a blob.
+input[type="checkbox"] {
+  --radius-md: 0.375rem;
+}
+
 // Library switch (checkbox with `switcher`): label text on the left, switch on the right. The
 // library scales track and knob from the field height token, so no size is set here.
 ngx-decaf-checkbox label:has(> input[role="switch"]) {

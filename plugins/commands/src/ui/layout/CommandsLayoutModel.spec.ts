@@ -136,13 +136,15 @@ afterEach(() => {
 });
 
 describe("commands section of the settings", () => {
-  it("draws title, buttons, filter and count over one frame, and only the rows inside it", async () => {
+  it("draws title, buttons, filter and count over one card, and only the rows inside it", async () => {
     await open();
     const Layout = await new CommandsPlugin().layout();
     expect((Layout as unknown as { ownCard: boolean }).ownCard).toBe(true);
-    const frames = all("section.border");
+    const frames = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-harness-modal"));
     expect(frames).toHaveLength(1);
-    expect(frames[0].querySelectorAll('[data-testid="commands-row"]')).toHaveLength(2);
+    expect(frames[0].closest("ngx-decaf-harness-settings-card")).not.toBeNull();
+    expect(all("section.border")).toHaveLength(0);
+    expect(frames[0].querySelectorAll('ion-list [role="listitem"][data-testid="commands-row"]')).toHaveLength(2);
     const over = [
       find('[role="heading"][aria-level="1"]'),
       ...["Import", "Refresh commands", "New"].map((name) =>
@@ -262,7 +264,10 @@ describe("commands section of the settings", () => {
     await until(() => expect(document.activeElement).toBe(trash()[2]));
 
     component.confirmDelete = async () => true;
-    transport.list.mockResolvedValue({ commands: rows.slice(1), diagnostics: [] });
+    // Slow, as over a network: the list stays on screen while it is read again.
+    transport.list.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve({ commands: rows.slice(1), diagnostics: [] }), 20))
+    );
     await click(all('[data-testid="commands-row-delete"]')[0]);
     expect(transport.delete).toHaveBeenCalledWith("global:alpha");
     // the next row cannot be deleted, so the one after it takes the focus

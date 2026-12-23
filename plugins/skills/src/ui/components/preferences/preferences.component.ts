@@ -12,7 +12,7 @@ import {
   getNgxToast,
 } from "@decaf-ts/for-angular";
 import { SkillSettings, skillPreferencesFromValues, skillSettingsValues } from "@decaf-ts/harness/shared";
-import { DcfHarnessSettingsFormComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsFormComponent } from "@decaf-ts/harness-core/ui";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { TranslateService } from "@ngx-translate/core";
 import { SKILL_LIBRARY_TRANSPORT } from "../../transport/token";
@@ -28,7 +28,7 @@ import { harnessSkillsPreferencesTheme } from "./theme";
   selector: "ngx-decaf-harness-skills-preferences",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfRendererComponent, DcfTranslatePipe],
+  imports: [DcfHarnessSettingsCardComponent, DcfRendererComponent, DcfTranslatePipe],
   templateUrl: "./preferences.component.html",
 })
 export class DcfHarnessSkillsPreferencesComponent implements OnInit {

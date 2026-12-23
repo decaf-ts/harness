@@ -2,9 +2,10 @@
  * @module harness-skills/ui/layout/SkillsLayoutModel.spec
  * @summary The skills screen drawn for real from its layout model.
  */
+import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { DcfRendererComponent, I18nParser } from "@decaf-ts/for-angular";
+import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../i18n/en.json";
@@ -36,6 +37,8 @@ async function open() {
     skillLibrary: vi.fn().mockResolvedValue([
       { name: "alpha", dir: "alpha", description: "Does alpha.", enabled: true, path: "/s/alpha", content: "A" },
     ]),
+    refreshSkillLibrary: vi.fn(async () => transport.skillLibrary()),
+    scanSkillImports: vi.fn().mockResolvedValue([]),
     skillPreferences: vi.fn(async () => saved),
     saveSkillPreferences: vi.fn(async (next: typeof stored) => void (saved = next)),
   };
@@ -51,6 +54,8 @@ async function open() {
   translate.setTranslation("en", en);
   translate.use("en");
   const Layout = await new SkillsPlugin().layout();
+  // The engine keeps the injector of the first screen it drew, destroyed when another spec file drew it: the toast needs a live one.
+  NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
   fixture = TestBed.createComponent(DcfRendererComponent);
   fixture.componentRef.setInput("model", new Layout());
   document.body.appendChild(fixture.nativeElement);
@@ -66,15 +71,37 @@ afterEach(() => {
 });
 
 describe("skills section of the settings", () => {
-  it("draws the title over the preferences and the list, and saves keeping the switched-off names", async () => {
+  it("draws the title line, then the list and the preferences as tabs, and saves keeping the switched-off names", async () => {
     const transport = await open();
-    const frames = [...document.querySelectorAll("section.border")];
-    expect(frames).toHaveLength(2);
-    expect(frames[0].querySelector('[data-testid="crud-form"]')).not.toBeNull();
-    expect(frames[1].querySelector('[data-testid="skills-row"]')).not.toBeNull();
-    expect(find('[role="heading"][aria-level="1"]')!.textContent).toContain("Skills");
+    const all = (selector: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(selector)];
+    const button = (name: string): HTMLButtonElement =>
+      all("button").find((item) => (item.textContent!.trim() || item.getAttribute("aria-label")) === name) as HTMLButtonElement;
+    const title = find('[role="heading"][aria-level="1"]')!;
+    expect(title.textContent).toContain("Skills");
+    for (const part of [title, button("Import"), button("Scan again")]) expect(part.closest('[role="tabpanel"]')).toBeNull();
+    expect(all('[role="tab"]').map((tab) => tab.textContent!.trim())).toEqual(["Installed", "Settings"]);
+    expect(all('[role="tab"]')[0].getAttribute("aria-selected")).toBe("true");
+    const [list, preferences] = all('[role="tabpanel"]');
+    expect(list.querySelector('.dcf-card ion-list [data-testid="skills-row"]')).not.toBeNull();
+    expect(preferences.querySelector('.dcf-card [data-testid="crud-form"]')).not.toBeNull();
+    expect(all("section.border")).toHaveLength(0);
     expect(find<HTMLInputElement>('input[name="customRoots"]')!.value).toBe("/a, /b");
     expect(document.body.textContent).not.toContain("settings.");
+
+    const count = (): string => list.querySelector("ngx-decaf-card-description")!.textContent!.trim();
+    const search = list.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(count()).toBe("Installed 1");
+    for (const [text, shown] of [["zzz", "Installed 0"], ["", "Installed 1"]]) {
+      search.value = text;
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      await until(() => expect(count()).toBe(shown));
+    }
+    button("Import").click();
+    await until(() => expect(find('[data-testid="skills-import-dialog"]')).not.toBeNull());
+    expect(transport.scanSkillImports).toHaveBeenCalledOnce();
+    find<HTMLElement>('[data-testid="modal-controls"] button:last-of-type')?.click();
+    button("Scan again").click();
+    await until(() => expect(transport.refreshSkillLibrary).toHaveBeenCalledOnce());
 
     // Saving, in the same screen: the library engine keeps the injector of the first one it drew.
     const roots = find<HTMLInputElement>('input[name="customRoots"]')!;

@@ -2131,7 +2131,11 @@
       },
       "fontSize": {
         "label": "Font size",
-        "description": "Text size in pixels. It affects the whole application."
+        "description": "Text size of the whole application, in pixels, in windows narrower than 1400 pixels."
+      },
+      "wideFontSize": {
+        "label": "Font size on wide screens",
+        "description": "Text size of the whole application, in pixels, in windows 1400 pixels wide or more."
       },
       "workDetail": {
         "label": "Work details",

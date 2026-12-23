@@ -6,6 +6,7 @@
  * buttons, the scope and the search are in the layout model. It also names the refresh button of the heading, a
  * library icon button that translates no label.
  */
+import { SlicePipe } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,11 +29,13 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import {
+  DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPreviewComponent,
+  DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
   harnessSettingsRowTheme,
-  harnessSettingsRowsClass,
+  nameRefreshButton,
 } from "@decaf-ts/harness-core/ui";
 import type { CustomCommandRow } from "../../../shared/types.js";
 import { confirmCommandDelete } from "../../helpers/confirm";
@@ -59,10 +62,13 @@ import { harnessCommandsListTheme, type IHarnessCommandsListTheme } from "./them
     DcfEmptyStateComponent,
     DcfHarnessCommandsFormComponent,
     DcfHarnessCommandsImportComponent,
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsPreviewComponent,
+    DcfHarnessSettingsRowsComponent,
     DcfIconComponent,
     DcfTranslatePipe,
+    SlicePipe,
   ],
   templateUrl: "./list.component.html",
   styleUrl: "./list.component.scss",
@@ -76,21 +82,15 @@ export class DcfHarnessCommandsListComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
   protected readonly rowTheme = harnessSettingsRowTheme;
-  protected readonly rowsClass = harnessSettingsRowsClass;
   protected readonly confirmDelete = (linked?: boolean): Promise<boolean> =>
     confirmCommandDelete(this.translate, this.injector, linked);
 
   constructor() {
-    // The refresh button over the frame is the library icon, which translates no label and takes
+    // The refresh button over the card is the library icon, which translates no label and takes
     // none from the model: it is named here, in the language of the moment. After every render, because
     // the heading may be drawn after this list.
-    const label = toSignal<string>(this.translate.stream("settings.commands.refresh"));
-    afterEveryRender(() => {
-      const name = label();
-      const page: ParentNode = this.host.nativeElement.closest(".ion-page") ?? this.host.nativeElement.ownerDocument;
-      const button = page.querySelector('ngx-decaf-icon button use[href$="#tabler-refresh"]')?.closest("button");
-      if (name) button?.setAttribute("aria-label", name);
-    });
+    const label = toSignal(this.translate.stream("settings.commands.refresh"), { initialValue: "" });
+    afterEveryRender(() => nameRefreshButton(this.host.nativeElement, label()));
   }
 
   ngOnInit(): void {

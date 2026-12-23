@@ -3,356 +3,267 @@
   data-testid="hooks-settings"
   [attr.aria-label]="'settings.hooks.title' | translate"
 >
-  <div [class]="theme.section">
-    <div [class]="theme.toolbar">
-      <div [class]="theme.scope">
-        <ngx-decaf-select
-          [for]="uid() + '-scope'"
-          name="hooks-scope"
-          [required]="true"
-          [clearInput]="false"
-          [className]="theme.input"
-          data-testid="hooks-scope"
-          [ariaLabel]="'settings.hooks.scopeLabel' | translate"
-          [options]="scopeOptions()"
-          [translatable]="true"
-          [value]="workspaceId() || 'user'"
-          (changeEvent)="selectScope($event)"
-        ></ngx-decaf-select>
-      </div>
-      @if (isProject()) {
-        <div [class]="theme.scope">
-          <ngx-decaf-select
-            [for]="uid() + '-file'"
-            name="hooks-file"
-            [required]="true"
-            [clearInput]="false"
-            [className]="theme.input"
-            data-testid="hooks-file"
-            [ariaLabel]="'settings.hooks.manage.settingsFile' | translate"
-            [options]="fileOptions"
-            [value]="file()"
-            (changeEvent)="selectFile($event)"
-          ></ngx-decaf-select>
-        </div>
-      }
-      <span [class]="theme.count">
-        {{ "settings.hooks.title" | translate }}
-        <span [class]="theme.muted" data-testid="hooks-count">{{
-          total()
-        }}</span>
-      </span>
-      <div [class]="theme.search">
-        <ngx-decaf-input
-          type="search"
-          autocomplete="off"
-          [for]="uid() + '-filter'"
-          name="hooks-filter"
-          [className]="theme.input"
-          data-testid="hooks-filter"
-          [ariaLabel]="'settings.hooks.manage.filter' | translate"
-          [placeholder]="'settings.hooks.manage.filter' | translate"
-          [value]="filter()"
-          (inputEvent)="filter.set(valueOf($event))"
-        ></ngx-decaf-input>
-      </div>
+  @if (isProject()) {
+    <div [class]="theme.scope">
+      <ngx-decaf-select
+        [for]="uid() + '-file'"
+        name="hooks-file"
+        [required]="true"
+        [clearInput]="false"
+        [className]="theme.input"
+        data-testid="hooks-file"
+        [ariaLabel]="'settings.hooks.manage.settingsFile' | translate"
+        [options]="fileOptions"
+        [value]="file()"
+        (changeEvent)="selectFile($event)"
+      ></ngx-decaf-select>
     </div>
-
-    @if (success()) {
-      <p [class]="theme.success" role="status" data-testid="hooks-success">
-        {{ success() | translate }}
-      </p>
-    }
-
-    @if (!loading() && !failed() && (!pluginOn() || !hooksOn())) {
-      <div [class]="theme.warning" role="status" data-testid="hooks-off">
-        <span>{{ "settings.hooks.manage.off" | translate }}</span>
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.button"
-          data-testid="hooks-turn-on"
-          [disabled]="busy() !== ''"
-          (clickEvent)="turnOn()"
-        >
-          {{ "settings.hooks.manage.turnOn" | translate }}
-        </ngx-decaf-button>
-      </div>
-    }
-
-    @if (untrusted(); as state) {
-      <div
-        [class]="theme.warningBlock"
-        role="status"
-        data-testid="hooks-untrusted"
-      >
-        <p [class]="theme.rowTitle">
-          {{ "settings.hooks.manage.untrustedTitle" | translate }}
-        </p>
-        <ul [class]="theme.commands">
-          @for (command of state.commands; track $index) {
-            <li>
-              <code [class]="theme.code">{{ command }}</code>
-            </li>
-          }
-        </ul>
-        <div>
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.button"
-            data-testid="hooks-trust-project"
-            [disabled]="busy() !== ''"
-            (clickEvent)="trust()"
-          >
-            {{ "settings.hooks.trust" | translate }}
-          </ngx-decaf-button>
-        </div>
-      </div>
-    }
-
-    <div [class]="theme.headingRow">
-      <h4 [class]="theme.heading" data-testid="hooks-heading">
-        {{
-          (isProject()
-            ? "settings.hooks.manage.projectGroup"
-            : "settings.hooks.manage.userGroup"
-          ) | translate
-        }}
-        {{ entries().length }}
-      </h4>
-      <div [class]="theme.actions">
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.iconButton"
-          data-testid="hooks-refresh"
-          [ariaLabel]="'settings.hooks.manage.refresh' | translate"
-          (clickEvent)="load()"
-        >
-          <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
-        </ngx-decaf-button>
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.buttonPrimary"
-          data-testid="hooks-new"
-          [disabled]="!pluginOn()"
-          (clickEvent)="openForm()"
-        >
-          {{ "settings.hooks.manage.new" | translate }}
-        </ngx-decaf-button>
-      </div>
-    </div>
-
-    @if (loading()) {
-      <p [class]="theme.notice" role="status" data-testid="hooks-loading">
-        {{ "settings.hooks.loading" | translate }}
-      </p>
-    } @else if (failed()) {
-      <div [class]="theme.error" role="alert" data-testid="hooks-load-error">
-        <span>{{ "settings.hooks.manage.loadError" | translate }}</span>
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.button"
-          data-testid="hooks-retry"
-          (clickEvent)="load()"
-        >
-          {{ "settings.hooks.retry" | translate }}
-        </ngx-decaf-button>
-      </div>
-    }
-  </div>
-  @if (!loading() && !failed()) {
-    @if (entries().length) {
-      <ul [class]="rowsClass + ' ' + theme.list" data-testid="hooks-list">
-        @for (row of entries(); track row.id) {
-          <li data-testid="hooks-row">
-            <ngx-decaf-harness-settings-item
-              [theme]="theme.rowItem"
-              [literal]="true"
-              [label]="row.command"
-              [className]="row.enabled ? '' : theme.dimmed"
-            >
-              <div itemText [class]="theme.rowMain">
-                <p [class]="theme.muted">
-                  {{ "settings.hooks.manage.fieldEvent" | translate }}:
-                  {{ row.event }}
-                  @if (row.matcher) {
-                    · {{ "settings.hooks.manage.confirmMatcher" | translate }}:
-                    {{ row.matcher }}
-                  }
-                </p>
-                <p [class]="theme.muted">
-                  @if (!isProject()) {
-                    {{
-                      "settings.hooks.manage.origin." + (row.origin ?? "created")
-                        | translate
-                    }}
-                  }
-                  @if (row.timeoutSec !== undefined) {
-                    {{ row.timeoutSec }}s
-                  }
-                </p>
-              </div>
-              <div
-                [class]="theme.rowControls"
-                role="group"
-                [attr.aria-label]="row.command"
-              >
-                <span [class]="theme.badge">{{
-                  row.dialect === "codex" ? "Codex" : "Claude Code"
-                }}</span>
-                @if (busy() === "row:" + row.id) {
-                  <ngx-decaf-spinner />
-                }
-                <!-- A native switch: its state follows the server, never the click. -->
-                <button
-                  type="button"
-                  role="switch"
-                  [class]="theme.switch"
-                  data-testid="hooks-switch"
-                  [attr.aria-checked]="row.enabled"
-                  [attr.aria-label]="
-                    ('settings.hooks.manage.switchEnable' | translate) +
-                    ' · ' +
-                    row.command
-                  "
-                  [disabled]="busy() !== ''"
-                  (click)="toggle(row)"
-                >
-                  <span [class]="theme.knob" aria-hidden="true"></span>
-                </button>
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.iconButton"
-                  data-testid="hooks-edit"
-                  [ariaLabel]="
-                    ('settings.hooks.manage.edit' | translate) +
-                    ' · ' +
-                    row.command
-                  "
-                  (clickEvent)="openForm(row)"
-                >
-                  <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
-                </ngx-decaf-button>
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.iconButton"
-                  data-testid="hooks-delete"
-                  [ariaLabel]="
-                    ('settings.hooks.manage.delete' | translate) +
-                    ' · ' +
-                    row.command
-                  "
-                  (clickEvent)="deleting.set(row)"
-                >
-                  <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
-                </ngx-decaf-button>
-              </div>
-            </ngx-decaf-harness-settings-item>
-          </li>
-        }
-      </ul>
-    } @else {
-      <div [class]="theme.section">
-        <ngx-decaf-empty-state
-          data-testid="hooks-empty"
-          [title]="'settings.hooks.manage.empty'"
-          subtitle="settings.hooks.manage.emptyHint"
-        />
-      </div>
-    }
-
-    <div [class]="theme.section">
-      <h4 [class]="theme.heading">
-        {{ "settings.hooks.manage.legacyGroup" | translate }}
-      </h4>
-    </div>
-    @if (legacy().length) {
-      <ul [class]="rowsClass + ' ' + theme.list" data-testid="hooks-legacy">
-        @for (candidate of legacy(); track candidate.candidateId) {
-          <li data-testid="hooks-legacy-row">
-            <ngx-decaf-harness-settings-item
-              [theme]="theme.rowItem"
-              [literal]="true"
-              [label]="candidate.command"
-              [helperText]="candidate.sourceFile"
-            >
-              <p itemText [class]="theme.muted">
-                {{ candidate.event }}
-                @if (candidate.matcher) {
-                  · {{ candidate.matcher }}
-                }
-              </p>
-              <div [class]="theme.rowControls">
-                <span [class]="theme.badge">{{
-                  candidate.harness === "codex" ? "Codex" : "Claude Code"
-                }}</span>
-                @if (busy() === candidate.candidateId) {
-                  <ngx-decaf-spinner />
-                }
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.button"
-                  data-testid="hooks-import"
-                  [ariaLabel]="
-                    ('settings.hooks.manage.import' | translate) +
-                    ' · ' +
-                    candidate.command
-                  "
-                  [disabled]="busy() !== ''"
-                  (clickEvent)="requestImport(candidate)"
-                >
-                  {{ "settings.hooks.manage.import" | translate }}
-                </ngx-decaf-button>
-              </div>
-            </ngx-decaf-harness-settings-item>
-          </li>
-        }
-      </ul>
-    } @else {
-      <div [class]="theme.section">
-        <ngx-decaf-empty-state
-          data-testid="hooks-legacy-empty"
-          [title]="'settings.hooks.manage.legacyEmpty'"
-        />
-      </div>
-    }
   }
 
-  <div [class]="theme.advanced">
-    <div [class]="theme.section">
+  @if (success()) {
+    <p [class]="theme.success" role="status" data-testid="hooks-success">
+      {{ success() | translate }}
+    </p>
+  }
+
+  @if (!loading() && !failed() && (!pluginOn() || !hooksOn())) {
+    <div [class]="theme.warning" role="status" data-testid="hooks-off">
+      <span>{{ "settings.hooks.manage.off" | translate }}</span>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="hooks-turn-on"
+        [disabled]="busy() !== ''"
+        (clickEvent)="turnOn()"
+      >
+        {{ "settings.hooks.manage.turnOn" | translate }}
+      </ngx-decaf-button>
+    </div>
+  }
+
+  @if (untrusted(); as state) {
+    <div
+      [class]="theme.warningBlock"
+      role="status"
+      data-testid="hooks-untrusted"
+    >
+      <p [class]="theme.rowTitle">
+        {{ "settings.hooks.manage.untrustedTitle" | translate }}
+      </p>
+      <ul [class]="theme.commands">
+        @for (command of state.commands; track $index) {
+          <li>
+            <code [class]="theme.code">{{ command }}</code>
+          </li>
+        }
+      </ul>
       <div>
         <ngx-decaf-button
           type="button"
           [unstyled]="true"
-          [className]="theme.disclosure"
-          data-testid="hooks-advanced-toggle"
-          [ariaExpanded]="advancedOpen()"
-          (clickEvent)="advancedOpen.set(!advancedOpen())"
+          [className]="theme.button"
+          data-testid="hooks-trust-project"
+          [disabled]="busy() !== ''"
+          (clickEvent)="trust()"
         >
-          <ngx-decaf-icon
-            [name]="advancedOpen() ? 'chevron-up' : 'chevron-down'"
-            size="small"
-            aria-hidden="true"
-          />
-          {{ "settings.hooks.manage.advanced" | translate }}
+          {{ "settings.hooks.trust" | translate }}
         </ngx-decaf-button>
       </div>
     </div>
-    @if (advancedOpen()) {
-      <ngx-decaf-harness-hooks-advanced
-        [apiBaseUrl]="apiBaseUrl()"
-        [apiToken]="apiToken()"
-        (changed)="load()"
-      />
+  }
+
+  <ngx-decaf-harness-settings-card
+    [title]="
+      ((isProject()
+        ? 'settings.hooks.manage.projectGroup'
+        : 'settings.hooks.manage.userGroup'
+      ) | translate) +
+      ' ' +
+      entries().length
+    "
+  >
+    @if (loading() || failed()) {
+      <div [class]="theme.section">
+        @if (loading()) {
+          <p [class]="theme.notice" role="status" data-testid="hooks-loading">
+            {{ "settings.hooks.loading" | translate }}
+          </p>
+        } @else if (failed()) {
+          <div [class]="theme.error" role="alert" data-testid="hooks-load-error">
+            <span>{{ "settings.hooks.manage.loadError" | translate }}</span>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.button"
+              data-testid="hooks-retry"
+              (clickEvent)="load()"
+            >
+              {{ "settings.hooks.retry" | translate }}
+            </ngx-decaf-button>
+          </div>
+        }
+      </div>
+    } @else {
+      @if (entries().length) {
+        <ngx-decaf-harness-settings-rows #list [rows]="entries()" data-testid="hooks-list">
+          @for (row of entries() | slice: 0 : list.count(); track row.id) {
+            <div role="listitem" data-testid="hooks-row">
+              <ngx-decaf-harness-settings-item
+                [theme]="theme.rowItem"
+                [literal]="true"
+                [label]="row.command"
+                [className]="row.enabled ? '' : theme.dimmed"
+              >
+                <div itemText [class]="theme.rowMain">
+                  <p [class]="theme.muted">
+                    {{ "settings.hooks.manage.fieldEvent" | translate }}:
+                    {{ row.event }}
+                    @if (row.matcher) {
+                      · {{ "settings.hooks.manage.confirmMatcher" | translate }}:
+                      {{ row.matcher }}
+                    }
+                  </p>
+                  <p [class]="theme.muted">
+                    @if (!isProject()) {
+                      {{
+                        "settings.hooks.manage.origin." + (row.origin ?? "created")
+                          | translate
+                      }}
+                    }
+                    @if (row.timeoutSec !== undefined) {
+                      {{ row.timeoutSec }}s
+                    }
+                  </p>
+                </div>
+                <div
+                  [class]="theme.rowControls"
+                  role="group"
+                  [attr.aria-label]="row.command"
+                >
+                  <span [class]="theme.badge">{{
+                    row.dialect === "codex" ? "Codex" : "Claude Code"
+                  }}</span>
+                  @if (busy() === "row:" + row.id) {
+                    <ngx-decaf-spinner />
+                  }
+                  <!-- A native switch: its state follows the server, never the click. -->
+                  <button
+                    type="button"
+                    role="switch"
+                    [class]="theme.switch"
+                    data-testid="hooks-switch"
+                    [attr.aria-checked]="row.enabled"
+                    [attr.aria-label]="
+                      ('settings.hooks.manage.switchEnable' | translate) +
+                      ' · ' +
+                      row.command
+                    "
+                    [disabled]="busy() !== ''"
+                    (click)="toggle(row)"
+                  >
+                    <span [class]="theme.knob" aria-hidden="true"></span>
+                  </button>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.iconButton"
+                    data-testid="hooks-edit"
+                    [ariaLabel]="
+                      ('settings.hooks.manage.edit' | translate) +
+                      ' · ' +
+                      row.command
+                    "
+                    (clickEvent)="openForm(row)"
+                  >
+                    <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
+                  </ngx-decaf-button>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.iconButton"
+                    data-testid="hooks-delete"
+                    [ariaLabel]="
+                      ('settings.hooks.manage.delete' | translate) +
+                      ' · ' +
+                      row.command
+                    "
+                    (clickEvent)="deleting.set(row)"
+                  >
+                    <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+                  </ngx-decaf-button>
+                </div>
+              </ngx-decaf-harness-settings-item>
+            </div>
+          }
+        </ngx-decaf-harness-settings-rows>
+      } @else {
+        <div [class]="theme.section">
+          <ngx-decaf-empty-state
+            data-testid="hooks-empty"
+            [title]="'settings.hooks.manage.empty'"
+            subtitle="settings.hooks.manage.emptyHint"
+          />
+        </div>
+      }
     }
-  </div>
+  </ngx-decaf-harness-settings-card>
+
+  @if (!loading() && !failed()) {
+    <ngx-decaf-harness-settings-card title="settings.hooks.manage.legacyGroup">
+      @if (legacy().length) {
+        <ngx-decaf-harness-settings-rows #list [rows]="legacy()" data-testid="hooks-legacy">
+          @for (candidate of legacy() | slice: 0 : list.count(); track candidate.candidateId) {
+            <div role="listitem" data-testid="hooks-legacy-row">
+              <ngx-decaf-harness-settings-item
+                [theme]="theme.rowItem"
+                [literal]="true"
+                [label]="candidate.command"
+                [helperText]="candidate.sourceFile"
+              >
+                <p itemText [class]="theme.muted">
+                  {{ candidate.event }}
+                  @if (candidate.matcher) {
+                    · {{ candidate.matcher }}
+                  }
+                </p>
+                <div [class]="theme.rowControls">
+                  <span [class]="theme.badge">{{
+                    candidate.harness === "codex" ? "Codex" : "Claude Code"
+                  }}</span>
+                  @if (busy() === candidate.candidateId) {
+                    <ngx-decaf-spinner />
+                  }
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.button"
+                    data-testid="hooks-import"
+                    [ariaLabel]="
+                      ('settings.hooks.manage.import' | translate) +
+                      ' · ' +
+                      candidate.command
+                    "
+                    [disabled]="busy() !== ''"
+                    (clickEvent)="requestImport(candidate)"
+                  >
+                    {{ "settings.hooks.manage.import" | translate }}
+                  </ngx-decaf-button>
+                </div>
+              </ngx-decaf-harness-settings-item>
+            </div>
+          }
+        </ngx-decaf-harness-settings-rows>
+      } @else {
+        <div [class]="theme.section">
+          <ngx-decaf-empty-state
+            data-testid="hooks-legacy-empty"
+            [title]="'settings.hooks.manage.legacyEmpty'"
+          />
+        </div>
+      }
+    </ngx-decaf-harness-settings-card>
+  }
 </section>
 
 <ngx-decaf-harness-modal

@@ -109,7 +109,8 @@ describe("HarnessPreferencesService general preferences", () => {
 });
 
 describe("HarnessPreferencesService font size", () => {
-  const inline = () => document.documentElement.style.getPropertyValue("--dcf-font-size");
+  const { style } = document.documentElement;
+  const inline = () => ["--dcf-font-size-narrow", "--dcf-font-size-wide"].map((name) => style.getPropertyValue(name));
   let stored: HarnessGeneralValues;
 
   async function start(preferences: Partial<HarnessGeneralValues>): Promise<HarnessPreferencesService> {
@@ -138,48 +139,24 @@ describe("HarnessPreferencesService font size", () => {
     return service;
   }
 
-  afterEach(() => document.documentElement.style.removeProperty("--dcf-font-size"));
-
-  it("leaves no inline value at the default and drives the base size otherwise", async () => {
-    const service = await start({ fontSize: 14 });
-    expect(inline()).toBe("");
+  it("leaves no inline value at the defaults and writes each size on its own variable", async () => {
+    const service = await start({});
+    expect(inline()).toEqual(["", ""]);
     await service.saveGeneral({ fontSize: 18 });
     TestBed.tick();
-    expect(inline()).toBe("1.125rem");
-    await service.saveGeneral({ fontSize: 14 });
+    expect(inline()).toEqual(["1.125rem", ""]);
+    await service.saveGeneral({ fontSize: 14, wideFontSize: 20 });
     TestBed.tick();
-    expect(inline()).toBe("");
+    expect(inline()).toEqual(["", "1.25rem"]);
+    // The stylesheet picks one of them: an inline value of its own would beat the width of the window.
+    expect(style.getPropertyValue("--dcf-font-size")).toBe("");
   });
 
-  it("drops the override when the service dies, so specs share the document", async () => {
-    await start({ fontSize: 20 });
-    expect(inline()).toBe("1.25rem");
+  it("drops the overrides when the service dies, so specs share the document", async () => {
+    await start({ fontSize: 20, wideFontSize: 22 });
+    expect(inline()).toEqual(["1.25rem", "1.375rem"]);
     TestBed.resetTestingModule();
     TestBed.tick();
-    expect(inline()).toBe("");
-  });
-
-  it("never sends a touch screen below 16px", async () => {
-    const coarse = vi.spyOn(window, "matchMedia").mockImplementation(
-      (query) =>
-        ({
-          matches: query === "(pointer: coarse)",
-          media: query,
-          onchange: null,
-          addListener: () => undefined,
-          removeListener: () => undefined,
-          addEventListener: () => undefined,
-          removeEventListener: () => undefined,
-          dispatchEvent: () => false,
-        }) as MediaQueryList
-    );
-    try {
-      await start({ fontSize: 12 });
-      expect(inline()).toBe("1rem");
-      await start({ fontSize: 14 });
-      expect(inline()).toBe("");
-    } finally {
-      coarse.mockRestore();
-    }
+    expect(inline()).toEqual(["", ""]);
   });
 });

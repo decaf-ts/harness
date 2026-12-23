@@ -23,7 +23,8 @@ in place of the two direct `@decaf-ts/for-angular` entries
 After the imports, `variables.css` holds only the wanted differences: the
 library name overridden by a `--dcf-harness-*` token (for example
 `--color-success: var(--dcf-harness-color-success)`), the text scale pointer
-(`--text-theme-sm: var(--dcf-font-size)`), the theme primary channels for the
+(`--text-theme-sm: var(--dcf-font-size)`), the base text size (`--dcf-font-size`, from
+the setting of the narrow or, from 1400px, of the wide windows), the theme primary channels for the
 library's dark icons and diagram rings (`--dcf-color-primary-rgb`,
 `--dcf-focus-ring`), and the sidebar geometry. Everything the library already
 declares with the same value is not repeated; the Tailwind utilities inline
