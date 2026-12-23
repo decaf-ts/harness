@@ -82,8 +82,8 @@
               [label]="'harness.ai.cli.tokenOf' | translate: { name: profile.name }"
               helperText="harness.ai.cli.help.token"
             >
-              <div [class]="resolvedTheme().field" (keydown.enter)="saveToken(profile.id)">
-                <div [class]="resolvedTheme().grow">
+              <div [class]="resolvedTheme().field">
+                <div [class]="resolvedTheme().grow" (keydown.enter)="saveToken(profile.id)">
                   <ngx-decaf-input
                     type="password"
                     [name]="'cli-token-' + profile.id"
@@ -115,8 +115,8 @@
     </ul>
 
     <ngx-decaf-harness-settings-item label="harness.ai.cli.newProfile" helperText="harness.ai.cli.help.newProfile">
-      <div [class]="resolvedTheme().field" (keydown.enter)="create()">
-        <div [class]="resolvedTheme().grow">
+      <div [class]="resolvedTheme().field">
+        <div [class]="resolvedTheme().grow" (keydown.enter)="create()">
           <ngx-decaf-input
             type="text"
             name="cli-new-profile"

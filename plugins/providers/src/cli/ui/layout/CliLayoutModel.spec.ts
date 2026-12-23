@@ -375,8 +375,13 @@ describe('the tab of the CLIs', () => {
     create.value = 'Work';
     create.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
+    // Enter on the button is its click alone, or the profile would be asked for twice.
+    find('[data-testid="cli-profile-create"] button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(cli['createProfile']).not.toHaveBeenCalled();
     await click('cli-profile-create');
     expect(cli['createProfile']).toHaveBeenCalledExactlyOnceWith('claude', 'Work');
+    // The button is off again: the focus stays on the field.
+    await until(() => expect(document.activeElement).toBe(create));
     const row = () => find('[data-testid="cli-profile-row"][data-profile="p1"]')!;
     expect(row().querySelector('code')!.textContent).toBe('login-of-p1');
     expect(row().querySelector('[data-testid="cli-profile-remove"] button')!.getAttribute('aria-label')).toBe('Remove the profile Work');

@@ -153,6 +153,7 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
     await this.act(async () => {
       await this.transport.createProfile(view.id, name);
       this.newName.set("");
+      this.focus("cli-new-profile");
       await this.read(this.key());
     });
   }
@@ -173,6 +174,7 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
     await this.act(async () => {
       await this.transport.updateProfile(view.id, profile, { token });
       this.typeToken(profile, "");
+      this.focus(`cli-token-${profile}`);
       this.tokenSaved.set(profile);
       await this.state.load();
     });
@@ -186,7 +188,7 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
       await this.transport.removeProfile(view.id, profile.id);
       await this.read(this.key());
       // Its row is gone: the field that makes another one takes the focus.
-      setTimeout(() => this.host.nativeElement.querySelector<HTMLInputElement>('input[name="cli-new-profile"]')?.focus());
+      this.focus("cli-new-profile");
     });
   }
 
@@ -224,6 +226,11 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
     });
     // A newer read says by itself when it ends.
     if (read === this.reads) this.reading.set(false);
+  }
+
+  /** Puts the focus on a field once the screen is drawn: the button that was used is off or gone. */
+  private focus(name: string): void {
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.focus());
   }
 
   private async act(work: () => Promise<void>): Promise<void> {
