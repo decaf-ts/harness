@@ -33,7 +33,7 @@ override async saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings
 
 The conversion (`terminalSettingsFromValues`, `plugins/terminal/src/ui/transport/terminal-pty.client.ts`) leaves a blank number out, keeps zero and sends the default font as an empty text, which `formValues` turns back into the default entry of the select.
 
-A cleared select gives `null`, which the server refuses: `this.withDefaults(values, { field: default })` of `HarnessPlugin` puts the default back before the save (`plugins/voice/src/ui/plugin.ts`).
+A cleared select gives `null`, which the server refuses: `this.withDefaults(values, { field: default })` of `HarnessPlugin` puts the default back before the save (`plugins/gen-ui/src/ui/plugin.ts`).
 
 ## What the server does
 
