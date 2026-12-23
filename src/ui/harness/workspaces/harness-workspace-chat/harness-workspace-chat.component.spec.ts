@@ -1631,8 +1631,22 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(localStorage.getItem(CHAT_WIDTH_STORAGE_KEY)).toBe('784');
 
     region(800);
-    expect(variable()).toBe('704px');
+    expect(handles()).toEqual([]);
+    expect(variable()).toBe('768px');
     expect(localStorage.getItem(CHAT_WIDTH_STORAGE_KEY)).toBe('784');
+    localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
+  });
+
+  it.each([
+    ['900', '900px'],
+    ['abc', ''],
+  ])('reads the stored width %s', (stored, expected) => {
+    localStorage.setItem(CHAT_WIDTH_STORAGE_KEY, stored);
+    const second = TestBed.createComponent(HarnessWorkspaceChatComponent);
+    second.detectChanges();
+    const chatRoot = (second.nativeElement as HTMLElement).querySelector('[data-testid="workspace-chat"]') as HTMLElement;
+    expect(chatRoot.style.getPropertyValue('--dcf-chat-width')).toBe(expected);
+    second.destroy();
     localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
   });
 });

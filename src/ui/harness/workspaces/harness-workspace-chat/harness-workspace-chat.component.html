@@ -416,7 +416,7 @@
           [edge]="edge"
           [scale]="2"
           [min]="minWidth"
-          [max]="maxWidth()"
+          [max]="widthLimit()"
           [value]="handleWidth()"
           [label]="'harness.workspace.chat.resize' | translate"
           (valueChange)="widthPreference.set($event)"

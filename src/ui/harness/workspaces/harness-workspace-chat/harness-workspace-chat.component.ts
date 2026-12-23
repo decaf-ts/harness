@@ -131,6 +131,8 @@ const CHAT_DEFAULT_WIDTH = 768;
 const CHAT_MIN_WIDTH = 640;
 /** Room both sides keep free: handle offset (16px) plus the navigation rail (32px), twice. */
 const CHAT_WIDTH_GUTTERS = 96;
+/** Narrowest region with handles: the default column, the 32px of the handle frame and 16px a side. */
+const CHAT_HANDLES_MIN_REGION = 832;
 
 /** Reads the remembered column width; absent, corrupt or blocked storage gives `null`. */
 function loadWidth(): number | null {
@@ -227,21 +229,21 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   /** Measured width of the chat region; 0 until measured. */
   protected readonly regionWidth = signal(0);
   private regionObserver?: ResizeObserver;
-  private readonly widthLimit = computed(() =>
-    Math.max(CHAT_MIN_WIDTH, this.regionWidth() - CHAT_WIDTH_GUTTERS)
+  /** Widest column the user can drag to; never under the default, the region itself caps it. */
+  protected readonly widthLimit = computed(() =>
+    Math.max(CHAT_DEFAULT_WIDTH, this.regionWidth() - CHAT_WIDTH_GUTTERS)
   );
-  /** Whether the region leaves room to drag. */
+  /** Whether the region leaves room for the handles. */
   protected readonly canResizeWidth = computed(
-    () => this.regionWidth() - CHAT_WIDTH_GUTTERS > CHAT_MIN_WIDTH
+    () => this.regionWidth() >= CHAT_HANDLES_MIN_REGION
   );
   /** Column width on screen; a narrow region shrinks it without losing the preference. */
-  protected readonly handleWidth = computed(() => {
-    const preference = this.widthPreference();
-    // 32: the side padding of the transcript and the composer.
-    if (preference === null) return Math.min(CHAT_DEFAULT_WIDTH, this.regionWidth() - 32);
-    return Math.min(Math.max(preference, CHAT_MIN_WIDTH), this.widthLimit());
-  });
-  protected readonly maxWidth = computed(() => Math.max(this.widthLimit(), this.handleWidth()));
+  protected readonly handleWidth = computed(() =>
+    Math.min(
+      Math.max(this.widthPreference() ?? CHAT_DEFAULT_WIDTH, CHAT_MIN_WIDTH),
+      this.widthLimit()
+    )
+  );
   /** Value of `--dcf-chat-width`; `null` keeps the theme default. */
   protected readonly columnWidth = computed(() => {
     const preference = this.widthPreference();
