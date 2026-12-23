@@ -20,6 +20,10 @@ Decouple first, then one mechanical move, then the visual change, then the split
 
 **9** - 40 checks, 6 one-way doors, about 11,800 lines moved and a 1,700-line component split; the main screen of the product. It runs in batches with a handoff between them.
 
+## Tokens
+
+- implementer (batch A): not available
+
 ## Execution
 
 ### Batch A
