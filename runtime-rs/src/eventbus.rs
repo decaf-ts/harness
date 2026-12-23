@@ -1,6 +1,6 @@
 //! Cordis-compatible event dispatch core.
 //!
-//! Mirrors the five modes in `src/core/events/EventBus.ts`. The decaf-ts bus is
+//! Mirrors the five modes in `src/backend/core/events/EventBus.ts`. The decaf-ts bus is
 //! async because handlers may return promises and `parallel` awaits them; this
 //! core is synchronous, which is the language-level advantage the benchmark
 //! isolates. Handler semantics for `emit`, `parallel`, `serial`, and `bail` are

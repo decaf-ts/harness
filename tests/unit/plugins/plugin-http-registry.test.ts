@@ -18,7 +18,7 @@ import { HarnessError } from "../../../src/shared/errors";
 import {
   PluginHttpRegistry,
   type PluginRouteDescriptor,
-} from "../../../src/plugins/PluginHttpRegistry";
+} from "../../../src/backend/plugins/PluginHttpRegistry";
 
 const CONTROLLER_PLUGIN = "@decaf-ts/harness-lifecycle-fixture";
 const CONTROLLER_PREFIX = "/lifecycle-probe";

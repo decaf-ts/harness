@@ -79,7 +79,7 @@ PLUGINS.forEach((plugin, index) => {
 });
 
 const { startHarnessServer } = await import(
-  pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
+  pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
 const server = await startHarnessServer();

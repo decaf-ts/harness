@@ -11,10 +11,10 @@ import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REDACTED } from "@decaf-ts/harness-plugin-sdk";
-import { buildPluginDetail } from "../../../src/server/controllers/plugin-detail";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import type { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import type { PluginStatus } from "../../../src/plugins/types";
+import { buildPluginDetail } from "../../../src/backend/server/controllers/plugin-detail";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import type { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
 
 const MISSING = "No description provided by the plugin.";
 const MISSING_SECTION = "## What this plugin adds";

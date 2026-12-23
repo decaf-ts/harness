@@ -12,7 +12,7 @@ import {
   quotePosixArg,
   quotePosixArgv,
   shellMarkers,
-} from "../../../../src/core/tools/shell.service";
+} from "../../../../src/backend/core/tools/shell.service";
 
 describe("POSIX quoting and framing", () => {
   it("single-quotes one argument", () => {

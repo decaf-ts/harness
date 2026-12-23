@@ -1,10 +1,10 @@
 import "reflect-metadata";
-import { EventBus } from "../../../src/core/events/EventBus";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { HarnessError } from "../../../src/shared/errors";
 import type { LlmProviderContribution } from "../../../src/shared/llm/decorators";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import { createPluginContext } from "../../../src/plugins/contributions/context";
-import type { BundleContext } from "../../../src/plugins/types";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
+import type { BundleContext } from "../../../src/backend/plugins/types";
 
 function panel(id: string, pluginId?: string): any {
   return {

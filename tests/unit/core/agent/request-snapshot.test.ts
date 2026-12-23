@@ -4,8 +4,8 @@ import {
   REQUEST_SNAPSHOT_MAX_BYTES,
   REQUEST_SNAPSHOT_MAX_STRING_CHARS,
   buildRequestHeaderPayload,
-} from "../../../../src/core/agent/requestSnapshot";
-import type { LlmRequest } from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/agent/requestSnapshot";
+import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");

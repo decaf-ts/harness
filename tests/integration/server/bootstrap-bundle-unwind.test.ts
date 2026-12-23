@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   installReporter,
   newReport,
@@ -14,8 +14,8 @@ import {
   waitFor,
 } from "../../unit/core/tools/support";
 
-jest.mock("../../../src/plugins/builtin/index", () => {
-  const actual = jest.requireActual("../../../src/plugins/builtin/index");
+jest.mock("../../../src/backend/plugins/builtin/index", () => {
+  const actual = jest.requireActual("../../../src/backend/plugins/builtin/index");
   return {
     ...actual,
     resolveBundle: (name: string) => {
@@ -93,7 +93,7 @@ describe("harness server integration: bootstrap bundle unwinders await in revers
       let closeError: unknown;
       try {
         const { bootstrapHarnessServer } = await import(
-          "../../../src/server/bootstrap"
+          "../../../src/backend/server/bootstrap"
         );
         server = await bootstrapHarnessServer({
           profile: "base",

@@ -19,14 +19,14 @@
 | Dependency | Version | Role in system | Evidence |
 |------------|---------|----------------|----------|
 | @decaf-ts/core, db-decorators, decoration, decorator-validation, logging, injectable-decorators, ui-decorators | 1.x | decaf base stack: services, decorators, validation, logging, environment | package.json `dependencies` |
-| @decaf-ts/for-nest | ^1.2.0 | NestJS application layer (controllers, bootstrap, request contexts) | package.json; `src/server` |
+| @decaf-ts/for-nest | ^1.2.0 | NestJS application layer (controllers, bootstrap, request contexts) | package.json; `src/backend/server` |
 | @decaf-ts/for-angular | ^1.7.2 | Angular component library consumed by the client app | package.json; `src/frontend` |
 | @nestjs/* (common, core, platform-express, swagger) | ^12 | HTTP layer under for-nest | package.json `dependencies` |
 | @angular/* (core, router, forms, cdk, common, animations) | ^21.2 | Client app framework | package.json `dependencies` |
 | @ionic/angular + ionicons | ^9 | Mobile-style UI kit in the client | package.json `dependencies` |
 | @ngx-translate/core + http-loader | ^17 | i18n catalogues (`src/frontend/src/assets/i18n/`) | package.json; i18n dir |
 | rxjs, zone.js, reflect-metadata | 7.8 / 0.15 / 0.2 | Reactive transport + DI metadata | package.json `dependencies` |
-| @decaf-ts/integrations | ^1.8.0 | Generic plugin loader (`ObjectLoader`) + plugin SDK/scaffolder | src/plugins/PluginLoaderService.ts:357 |
+| @decaf-ts/integrations | ^1.8.0 | Generic plugin loader (`ObjectLoader`) + plugin SDK/scaffolder | src/backend/plugins/PluginLoaderService.ts:357 |
 
 ### 2b. Plugin packages (npm workspaces, `plugins/*`)
 
@@ -70,4 +70,4 @@ npm start               # dev server via bin/ng-serve.mjs
 - package.json (engines, workspaces, exports, scripts)
 - .env.template
 - .github/workflows/
-- src/plugins/PluginLoaderService.ts
+- src/backend/plugins/PluginLoaderService.ts

@@ -32,7 +32,7 @@ a new one.
 two before writing the first file: with only one of them the model ends up written twice.
 
 Authoritative docs (read before non-trivial work):
-`src/plugins/AGENTS.md`, `workdocs/plugin-development.md`, `workdocs/architecture.md`,
+`src/backend/plugins/AGENTS.md`, `workdocs/plugin-development.md`, `workdocs/architecture.md`,
 `PARITY.md` §1, §4.1, §4.3.
 
 ## 1. Scaffold
@@ -118,7 +118,7 @@ Rules from `plugins/dummy/AGENTS.md`:
 - **Export each service from `src/backend/index.ts`.** Imported only as a type, it is never registered and
   the plugin does not activate.
 - Services use core `@service("<key>")` with trailing contextual args resolved
-  via `logCtx(...)` (see `src/core/AGENTS.md`).
+  via `logCtx(...)` (see `src/backend/core/AGENTS.md`).
 
 ## 3. Manifest (`package.json`)
 
@@ -197,7 +197,7 @@ Heavier backend example: `plugins/terminal/src/backend/` (services with
 ### Rules of the server side
 
 - **A tool that writes, moves or deletes files** calls `assertSandboxWrite` (`assertSandboxMkdir` for a new folder) from
-  `src/core/tools/sandboxWrite.ts` before it changes anything. Never a copy of that decision; a change of several files is
+  `src/backend/core/tools/sandboxWrite.ts` before it changes anything. Never a copy of that decision; a change of several files is
   refused whole.
 - **A process** (shell, browser, runner): reserve its id and its place in the limit before it starts, so that two calls at once
   do not pass the limit. End it when its tab or session closes, when the session is archived, when the plugin is turned off and
@@ -313,7 +313,7 @@ npm --prefix plugins/<id> run test:unit
 ```
 
 Activation is allowlist-only. Install does not activate. The plugins of
-`DEFAULT_ENABLED_PLUGINS` (`src/core/config.ts`) are on in every boot, and the ones of `LOCKED_PLUGINS`
+`DEFAULT_ENABLED_PLUGINS` (`src/backend/core/config.ts`) are on in every boot, and the ones of `LOCKED_PLUGINS`
 (same file) can never be turned off; a new one in either needs the owner's word.
 
 - Config: `PLUGINS__ENABLED__0=<package-name>` (`plugins.enabled`);

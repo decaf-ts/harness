@@ -3,16 +3,16 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   FsEditTool,
   FsListTool,
   FsMetaTool,
   FsReadTool,
   FsWriteTool,
-} from "../../../../src/core/tools/builtin/fs.tool";
-import { StrReplaceTool } from "../../../../src/core/tools/builtin/str-replace.tool";
+} from "../../../../src/backend/core/tools/builtin/fs.tool";
+import { StrReplaceTool } from "../../../../src/backend/core/tools/builtin/str-replace.tool";
 import {
   installReporter,
   newReport,

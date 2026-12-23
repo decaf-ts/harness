@@ -18,7 +18,7 @@ Tailwind rules, `dcf-` prefix, library components first).
 
 `src/frontend/src/` may import only `@decaf-ts/harness/shared`,
 `<plugin>/shared`, `<plugin>/ui` and `@decaf-ts/harness-plugin-sdk`. It never
-imports `src/core`, `src/server` or `upstream/deepseek`. `eslint.config.js`
+imports `src/backend/core`, `src/backend/server` or `upstream/deepseek`. `eslint.config.js`
 at the root enforces this (`no-restricted-imports`).
 
 ## Layout

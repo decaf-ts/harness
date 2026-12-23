@@ -1,14 +1,14 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
 import { MemoryBlobStoreService } from "@decaf-ts/integrations/blob/memory";
-import { AttachmentService } from "../../../../src/core/attachment/AttachmentService";
-import { AttachmentStore } from "../../../../src/core/attachment/AttachmentStore";
+import { AttachmentService } from "../../../../src/backend/core/attachment/AttachmentService";
+import { AttachmentStore } from "../../../../src/backend/core/attachment/AttachmentStore";
 import {
   AttachmentForbiddenError,
   AttachmentNotFoundError,
   AttachmentTypeError,
-} from "../../../../src/core/attachment/errors";
-import type { AttachmentView } from "../../../../src/core/attachment/types";
+} from "../../../../src/backend/core/attachment/errors";
+import type { AttachmentView } from "../../../../src/backend/core/attachment/types";
 
 function ownerContext(owner: string): any {
   return { headers: { "x-harness-owner": owner } };

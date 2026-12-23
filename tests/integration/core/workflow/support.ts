@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import { Adapter, Repository, Service } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../../src/core/workflow/WorkflowService";
-import "../../../../src/core/studio/AgentProfileService";
-import "../../../../src/core/cost/CostService";
-import type { WorkflowService } from "../../../../src/core/workflow/WorkflowService";
-import type { AgentProfileService } from "../../../../src/core/studio/AgentProfileService";
-import type { CostService } from "../../../../src/core/cost/CostService";
+import "../../../../src/backend/core/workflow/WorkflowService";
+import "../../../../src/backend/core/studio/AgentProfileService";
+import "../../../../src/backend/core/cost/CostService";
+import type { WorkflowService } from "../../../../src/backend/core/workflow/WorkflowService";
+import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
+import type { CostService } from "../../../../src/backend/core/cost/CostService";
 
 const SERVICE_KEYS = [
   "harness-workflows",

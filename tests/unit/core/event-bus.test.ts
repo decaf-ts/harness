@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { BaseError } from "@decaf-ts/db-decorators";
-import { EventBus } from "../../../src/core/events/EventBus";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { HarnessError, SessionNotFoundError } from "../../../src/shared/errors";
 import { deferred } from "./helpers";
 

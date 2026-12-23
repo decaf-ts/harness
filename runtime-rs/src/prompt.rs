@@ -1,6 +1,6 @@
 //! Ordered system-prompt and tool-schema assembly.
 //!
-//! Mirrors the pure assembly path of `src/core/prompt/SystemPromptService.ts`
+//! Mirrors the pure assembly path of `src/backend/core/prompt/SystemPromptService.ts`
 //! (sections -> variables -> contexts -> tool providers -> admission/order ->
 //! render -> optional `system-prompt/assemble` waterfall). The parcel of state
 //! is explicit so the benchmark exercises the same work without the decaf
@@ -45,7 +45,7 @@ pub struct PromptAssembly {
 }
 
 /// Order admitted tools, mirroring `orderTools` in
-/// `src/core/prompt/SystemPromptService.ts`. With no `tool_order` the list is
+/// `src/backend/core/prompt/SystemPromptService.ts`. With no `tool_order` the list is
 /// alphabetical. When the rest marker is present, named tools keep their listed
 /// order and every unnamed tool is inserted at the marker (sorted by name).
 /// When the marker is absent the reference core appends the rest after the

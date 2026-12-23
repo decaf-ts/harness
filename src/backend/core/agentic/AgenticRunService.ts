@@ -1,0 +1,1517 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import { Observable } from "rxjs";
+import type { AgentProfileService } from "../studio/AgentProfileService";
+import type { AgentProfileView } from "../studio/types";
+import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
+import type { ResolvedAgentHierarchyNode } from "../hierarchy/types";
+import {
+  AgentLoopService,
+  type AgentTurnOptions,
+  type LlmServiceLike,
+} from "../agent/AgentLoopService";
+import { withHarnessContext } from "../context";
+import { AgenticBudgetExceededError, AgenticCancelledError, AgenticRunError, AgenticRunNotFoundError } from "./errors";
+import {
+  registerAgenticEventTypes,
+  AGENTIC_CANCEL_EVENT,
+  AGENTIC_CHILD_END_EVENT,
+  AGENTIC_DELEGATE_EVENT,
+  AGENTIC_ERROR_EVENT,
+  AGENTIC_RUN_END_EVENT,
+  AGENTIC_RUN_START_EVENT,
+  AGENTIC_SESSION_EVENT,
+  AGENTIC_WARNING_EVENT,
+} from "./events";
+import {
+  EventBus,
+  SESSION_EVENT_CHANNEL,
+} from "../events/EventBus";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
+import type { LlmSelector } from "../llm/LlmSelector";
+import type { LlmRequest, LlmResponse } from "../llm/LlmService";
+import type { LlmChunkHandler } from "../llm/LlmService";
+import type { SessionLogService } from "../session/SessionLogService";
+import type { SessionEvent } from "../../../shared/session/models";
+import {
+  SUBAGENT_CHILD_EVENT_TYPE,
+  SUBAGENT_DESCRIPTOR_EVENT_TYPE,
+} from "../subagent/events";
+import {
+  SUBAGENT_DESCRIPTOR_VERSION,
+  type SubagentDescriptor,
+} from "../subagent/types";
+import type { ToolRegistry } from "../tools/ToolRegistry";
+import type { LlmUsage } from "../llm/LlmService";
+import {
+  AgentDelegateTool,
+  type AgenticDelegateOutcome,
+} from "./AgentDelegateTool";
+import type {
+  AgenticChildResolution,
+  AgenticHierarchyResolution,
+  AgenticRunBudget,
+  AgenticRunBudgetInput,
+  AgenticRunDependencies,
+  AgenticRunEventFrame,
+  AgenticRunRequest,
+  AgenticRunStatus,
+  AgenticRunUsage,
+  AgenticRunView,
+  AgenticSessionMeta,
+} from "./types";
+
+const DEFAULT_BUDGET: AgenticRunBudget = {
+  maxDepth: 1,
+  maxChildren: 6,
+  maxSteps: 4,
+  maxTokens: 24_000,
+  maxOutputTokensPerCall: 1024,
+};
+
+const HARD_MAX_DEPTH = envLimit("HARNESS__AGENTIC__MAX_DEPTH", 3);
+const HARD_MAX_CHILDREN = envLimit("HARNESS__AGENTIC__MAX_CHILDREN", 12);
+const HARD_MAX_STEPS = envLimit("HARNESS__AGENTIC__MAX_STEPS", 8);
+const HARD_MAX_TOKENS = envLimit("HARNESS__AGENTIC__MAX_TOKENS", 100_000);
+const HARD_MAX_OUTPUT_TOKENS = envLimit(
+  "HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL",
+  4096
+);
+
+const MAX_PROMPT_CHARS = 20_000;
+
+const DELEGATION_TOOL_PREFIXES = [
+  "subagent_",
+  "pstack_",
+  "team_",
+  "agent_delegate_",
+];
+
+function envLimit(name: string, fallback: number): number {
+  if (typeof process === "undefined" || !process.env) return fallback;
+  const parsed = Number(process.env[name]);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function requiredText(value: unknown, field: string, max: number): string {
+  if (typeof value !== "string") {
+    throw new AgenticRunError(`${field} must be a string`, "INVALID_REQUEST");
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new AgenticRunError(`${field} must be a non-empty string`, "INVALID_REQUEST");
+  }
+  if (trimmed.length > max) {
+    throw new AgenticRunError(
+      `${field} must be at most ${max} characters`,
+      "INVALID_REQUEST"
+    );
+  }
+  return trimmed;
+}
+
+function positiveInt(value: unknown, fallback: number, hardMax: number): number {
+  if (value === undefined || value === null) return fallback;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new AgenticRunError("budget values must be positive integers", "INVALID_REQUEST");
+  }
+  return Math.min(parsed, hardMax);
+}
+
+function budgetFrom(input: AgenticRunBudgetInput | undefined): AgenticRunBudget {
+  const raw = input ?? {};
+  return {
+    maxDepth: positiveInt(raw.maxDepth, DEFAULT_BUDGET.maxDepth, HARD_MAX_DEPTH),
+    maxChildren: positiveInt(raw.maxChildren, DEFAULT_BUDGET.maxChildren, HARD_MAX_CHILDREN),
+    maxSteps: positiveInt(raw.maxSteps, DEFAULT_BUDGET.maxSteps, HARD_MAX_STEPS),
+    maxTokens: positiveInt(raw.maxTokens, DEFAULT_BUDGET.maxTokens, HARD_MAX_TOKENS),
+    maxOutputTokensPerCall: positiveInt(
+      raw.maxOutputTokensPerCall,
+      DEFAULT_BUDGET.maxOutputTokensPerCall,
+      HARD_MAX_OUTPUT_TOKENS
+    ),
+  };
+}
+
+function zeroUsage(): AgenticRunUsage {
+  return { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+}
+
+function usageTotal(usage: LlmUsage | undefined): number {
+  if (!usage) return 0;
+  if (typeof usage.totalTokens === "number") return usage.totalTokens;
+  return (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
+}
+
+function addUsage(target: AgenticRunUsage, usage: LlmUsage | undefined): void {
+  if (!usage) return;
+  target.inputTokens += usage.inputTokens ?? 0;
+  target.outputTokens += usage.outputTokens ?? 0;
+  target.totalTokens += usageTotal(usage);
+}
+
+function messageText(value: LlmResponse["message"]["content"]): string {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return "";
+  return value
+    .filter(
+      (block): block is { type?: string; text?: string } =>
+        Boolean(block) && typeof block === "object"
+    )
+    .filter((block) => block.type === "text" && typeof block.text === "string")
+    .map((block) => block.text as string)
+    .join("");
+}
+
+function turnText(response: LlmResponse | undefined): string {
+  return response ? messageText(response.message.content) : "";
+}
+
+function optionalText(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : undefined;
+}
+
+function settingsDelegates(settings: Record<string, any> | undefined): string[] {
+  if (!settings || typeof settings !== "object") return [];
+  const raw = settings.delegates ?? settings.children ?? settings.team;
+  if (!Array.isArray(raw)) return [];
+  const ids: string[] = [];
+  for (const entry of raw) {
+    const candidate =
+      typeof entry === "string"
+        ? entry
+        : entry && typeof entry === "object"
+          ? optionalText((entry as Record<string, unknown>).agentId) ??
+            optionalText((entry as Record<string, unknown>).id) ??
+            optionalText((entry as Record<string, unknown>).value)
+          : undefined;
+    if (candidate && !ids.includes(candidate)) ids.push(candidate);
+  }
+  return ids;
+}
+
+function toChildResolution(profile: AgentProfileView): AgenticChildResolution {
+  return {
+    agentId: profile.id,
+    name: profile.name,
+    description: profile.description,
+    persona: profile.persona ?? "",
+    model: optionalText(profile.model),
+    provider: optionalText(profile.provider),
+    tools: Array.isArray(profile.tools) ? [...profile.tools] : [],
+    memory: optionalText(profile.memory),
+    handoff: optionalText(profile.handoff),
+    settings: profile.settings,
+  };
+}
+
+function composeSystemPrompt(
+  profile: Pick<
+    AgenticChildResolution,
+    "name" | "persona" | "memory" | "handoff" | "instructions"
+  >,
+  children: readonly AgenticChildResolution[],
+  toolName?: string
+): string {
+  const parts: string[] = [];
+  if (profile.persona?.trim()) parts.push(profile.persona.trim());
+  if (profile.instructions?.trim()) {
+    parts.push(`Instructions:\n${profile.instructions.trim()}`);
+  }
+  if (profile.memory?.trim()) parts.push(`Memory:\n${profile.memory.trim()}`);
+  if (profile.handoff?.trim()) parts.push(`Handoff:\n${profile.handoff.trim()}`);
+  if (children.length > 0 && toolName) {
+    parts.push(
+      [
+        `You are the orchestrator "${profile.name}".`,
+        `You can distribute work to the following child agents by calling the "${toolName}" tool:`,
+        ...children.map(
+          (child) =>
+            `- ${child.agentId}: ${child.name}${
+              child.description ? ` - ${child.description}` : ""
+            }`
+        ),
+        "Delegate only work that matches a child's role; answer directly otherwise. Combine the child results into your final reply.",
+      ].join("\n")
+    );
+  }
+  return parts.join("\n\n");
+}
+
+function sanitizeToolNames(names: readonly string[] | undefined): string[] {
+  const out: string[] = [];
+  for (const raw of names ?? []) {
+    if (typeof raw !== "string") continue;
+    const name = raw.trim();
+    if (!name) continue;
+    if (DELEGATION_TOOL_PREFIXES.some((prefix) => name.startsWith(prefix))) {
+      continue;
+    }
+    if (!out.includes(name)) out.push(name);
+  }
+  return out;
+}
+
+function modelSelection(profile: AgenticChildResolution): AgentTurnOptions["model"] {
+  if (profile.provider && profile.model) {
+    return { provider: profile.provider, model: profile.model };
+  }
+  return profile.model;
+}
+
+interface RunState {
+  runId: string;
+  rootSessionId: string;
+  rootAgentId: string;
+  rootProfile: AgentProfileView;
+  prompt: string;
+  /**
+   * Credential scope shared by the root turn and every delegated turn, copied
+   * from the start request so the whole run resolves against one
+   * project/workspace/organization. Absent for a run that requested no scope.
+   */
+  credentialScope?: {
+    organizationId?: string;
+    projectId?: string;
+    workspaceId?: string;
+  };
+  budget: AgenticRunBudget;
+  status: AgenticRunStatus;
+  usage: AgenticRunUsage;
+  sessions: Map<string, AgenticSessionMeta>;
+  createdAt: number;
+  updatedAt: number;
+  controller: AbortController;
+  childCount: number;
+  toolCounter: number;
+  budgetExceeded: boolean;
+  error?: string;
+  childAgentIds?: string[];
+  hierarchy?: AgenticHierarchyResolution;
+  baseLlm?: LlmServiceLike;
+  completion: Promise<void>;
+  resolveCompletion: () => void;
+}
+
+interface LoadedRun {
+  view: AgenticRunView;
+  sessions: AgenticSessionMeta[];
+  events: Array<{ event: SessionEvent; meta: AgenticSessionMeta }>;
+}
+
+function frameOf(
+  runId: string,
+  event: SessionEvent,
+  meta: AgenticSessionMeta
+): AgenticRunEventFrame {
+  return {
+    runId,
+    sessionId: event.sessionId,
+    parentSessionId: meta.parentSessionId,
+    agentId: meta.agentId,
+    label: meta.label,
+    depth: meta.depth,
+    type: event.type,
+    payload: event.payload,
+    seq: event.seq,
+    ts: event.ts,
+  };
+}
+
+class BudgetedLlm implements LlmServiceLike {
+  readonly modelName?: string;
+
+  constructor(
+    private readonly base: LlmServiceLike,
+    private readonly state: RunState,
+    private readonly perCallMax: number
+  ) {
+    try {
+      this.modelName = base.modelName;
+    } catch {
+      this.modelName = undefined;
+    }
+  }
+
+  async stream(
+    request: LlmRequest,
+    onChunk: LlmChunkHandler,
+    ...args: MaybeContextualArg<any>
+  ): Promise<LlmResponse> {
+    if (this.state.controller.signal.aborted) {
+      throw new AgenticCancelledError();
+    }
+    const remaining = this.state.budget.maxTokens - this.state.usage.totalTokens;
+    if (remaining <= 0) {
+      this.state.budgetExceeded = true;
+      throw new AgenticBudgetExceededError(
+        `agentic run "${this.state.runId}" exhausted its ${this.state.budget.maxTokens}-token budget`
+      );
+    }
+    const cap = Math.max(1, Math.min(this.perCallMax, remaining));
+    const maxTokens =
+      typeof request.maxTokens === "number" && request.maxTokens > 0
+        ? Math.min(request.maxTokens, cap)
+        : cap;
+    const response = await this.base.stream(
+      { ...request, maxTokens },
+      onChunk,
+      ...args
+    );
+    addUsage(this.state.usage, response.usage);
+    return response;
+  }
+}
+
+/**
+ * @description Orchestrates multi-agent agentic runs.
+ * @summary Starts from a root agent profile, resolves the delegation tree (a
+ * persisted {@link AgentHierarchy} when one is supplied or found, otherwise
+ * `childAgentIds`/`settings.delegates`), spawns one session per agent, drives
+ * the turn loop, and records usage, budget, and lifecycle events. When a
+ * hierarchy is used the runtime also applies its depth ceiling and forwards each
+ * node's per-node `instructions` as an `Instructions:` section of the child's
+ * system prompt.
+ * @class AgenticRunService
+ * @extends Service
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+@service("harness-agentic-runs")
+export class AgenticRunService extends Service {
+  @service("harness-event-bus")
+  protected injectedBus!: EventBus;
+
+  @service("harness-sessions")
+  protected injectedSessions!: SessionLogService;
+
+  @service("harness-agents")
+  protected injectedAgents!: AgentLoopService;
+
+  @service("harness-tools")
+  protected injectedTools!: ToolRegistry;
+
+  @service("harness-agent-profiles")
+  protected injectedProfiles!: AgentProfileService;
+
+  @service("harness-agent-hierarchies")
+  protected injectedHierarchies!: AgentHierarchyService;
+
+  @service("harness-llm")
+  protected injectedSelector!: LlmSelector;
+
+  private busRef?: EventBus;
+  private sessionsRef?: SessionLogService;
+  private agentsRef?: AgentLoopService;
+  private toolsRef?: ToolRegistry;
+  private profilesRef?: AgentProfileService;
+  private hierarchiesRef?: AgentHierarchyService;
+  private selectorRef?: LlmSelector;
+  private llmRef?: LlmServiceLike;
+  private defaultsRef: Partial<AgenticRunBudget> = {};
+  private readonly active = new Map<string, RunState>();
+
+  constructor() {
+    super();
+    registerAgenticEventTypes();
+  }
+
+  /**
+   * @description Store collaborator overrides and budget defaults.
+   * @summary Any collaborator supplied here replaces the service that would
+   * otherwise be resolved by name; `hierarchies` is what enables persisted
+   * hierarchy resolution for `start`. Budget values are clamped to the hard
+   * limits and merged over the built-in defaults.
+   * @param {AgenticRunDependencies} [deps] - collaborator and budget overrides.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Function} a no-op disposer kept for service-lifecycle symmetry.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  initialize(
+    deps: AgenticRunDependencies = {},
+    ...args: MaybeContextualArg<any>
+  ): () => void {
+    const { log } = this.logCtx(withHarnessContext(args), this.initialize);
+    if (deps.bus) this.busRef = deps.bus;
+    if (deps.sessions) this.sessionsRef = deps.sessions;
+    if (deps.agents) this.agentsRef = deps.agents;
+    if (deps.tools) this.toolsRef = deps.tools;
+    if (deps.profiles) this.profilesRef = deps.profiles;
+    if (deps.hierarchies) this.hierarchiesRef = deps.hierarchies;
+    if (deps.selector) this.selectorRef = deps.selector;
+    if (deps.llm) this.llmRef = deps.llm;
+    if (deps.maxDepth !== undefined) {
+      this.defaultsRef.maxDepth = positiveInt(deps.maxDepth, DEFAULT_BUDGET.maxDepth, HARD_MAX_DEPTH);
+    }
+    if (deps.maxChildren !== undefined) {
+      this.defaultsRef.maxChildren = positiveInt(deps.maxChildren, DEFAULT_BUDGET.maxChildren, HARD_MAX_CHILDREN);
+    }
+    if (deps.maxSteps !== undefined) {
+      this.defaultsRef.maxSteps = positiveInt(deps.maxSteps, DEFAULT_BUDGET.maxSteps, HARD_MAX_STEPS);
+    }
+    if (deps.maxTokens !== undefined) {
+      this.defaultsRef.maxTokens = positiveInt(deps.maxTokens, DEFAULT_BUDGET.maxTokens, HARD_MAX_TOKENS);
+    }
+    log.info("Initialized agentic Studio run service", {
+      defaults: this.defaultsRef,
+      llmInjected: !!this.llmRef,
+    });
+    return () => undefined;
+  }
+
+  private get bus(): EventBus {
+    return this.busRef ?? this.injectedBus;
+  }
+
+  private get sessions(): SessionLogService {
+    return this.sessionsRef ?? this.injectedSessions;
+  }
+
+  private get agents(): AgentLoopService {
+    return this.agentsRef ?? this.injectedAgents;
+  }
+
+  private get tools(): ToolRegistry {
+    return this.toolsRef ?? this.injectedTools;
+  }
+
+  private get profiles(): AgentProfileService {
+    return this.profilesRef ?? this.injectedProfiles;
+  }
+
+  private get hierarchies(): AgentHierarchyService | undefined {
+    return this.hierarchiesRef ?? this.injectedHierarchies;
+  }
+
+  private get selector(): LlmSelector {
+    return this.selectorRef ?? this.injectedSelector;
+  }
+
+  private budget(input?: AgenticRunBudgetInput): AgenticRunBudget {
+    const merged: AgenticRunBudgetInput = { ...this.defaultsRef, ...(input ?? {}) };
+    return budgetFrom(merged);
+  }
+
+  /**
+   * @description Start an agentic run from a root agent.
+   * @summary Resolves the delegation tree first: an explicit `hierarchyId` is
+   * resolved and must be rooted at `rootAgentId`; otherwise the newest hierarchy
+   * rooted at `rootAgentId` is used, and only when neither exists does the
+   * runtime fall back to `childAgentIds`/`settings.delegates`. A resolved
+   * hierarchy also caps `budget.maxDepth` with the tree's `maxDepth`, sets the
+   * run's `hierarchyId`, and supplies per-node `instructions`. A
+   * `projectId`/`workspaceId`/`organizationId` on the request is captured once
+   * as the run's credential scope and handed to the root turn and every
+   * delegated turn, so all requests in the run resolve the provider credential
+   * against the same project → workspace → organization chain; omitting the
+   * scope leaves the process-wide default-org credential in effect. The root
+   * session and start event are written before execution; with `wait` the call
+   * returns after the run finishes, otherwise it returns immediately with a
+   * running view.
+   * @param {AgenticRunRequest} request - the root agent, prompt, budget, and
+   * optional hierarchy id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgenticRunView>} the run view (running, or terminal when
+   * `wait` was set).
+   * @throws {AgenticRunError} `INVALID_REQUEST` when the resolved hierarchy is
+   * rooted at a different agent, or when the root agent profile has an empty
+   * model and so cannot start a run (HTTP 400).
+   * @throws {AgentProfileNotFoundError} when the root agent profile is missing.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  async start(
+    request: AgenticRunRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgenticRunView> {
+    const { log } = (await this.logCtx(args, "start", true)).for(this.start);
+    const rootAgentId = requiredText(request?.rootAgentId, "rootAgentId", 200);
+    const prompt = requiredText(request?.prompt, "prompt", MAX_PROMPT_CHARS);
+    const hierarchy = await this.loadHierarchy(
+      request?.hierarchyId,
+      rootAgentId,
+      ...args
+    );
+    const budget = this.budget(request?.budget);
+    if (hierarchy) {
+      const requestedDepth = request?.budget?.maxDepth;
+      budget.maxDepth =
+        requestedDepth === undefined
+          ? Math.min(hierarchy.resolved.maxDepth, HARD_MAX_DEPTH)
+          : Math.min(budget.maxDepth, hierarchy.resolved.maxDepth);
+    }
+    const childAgentIds = hierarchy
+      ? undefined
+      : this.normalizeChildIds(request?.childAgentIds, budget.maxChildren);
+    const rootProfile = await this.profiles.get(rootAgentId, ...args);
+    if (!rootProfile.model?.trim()) {
+      throw new AgenticRunError(
+        `Agent profile "${rootAgentId}" has no model configured and cannot start a run`,
+        "INVALID_REQUEST"
+      );
+    }
+    const runId = `agentic-${randomUUID()}`;
+    const rootSessionId = runId;
+    const label = optionalText(request?.label) ?? rootProfile.name;
+    const now = Date.now();
+    const credentialScope =
+      request?.organizationId || request?.projectId || request?.workspaceId
+        ? {
+            ...(request.organizationId
+              ? { organizationId: request.organizationId }
+              : {}),
+            ...(request.projectId ? { projectId: request.projectId } : {}),
+            ...(request.workspaceId
+              ? { workspaceId: request.workspaceId }
+              : {}),
+          }
+        : undefined;
+    const rootMeta: AgenticSessionMeta = {
+      sessionId: rootSessionId,
+      parentSessionId: null,
+      agentId: rootAgentId,
+      label,
+      depth: 0,
+    };
+
+    await this.sessions.createSession(
+      {
+        sessionId: rootSessionId,
+        title: label,
+        model: rootProfile.model ?? "",
+        status: "active",
+      },
+      ...args
+    );
+
+    let resolveCompletion!: () => void;
+    const completion = new Promise<void>((resolve) => {
+      resolveCompletion = resolve;
+    });
+    const state: RunState = {
+      runId,
+      rootSessionId,
+      rootAgentId,
+      rootProfile,
+      prompt,
+      credentialScope,
+      budget,
+      status: "running",
+      usage: zeroUsage(),
+      sessions: new Map([[rootSessionId, rootMeta]]),
+      createdAt: now,
+      updatedAt: now,
+      controller: new AbortController(),
+      childCount: 0,
+      toolCounter: 0,
+      budgetExceeded: false,
+      childAgentIds,
+      hierarchy,
+      completion,
+      resolveCompletion,
+    };
+    this.active.set(runId, state);
+
+    try {
+      await this.sessions.append(
+        rootSessionId,
+        AGENTIC_RUN_START_EVENT,
+        {
+          runId,
+          rootSessionId,
+          rootAgentId,
+          prompt,
+          budget,
+          ...(hierarchy ? { hierarchyId: hierarchy.hierarchyId } : {}),
+          session: rootMeta,
+          startedAt: now,
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      this.active.delete(runId);
+      throw error;
+    }
+    log.info(`Started agentic run "${runId}"`, {
+      rootAgentId,
+      budget,
+    });
+
+    const execution = this.execute(state, ...args);
+    if (request?.wait) {
+      await execution;
+      return this.viewOfState(state);
+    }
+    void execution.catch((error: unknown) => {
+      log.error(`Agentic run "${runId}" crashed`, error);
+    });
+    return this.viewOfState(state);
+  }
+
+  /**
+   * @description Read the current view of an agentic run.
+   * @summary Returns the in-memory view for an active run, otherwise reloads the
+   * persisted sessions and events for a finished run.
+   * @param {string} runId - the run id returned by {@link AgenticRunService#start}.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgenticRunView>} the run view with status, usage, budget,
+   * and session metadata.
+   * @throws {AgenticRunNotFoundError} when the run id is unknown.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  async get(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgenticRunView> {
+    const id = requiredText(runId, "runId", 200);
+    const active = this.active.get(id);
+    if (active) return this.viewOfState(active);
+    const loaded = await this.loadRun(id, ...args);
+    return loaded.view;
+  }
+
+  /**
+   * @description Cancel a running agentic run.
+   * @summary Aborts the run's controller and records an `agentic/cancel` event.
+   * Cancelling an unknown or already-finished run is a no-op that reports
+   * `cancelled: false`.
+   * @param {string} runId - the run id to cancel.
+   * @param {string} [reason] - optional human-readable cancellation reason.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<{runId: string, cancelled: boolean}>} whether a run was
+   * actively cancelled.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  async cancel(
+    runId: string,
+    reason?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ runId: string; cancelled: boolean }> {
+    const id = requiredText(runId, "runId", 200);
+    const state = this.active.get(id);
+    if (!state) return { runId: id, cancelled: false };
+    const detail = optionalText(reason) ?? "cancelled by the studio control surface";
+    state.status = "cancelled";
+    state.updatedAt = Date.now();
+    state.controller.abort(new AgenticCancelledError(detail));
+    try {
+      await this.sessions.append(
+        state.rootSessionId,
+        AGENTIC_CANCEL_EVENT,
+        { runId: id, reason: detail },
+        ...args
+      );
+    } catch {
+      // The abort already stopped the run; a failed audit append must not hide it.
+    }
+    return { runId: id, cancelled: true };
+  }
+
+  /**
+   * @description Stream a run's transcript and lifecycle events as SSE frames.
+   * @summary Replays persisted events for a finished run and follows live events
+   * from the event bus for an active one. Every frame carries the run/session
+   * identity needed to rebuild the delegation tree; the stream completes on the
+   * terminal `agentic/run-end` event.
+   * @param {string} runId - the run id to stream.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Observable<AgenticRunEventFrame>} a hot observable of event frames.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  stream(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Observable<AgenticRunEventFrame> {
+    const id = requiredText(runId, "runId", 200);
+    return new Observable<AgenticRunEventFrame>((subscriber) => {
+      const meta = new Map<string, AgenticSessionMeta>();
+      const seen = new Set<string>();
+      const buffered: SessionEvent[] = [];
+      let replaying = true;
+      let closed = false;
+      let completed = false;
+
+      const finish = () => {
+        if (completed) return;
+        completed = true;
+        subscriber.complete();
+      };
+
+      const send = (event: SessionEvent, info: AgenticSessionMeta) => {
+        if (closed || completed) return;
+        if (seen.has(event.id)) return;
+        seen.add(event.id);
+        subscriber.next(frameOf(id, event, info));
+        if (event.type === AGENTIC_RUN_END_EVENT) finish();
+      };
+
+      const handle = (event: SessionEvent) => {
+        const info = meta.get(event.sessionId);
+        if (info) {
+          send(event, info);
+          return;
+        }
+        if (event.type === AGENTIC_DELEGATE_EVENT) {
+          const parent = meta.get(event.sessionId);
+          const childSessionId = optionalText(event.payload?.childSessionId);
+          if (parent && childSessionId) {
+            const childMeta: AgenticSessionMeta = {
+              sessionId: childSessionId,
+              parentSessionId: parent.sessionId,
+              agentId: optionalText(event.payload?.agentId) ?? "unknown",
+              label: optionalText(event.payload?.label) ?? childSessionId,
+              depth: Number.isFinite(event.payload?.depth)
+                ? Number(event.payload.depth)
+                : parent.depth + 1,
+            };
+            meta.set(childSessionId, childMeta);
+            send(event, parent);
+          }
+        }
+      };
+
+      const live = this.bus
+        .observable<SessionEvent>(SESSION_EVENT_CHANNEL, ...args)
+        .subscribe({
+          next: (event) => {
+            if (replaying) {
+              buffered.push(event);
+              return;
+            }
+            handle(event);
+          },
+          error: (error: unknown) => subscriber.error(error),
+        });
+
+      void this.loadRun(id, ...args)
+        .then((loaded) => {
+          if (closed) return;
+          for (const info of loaded.sessions) meta.set(info.sessionId, info);
+          subscriber.next({
+            runId: loaded.view.runId,
+            sessionId: loaded.view.rootSessionId,
+            parentSessionId: null,
+            agentId: loaded.view.rootAgentId,
+            label: loaded.view.sessions[0]?.label ?? loaded.view.rootAgentId,
+            depth: 0,
+            type: "agentic/state",
+            payload: { ...loaded.view },
+            ts: Date.now(),
+          });
+          for (const entry of loaded.events) {
+            send(entry.event, entry.meta);
+            if (completed) break;
+          }
+          replaying = false;
+          if (!completed) {
+            for (const event of buffered) handle(event);
+          }
+          if (!completed && loaded.view.status !== "running") finish();
+        })
+        .catch((error: unknown) => subscriber.error(error));
+
+      return () => {
+        closed = true;
+        live.unsubscribe();
+      };
+    });
+  }
+
+  private async execute(
+    state: RunState,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = (await this.logCtx(args, "execute", true)).for(this.execute);
+    try {
+      if (!this.llmRef) {
+        await this.selector.ensureReady(...args);
+      }
+      state.baseLlm = this.llmRef ?? this.selector;
+      const content = await this.runAgent(
+        state,
+        this.rootResolution(state),
+        state.rootSessionId,
+        state.prompt,
+        0,
+        null,
+        ...args
+      );
+      if (state.controller.signal.aborted) {
+        await this.finish(state, "cancelled", { error: "the agentic run was cancelled" }, ...args);
+      } else {
+        await this.finish(state, "done", { content }, ...args);
+      }
+      log.info(`Agentic run "${state.runId}" completed`, {
+        usage: state.usage,
+        children: state.childCount,
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (state.controller.signal.aborted) {
+        await this.finish(state, "cancelled", { error: message }, ...args);
+        log.info(`Agentic run "${state.runId}" cancelled`);
+      } else {
+        await this.finish(state, "error", { error: message }, ...args);
+        log.error(`Agentic run "${state.runId}" failed`, error);
+      }
+    }
+  }
+
+  /**
+   * @description Drive one agent session's turn loop inside a run.
+   * @summary Registers the delegation tool when the agent still has resolvable
+   * children, composes the child's system prompt, and runs a turn whose options
+   * carry the run's shared `credentialScope` (when one was requested) so the
+   * root and every delegated session resolve the same scoped LLM credential.
+   * @param {RunState} state - the owning run state.
+   * @param {AgenticChildResolution} profile - the agent profile to run.
+   * @param {string} sessionId - the session to run the turn against.
+   * @param {string} prompt - the turn input.
+   * @param {number} depth - the agent's depth in the delegation tree.
+   * @param {string | null} parentSessionId - the delegating session, if any.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<string>} the turn's model-facing text.
+   * @private
+   */
+  private async runAgent(
+    state: RunState,
+    profile: AgenticChildResolution,
+    sessionId: string,
+    prompt: string,
+    depth: number,
+    parentSessionId: string | null,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    const children =
+      depth < state.budget.maxDepth
+        ? await this.resolveChildren(state, profile, depth, ...args)
+        : [];
+    let toolName: string | undefined;
+    let disposeTool: (() => void) | undefined;
+    if (children.length > 0) {
+      const tool = new AgentDelegateTool(
+        this.nextToolName(state),
+        children,
+        (child, childPrompt, label) =>
+          this.delegate(state, profile, sessionId, depth, child, childPrompt, label, ...args)
+      );
+      toolName = tool.name;
+      disposeTool = this.tools.register(tool, ...args);
+    }
+    try {
+      const toolNames = sanitizeToolNames(profile.tools);
+      if (toolName) toolNames.push(toolName);
+      if (!state.baseLlm) {
+        throw new HarnessError(
+          `Agentic run "${state.runId}" has no LLM available`,
+          "AgenticRunNoLlm",
+          503
+        );
+      }
+      const options: AgentTurnOptions = {
+        agentId: profile.agentId,
+        runId: state.runId,
+        signal: state.controller.signal,
+        maxSteps: state.budget.maxSteps,
+        ...(state.credentialScope ? state.credentialScope : {}),
+        toolNames,
+        toolLimits: { maxConcurrent: 1 },
+        systemPrompt: composeSystemPrompt(profile, children, toolName),
+        llm: new BudgetedLlm(state.baseLlm as LlmServiceLike, state, state.budget.maxOutputTokensPerCall),
+      };
+      const model = modelSelection(profile);
+      if (model !== undefined) options.model = model;
+      const turn = await this.agents.runTurn(sessionId, prompt, options, ...args);
+      return turnText(turn.response);
+    } finally {
+      disposeTool?.();
+    }
+  }
+
+  /**
+   * @description Spawn a delegated child session and run its turn.
+   * @summary Enforces the run's child/depth/token budgets, creates the child
+   * session and subagent descriptors, then runs the child through
+   * {@link runAgent}, which inherits the run's shared `credentialScope` so a
+   * delegated turn never falls back to a different tenant's credential.
+   * @param {RunState} state - the owning run state.
+   * @param {AgenticChildResolution} parentProfile - the delegating agent.
+   * @param {string} parentSessionId - the delegating session.
+   * @param {number} parentDepth - the delegating agent's depth.
+   * @param {AgenticChildResolution} child - the child agent to run.
+   * @param {string} prompt - the delegated prompt.
+   * @param {string} [label] - override for the child session label.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgenticDelegateOutcome>} the child session and its content.
+   * @throws {AgenticBudgetExceededError} when a child/depth/token budget is hit.
+   * @throws {AgenticCancelledError} when the run was cancelled.
+   * @private
+   */
+  private async delegate(
+    state: RunState,
+    parentProfile: AgenticChildResolution,
+    parentSessionId: string,
+    parentDepth: number,
+    child: AgenticChildResolution,
+    prompt: string,
+    label: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgenticDelegateOutcome> {
+    if (state.controller.signal.aborted) throw new AgenticCancelledError();
+    if (state.childCount >= state.budget.maxChildren) {
+      state.budgetExceeded = true;
+      throw new AgenticBudgetExceededError(
+        `agentic run "${state.runId}" reached its ${state.budget.maxChildren}-child limit`
+      );
+    }
+    if (state.usage.totalTokens >= state.budget.maxTokens) {
+      state.budgetExceeded = true;
+      throw new AgenticBudgetExceededError(
+        `agentic run "${state.runId}" exhausted its ${state.budget.maxTokens}-token budget`
+      );
+    }
+    const depth = parentDepth + 1;
+    if (depth > state.budget.maxDepth) {
+      throw new AgenticRunError(
+        `delegation depth ${depth} exceeds maxDepth ${state.budget.maxDepth}`,
+        "INVALID_REQUEST"
+      );
+    }
+    const { log } = (await this.logCtx(args, "delegate", true)).for(this.delegate);
+    const childSessionId = `agentic-child-${randomUUID()}`;
+    const childLabel = label ?? child.name;
+    const meta: AgenticSessionMeta = {
+      sessionId: childSessionId,
+      parentSessionId,
+      agentId: child.agentId,
+      label: childLabel,
+      depth,
+    };
+    state.sessions.set(childSessionId, meta);
+    state.childCount += 1;
+    state.updatedAt = Date.now();
+
+    await this.sessions.createSession(
+      {
+        sessionId: childSessionId,
+        parentSessionId,
+        origin: "agentic",
+        title: childLabel,
+        model: child.model ?? parentProfile.model ?? state.rootProfile.model ?? "",
+        status: "active",
+      },
+      ...args
+    );
+    await this.sessions.append(
+      childSessionId,
+      AGENTIC_SESSION_EVENT,
+      { runId: state.runId, ...meta },
+      ...args
+    );
+    const descriptor: SubagentDescriptor = {
+      version: SUBAGENT_DESCRIPTOR_VERSION,
+      provider: "agentic",
+      parentSessionId,
+      depth,
+      label: childLabel,
+      context: "spawn",
+      createdAt: Date.now(),
+    };
+    await this.sessions.append(
+      childSessionId,
+      SUBAGENT_DESCRIPTOR_EVENT_TYPE,
+      { ...descriptor },
+      ...args
+    );
+    await this.sessions.append(
+      parentSessionId,
+      SUBAGENT_CHILD_EVENT_TYPE,
+      { ...descriptor, childSessionId },
+      ...args
+    );
+    await this.sessions.append(
+      parentSessionId,
+      AGENTIC_DELEGATE_EVENT,
+      {
+        runId: state.runId,
+        childSessionId,
+        parentSessionId,
+        agentId: child.agentId,
+        label: childLabel,
+        depth,
+        prompt,
+      },
+      ...args
+    );
+    log.info(`Agentic run "${state.runId}" delegated to "${child.agentId}"`, {
+      childSessionId,
+      depth,
+    });
+
+    try {
+      const content = await this.runAgent(
+        state,
+        child,
+        childSessionId,
+        prompt,
+        depth,
+        parentSessionId,
+        ...args
+      );
+      await this.appendSafe(
+        parentSessionId,
+        AGENTIC_CHILD_END_EVENT,
+        {
+          runId: state.runId,
+          childSessionId,
+          agentId: child.agentId,
+          label: childLabel,
+          depth,
+          status: state.controller.signal.aborted ? "cancelled" : "done",
+        },
+        ...args
+      );
+      return {
+        childSessionId,
+        agentId: child.agentId,
+        label: childLabel,
+        depth,
+        content,
+      };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.appendSafe(
+        parentSessionId,
+        AGENTIC_CHILD_END_EVENT,
+        {
+          runId: state.runId,
+          childSessionId,
+          agentId: child.agentId,
+          label: childLabel,
+          depth,
+          status: "error",
+          error: message,
+        },
+        ...args
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * @description Resolve the persisted hierarchy a run should delegate through.
+   * @summary Uses the explicit `hierarchyId` when given, rejecting a tree whose
+   * `rootAgentId` differs from the run's root; otherwise asks the hierarchy
+   * service for the newest tree rooted at `rootAgentId`. Returns `undefined`
+   * when no hierarchy service is available or no tree matches, and otherwise
+   * indexes every resolved node by `agentProfileId` for fast child lookup.
+   * @param {string} [hierarchyId] - the explicit hierarchy id, when supplied.
+   * @param {string} rootAgentId - the run's root agent profile id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgenticHierarchyResolution|undefined>} the resolved tree
+   * and its agent index, or `undefined` when none applies.
+   * @throws {AgenticRunError} `INVALID_REQUEST` when an explicit hierarchy is
+   * rooted at a different agent.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  private async loadHierarchy(
+    hierarchyId: string | undefined,
+    rootAgentId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<AgenticHierarchyResolution | undefined> {
+    const service = this.hierarchies;
+    if (!service) return undefined;
+    let resolved;
+    if (hierarchyId !== undefined && hierarchyId !== null) {
+      const id = requiredText(hierarchyId, "hierarchyId", 200);
+      resolved = await service.resolve(id, ...args);
+      if (resolved.rootAgentId !== rootAgentId) {
+        throw new AgenticRunError(
+          `hierarchy "${id}" is rooted at "${resolved.rootAgentId}", not "${rootAgentId}"`,
+          "INVALID_REQUEST"
+        );
+      }
+    } else {
+      resolved = await service.resolveByRoot(rootAgentId, {}, ...args);
+    }
+    if (!resolved) return undefined;
+    const byAgent = new Map<string, ResolvedAgentHierarchyNode>();
+    const walk = (node: ResolvedAgentHierarchyNode) => {
+      byAgent.set(node.agentProfileId, node);
+      for (const child of node.children) walk(child);
+    };
+    walk(resolved.root);
+    return { hierarchyId: resolved.hierarchyId, resolved, byAgent };
+  }
+
+  /**
+   * @description Build the root child resolution, folding in hierarchy data.
+   * @summary Starts from the root profile and, when a hierarchy is active,
+   * attaches the root node's `instructions` override and `nodeId`.
+   * @param {RunState} state - the active run state.
+   * @returns {AgenticChildResolution} the root resolution used to seed the run.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  private rootResolution(state: RunState): AgenticChildResolution {
+    const resolution = toChildResolution(state.rootProfile);
+    const node = state.hierarchy?.byAgent.get(state.rootAgentId);
+    if (node) {
+      resolution.instructions = node.instructions;
+      resolution.nodeId = node.nodeId;
+    }
+    return resolution;
+  }
+
+  /**
+   * @description Convert one resolved hierarchy node into a child resolution.
+   * @summary Copies the profile fields the runtime needs and carries the node's
+   * per-node `instructions` override and `nodeId` through to the child.
+   * @param {ResolvedAgentHierarchyNode} node - the resolved hierarchy node.
+   * @returns {AgenticChildResolution} the child resolution for that node.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  private hierarchyResolution(
+    node: ResolvedAgentHierarchyNode
+  ): AgenticChildResolution {
+    return {
+      agentId: node.agentProfileId,
+      name: node.name,
+      description: node.description,
+      persona: node.persona ?? "",
+      model: optionalText(node.model),
+      provider: optionalText(node.provider),
+      tools: Array.isArray(node.tools) ? [...node.tools] : [],
+      memory: optionalText(node.memory),
+      handoff: optionalText(node.handoff),
+      settings: node.settings,
+      instructions: node.instructions,
+      nodeId: node.nodeId,
+    };
+  }
+
+  /**
+   * @description Resolve the children an agent may delegate to at a given depth.
+   * @summary When a hierarchy is active, the node's resolved children are used
+   * (deduplicated and capped at `budget.maxChildren`); an agent missing from the
+   * hierarchy yields no children and records a warning event. Otherwise the
+   * configured `childAgentIds` (at depth 0) or `settings.delegates` are looked
+   * up as agent profiles, and a missing profile is recorded as a warning instead
+   * of failing the run.
+   * @param {RunState} state - the active run state.
+   * @param {AgenticChildResolution} profile - the delegating agent.
+   * @param {number} depth - the delegating agent's depth.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgenticChildResolution[]>} the delegable children.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  private async resolveChildren(
+    state: RunState,
+    profile: AgenticChildResolution,
+    depth: number,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<AgenticChildResolution[]> {
+    if (state.hierarchy) {
+      const node = state.hierarchy.byAgent.get(profile.agentId);
+      if (!node) {
+        await this.appendSafe(
+          state.rootSessionId,
+          AGENTIC_WARNING_EVENT,
+          {
+            runId: state.runId,
+            agentId: profile.agentId,
+            hierarchyId: state.hierarchy.hierarchyId,
+            message: `agent "${profile.agentId}" is not present in hierarchy "${state.hierarchy.hierarchyId}"`,
+          },
+          ...args
+        );
+        return [];
+      }
+      const children: AgenticChildResolution[] = [];
+      for (const child of node.children) {
+        if (child.agentProfileId === profile.agentId) continue;
+        if (children.some((entry) => entry.agentId === child.agentProfileId)) {
+          continue;
+        }
+        children.push(this.hierarchyResolution(child));
+        if (children.length >= state.budget.maxChildren) break;
+      }
+      return children;
+    }
+    const configured =
+      depth === 0 && state.childAgentIds
+        ? state.childAgentIds
+        : settingsDelegates(profile.settings);
+    const children: AgenticChildResolution[] = [];
+    for (const agentId of configured) {
+      if (agentId === profile.agentId) continue;
+      if (children.some((child) => child.agentId === agentId)) continue;
+      try {
+        const view = await this.profiles.get(agentId, ...args);
+        children.push(toChildResolution(view));
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        await this.appendSafe(
+          state.rootSessionId,
+          AGENTIC_WARNING_EVENT,
+          { runId: state.runId, agentId, message },
+          ...args
+        );
+      }
+      if (children.length >= state.budget.maxChildren) break;
+    }
+    return children;
+  }
+
+  private normalizeChildIds(
+    value: unknown,
+    max: number
+  ): string[] | undefined {
+    if (value === undefined || value === null) return undefined;
+    if (!Array.isArray(value)) {
+      throw new AgenticRunError("childAgentIds must be an array", "INVALID_REQUEST");
+    }
+    const ids: string[] = [];
+    for (const entry of value) {
+      const id = optionalText(entry);
+      if (id && !ids.includes(id)) ids.push(id);
+      if (ids.length >= max) break;
+    }
+    return ids;
+  }
+
+  private nextToolName(state: RunState): string {
+    const shortId = state.runId.replace(/[^a-zA-Z0-9]/g, "").slice(-8);
+    state.toolCounter += 1;
+    return `agent_delegate_${shortId}_${state.toolCounter}`;
+  }
+
+  private async finish(
+    state: RunState,
+    status: AgenticRunStatus,
+    extra: { content?: string; error?: string },
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    state.status = status;
+    state.updatedAt = Date.now();
+    state.error = extra.error;
+    const payload = {
+      runId: state.runId,
+      status,
+      usage: { ...state.usage },
+      budget: state.budget,
+      budgetExceeded: state.budgetExceeded,
+      childCount: state.childCount,
+      hierarchyId: state.hierarchy?.hierarchyId,
+      sessions: [...state.sessions.values()],
+      content: extra.content,
+      error: extra.error,
+      finishedAt: state.updatedAt,
+    };
+    await this.appendSafe(state.rootSessionId, AGENTIC_RUN_END_EVENT, payload, ...args);
+    if (status === "error" && extra.error) {
+      await this.appendSafe(
+        state.rootSessionId,
+        AGENTIC_ERROR_EVENT,
+        {
+          runId: state.runId,
+          code: state.budgetExceeded ? "BUDGET_EXCEEDED" : "RUN_FAILED",
+          message: extra.error,
+        },
+        ...args
+      );
+    }
+    if (this.active.get(state.runId) === state) this.active.delete(state.runId);
+    state.resolveCompletion();
+  }
+
+  private async appendSafe(
+    sessionId: string,
+    type: string,
+    payload: Record<string, any>,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    try {
+      await this.sessions.append(sessionId, type, payload, ...args);
+    } catch {
+      // Terminal bookkeeping must not mask the run outcome.
+    }
+  }
+
+  private viewOfState(state: RunState): AgenticRunView {
+    return {
+      runId: state.runId,
+      rootSessionId: state.rootSessionId,
+      rootAgentId: state.rootAgentId,
+      status: state.status,
+      ...(state.hierarchy ? { hierarchyId: state.hierarchy.hierarchyId } : {}),
+      usage: { ...state.usage },
+      budget: state.budget,
+      sessions: [...state.sessions.values()].sort(compareSessionMeta),
+      budgetExceeded: state.budgetExceeded,
+      createdAt: state.createdAt,
+      updatedAt: state.updatedAt,
+      error: state.error,
+    };
+  }
+
+  private async loadRun(
+    runId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<LoadedRun> {
+    let rootHistory: SessionEvent[];
+    try {
+      rootHistory = await this.sessions.history(runId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof SessionNotFoundError) {
+        throw new AgenticRunNotFoundError(`Agentic run "${runId}" was not found`);
+      }
+      throw error;
+    }
+    const start = rootHistory.find((event) => event.type === AGENTIC_RUN_START_EVENT);
+    if (!start) {
+      throw new AgenticRunNotFoundError(`Agentic run "${runId}" was not found`);
+    }
+    const rootMeta = this.sessionMetaOf(start.payload?.session);
+    if (!rootMeta) {
+      throw new HarnessError(
+        `Agentic run "${runId}" is missing its root session metadata`,
+        "AgenticRunCorrupted",
+        500
+      );
+    }
+    const histories = new Map<string, SessionEvent[]>();
+    histories.set(runId, rootHistory);
+    const order: string[] = [runId];
+    const meta = new Map<string, AgenticSessionMeta>();
+    meta.set(runId, rootMeta);
+    for (let index = 0; index < order.length; index += 1) {
+      const sessionId = order[index];
+      const history = histories.get(sessionId) ?? [];
+      for (const event of history) {
+        if (event.type !== AGENTIC_DELEGATE_EVENT) continue;
+        const childSessionId = optionalText(event.payload?.childSessionId);
+        if (!childSessionId || meta.has(childSessionId)) continue;
+        const childMeta = this.sessionMetaOf({
+          sessionId: childSessionId,
+          parentSessionId: sessionId,
+          agentId: event.payload?.agentId,
+          label: event.payload?.label,
+          depth: event.payload?.depth,
+        });
+        if (!childMeta) continue;
+        meta.set(childSessionId, childMeta);
+        order.push(childSessionId);
+        try {
+          histories.set(childSessionId, await this.sessions.history(childSessionId, ...args));
+        } catch {
+          histories.set(childSessionId, []);
+        }
+      }
+    }
+    const events: Array<{ event: SessionEvent; meta: AgenticSessionMeta }> = [];
+    for (const sessionId of order) {
+      const info = meta.get(sessionId);
+      if (!info) continue;
+      for (const event of histories.get(sessionId) ?? []) {
+        events.push({ event, meta: info });
+      }
+    }
+    events.sort((left, right) => {
+      if (left.event.ts !== right.event.ts) return left.event.ts - right.event.ts;
+      if (left.event.sessionId !== right.event.sessionId) {
+        return left.event.sessionId.localeCompare(right.event.sessionId);
+      }
+      return left.event.seq - right.event.seq;
+    });
+
+    const end = [...rootHistory]
+      .reverse()
+      .find((event) => event.type === AGENTIC_RUN_END_EVENT);
+    const active = this.active.get(runId);
+    const status: AgenticRunStatus = end
+      ? ((end.payload?.status as AgenticRunStatus) ?? "done")
+      : active?.status ?? "interrupted";
+    const usage = end?.payload?.usage
+      ? {
+          inputTokens: Number(end.payload.usage.inputTokens ?? 0),
+          outputTokens: Number(end.payload.usage.outputTokens ?? 0),
+          totalTokens: Number(end.payload.usage.totalTokens ?? 0),
+        }
+      : this.usageFromEvents(events.map((entry) => entry.event));
+    const budget = end?.payload?.budget
+      ? { ...DEFAULT_BUDGET, ...end.payload.budget }
+      : { ...DEFAULT_BUDGET };
+    const createdAt = Number(start.payload?.startedAt ?? start.ts);
+    const updatedAt = end?.ts ?? events[events.length - 1]?.event.ts ?? createdAt;
+    return {
+      view: {
+        runId,
+        rootSessionId: runId,
+        rootAgentId: rootMeta.agentId,
+        status,
+        hierarchyId: optionalText(start.payload?.hierarchyId),
+        usage,
+        budget,
+        sessions: [...meta.values()].sort(compareSessionMeta),
+        budgetExceeded: Boolean(end?.payload?.budgetExceeded),
+        createdAt,
+        updatedAt,
+        error: optionalText(end?.payload?.error),
+      },
+      sessions: [...meta.values()].sort(compareSessionMeta),
+      events,
+    };
+  }
+
+  private usageFromEvents(events: SessionEvent[]): AgenticRunUsage {
+    const usage = zeroUsage();
+    for (const event of events) {
+      if (event.type === "turn/end" && event.payload?.usage) {
+        addUsage(usage, event.payload.usage as LlmUsage);
+      }
+    }
+    return usage;
+  }
+
+  private sessionMetaOf(value: unknown): AgenticSessionMeta | undefined {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+    const record = value as Record<string, unknown>;
+    const sessionId = optionalText(record.sessionId);
+    if (!sessionId) return undefined;
+    const agentId = optionalText(record.agentId);
+    if (!agentId) return undefined;
+    const label = optionalText(record.label) ?? agentId;
+    const parentSessionId =
+      record.parentSessionId === null
+        ? null
+        : optionalText(record.parentSessionId) ?? null;
+    const depth = Number.isFinite(record.depth) ? Number(record.depth) : 0;
+    return {
+      sessionId,
+      parentSessionId,
+      agentId,
+      label,
+      depth,
+    };
+  }
+}
+
+function compareSessionMeta(
+  left: AgenticSessionMeta,
+  right: AgenticSessionMeta
+): number {
+  if (left.depth !== right.depth) return left.depth - right.depth;
+  return left.sessionId.localeCompare(right.sessionId);
+}

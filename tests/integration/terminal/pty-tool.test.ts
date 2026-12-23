@@ -4,7 +4,7 @@
  * Exercises the full open/write/read/screen/list/close lifecycle through the
  * tool surface and proves sessions disappear from `list` after close.
  */
-import { PtyTool } from "../../../src/core/tools/builtin/pty.tool";
+import { PtyTool } from "../../../src/backend/core/tools/builtin/pty.tool";
 import {
   createHarnessPty,
   createWorkspace,

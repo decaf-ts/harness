@@ -20,8 +20,8 @@ import {
   type SessionsApiLike,
 } from "./server-support";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
-import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import type { MockLlmService } from "../../../src/core/llm/MockLlmService";
+import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-turn-cancel-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-turn-cancel-home-"));

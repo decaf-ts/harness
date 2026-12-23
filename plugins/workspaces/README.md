@@ -35,7 +35,7 @@ policy are enforced by the core workspace registry, not by this package.
 
 ## Always on
 
-The plugin is one of the `LOCKED_PLUGINS` of `src/core/config.ts`: it is enabled on every boot and can not be turned off
+The plugin is one of the `LOCKED_PLUGINS` of `src/backend/core/config.ts`: it is enabled on every boot and can not be turned off
 or removed. Build it with the others:
 
 ```bash

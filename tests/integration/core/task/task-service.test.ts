@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { TaskNotFoundError, TaskCycleError, TaskTransitionError } from "../../../../src/core/task/errors";
+import { TaskNotFoundError, TaskCycleError, TaskTransitionError } from "../../../../src/backend/core/task/errors";
 import { bootTaskUnit, type TaskUnit } from "./support";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {

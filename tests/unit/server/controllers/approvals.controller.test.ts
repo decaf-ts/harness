@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { APPROVAL_ACCESS_SERVICE_KEY } from "@decaf-ts/harness-plugin-sdk/shared";
-import { ApprovalsController } from "../../../../src/server/controllers/approvals.controller";
-import type { ApprovalDecision } from "../../../../src/core/tools/ApprovalBrokerService";
+import { ApprovalsController } from "../../../../src/backend/server/controllers/approvals.controller";
+import type { ApprovalDecision } from "../../../../src/backend/core/tools/ApprovalBrokerService";
 import { HarnessError } from "../../../../src/shared/errors";
 
 interface BrokerStub {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type {
   BundleContext,
   InstalledPlugin,
-} from "../../../src/plugins/types";
+} from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import {
   cleanupWp2Harness,

@@ -2,12 +2,12 @@ import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import { isIgnoredPluginWatchPath } from "../../../src/plugins/PluginLoaderService";
-import { PluginWatcherService } from "../../../src/plugins/PluginWatcherService";
-import { HarnessInspectTool } from "../../../src/plugins/tools/harness-inspect.tool";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import { isIgnoredPluginWatchPath } from "../../../src/backend/plugins/PluginLoaderService";
+import { PluginWatcherService } from "../../../src/backend/plugins/PluginWatcherService";
+import { HarnessInspectTool } from "../../../src/backend/plugins/tools/harness-inspect.tool";
 import {
   installReporter,
   newReport,
@@ -627,7 +627,7 @@ describe("plugin watcher hot reload (WP4.3)", () => {
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
       const keys = ["HARNESS__PLUGINS__WATCH", "PLUGINS__WATCH"];
       const previous = new Map(keys.map((key) => [key, process.env[key]]));

@@ -4,9 +4,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ModelService, Service } from "@decaf-ts/core";
-import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import { AgentProfile } from "../../../src/core/studio/models";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import { AgentProfile } from "../../../src/backend/core/studio/models";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   bootHarness,
   postJson,

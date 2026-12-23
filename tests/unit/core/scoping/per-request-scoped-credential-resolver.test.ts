@@ -3,15 +3,15 @@ import {
   PerRequestScopedCredentialResolver,
   type EffectiveCredentialSource,
   type SecretReferenceSource,
-} from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { ScopeError } from "../../../../src/core/scoping/errors";
+} from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
 import {
   DEFAULT_ORGANIZATION_ID,
   type BindingScope,
   type BindingScopeType,
   type EffectiveCredentialBinding,
-} from "../../../../src/core/scoping/models";
-import type { LlmCredentialResolver } from "../../../../src/core/credentials";
+} from "../../../../src/backend/core/scoping/models";
+import type { LlmCredentialResolver } from "../../../../src/backend/core/credentials";
 import {
   ReportExpect,
   TestReporter,

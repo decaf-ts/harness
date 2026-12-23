@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { SubagentError } from "../../../../src/core/subagent/errors";
-import type { SubagentProvider } from "../../../../src/core/subagent/types";
+import { SubagentError } from "../../../../src/backend/core/subagent/errors";
+import type { SubagentProvider } from "../../../../src/backend/core/subagent/types";
 import {
   AbortAwareLlm,
   FakeSubagentLlm,

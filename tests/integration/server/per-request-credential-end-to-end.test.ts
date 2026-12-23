@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { LlmCredentialError } from "../../../src/core/credentials";
+import { LlmCredentialError } from "../../../src/backend/core/credentials";
 import {
   installReporter,
   newReport,
@@ -26,7 +26,7 @@ const dataRoot = mkdtempSync(join(tmpdir(), "harness-f5-data-"));
 
 // Immutable environment must be installed before the bootstrap module (and its
 // LlmEnvironment accumulator) is first imported. `bootHarness` lazily imports
-// `src/server/bootstrap` inside the test, after this module body has run.
+// `src/backend/server/bootstrap` inside the test, after this module body has run.
 process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__LLM__PROVIDER = "deepseek";
 process.env.HARNESS__LLM__API_KEY = "${credential:LLM_KEY}";

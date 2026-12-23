@@ -7,8 +7,8 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import {
   FileReferenceLoader,
   extractFileReferences,
-} from "../../../../src/core/context/index";
-import { isPathInside } from "../../../../src/core/tools/FileSystemService";
+} from "../../../../src/backend/core/context/index";
+import { isPathInside } from "../../../../src/backend/core/tools/FileSystemService";
 import {
   installReporter,
   newReport,

@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import { SettingsService } from "../../../src/server/services/SettingsService";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import { SettingsService } from "../../../src/backend/server/services/SettingsService";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   bootHarness,
   putJson,

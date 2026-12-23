@@ -9,7 +9,7 @@ const config = {
     // The frontend compiles, and its specs run, against the package subpath;
     // no self-link exists in node_modules, so resolve it to the source tree.
     "^@decaf-ts/harness/shared$": "<rootDir>/src/shared/index.ts",
-    "^@decaf-ts/harness/llm$": "<rootDir>/src/core/llm/public.ts",
+    "^@decaf-ts/harness/llm$": "<rootDir>/src/backend/core/llm/public.ts",
     // Frontend `@harness/*` aliases mirroring `src/frontend/tsconfig.json`.
     "^@harness/ui$": "<rootDir>/src/ui/harness/public-api.ts",
     "^@harness/files$": "<rootDir>/src/ui/files/public-api.ts",
@@ -53,7 +53,7 @@ const config = {
   coverageDirectory: "./workdocs/reports/coverage",
   collectCoverageFrom: [
     "src/**/*.{js,jsx,ts,tsx}",
-    "!src/cli/bin",
+    "!src/backend/cli/bin",
     "!**/.angular/**",
     "!src/**/*.stories.{js,jsx,ts,tsx}",
     // Angular client surfaces, the ACP/SDK clients, and the CLI commands run
@@ -61,14 +61,14 @@ const config = {
     // the Jest runner never instruments them. They only ever register as
     // structural 0% and skew the coverage gate.
     "!src/frontend/**",
-    "!src/acp/**",
-    "!src/sdk/**",
-    "!src/cli/**",
+    "!src/backend/acp/**",
+    "!src/backend/sdk/**",
+    "!src/backend/cli/**",
     // Pure re-export barrels: they declare no executable logic of their own,
     // only `export *` lines. Their modules stay individually in scope.
     "!src/index.ts",
-    "!src/plugins/index.ts",
-    "!src/server/index.ts",
+    "!src/backend/plugins/index.ts",
+    "!src/backend/server/index.ts",
   ],
   reporters: ["default"],
   watchman: false,

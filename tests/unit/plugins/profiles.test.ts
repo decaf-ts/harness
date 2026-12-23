@@ -9,7 +9,7 @@ import {
   resolveBundle,
   resolveProfile,
   webAppBundle,
-} from "../../../src/plugins/builtin/profiles";
+} from "../../../src/backend/plugins/builtin/profiles";
 
 describe("built-in bundle and profile resolution", () => {
   it("resolves every built-in bundle by name", () => {

@@ -8,17 +8,17 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
-import { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import { MockLlmService } from "../../../src/core/llm/MockLlmService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
+import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import {
   LLM_STREAM_CHANNEL,
   type LlmStreamChunk,
-} from "../../../src/core/llm/LlmService";
+} from "../../../src/backend/core/llm/LlmService";
 import type { SessionEvent } from "../../../src/shared/session/models";
 import { EchoTool } from "./fixtures/echo.tool";
 

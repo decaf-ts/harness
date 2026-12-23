@@ -1,0 +1,37 @@
+/**
+ * @module harness/llm
+ * @description Public LLM core contract (`@decaf-ts/harness/llm`)
+ * @summary What an LLM adapter is built from: the service base class, the chat
+ * completions client, the configuration resolver, the credential-reference
+ * helpers and the errors. A plugin imports it with `import type` only and
+ * receives the module at runtime as `BundleContext.llmCore`, so there is one
+ * credential resolver and one environment state.
+ */
+export {
+  BaseLlmService,
+  ChatCompletionsClient,
+  resolveLlmConfig,
+  type LlmChunkHandler,
+  type LlmClient,
+  type LlmClientStreamOptions,
+  type LlmProvider,
+  type LlmRequest,
+  type LlmResponse,
+  type LlmServiceConfig,
+  type LlmStreamChunk,
+} from "./LlmService";
+export {
+  containsCredentialReference,
+  extractCredentialReferences,
+  LlmCredentialError,
+  type LlmCredentialResolver,
+  type LlmCredentialScope,
+} from "../credentials";
+export { LlmServiceError } from "../../../shared/errors";
+
+/**
+ * @description Type of the module itself, as handed to plugins
+ * @typedef LlmCore
+ * @category Llm
+ */
+export type LlmCore = typeof import("./public");

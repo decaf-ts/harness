@@ -1,15 +1,15 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
 import { HarnessError } from "../../../../src/shared/errors";
-import { byteLength } from "../../../../src/core/context/index";
+import { byteLength } from "../../../../src/backend/core/context/index";
 import {
   assertPromptSnapshot,
   capturePromptSnapshot,
   renderPromptSnapshot,
   verifyPromptSnapshot,
-} from "../../../../src/core/context/index";
+} from "../../../../src/backend/core/context/index";
 import {
   installReporter,
   newReport,

@@ -34,7 +34,7 @@ process.env.HARNESS__WORKSPACES__ROOTS = WORKSPACE_PARENT;
 process.env.HARNESS__PROVIDERS__ALLOWED_HOSTS = "127.0.0.1";
 
 const { startHarnessServer } = await import(
-  pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
+  pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
 const server = await startHarnessServer({

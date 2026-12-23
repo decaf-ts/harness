@@ -1,7 +1,7 @@
 /**
  * @module shared/constants/tables
  * @description Central table-name constants for the host server models
- * @summary One exported constant per `@table` model in `src/server/models`.
+ * @summary One exported constant per `@table` model in `src/backend/server/models`.
  * @category Shared
  */
 

@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
+import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import {
   installReporter,
   newReport,

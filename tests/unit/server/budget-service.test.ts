@@ -4,12 +4,12 @@ import {
   defaultBudgetLayer,
   type BudgetLayer,
   type PersistedBudgetState,
-} from "../../../src/server/models/budget.model";
+} from "../../../src/backend/server/models/budget.model";
 import {
   BudgetService,
   type BudgetCostSource,
   type BudgetServiceDeps,
-} from "../../../src/server/services/BudgetService";
+} from "../../../src/backend/server/services/BudgetService";
 import {
   installReporter,
   newReport,

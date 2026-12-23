@@ -186,7 +186,7 @@ describe("session export route (Nest e2e)", () => {
 
   it("C36 export enforces the cap and confines entry names", async () => {
     const { SessionExportService } = await import(
-      "../../../src/server/services/SessionExportService"
+      "../../../src/backend/server/services/SessionExportService"
     );
     const sessions = await sessionLog();
     const sessionId = await createSession("Export cap");

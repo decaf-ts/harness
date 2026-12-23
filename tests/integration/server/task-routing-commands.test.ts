@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { request, serverUrl, type JsonResponse } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
-import { CommandError } from "../../../src/plugins/commands/errors";
+import { CommandError } from "../../../src/backend/plugins/commands/errors";
 import { removeDir } from "../../unit/core/tools/support";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-routing-ws-"));

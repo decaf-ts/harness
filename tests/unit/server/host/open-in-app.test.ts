@@ -10,13 +10,13 @@ import {
   OPEN_IN_APP_CATALOG,
   PATH_TOKEN,
   findOpenInAppApp,
-} from "../../../../src/server/host/open-in-app/catalog";
+} from "../../../../src/backend/server/host/open-in-app/catalog";
 import {
   buildLaunchArgs,
   resolveOpenInAppCatalog,
-} from "../../../../src/server/host/open-in-app/resolver";
-import { OpenInAppService } from "../../../../src/server/host/open-in-app/OpenInAppService";
-import { HostError } from "../../../../src/server/host/errors";
+} from "../../../../src/backend/server/host/open-in-app/resolver";
+import { OpenInAppService } from "../../../../src/backend/server/host/open-in-app/OpenInAppService";
+import { HostError } from "../../../../src/backend/server/host/errors";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   return promise.then(

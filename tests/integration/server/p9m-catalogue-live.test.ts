@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { postJson, request, serverUrl } from "./server-support";
-import { LOCKED_PLUGINS } from "../../../src/core/config";
+import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
 
 /**
  * SAA-3622 P9-M — independent, live plugin-list + live catalogue validation.

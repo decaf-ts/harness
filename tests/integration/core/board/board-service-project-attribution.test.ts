@@ -8,8 +8,8 @@
  */
 
 import "reflect-metadata";
-import type { BoardSourceProvider } from "../../../../src/core/board/types";
-import type { ExternalTaskInput } from "../../../../src/core/task/types";
+import type { BoardSourceProvider } from "../../../../src/backend/core/board/types";
+import type { ExternalTaskInput } from "../../../../src/backend/core/task/types";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 
 const JIRA_ITEMS: ExternalTaskInput[] = [

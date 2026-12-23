@@ -1,7 +1,7 @@
 import "reflect-metadata";
-import { BoardSourceError } from "../../../../src/core/task/errors";
-import type { BoardSourceProvider } from "../../../../src/core/board/types";
-import type { ExternalTaskInput } from "../../../../src/core/task/types";
+import { BoardSourceError } from "../../../../src/backend/core/task/errors";
+import type { BoardSourceProvider } from "../../../../src/backend/core/board/types";
+import type { ExternalTaskInput } from "../../../../src/backend/core/task/types";
 import { bootTaskUnit, type TaskUnit } from "../task/support";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {

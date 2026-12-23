@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { Context, ModelService } from "@decaf-ts/core";
-import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   toSessionTurnTail,
   type TurnTailState,
-} from "../../../../src/core/session/turnTracking";
+} from "../../../../src/backend/core/session/turnTracking";
 import {
   SESSION_AUTO_RESUME_CONTINUATION_TEXT,
   SESSION_AUTO_RESUME_EVENT_CHANNEL,

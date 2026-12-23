@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { request, serverUrl, type JsonResponse } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
-import { SESSION_EXPORT_UNAVAILABLE_MESSAGE } from "../../../src/core/session/export";
+import { SESSION_EXPORT_UNAVAILABLE_MESSAGE } from "../../../src/backend/core/session/export";
 
 jest.mock("fflate", () => {
   throw new Error("Cannot find module 'fflate'");

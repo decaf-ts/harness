@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   LATEST_REMINDER_EVENT_TYPE,
   LATEST_REMINDER_MESSAGE_PREFIX,
@@ -12,7 +12,7 @@ import {
   isLatestReminderMessage,
   resolveReminderLanguage,
   resolveReminderPlatform,
-} from "../../../../src/core/context/index";
+} from "../../../../src/backend/core/context/index";
 import {
   installReporter,
   newReport,

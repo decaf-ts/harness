@@ -2,14 +2,14 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { TOOL_POST_EXECUTE_EVENT } from "../../../../src/core/tools/pipeline";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { TOOL_POST_EXECUTE_EVENT } from "../../../../src/backend/core/tools/pipeline";
 import {
   FsWriteTool,
-} from "../../../../src/core/tools/builtin/fs.tool";
-import { ShellTool } from "../../../../src/core/tools/builtin/shell.tool";
+} from "../../../../src/backend/core/tools/builtin/fs.tool";
+import { ShellTool } from "../../../../src/backend/core/tools/builtin/shell.tool";
 import {
   SANDBOX_POLICY_EVENT_TYPE,
   SandboxPolicyService,
@@ -20,7 +20,7 @@ import {
   type SandboxPolicyRecord,
   type SandboxPolicyResolver,
   type SandboxProviderLike,
-} from "../../../../src/core/tools/SandboxPolicy";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
 import {
   removeDir,
   tempDir,

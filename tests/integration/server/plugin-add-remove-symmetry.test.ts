@@ -15,7 +15,7 @@ import {
   request,
   serverUrl,
 } from "./server-support";
-import { LOCKED_PLUGINS } from "../../../src/core/config";
+import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-symmetry-ws-"));

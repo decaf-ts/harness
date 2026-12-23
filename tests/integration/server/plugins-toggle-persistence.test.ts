@@ -6,9 +6,9 @@ import { join } from "node:path";
 import type {
   HarnessBootstrapOptions,
   HarnessServer,
-} from "../../../src/server/bootstrap";
-import type { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import type { PluginStatus } from "../../../src/plugins/types";
+} from "../../../src/backend/server/bootstrap";
+import type { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
 import {
   installReporter,
   newReport,
@@ -61,7 +61,7 @@ async function coldBoot(
   fixtureModels.installFixtureModels();
   unlistedModels.installUnlistedModels();
   const { bootstrapHarnessServer } = await import(
-    "../../../src/server/bootstrap"
+    "../../../src/backend/server/bootstrap"
   );
   const server = await bootstrapHarnessServer(options);
   return server.listen();

@@ -9,7 +9,7 @@ inspector tab.
 The workflow canvas is the authoring surface for the workflow engine. Blocks can
 mix agent, tool, and control steps; the canvas scrolls, adds nodes, and selects a
 block for inspection. The workflow engine, run persistence, and streaming live
-in `src/core/workflow` and the workflow capability plugin, not in this package.
+in `src/backend/core/workflow` and the workflow capability plugin, not in this package.
 
 ## What it contributes
 

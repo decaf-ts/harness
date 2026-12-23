@@ -7,8 +7,8 @@ import {
   SkillRegistryService,
   type SkillProvider,
   type SkillSummary,
-} from "../../../../src/core/skills/SkillRegistryService";
-import { SkillFsProvider } from "../../../../src/core/skills/SkillFsProvider";
+} from "../../../../src/backend/core/skills/SkillRegistryService";
+import { SkillFsProvider } from "../../../../src/backend/core/skills/SkillFsProvider";
 import { captureRejection } from "../helpers";
 import {
   installReporter,

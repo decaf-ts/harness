@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { createHarnessCli } from "../../../src/cli";
-import harnessCliModule from "../../../src/cli/cli-module";
+import { createHarnessCli } from "../../../src/backend/cli";
+import harnessCliModule from "../../../src/backend/cli/cli-module";
 
 // Phase 5.6 delivers no new command surface beyond the Phase 5.5 headless
 // `run`. SDK/ACP commands are 5.7/5.8 work and are still downstream, so this

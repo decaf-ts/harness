@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { TerminalLiveService } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/NodePtyBackend";
 import { TerminalSettingsService } from "../../../../plugins/terminal/src/backend/services/TerminalSettingsService";
-import { SandboxPolicyService } from "../../../../src/core/tools/SandboxPolicy";
+import { SandboxPolicyService } from "../../../../src/backend/core/tools/SandboxPolicy";
 import {
   createTerminalTools,
   TerminalCloseTool,

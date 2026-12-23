@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootBrowser, browserHome, libService, openStream, pretendHost } from "./browser-plugin-support";
 import { boundPort, postJson, serverUrl } from "./server-support";

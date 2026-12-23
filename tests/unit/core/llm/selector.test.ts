@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { ChatCompletionsLlmService, registerAdapters } from "../../../support/llm-adapters";
 import {
   DEFAULT_LLM_TIMEOUT_MS,
@@ -9,7 +9,7 @@ import {
   resolveConfiguredLlmProvider,
   resolveLlmConfig,
   type LlmStreamChunk,
-} from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/llm/LlmService";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
 import { LLM_PROVIDER_CONTRIBUTION_KIND } from "../../../../src/shared/llm/decorators";
@@ -119,7 +119,7 @@ describe("LlmSelector", () => {
     try {
       await jest.isolateModulesAsync(async () => {
         const { LlmSelector: Fresh } = await import(
-          "../../../../src/core/llm/LlmSelector"
+          "../../../../src/backend/core/llm/LlmSelector"
         );
         const configured = new Fresh();
         const descriptors = configured.providers();
@@ -157,7 +157,7 @@ describe("LlmSelector", () => {
     try {
       await jest.isolateModulesAsync(async () => {
         const { LlmSelector: Fresh } = await import(
-          "../../../../src/core/llm/LlmSelector"
+          "../../../../src/backend/core/llm/LlmSelector"
         );
         const ordering = new Fresh();
         ordering.setDefaultSelection({
@@ -200,7 +200,7 @@ describe("LlmSelector", () => {
     try {
       await jest.isolateModulesAsync(async () => {
         const { LlmSelector: Fresh } = await import(
-          "../../../../src/core/llm/LlmSelector"
+          "../../../../src/backend/core/llm/LlmSelector"
         );
         const selectorWithPlugin = new Fresh();
         selectorWithPlugin.registerProvider({
@@ -238,7 +238,7 @@ describe("LlmSelector", () => {
     try {
       await jest.isolateModulesAsync(async () => {
         const { LlmSelector: Fresh } = await import(
-          "../../../../src/core/llm/LlmSelector"
+          "../../../../src/backend/core/llm/LlmSelector"
         );
         const stale = new Fresh();
         stale.setDefaultSelectionStore({
@@ -266,7 +266,7 @@ describe("LlmSelector", () => {
     try {
       await jest.isolateModulesAsync(async () => {
         const { LlmSelector: Fresh } = await import(
-          "../../../../src/core/llm/LlmSelector"
+          "../../../../src/backend/core/llm/LlmSelector"
         );
         const empty = new Fresh();
         expect(empty.models("custom")).toEqual([]);

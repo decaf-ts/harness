@@ -1,11 +1,11 @@
 import "reflect-metadata";
-import type { PluginStatus } from "../../../src/plugins/types";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
 import {
   RunnerService,
   type RunnerServiceDeps,
   type RunnerView,
-} from "../../../src/server/services/RunnerService";
-import type { CredentialBindingView } from "../../../src/core/scoping/models";
+} from "../../../src/backend/server/services/RunnerService";
+import type { CredentialBindingView } from "../../../src/backend/core/scoping/models";
 
 jest.setTimeout(20000);
 

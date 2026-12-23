@@ -1,29 +1,29 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { TokenMeterService } from "../../../../src/core/llm/TokenMeterService";
-import { BasicCompactionService } from "../../../../src/core/session/BasicCompactionService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterService";
+import { BasicCompactionService } from "../../../../src/backend/core/session/BasicCompactionService";
 import {
   COMPACTION_EVENT_TYPE,
   registerCompactionEventType,
-} from "../../../../src/core/session/compaction";
+} from "../../../../src/backend/core/session/compaction";
 import { deriveMessageFromEvent, type SessionEvent } from "../../../../src/shared/session/models";
 import {
   defaultToolRegistryConfig,
   ToolRegistry,
-} from "../../../../src/core/tools/ToolRegistry";
+} from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   TOOL_POST_EXECUTE_EVENT,
   createToolResultPrunerListener,
-} from "../../../../src/core/tools/pipeline";
+} from "../../../../src/backend/core/tools/pipeline";
 import {
   PRUNE_MARKER,
   ToolResultPruner,
   codePointLength,
   resolveToolResultPruneConfig,
-} from "../../../../src/core/tools/ToolResultPruner";
+} from "../../../../src/backend/core/tools/ToolResultPruner";
 import { ProbeTool, toolCall } from "./support";
 
 const BIG = "x".repeat(200);

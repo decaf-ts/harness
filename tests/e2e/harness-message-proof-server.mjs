@@ -37,7 +37,7 @@ delete process.env.PLUGINS__ROOTS__0;
 delete process.env.PLUGINS__DISABLED__0;
 
 const { startHarnessServer } = await import(
-  pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
+  pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
 const server = await startHarnessServer();

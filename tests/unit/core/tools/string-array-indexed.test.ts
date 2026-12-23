@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { installReporter, newReport, submitReport } from "./support";
 
 /**
@@ -30,13 +30,13 @@ const MANAGED_KEYS = [
 ] as const;
 
 interface LoadedTools {
-  HarnessToolsEnvironment: typeof import("../../../../src/core/tools/ToolRegistry").HarnessToolsEnvironment;
-  DefaultHarnessToolsEnvironment: typeof import("../../../../src/core/tools/ToolRegistry").DefaultHarnessToolsEnvironment;
-  ToolRegistry: typeof import("../../../../src/core/tools/ToolRegistry").ToolRegistry;
-  registerBuiltinTools: typeof import("../../../../src/core/tools/builtin/index").registerBuiltinTools;
-  ShellTool: typeof import("../../../../src/core/tools/builtin/index").ShellTool;
-  WebFetchTool: typeof import("../../../../src/core/tools/builtin/index").WebFetchTool;
-  normalizeStringArray: typeof import("../../../../src/core/tools/string-array").normalizeStringArray;
+  HarnessToolsEnvironment: typeof import("../../../../src/backend/core/tools/ToolRegistry").HarnessToolsEnvironment;
+  DefaultHarnessToolsEnvironment: typeof import("../../../../src/backend/core/tools/ToolRegistry").DefaultHarnessToolsEnvironment;
+  ToolRegistry: typeof import("../../../../src/backend/core/tools/ToolRegistry").ToolRegistry;
+  registerBuiltinTools: typeof import("../../../../src/backend/core/tools/builtin/index").registerBuiltinTools;
+  ShellTool: typeof import("../../../../src/backend/core/tools/builtin/index").ShellTool;
+  WebFetchTool: typeof import("../../../../src/backend/core/tools/builtin/index").WebFetchTool;
+  normalizeStringArray: typeof import("../../../../src/backend/core/tools/string-array").normalizeStringArray;
 }
 
 function clearOverrides(): void {
@@ -45,9 +45,9 @@ function clearOverrides(): void {
 
 async function loadTools(): Promise<LoadedTools> {
   jest.resetModules();
-  const registry = await import("../../../../src/core/tools/ToolRegistry");
-  const builtins = await import("../../../../src/core/tools/builtin/index");
-  const strings = await import("../../../../src/core/tools/string-array");
+  const registry = await import("../../../../src/backend/core/tools/ToolRegistry");
+  const builtins = await import("../../../../src/backend/core/tools/builtin/index");
+  const strings = await import("../../../../src/backend/core/tools/string-array");
   return {
     HarnessToolsEnvironment: registry.HarnessToolsEnvironment,
     DefaultHarnessToolsEnvironment: registry.DefaultHarnessToolsEnvironment,

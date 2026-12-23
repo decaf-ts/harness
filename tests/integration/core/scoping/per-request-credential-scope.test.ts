@@ -3,9 +3,9 @@ import { inspect } from "node:util";
 import {
   environmentPerRequestScopedCredentialResolver,
   environmentScopedCredentialResolver,
-} from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { ScopeError } from "../../../../src/core/scoping/errors";
-import { DEFAULT_ORGANIZATION_ID } from "../../../../src/core/scoping/models";
+} from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
+import { DEFAULT_ORGANIZATION_ID } from "../../../../src/backend/core/scoping/models";
 import { bootScopingUnit, type ScopingUnit } from "./support";
 import {
   ReportExpect,

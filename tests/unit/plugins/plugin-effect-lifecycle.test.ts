@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import type { BundleContext } from "../../../src/plugins/types";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import type { BundleContext } from "../../../src/backend/plugins/types";
 import {
   installReporter,
   newReport,

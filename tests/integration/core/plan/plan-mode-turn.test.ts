@@ -2,22 +2,22 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { AgentLoopService } from "../../../../src/core/agent/AgentLoopService";
-import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
-import { InteractionService } from "../../../../src/core/interaction/InteractionService";
-import { PlanModeService } from "../../../../src/core/plan/PlanModeService";
-import { registerPlanModeTools } from "../../../../src/core/plan/tools";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
+import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
+import { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
+import { PlanModeService } from "../../../../src/backend/core/plan/PlanModeService";
+import { registerPlanModeTools } from "../../../../src/backend/core/plan/tools";
 import {
   DEFAULT_PLAN_MODE_SECTION,
   PLAN_APPROVE_LABEL,
   PLAN_KEEP_PLANNING_LABEL,
   PLAN_POLICY_SECTION,
   PLAN_REVIEW_ID,
-} from "../../../../src/core/plan/types";
+} from "../../../../src/backend/core/plan/types";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   installReporter,

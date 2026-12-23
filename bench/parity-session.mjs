@@ -31,8 +31,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Adapter } from "@decaf-ts/core";
-import { SessionLogService } from "../lib/esm/core/session/SessionLogService.js";
-import { deriveMessageFromEvent } from "../lib/esm/core/session/models.js";
+import { SessionLogService } from "../lib/esm/backend/core/session/SessionLogService.js";
+import { deriveMessageFromEvent } from "../lib/esm/backend/core/session/models.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SESSION_ID = "parity-session";

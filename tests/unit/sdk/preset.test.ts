@@ -1,21 +1,21 @@
 import "reflect-metadata";
 import { PassThrough } from "node:stream";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../src/core/events/EventBus";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { SessionNotFoundError } from "../../../src/shared/errors";
 import {
   PresetRegistry,
   STANDARD_PRESET_ID,
   WEB_PRESETS,
   composeAgentPreset,
-} from "../../../src/core/preset";
+} from "../../../src/backend/core/preset";
 import {
   HarnessSdkJsonRpcServer,
   SDK_SESSION_PRESET_EVENT_TYPE,
   type HarnessSdkPresetRuntime,
   type HarnessSdkRuntime,
-} from "../../../src/sdk/server";
-import { JsonRpcLineTransport } from "../../../src/sdk/protocol";
+} from "../../../src/backend/sdk/server";
+import { JsonRpcLineTransport } from "../../../src/backend/sdk/protocol";
 import {
   installReporter,
   newReport,

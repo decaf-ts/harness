@@ -2,7 +2,7 @@ import "reflect-metadata";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { executeRun } from "../../../src/cli";
+import { executeRun } from "../../../src/backend/cli";
 
 jest.setTimeout(120000);
 

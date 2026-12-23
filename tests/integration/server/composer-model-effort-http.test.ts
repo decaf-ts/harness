@@ -5,9 +5,9 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import type { SubagentService } from "../../../src/core/subagent/SubagentService";
-import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { SubagentService } from "../../../src/backend/core/subagent/SubagentService";
+import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { bootHarness, postJson, request, serverUrl } from "./server-support";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { ChatCompletionsLlmService, registerAdapters } from "../../support/llm-adapters";
@@ -195,7 +195,7 @@ describe("the composer's model reaches the turn", () => {
     ).body;
     expect(listed.find((entry) => entry.id === "deepseek")?.efforts).toEqual(["high", "max"]);
     expect(listed.find((entry) => entry.id === "custom")?.efforts).toBeUndefined();
-    const { buildOpenAiRequestBody } = await import("../../../src/core/llm/LlmService");
+    const { buildOpenAiRequestBody } = await import("../../../src/backend/core/llm/LlmService");
     expect(
       buildOpenAiRequestBody(
         { provider: "openai", model: "gpt-5" } as never,

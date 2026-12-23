@@ -17,12 +17,12 @@ describe("guard configuration: fail-closed default", () => {
     async () => {
       const report = newReport();
       const { defaultToolRegistryConfig } = await import(
-        "../../../src/core/tools/ToolRegistry"
+        "../../../src/backend/core/tools/ToolRegistry"
       );
       const core = defaultToolRegistryConfig();
       report.assertToBe("ask", core.guardMode, "core default guard mode");
 
-      const { resolveToolGuardMode } = await import("../../../src/core/config");
+      const { resolveToolGuardMode } = await import("../../../src/backend/core/config");
       const server = resolveToolGuardMode();
       report.assertToBe("ask", server, "server default guard mode");
 

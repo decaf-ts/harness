@@ -1,6 +1,6 @@
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { foldGoal } from "../../../../src/core/goal/state";
-import type { GoalSnapshot } from "../../../../src/core/goal/types";
+import { foldGoal } from "../../../../src/backend/core/goal/state";
+import type { GoalSnapshot } from "../../../../src/backend/core/goal/types";
 import {
   admitGoalRound,
   bootGoalHarness,

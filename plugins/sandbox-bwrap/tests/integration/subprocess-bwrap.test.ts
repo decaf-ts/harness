@@ -22,14 +22,14 @@ import {
   SandboxPolicyService,
   classifySandboxConfinedRun,
   type SandboxProviderLike,
-} from "../../../../src/core/tools/SandboxPolicy";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
 import {
   SubprocessService,
   type SubprocessRunRequest,
   type SubprocessRunResult,
   type SubprocessRunner,
-} from "../../../../src/core/tools/SubprocessService";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/SubprocessService";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { createSandboxBwrapBundle } from "../../src/backend/bundle";
 import { BwrapSandboxProvider } from "../../src/backend/BwrapSandboxProvider";
 import { isSandboxBwrapUnavailable } from "../../src/shared/errors";

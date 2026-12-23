@@ -2,10 +2,10 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SessionQueryService } from "../../../../src/core/session/SessionQueryService";
-import { SessionTitleService } from "../../../../src/core/session/titles";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SessionQueryService } from "../../../../src/backend/core/session/SessionQueryService";
+import { SessionTitleService } from "../../../../src/backend/core/session/titles";
 import {
   projectSessionStats,
   rebuildSessionProjections,

@@ -4,13 +4,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import type { EventBus } from "../../../../src/core/events/EventBus";
-import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import type { MockLlmService } from "../../../../src/core/llm/MockLlmService";
-import type { LlmOfflineResponse, LlmRequest } from "../../../../src/core/llm/LlmService";
-import type { AgenticRunView } from "../../../../src/core/agentic/types";
-import type { AgentProfileView } from "../../../../src/core/studio/types";
-import type { HarnessServer } from "../../../../src/server/bootstrap";
+import type { EventBus } from "../../../../src/backend/core/events/EventBus";
+import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
+import type { LlmOfflineResponse, LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
+import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import {
   assistantText,
   bootHarness,

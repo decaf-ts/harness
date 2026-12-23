@@ -1,20 +1,20 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { Tool } from "../../../../src/core/tools/Tool";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { Tool } from "../../../../src/backend/core/tools/Tool";
 import {
   APPROVAL_REQUESTED_CHANNEL,
   APPROVAL_RESOLVED_CHANNEL,
   ApprovalBrokerService,
-} from "../../../../src/core/tools/ApprovalBrokerService";
+} from "../../../../src/backend/core/tools/ApprovalBrokerService";
 import {
   createGuardListener,
   TOOL_PRE_EXECUTE_EVENT,
   type ToolPipelineContext,
-} from "../../../../src/core/tools/pipeline";
-import { HarnessPluginsTool } from "../../../../src/plugins/tools/harness-plugins.tool";
+} from "../../../../src/backend/core/tools/pipeline";
+import { HarnessPluginsTool } from "../../../../src/backend/plugins/tools/harness-plugins.tool";
 
 class ProbeApprovalTool extends Tool {
   readonly name = "probe_approval_tool";

@@ -4,19 +4,19 @@ import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
 import { HarnessError, PluginLoadError } from "../../../src/shared/errors";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import {
   HARNESS_PLUGINS_TOOL_NAME,
   HarnessPluginsTool,
   registerHarnessPluginsTool,
-} from "../../../src/plugins/tools/harness-plugins.tool";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
+} from "../../../src/backend/plugins/tools/harness-plugins.tool";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import type {
   BundleContext,
   InstalledPlugin,
-} from "../../../src/plugins/types";
+} from "../../../src/backend/plugins/types";
 import {
   removeDir,
   tempDir,

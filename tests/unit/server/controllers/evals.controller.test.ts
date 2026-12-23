@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
-import { EvalsController } from "../../../../src/server/controllers/evals.controller";
+import { EvalsController } from "../../../../src/backend/server/controllers/evals.controller";
 
 type HarnessEvalService = ReturnType<typeof createService>;
 

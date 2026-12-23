@@ -4,15 +4,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Adapter, Context } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
 import {
   registerContextLoaders,
   TIME_CONTEXT_SECTION,
   type ContextWiringTarget,
   type RegisteredContextLoaders,
-} from "../../../src/core/context/index";
+} from "../../../src/backend/core/context/index";
 import {
   installReporter,
   newReport,

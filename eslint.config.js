@@ -125,53 +125,51 @@ export default [
     ignores: ["src/shared/*.ts"],
   },
   boundaryBlock(
-    "src/core/**/*.ts",
+    "src/backend/core/**/*.ts",
     [
       {
         regex:
-          "^(?:\\.\\./)+(?:src/)?(?:server|plugins|sdk|acp|cli|bin)(?:/|$)",
+          "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:server|plugins|sdk|acp|cli|bin)(?:/|$)",
       },
       { group: ["@decaf-ts/harness-*"] },
     ],
-    "src/core may import only src/shared and external packages"
+    "src/backend/core may import only src/shared and external packages"
   ),
   boundaryBlock(
-    "src/plugins/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:server|sdk|acp|cli)(?:/|$)" }],
-    "src/plugins may import src/core and src/shared, not src/server, src/sdk, src/acp or src/cli"
+    "src/backend/plugins/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:server|sdk|acp|cli)(?:/|$)" }],
+    "src/backend/plugins may import src/backend/core and src/shared, not src/backend/server, src/backend/sdk, src/backend/acp or src/backend/cli"
   ),
   boundaryBlock(
-    "src/server/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:sdk|acp|cli)(?:/|$)" }],
-    "src/server may import src/plugins, src/core and src/shared, not src/sdk, src/acp or src/cli"
+    "src/backend/server/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:sdk|acp|cli)(?:/|$)" }],
+    "src/backend/server may import src/backend/plugins, src/backend/core and src/shared, not src/backend/sdk, src/backend/acp or src/backend/cli"
   ),
   boundaryBlock(
-    "src/sdk/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:acp|cli)(?:/|$)" }],
-    "src/sdk may import src/server, src/plugins, src/core and src/shared, not src/acp or src/cli"
+    "src/backend/sdk/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:acp|cli)(?:/|$)" }],
+    "src/backend/sdk may import src/backend/server, src/backend/plugins, src/backend/core and src/shared, not src/backend/acp or src/backend/cli"
   ),
   boundaryBlock(
-    "src/acp/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:core|server|plugins)(?:/|$)" }],
-    "src/acp may import only src/sdk and src/shared"
+    "src/backend/acp/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:core|server|plugins)(?:/|$)" }],
+    "src/backend/acp may import only src/backend/sdk and src/shared"
   ),
   boundaryBlock(
-    "src/cli/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:core|plugins)(?:/|$)" }],
-    "src/cli may import src/server, src/sdk, src/acp and src/shared, not src/core or src/plugins"
+    "src/backend/cli/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:core|plugins)(?:/|$)" }],
+    "src/backend/cli may import src/backend/server, src/backend/sdk, src/backend/acp and src/shared, not src/backend/core or src/backend/plugins"
   ),
   // The Angular app lives at `src/frontend/src/app`, so a three-level climb
-  // from the app root (`../../../core`) already lands in the repository
+  // from the app root (`../../../backend`) already lands in the repository
   // `src/`; the literal `src/` segment is therefore optional after the climb.
-  // `plugins` stays out of the blanket ban: `../../plugins/...` is app-local
-  // (`src/frontend/src/app/plugins`) and the approved
-  // `plugins/creator/src/shared` import climbs to the repository root. The
-  // explicit `src/plugins` form is unambiguous and stays banned.
+  // Every back-end folder sits under `backend`, so that one name covers them
+  // all; `../../plugins/...` stays app-local (`src/frontend/src/app/plugins`)
+  // and the approved `plugins/creator/src/shared` import stays allowed.
   boundaryBlock(
     "src/frontend/src/**/*.ts",
     [
-      { regex: "^(?:\\.\\./)+(?:src/)?(?:core|server|sdk|acp|cli)(?:/|$)" },
-      { regex: "^(?:\\.\\./)+src/plugins(?:/|$)" },
+      { regex: "^(?:\\.\\./)+(?:src/)?backend(?:/|$)" },
       { group: ["@decaf-ts/harness-*/backend"] },
     ],
     "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk"

@@ -1,0 +1,230 @@
+# AGENTS.md — `src/backend/core`
+
+Framework-free harness runtime used by the server, the CLI and the SDK. Core
+must not import `for-nest`, `for-angular`, `@angular/*`, any other `src/` folder
+except `src/shared`, or anything under `upstream/`; server-only adapters are
+loaded lazily. No front-end file imports core. Pure contracts live in
+`src/shared/` so the Angular frontend can import them without the Node runtime.
+
+## Module map
+
+| Path | Responsibility |
+|:--|:--|
+| `events/EventBus.ts` | Decaf service `harness-event-bus`. Cordis-compatible `emit`, `parallel`, `serial`, `waterfall`, `bail` dispatch; reversible `register(...)` disposers; `observable(event)` live stream; `clear()` test/shutdown unwind. |
+| `registry/HarnessRegistry.ts` | Decaf service `harness-registry`. Locates capabilities `tools`, `llm`, `sessions`, `skills`, `prompts`, `agents`, `services`, `events` via explicit reversible registrations, provider stacks, or the service-key convention; owns replaceable core seams; publishes `registry/capability-registered` and seam-change notifications, and exposes a `describe()`/inspection snapshot. |
+| `registry/ReplaceableService.ts` | `ReplaceableService<T>` (reversible `replace`/`restore` proxy enforcing allowed seams) plus `REPLACEABLE_SEAM_KEYS` (`tools`, `prompts`, `llm`, `sessions`, `agents`), `PROTECTED_SEAM_KEYS` (guard/approval/secrets/credentials/evaluator/loader/config/audit/policy/creator-policy and aliases), `assertReplaceableSeamKey`, and `CoreSeamCapabilityError`. Protected seams can never be replaced by a plugin (D1). |
+| `session/models.ts` | Decorated `Session` (`harness_sessions`) and `SessionEvent` (`harness_session_events`), the open `SessionEventTypeRegistry` (`sessionEventTypes`), and the `LlmMessage` projection helpers. |
+| `config.ts` | `HarnessServerEnvironment`/`env` — immutable `Environment.accumulate` config (`harness`, `persistence`, `logging`, `plugins`), `resolveToolGuardMode()`, and the path/array helpers. Consumed by `src/backend/server`, `src/backend/plugins` and `src/backend/cli`; it owns the environment shape and the harness home/persistence path rules. |
+| `session/SessionLogService.ts` | Decaf service `harness-sessions`. Append-only log with monotonic per-session `seq` that never replaces an event, also with a second process on the data root (`persistence/fsStore.ts`), fs/RAM persistence switch, `createSession`/`getSession`/`history`/`deriveMessages`, live `session/event` broadcast; exposes `sessionData` plus state/projection registration and read methods, and drives registered folds before dispatch. |
+| `session/stateMap.ts` | `SessionStateRegistry`, the incremental State Map. One cell per registered key and data view, lazily folded then advanced one event at a time; reference-counted key registration, stop-at-prefix `apply` failures with `meta.error`, `SESSION_STATE_VERSION_CONFLICT`/`SESSION_STATE_LOG_GAP`/`SESSION_STATE_INVALID_PERSISTED_FORM`, released-key frozen reads, and `stateVersion`+`stateSchema` checkpoint row decode/restore. |
+| `session/projectionRegistry.ts` | `SessionProjectionRegistry`, the publication layer over the State Map. Wraps each fold with an optional client-facing wire and publishes one frame per driven event at the log watermark; first driven event publishes, host-only units never publish, stopped units publish nothing, `summaryKeys()` selects summary units. |
+| `session/sessionData.ts` | Provider-owned `SessionDataService` seam: `SessionDataSource` load/fork, cached `SessionDataView` per session (sorting, watermark, tail include, `inheritedEventCount` fork seeding), registration, drive-before-dispatch, `getState`/`getStates`/`getProjections`, and `invalidate`. |
+| `llm/LlmService.ts` | LLM seam. `BaseLlmService extends ClientBasedService<LlmClient, LlmServiceConfig>` owns the provider client and streams OpenAI-compatible chat/completions chunks; message/stream vocabulary, usage, finish reasons, tool calls, logprobs, FIM, and `LlmEnvironment` config resolution live here. Live frames publish on `llm/stream`. |
+| `llm/public.ts` | The `@decaf-ts/harness/llm` contract: `BaseLlmService`, `ChatCompletionsClient`, `resolveLlmConfig`, the credential-reference helpers and the errors. Plugins import it with `import type` only and receive the module as `BundleContext.llmCore`. |
+| `llm/MockLlmService.ts` | Decaf service `harness-llm-mock`. Deterministic offline provider (a product feature, not a test double) backed by a scripted client; `enqueue(...)` adds offline responses. |
+| `llm/LlmSelector.ts` | Decaf service `harness-llm`. Holds the registered providers (contributions and the user's rows, registered by `@decaf-ts/harness-providers`), the provider named by `HARNESS__LLM__PROVIDER`+`BASE_URL`+`MODEL`, and the built-in `mock` and `custom`; lists only the configured ones. No vendor service, address or model lives in core: `registerAdapter(id \| "*", ctor)` receives the protocol adapter of `@decaf-ts/harness-providers` (`ChatCompletionsLlmService`, for any id), without listing anything. Service order: contribution `service`, `mock`, adapter of the id, adapter `"*"`, `UnboundLlmService` (the boot succeeds, the turn fails naming the plugin). `rebind()` binds the boot provider once its adapter arrives. The environment key goes only to the environment address, never to a saved one. |
+| `prompt/SystemPromptService.ts` | Decaf service `harness-prompts`. Ordered prompt sections and dynamic contexts with reversible registrations, tool-schema providers plus admission/ordering, `{{variable}}` interpolation, `system-prompt/assemble` waterfall and `system-prompt/change` notifications. |
+| `agent/Agent.ts` | Non-persisted agent identity, status, inbox queue, and model-selection snapshot derived from the session log. |
+| `agent/AgentLoopService.ts` | Decaf service `harness-agents`. Turn/step loop: `turn/start`, `step/start`, prompt assembly, `agent/pre-step` waterfall, input/prompt commit gate, `agent/request`, one `request/header` (via `buildRequestHeaderPayload`) before each actual provider call, `llm/stream`, assistant message, `tool/call` -> ToolRegistry pipeline with the turn signal in `ConcurrencyLimits.signal`, `step/end`, `agent/turn-stopping`, `turn/end`; every durable event appends through `harness-sessions`. |
+| `agent/requestSnapshot.ts` | Pure `buildRequestHeaderPayload` builder for durable `request/header` payloads: full scrubbed tool schemas and system prompt in `header`, redacted and bounded snapshot in `request` (4096-char string cap with sha256 marker, 32768-byte cap omitting/dropping oldest message contents), never mutating the input. |
+| `tools/Tool.ts` | `Tool` base class plus `ToolDefinition`, `ToolCall`, `ToolResult`, `ToolOutput`, and `ConcurrencyLimits` (including optional `signal` for turn/batch cancellation). Tools return model-facing content; the registry owns result identity, timing, and persistence. |
+| `tools/pipeline.ts` | Guarded pipeline vocabulary: `tools/pre-execute` (bail) and `tools/post-execute` (serial) payloads, guard modes `auto`/`ask`/`never`, approval handler contract, and denial results. |
+| `tools/ToolRegistry.ts` | Decaf service `harness-tools`. Reversible `register(tool)` disposers, `configure(...)` guard/workspace settings, `execute(sessionId, batch, limits)` that runs pre-execute, tool body, post-execute, then appends `tool/result` to the session log. `limits.signal` cancels the batch: an unstarted call returns a failed `ToolCancelledError` (499) without invoking the tool body, and `ToolExecutionContext.signal` combines the timeout, deadline and batch signals with `AbortSignal.any`. |
+| `tools/SandboxPolicy.ts` | `SandboxPolicyService` and the logical sandbox policy contract: modes `read-only`, `workspace-write`, `danger-full-access`; provider registration (`SandboxProviderLike`, `LOGICAL_ONLY_SANDBOX_PROVIDER`), confinement options, verdicts, and `sandbox/policy` / `sandbox/mode` session-event types. `enforcement` (`full\|partial\|none`) is reported honestly; logical-only providers do not provide OS isolation. |
+| `tools/sandboxWrite.ts` | `assertSandboxWrite`/`assertSandboxMkdir`: the one sandbox decision of every core tool that changes files (`fs_write`, `fs_edit`, `str_replace`, `apply_patch`, a `cwd` a command tool would create, `harness_plugins` install/remove/update), taken before anything is written. Command tools (`shell`, `bash_persistent`, `pty`, `job_create`) are confined by `SandboxPolicyService.confine`. The data of the server (`protectedRoots`, the persistence root, set by the base bundle) is not writable in a confined mode, by these tools or by a sandboxed command. |
+| `tools/escalation.ts` | One call in a wider sandbox mode: the `sandbox_permissions`/`justification` arguments of `shell` and `job_create`, their judgement (`judgeEscalation`) and the grant check (`grantedMode`). `PermissionPresetService.authorize` asks, `ToolRegistry` stamps `ToolExecutionContext.sandboxGrant` only after that prompt is approved. Persistent shells and terminals never widen. |
+| `tools/builtin/` | `fs_read`/`fs_write` (workspace-rooted path guard), `shell` (argv allowlist, no shell expansion, per-session cwd, scrubbed subprocess environment), `todo_write`/`todo_read`, `web_fetch` (host allowlist), and the `skill` tool wiring. `registerBuiltinTools(registry, config)` installs the non-skill set. |
+| `skills/SkillRegistryService.ts` | Decaf service `harness-skills`. Reversible provider registration, merged `snapshot()`/`catalog()` with `complete` and per-skill `invocation` policy, `load(name)`/`loadUnexcluded(name)`, and `save(name, content, layer)` self-update writes over the five ranked layers (`project` 100, `project-agents` 200, `custom` 300, `user` 400, `user-agents` 500); `excludedSkills` hides a name from catalog, load and `/name`, and `configure(preferences)` pushes live skills settings to providers. |
+| `skills/SkillFsProvider.ts` | Filesystem provider over the five ranked roots (`.harness/skills` workspace then `.git` project root, `.agents/skills`, custom roots, `~/.decaf-harness/skills`, `~/.agents/skills`); parses `SKILL.md` frontmatter including `disable-model-invocation` and `user-invocable`, skips files over 256 KiB, escaping symlinks and non-kebab names with one warning, reports `complete: false` for unreadable roots, writes to any writable layer, and watches roots with `fs.watch` to invalidate the catalog. A not-yet-existing root is covered by a watcher on its nearest existing ancestor, promoted to a recursive root watcher once the root appears; `configure(preferences)` applies custom roots and watching live; `observeMutation(path)` lets the tool pipeline invalidate the catalog after a tool-actor `fs_write`/`fs_edit`. |
+| `skills/SkillCatalogPublisher.ts` | Decaf service `harness-skill-catalog`. On `agent/pre-step` appends one initial `skills/catalog-update` (user-role message carrying the model-invocable catalog, capped descriptions and the incomplete-discovery warning) before the first request of a session when a model-invocable skill exists or discovery is incomplete; seeds one SHA-256 catalog digest per active agent session (`agent/created`) and, on `skills/change`, appends a durable replacement `skills/catalog-update` (`complete`, `initial`) to every session whose digest changed; no-op invalidations are suppressed by the digest. |
+| `skills/SkillInvocationService.ts` | Decaf service `harness-skill-invocation`. Listens on `user/message`; a leading `/name` naming a user-invocable, non-excluded skill (and not a host command) appends one durable `developer/message` with a `user`-role `<skill_content>` block and `source: { kind: "skill", name }`. |
+| `context.ts` | Shared `HarnessContext` alias and the synchronous `withHarnessContext(...)` helper used by service methods that must log without awaiting `logCtx`. |
+| `../../shared/` | Pure contracts consumed by core: `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError`, `LlmServiceError` (503), `PluginLoadError`, `asHarnessError`, the `Session`/`SessionEvent` models and event-type registry, and the token/statistics projections. Shared imports no `node:*`, Nest or Angular. |
+All capability services follow the same `@service`, `logCtx`, and `BaseError`
+conventions.
+
+## Service keys
+
+| Capability | Service key |
+|:--|:--|
+| Event bus | `harness-event-bus` |
+| Capability locator | `harness-registry` |
+| Session log | `harness-sessions` |
+| Tools | `harness-tools` |
+| LLM | `harness-llm` |
+| Skills | `harness-skills` |
+| Skill catalog publisher | `harness-skill-catalog` |
+| Prompts | `harness-prompts` |
+| Agents | `harness-agents` |
+
+Services are decorated with core `@service("<key>")`; dependencies are injected
+with `@service("<key>")` properties. `@injectable`/`@inject` are for non-service
+values only.
+
+## Replaceable seams and scopes
+
+- A plugin may replace only the allowed core seams (`tools`, `prompts`, `llm`,
+  `sessions`, `agents`) through `BundleContext.services.replace(...)`; the
+  replacement is reversible and restores the prior implementation on dispose.
+  `ReplaceableService` proxies the live instance so injected consumers see the
+  replacement without re-wiring.
+- Protected keys (`guard`, `approval`/`approval-broker`, `secrets`,
+  `credentials`, `evaluator`, `loader`, `config`, `audit`, `policy`,
+  `creator-policy`, and aliases) always raise `CoreSeamCapabilityError`; they
+  are never editable by a plugin (D1).
+- Per-plugin logical scopes (`ServiceScope.extend` / `isolate`) restrict which
+  service keys are visible or overridable inside a plugin; isolation is logical
+  within the process, not OS-level isolation.
+- Sandbox modes gate tool execution through `SandboxPolicyService`; a
+  `partial` or `none` enforcement provider is surfaced as such rather than
+  claimed as full isolation.
+
+## EventBus invariants
+
+- One mode per event channel: registering a second mode throws `HarnessError`.
+- Handlers are snapshotted per dispatch; registering/disposing during a dispatch
+  never mutates the running chain.
+- `serial` rewrites in order and keeps the previous payload when a handler
+  returns `undefined`; `waterfall` continues through `next(value?)` and supports
+  short-circuit; `bail` returns the first defined value that is not the payload
+  reference.
+- Disposers are idempotent and remove only their own handler; the channel is
+  discarded when the last handler leaves, allowing a new mode later.
+- Handler failures are logged via `logCtx` and re-thrown: decaf `BaseError`s
+  unchanged, everything else wrapped in `HarnessError`.
+
+## Session log invariants
+
+- Events are never updated or deleted; `id` is `${sessionId}:${seq}`.
+- `seq` starts at 0 and is monotonic per session; appends are serialized
+  in-process per session.
+- `append` opens a missing session on first use; `getSession`, `history`, and
+  `deriveMessages` raise `SessionNotFoundError` (404) for unknown ids.
+- `deriveMessages` mirrors the upstream projection: `user/message` carries the
+  message directly; `system`/`developer`/`assistant` read `payload.message` and
+  skip empty content; `tool/result` reads `payload.message`; other types are
+  trace-only unless registered as message-producing — the built-in registry
+  marks `skills/catalog-update` as a user-role message, and plugins register
+  their own types via `sessionEventTypes.register(...)`.
+- fs is the default adapter (`./harness/.harness/data`); `initialize({ adapter:
+  "ram", alias })` gives tests isolated in-memory persistence.
+- State registration/fold contract: a registered fold is a pure `init` plus a
+  pure `apply` that returns the same reference when nothing changes. The State
+  Map holds one cell per key and data view, builds it lazily from the log, then
+  advances it one event at a time; registration is reference-counted, and keys
+  sharing a key share the first definition. `stateVersion` and `stateSchema`
+  describe the optional checkpoint row and must be declared together.
+- Stop-at-prefix: an `apply` that throws stops only that key at the accepted
+  prefix and reports `meta.error` (with the thrown value as `error`); the other
+  keys keep folding. A missing intermediate seq raises
+  `SESSION_STATE_LOG_GAP` instead of skipping the hole. A released key keeps its
+  last cell readable with `meta.registered: false` until it registers again and
+  refolds from `init`.
+- Publication watermark: projections publish only for the event at the view's
+  tail (`event.seq === view.seq - 1`), so one frame is emitted per driven event
+  and a batch publishes once at its last member with the batch's final values;
+  the frame `seq` is that log watermark. A client-visible unit publishes on its
+  first driven event, host-only units (no wire) never publish, and stopped units
+  publish nothing.
+- Append drives before dispatch: `append` persists the event, then drives every
+  registered state/projection through `sessionData` when any registration
+  exists, and only then dispatches `session/event`. A drive failure is logged and
+  does not prevent the broadcast or lose the durable event.
+
+## Tool pipeline invariants
+
+- `tools/pre-execute` is a `bail` channel; the guard listener is the first
+  registration and decides only tools whose definition sets
+  `requiresApproval`. `auto` allows, `never` denies (`APPROVAL_REJECTED`), `ask`
+  delegates to the configured approval handler and fails closed
+  (`APPROVAL_UNAVAILABLE`) when none exists. A tool may instead implement
+  `requiresApprovalFor(args)` to gate per call (for example `harness_plugins`:
+  `list` free, mutations approved).
+- Before the guard mode, `ToolRegistry`'s `approvalPolicy` (installed by the
+  base bundle) asks `PermissionPresetService.authorize`: `allow` skips the
+  prompt under `ask` without deciding for later listeners, `ask` forces one (the
+  model widening its own preset), a throw denies. `bash_persistent` and `pty`
+  shells end when the sandbox mode of their session changed.
+- The guard mode defaults to `ask` in both the core tool environment and the
+  server environment, so `shell` and `fs_write` fail closed until an approval
+  handler exists; `HARNESS__GUARD__MODE=auto` (core) or `HARNESS__GUARD=auto`
+  (server) is the explicit opt-in. A value outside `auto`/`ask`/`never` raises
+  `ConfigurationError` at configuration time instead of falling back.
+- A denial skips the tool body but still traverses `tools/post-execute` and is
+  appended as a failed `tool/result`.
+- `tools/post-execute` is a `serial` channel and may replace the result object;
+  the persisted payload is `{ call, result, message }`, where `message` makes the
+  result visible to `deriveMessages` as a `tool` message.
+- `execute(...)` keeps results in batch order. `maxConcurrent` defaults to 1, so
+  a batch is sequential unless the caller explicitly raises it; dependent calls
+  must stay in separate sequential batches.
+- Built-in guards are defensive, not a sandbox: `fs_*` rejects paths escaping the
+  workspace root and shell rejects non-allowlisted executables, absolute-path
+  arguments outside the root, and parent-directory escapes.
+- `shell` spawns with a scrubbed environment built from
+  `DEFAULT_SHELL_ENV_ALLOWLIST` (runtime essentials such as `PATH` and `HOME`),
+  so configured secrets never reach command output, the session log, or SSE
+  frames. `ShellToolConfig.envAllowlist` replaces the default list.
+
+## Skills invariants
+
+- Providers are reversible registrations; removing the last provider empties the
+  catalog and closes its watcher.
+- One skill name resolves once: project (100) beats project-agents (200), custom
+  (300), user (400) and user-agents (500); bundled providers keep their own
+  rank and equal ranks keep the first registered provider. A skill carries an
+  `invocation` policy (`modelInvocable`, `userInvocable`, omitted keys default
+  to `true`); `excludedSkills` treats a name as unknown in the catalog, the
+  `skill` tool, `/name` and the source endpoint. `save(...)` writes to the
+  requested layer and invalidates the cache, but a higher-priority skill of the
+  same name still wins the catalog.
+- Catalog invalidation is mutation-triggered, not only `save()`-driven:
+  `SkillFsProvider` watches each root and covers a not-yet-existing root with a
+  watcher on its nearest existing ancestor (promoted to a root watcher once the
+  root appears), and the base bundle feeds `tools/post-execute` results for
+  `fs_write`/`fs_edit` into `observeMutation(path)`, so a first-time `SKILL.md`
+  created by a tool refreshes the catalog without a restart.
+- `SkillCatalogPublisher` (`harness-skill-catalog`) republishes catalog changes
+  into active conversations: it appends one initial `skills/catalog-update`
+  before the first request of a session (when a model-invocable skill exists
+  or discovery is incomplete), seeds one SHA-256 digest per active agent
+  session on `agent/created`, and on `skills/change` appends one durable
+  `skills/catalog-update` event per session whose digest changed. The event's
+  user-role message is a `<system-reminder>` carrying the complete catalog with
+  `complete` and `initial` in the payload; identical catalogs (same
+  name/description/source/invocation set) are not republished.
+- `SkillInvocationService` (`harness-skill-invocation`) turns a leading `/name`
+  user message into durable skill instructions: a user-invocable, non-excluded
+  skill with no host-command match appends one `developer/message` carrying a
+  `user`-role `<skill_content>` block with `source: { kind: "skill", name }`;
+  the chat does not render it as a bubble.
+- `BundledSkillProvider` is owned by `@decaf-ts/harness-plugin-sdk` (it serves
+  read-only bundled skills at rank 50, custom layer, no `save`, no watcher);
+  core's `SkillRegistryService` accepts it through the provider contract.
+- `SkillFsProvider` roots are `<workspace>/.harness/skills` then
+  `<projectRoot>/.harness/skills` (project), `<projectRoot>/.agents/skills`
+  (project-agents), configured custom roots, `~/.decaf-harness/skills` (user)
+  and `~/.agents/skills` (user-agents). `SKILL.md` frontmatter supplies `name`,
+  `description`, `disable-model-invocation` and `user-invocable`; the
+  directory name is the fallback name and the first body paragraph the
+  fallback description.
+- `skill` with no name returns `<available_skills>` and slash-command data for
+  model-invocable skills only; with a name it returns `<skill_content>` and
+  rejects a skill whose `modelInvocable` is false. `/name` resolution is
+  `parseSkillInvocation(...)`.
+
+## Model decorator rules
+
+- Primary keys: `@pk()` alone — no `@id()`, no `@column()` on the key.
+- `@column()` only with stacked validation/persistence semantics; otherwise
+  `@prop()` from `@decaf-ts/decoration`.
+- UI metadata (`@uimodel`, `@uielement`) is allowed alongside either.
+- The fs-adapter round-trip is the arbiter for a field that fails to persist.
+
+## Tests
+
+`tests/unit/core/**` and `tests/integration/**`, `.test.ts` suffixes, real RAM
+and fs adapters rather than internal mocks. Reporting uses
+`@decaf-ts/utils/tests` (`itReportsOnFailure`/`ReportExpect`). Tool and skill
+suites use real fixture workspaces, real subprocesses, and real `fs.watch`; no
+`jest.mock` of internal units.

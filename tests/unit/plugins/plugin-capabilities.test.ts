@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { PluginLoadError } from "../../../src/shared/errors";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir } from "../core/tools/support";
 import {
   REGISTER_COMMAND_BUNDLE,

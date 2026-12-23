@@ -4,7 +4,7 @@ import {
   MEMORY_SKILL_PROVIDER_NAME,
   MemorySkillProvider,
 } from "../../../../plugins/memory/src/skill/MemorySkillProvider";
-import { SkillRegistryService } from "../../../../src/core/skills/SkillRegistryService";
+import { SkillRegistryService } from "../../../../src/backend/core/skills/SkillRegistryService";
 import { bootMemoryUnit, type MemoryUnit } from "./support";
 
 const ALPHA = "# Alpha skill\n\nalpha body line";

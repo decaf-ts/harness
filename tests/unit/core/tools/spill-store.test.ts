@@ -10,11 +10,11 @@ import {
   isPathInside,
   resolveSpillStoreConfig,
   spillSessionDirName,
-} from "../../../../src/core/tools/SpillStore";
+} from "../../../../src/backend/core/tools/SpillStore";
 import {
   SPILL_TOOL_NAME,
   SpillTool,
-} from "../../../../src/core/tools/builtin/spill.tool";
+} from "../../../../src/backend/core/tools/builtin/spill.tool";
 import { removeDir, tempDir } from "./support";
 
 function storeWith(

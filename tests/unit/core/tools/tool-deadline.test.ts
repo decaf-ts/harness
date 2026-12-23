@@ -2,17 +2,17 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import {
   EventBus,
-} from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+} from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   Tool,
   type JsonSchema,
   type ToolExecutionContext,
   type ToolOutput,
-} from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/Tool";
 import {
   ToolRegistry,
-} from "../../../../src/core/tools/ToolRegistry";
+} from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
@@ -21,8 +21,8 @@ import {
   type ToolPostExecutionContext,
   type ToolPipelineContext,
   type ToolDeadlinePolicy,
-} from "../../../../src/core/tools/pipeline";
-import { SubprocessService } from "../../../../src/core/tools/SubprocessService";
+} from "../../../../src/backend/core/tools/pipeline";
+import { SubprocessService } from "../../../../src/backend/core/tools/SubprocessService";
 import { ProcessManager } from "@decaf-ts/integrations";
 import * as timeoutPrimitive from "@decaf-ts/integrations";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";

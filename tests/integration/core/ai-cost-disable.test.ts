@@ -7,15 +7,15 @@ import {
   newReport,
   submitReport,
 } from "../../unit/core/tools/support";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
-import { MockLlmService } from "../../../src/core/llm/MockLlmService";
-import { CostService } from "../../../src/core/cost/CostService";
-import { LlmRoutingService } from "../../../src/core/ai/routing/LlmRoutingService";
-import { aiBundle } from "../../../src/plugins/builtin/ai.bundle";
-import type { BundleContext } from "../../../src/plugins/types";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
+import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
+import { CostService } from "../../../src/backend/core/cost/CostService";
+import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
+import { aiBundle } from "../../../src/backend/plugins/builtin/ai.bundle";
+import type { BundleContext } from "../../../src/backend/plugins/types";
 
 const MODEL = "mock-model";
 

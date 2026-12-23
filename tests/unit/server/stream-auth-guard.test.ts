@@ -5,7 +5,7 @@ import {
   createStreamAuthGuard,
   isLoopbackAddress,
   tokensMatch,
-} from "../../../src/server/bootstrap";
+} from "../../../src/backend/server/bootstrap";
 
 interface FakeResponse {
   statusCode: number;

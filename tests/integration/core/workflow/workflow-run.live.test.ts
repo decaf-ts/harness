@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import type { HarnessServer } from "../../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import {
   bootHarness,
   openSseStream,

@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { WorkspaceDirectoryPicker } from "../../../../src/core/workspace/WorkspaceDirectoryPicker";
-import { WorkspaceError } from "../../../../src/core/workspace/errors";
+import { WorkspaceDirectoryPicker } from "../../../../src/backend/core/workspace/WorkspaceDirectoryPicker";
+import { WorkspaceError } from "../../../../src/backend/core/workspace/errors";
 import { captureRejection } from "../helpers";
 import {
   installReporter,

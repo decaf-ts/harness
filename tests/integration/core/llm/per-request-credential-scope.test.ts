@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { inspect } from "node:util";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
-import { LlmCredentialError } from "../../../../src/core/credentials";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { LlmCredentialError } from "../../../../src/backend/core/credentials";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   environmentPerRequestScopedCredentialResolver,
   environmentScopedCredentialResolver,
-} from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { DEFAULT_ORGANIZATION_ID } from "../../../../src/core/scoping/models";
+} from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import { DEFAULT_ORGANIZATION_ID } from "../../../../src/backend/core/scoping/models";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import {
   ReportExpect,
@@ -16,7 +16,7 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
-import type { LlmRequest } from "../../../../src/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
 
 const PROVIDER = "deepseek";
 const MODEL = "deepseek-chat";

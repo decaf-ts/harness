@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DeliverableService } from "../../../../src/core/deliverables/DeliverableService";
-import { PresentTool } from "../../../../src/core/tools/builtin/present.tool";
-import type { ToolOutput } from "../../../../src/core/tools/Tool";
+import { DeliverableService } from "../../../../src/backend/core/deliverables/DeliverableService";
+import { PresentTool } from "../../../../src/backend/core/tools/builtin/present.tool";
+import type { ToolOutput } from "../../../../src/backend/core/tools/Tool";
 
 const SESSION_ID = "session-deliverable-integration";
 

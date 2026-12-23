@@ -7,8 +7,8 @@ const MANAGED_ENV = [SHELL_ALLOWLIST_ENV, WEB_ALLOWLIST_ENV];
 const originalEnv = new Map<string, string | undefined>();
 
 type ToolRegistryModule =
-  typeof import("../../../../src/core/tools/ToolRegistry");
-type BuiltinModule = typeof import("../../../../src/core/tools/builtin/index");
+  typeof import("../../../../src/backend/core/tools/ToolRegistry");
+type BuiltinModule = typeof import("../../../../src/backend/core/tools/builtin/index");
 
 async function loadFreshModules(): Promise<{
   tools: ToolRegistryModule;
@@ -16,8 +16,8 @@ async function loadFreshModules(): Promise<{
 }> {
   jest.resetModules();
   return {
-    tools: await import("../../../../src/core/tools/ToolRegistry"),
-    builtins: await import("../../../../src/core/tools/builtin/index"),
+    tools: await import("../../../../src/backend/core/tools/ToolRegistry"),
+    builtins: await import("../../../../src/backend/core/tools/builtin/index"),
   };
 }
 

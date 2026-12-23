@@ -32,7 +32,7 @@ describe("guard configuration: malformed core tool env", () => {
     async () => {
       const report = newReport();
       const { defaultToolRegistryConfig } = await import(
-        "../../../src/core/tools/ToolRegistry"
+        "../../../src/backend/core/tools/ToolRegistry"
       );
 
       const failure = capture(() => defaultToolRegistryConfig());

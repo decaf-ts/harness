@@ -6,10 +6,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../../src/core/workspace/WorkspaceRegistry";
-import { WorkspaceDirectoryPicker } from "../../../../src/core/workspace/WorkspaceDirectoryPicker";
-import { WorkspaceError } from "../../../../src/core/workspace/errors";
-import type { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
+import "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import { WorkspaceDirectoryPicker } from "../../../../src/backend/core/workspace/WorkspaceDirectoryPicker";
+import { WorkspaceError } from "../../../../src/backend/core/workspace/errors";
+import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import { removeDir, tempDir } from "../tools/support";
 
 async function rejection(promise: Promise<unknown>): Promise<any> {

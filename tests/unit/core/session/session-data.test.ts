@@ -13,15 +13,15 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SESSION_END_SEED_EVENT } from "../../../../src/core/session/fork";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SESSION_END_SEED_EVENT } from "../../../../src/backend/core/session/fork";
 import {
   SESSION_STATE_INVALID_PERSISTED_FORM,
   SESSION_STATE_VERSION_CONFLICT,
   SessionStateRegistry,
   type SessionStateSchema,
-} from "../../../../src/core/session/stateMap";
+} from "../../../../src/backend/core/session/stateMap";
 import { installReporter, newReport, submitReport } from "../tools/support";
 
 const numberSchema: SessionStateSchema<number> = {

@@ -10,9 +10,9 @@ import {
   validateKey,
   validateProvider,
   validateSecretRef,
-} from "../../../../src/core/scoping/scope";
-import { ScopeError } from "../../../../src/core/scoping/errors";
-import { DEFAULT_ORGANIZATION_ID } from "../../../../src/core/scoping/models";
+} from "../../../../src/backend/core/scoping/scope";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
+import { DEFAULT_ORGANIZATION_ID } from "../../../../src/backend/core/scoping/models";
 
 function thrown(fn: () => unknown): ScopeError {
   try {

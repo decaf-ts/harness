@@ -7,7 +7,7 @@ import {
   PluginHttpRegistry,
   PluginRouteConflictError,
   type MountedOwnerRoute,
-} from "../../../src/plugins/PluginHttpRegistry";
+} from "../../../src/backend/plugins/PluginHttpRegistry";
 
 interface FakeResponse {
   statusCode: number;

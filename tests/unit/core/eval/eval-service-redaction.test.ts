@@ -15,8 +15,8 @@ import { randomUUID } from "node:crypto";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EvalService } from "../../../../src/core/eval/EvalService";
-import { EvalRun } from "../../../../src/core/eval/models";
+import { EvalService } from "../../../../src/backend/core/eval/EvalService";
+import { EvalRun } from "../../../../src/backend/core/eval/models";
 
 const LLM_KEY = Symbol.for("harness-llm");
 const RAW_SECRET = "sk-abcdef123456";

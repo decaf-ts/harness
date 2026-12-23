@@ -3,16 +3,16 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   SkillError,
   SkillRegistryService,
   type SkillSummary,
-} from "../../../../src/core/skills/SkillRegistryService";
-import { SkillFsProvider } from "../../../../src/core/skills/SkillFsProvider";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+} from "../../../../src/backend/core/skills/SkillRegistryService";
+import { SkillFsProvider } from "../../../../src/backend/core/skills/SkillFsProvider";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   SkillTool,
   escapeSkillAttr,
@@ -22,7 +22,7 @@ import {
   renderSkillCatalog,
   renderSkillContent,
   skillSlashCommands,
-} from "../../../../src/core/tools/builtin/skill.tool";
+} from "../../../../src/backend/core/tools/builtin/skill.tool";
 
 const CONTEXT: ToolExecutionContext = {
   sessionId: "skill-session",

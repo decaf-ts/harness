@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { ValidationError } from "@decaf-ts/db-decorators";
-import type { LlmUsage } from "../../../../src/core/llm/LlmService";
+import type { LlmUsage } from "../../../../src/backend/core/llm/LlmService";
 import {
   BUILTIN_MODEL_PRICING,
   computeCost,
   priceKey,
-} from "../../../../src/core/ai/pricing";
+} from "../../../../src/backend/core/ai/pricing";
 import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
-import type { LlmTokenPrice } from "../../../../src/core/ai/models";
+import type { LlmTokenPrice } from "../../../../src/backend/core/ai/models";
 
 const fullPrice: LlmTokenPrice = {
   inputPerMillion: 1,

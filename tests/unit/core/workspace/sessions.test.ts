@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
-import { WorkspaceError } from "../../../../src/core/workspace/errors";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import { WorkspaceError } from "../../../../src/backend/core/workspace/errors";
 import { captureRejection } from "../helpers";
 import {
   installReporter,

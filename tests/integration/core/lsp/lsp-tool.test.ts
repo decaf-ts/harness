@@ -3,13 +3,13 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   registerLspBundle,
   type LspModuleLike,
   type LspServerConfigLike,
-} from "../../../../src/core/tools/builtin/lsp.tool";
+} from "../../../../src/backend/core/tools/builtin/lsp.tool";
 import {
   LspService,
   LspStdioProvider,

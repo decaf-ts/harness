@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { AgentProfileValidationError } from "../../../../src/core/studio/errors";
+import { AgentProfileValidationError } from "../../../../src/backend/core/studio/errors";
 import {
   bootStudioWorkflowUnit,
   type StudioWorkflowUnit,

@@ -1,5 +1,5 @@
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { GoalView } from "../../../../src/core/goal/types";
+import type { GoalView } from "../../../../src/backend/core/goal/types";
 import {
   bootGoalHarness,
   captureError,

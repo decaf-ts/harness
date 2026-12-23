@@ -49,7 +49,7 @@ describe("AGENTS module map and provider docs", () => {
 
   it("[C24] the records name the providers plugin as the owner of the one adapter", () => {
     const vendor = /DeepSeekLlmService|OpenAiCompatibleLlmService|OpenAiLlmService/;
-    const docs = ["AGENTS.md", "src/core/AGENTS.md", "PARITY.md", "README.md"];
+    const docs = ["AGENTS.md", "src/backend/core/AGENTS.md", "PARITY.md", "README.md"];
     for (const path of docs) {
       const doc = read(path);
       expect(doc).toContain("ChatCompletionsLlmService");

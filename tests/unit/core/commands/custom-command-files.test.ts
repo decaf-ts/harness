@@ -11,11 +11,11 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readCommandFile } from "../../../../src/core/commands/commandFiles";
+import { readCommandFile } from "../../../../src/backend/core/commands/commandFiles";
 import {
   importCommands,
   scanCommandImports,
-} from "../../../../src/core/commands/CustomCommandImporter";
+} from "../../../../src/backend/core/commands/CustomCommandImporter";
 
 let root: string;
 const dirs = () => ({ globalDir: join(root, "home", "commands") });

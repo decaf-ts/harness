@@ -8,8 +8,8 @@
  */
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PersistentBashTool } from "../../../src/core/tools/builtin/bash.tool";
-import { ShellService } from "../../../src/core/tools/shell.service";
+import { PersistentBashTool } from "../../../src/backend/core/tools/builtin/bash.tool";
+import { ShellService } from "../../../src/backend/core/tools/shell.service";
 import {
   createHarnessPty,
   createWorkspace,

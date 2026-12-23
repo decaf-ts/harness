@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { SessionEvent } from "../../../../src/shared/session/models";
 import {
   TURN_INTERRUPTED_EVENT,
@@ -12,7 +12,7 @@ import {
   toSessionTurnTail,
   turnBoundaryState,
   type TurnTailEvent,
-} from "../../../../src/core/session/turnTracking";
+} from "../../../../src/backend/core/session/turnTracking";
 
 function event(
   type: string,

@@ -3,16 +3,16 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
   type ToolPipelineContext,
   type ToolPostExecutionContext,
-} from "../../../../src/core/tools/pipeline";
-import { WebFetchTool } from "../../../../src/core/tools/builtin/web-fetch.tool";
+} from "../../../../src/backend/core/tools/pipeline";
+import { WebFetchTool } from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
 import type {
   WebFetchRequestLike,
   WebFetchResultLike,
@@ -20,8 +20,8 @@ import type {
   WebSearchRequestLike,
   WebSearchResultLike,
   WebServiceLike,
-} from "../../../../src/core/tools/builtin/web-fetch.tool";
-import { WebSearchTool } from "../../../../src/core/tools/builtin/web-search.tool";
+} from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
+import { WebSearchTool } from "../../../../src/backend/core/tools/builtin/web-search.tool";
 
 describe("integration: web_fetch and web_search through the registry guard pipeline", () => {
   let workspaceRoot: string;

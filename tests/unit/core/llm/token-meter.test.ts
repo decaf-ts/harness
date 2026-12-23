@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { AgentLoopService } from "../../../../src/core/agent/AgentLoopService";
-import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
-import { TokenMeterService } from "../../../../src/core/llm/TokenMeterService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
+import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
+import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterService";
 
 describe("TokenMeterService (real RAM session log)", () => {
   let bus: EventBus;

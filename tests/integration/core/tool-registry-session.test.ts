@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { registerBuiltinTools } from "../../../src/core/tools/builtin";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { registerBuiltinTools } from "../../../src/backend/core/tools/builtin";
 import { toolCall } from "../../unit/core/tools/support";
 import {
   installReporter,

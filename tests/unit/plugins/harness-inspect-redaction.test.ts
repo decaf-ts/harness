@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { redactHarnessConfig } from "../../../src/plugins/tools/harness-inspect.tool";
+import { redactHarnessConfig } from "../../../src/backend/plugins/tools/harness-inspect.tool";
 
 const REDACTED = "***redacted***";
 

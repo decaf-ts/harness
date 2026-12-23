@@ -1,10 +1,10 @@
-import { WebFetchTool } from "../../../../src/core/tools/builtin/web-fetch.tool";
+import { WebFetchTool } from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
 import type {
   WebFetchRequestLike,
   WebFetchResultLike,
   WebFetchServiceLike,
-} from "../../../../src/core/tools/builtin/web-fetch.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 
 const context: ToolExecutionContext = {

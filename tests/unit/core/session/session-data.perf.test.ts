@@ -13,8 +13,8 @@ import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { Adapter } from "@decaf-ts/core";
 import { it } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { installReporter, newReport, submitReport } from "../tools/support";
 
 const EVENT_COUNT = 5_000;

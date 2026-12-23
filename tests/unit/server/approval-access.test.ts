@@ -3,7 +3,7 @@ import {
   resolveApprovalAccessConfig,
   verifyApprovalAccess,
 } from "@decaf-ts/harness-plugin-sdk/shared";
-import { ApprovalAccessService } from "../../../src/server/auth/approval-access";
+import { ApprovalAccessService } from "../../../src/backend/server/auth/approval-access";
 
 const CONFIG = resolveApprovalAccessConfig({
   HARNESS__APPROVAL__TOKEN: "approval-secret",

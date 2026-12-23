@@ -141,8 +141,8 @@ enabledNames.forEach((name, index) => {
 // loader resolves a cache-busted plugin entry with require(file://...), which
 // cannot load ESM-only plugin entries (for example the creator and dummy
 // plugins). The ESM entry is what `bin/harness.cjs` boots too.
-const esmServer = join(harnessRoot, "lib", "esm", "server", "index.js");
-const cjsServer = join(harnessRoot, "lib", "cjs", "server", "index.cjs");
+const esmServer = join(harnessRoot, "lib", "esm", "backend", "server", "index.js");
+const cjsServer = join(harnessRoot, "lib", "cjs", "backend", "server", "index.cjs");
 const serverModule = existsSync(esmServer) ? esmServer : cjsServer;
 if (!existsSync(serverModule)) {
   process.stderr.write(

@@ -8,13 +8,13 @@ const RAW_AUTH_TOKEN = "tok-123";
 process.env.HARNESS__LLM__API_KEY = RAW_API_KEY;
 process.env.HARNESS__AUTH__TOKEN = RAW_AUTH_TOKEN;
 
-type CliModule = typeof import("../../../src/cli");
+type CliModule = typeof import("../../../src/backend/cli");
 let cli: CliModule;
 
 beforeAll(async () => {
   // Dynamic import is deliberate: a top-level static import would run before
   // the environment assignments above and cache the default environment.
-  cli = await import("../../../src/cli");
+  cli = await import("../../../src/backend/cli");
 });
 
 afterAll(() => {

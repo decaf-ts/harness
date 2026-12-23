@@ -41,7 +41,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const resolved = resolveHarnessBootConfig({
@@ -92,7 +92,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const failure = capture(() =>
@@ -121,7 +121,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const fractional = capture(() =>
@@ -184,7 +184,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const badPort = capture(() =>
@@ -251,7 +251,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { parseHarnessCommandLine } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const parsed = parseHarnessCommandLine([
@@ -337,7 +337,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { parseHarnessCommandLine } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const equals = parseHarnessCommandLine([
@@ -394,7 +394,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { parseHarnessCommandLine } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const unknownHarness = capture(() =>
@@ -442,7 +442,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const resolved = resolveHarnessBootConfig({
@@ -507,7 +507,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const failure = await captureAsync(async () =>
@@ -535,7 +535,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
       const previous = process.env.PLUGINS__ENABLED__0;
       try {
@@ -554,7 +554,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           unset.enabledPlugins,
           "default plugins present with no env list"
         );
-        const configModule = await import("../../../src/core/config");
+        const configModule = await import("../../../src/backend/core/config");
         report.assertToBe(
           true,
           configModule.DEFAULT_ENABLED_PLUGINS.includes(
@@ -629,7 +629,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     "C47 the files plugin is enabled by default",
     async () => {
       const report = newReport();
-      const { resolveEnabledPlugins } = await import("../../../src/core/config");
+      const { resolveEnabledPlugins } = await import("../../../src/backend/core/config");
       report.assertToEqual(
         [
           "@decaf-ts/harness-genui",
@@ -652,7 +652,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const resolved = resolveHarnessBootConfig({

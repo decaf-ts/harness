@@ -5,8 +5,8 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { PluginStatus } from "../../../src/plugins/types";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   installReporter,
   newReport,
@@ -151,7 +151,7 @@ async function bootServer(
   name: string
 ): Promise<HarnessServer> {
   const { bootstrapHarnessServer } = await import(
-    "../../../src/server/bootstrap"
+    "../../../src/backend/server/bootstrap"
   );
   const server = await bootstrapHarnessServer({
     profile: "base",

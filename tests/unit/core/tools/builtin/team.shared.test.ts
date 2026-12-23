@@ -9,9 +9,9 @@ import {
   requireTeamString,
   runTaskAction,
   teamIdOfArgs,
-} from "../../../../../src/core/tools/builtin/team.shared";
-import type { TeamTaskService } from "../../../../../src/core/team/TeamTaskService";
-import type { TeamTaskView } from "../../../../../src/core/team/types";
+} from "../../../../../src/backend/core/tools/builtin/team.shared";
+import type { TeamTaskService } from "../../../../../src/backend/core/team/TeamTaskService";
+import type { TeamTaskView } from "../../../../../src/backend/core/team/types";
 
 function captureError(run: () => unknown): TeamToolError {
   try {

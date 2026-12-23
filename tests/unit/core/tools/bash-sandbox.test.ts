@@ -1,21 +1,21 @@
 import "reflect-metadata";
 import { join } from "node:path";
-import { PersistentBashTool } from "../../../../src/core/tools/builtin/bash.tool";
-import { HarnessPtyService } from "../../../../src/core/tools/builtin/pty.service";
+import { PersistentBashTool } from "../../../../src/backend/core/tools/builtin/bash.tool";
+import { HarnessPtyService } from "../../../../src/backend/core/tools/builtin/pty.service";
 import type {
   PtyReadViewLike,
   PtyRuntimeLike,
   PtyScreenViewLike,
   PtySessionViewLike,
   PtySpawnRequestLike,
-} from "../../../../src/core/tools/builtin/pty.service";
+} from "../../../../src/backend/core/tools/builtin/pty.service";
 import type {
   SandboxConfinedArgvLike,
   SandboxExecutionPolicy,
   SandboxPolicyResolver,
-} from "../../../../src/core/tools/SandboxPolicy";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
-import { ShellService } from "../../../../src/core/tools/shell.service";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
+import { ShellService } from "../../../../src/backend/core/tools/shell.service";
 import { removeDir, tempDir } from "./support";
 
 interface ConfinementCall {

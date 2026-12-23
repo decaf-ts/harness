@@ -9,8 +9,8 @@ import {
   redactSensitiveText,
   redactUrl,
   scrubSensitivePatterns,
-} from "../../../../src/core/llm/redaction";
-import { ContributionRegistry } from "../../../../src/plugins/contributions/ContributionRegistry";
+} from "../../../../src/backend/core/llm/redaction";
+import { ContributionRegistry } from "../../../../src/backend/plugins/contributions/ContributionRegistry";
 
 describe("AI-plane security fixes (SAA-3264)", () => {
   describe("F1: secret settings are never republished", () => {

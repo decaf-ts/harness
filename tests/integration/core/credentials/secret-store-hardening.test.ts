@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore";
+import { HarnessSecretStore } from "../../../../src/backend/core/credentials/secretStore";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 
 const KEY_SECRET_ENV = "HARNESS__SECRETS__KEY_SECRET";

@@ -30,8 +30,8 @@ const resetDelete = rm as unknown as jest.Mock;
 
 const RESET_ENV = "HARNESS__RESET_DATA";
 
-async function loadBootstrap(): Promise<typeof import("../../../src/server/bootstrap")> {
-  return import("../../../src/server/bootstrap");
+async function loadBootstrap(): Promise<typeof import("../../../src/backend/server/bootstrap")> {
+  return import("../../../src/backend/server/bootstrap");
 }
 
 describe("F4 - --reset-data target guard", () => {

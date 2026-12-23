@@ -1,7 +1,7 @@
 import "reflect-metadata";
-import type { BoardSourceProvider } from "../../../../src/core/board/types";
-import { ScopeError } from "../../../../src/core/scoping/errors";
-import { environmentScopedCredentialResolver } from "../../../../src/core/scoping/ScopedCredentialResolver";
+import type { BoardSourceProvider } from "../../../../src/backend/core/board/types";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
+import { environmentScopedCredentialResolver } from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
 import { bootScopingUnit, type ScopingUnit } from "./support";
 
 const SECRET = "sk-effective-resolution-secret";

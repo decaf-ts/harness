@@ -6,9 +6,9 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import {
   EventBus,
   SESSION_EVENT_CHANNEL,
-} from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SseBridgeService } from "../../../src/server/events/sse";
+} from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SseBridgeService } from "../../../src/backend/server/events/sse";
 import {
   installReporter,
   newReport,

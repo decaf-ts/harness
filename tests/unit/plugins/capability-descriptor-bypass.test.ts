@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { HarnessError } from "../../../src/shared/errors";
-import { restrictBundleContext } from "../../../src/plugins/capabilities";
-import type { BundleContext } from "../../../src/plugins/types";
+import { restrictBundleContext } from "../../../src/backend/plugins/capabilities";
+import type { BundleContext } from "../../../src/backend/plugins/types";
 
 function capture(fn: () => unknown): unknown {
   try {

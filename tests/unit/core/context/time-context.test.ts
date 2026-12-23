@@ -2,13 +2,13 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   TimeContextService,
   formatTimeContext,
   offsetMinutesFor,
   resolveTimeZone,
-} from "../../../../src/core/context/index";
+} from "../../../../src/backend/core/context/index";
 import {
   installReporter,
   newReport,

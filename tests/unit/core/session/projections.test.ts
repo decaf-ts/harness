@@ -9,7 +9,7 @@ import {
   resolveContextWindow,
   type TokenMeterRequestHeader,
 } from "../../../../src/shared/session/projections";
-import { buildRequestHeaderPayload } from "../../../../src/core/agent/requestSnapshot";
+import { buildRequestHeaderPayload } from "../../../../src/backend/core/agent/requestSnapshot";
 
 const SESSION_ID = "projection-session";
 

@@ -2,18 +2,18 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
-import { PlanModeService } from "../../../../src/core/plan/PlanModeService";
-import { ExitPlanModeTool } from "../../../../src/core/plan/tools";
-import type { InteractionService } from "../../../../src/core/interaction/InteractionService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { PlanModeService } from "../../../../src/backend/core/plan/PlanModeService";
+import { ExitPlanModeTool } from "../../../../src/backend/core/plan/tools";
+import type { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
 import {
   PLAN_APPROVE_LABEL,
   PLAN_KEEP_PLANNING_LABEL,
   PLAN_REVIEW_ID,
-} from "../../../../src/core/plan/types";
-import type { ToolExecutionContext, ToolOutput } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/plan/types";
+import type { ToolExecutionContext, ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import {
   installReporter,
   newReport,

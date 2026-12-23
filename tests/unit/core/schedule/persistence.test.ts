@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { ScheduleService } from "../../../../src/core/schedule/ScheduleService";
+import { ScheduleService } from "../../../../src/backend/core/schedule/ScheduleService";
 import {
   installReporter,
   newReport,

@@ -32,7 +32,7 @@ describe("SDK preset boot integration", () => {
     async () => {
       const report = newReport();
       const { bootHarnessSdkRuntime } = await import(
-        "../../../src/sdk/server"
+        "../../../src/backend/sdk/server"
       );
       const runtime = await bootHarnessSdkRuntime({
         persistence: {

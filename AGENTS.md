@@ -1,7 +1,8 @@
 # AGENTS.md — `@decaf-ts/harness`
 
 Client-server AI harness built on decaf-ts: a `for-nest` backend, a
-`for-angular` frontend, and a framework-free core runtime shared by both.
+`for-angular` frontend, and a framework-free, back-end-only core runtime.
+Both sides share only `src/shared`.
 Modeled functionally on the DeepSeek harness, implemented with decaf services,
 decorated models, and injectable registries. The vendored `upstream/deepseek`
 tree is a reference-only snapshot that is never modified and may be deleted by
@@ -187,29 +188,30 @@ package is retired; this single package replaces both profiles.
 
 ```
 src/
-  core/        framework-free runtime shared by server and client
-    events/    EventBus (five dispatch modes), live observables
-    registry/  HarnessRegistry capability locator
-    session/   append-only SessionLogService, State Map (stateMap.ts),
-               projection publication (projectionRegistry.ts), provider-owned
-               SessionDataService (sessionData.ts), forks, compaction, titles,
-               query, checkpoints, feedback record; the Session/SessionEvent models live in shared
-    llm/       BaseLlmService, Mock, provider selection and the `@decaf-ts/harness/llm` contract (`public.ts`); no vendor code
-    tools/     tool contract, registry, guarded pipeline, built-ins
-    prompt/    system prompt and tool-schema assembly
-    agent/     Agent model + turn/step loop
-    skills/    skill registry, filesystem provider, catalog publisher and /name invocation
-    schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
+  backend/     everything that runs in Node; no front-end file imports it
+    core/        framework-free runtime of the server, CLI, SDK and plugin back ends
+      events/    EventBus (five dispatch modes), live observables
+      registry/  HarnessRegistry capability locator
+      session/   append-only SessionLogService, State Map (stateMap.ts),
+                 projection publication (projectionRegistry.ts), provider-owned
+                 SessionDataService (sessionData.ts), forks, compaction, titles,
+                 query, checkpoints, feedback record; the Session/SessionEvent models live in shared
+      llm/       BaseLlmService, Mock, provider selection and the `@decaf-ts/harness/llm` contract (`public.ts`); no vendor code
+      tools/     tool contract, registry, guarded pipeline, built-ins
+      prompt/    system prompt and tool-schema assembly
+      agent/     Agent model + turn/step loop
+      skills/    skill registry, filesystem provider, catalog publisher and /name invocation
+      schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
+    plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
+    server/      for-nest module, controllers, SSE bridge, command dispatcher,
+                 feedback and SessionExportService, bootstrap
+    acp/         ACP JSON-RPC server/client over the SDK runtime
+    sdk/         SDK JSON-RPC protocol, server runtime and client
+    cli/         `harness` command line (`bin.ts` is the executable entry)
   shared/      pure contracts shared by core, server, plugins and frontend:
                HarnessError hierarchy, Session/SessionEvent models,
                event-type registry, token/stats projections, @llmProvider
                decoration, command descriptors/parser and built-in command ids; no node:*, @nestjs/* or @angular/*
-  plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
-  server/      for-nest module, controllers, SSE bridge, command dispatcher,
-               feedback and SessionExportService, bootstrap
-  acp/         ACP JSON-RPC server/client over the SDK runtime
-  sdk/         SDK JSON-RPC protocol, server runtime and client
-  cli/         `harness` command line (`bin.ts` is the executable entry)
 src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
 src/ui/        harness-owned Angular components consumed through the @harness/* aliases:
@@ -269,9 +271,9 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
   `session/*` and `agent/*` over SSE.
 - Session state and projections are registered folds over that log. `append`
   drives registered states and publishes projection changes before the
-  `session/event` dispatch; see `src/core/session/stateMap.ts`,
+  `session/event` dispatch; see `src/backend/core/session/stateMap.ts`,
   `projectionRegistry.ts`, and `sessionData.ts`, and the invariants in
-  `src/core/AGENTS.md`.
+  `src/backend/core/AGENTS.md`.
 - Test tree: `tests/unit` / `tests/integration` for TypeScript suites with
   `.test.ts` suffixes; Angular unit specs are `*.spec.ts` beside the tested file
   under `src/frontend/src/`, `src/ui/` and `plugins/*/src/ui/`, frontend integration tests live in
@@ -367,12 +369,12 @@ Hard rules (from the library contract):
 | Folder | May import |
 |:--|:--|
 | `src/shared/` | external packages only — no `node:*`, `@nestjs/*`, `@angular/*`, no relative path leaving the folder |
-| `src/core/` | `src/shared`, external packages (no other `src/` folder, no `@decaf-ts/harness-*`) |
-| `src/plugins/` | `src/core`, `src/shared` |
-| `src/server/` | `src/plugins`, `src/core`, `src/shared` |
-| `src/sdk/` | `src/server`, `src/plugins`, `src/core`, `src/shared` |
-| `src/acp/` | `src/sdk`, `src/shared` |
-| `src/cli/` | `src/server`, `src/sdk`, `src/acp`, `src/shared` |
+| `src/backend/core/` | `src/shared`, external packages (no other `src/` folder, no `@decaf-ts/harness-*`) |
+| `src/backend/plugins/` | `src/backend/core`, `src/shared` |
+| `src/backend/server/` | `src/backend/plugins`, `src/backend/core`, `src/shared` |
+| `src/backend/sdk/` | `src/backend/server`, `src/backend/plugins`, `src/backend/core`, `src/shared` |
+| `src/backend/acp/` | `src/backend/sdk`, `src/shared` |
+| `src/backend/cli/` | `src/backend/server`, `src/backend/sdk`, `src/backend/acp`, `src/shared` |
 | `src/frontend/src/` | `@decaf-ts/harness/shared`, `<plugin>/shared`, `<plugin>/ui`, `@decaf-ts/harness-plugin-sdk` |
 
 The package root (`src/index.ts`) exports `./shared` (including `llmProvider`)

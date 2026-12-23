@@ -7,22 +7,22 @@ import {
   newReport,
   submitReport,
 } from "../../unit/core/tools/support";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import {
   AgentLoopService,
   type LlmServiceLike,
-} from "../../../src/core/agent/AgentLoopService";
+} from "../../../src/backend/core/agent/AgentLoopService";
 import type {
   LlmRequest,
   LlmResponse,
-} from "../../../src/core/llm/LlmService";
+} from "../../../src/backend/core/llm/LlmService";
 import {
   LLM_FALLBACK_CHANNEL,
   LLM_FALLBACK_EVENT_TYPE,
   LlmRoutingService,
-} from "../../../src/core/ai/routing/LlmRoutingService";
+} from "../../../src/backend/core/ai/routing/LlmRoutingService";
 
 const PRIMARY_MODEL = "primary-model";
 const CHEAP = { provider: "cheap-provider", model: "cheap-model" };

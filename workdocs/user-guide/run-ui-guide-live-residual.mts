@@ -281,7 +281,7 @@ async function main(): Promise<void> {
   await mkdir(LIVE_DIR, { recursive: true });
 
   const indexModule = await import(
-    pathToFileURL(join(HARNESS_ROOT, "lib", "esm", "server", "index.js")).href
+    pathToFileURL(join(HARNESS_ROOT, "lib", "esm", "backend", "server", "index.js")).href
   );
   server = await indexModule.startHarnessServer({
     enabledPlugins: PLUGINS,

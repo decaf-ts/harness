@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import {
   BaseLlmService,
   ChatCompletionsClient,
@@ -7,7 +7,7 @@ import {
   type LlmClient,
   type LlmServiceConfig,
   type LlmStreamChunk,
-} from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/llm/LlmService";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import type {
   LlmProviderContribution,

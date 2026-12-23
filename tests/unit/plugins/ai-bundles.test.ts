@@ -1,16 +1,16 @@
 import "reflect-metadata";
 import { Context, Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EventBus, SESSION_EVENT_CHANNEL } from "../../../src/core/events/EventBus";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import { createPluginContext } from "../../../src/plugins/contributions/context";
-import type { BundleContext } from "../../../src/plugins/types";
-import { AI_CONTRIBUTION_KINDS } from "../../../src/core/ai/models";
-import { LlmRoutingService } from "../../../src/core/ai/routing/LlmRoutingService";
-import { CostService } from "../../../src/core/cost/CostService";
-import "../../../src/core/ai/routing/LlmRoutingService";
-import "../../../src/core/cost/CostService";
-import { aiBundle } from "../../../src/plugins/builtin/ai.bundle";
+import { EventBus, SESSION_EVENT_CHANNEL } from "../../../src/backend/core/events/EventBus";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
+import type { BundleContext } from "../../../src/backend/plugins/types";
+import { AI_CONTRIBUTION_KINDS } from "../../../src/backend/core/ai/models";
+import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
+import { CostService } from "../../../src/backend/core/cost/CostService";
+import "../../../src/backend/core/ai/routing/LlmRoutingService";
+import "../../../src/backend/core/cost/CostService";
+import { aiBundle } from "../../../src/backend/plugins/builtin/ai.bundle";
 import providersBundle from "../../../plugins/providers/src/index";
 import runnersBundle, {
   RUNNERS_PAGE_ID,

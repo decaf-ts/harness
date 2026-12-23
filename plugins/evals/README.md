@@ -9,7 +9,7 @@ compare prompt variants.
 An eval runs a frozen dataset through a model or prompt and grades each case. A
 prompt evaluation compares variants against the same dataset. This plugin
 contributes the screens; the eval engine, dataset storage, grading, and run
-limits live in `src/core/eval` and the server eval controller.
+limits live in `src/backend/core/eval` and the server eval controller.
 
 ## What it contributes
 

@@ -13,7 +13,7 @@
     ],
     "paths": {
       "@decaf-ts/harness/llm": [
-        "../../lib/types/core/llm/public.d.mts"
+        "../../lib/types/backend/core/llm/public.d.mts"
       ]
     }
   },

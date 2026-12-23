@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ObservationPolicy } from "../../../../src/core/tools/ObservationPolicy";
+import { ObservationPolicy } from "../../../../src/backend/core/tools/ObservationPolicy";
 
 describe("ObservationPolicy read-before-edit and staleness", () => {
   let workspaceRoot: string;

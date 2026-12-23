@@ -1,4 +1,4 @@
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootBrowser, browserHome, libService, openStream } from "./browser-plugin-support";
 import { postJson, request, serverUrl } from "./server-support";

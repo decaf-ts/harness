@@ -5,11 +5,11 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import {
   MOCK_LLM_MODEL,
   resolveConfiguredLlmProvider,
-} from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/llm/LlmService";
 
 interface Failure {
   code?: number;
@@ -256,10 +256,10 @@ describe("LlmSelector: default model selection and fallback", () => {
       try {
         await jest.isolateModulesAsync(async () => {
           const { LlmSelector: IsolatedSelector } = await import(
-            "../../../../src/core/llm/LlmSelector"
+            "../../../../src/backend/core/llm/LlmSelector"
           );
           const { resolveConfiguredLlmProvider: isolatedResolve } = await import(
-            "../../../../src/core/llm/LlmService"
+            "../../../../src/backend/core/llm/LlmService"
           );
           const selector = new IsolatedSelector();
           report.assertToBe(

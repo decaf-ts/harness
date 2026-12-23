@@ -4,13 +4,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   SessionCheckpointService,
   asSessionCheckpoint,
   type SessionCheckpoint,
-} from "../../../../src/core/session/checkpoints";
+} from "../../../../src/backend/core/session/checkpoints";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   installReporter,

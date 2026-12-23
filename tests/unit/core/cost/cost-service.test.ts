@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EventBus, SESSION_EVENT_CHANNEL } from "../../../../src/core/events/EventBus";
-import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus, SESSION_EVENT_CHANNEL } from "../../../../src/backend/core/events/EventBus";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   COST_ROW_EVENT_TYPE,
   CostService,
-} from "../../../../src/core/cost/CostService";
-import type { CostRow } from "../../../../src/core/cost/CostRow";
-import type { LlmModelProviderDescriptor } from "../../../../src/core/ai/models";
+} from "../../../../src/backend/core/cost/CostService";
+import type { CostRow } from "../../../../src/backend/core/cost/CostRow";
+import type { LlmModelProviderDescriptor } from "../../../../src/backend/core/ai/models";
 import { nextTick } from "../helpers";
 
 const DEEPSEEK: LlmModelProviderDescriptor = {

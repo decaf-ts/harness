@@ -1,8 +1,8 @@
 import "reflect-metadata";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SessionGraphInvolvementService } from "../../../../src/core/session/graphInvolvement";
-import { SessionsApiService } from "../../../../src/server/services/SessionsApiService";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SessionGraphInvolvementService } from "../../../../src/backend/core/session/graphInvolvement";
+import { SessionsApiService } from "../../../../src/backend/server/services/SessionsApiService";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 
 interface SessionHarness {

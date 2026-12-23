@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { WorkspaceRegistry } from "../../../../src/core/workspace";
+import { WorkspaceRegistry } from "../../../../src/backend/core/workspace";
 import {
   installReporter,
   newReport,

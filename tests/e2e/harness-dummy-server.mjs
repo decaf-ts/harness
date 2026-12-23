@@ -80,7 +80,7 @@ if (key) {
 }
 
 const { startHarnessServer } = await import(
-  pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
+  pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
 // Pass the allowlist explicitly: the array-shaped `PLUGINS__ENABLED__N` env

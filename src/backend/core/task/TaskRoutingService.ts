@@ -1,0 +1,661 @@
+import "reflect-metadata";
+import type { MaybeContextualArg } from "@decaf-ts/core";
+import { HarnessError } from "../../../shared/errors";
+import {
+  TaskRouteReferenceError,
+  TaskRoutingError,
+} from "./errors";
+import type {
+  RouteTaskRequest,
+  SetTaskRouteRequest,
+  TaskRouteTarget,
+  TaskRouteView,
+  TaskView,
+} from "./types";
+
+const MAX_CONTEXT_CHARS = 8_000;
+const MAX_PROMPT_CHARS = 20_000;
+const MAX_VARIABLES_CHARS = 8_000;
+
+/**
+ * @description Minimal task store the routing service needs
+ * @summary Implemented by {@link TaskService}; `setRoute` is the only write
+ * path so route fields stay validated and separate from the generic patch.
+ * @interface TaskRoutingTaskStore
+ * @category Tasks
+ */
+export interface TaskRoutingTaskStore {
+  get(id: string, ...args: MaybeContextualArg<any>): Promise<TaskView>;
+  setRoute(
+    id: string,
+    patch: SetTaskRouteRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView>;
+}
+
+/**
+ * @description Minimal agent-profile reader
+ * @interface TaskRoutingAgentProfiles
+ * @category Tasks
+ */
+export interface TaskRoutingAgentProfiles {
+  get(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ id: string; name?: string; model?: string }>;
+}
+
+/**
+ * @description Minimal agentic-run starter/reader
+ * @interface TaskRoutingAgenticRuns
+ * @category Tasks
+ */
+export interface TaskRoutingAgenticRuns {
+  start(
+    request: {
+      rootAgentId: string;
+      prompt: string;
+      label?: string;
+      wait?: boolean;
+      /** Project whose scope selects the run's LLM credential. */
+      projectId?: string;
+      /** Explicit workspace override for LLM credential resolution. */
+      workspaceId?: string;
+      /** Tenant id for LLM credential resolution; defaults to the single org. */
+      organizationId?: string;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ runId: string; status: string; rootSessionId: string }>;
+  get?(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ runId: string; status: string }>;
+}
+
+/**
+ * @description Minimal workflow reader/runner
+ * @interface TaskRoutingWorkflows
+ * @category Tasks
+ */
+export interface TaskRoutingWorkflows {
+  get(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ id: string; name?: string }>;
+  run(
+    id: string,
+    request: {
+      input?: string;
+      variables?: Record<string, unknown>;
+      provider?: string;
+      model?: string;
+      agentProfileId?: string;
+      wait?: boolean;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ id: string; status: string; workflowId: string }>;
+  getRun?(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ id: string; status: string }>;
+}
+
+/**
+ * @description Minimal session creator/reader
+ * @interface TaskRoutingSessions
+ * @category Tasks
+ */
+export interface TaskRoutingSessions {
+  create(
+    input: { title?: string; model?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ sessionId: string; title?: string }>;
+  get?(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ sessionId: string }>;
+}
+
+/**
+ * @description Minimal durable session log appender
+ * @interface TaskRoutingSessionLog
+ * @category Tasks
+ */
+export interface TaskRoutingSessionLog {
+  append(
+    sessionId: string,
+    type: string,
+    payload: Record<string, any>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<unknown>;
+}
+
+/**
+ * @description Collaborators used by {@link TaskRoutingService}
+ * @summary Every dependency is an interface so the routing logic can be tested
+ * with doubles and so a missing service fails with one clear routing error
+ * instead of a missing-injectable crash.
+ * @interface TaskRoutingDependencies
+ * @category Tasks
+ */
+export interface TaskRoutingDependencies {
+  tasks: TaskRoutingTaskStore;
+  profiles?: TaskRoutingAgentProfiles;
+  agentic?: TaskRoutingAgenticRuns;
+  workflows?: TaskRoutingWorkflows;
+  sessions?: TaskRoutingSessions;
+  sessionLog?: TaskRoutingSessionLog;
+}
+
+function requiredText(
+  value: unknown,
+  field: string,
+  max: number
+): string {
+  if (typeof value !== "string" || !value.trim().length) {
+    throw new TaskRoutingError(`${field} must be a non-empty string`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > max) {
+    throw new TaskRoutingError(`${field} must be at most ${max} characters`);
+  }
+  return trimmed;
+}
+
+function optionalText(value: unknown, field: string, max: number): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") {
+    throw new TaskRoutingError(`${field} must be a string`);
+  }
+  const trimmed = value.trim();
+  if (!trimmed.length) return undefined;
+  if (trimmed.length > max) {
+    throw new TaskRoutingError(`${field} must be at most ${max} characters`);
+  }
+  return trimmed;
+}
+
+function bound(value: string, max: number): string {
+  if (value.length <= max) return value;
+  return `${value.slice(0, max - 1)}\u2026`;
+}
+
+function boundedVariables(
+  value: unknown
+): Record<string, unknown> | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new TaskRoutingError("variables must be a plain object");
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TaskRoutingError("variables must be a plain object");
+  }
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(value);
+  } catch {
+    throw new TaskRoutingError("variables must be JSON-serializable");
+  }
+  if (serialized.length > MAX_VARIABLES_CHARS) {
+    throw new TaskRoutingError(
+      `variables must serialize to at most ${MAX_VARIABLES_CHARS} characters`
+    );
+  }
+  return value as Record<string, unknown>;
+}
+
+function target(value: unknown): TaskRouteTarget {
+  if (value === "agent" || value === "workflow" || value === "chat") {
+    return value;
+  }
+  throw new TaskRoutingError(
+    `target must be one of agent, workflow, chat; received "${String(value)}"`
+  );
+}
+
+function requireDependency<T>(
+  value: T | undefined,
+  name: string
+): T {
+  if (!value) {
+    throw new HarnessError(
+      `Task routing requires the ${name} service`,
+      "TaskRoutingUnavailableError",
+      503
+    );
+  }
+  return value;
+}
+
+/**
+ * @description Routes board tasks to an agent, a workflow, or a conversation.
+ * @summary Owns the "assign this task" backend. An `agent` route starts an
+ * agentic run for a stored agent profile, a `workflow` route starts a workflow
+ * run, and a `chat` route creates (or links) a durable session seeded with the
+ * task context. An agent route forwards the task's `projectId` as the run's
+ * credential scope, so the run resolves its LLM credential against the task's
+ * project → workspace → organization chain. Every route is idempotent:
+ * repeating the same target returns the existing link unless `force` is set.
+ * References are validated before the task is written, and {@link unroute}
+ * clears the link without touching the underlying run or conversation.
+ * @class TaskRoutingService
+ * @category Tasks
+ * @example
+ * ```typescript
+ * const routing = new TaskRoutingService({ tasks, profiles, agentic });
+ * await routing.route(taskId, { target: "agent", agentProfileId: "reviewer" });
+ * ```
+ */
+export class TaskRoutingService {
+  constructor(private readonly deps: TaskRoutingDependencies) {}
+
+  /**
+   * @description Route a task to an agent, workflow, or chat.
+   * @summary An `agent` target starts an agentic run with the task's
+   * `projectId` carried as its credential scope; the workflow and chat targets
+   * are unaffected by the task's scope.
+   * @param {string} taskId - the task to route.
+   * @param {RouteTaskRequest} request - the route target and options.
+   * @param {...MaybeContextualArg<any>} args - decaf request context.
+   * @returns {Promise<TaskRouteView>} the persisted link and started run/session.
+   */
+  async route(
+    taskId: string,
+    request: RouteTaskRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskRouteView> {
+    const task = await this.deps.tasks.get(
+      requiredText(taskId, "taskId", 120),
+      ...args
+    );
+    const requested = target(request?.target);
+    if (requested === "agent") return this.routeToAgent(task, request ?? {}, ...args);
+    if (requested === "workflow") {
+      return this.routeToWorkflow(task, request ?? {}, ...args);
+    }
+    return this.routeToChat(task, request ?? {}, ...args);
+  }
+
+  /**
+   * @description Read the current route of a task.
+   * @param {string} taskId - the task to read.
+   * @param {...MaybeContextualArg<any>} args - decaf request context.
+   * @returns {Promise<object>} the current link as
+   * `{ task, target, runStatus? }`.
+   */
+  async current(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{
+    task: TaskView;
+    target: TaskRouteTarget | null;
+    runStatus?: string;
+  }> {
+    const task = await this.deps.tasks.get(
+      requiredText(taskId, "taskId", 120),
+      ...args
+    );
+    const routeTarget = this.targetOf(task);
+    const runStatus = await this.runStatus(routeTarget, task, ...args);
+    return { task, target: routeTarget, ...(runStatus ? { runStatus } : {}) };
+  }
+
+  /**
+   * @description Clear every routing link on a task.
+   * @summary Unassigning does not cancel the started run or archive the linked
+   * conversation; it only removes the task link so the task can be routed
+   * again.
+   * @param {string} taskId - the task to unroute.
+   * @param {...MaybeContextualArg<any>} args - decaf request context.
+   * @returns {Promise<TaskView>} the updated task.
+   */
+  async unroute(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    return this.deps.tasks.setRoute(
+      requiredText(taskId, "taskId", 120),
+      {
+        agentProfileId: null,
+        workflowId: null,
+        sessionId: null,
+        runId: null,
+      },
+      ...args
+    );
+  }
+
+  /**
+   * @description Start (or link) the task's agentic run.
+   * @summary Validates the profile, seeds the run prompt from the task
+   * context, and starts the run with `task.projectId` when it is set so the
+   * run's root and delegated turns resolve the project-scoped LLM credential.
+   * An unchanged existing route returns the current link unless `force` is set.
+   * @param {TaskView} task - the task being routed.
+   * @param {RouteTaskRequest} request - the agent route options.
+   * @param {...MaybeContextualArg<any>} args - decaf request context.
+   * @returns {Promise<TaskRouteView>} the persisted link and run status.
+   * @throws {TaskRouteReferenceError} when the agent profile is missing.
+   * @private
+   */
+  private async routeToAgent(
+    task: TaskView,
+    request: RouteTaskRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskRouteView> {
+    const agentProfileId = requiredText(
+      request.agentProfileId,
+      "agentProfileId",
+      120
+    );
+    const profiles = requireDependency(this.deps.profiles, "agent profile");
+    const agentic = requireDependency(this.deps.agentic, "agentic run");
+    try {
+      await profiles.get(agentProfileId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof HarnessError) {
+        if (error.code === 404) {
+          throw new TaskRouteReferenceError(
+            `Agent profile "${agentProfileId}" was not found`
+          );
+        }
+        throw error;
+      }
+      throw new TaskRouteReferenceError(
+        `Agent profile "${agentProfileId}" was not found`
+      );
+    }
+    if (
+      !request.force &&
+      task.agentProfileId === agentProfileId &&
+      task.runId
+    ) {
+      const runStatus = await this.runStatus("agent", task, ...args);
+      return this.view(task, "agent", "linked", {
+        agentProfileId,
+        runId: task.runId,
+        sessionId: task.sessionId,
+        runStatus,
+      });
+    }
+    const prompt = bound(
+      optionalText(request.prompt, "prompt", MAX_PROMPT_CHARS) ??
+        this.taskContext(task),
+      MAX_PROMPT_CHARS
+    );
+    const run = await agentic.start(
+      {
+        rootAgentId: agentProfileId,
+        prompt,
+        label: task.title,
+        ...(task.projectId ? { projectId: task.projectId } : {}),
+        ...(request.wait === true ? { wait: true } : {}),
+      },
+      ...args
+    );
+    const updated = await this.deps.tasks.setRoute(
+      task.id,
+      {
+        agentProfileId,
+        workflowId: null,
+        runId: run.runId,
+        sessionId: run.rootSessionId,
+      },
+      ...args
+    );
+    return this.view(updated, "agent", "routed", {
+      agentProfileId,
+      runId: run.runId,
+      sessionId: run.rootSessionId,
+      runStatus: run.status,
+    });
+  }
+
+  private async routeToWorkflow(
+    task: TaskView,
+    request: RouteTaskRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskRouteView> {
+    const workflowId = requiredText(
+      request.workflowId,
+      "workflowId",
+      120
+    );
+    const workflows = requireDependency(this.deps.workflows, "workflow");
+    try {
+      await workflows.get(workflowId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof HarnessError) {
+        if (error.code === 404) {
+          throw new TaskRouteReferenceError(
+            `Workflow "${workflowId}" was not found`
+          );
+        }
+        throw error;
+      }
+      throw new TaskRouteReferenceError(
+        `Workflow "${workflowId}" was not found`
+      );
+    }
+    const workflowAgentProfileId = optionalText(
+      request.agentProfileId,
+      "agentProfileId",
+      120
+    );
+    if (workflowAgentProfileId) {
+      const profiles = requireDependency(this.deps.profiles, "agent profile");
+      try {
+        await profiles.get(workflowAgentProfileId, ...args);
+      } catch (error: unknown) {
+        if (error instanceof HarnessError) {
+          if (error.code === 404) {
+            throw new TaskRouteReferenceError(
+              `Agent profile "${workflowAgentProfileId}" was not found`
+            );
+          }
+          throw error;
+        }
+        throw new TaskRouteReferenceError(
+          `Agent profile "${workflowAgentProfileId}" was not found`
+        );
+      }
+    }
+    const variables = boundedVariables(request.variables);
+    if (!request.force && task.workflowId === workflowId && task.runId) {
+      const runStatus = await this.runStatus("workflow", task, ...args);
+      return this.view(task, "workflow", "linked", {
+        workflowId,
+        runId: task.runId,
+        sessionId: task.sessionId,
+        runStatus,
+      });
+    }
+    const run = await workflows.run(
+      workflowId,
+      {
+        input: bound(
+          optionalText(request.input, "input", MAX_PROMPT_CHARS) ??
+            this.taskContext(task),
+          MAX_PROMPT_CHARS
+        ),
+        variables: {
+          taskId: task.id,
+          ...(variables ?? {}),
+        },
+        ...(optionalText(request.provider, "provider", 120)
+          ? { provider: request.provider as string }
+          : {}),
+        ...(optionalText(request.model, "model", 200)
+          ? { model: request.model as string }
+          : {}),
+        ...(workflowAgentProfileId
+          ? { agentProfileId: workflowAgentProfileId }
+          : {}),
+        ...(request.wait !== undefined ? { wait: request.wait } : {}),
+      },
+      ...args
+    );
+    const updated = await this.deps.tasks.setRoute(
+      task.id,
+      {
+        workflowId,
+        agentProfileId: null,
+        runId: run.id,
+        sessionId: null,
+      },
+      ...args
+    );
+    return this.view(updated, "workflow", "routed", {
+      workflowId,
+      runId: run.id,
+      runStatus: run.status,
+    });
+  }
+
+  private async routeToChat(
+    task: TaskView,
+    request: RouteTaskRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskRouteView> {
+    const sessions = requireDependency(this.deps.sessions, "session");
+    if (!request.force && task.sessionId) {
+      const existing = await this.sessionExists(task.sessionId, ...args);
+      if (existing) {
+        return this.view(task, "chat", "linked", {
+          sessionId: task.sessionId,
+        });
+      }
+    }
+    const title = bound(
+      optionalText(request.title, "title", 240) ?? `Task: ${task.title}`,
+      240
+    );
+    const model = optionalText(request.model, "model", 200);
+    const session = await sessions.create(
+      {
+        title,
+        ...(model ? { model } : {}),
+      },
+      ...args
+    );
+    await this.seedTaskContext(session.sessionId, task, ...args);
+    const updated = await this.deps.tasks.setRoute(
+      task.id,
+      {
+        agentProfileId: null,
+        workflowId: null,
+        runId: null,
+        sessionId: session.sessionId,
+      },
+      ...args
+    );
+    return this.view(updated, "chat", "routed", {
+      sessionId: session.sessionId,
+    });
+  }
+
+  private async seedTaskContext(
+    sessionId: string,
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const log = this.deps.sessionLog;
+    if (!log) return;
+    await log.append(
+      sessionId,
+      "task/context",
+      {
+        taskId: task.id,
+        title: task.title,
+        status: task.status,
+        priority: task.priority,
+        ...(task.projectId ? { projectId: task.projectId } : {}),
+        ...(task.parentId ? { parentId: task.parentId } : {}),
+        ...(task.assignee ? { assignee: task.assignee } : {}),
+        ...(task.description ? { description: task.description } : {}),
+      },
+      ...args
+    );
+  }
+
+  private async sessionExists(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (!this.deps.sessions?.get) return true;
+    try {
+      await this.deps.sessions.get(sessionId, ...args);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private taskContext(task: TaskView): string {
+    const lines = [`Task: ${task.title}`];
+    lines.push(`Task id: ${task.id}`);
+    lines.push(`Status: ${task.status}`);
+    lines.push(`Priority: ${task.priority}`);
+    if (task.projectId) lines.push(`Project: ${task.projectId}`);
+    if (task.parentId) lines.push(`Parent task: ${task.parentId}`);
+    if (task.assignee) lines.push(`Assignee: ${task.assignee}`);
+    if (task.description) {
+      lines.push("", "Description:", task.description);
+    }
+    return bound(lines.join("\n"), MAX_CONTEXT_CHARS);
+  }
+
+  private targetOf(task: TaskView): TaskRouteTarget | null {
+    if (task.agentProfileId) return "agent";
+    if (task.workflowId) return "workflow";
+    if (task.sessionId) return "chat";
+    return null;
+  }
+
+  private async runStatus(
+    route: TaskRouteTarget | null,
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    if (!task.runId) return undefined;
+    try {
+      if (route === "agent" && this.deps.agentic?.get) {
+        return (await this.deps.agentic.get(task.runId, ...args)).status;
+      }
+      if (route === "workflow" && this.deps.workflows?.getRun) {
+        return (await this.deps.workflows.getRun(task.runId, ...args)).status;
+      }
+    } catch {
+      return undefined;
+    }
+    return undefined;
+  }
+
+  private view(
+    task: TaskView,
+    routeTarget: TaskRouteTarget,
+    status: "routed" | "linked",
+    fields: {
+      agentProfileId?: string;
+      workflowId?: string;
+      runId?: string;
+      sessionId?: string;
+      runStatus?: string;
+    }
+  ): TaskRouteView {
+    return {
+      taskId: task.id,
+      target: routeTarget,
+      status,
+      ...(fields.agentProfileId
+        ? { agentProfileId: fields.agentProfileId }
+        : {}),
+      ...(fields.workflowId ? { workflowId: fields.workflowId } : {}),
+      ...(fields.runId ? { runId: fields.runId } : {}),
+      ...(fields.sessionId ? { sessionId: fields.sessionId } : {}),
+      ...(fields.runStatus ? { runStatus: fields.runStatus } : {}),
+      route: task,
+    };
+  }
+}

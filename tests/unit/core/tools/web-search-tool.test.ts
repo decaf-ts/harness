@@ -5,15 +5,15 @@ import {
   formatWebSearchOutput,
   mergeWebSearchResults,
   parseWebSearchArgs,
-} from "../../../../src/core/tools/builtin/web-search.tool";
+} from "../../../../src/backend/core/tools/builtin/web-search.tool";
 import type {
   WebFetchResultLike,
   WebSearchRequestLike,
   WebSearchResultLike,
   WebSearchSourceLike,
   WebServiceLike,
-} from "../../../../src/core/tools/builtin/web-fetch.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 
 const context: ToolExecutionContext = {

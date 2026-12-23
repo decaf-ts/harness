@@ -44,7 +44,7 @@ process.env.PERSISTENCE__ADAPTER = "ram";
 process.env.LOGGING__LEVEL = process.env.LOGGING__LEVEL ?? "warn";
 
 const { bootstrapHarnessServer } = await import(
-  pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
+  pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
 // Files keeps the chat page's optional `/files/settings` probe from logging a

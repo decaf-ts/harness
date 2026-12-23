@@ -92,7 +92,7 @@ committed releases and are not part of this verdict; the table uses each submodu
 - The published `0.24.0` tarball's `exports` keys are only `"."` and `"./user-requests"`; there is no
   `lib/esm/plugin` directory. The `./plugin` subpath **does not resolve** against npm `0.24.0`.
 - The harness consumes it heavily: **52** import specifiers for `@decaf-ts/ui-decorators/plugin` across
-  `src/`, `plugins/*`, and `harness-plugin-sdk/` (e.g. `src/plugins/contributions/ContributionRegistry.ts`,
+  `src/`, `plugins/*`, and `harness-plugin-sdk/` (e.g. `src/backend/plugins/contributions/ContributionRegistry.ts`,
   `plugins/gen-ui/src/shared/models/genui-settings.model.ts`, `harness-plugin-sdk/src/index.ts`). Imported
   symbols include `PLUGIN_API_VERSION`, `@panel`/`@page`/`@flow`/`@theme`/`@locale`, `collectPluginContributions`,
   `definePlugin`/`defineBundle`, `PluginContribution`, `PanelContribution`, `LocaleNamespaceContribution`,

@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveEnabledPlugins } from "../../../../src/core/config";
-import { validatePluginConfig } from "../../../../src/plugins/config";
+import { resolveEnabledPlugins } from "../../../../src/backend/core/config";
+import { validatePluginConfig } from "../../../../src/backend/plugins/config";
 import {
   DEFAULT_GIT_SETTINGS,
   isValidWorktreesPath,

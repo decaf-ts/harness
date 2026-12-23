@@ -4,17 +4,17 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { Adapter } from "@decaf-ts/core";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import { validatePluginConfig } from "../../../src/plugins/config";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import { validatePluginConfig } from "../../../src/backend/plugins/config";
 import {
   HARNESS_PLUGINS_TOOL_NAME,
   HarnessPluginsTool,
   registerHarnessPluginsTool,
-} from "../../../src/plugins/tools/harness-plugins.tool";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+} from "../../../src/backend/plugins/tools/harness-plugins.tool";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import {
   installReporter,
   newReport,

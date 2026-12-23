@@ -34,7 +34,7 @@
 ### 4. Reliability and Failure Behavior
 
 - Fallback: agent loop streams with provider fallback (streamWithFallback, AgentLoopService.ts:699); routing primary/cheap/fallback documented in README.md:48
-- Timeout policy: HARNESS__LLM__TIMEOUT_MS code/README default 60000 (src/core/llm/LlmService.ts:445); `.env.template:77` currently ships 3000000; tool timeouts default 30000 (ToolRegistry.ts:102)
+- Timeout policy: HARNESS__LLM__TIMEOUT_MS code/README default 60000 (src/backend/core/llm/LlmService.ts:445); `.env.template:77` currently ships 3000000; tool timeouts default 30000 (ToolRegistry.ts:102)
 - Circuit-breaker: [TODO]; retry/backoff: [TODO]
 
 ### 5. Observability for Integrations
@@ -45,5 +45,5 @@
 
 ### 6. Evidence
 
-- src/core/llm/ (LlmService.ts, DeepSeekLlmService.ts, OpenAiCompatibleLlmService.ts, OpenAiLlmService.ts, MockLlmService.ts, LlmSelector.ts)
-- src/server/bootstrap.ts; .env.template; .github/workflows/; package.json
+- src/backend/core/llm/ (LlmService.ts, DeepSeekLlmService.ts, OpenAiCompatibleLlmService.ts, OpenAiLlmService.ts, MockLlmService.ts, LlmSelector.ts)
+- src/backend/server/bootstrap.ts; .env.template; .github/workflows/; package.json

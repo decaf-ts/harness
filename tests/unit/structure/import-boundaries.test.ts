@@ -49,13 +49,13 @@ describe("src-boundaries import rules", () => {
     expect(
       await restricted(
         "src/shared/probe.ts",
-        'import { HarnessError } from "../core/errors";'
+        'import { HarnessError } from "../backend/core/errors";'
       )
     ).toBe(true);
     expect(
       await restricted(
         "src/shared/session/probe.ts",
-        'import { HarnessError } from "../../core/errors";'
+        'import { HarnessError } from "../../backend/core/errors";'
       )
     ).toBe(true);
     expect(
@@ -78,7 +78,7 @@ describe("src-boundaries import rules", () => {
     ).toBe(false);
   });
 
-  it("C5 src/core rejects sibling folders and harness packages", async () => {
+  it("C5 src/backend/core rejects sibling folders and harness packages", async () => {
     for (const specifier of [
       "../server/env",
       "../../server/bootstrap",
@@ -91,25 +91,26 @@ describe("src-boundaries import rules", () => {
       "../sdk",
       "../acp",
       "../cli",
-      "../../src/server/bootstrap",
+      "../../src/backend/server/bootstrap",
+      "../../backend/server/bootstrap",
       "@decaf-ts/harness-genui",
     ]) {
       expect(
-        await restricted("src/core/probe.ts", `import * as x from "${specifier}";`)
+        await restricted("src/backend/core/probe.ts", `import * as x from "${specifier}";`)
       ).toBe(true);
     }
     expect(
-      await restricted("src/core/probe.ts", 'import * as x from "../shared/errors";')
+      await restricted("src/backend/core/probe.ts", 'import * as x from "../../shared/errors";')
     ).toBe(false);
     expect(
       await restricted(
-        "src/core/probe.ts",
+        "src/backend/core/probe.ts",
         'import * as x from "@decaf-ts/decorator-validation";'
       )
     ).toBe(false);
   });
 
-  it("C6 src/plugins rejects server, sdk, acp and cli", async () => {
+  it("C6 src/backend/plugins rejects server, sdk, acp and cli", async () => {
     for (const specifier of [
       "../server/env",
       "../../server/bootstrap",
@@ -120,26 +121,26 @@ describe("src-boundaries import rules", () => {
     ]) {
       expect(
         await restricted(
-          "src/plugins/probe.ts",
+          "src/backend/plugins/probe.ts",
           `import * as x from "${specifier}";`
         )
       ).toBe(true);
     }
     expect(
       await restricted(
-        "src/plugins/probe.ts",
+        "src/backend/plugins/probe.ts",
         'import * as x from "../core/agent/AgentLoopService";'
       )
     ).toBe(false);
     expect(
       await restricted(
-        "src/plugins/probe.ts",
+        "src/backend/plugins/probe.ts",
         'import * as x from "@decaf-ts/harness-plugin-sdk";'
       )
     ).toBe(false);
   });
 
-  it("C7 src/server rejects sdk, acp and cli", async () => {
+  it("C7 src/backend/server rejects sdk, acp and cli", async () => {
     for (const specifier of [
       "../sdk/server",
       "../acp/server",
@@ -148,43 +149,43 @@ describe("src-boundaries import rules", () => {
     ]) {
       expect(
         await restricted(
-          "src/server/probe.ts",
+          "src/backend/server/probe.ts",
           `import * as x from "${specifier}";`
         )
       ).toBe(true);
     }
     expect(
-      await restricted("src/server/probe.ts", 'import * as x from "../plugins/types";')
+      await restricted("src/backend/server/probe.ts", 'import * as x from "../plugins/types";')
     ).toBe(false);
     expect(
-      await restricted("src/server/probe.ts", 'import * as x from "../core/config";')
+      await restricted("src/backend/server/probe.ts", 'import * as x from "../core/config";')
     ).toBe(false);
     expect(
-      await restricted("src/server/probe.ts", 'import * as x from "../shared/errors";')
+      await restricted("src/backend/server/probe.ts", 'import * as x from "../../shared/errors";')
     ).toBe(false);
   });
 
-  it("C8 src/sdk rejects acp and cli", async () => {
+  it("C8 src/backend/sdk rejects acp and cli", async () => {
     for (const specifier of ["../acp/server", "../cli/index", "../acp"]) {
       expect(
-        await restricted("src/sdk/probe.ts", `import * as x from "${specifier}";`)
+        await restricted("src/backend/sdk/probe.ts", `import * as x from "${specifier}";`)
       ).toBe(true);
     }
     expect(
       await restricted(
-        "src/sdk/probe.ts",
+        "src/backend/sdk/probe.ts",
         'import * as x from "../server/bootstrap";'
       )
     ).toBe(false);
     expect(
-      await restricted("src/sdk/probe.ts", 'import * as x from "../core/agent/AgentLoopService";')
+      await restricted("src/backend/sdk/probe.ts", 'import * as x from "../core/agent/AgentLoopService";')
     ).toBe(false);
     expect(
-      await restricted("src/sdk/probe.ts", 'import * as x from "../shared/errors";')
+      await restricted("src/backend/sdk/probe.ts", 'import * as x from "../../shared/errors";')
     ).toBe(false);
   });
 
-  it("C9 src/acp rejects core, server and plugins", async () => {
+  it("C9 src/backend/acp rejects core, server and plugins", async () => {
     for (const specifier of [
       "../core/errors",
       "../server/bootstrap",
@@ -193,50 +194,50 @@ describe("src-boundaries import rules", () => {
       "../plugins",
     ]) {
       expect(
-        await restricted("src/acp/probe.ts", `import * as x from "${specifier}";`)
+        await restricted("src/backend/acp/probe.ts", `import * as x from "${specifier}";`)
       ).toBe(true);
     }
     expect(
-      await restricted("src/acp/probe.ts", 'import * as x from "../sdk/server";')
+      await restricted("src/backend/acp/probe.ts", 'import * as x from "../sdk/server";')
     ).toBe(false);
     expect(
-      await restricted("src/acp/probe.ts", 'import * as x from "../shared/errors";')
+      await restricted("src/backend/acp/probe.ts", 'import * as x from "../../shared/errors";')
     ).toBe(false);
   });
 
-  it("C10 src/cli rejects plugins and core", async () => {
+  it("C10 src/backend/cli rejects plugins and core", async () => {
     for (const specifier of [
       "../plugins/PluginLoaderService",
       "../core/agent/AgentLoopService",
       "../plugins",
     ]) {
       expect(
-        await restricted("src/cli/probe.ts", `import * as x from "${specifier}";`)
+        await restricted("src/backend/cli/probe.ts", `import * as x from "${specifier}";`)
       ).toBe(true);
     }
     for (const specifier of [
       "../server/bootstrap",
       "../sdk/server",
       "../acp/server",
-      "../shared/errors",
+      "../../shared/errors",
     ]) {
       expect(
-        await restricted("src/cli/probe.ts", `import * as x from "${specifier}";`)
+        await restricted("src/backend/cli/probe.ts", `import * as x from "${specifier}";`)
       ).toBe(false);
     }
   });
 
   it("C11 frontend rejects runtime folders and plugin backends", async () => {
     for (const specifier of [
-      "../../../../src/core/agent/Agent",
-      "../../../../src/core/errors",
-      "../../../../src/plugins/types",
-      "../../../../src/server/bootstrap",
-      "../../../../src/sdk/server",
-      "../../../../src/acp/server",
-      "../../../../src/cli/index",
-      "../../../../src/plugins",
-      "../../../../src/server",
+      "../../../../src/backend/core/agent/Agent",
+      "../../../../src/backend/core/errors",
+      "../../../../src/backend/plugins/types",
+      "../../../../src/backend/server/bootstrap",
+      "../../../../src/backend/sdk/server",
+      "../../../../src/backend/acp/server",
+      "../../../../src/backend/cli/index",
+      "../../../../src/backend/plugins",
+      "../../../../src/backend/server",
       "@decaf-ts/harness-genui/backend",
     ]) {
       expect(
@@ -265,31 +266,31 @@ describe("src-boundaries import rules", () => {
       [
         "src/frontend/src/app/probe.ts",
         [
-          "../../../core/errors",
-          "../../../core",
-          "../../../server/bootstrap",
-          "../../../server",
-          "../../../sdk/server",
-          "../../../sdk",
-          "../../../acp/server",
-          "../../../acp",
-          "../../../cli/index",
-          "../../../cli",
+          "../../../backend/core/errors",
+          "../../../backend/core",
+          "../../../backend/server/bootstrap",
+          "../../../backend/server",
+          "../../../backend/sdk/server",
+          "../../../backend/sdk",
+          "../../../backend/acp/server",
+          "../../../backend/acp",
+          "../../../backend/cli/index",
+          "../../../backend/cli",
         ],
       ],
       [
         "src/frontend/src/app/pages/chat/probe.ts",
         [
-          "../../../../../core/errors",
-          "../../../../../core",
-          "../../../../../server/bootstrap",
-          "../../../../../server",
-          "../../../../../sdk/server",
-          "../../../../../sdk",
-          "../../../../../acp/server",
-          "../../../../../acp",
-          "../../../../../cli/index",
-          "../../../../../cli",
+          "../../../../../backend/core/errors",
+          "../../../../../backend/core",
+          "../../../../../backend/server/bootstrap",
+          "../../../../../backend/server",
+          "../../../../../backend/sdk/server",
+          "../../../../../backend/sdk",
+          "../../../../../backend/acp/server",
+          "../../../../../backend/acp",
+          "../../../../../backend/cli/index",
+          "../../../../../backend/cli",
         ],
       ],
     ];

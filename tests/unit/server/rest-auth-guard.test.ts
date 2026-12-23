@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createRestAuthGuard } from "../../../src/server/bootstrap";
+import { createRestAuthGuard } from "../../../src/backend/server/bootstrap";
 
 interface FakeResponse {
   statusCode: number;

@@ -9,8 +9,8 @@ import {
   SubagentSpawnTool,
   SubagentToolError,
   registerSubagentTools,
-} from "../../../../src/core/tools/builtin/subagent.tools";
-import { SubagentError } from "../../../../src/core/subagent/errors";
+} from "../../../../src/backend/core/tools/builtin/subagent.tools";
+import { SubagentError } from "../../../../src/backend/core/subagent/errors";
 import {
   FakeSubagentLlm,
   bootSubagentGraph,

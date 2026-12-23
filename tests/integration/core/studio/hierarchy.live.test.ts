@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgenticRunView } from "../../../../src/core/agentic/types";
-import type { AgentProfileView } from "../../../../src/core/studio/types";
-import type { AgentHierarchyView } from "../../../../src/core/hierarchy/types";
-import type { HarnessServer } from "../../../../src/server/bootstrap";
+import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
+import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
+import type { AgentHierarchyView } from "../../../../src/backend/core/hierarchy/types";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import {
   assistantText,
   bootHarness,

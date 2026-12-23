@@ -10,8 +10,8 @@ import "reflect-metadata";
 import type {
   BoardIntakeScope,
   BoardSourceProvider,
-} from "../../../../src/core/board/types";
-import { ScopeError } from "../../../../src/core/scoping/errors";
+} from "../../../../src/backend/core/board/types";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 
 interface RecordingProvider {

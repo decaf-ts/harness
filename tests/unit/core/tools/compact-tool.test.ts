@@ -1,29 +1,29 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { HarnessError } from "../../../../src/shared/errors";
-import { TokenMeterService } from "../../../../src/core/llm/TokenMeterService";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { BasicCompactionService } from "../../../../src/core/session/BasicCompactionService";
+import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { BasicCompactionService } from "../../../../src/backend/core/session/BasicCompactionService";
 import {
   COMPACTION_EVENT_TYPE,
   registerCompactionEventType,
-} from "../../../../src/core/session/compaction";
+} from "../../../../src/backend/core/session/compaction";
 import {
   CompactTool,
   COMPACT_TOOL_NAME,
-} from "../../../../src/core/tools/builtin/compact.tool";
+} from "../../../../src/backend/core/tools/builtin/compact.tool";
 import {
   COMPACT_REQUEST_EVENT_TYPE,
   asCompactRequestEventPayload,
   isCompactRequestEvent,
   registerCompactRequestEventType,
-} from "../../../../src/core/tools/builtin/compact";
+} from "../../../../src/backend/core/tools/builtin/compact";
 import {
   defaultToolRegistryConfig,
   ToolRegistry,
-} from "../../../../src/core/tools/ToolRegistry";
+} from "../../../../src/backend/core/tools/ToolRegistry";
 import { toolCall } from "./support";
 
 const cleanups: Array<() => void> = [];

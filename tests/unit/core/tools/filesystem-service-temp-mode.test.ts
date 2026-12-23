@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FileSystemService } from "../../../../src/core/tools/FileSystemService";
+import { FileSystemService } from "../../../../src/backend/core/tools/FileSystemService";
 
 /** The mode each temporary file had before `write` set its final one. */
 const mockModesBeforeChmod: number[] = [];

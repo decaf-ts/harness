@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { HarnessError } from "../../../../src/shared/errors";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   DEFAULT_SESSION_TITLE_MAX_BYTES,
   SESSION_TITLE_EVENT,
@@ -16,7 +16,7 @@ import {
   normalizeSessionTitle,
   registerSessionTitleEventType,
   truncateTitleUtf8,
-} from "../../../../src/core/session/titles";
+} from "../../../../src/backend/core/session/titles";
 import {
   SessionEvent,
   SessionEventTypeRegistry,

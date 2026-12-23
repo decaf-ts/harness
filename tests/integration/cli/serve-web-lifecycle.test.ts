@@ -9,7 +9,7 @@ jest.setTimeout(240000);
 
 const ROOT = resolve(__dirname, "../../..");
 const LAUNCHER = resolve(ROOT, "bin/harness.cjs");
-const BUILT_CLI = resolve(ROOT, "lib/cjs/cli/bin.cjs");
+const BUILT_CLI = resolve(ROOT, "lib/cjs/backend/cli/bin.cjs");
 // Booting through the real launcher needs the compiled CLI; report it as a
 // build-gated skip on a fresh checkout before `npm run build`, never as a
 // false failure of this sub-phase.

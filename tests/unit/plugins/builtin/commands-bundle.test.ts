@@ -1,22 +1,22 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { CommandRegistry } from "../../../../src/plugins/commands/CommandRegistry";
-import type { CommandInvocation } from "../../../../src/plugins/commands/types";
-import { CommandDispatcherService } from "../../../../src/server/services/CommandDispatcherService";
+import { CommandRegistry } from "../../../../src/backend/plugins/commands/CommandRegistry";
+import type { CommandInvocation } from "../../../../src/backend/plugins/commands/types";
+import { CommandDispatcherService } from "../../../../src/backend/server/services/CommandDispatcherService";
 import {
   createGoalCommandHandler,
   GOAL_USAGE,
-} from "../../../../src/plugins/commands/handlers/goal.command";
+} from "../../../../src/backend/plugins/commands/handlers/goal.command";
 import {
   createCompactCommandHandler,
   createFeedbackCommandHandler,
   createModelCommandHandler,
   createPermissionCommandHandler,
   createPlanCommandHandler,
-} from "../../../../src/plugins/commands/handlers/session.commands";
-import { GoalError } from "../../../../src/core/goal/errors";
-import type { GoalView } from "../../../../src/core/goal/types";
+} from "../../../../src/backend/plugins/commands/handlers/session.commands";
+import { GoalError } from "../../../../src/backend/core/goal/errors";
+import type { GoalView } from "../../../../src/backend/core/goal/types";
 import {
   COMMAND_DONE_EVENT,
   COMMAND_RUN_EVENT,
@@ -24,7 +24,7 @@ import {
   registerCommandEventTypes,
 } from "../../../../src/shared/commands/types";
 import { sessionEventTypes } from "../../../../src/shared/session/models";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 
 function invocation(
   rawInput: string,

@@ -13,7 +13,7 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
-import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
+import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import {
   bootHarness,
   postJson,

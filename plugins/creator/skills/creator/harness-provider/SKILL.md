@@ -66,7 +66,7 @@ import {
   ChatCompletionsClient,
   resolveLlmConfig,
   type LlmServiceConfig,
-} from "../../../../src/core/llm/LlmService.js";
+} from "../../../../src/backend/core/llm/LlmService.js";
 
 export const NOTES_PROVIDER_ID = "notes";
 export const NOTES_MODELS = ["notes-mini", "notes-large"] as const;

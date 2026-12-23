@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { Agent } from "../../../../src/core/agent/Agent";
+import { Agent } from "../../../../src/backend/core/agent/Agent";
 import { HarnessError } from "../../../../src/shared/errors";
 
 describe("Agent inbox and lifecycle", () => {

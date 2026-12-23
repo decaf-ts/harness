@@ -1,5 +1,5 @@
-import * as llmCore from "../../src/core/llm/public";
-import type { LlmSelector } from "../../src/core/llm/LlmSelector";
+import * as llmCore from "../../src/backend/core/llm/public";
+import type { LlmSelector } from "../../src/backend/core/llm/LlmSelector";
 import { createChatCompletionsAdapter } from "../../plugins/providers/src/backend/adapters";
 
 /** The adapter of the providers plugin, built on the core sources under test. */

@@ -5,8 +5,8 @@ import {
   WorkflowRunNotFoundError,
   WorkflowValidationError,
   WorkflowVersionNotFoundError,
-} from "../../../../src/core/workflow/errors";
-import { hashDocument } from "../../../../src/core/workflow/WorkflowService";
+} from "../../../../src/backend/core/workflow/errors";
+import { hashDocument } from "../../../../src/backend/core/workflow/WorkflowService";
 import {
   bootStudioWorkflowUnit,
   cannedWorkflowDocument,

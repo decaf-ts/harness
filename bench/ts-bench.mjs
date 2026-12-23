@@ -15,13 +15,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../lib/esm/core/events/EventBus.js";
-import { SessionLogService } from "../lib/esm/core/session/SessionLogService.js";
-import { SystemPromptService, TOOL_ORDER_REST } from "../lib/esm/core/prompt/SystemPromptService.js";
-import { AgentLoopService } from "../lib/esm/core/agent/AgentLoopService.js";
-import { ToolRegistry } from "../lib/esm/core/tools/ToolRegistry.js";
-import { LlmSelector } from "../lib/esm/core/llm/LlmSelector.js";
-import { MockLlmService } from "../lib/esm/core/llm/MockLlmService.js";
+import { EventBus } from "../lib/esm/backend/core/events/EventBus.js";
+import { SessionLogService } from "../lib/esm/backend/core/session/SessionLogService.js";
+import { SystemPromptService, TOOL_ORDER_REST } from "../lib/esm/backend/core/prompt/SystemPromptService.js";
+import { AgentLoopService } from "../lib/esm/backend/core/agent/AgentLoopService.js";
+import { ToolRegistry } from "../lib/esm/backend/core/tools/ToolRegistry.js";
+import { LlmSelector } from "../lib/esm/backend/core/llm/LlmSelector.js";
+import { MockLlmService } from "../lib/esm/backend/core/llm/MockLlmService.js";
 
 function parseOptions(raw) {
   const options = {};

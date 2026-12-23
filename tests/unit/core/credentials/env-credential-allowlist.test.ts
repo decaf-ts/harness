@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { HarnessCredentialStore } from "../../../../src/core/credentials/secretStore";
+import { HarnessCredentialStore } from "../../../../src/backend/core/credentials/secretStore";
 import {
   scopedCredentialResolver,
   type EffectiveCredentialSource,
-} from "../../../../src/core/scoping/ScopedCredentialResolver";
+} from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 
 const ALLOWLIST_ENV = "HARNESS__PROVIDERS__ENV_CREDENTIALS";

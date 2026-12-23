@@ -6,7 +6,7 @@ import {
   InstructionContextLoader,
   INSTRUCTION_SECTION_ORDER_BASE,
   INSTRUCTION_SECTION_ORDER_STEP,
-} from "../../../../src/core/context/index";
+} from "../../../../src/backend/core/context/index";
 import {
   installReporter,
   newReport,

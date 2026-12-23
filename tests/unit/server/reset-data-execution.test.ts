@@ -56,7 +56,7 @@ describe("F4 - --reset-data execution before boot", () => {
 
   async function bootFs(root: string, commandLine: string[]) {
     const { bootstrapHarnessServer } = await import(
-      "../../../src/server/bootstrap"
+      "../../../src/backend/server/bootstrap"
     );
     const server = await bootstrapHarnessServer({
       profile: "base",

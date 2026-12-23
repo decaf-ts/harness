@@ -41,12 +41,12 @@ const PROTECTED_PLUGIN_PATTERNS = [
 const PROTECTED_PATH_PATTERNS: RegExp[] = [
   /(^|\/)plugins\/(?:creator|terminal|evals?|audit|sandbox-bwrap)(\/|$)/i,
   /(^|\/)(?:guard|approval|approvals|approval-broker|secrets?|secret-store|credentials?|evaluator|evaluation|evals?|audit|redaction|creator-policy|harness-core|loader|plugin-loader)(\/|\.|$)/i,
-  /(^|\/)src\/core\/tools\/(?:pipeline|SandboxPolicy)\.ts$/i,
-  /(^|\/)src\/core\/errors\.ts$/i,
-  /(^|\/)src\/plugins\/PluginLoaderService\.ts$/i,
-  /(^|\/)src\/plugins\/types\.ts$/i,
-  /(^|\/)src\/core\/interaction\//i,
-  /(^|\/)src\/core\/credentials\//i,
+  /(^|\/)src\/backend\/core\/tools\/(?:pipeline|SandboxPolicy)\.ts$/i,
+  /(^|\/)src\/backend\/core\/errors\.ts$/i,
+  /(^|\/)src\/backend\/plugins\/PluginLoaderService\.ts$/i,
+  /(^|\/)src\/backend\/plugins\/types\.ts$/i,
+  /(^|\/)src\/backend\/core\/interaction\//i,
+  /(^|\/)src\/backend\/core\/credentials\//i,
   /(^|\/)harness-plugin-sdk\//i,
 ];
 

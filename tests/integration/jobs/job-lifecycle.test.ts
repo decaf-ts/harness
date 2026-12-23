@@ -3,17 +3,17 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EventBus } from "../../../src/core/events/EventBus";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
 import {
   JOB_COMPLETION_EVENT,
   JOB_OUTPUT_EVENT,
   toJobSseFrame,
   type JobSseFrame,
-} from "../../../src/core/events/job-events";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { JobCreateTool } from "../../../src/core/tools/builtin/job.tool";
-import { HarnessJobService } from "../../../src/core/tools/builtin/job.service";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
+} from "../../../src/backend/core/events/job-events";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { JobCreateTool } from "../../../src/backend/core/tools/builtin/job.tool";
+import { HarnessJobService } from "../../../src/backend/core/tools/builtin/job.service";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import {
   JobRegistry,
   createCommandSpec,

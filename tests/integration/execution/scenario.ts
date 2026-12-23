@@ -35,29 +35,29 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { TOOL_POST_EXECUTE_EVENT } from "../../../src/core/tools/pipeline";
-import { FsWriteTool } from "../../../src/core/tools/builtin/fs.tool";
-import { ShellTool } from "../../../src/core/tools/builtin/shell.tool";
-import { GlobTool } from "../../../src/core/tools/builtin/glob.tool";
-import { GrepTool } from "../../../src/core/tools/builtin/grep.tool";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { TOOL_POST_EXECUTE_EVENT } from "../../../src/backend/core/tools/pipeline";
+import { FsWriteTool } from "../../../src/backend/core/tools/builtin/fs.tool";
+import { ShellTool } from "../../../src/backend/core/tools/builtin/shell.tool";
+import { GlobTool } from "../../../src/backend/core/tools/builtin/glob.tool";
+import { GrepTool } from "../../../src/backend/core/tools/builtin/grep.tool";
 import {
   PatchTool,
   describePatchTargets,
-} from "../../../src/core/tools/builtin/patch.tool";
-import { ObservationPolicy } from "../../../src/core/tools/ObservationPolicy";
-import { JobCreateTool } from "../../../src/core/tools/builtin/job.tool";
-import { HarnessJobService } from "../../../src/core/tools/builtin/job.service";
+} from "../../../src/backend/core/tools/builtin/patch.tool";
+import { ObservationPolicy } from "../../../src/backend/core/tools/ObservationPolicy";
+import { JobCreateTool } from "../../../src/backend/core/tools/builtin/job.tool";
+import { HarnessJobService } from "../../../src/backend/core/tools/builtin/job.service";
 import {
   JOB_COMPLETION_EVENT,
   JOB_OUTPUT_EVENT,
   toJobSseFrame,
   type JobSseFrame,
-} from "../../../src/core/events/job-events";
-import { PtyTool } from "../../../src/core/tools/builtin/pty.tool";
-import { HarnessPtyService } from "../../../src/core/tools/builtin/pty.service";
+} from "../../../src/backend/core/events/job-events";
+import { PtyTool } from "../../../src/backend/core/tools/builtin/pty.tool";
+import { HarnessPtyService } from "../../../src/backend/core/tools/builtin/pty.service";
 import {
   SANDBOX_POLICY_EVENT_TYPE,
   SandboxPolicyService,
@@ -66,7 +66,7 @@ import {
   type SandboxExecutionPolicy,
   type SandboxPolicyRecord,
   type SandboxProviderLike,
-} from "../../../src/core/tools/SandboxPolicy";
+} from "../../../src/backend/core/tools/SandboxPolicy";
 import { RipgrepSearch } from "@decaf-ts/integrations";
 import { applyPatchFile, parsePatch } from "@decaf-ts/integrations";
 import { JobRegistry, createCommandSpec } from "@decaf-ts/integrations";

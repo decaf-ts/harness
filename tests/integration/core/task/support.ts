@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import { Adapter, Repository, Service } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../../src/core/board/BoardService";
-import "../../../../src/core/board/BoardSourceRegistry";
-import "../../../../src/core/task/TaskService";
-import type { BoardService } from "../../../../src/core/board/BoardService";
-import type { BoardSourceRegistry } from "../../../../src/core/board/BoardSourceRegistry";
-import type { TaskService } from "../../../../src/core/task/TaskService";
+import "../../../../src/backend/core/board/BoardService";
+import "../../../../src/backend/core/board/BoardSourceRegistry";
+import "../../../../src/backend/core/task/TaskService";
+import type { BoardService } from "../../../../src/backend/core/board/BoardService";
+import type { BoardSourceRegistry } from "../../../../src/backend/core/board/BoardSourceRegistry";
+import type { TaskService } from "../../../../src/backend/core/task/TaskService";
 
 const SERVICE_KEYS = [
   "harness-tasks",

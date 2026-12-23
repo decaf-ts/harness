@@ -12,9 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Adapter, ModelService, Repository } from "@decaf-ts/core";
-import { HarnessFilesystemAdapter } from "../../../src/core/persistence/HarnessFilesystemAdapter";
-import { CustomCommandRecord } from "../../../src/server/models/CustomCommandRecord";
-import { CustomCommandService } from "../../../src/server/services/CustomCommandService";
+import { HarnessFilesystemAdapter } from "../../../src/backend/core/persistence/HarnessFilesystemAdapter";
+import { CustomCommandRecord } from "../../../src/backend/server/models/CustomCommandRecord";
+import { CustomCommandService } from "../../../src/backend/server/services/CustomCommandService";
 
 let store: string;
 let adapter: HarnessFilesystemAdapter;

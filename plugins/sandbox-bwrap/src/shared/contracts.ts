@@ -86,7 +86,7 @@ export interface SandboxBwrapConfinedArgv {
 
 /**
  * @description Structural runner provider contract consumed by the core seam
- * @summary Matches `SandboxProviderLike` in `harness/src/core/tools/SandboxPolicy.ts`.
+ * @summary Matches `SandboxProviderLike` in `harness/src/backend/core/tools/SandboxPolicy.ts`.
  * @interface SandboxBwrapProviderContract
  * @category Plugins
  */

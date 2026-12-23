@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 
 export const BROWSER_PLUGIN = "@decaf-ts/harness-browser";

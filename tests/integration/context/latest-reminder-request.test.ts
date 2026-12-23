@@ -7,7 +7,7 @@ import {
   LATEST_REMINDER_SOURCE,
   registerContextLoaders,
   type ContextWiringTarget,
-} from "../../../src/core/context/index";
+} from "../../../src/backend/core/context/index";
 import {
   FakeSubagentLlm,
   bootSubagentGraph,

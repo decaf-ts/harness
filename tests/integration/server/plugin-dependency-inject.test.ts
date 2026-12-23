@@ -12,7 +12,7 @@ import {
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { PLUGIN_FIXTURES_ROOT } from "./plugins-v2-support";
-import type { PluginStatus } from "../../../src/plugins/types";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
 
 const PROVIDER_FIXTURE = "harness-wp2-provider-fixture";
 const DEPENDENT_FIXTURE = "harness-wp2-dependent-fixture";

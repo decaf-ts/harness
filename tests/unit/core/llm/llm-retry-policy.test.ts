@@ -8,7 +8,7 @@ import {
   retryWithPolicy,
   shouldRetry,
   type RetryPolicyConfig,
-} from "../../../../src/core/llm/LlmRetryPolicy";
+} from "../../../../src/backend/core/llm/LlmRetryPolicy";
 import { HarnessError } from "../../../../src/shared/errors";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 

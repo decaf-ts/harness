@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { SubagentError } from "../../../../src/core/subagent/errors";
+import { SubagentError } from "../../../../src/backend/core/subagent/errors";
 import { removeDir, tempDir } from "../tools/support";
 import {
   AbortAwareLlm,
