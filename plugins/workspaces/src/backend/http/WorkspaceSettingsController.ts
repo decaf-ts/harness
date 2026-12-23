@@ -3,7 +3,7 @@
  * @description Route of the workspace settings.
  */
 import "reflect-metadata";
-import { Body, Controller, Get, Headers, Put } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Post, Put } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import {
@@ -61,10 +61,28 @@ export class WorkspaceSettingsController {
   }
 
   /**
-   * @description Turn the PIN on or off, create, change or remove it
+   * @description Say whether a PIN is the saved one
+   * @summary Passes the approval check with that PIN, like the save.
+   * @param {unknown} body - `{ currentPin }`.
+   * @param {ApprovalAccessHeaders} [headers] - request headers.
+   * @return {Promise<{ valid: true }>} when it matches.
+   * @method check
+   */
+  @Post("pin/check")
+  async check(
+    @Body() body: { currentPin?: unknown },
+    @Headers() headers: ApprovalAccessHeaders = {}
+  ): Promise<{ valid: true }> {
+    await this.approve(body, headers);
+    await this.service().verifyPin(body?.currentPin, this.context);
+    return { valid: true };
+  }
+
+  /**
+   * @description Turn the PIN on or off, create or change it
    * @summary Passes the approval check with the current PIN, so a PIN that is on and the rule for other
    * computers both hold.
-   * @param {unknown} body - `{ enabled, pin, currentPin }`; an empty `pin` removes it.
+   * @param {unknown} body - `{ enabled, pin, currentPin }`.
    * @param {ApprovalAccessHeaders} [headers] - request headers.
    * @return {Promise<ApprovalPinState>} the state after the change.
    * @method setPin
@@ -74,10 +92,15 @@ export class WorkspaceSettingsController {
     @Body() body: { enabled?: unknown; pin?: unknown; currentPin?: unknown },
     @Headers() headers: ApprovalAccessHeaders = {}
   ): Promise<ApprovalPinState> {
+    await this.approve(body, headers);
+    return this.service().setPin(body, this.context);
+  }
+
+  /** The approval check of a person, with the typed PIN as the one it asks. */
+  private async approve(body: { currentPin?: unknown }, headers: ApprovalAccessHeaders): Promise<void> {
     const current = typeof body?.currentPin === "string" ? body.currentPin : "";
     await Service.get<Service & { verify(headers: ApprovalAccessHeaders): Promise<unknown> }>(
       APPROVAL_ACCESS_SERVICE_KEY
     ).verify({ ...headers, [APPROVAL_PIN_HEADER]: current });
-    return this.service().setPin(body, this.context);
   }
 }

@@ -23,10 +23,11 @@ describe('DcfHarnessWorkspacesApprovalPinComponent', () => {
     fixture.detectChanges();
   };
   // One box per digit: what is typed in the first one spreads over the others.
-  const type = (name: string, value: string): void => {
+  const enter = async (name: string, value: string): Promise<void> => {
     const input = find<HTMLInputElement>(`input[name="${name}-0"]`)!;
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
   };
   const submit = async (): Promise<void> => {
     find('[data-testid="approval-pin-form"] form')!.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -67,41 +68,54 @@ describe('DcfHarnessWorkspacesApprovalPinComponent', () => {
     http.verify();
   });
 
-  it('turning it on with no PIN asks to create one of the chosen length, both entries equal', async () => {
+  it('creating asks the new PIN of the chosen length twice and saves it', async () => {
     await start({ enabled: false, saved: false, length: 0 }, 5);
     click('approval-pin-create');
     await settle();
     expect(boxes('pin')).toBe(5);
-    type('pin', '48213');
-    type('repeat', '48214');
-    await submit();
-    expect(find('[data-testid="approval-pin-error"]')?.textContent).toContain('mismatch');
-
-    type('repeat', '48213');
-    await submit();
+    await enter('pin', '48213');
+    await enter('pin', '48213');
     const request = sent();
     expect(request.body).toEqual({ pin: '48213', currentPin: '' });
     request.flush({ enabled: true, saved: true, length: 5 });
     await settle();
-    expect(find('[data-testid="approval-pin-change"]')).not.toBeNull();
+    expect(find('[data-testid="approval-pin-update"]')).not.toBeNull();
+    expect(find('[data-testid="approval-pin-create"]')).toBeNull();
+  });
+
+  it('updating checks the current PIN with the server before the new one', async () => {
+    await start({ enabled: true, saved: true, length: 6 });
+    click('approval-pin-update');
+    await settle();
+    await enter('harness-pin', '482137');
+    const check = http.expectOne({ method: 'POST', url: `${BASE}/pin/check` });
+    expect(check.request.body).toEqual({ currentPin: '482137' });
+    check.flush({ valid: true });
+    await settle();
+    await enter('pin', '1234');
+    await enter('pin', '1234');
+    const request = sent();
+    expect(request.body).toEqual({ pin: '1234', currentPin: '482137' });
+    request.flush({ enabled: true, saved: true, length: 4 });
+    await settle();
   });
 
   it('asks the saved PIN, in its own length, to turn it off, and says when it is wrong', async () => {
     await start({ enabled: true, saved: true, length: 6 }, 4);
     await toggle();
-    expect(boxes('currentPin')).toBe(6);
-    type('currentPin', '000000');
+    expect(boxes('harness-pin')).toBe(6);
+    await enter('harness-pin', '000000');
     await submit();
     const request = sent();
     expect(request.body).toEqual({ enabled: false, currentPin: '000000' });
     request.flush({}, { status: 401, statusText: 'Unauthorized' });
     await settle();
-    expect(find('[data-testid="approval-pin-error"]')?.textContent).toContain('wrong');
+    expect(find('[data-testid="harness-pin-error"]')?.textContent).toContain('wrong');
   });
 
   it('turns a saved PIN on without asking it', async () => {
     await start({ enabled: false, saved: true, length: 4 });
-    expect(find('[data-testid="approval-pin-change"]')).toBeNull();
+    expect(find('[data-testid="approval-pin-update"]')).toBeNull();
     await toggle();
     const request = sent();
     expect(request.body).toEqual({ enabled: true });
@@ -109,13 +123,8 @@ describe('DcfHarnessWorkspacesApprovalPinComponent', () => {
     await settle();
   });
 
-  it('takes a PIN of unknown length in a password field, and saves the chosen length', async () => {
-    await start({ enabled: true, saved: true, length: 0 });
-    click('approval-pin-remove');
-    await settle();
-    expect(boxes('currentPin')).toBe(0);
-    expect(find('[data-testid="approval-pin-form"] input[type="password"]')).not.toBeNull();
-
+  it('saves the chosen length', async () => {
+    await start({ enabled: true, saved: true, length: 4 });
     (fixture.componentInstance as unknown as { lengthControl: { setValue(v: string): void } }).lengthControl.setValue('8');
     const request = http.expectOne({ method: 'PUT', url: BASE });
     expect(request.request.body).toEqual({ approvalPinLength: 8 });

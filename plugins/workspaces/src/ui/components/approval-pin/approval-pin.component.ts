@@ -6,37 +6,27 @@
  * only a hash, in its secret vault.
  */
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
-import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from "@angular/core";
-import { FormControl, type FormGroup } from "@angular/forms";
+import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
+import { FormControl } from "@angular/forms";
 import {
   DcfButtonComponent,
   DcfCheckboxComponent,
   DcfCrudFieldComponent,
-  DcfCrudFormComponent,
-  DcfPinComponent,
-  DcfRendererComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
-import { ComponentEventNames } from "@decaf-ts/ui-decorators";
+import {
+  DcfHarnessPinComponent,
+  DcfHarnessSettingsItemComponent,
+  type IHarnessPinChange,
+} from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE } from "@harness/ui";
 import { firstValueFrom } from "rxjs";
-import {
-  ApprovalPinChangeForm,
-  ApprovalPinConfirmForm,
-  ApprovalPinCreateForm,
-  sizePinField,
-} from "../../../shared/models/ApprovalPinForm.js";
 import { APPROVAL_PIN_LENGTHS, DEFAULT_WORKSPACE_SETTINGS } from "../../../shared/settings.js";
 import { approvalPinTheme } from "./theme";
 
-// The form and its fields are drawn by name: the references keep the components in the build.
-void DcfCrudFormComponent;
-void DcfPinComponent;
-
 /** What the open form does. */
-export type ApprovalPinAction = "create" | "change" | "remove" | "disable";
+export type ApprovalPinAction = "create" | "update" | "disable";
 
 /** What the server says about the PIN. */
 interface PinState {
@@ -59,8 +49,8 @@ interface PinState {
     DcfCheckboxComponent,
     DcfCrudFieldComponent,
     DcfHarnessModalComponent,
+    DcfHarnessPinComponent,
     DcfHarnessSettingsItemComponent,
-    DcfRendererComponent,
     DcfTranslatePipe,
   ],
   templateUrl: "./approval-pin.component.html",
@@ -71,7 +61,6 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
   protected readonly theme = approvalPinTheme;
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(HARNESS_UI_API_BASE)}/workspace-settings`;
-  private readonly renderer = viewChild(DcfRendererComponent);
 
   /** `undefined` while it is not known. */
   protected readonly state = signal<PinState | undefined>(undefined);
@@ -87,32 +76,10 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
   protected readonly lengthControl = new FormControl<string>(String(DEFAULT_WORKSPACE_SETTINGS.approvalPinLength));
   protected readonly lengthOptions = APPROVAL_PIN_LENGTHS.map((length) => ({ value: String(length), text: String(length) }));
 
-  /** Model and globals of the open form. */
-  protected readonly form = computed(() => {
-    const action = this.action();
-    if (!action) return null;
-    const saved = this.state()?.length ?? 0;
-    const Form =
-      action === "create" ? ApprovalPinCreateForm : action === "change" ? ApprovalPinChangeForm : ApprovalPinConfirmForm;
-    if (action !== "create") sizePinField(Form, "currentPin", "current", saved);
-    if (action === "create" || action === "change") {
-      sizePinField(Form, "pin", "next", this.digits());
-      sizePinField(Form, "repeat", "repeat", this.digits());
-    }
-    return {
-      model: new Form(),
-      globals: {
-        operation: "create",
-        locale: "settings.workspace.approvalPin",
-        buttons: {
-          submit: { label: action === "remove" ? "remove" : action === "disable" ? "disable" : "save" },
-          clear: false,
-        },
-      },
-    };
-  });
-
-  protected readonly handlers = { [ComponentEventNames.Submit]: (): Promise<void> => this.save() };
+  /** Asks the server about the current PIN before the new one is typed. */
+  protected readonly checkCurrent = async (currentPin: string): Promise<void> => {
+    await firstValueFrom(this.http.post(`${this.base}/pin/check`, { currentPin }));
+  };
 
   constructor() {
     void this.load();
@@ -135,15 +102,12 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
     else void this.send({ enabled: true });
   }
 
-  protected async save(): Promise<void> {
-    const action = this.action();
-    if (!action) return;
-    const typed = this.values();
-    if (action === "disable") return this.send({ enabled: false, currentPin: typed.currentPin });
-    if (action === "remove") return this.send({ pin: "", currentPin: typed.currentPin });
-    if (typed.pin !== typed.repeat) return this.error.set("settings.workspace.approvalPin.mismatch");
-    if (typed.pin.length !== this.digits()) return this.error.set("settings.workspace.approvalPin.short");
-    return this.send({ pin: typed.pin, currentPin: typed.currentPin });
+  protected save(change: IHarnessPinChange): Promise<void> {
+    return this.send({ pin: change.pin, currentPin: change.currentPin });
+  }
+
+  protected disable(currentPin: string): Promise<void> {
+    return this.send({ enabled: false, currentPin });
   }
 
   private async load(): Promise<void> {
@@ -157,7 +121,7 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
       this.lengthControl.setValue(String(digits), { emitEvent: false });
       this.state.set(state);
     } catch {
-      this.error.set("settings.workspace.approvalPin.failed");
+      this.error.set("harness.pin.failed");
     }
   }
 
@@ -169,7 +133,7 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
       this.digits.set(length);
     } catch {
       this.lengthControl.setValue(String(this.digits()), { emitEvent: false });
-      this.error.set("settings.workspace.approvalPin.failed");
+      this.error.set("harness.pin.failed");
     }
   }
 
@@ -182,18 +146,11 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
       this.open(null);
     } catch (error) {
       const status = error instanceof HttpErrorResponse ? error.status : 0;
-      const reason = status === 400 ? "short" : status === 401 ? "wrong" : status === 429 ? "paused" : "failed";
-      this.error.set(`settings.workspace.approvalPin.${reason}`);
+      const reason = status === 401 ? "wrong" : status === 429 ? "paused" : "failed";
+      this.error.set(`harness.pin.${reason}`);
       this.switchDraw.update((draw) => draw + 1);
     } finally {
       this.busy.set(false);
     }
-  }
-
-  private values(): { currentPin: string; pin: string; repeat: string } {
-    const group = (this.renderer() as unknown as { ownedSession?: { formGroup?: FormGroup } } | undefined)
-      ?.ownedSession?.formGroup;
-    const value = (name: string): string => String(group?.get(name)?.value ?? "");
-    return { currentPin: value("currentPin"), pin: value("pin"), repeat: value("repeat") };
   }
 }

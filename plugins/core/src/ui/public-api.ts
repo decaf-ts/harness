@@ -20,6 +20,9 @@ export type {
   GeneralSettingsStore,
   GeneralSettingsTab,
 } from "./helpers/settings-tabs";
+export { DcfHarnessPinComponent } from "./components/pin/pin.component";
+export type { HarnessPinMode, IHarnessPinChange } from "./components/pin/pin.component";
+export type { IHarnessPinTheme } from "./components/pin/theme";
 export { HarnessBrandingAssetRowComponent } from "./components/settings/asset-row/asset-row.component";
 export { DcfHarnessSettingsCardComponent } from "./components/settings/card/card.component";
 export { harnessSettingsCardSurfaceClass } from "./components/settings/card/theme";

@@ -247,14 +247,13 @@
       <form
         [class]="theme.secretForm"
         data-testid="workspace-approval-secret"
-        (submit)="$event.preventDefault(); host().submitApprovalSecret(secretPin()?.currentCode() ?? secretInput()?.nativeElement?.value ?? '')"
+        (submit)="$event.preventDefault(); host().submitApprovalSecret(secretPin()?.value() ?? secretInput()?.nativeElement?.value ?? '')"
       >
-        @if (secret === 'pin' && host().approvalPinLength(); as digits) {
-          <ngx-decaf-pin
+        @if (secret === 'pin') {
+          <ngx-decaf-harness-pin
             name="workspace-approval-secret"
-            [length]="digits"
-            [required]="false"
-            introText="harness.workspace.approval.pin_label"
+            label="harness.workspace.approval.pin_label"
+            [length]="host().approvalPinLength()"
           />
         } @else {
           <label for="workspace-approval-secret" role="alert">{{ 'harness.workspace.approval.' + secret + '_label' | translate }}</label>

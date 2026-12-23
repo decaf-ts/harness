@@ -70,6 +70,15 @@
     }
   },
   "harness": {
+    "pin": {
+      "current": "Current PIN",
+      "next": "New PIN",
+      "repeat": "Repeat the new PIN",
+      "continue": "Continue",
+      "wrong": "Wrong PIN.",
+      "paused": "Too many wrong PINs; wait a minute and try again.",
+      "failed": "The PIN could not be saved."
+    },
     "commands": {
       "add": "Add files or run commands",
       "popup": {
@@ -2086,18 +2095,8 @@
         "saved": "A PIN is saved.",
         "none": "No PIN saved.",
         "create": "Create PIN",
-        "change": "Change PIN",
-        "remove": "Remove PIN",
-        "current": "Current PIN",
-        "next": "New PIN",
-        "repeat": "Repeat the new PIN",
-        "save": "Save",
-        "disable": "Turn off PIN",
-        "mismatch": "The two new PINs differ.",
-        "short": "The PIN needs {{length}} digits.",
-        "wrong": "The current PIN is wrong.",
-        "paused": "Too many wrong PINs; wait a minute and try again.",
-        "failed": "The PIN could not be saved."
+        "update": "Update PIN",
+        "disable": "Turn off PIN"
       }
     },
     "branding": {

@@ -273,11 +273,11 @@ describe("ApprovalAccessService without a configured credential", () => {
     expect(vault.values.get("harness-approval-pin")).not.toContain(PIN);
     await expect(settings.get()).resolves.not.toHaveProperty("approvalPinHash");
     expect(JSON.stringify(await settings.pinState())).toBe('{"enabled":true,"saved":true,"length":4}');
-    await expect(settings.setPin({ pin: "" })).rejects.toMatchObject({ code: 401 });
+    await expect(settings.setPin({ pin: "9999" })).rejects.toMatchObject({ code: 401 });
+    await expect(settings.setPin({ pin: "", currentPin: PIN })).rejects.toMatchObject({ code: 400 });
     await expect(settings.setPin({ pin: "9999", currentPin: "0000" })).rejects.toMatchObject({ code: 401 });
     await expect(settings.setPin({ pin: "12" })).rejects.toMatchObject({ code: 400 });
-    await expect(settings.setPin({ pin: "", currentPin: PIN })).resolves.toMatchObject({ enabled: false, saved: false });
-    expect(vault.values.size).toBe(0);
+    await expect(settings.setPin({ enabled: false, currentPin: PIN })).resolves.toMatchObject({ enabled: false, saved: true });
     await expect(service.verify({})).resolves.toMatchObject({ via: "loopback" });
   });
 
@@ -317,6 +317,21 @@ describe("ApprovalAccessService without a configured credential", () => {
     expect(vault.values.get("harness-approval-pin")).toBe(`0:${legacy}`);
     expect(((await repo.read("workspace")) as WorkspaceSettings).approvalPinHash ?? "").toBe("");
     await expect(settings.pinState()).resolves.toEqual({ enabled: true, saved: true, length: 0 });
+  });
+
+  it("checks the current PIN also while off, and pauses the check like any other", async () => {
+    await expect(settings.verifyPin(PIN)).rejects.toMatchObject({ code: 400 });
+    await settings.setPin({ pin: PIN });
+    await settings.setPin({ enabled: false, currentPin: PIN });
+    await expect(settings.verifyPin(PIN)).resolves.toBeUndefined();
+    // The service is one for the whole file: the pause is made in the past, so it ends with this test.
+    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() - 120_000);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(settings.verifyPin("0000")).rejects.toMatchObject({ code: 401 });
+    }
+    await expect(settings.verifyPin(PIN)).rejects.toMatchObject({ code: 429 });
+    clock.mockRestore();
+    await expect(settings.verifyPin(PIN)).resolves.toBeUndefined();
   });
 
   it("pauses after five wrong PINs", async () => {

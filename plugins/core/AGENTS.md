@@ -1,6 +1,6 @@
 # AGENTS.md - core
 
-`@decaf-ts/harness-core`: general and theme settings, and the settings components every plugin uses (v2 plugin, id `core`, always on: `LOCKED_PLUGINS`).
+`@decaf-ts/harness-core`: general and theme settings, and the components every plugin uses (settings, PIN) (v2 plugin, id `core`, always on: `LOCKED_PLUGINS`).
 
 ## Boundaries
 
@@ -16,6 +16,8 @@
 - `src/ui/components/settings/`: the page, its card, item, rows, empty state, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`src/ui/services/save-queue.service.ts`). It imports only `../shared`,
   `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
+- `src/ui/components/pin/`: the PIN of the harness (`ngx-decaf-harness-pin`), for any screen that asks or
+  changes one (approval PIN rows, chat box). It calls no server.
 - `src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
   (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
   to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`

@@ -34,7 +34,6 @@ interface SecretVault {
   exists(name: string): Promise<boolean>;
   retrieve(name: string): Promise<string>;
   store(name: string, value: string): Promise<void>;
-  delete(name: string): Promise<void>;
 }
 
 /** The saved PIN; `length` is `0` when an earlier version saved it and it is not known. */
@@ -148,10 +147,25 @@ export class WorkspaceSettingsService extends Service {
   }
 
   /**
-   * @description Turn the PIN on or off, create, change or remove it
-   * @summary Creating a PIN turns it on and removing it turns it off. A saved PIN is turned off,
-   * changed or removed only with the current one.
-   * @param {unknown} body - `{ enabled, pin, currentPin }`, all optional; an empty `pin` removes it.
+   * @description Say whether a PIN is the saved one, also while the PIN is off
+   * @summary Asked before a new PIN is typed; wrong ones count and pause like every other check.
+   * @param {unknown} pin - the typed PIN.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>} when it matches.
+   * @throws {WorkspaceApprovalPinError} (401) wrong PIN, (429) paused.
+   * @throws {WorkspaceSettingsValidationError} (400) no PIN is saved.
+   */
+  async verifyPin(pin: unknown, ...args: MaybeContextualArg<any>): Promise<void> {
+    await this.pinRow(args);
+    const saved = await this.savedPin();
+    if (!saved) throw new WorkspaceSettingsValidationError("pin is not saved");
+    this.confirm(pin, saved.hash);
+  }
+
+  /**
+   * @description Turn the PIN on or off, create or change it
+   * @summary Creating a PIN turns it on. A saved PIN is turned off or changed only with the current one.
+   * @param {unknown} body - `{ enabled, pin, currentPin }`, all optional.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<ApprovalPinState>} the state after the change.
    * @throws {WorkspaceApprovalPinError} (401) `currentPin` is needed and is not the saved one.
@@ -170,18 +184,17 @@ export class WorkspaceSettingsService extends Service {
       const current = await this.migrate(await this.ensure(...args), args);
       const saved = await this.savedPin();
       const digits = current?.approvalPinLength ?? DEFAULT_WORKSPACE_SETTINGS.approvalPinLength;
-      if (pin && !(pin.length === digits && /^\d+$/.test(pin))) {
+      if (pin !== undefined && !(pin.length === digits && /^\d+$/.test(pin))) {
         throw new WorkspaceSettingsValidationError(`pin must have ${digits} digits`);
       }
       if (saved && (pin !== undefined || enabled === false)) this.confirm(currentPin, saved.hash);
-      const length = pin === undefined ? (saved?.length ?? 0) : pin.length;
-      const stays = pin === undefined ? !!saved : !!pin;
+      const length = pin?.length ?? saved?.length ?? 0;
+      const stays = !!pin || !!saved;
       if (enabled && !stays) {
         throw new WorkspaceSettingsValidationError("enabled needs a saved PIN");
       }
       const on = stays && (pin && !saved ? true : (enabled ?? !!current?.approvalPinEnabled));
       if (pin) await this.vault().store(APPROVAL_PIN_SECRET, `${pin.length}:${pinHash(pin)}`);
-      else if (pin === "") await this.vault().delete(APPROVAL_PIN_SECRET);
       await this.write(workspaceSettingsValues(current), current, args, { approvalPinEnabled: on });
       log.info("Saved the approval PIN settings", { enabled: on, saved: stays });
       return { enabled: on, saved: stays, length };

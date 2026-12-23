@@ -50,6 +50,8 @@ describe("harness server integration: approving without a credential, with and w
       body: JSON.stringify(body),
     });
 
+  const check = (currentPin: string) => postJson(`${base}/workspace-settings/pin/check`, { currentPin });
+
   it("asks nothing by default and the PIN only once it is set", async () => {
     expect(await access()).toEqual({ secret: null });
     expect(await widen()).toBe(200);
@@ -68,8 +70,10 @@ describe("harness server integration: approving without a credential, with and w
     expect((await setPin({ enabled: true })).status).toBe(200);
     expect(await widen()).toBe(401);
 
-    expect((await setPin({ pin: "" })).status).toBe(401);
-    expect((await setPin({ pin: "", currentPin: PIN })).status).toBe(200);
-    expect(await widen()).toBe(200);
+    expect((await setPin({ pin: "9999" })).status).toBe(401);
+    expect((await check("0000")).status).toBe(401);
+    expect((await check(PIN)).status).toBe(201);
+    expect((await setPin({ pin: "9999", currentPin: PIN })).status).toBe(200);
+    expect((await check(PIN)).status).toBe(401);
   });
 });

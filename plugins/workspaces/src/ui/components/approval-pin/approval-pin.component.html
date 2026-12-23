@@ -42,30 +42,40 @@
           {{ 'settings.workspace.approvalPin.create' | translate }}
         </ngx-decaf-button>
       } @else if (current.enabled) {
-        <ngx-decaf-button type="button" size="small" fill="outline" data-testid="approval-pin-change" (clickEvent)="open('change')">
-          {{ 'settings.workspace.approvalPin.change' | translate }}
-        </ngx-decaf-button>
-        <ngx-decaf-button type="button" size="small" fill="outline" data-testid="approval-pin-remove" (clickEvent)="open('remove')">
-          {{ 'settings.workspace.approvalPin.remove' | translate }}
+        <ngx-decaf-button type="button" size="small" fill="outline" data-testid="approval-pin-update" (clickEvent)="open('update')">
+          {{ 'settings.workspace.approvalPin.update' | translate }}
         </ngx-decaf-button>
       }
     </div>
   }
 </ngx-decaf-harness-settings-item>
 @if (!action() && error(); as message) {
-  <p [class]="theme.error" role="alert" data-testid="approval-pin-error">{{ message | translate: { length: digits() } }}</p>
+  <p [class]="theme.error" role="alert" data-testid="approval-pin-error">{{ message | translate }}</p>
 }
 
 <ngx-decaf-harness-modal
-  [open]="!!form()"
+  [open]="!!action()"
   (openChange)="$event || open(null)"
   [title]="'settings.workspace.approvalPin.pinLabel' | translate"
 >
-  @if (form(); as open_) {
+  @if (action(); as open_) {
     <div data-testid="approval-pin-form">
-      <ngx-decaf-renderer [model]="open_.model" [globals]="open_.globals" [handlers]="handlers" />
-      @if (error(); as message) {
-        <p [class]="theme.error" role="alert" data-testid="approval-pin-error">{{ message | translate: { length: digits() } }}</p>
+      @if (open_ === 'disable') {
+        <form [class]="theme.form" (submit)="$event.preventDefault(); disable(asked.value())">
+          <ngx-decaf-harness-pin #asked [length]="state()?.length ?? 0" [error]="error()" />
+          <ngx-decaf-button type="submit" size="small" [disabled]="busy()">
+            {{ 'settings.workspace.approvalPin.disable' | translate }}
+          </ngx-decaf-button>
+        </form>
+      } @else {
+        <ngx-decaf-harness-pin
+          mode="change"
+          [length]="digits()"
+          [currentLength]="open_ === 'update' ? (state()?.length ?? 0) : null"
+          [check]="checkCurrent"
+          [error]="error()"
+          (completeEvent)="save($event)"
+        />
       }
     </div>
   }

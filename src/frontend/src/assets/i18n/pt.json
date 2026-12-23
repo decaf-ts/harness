@@ -70,6 +70,15 @@
     }
   },
   "harness": {
+    "pin": {
+      "current": "PIN atual",
+      "next": "Novo PIN",
+      "repeat": "Repita o novo PIN",
+      "continue": "Continuar",
+      "wrong": "PIN errado.",
+      "paused": "Muitos PINs errados; espere um minuto e tente de novo.",
+      "failed": "Não foi possível salvar o PIN."
+    },
     "commands": {
       "add": "Adicionar arquivos ou executar comandos",
       "popup": {
@@ -1991,18 +2000,8 @@
         "saved": "Há um PIN salvo.",
         "none": "Nenhum PIN salvo.",
         "create": "Criar PIN",
-        "change": "Trocar PIN",
-        "remove": "Remover PIN",
-        "current": "PIN atual",
-        "next": "Novo PIN",
-        "repeat": "Repita o novo PIN",
-        "save": "Salvar",
-        "disable": "Desativar PIN",
-        "mismatch": "Os dois PINs novos são diferentes.",
-        "short": "O PIN precisa de {{length}} números.",
-        "wrong": "O PIN atual está errado.",
-        "paused": "Muitos PINs errados; espere um minuto e tente de novo.",
-        "failed": "Não foi possível salvar o PIN."
+        "update": "Atualizar PIN",
+        "disable": "Desativar PIN"
       }
     },
     "branding": {

@@ -179,7 +179,7 @@ describe('DcfHarnessChatComponent with any host', () => {
     chat.host.approvalSecret.set(secret);
     await chat.flush();
     const form = root().querySelector<HTMLFormElement>('[data-testid="workspace-approval-secret"]')!;
-    expect(form.querySelector(secret === 'pin' ? 'ngx-decaf-pin' : 'label')).toBeTruthy();
+    expect(form.querySelector(secret === 'pin' ? 'ngx-decaf-harness-pin' : 'label')).toBeTruthy();
     const input = form.querySelector('input')!;
     input.value = '1234';
     if (secret === 'pin') input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -193,7 +193,9 @@ describe('DcfHarnessChatComponent with any host', () => {
     await chat.flush();
     const form = root().querySelector<HTMLFormElement>('[data-testid="workspace-approval-secret"]')!;
     expect(form.querySelector('ngx-decaf-pin')).toBeNull();
-    form.querySelector('input')!.value = 'an old long PIN';
+    const input = form.querySelector('input')!;
+    input.value = 'an old long PIN';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(chat.host.submitApprovalSecret).toHaveBeenCalledExactlyOnceWith('an old long PIN');
   });
