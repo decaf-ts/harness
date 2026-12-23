@@ -204,6 +204,15 @@ describe('WorkspaceService fork and rewind', () => {
     expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: true });
   });
 
+  it('sends the text of a denial as its reason, within the limit of the server', async () => {
+    api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'shell', args: {}, createdAt: 1 }]);
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.pendingApproval()?.id).toBe('a1'));
+
+    await expect(service.answerApproval('a1', false, 'x'.repeat(600))).resolves.toBe(true);
+    expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: false, reason: 'x'.repeat(512) });
+  });
+
   it('opens a fork in its own tab and switches to it', async () => {
     await expect(service.forkFromMessage('source', 'message')).resolves.toBe('child');
 

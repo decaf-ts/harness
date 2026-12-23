@@ -86,7 +86,7 @@ export const harnessWorkspaceChatTheme = {
     'w-fit max-w-[min(78%,560px)] self-end rounded-[10px] border border-dashed border-[var(--dcf-harness-color-border)] bg-transparent px-3 py-2.5 text-sm leading-[1.55] text-[var(--dcf-harness-fg-muted)]',
   approvalDock:
     'mx-auto w-full min-w-0 max-w-[744px] rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
-  approvalCard: 'bg-transparent! dark:bg-transparent! shadow-none!',
+  approvalCard: 'border-0!',
   approvalWarning:
     'flex flex-col gap-1 break-words px-3 py-2 text-sm text-[var(--dcf-harness-color-danger)]',
   tokenForm:

@@ -70,6 +70,9 @@ export type WorkspaceAutoCompact = 'auto' | '200k' | '1m';
 /** Quiet polling interval for pending terminal approval interactions of the active session. */
 const APPROVAL_POLL_INTERVAL_MS = 1500;
 
+/** Longest denial reason `POST /approvals/:id` accepts; a longer one is refused whole. */
+const APPROVAL_REASON_MAX_CHARS = 512;
+
 /** Short delay letting restored queued bubbles render before the idle flush sends them. */
 const RESTORED_QUEUE_FLUSH_DELAY_MS = 400;
 
@@ -664,7 +667,10 @@ export class WorkspaceService {
   async answerApproval(id: string, approved: boolean, reason?: string): Promise<boolean> {
     try {
       if (this.brokerApprovalIds.has(id)) {
-        await this.api.respondApproval(id, { approved });
+        await this.api.respondApproval(id, {
+          approved,
+          ...(reason ? { reason: reason.slice(0, APPROVAL_REASON_MAX_CHARS) } : {}),
+        });
       } else {
         await this.api.answerTerminalInteraction(id, { approved }, reason, { quiet: true });
       }

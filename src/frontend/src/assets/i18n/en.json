@@ -216,8 +216,6 @@
           "full": "Never asks before acting",
           "read-only": "Files can be read, not changed."
         },
-        "allow_once": "Allow once",
-        "deny": "Deny",
         "unenforced": "Commands are not isolated on this server: confined modes refuse them. The agent can ask to run one call without isolation.",
         "escalation_unconfined": "This call will run without isolation, with full access. Approving covers this call only.",
         "escalation_wider": "This call will run in a wider mode. Approving covers this call only.",
@@ -1930,20 +1928,23 @@
         "cancel": "Cancel"
       },
       "approval": {
-        "title": "Approval required",
-        "subtitle": "The agent is waiting for your decision before it continues.",
-        "pending": "Awaiting decision",
-        "tool": "Tool",
+        "title": "Permission required",
+        "pending": "Awaiting approval",
         "unknownTool": "Unknown tool",
-        "description": "Description",
-        "reason": "Reason",
-        "command": "Command",
-        "arguments": "Arguments",
-        "denyHint": "Deny is the default. Allow only if you trust this action.",
         "actions": "Approval actions",
-        "allowOnce": "Allow once",
-        "reject": "Reject",
-        "cancel": "Cancel"
+        "options": "Decision",
+        "choices": "Choices",
+        "allow": "Allow",
+        "allowHint": "Allow only this time",
+        "always": "Always allow this command",
+        "alwaysHint": "Do not ask again for matching commands in this project",
+        "switchTo": "Allow and switch to",
+        "switchHint": "Also applies to new sessions in this project.",
+        "deny": "Deny",
+        "denyHint": "Reject it for now",
+        "confirm": "Confirm",
+        "insteadPlaceholder": "Tell the model what to do instead…",
+        "navHint": "Use Tab / arrow keys to choose, then press Enter to confirm"
       }
     },
     "chat": {

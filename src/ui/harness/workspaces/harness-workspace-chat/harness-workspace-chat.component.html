@@ -217,15 +217,10 @@
             <p>{{ 'harness.workspace.approval.escalation_reason' | translate }} {{ escalation.justification }}</p>
           </div>
         }
-        <ngx-decaf-chat-approval
-          [runId]="approval.id"
-          [toolName]="approvalToolName(approval)"
-          [payload]="approvalPayload(approval)"
+        <ngx-decaf-terminal-approval
+          [payload]="approvalRequest()?.payload ?? null"
           [className]="theme.approvalCard"
-          [approveLabelKey]="'harness.workspace.approval.allow_once'"
-          [rejectLabelKey]="'harness.workspace.approval.deny'"
-          (approve)="handleApprovalDecision(true)"
-          (reject)="handleApprovalDecision(false)"
+          (decideEvent)="handleApprovalDecision($event)"
         />
       </div>
     }

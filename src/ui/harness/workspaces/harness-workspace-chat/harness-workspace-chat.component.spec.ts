@@ -762,6 +762,53 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(root().querySelector('[data-testid="workspace-approval-dock"]')?.textContent).toContain('mkdir');
   });
 
+  describe('approval card', () => {
+    const request = () => ({ id: 'a1', tool: 'shell', args: { command: 'ls' }, createdAt: 1 });
+    const card = () => root().querySelector('ngx-decaf-terminal-approval') as HTMLElement;
+    const rows = () => Array.from(card().querySelectorAll<HTMLElement>('[data-terminal-approval-option]'));
+    const confirm = () =>
+      Array.from(card().querySelectorAll('button')).find((entry) => entry.textContent?.trim() === 'Confirm')!;
+
+    beforeEach(async () => {
+      api.respondApproval.mockReset().mockResolvedValue({});
+      api.sessionApprovals.mockImplementation(async () => [request()]);
+      page.activeSessionId.set('source');
+      await vi.waitFor(async () => {
+        await flushAll();
+        expect(card()).not.toBeNull();
+      });
+    });
+
+    it('shows the command and offers no "always allow", which the server cannot record', () => {
+      expect(card().querySelector('[data-terminal-approval-command]')?.textContent).toContain('ls');
+      expect(rows()).toHaveLength(2);
+      expect(card().textContent).not.toContain('Always allow');
+      expect(root().querySelector('ngx-decaf-chat-approval')).toBeNull();
+    });
+
+    it('approves the call', async () => {
+      rows()[0].click();
+      confirm().click();
+      await flushAll();
+      expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: true });
+    });
+
+    it('denies with the typed text as the reason, kept when a poll brings the same request again', async () => {
+      const input = card().querySelector('[data-terminal-approval-input] input') as HTMLInputElement;
+      input.value = 'use pnpm';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await flushAll();
+
+      page.pendingApprovals.update((list) => list.map((entry) => ({ ...entry, payload: { ...entry.payload } })));
+      await flushAll();
+      expect(input.value).toBe('use pnpm');
+
+      confirm().click();
+      await flushAll();
+      expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: false, reason: 'use pnpm' });
+    });
+  });
+
   it('C17 File opens the picker and Plan toggles plan mode', async () => {
     await openMenuWithSlash();
     const fileInput = root().querySelector(

@@ -232,7 +232,7 @@ export interface HarnessWorkspaceApi {
   /** Pending tool approvals of a session and of its children. */
   sessionApprovals(sessionId: string): Promise<WorkspaceApprovalRequest[]>;
   /** Approve or deny one tool call; needs the human credential. */
-  respondApproval(id: string, body: { approved: boolean }): Promise<unknown>;
+  respondApproval(id: string, body: { approved: boolean; reason?: string }): Promise<unknown>;
   /** List the pending terminal interactions, optionally for one session. */
   terminalInteractions(
     sessionId?: string,

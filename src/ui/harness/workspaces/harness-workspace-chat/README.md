@@ -102,8 +102,9 @@ and previews update live while a reply streams.
 - **Approval dock.** The oldest pending approval interaction of the active session
   (`WorkspaceService.pendingApproval`, refreshed quietly on session change, after answers, on
   turn finish and by a quiet poll) renders above the composer in a translucent dock
-  (`data-testid="workspace-approval-dock"`, max-width 744 px) using `ngx-decaf-chat-approval` with
-  its buttons labelled by `harness.workspace.approval.allow_once`/`deny`. Decisions post
+  (`data-testid="workspace-approval-dock"`, max-width 744 px) using `ngx-decaf-terminal-approval`
+  from `@decaf-ts/for-angular/terminal`. "Always allow" is hidden (`disableAlways`), because the server records
+  one call; the free text ("Tell the model what to do instead") denies with that text as the reason. Decisions post
   `POST /terminal/interactions/:id/answer`, remove the dock on success and refocus the composer;
   a disabled terminal plugin (404) or failing request renders no dock and logs no console error.
 - **Roll back to here / Fork.** Assistant action rows carry both labeled buttons

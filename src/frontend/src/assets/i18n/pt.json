@@ -216,8 +216,6 @@
           "full": "Nunca pergunta antes de agir",
           "read-only": "Os arquivos podem ser lidos, não alterados."
         },
-        "allow_once": "Permitir uma vez",
-        "deny": "Negar",
         "unenforced": "Os comandos não são isolados neste servidor: os modos confinados os recusam. O agente pode pedir para rodar uma chamada sem isolamento.",
         "escalation_unconfined": "Esta chamada vai rodar sem isolamento, com acesso total. Aprovar vale só para esta chamada.",
         "escalation_wider": "Esta chamada vai rodar em um modo mais amplo. Aprovar vale só para esta chamada.",
@@ -1835,20 +1833,23 @@
         "cancel": "Cancelar"
       },
       "approval": {
-        "title": "Aprovação necessária",
-        "subtitle": "O agente está à espera da sua decisão para continuar.",
-        "pending": "A aguardar decisão",
-        "tool": "Ferramenta",
+        "title": "Permissão necessária",
+        "pending": "Aguarda aprovação",
         "unknownTool": "Ferramenta desconhecida",
-        "description": "Descrição",
-        "reason": "Motivo",
-        "command": "Comando",
-        "arguments": "Argumentos",
-        "denyHint": "Negar é a opção predefinida. Permita apenas se confiar nesta ação.",
         "actions": "Ações de aprovação",
-        "allowOnce": "Permitir uma vez",
-        "reject": "Rejeitar",
-        "cancel": "Cancelar"
+        "options": "Decisão",
+        "choices": "Escolhas",
+        "allow": "Permitir",
+        "allowHint": "Permitir apenas desta vez",
+        "always": "Permitir sempre este comando",
+        "alwaysHint": "Não perguntar novamente por comandos equivalentes neste projeto",
+        "switchTo": "Permitir e mudar para",
+        "switchHint": "Aplica-se também às novas sessões neste projeto.",
+        "deny": "Recusar",
+        "denyHint": "Recusar por agora",
+        "confirm": "Confirmar",
+        "insteadPlaceholder": "Diga ao modelo o que fazer em alternativa…",
+        "navHint": "Use Tab / setas para escolher e prima Enter para confirmar"
       }
     },
     "chat": {

@@ -36,7 +36,6 @@ import {
   AGENT_COMMAND_TRANSPORT,
   AgentChatService,
   DcfChatAttachmentInputComponent,
-  DcfChatApprovalComponent,
   DcfChatIconComponent,
   DcfChatAttachmentPreviewComponent,
   DcfChatComposerComponent,
@@ -66,7 +65,12 @@ import {
   resolveCommand,
 } from "@decaf-ts/harness/shared";
 import type { CommandDescriptor, CommandResult } from "@decaf-ts/harness/shared";
-import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
+import { TerminalApprovalComponent } from "@decaf-ts/for-angular/terminal";
+import type {
+  TerminalApprovalDecision,
+  TerminalApprovalPayload,
+  TerminalInteractionSnapshot,
+} from "@decaf-ts/for-angular/terminal";
 import { DcfTranslatePipe, NgxTranslateService, getNgxToast } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import type {
@@ -143,7 +147,7 @@ interface CommandPopupState {
   imports: [
     DcfChatConversationComponent,
     DcfChatGreetingComponent,
-    DcfChatApprovalComponent,
+    TerminalApprovalComponent,
     DcfChatMessageActionsComponent,
     DcfChatMessageComponent,
     DcfChatThinkingMessageComponent,
@@ -228,6 +232,26 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly page = inject(WorkspaceService);
   /** Oldest pending terminal approval interaction of the active session, or `null`. */
   protected readonly pendingApproval = this.page.pendingApproval;
+  /**
+   * Request shown by the approval card, compared by interaction id: every poll brings new objects for
+   * the same request, and a new payload would clear the row and the text the user already chose.
+   * "Always allow" is hidden because the server only records a decision for one call.
+   */
+  protected readonly approvalRequest = computed<{ id: string; payload: TerminalApprovalPayload } | null>(
+    () => {
+      const interaction = this.pendingApproval();
+      if (!interaction) return null;
+      return {
+        id: interaction.id,
+        payload: {
+          ...interaction.payload,
+          toolName: this.approvalToolName(interaction) ?? "",
+          disableAlways: true,
+        },
+      };
+    },
+    { equal: (a, b) => a?.id === b?.id }
+  );
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
@@ -1360,30 +1384,19 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     };
   }
 
-  /** Request payload shown in the approval dock: the tool arguments when present, else the payload. */
-  protected approvalPayload(interaction: TerminalInteractionSnapshot): unknown {
-    const payload = interaction.payload ?? {};
-    const args = payload["arguments"];
-    if (
-      args &&
-      typeof args === "object" &&
-      !Array.isArray(args) &&
-      Object.keys(args as Record<string, unknown>).length > 0
-    ) {
-      return args;
-    }
-    return payload;
-  }
-
   /**
    * @description Answer the pending approval interaction and refocus the composer on success
-   * @param {boolean} approved `true` for Allow once, `false` for Deny.
+   * @param {TerminalApprovalDecision} decision Allow or deny; `instead` is sent as the denial reason.
    * @return {Promise<void>}
    */
-  protected async handleApprovalDecision(approved: boolean): Promise<void> {
+  protected async handleApprovalDecision(decision: TerminalApprovalDecision): Promise<void> {
     const interaction = this.pendingApproval();
     if (!interaction) return;
-    const answered = await this.page.answerApproval(interaction.id, approved);
+    const answered = await this.page.answerApproval(
+      interaction.id,
+      decision.approved,
+      decision.instead
+    );
     if (answered) this.composer()?.focus();
   }
 
