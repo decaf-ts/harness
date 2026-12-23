@@ -6,6 +6,7 @@ import {
   verifyApprovalAccess,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import { ApprovalAccessService } from "../../../src/backend/server/auth/approval-access";
+import { memoryVault } from "../support/memory-vault";
 import { WorkspaceSettingsService } from "../../../plugins/workspaces/src/backend/services/WorkspaceSettingsService";
 import { WorkspaceSettings } from "../../../plugins/workspaces/src/shared/models/WorkspaceSettings";
 
@@ -178,6 +179,7 @@ describe("ApprovalAccessService without a configured credential", () => {
   const previous = new Map(KEYS.map((key) => [key, process.env[key]]));
   const pinned = (pin: string) => ({ "x-harness-approval-pin": pin });
   let settings: WorkspaceSettingsService;
+  let vault: ReturnType<typeof memoryVault>;
   let lookup: jest.SpyInstance;
   let service: ApprovalAccessService;
 
@@ -196,9 +198,11 @@ describe("ApprovalAccessService without a configured credential", () => {
     KEYS.forEach((key) => delete process.env[key]);
     await ModelService.forModel(WorkspaceSettings).delete("workspace").catch(() => undefined);
     settings = new WorkspaceSettingsService();
+    vault = memoryVault();
     const get = Service.get.bind(Service);
     lookup = jest.spyOn(Service, "get").mockImplementation(((key: any) => {
       if (key === "harness-workspace-settings") return settings;
+      if (key === "harness-secret-store") return vault;
       if (key === "harness-settings") return { get: async () => ({ values: {} }) };
       return get(key);
     }) as never);
@@ -259,18 +263,60 @@ describe("ApprovalAccessService without a configured credential", () => {
     delete process.env.HARNESS__AUTH__TOKEN;
   });
 
-  it("keeps the PIN hashed, through other saves, and changes it only with the current one", async () => {
+  it("keeps only the hash, in the vault, through other saves, and changes it only with the current one", async () => {
     await settings.setPin({ pin: PIN });
     await settings.save({ workFolder: "docs" });
-    const row = await ModelService.forModel(WorkspaceSettings).read("workspace");
-    expect((row as WorkspaceSettings).approvalPinHash).toMatch(/.+:.+/);
-    expect((row as WorkspaceSettings).approvalPinHash).not.toContain(PIN);
+    const row = (await ModelService.forModel(WorkspaceSettings).read("workspace")) as WorkspaceSettings;
+    expect(row.approvalPinHash ?? "").toBe("");
+    expect(row.approvalPinEnabled).toBe(true);
+    expect(vault.values.get("harness-approval-pin")).toMatch(/^4:.+:.+/);
+    expect(vault.values.get("harness-approval-pin")).not.toContain(PIN);
     await expect(settings.get()).resolves.not.toHaveProperty("approvalPinHash");
+    expect(JSON.stringify(await settings.pinState())).toBe('{"enabled":true,"saved":true,"length":4}');
     await expect(settings.setPin({ pin: "" })).rejects.toMatchObject({ code: 401 });
     await expect(settings.setPin({ pin: "9999", currentPin: "0000" })).rejects.toMatchObject({ code: 401 });
     await expect(settings.setPin({ pin: "12" })).rejects.toMatchObject({ code: 400 });
-    await expect(settings.setPin({ pin: "", currentPin: PIN })).resolves.toEqual({ enabled: false });
+    await expect(settings.setPin({ pin: "", currentPin: PIN })).resolves.toMatchObject({ enabled: false, saved: false });
+    expect(vault.values.size).toBe(0);
     await expect(service.verify({})).resolves.toMatchObject({ via: "loopback" });
+  });
+
+  it("is turned off only with the PIN, asks nothing while off, and is turned on again without it", async () => {
+    await settings.setPin({ pin: PIN });
+    await expect(settings.setPin({ enabled: false })).rejects.toMatchObject({ code: 401 });
+    await expect(settings.setPin({ enabled: false, currentPin: "0000" })).rejects.toMatchObject({ code: 401 });
+    await expect(settings.setPin({ enabled: false, currentPin: PIN })).resolves.toMatchObject({ enabled: false, saved: true });
+    await expect(service.secret()).resolves.toBeNull();
+    await expect(service.verify({})).resolves.toMatchObject({ via: "loopback" });
+    await expect(settings.setPin({ pin: "9999" })).rejects.toMatchObject({ code: 401 });
+    await expect(settings.setPin({ enabled: true })).resolves.toMatchObject({ enabled: true });
+    await expect(service.verify({})).rejects.toMatchObject({ code: 401 });
+  });
+
+  it("cannot be turned on with no PIN saved, and takes a new one of the chosen length only", async () => {
+    await expect(settings.setPin({ enabled: true })).rejects.toMatchObject({ code: 400 });
+    await settings.save({ approvalPinLength: 6 });
+    await expect(settings.setPin({ pin: PIN })).rejects.toMatchObject({ code: 400 });
+    await expect(settings.setPin({ pin: "abcdef" })).rejects.toMatchObject({ code: 400 });
+    await expect(settings.setPin({ pin: "482137" })).resolves.toEqual({ enabled: true, saved: true, length: 6 });
+    await settings.save({ approvalPinLength: 4 });
+    await expect(settings.pinState()).resolves.toMatchObject({ length: 6 });
+    await expect(service.verify(pinned("482137"))).resolves.toMatchObject({ via: "loopback" });
+  });
+
+  it("moves a hash an earlier version kept in the row to the vault, on and still typable", async () => {
+    await settings.setPin({ pin: PIN });
+    const legacy = vault.values.get("harness-approval-pin")!.replace(/^4:/, "");
+    vault.values.clear();
+    const repo = ModelService.forModel(WorkspaceSettings);
+    const row = (await repo.read("workspace")) as WorkspaceSettings;
+    await repo.update(new WorkspaceSettings({ ...row, approvalPinEnabled: false, approvalPinHash: legacy }));
+
+    await expect(service.verify({})).rejects.toMatchObject({ code: 401 });
+    await expect(service.verify(pinned(PIN))).resolves.toMatchObject({ via: "loopback" });
+    expect(vault.values.get("harness-approval-pin")).toBe(`0:${legacy}`);
+    expect(((await repo.read("workspace")) as WorkspaceSettings).approvalPinHash ?? "").toBe("");
+    await expect(settings.pinState()).resolves.toEqual({ enabled: true, saved: true, length: 0 });
   });
 
   it("pauses after five wrong PINs", async () => {

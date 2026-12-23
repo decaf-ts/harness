@@ -276,6 +276,8 @@ export class WorkspaceService {
   readonly pendingApprovals = signal<TerminalInteractionSnapshot[]>([]);
   /** What the server asked to be typed before a decision: the PIN, or the token the operator configured. */
   readonly approvalSecret = signal<WorkspaceApprovalSecret | null>(null);
+  /** Digits of the PIN asked, `0` when the server does not know them. */
+  readonly approvalPinLength = signal(0);
   /** Ids of the pending approvals that come from the tool approval broker. */
   private brokerApprovalIds = new Set<string>();
   /** The refused decision or mode change that the typed secret repeats. */
@@ -664,14 +666,13 @@ export class WorkspaceService {
 
   /** Ask for what the server wants; a typed value it refused also shows why. */
   private async askSecret(waiting: WaitingApproval, error: unknown, typed: boolean): Promise<void> {
-    const secret = await this.api.approvalAccess().then(
-      (answer) => answer.secret,
-      () => null
-    );
+    const access = await this.api.approvalAccess().catch(() => null);
+    const secret = access?.secret ?? null;
     if (waiting.sessionId !== this.composerSessionId()) return;
     if (typed || !secret) this.chat.error.set(errorMessageOf(error));
     if (!secret) return;
     this.waiting = waiting;
+    this.approvalPinLength.set(access?.pinLength ?? 0);
     this.approvalSecret.set(secret);
   }
 

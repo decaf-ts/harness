@@ -74,8 +74,8 @@ design; update it with every token or menu change.
     approval when the model asks. With no credential configured, a server
     listening on this computer only takes Allow, Deny or a widening as it is,
     so a local process can also send it (the owner's choice); any other bind
-    refuses. An optional PIN (Settings > General > Approval PIN, off by
-    default, kept hashed in the workspace settings) is then asked. A configured
+    refuses. An optional PIN (Settings > General, off by default, only its
+    hash kept, in the secret vault) is then asked. A configured
     credential stays required. In a confined mode no tool or sandboxed
     command writes the persistence root, also when it sits inside the
     workspace. Without a usable sandbox runner a confined command stays

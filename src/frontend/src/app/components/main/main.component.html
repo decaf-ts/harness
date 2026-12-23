@@ -45,6 +45,11 @@
           [handlers]="renderHandlers"
           (listenEvent)="handleRendererEvent($event)"
         />
+        @if (resolvedBelow(); as below) {
+          @if (!belowHeading()) {
+            <ng-container [ngComponentOutlet]="below" />
+          }
+        }
         @if (submitError(); as message) {
           <div [class]="theme.error" role="alert" data-testid="main-save-error">
             <p class="m-0">{{ message }}</p>
@@ -63,7 +68,7 @@
           </div>
         }
       </ngx-decaf-harness-settings-card>
-      @if (resolvedBelow(); as below) {
+      @if (belowHeading() && resolvedBelow(); as below) {
         <ngx-decaf-harness-settings-card [title]="belowHeading()">
           <ng-container [ngComponentOutlet]="below" />
         </ngx-decaf-harness-settings-card>

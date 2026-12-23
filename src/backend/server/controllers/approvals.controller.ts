@@ -61,7 +61,8 @@ export class ApprovalsController {
    */
   @Get("access")
   async access() {
-    return { secret: await approvalAccess().secret() };
+    const secret = await approvalAccess().secret();
+    return secret === "pin" ? { secret, pinLength: await approvalAccess().pinLength() } : { secret };
   }
 
   /**

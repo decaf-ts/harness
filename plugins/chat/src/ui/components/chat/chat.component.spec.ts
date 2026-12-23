@@ -187,6 +187,17 @@ describe('DcfHarnessChatComponent with any host', () => {
     expect(chat.host.submitApprovalSecret).toHaveBeenCalledExactlyOnceWith('1234');
   });
 
+  it('takes a PIN of unknown length in a plain box', async () => {
+    chat.host.approvalPinLength.set(0);
+    chat.host.approvalSecret.set('pin');
+    await chat.flush();
+    const form = root().querySelector<HTMLFormElement>('[data-testid="workspace-approval-secret"]')!;
+    expect(form.querySelector('ngx-decaf-pin')).toBeNull();
+    form.querySelector('input')!.value = 'an old long PIN';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(chat.host.submitApprovalSecret).toHaveBeenCalledExactlyOnceWith('an old long PIN');
+  });
+
   it('C29 every choice of the user calls its host action once', async () => {
     chat.sdkMessages.set([
       { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'one' }] },

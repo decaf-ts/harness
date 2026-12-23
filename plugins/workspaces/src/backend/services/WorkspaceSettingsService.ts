@@ -21,10 +21,37 @@ interface HostSettings {
   get(...args: unknown[]): Promise<{ values?: Record<string, unknown> }>;
 }
 
-const PIN_MIN = 4;
+/** Name of the PIN in the secret vault of the provider keys; the value is `length:salt:hash`. */
+export const APPROVAL_PIN_SECRET = "harness-approval-pin";
+
+/** Longest text checked against a hash; a PIN of an earlier version had up to 64 characters. */
 const PIN_MAX = 64;
 const PIN_TRIES = 5;
 const PIN_PAUSE_MS = 60_000;
+
+/** The part of `harness-secret-store` this plugin uses. */
+interface SecretVault {
+  exists(name: string): Promise<boolean>;
+  retrieve(name: string): Promise<string>;
+  store(name: string, value: string): Promise<void>;
+  delete(name: string): Promise<void>;
+}
+
+/** The saved PIN; `length` is `0` when an earlier version saved it and it is not known. */
+interface SavedPin {
+  readonly length: number;
+  readonly hash: string;
+}
+
+/** What the screen knows about the PIN; never the hash. */
+export interface ApprovalPinState {
+  /** Whether approvals ask the PIN. */
+  readonly enabled: boolean;
+  /** Whether a PIN is saved. */
+  readonly saved: boolean;
+  /** Digits of the saved PIN, `0` when there is none or it is not known. */
+  readonly length: number;
+}
 
 function pinHash(pin: string, salt = randomBytes(16).toString("base64url")): string {
   return `${salt}:${scryptSync(pin, salt, 32).toString("base64url")}`;
@@ -38,8 +65,8 @@ function pinMatches(pin: string, stored: string): boolean {
 /**
  * @description Keep the workspace settings, one row
  * @summary While no row exists, the `workspace` group an earlier version kept in the harness settings
- * row is copied to it; from then on the row is the only source. The row also keeps the hash of the
- * optional confirmation PIN of approvals.
+ * row is copied to it; from then on the row is the only source. The row also says whether approvals ask
+ * the optional confirmation PIN; its hash is kept in the secret vault.
  * @class WorkspaceSettingsService
  * @extends Service
  * @category Plugins
@@ -87,23 +114,91 @@ export class WorkspaceSettingsService extends Service {
   /**
    * @description Whether approving asks for a PIN
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @return {Promise<boolean>} `true` while a PIN is set.
+   * @return {Promise<boolean>} `true` while the PIN is on and saved.
    */
   async pinEnabled(...args: MaybeContextualArg<any>): Promise<boolean> {
-    return !!(await this.row(...args))?.approvalPinHash;
+    const row = await this.pinRow(args);
+    return !!row?.approvalPinEnabled && (await this.vault().exists(APPROVAL_PIN_SECRET));
   }
 
   /**
-   * @description Check a PIN against the one set
+   * @description What the screen shows about the PIN
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<ApprovalPinState>} on, saved and the length of the saved PIN.
+   */
+  async pinState(...args: MaybeContextualArg<any>): Promise<ApprovalPinState> {
+    const row = await this.pinRow(args);
+    const saved = await this.savedPin();
+    return { enabled: !!row?.approvalPinEnabled && !!saved, saved: !!saved, length: saved?.length ?? 0 };
+  }
+
+  /**
+   * @description Check a PIN against the saved one
    * @summary Five wrong ones in a row pause every check for a minute: a PIN is short.
    * @param {unknown} pin - the typed PIN.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @return {Promise<void>} when it matches, or when none is set.
+   * @return {Promise<void>} when it matches, or when approvals ask none.
    * @throws {WorkspaceApprovalPinError} (401) wrong PIN, (429) paused.
    */
   async checkPin(pin: unknown, ...args: MaybeContextualArg<any>): Promise<void> {
-    const hash = (await this.row(...args))?.approvalPinHash;
-    if (!hash) return;
+    const row = await this.pinRow(args);
+    if (!row?.approvalPinEnabled) return;
+    const saved = await this.savedPin();
+    if (saved) this.confirm(pin, saved.hash);
+  }
+
+  /**
+   * @description Turn the PIN on or off, create, change or remove it
+   * @summary Creating a PIN turns it on and removing it turns it off. A saved PIN is turned off,
+   * changed or removed only with the current one.
+   * @param {unknown} body - `{ enabled, pin, currentPin }`, all optional; an empty `pin` removes it.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<ApprovalPinState>} the state after the change.
+   * @throws {WorkspaceApprovalPinError} (401) `currentPin` is needed and is not the saved one.
+   * @throws {WorkspaceSettingsValidationError} (400) a PIN of the wrong length, or on with none saved.
+   */
+  async setPin(body: unknown, ...args: MaybeContextualArg<any>): Promise<ApprovalPinState> {
+    const { log } = (await this.logCtx(args, "setPin", true)).for(this.setPin);
+    const { pin, currentPin, enabled } = (body ?? {}) as Record<string, unknown>;
+    if (pin !== undefined && typeof pin !== "string") {
+      throw new WorkspaceSettingsValidationError("pin must be a string");
+    }
+    if (enabled !== undefined && typeof enabled !== "boolean") {
+      throw new WorkspaceSettingsValidationError("enabled must be true or false");
+    }
+    return this.exclusive(async () => {
+      const current = await this.migrate(await this.ensure(...args), args);
+      const saved = await this.savedPin();
+      const digits = current?.approvalPinLength ?? DEFAULT_WORKSPACE_SETTINGS.approvalPinLength;
+      if (pin && !(pin.length === digits && /^\d+$/.test(pin))) {
+        throw new WorkspaceSettingsValidationError(`pin must have ${digits} digits`);
+      }
+      if (saved && (pin !== undefined || enabled === false)) this.confirm(currentPin, saved.hash);
+      const length = pin === undefined ? (saved?.length ?? 0) : pin.length;
+      const stays = pin === undefined ? !!saved : !!pin;
+      if (enabled && !stays) {
+        throw new WorkspaceSettingsValidationError("enabled needs a saved PIN");
+      }
+      const on = stays && (pin && !saved ? true : (enabled ?? !!current?.approvalPinEnabled));
+      if (pin) await this.vault().store(APPROVAL_PIN_SECRET, `${pin.length}:${pinHash(pin)}`);
+      else if (pin === "") await this.vault().delete(APPROVAL_PIN_SECRET);
+      await this.write(workspaceSettingsValues(current), current, args, { approvalPinEnabled: on });
+      log.info("Saved the approval PIN settings", { enabled: on, saved: stays });
+      return { enabled: on, saved: stays, length };
+    });
+  }
+
+  private vault(): SecretVault {
+    return Service.get<SecretVault & Service>("harness-secret-store");
+  }
+
+  private async savedPin(): Promise<SavedPin | undefined> {
+    if (!(await this.vault().exists(APPROVAL_PIN_SECRET))) return undefined;
+    const [length, salt, hash] = (await this.vault().retrieve(APPROVAL_PIN_SECRET)).split(":");
+    return { length: Number(length), hash: `${salt}:${hash}` };
+  }
+
+  private confirm(pin: unknown, hash: string): void {
     if (Date.now() < this.pinPausedUntil) {
       throw new WorkspaceApprovalPinError("Too many wrong PINs; wait a minute and try again", 429);
     }
@@ -118,31 +213,24 @@ export class WorkspaceSettingsService extends Service {
     throw new WorkspaceApprovalPinError("Wrong PIN");
   }
 
+  /** The row, after a hash an earlier version kept in it went to the vault. */
+  private async pinRow(args: MaybeContextualArg<any>): Promise<WorkspaceSettings | undefined> {
+    const row = await this.row(...args);
+    if (!row?.approvalPinHash) return row;
+    return this.exclusive(async () => this.migrate(await this.row(...args), args));
+  }
+
   /**
-   * @description Create, change or remove the PIN
-   * @param {unknown} body - `{ pin, currentPin }`; an empty `pin` removes it.
-   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @return {Promise<{ enabled: boolean }>} whether a PIN is set now.
-   * @throws {WorkspaceApprovalPinError} (401) a PIN is set and `currentPin` is not it.
-   * @throws {WorkspaceSettingsValidationError} (400) the new PIN has the wrong length.
+   * Moves the hash of the row to the vault; that PIN was asked, so it stays on. The vault is written
+   * first: a failure leaves the row as it was and the next call tries again. Run inside `exclusive`.
    */
-  async setPin(body: unknown, ...args: MaybeContextualArg<any>): Promise<{ enabled: boolean }> {
-    const { log } = (await this.logCtx(args, "setPin", true)).for(this.setPin);
-    const { pin, currentPin } = (body ?? {}) as { pin?: unknown; currentPin?: unknown };
-    const next = pin ?? "";
-    if (typeof next !== "string" || (next && (next.length < PIN_MIN || next.length > PIN_MAX || next !== next.trim()))) {
-      throw new WorkspaceSettingsValidationError(
-        `pin must have ${PIN_MIN} to ${PIN_MAX} characters, with no space at either end`
-      );
-    }
-    return this.exclusive(async () => {
-      const current = await this.ensure(...args);
-      await this.checkPin(currentPin, ...args);
-      const approvalPinHash = next ? pinHash(next) : "";
-      await this.write(workspaceSettingsValues(current), current, args, approvalPinHash);
-      log.info(next ? "Set the approval PIN" : "Removed the approval PIN");
-      return { enabled: !!next };
-    });
+  private async migrate(
+    row: WorkspaceSettings | undefined,
+    args: MaybeContextualArg<any>
+  ): Promise<WorkspaceSettings | undefined> {
+    if (!row?.approvalPinHash) return row;
+    await this.vault().store(APPROVAL_PIN_SECRET, `0:${row.approvalPinHash}`);
+    return this.write(workspaceSettingsValues(row), row, args, { approvalPinEnabled: true, approvalPinHash: "" });
   }
 
   /** Runs one read-merge-write at a time, so two saves of different fields keep both. */
@@ -177,17 +265,18 @@ export class WorkspaceSettingsService extends Service {
     return this.write(workspaceSettingsValues(kept), undefined, args);
   }
 
-  /** Writes the row; the PIN hash stays the one of the current row unless a new one is given. */
+  /** Writes the row; the PIN fields stay those of the current row unless given. */
   private write(
     values: WorkspaceSettingsValues,
     current: WorkspaceSettings | undefined,
     args: MaybeContextualArg<any>,
-    approvalPinHash = current?.approvalPinHash ?? ""
+    pin: Partial<Pick<WorkspaceSettings, "approvalPinEnabled" | "approvalPinHash">> = {}
   ): Promise<WorkspaceSettings> {
     const next = new WorkspaceSettings({
       ...values,
       defaultEditor: values.defaultEditor ?? "",
-      approvalPinHash,
+      approvalPinHash: pin.approvalPinHash ?? current?.approvalPinHash ?? "",
+      approvalPinEnabled: pin.approvalPinEnabled ?? current?.approvalPinEnabled ?? false,
       updatedAt: Date.now(),
     });
     return current ? this.repo().update(next, ...args) : this.repo().create(next, ...args);

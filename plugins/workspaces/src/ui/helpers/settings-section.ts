@@ -50,7 +50,10 @@ async function save(
 ): Promise<void> {
   // The server validates the values, so that its message shows in the row of the field.
   await store.saveWorkspace(
-    Object.fromEntries(WORKSPACE_SETTINGS_FIELDS.map((field) => [field, values[field]]))
+    Object.fromEntries(
+      // The PIN length is saved by its own row: the value of the form is the one of when it was opened.
+      WORKSPACE_SETTINGS_FIELDS.filter((field) => field !== "approvalPinLength").map((field) => [field, values[field]])
+    )
   );
   const selected = decodeProviderModel(values["defaultModel"]);
   if (selected) await store.saveDefaultProvider(selected.provider, selected.model);

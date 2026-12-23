@@ -21,6 +21,7 @@ const LOOPBACK = /^(localhost|::1|\[::1\]|(::ffff:)?127(\.\d{1,3}){3})$/i;
 interface ApprovalPinStore {
   pinEnabled(): Promise<boolean>;
   checkPin(pin: string): Promise<void>;
+  pinState(): Promise<{ length: number }>;
 }
 
 /** What the page has to type to approve, or `null` when a click is enough. */
@@ -97,6 +98,15 @@ export class ApprovalAccessService extends Service {
     }
     if (await this.pinStore()?.pinEnabled()) return "pin";
     return approvalAccessConfigured(config) ? "token" : null;
+  }
+
+  /**
+   * @description Digits of the saved PIN, for the box that asks it
+   * @return {Promise<number>} `0` when it is not known.
+   * @method
+   */
+  async pinLength(): Promise<number> {
+    return (await this.pinStore()?.pinState())?.length ?? 0;
   }
 
   /**

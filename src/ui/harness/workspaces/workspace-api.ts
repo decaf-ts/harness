@@ -232,7 +232,7 @@ export interface HarnessWorkspaceApi {
     access?: WorkspaceApprovalAccess
   ): Promise<WorkspaceSessionPermission>;
   /** What the page has to type after a refused decision. */
-  approvalAccess(): Promise<{ secret: WorkspaceApprovalSecret | null }>;
+  approvalAccess(): Promise<{ secret: WorkspaceApprovalSecret | null; pinLength?: number }>;
   /** Pending tool approvals of a session and of its children. */
   sessionApprovals(sessionId: string): Promise<WorkspaceApprovalRequest[]>;
   /** Approve or deny one tool call; the server may ask for the PIN or the configured token. */

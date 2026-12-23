@@ -2496,8 +2496,8 @@ export class HarnessApiClient {
   }
 
   /** What the page has to type after a refused decision: the PIN, the configured token or nothing. */
-  async approvalAccess(): Promise<{ secret: "pin" | "token" | null }> {
-    return this.request<{ secret: "pin" | "token" | null }>("GET", "/approvals/access");
+  async approvalAccess(): Promise<{ secret: "pin" | "token" | null; pinLength?: number }> {
+    return this.request<{ secret: "pin" | "token" | null; pinLength?: number }>("GET", "/approvals/access");
   }
 
   /** Pending tool approvals of a session and of its children. */

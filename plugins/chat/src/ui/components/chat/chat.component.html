@@ -249,10 +249,10 @@
         data-testid="workspace-approval-secret"
         (submit)="$event.preventDefault(); host().submitApprovalSecret(secretPin()?.currentCode() ?? secretInput()?.nativeElement?.value ?? '')"
       >
-        @if (secret === 'pin') {
+        @if (secret === 'pin' && host().approvalPinLength(); as digits) {
           <ngx-decaf-pin
             name="workspace-approval-secret"
-            [length]="6"
+            [length]="digits"
             [required]="false"
             introText="harness.workspace.approval.pin_label"
           />

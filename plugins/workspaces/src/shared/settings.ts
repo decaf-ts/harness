@@ -18,12 +18,17 @@ export const DEFAULT_WORKSPACE_SETTINGS: Readonly<Omit<WorkspaceSettings, keyof 
   workFolder: "workdocs/ai",
   turnRailThreshold: 5,
   approvalPinHash: "",
+  approvalPinEnabled: false,
+  approvalPinLength: 4,
 };
+
+/** Shortest and longest PIN the user can choose. */
+export const APPROVAL_PIN_LENGTHS = [4, 5, 6, 7, 8] as const;
 
 /** Values the route answers and the screens read; the id, the default model and the timestamp are not. */
 export type WorkspaceSettingsValues = Pick<
   WorkspaceSettings,
-  "sidebarCollapse" | "sidebarActions" | "workFolder" | "turnRailThreshold"
+  "sidebarCollapse" | "sidebarActions" | "workFolder" | "turnRailThreshold" | "approvalPinLength"
 > & {
   /** Application id opened by the Workspace "Open with" button, or `null`. */
   defaultEditor: string | null;
@@ -85,6 +90,15 @@ function normalizeTurnRailThreshold(value: unknown): number {
   throw validationError("Turn rail threshold must be a whole number, 0 or higher");
 }
 
+function normalizeApprovalPinLength(value: unknown): number {
+  if (value === undefined || value === null || value === "") {
+    return DEFAULT_WORKSPACE_SETTINGS.approvalPinLength;
+  }
+  const length = Number(value);
+  if ((APPROVAL_PIN_LENGTHS as readonly number[]).includes(length)) return length;
+  throw validationError("approvalPinLength must be a whole number from 4 to 8");
+}
+
 function normalizeDefaultEditor(value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "string") {
@@ -110,6 +124,7 @@ const READERS: {
   workFolder: normalizeWorkFolder,
   turnRailThreshold: normalizeTurnRailThreshold,
   defaultEditor: normalizeDefaultEditor,
+  approvalPinLength: normalizeApprovalPinLength,
 };
 
 /** Fields of the settings the user edits. */

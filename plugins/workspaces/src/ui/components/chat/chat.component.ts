@@ -85,6 +85,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     pendingApproval: computed(() => this.page.pendingApproval()),
     pendingQuestion: computed(() => this.page.pendingQuestion()),
     approvalSecret: computed(() => this.page.approvalSecret()),
+    approvalPinLength: computed(() => this.page.approvalPinLength()),
     sendMessage: (message, attachments, interrupt) => this.page.sendMessage(message, attachments, interrupt),
     adoptSession: () => this.page.adoptSession(),
     selectModel: (model) => this.page.selectModel(model),

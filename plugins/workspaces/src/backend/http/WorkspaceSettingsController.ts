@@ -12,7 +12,7 @@ import {
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { WorkspaceSettingsValues } from "../../shared/settings";
-import { WorkspaceSettingsService } from "../services/WorkspaceSettingsService";
+import { WorkspaceSettingsService, type ApprovalPinState } from "../services/WorkspaceSettingsService";
 
 /**
  * @description REST controller of the workspace settings
@@ -51,29 +51,29 @@ export class WorkspaceSettingsController {
   }
 
   /**
-   * @description Whether approving asks for a PIN
-   * @return {Promise<{ enabled: boolean }>} `enabled` while a PIN is set.
+   * @description What the screen shows about the PIN; never its hash
+   * @return {Promise<ApprovalPinState>} on, saved and the length of the saved PIN.
    * @method pin
    */
   @Get("pin")
-  async pin(): Promise<{ enabled: boolean }> {
-    return { enabled: await this.service().pinEnabled(this.context) };
+  pin(): Promise<ApprovalPinState> {
+    return this.service().pinState(this.context);
   }
 
   /**
-   * @description Create, change or remove the PIN
-   * @summary Passes the approval check with the current PIN, so a set PIN and the rule for other
+   * @description Turn the PIN on or off, create, change or remove it
+   * @summary Passes the approval check with the current PIN, so a PIN that is on and the rule for other
    * computers both hold.
-   * @param {unknown} body - `{ pin, currentPin }`; an empty `pin` removes it.
+   * @param {unknown} body - `{ enabled, pin, currentPin }`; an empty `pin` removes it.
    * @param {ApprovalAccessHeaders} [headers] - request headers.
-   * @return {Promise<{ enabled: boolean }>} whether a PIN is set now.
+   * @return {Promise<ApprovalPinState>} the state after the change.
    * @method setPin
    */
   @Put("pin")
   async setPin(
-    @Body() body: { pin?: unknown; currentPin?: unknown },
+    @Body() body: { enabled?: unknown; pin?: unknown; currentPin?: unknown },
     @Headers() headers: ApprovalAccessHeaders = {}
-  ): Promise<{ enabled: boolean }> {
+  ): Promise<ApprovalPinState> {
     const current = typeof body?.currentPin === "string" ? body.currentPin : "";
     await Service.get<Service & { verify(headers: ApprovalAccessHeaders): Promise<unknown> }>(
       APPROVAL_ACCESS_SERVICE_KEY

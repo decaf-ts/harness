@@ -31,7 +31,7 @@ import { SkillImport } from "./models/SkillImport";
 import { BrandingAsset } from "./models/BrandingAsset";
 import { LastUsedModel } from "./models/LastUsedModel";
 import { Attachment } from "../core/attachment/models";
-import { Secret } from "@decaf-ts/integrations/secrets";
+import { Secret, SecretPepper } from "@decaf-ts/integrations/secrets";
 import { Task, TaskDependency } from "../core/task/models";
 import { Project } from "../core/project/models";
 import {
@@ -139,6 +139,8 @@ export const HARNESS_SERVER_MODELS = [
   LastUsedModel,
   Attachment,
   Secret,
+  // The vault writes it beside `Secret`: unattached, a RAM server cannot store a secret.
+  SecretPepper,
   Task,
   TaskDependency,
   Project,
@@ -319,6 +321,7 @@ export function resolveHarnessControllerExposure(
     EvalCaseResult: false,
     PromptEvalRun: false,
     Secret: false,
+    SecretPepper: false,
     CredentialBinding: false,
     IntegrationBinding: false,
     ...(overrides ?? {}),

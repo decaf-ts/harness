@@ -10,6 +10,8 @@ const KEYS = [
   "HARNESS__SANDBOX__MODE",
 ];
 process.env.HARNESS__LLM__PROVIDER = "mock";
+// The vault of the PIN writes no key file.
+process.env.HARNESS__SECRETS__KEY_SECRET = "integration-only-master-key";
 KEYS.forEach((key) => delete process.env[key]);
 
 jest.setTimeout(60000);
@@ -53,12 +55,18 @@ describe("harness server integration: approving without a credential, with and w
     expect(await widen()).toBe(200);
 
     expect((await setPin({ pin: PIN })).status).toBe(200);
-    expect(await access()).toEqual({ secret: "pin" });
-    expect((await request<any>(`${base}/workspace-settings/pin`)).body).toEqual({ enabled: true });
-    expect(JSON.stringify((await request(`${base}/workspace-settings`)).body)).not.toContain("approvalPin");
+    expect(await access()).toEqual({ secret: "pin", pinLength: 4 });
+    expect((await request<any>(`${base}/workspace-settings/pin`)).body).toEqual({ enabled: true, saved: true, length: 4 });
+    expect(JSON.stringify((await request(`${base}/workspace-settings`)).body)).not.toContain("approvalPinHash");
     expect(await widen()).toBe(401);
     expect(await widen({ "x-harness-approval-pin": "0000" })).toBe(401);
     expect(await widen(pinned)).toBe(200);
+
+    expect((await setPin({ enabled: false })).status).toBe(401);
+    expect((await setPin({ enabled: false, currentPin: PIN })).status).toBe(200);
+    expect(await widen()).toBe(200);
+    expect((await setPin({ enabled: true })).status).toBe(200);
+    expect(await widen()).toBe(401);
 
     expect((await setPin({ pin: "" })).status).toBe(401);
     expect((await setPin({ pin: "", currentPin: PIN })).status).toBe(200);
