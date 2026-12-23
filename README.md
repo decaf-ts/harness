@@ -39,13 +39,13 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 | Core runtime | `src/backend/core` | Framework-free, back-end-only runtime (server, CLI, SDK and plugin back ends): event bus, harness registry, append-only session log and state/projection folds, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry; the harness-owned AI plane (provider descriptors, pricing, global→agent→block routing/fallback, and the cost ledger) lives in `src/backend/core/ai` and `src/backend/core/cost`; the Studio agent-profile plane and the native typed-block workflow engine live in `src/backend/core/studio` and `src/backend/core/workflow` |
 | Server | `src/backend/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition; the `PluginHttpRegistry` gateway mounts plugin controllers, runtime routes, and plugin-model REST routes live |
 | Client | `src/frontend`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program): AppRoutes (`/login`, `/home`, `/workspace`, `/settings`, `/settings/:plugin`), root shell regions, `@uislot` page models, workspace chat/transport, settings model renderer, and plugin right-panel registry. Shared UI libraries live in `src/ui` (`@harness/slots` slot registry + outlet, `@harness/ui` harness screens, `@harness/agent` chat primitives, `@harness/gen-ui`) |
-| Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, contribution catalog, and the built-in bundles/profiles; the 31 npm-workspace packages under `plugins/*` cover the parity capability plugins (`terminal`, `workflow`, `files`, `git`, `gen-ui`, `memory`, `modlens`), AI screens (`providers`, `runners`, `cost`), board/projects/workspaces/integrations (`board`, `board-jira`, `board-github`, `projects`, `workspaces`, `extensions-marketplace`, `inbox`, `audit`), Studio (`studio-agents`, `studio-workflows`), creator, compliance/session helpers (`rewind`, `session-auto-resume`, `sandbox-bwrap`, `browser`, `evals`, `dummy`), hooks and webhook ingress (`hooks`, `webhook`), and the standalone backend-only `office` package. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
+| Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, contribution catalog, and the built-in bundles/profiles; the 31 npm-workspace packages under `plugins/*` cover the parity capability plugins (`terminal`, `workflow`, `files`, `git`, `gen-ui`, `memory`, `modlens`), AI screens (`providers`, `runners`, `usage`), board/projects/workspaces/integrations (`board`, `board-jira`, `board-github`, `projects`, `workspaces`, `extensions-marketplace`, `inbox`, `audit`), Studio (`studio-agents`, `studio-workflows`), creator, compliance/session helpers (`rewind`, `session-auto-resume`, `sandbox-bwrap`, `browser`, `evals`, `dummy`), hooks and webhook ingress (`hooks`, `webhook`), and the standalone backend-only `office` package. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
 
 ## Design principles
 
 - **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
 - **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with one adapter by protocol, `ChatCompletionsLlmService`, owned by `@decaf-ts/harness-providers`, and the offline `MockLlmService` (`mock`). Nothing is listed until a provider is added in Settings, AI providers, or set with `HARNESS__LLM__PROVIDER`, `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL`. The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
-- **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/backend/core/ai` and `src/backend/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `cost` plugins; the `providers` plugin also onboards custom OpenAI-compatible providers such as `pdm.ai`, storing submitted API keys encrypted at rest through the harness secret store and persisting only `${credential:...}` references plus a `hasCredential` flag (generated `/secrets` CRUD routes are suppressed by default). Provider descriptor fields are validated before credential provisioning, so an invalid write never touches the secret store or existing bindings. Disabling `cost` (plugin or `HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
+- **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/backend/core/ai` and `src/backend/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `usage` plugins; the `providers` plugin also onboards custom OpenAI-compatible providers such as `pdm.ai`, storing submitted API keys encrypted at rest through the harness secret store and persisting only `${credential:...}` references plus a `hasCredential` flag (generated `/secrets` CRUD routes are suppressed by default). Provider descriptor fields are validated before credential provisioning, so an invalid write never touches the secret store or existing bindings. Disabling cost collection (`HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
 - **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/backend/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `studio.agents`/`studio.workflows` plugins — never through `as-graph`. Human gates are fail-closed (explicit approve-only, with reserved/prototype block ids such as `constructor`, `__proto__`, and `toString` rejected by validation), resume is single-flight (a concurrent loser gets `409`), branch conditions and `{{…}}` interpolation resolve variable paths prototype-safely (a `__proto__`/`constructor`/`prototype` segment never reaches the object prototype), `/agents` and `/workflows` are the only validated write surface (generated model CRUD is disabled), and `AgentProfile.settings` is non-secret authoring metadata with secret-like keys redacted.
 - **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE. A fresh data root starts with no prepopulated sessions or scopes; sessions persist their project/workspace scope and optional per-session settings. The merged client shell routes `/login`, `/home` (workspaces list), `/workspace` (topbar session tabs, sidebar, chat/composer, tabbed right panel), `/settings`, and `/settings/:plugin`; page parts are composed into shell regions with `@uislot` and the `@harness/slots` registry.
 - **Onboarding API and workspace exploration.** Providers are configured over `POST /providers` with a raw API key accepted once and encrypted server-side (only `credentialRef` and `hasCredential` are returned); `GET /providers/default` supplies the default for sessions. Projects capture name, key, description, branch, and visibility; workspaces bind to canonical real folders on disk within the allowed-root policy (`HARNESS__WORKSPACES__ROOTS`; protected or outside paths and symlink escapes are refused with `403`) and can be assigned to a project; markdown/code/text and raster previews are served by the workspace APIs (the raw endpoint serves only raster formats, answers `415` for SVG and other types, and SVG is shown as code/text), and `@` file references plus all built-in tools are confined to the session's workspace folder and fail closed when that binding is missing or escaped.
@@ -1771,6 +1771,14 @@ and a `settings` field list. Secret-typed settings never carry a default or
 placeholder; store a secret as a `credential:` reference (resolved by the
 credentials layer), never as a plain setting value.
 
+**The CLIs installed on this computer.** The same settings screen has a CLIs
+tab (`plugins/providers/src/cli`): the `claude` CLI (Claude Code) is offered
+like any provider, with its own profiles — one per login of the user, the
+computer's own login is `terminal` — its model list and its quota
+(`GET /cli/:id/usage`). A conversation that names a CLI runs the program on the
+machine under the approval mode of the chat, with one process kept open per
+conversation, and its usage joins `GET /usage/accounts` while the CLI is on.
+
 ### Onboarding a custom provider (`pdm.ai` example)
 
 The `providers` plugin mounts the `/providers` REST surface (only while the
@@ -1991,12 +1999,17 @@ provider/model, and computing costs from the registered price catalog. Read it
 over HTTP:
 
 ```bash
-curl 'http://127.0.0.1:PORT/ai/cost'                 # CostRow[]
-curl 'http://127.0.0.1:PORT/ai/cost?sessionId=S'     # one session
-curl 'http://127.0.0.1:PORT/ai/cost/totals'          # aggregate totals
+curl 'http://127.0.0.1:PORT/ai/cost'                                     # CostRow[], in memory
+curl 'http://127.0.0.1:PORT/ai/cost?sessionId=S'                         # one session
+curl 'http://127.0.0.1:PORT/ai/cost/totals'                              # aggregate totals
+curl 'http://127.0.0.1:PORT/ai/cost?from=2026-12-01&to=2026-12-31'       # saved calls of those days
+curl 'http://127.0.0.1:PORT/ai/cost/days?from=2026-12-01&to=2026-12-31'  # tokens and cost of each day
 ```
 
-or in-process via `CostService.rows()` / `totals()`. Cost is an observer: it
+Every call is saved in `harness_cost_rows` and survives a restart. Without
+`from` and `to`, `/ai/cost`, `/ai/cost/totals` and the budget answer only what
+was called since the server started. A day is a local day of the server. Or
+in-process via `CostService.rows()` / `totals()` / `saved()` / `days()`. Cost is an observer: it
 never throws into a run, recording its own failures for `errorsSeen()`.
 
 The Usage screen exports the same rows as CSV or JSON. CSV cells are
@@ -2005,6 +2018,13 @@ carriage return (after optional whitespace) is prefixed with a single quote,
 and values containing quotes, commas, or newlines are quoted and escaped. A
 model, provider, or attribution value therefore cannot become a live
 spreadsheet formula when the export is opened in Excel or Sheets.
+
+**What is left at a provider.** `GET /usage/accounts` answers, for every enabled
+provider with a known host, the balance and the renewal windows the provider's
+host exposes (`plugins/usage`, one reader by host). A host without a reader is
+`unsupported` and is never contacted; a provider that never answers is
+`unavailable`, and an answer without the number a reader needs is `unreadable`
+instead of a silent 0. No key ever leaves the providers plugin.
 
 ```text
 HARNESS__AI__COST=false     # disable cost collection; runs keep working

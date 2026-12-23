@@ -1685,6 +1685,14 @@ and a `settings` field list. Secret-typed settings never carry a default or
 placeholder; store a secret as a `credential:` reference (resolved by the
 credentials layer), never as a plain setting value.
 
+**The CLIs installed on this computer.** The Providers settings screen has a
+CLIs tab (`plugins/providers/src/cli`): the `claude` CLI (Claude Code) is
+offered like any provider, with its own profiles — one per login of the user,
+the computer's own login is `terminal` — its model list and its quota
+(`GET /cli/:id/usage`). A conversation that names a CLI runs the program on the
+machine under the approval mode of the chat, with one process kept open per
+conversation, and its usage joins `GET /usage/accounts` while the CLI is on.
+
 ### Onboarding a custom provider (`pdm.ai` example)
 
 The `providers` plugin mounts the `/providers` REST surface (only while the
@@ -1903,12 +1911,17 @@ provider/model, and computing costs from the registered price catalog. Read it
 over HTTP:
 
 ```bash
-curl 'http://127.0.0.1:PORT/ai/cost'                 # CostRow[]
-curl 'http://127.0.0.1:PORT/ai/cost?sessionId=S'     # one session
-curl 'http://127.0.0.1:PORT/ai/cost/totals'          # aggregate totals
+curl 'http://127.0.0.1:PORT/ai/cost'                                     # CostRow[], in memory
+curl 'http://127.0.0.1:PORT/ai/cost?sessionId=S'                         # one session
+curl 'http://127.0.0.1:PORT/ai/cost/totals'                              # aggregate totals
+curl 'http://127.0.0.1:PORT/ai/cost?from=2026-12-01&to=2026-12-31'       # saved calls of those days
+curl 'http://127.0.0.1:PORT/ai/cost/days?from=2026-12-01&to=2026-12-31'  # tokens and cost of each day
 ```
 
-or in-process via `CostService.rows()` / `totals()`. Cost is an observer: it
+Every call is saved in `harness_cost_rows` and survives a restart. Without
+`from` and `to`, `/ai/cost`, `/ai/cost/totals` and the budget answer only what
+was called since the server started. A day is a local day of the server. Or
+in-process via `CostService.rows()` / `totals()` / `saved()` / `days()`. Cost is an observer: it
 never throws into a run, recording its own failures for `errorsSeen()`.
 
 The Usage screen exports the same rows as CSV or JSON. CSV cells are
@@ -1917,6 +1930,13 @@ carriage return (after optional whitespace) is prefixed with a single quote,
 and values containing quotes, commas, or newlines are quoted and escaped. A
 model, provider, or attribution value therefore cannot become a live
 spreadsheet formula when the export is opened in Excel or Sheets.
+
+**What is left at a provider.** `GET /usage/accounts` answers, for every enabled
+provider with a known host, the balance and the renewal windows the provider's
+host exposes (`plugins/usage`, one reader by host). A host without a reader is
+`unsupported` and is never contacted; a provider that never answers is
+`unavailable`, and an answer without the number a reader needs is `unreadable`
+instead of a silent 0. No key ever leaves the providers plugin.
 
 ```text
 HARNESS__AI__COST=false     # disable cost collection; runs keep working

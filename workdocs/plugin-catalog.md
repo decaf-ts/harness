@@ -55,7 +55,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 | `plugins/extensions-marketplace` | The Extensions page and read-only catalog controller listing installable first-party plugins with their live installed/enabled state. Not a public registry browser. |
 | `plugins/projects` | Project creation, review, and workspace association, plus the Projects section in settings. |
 | `plugins/workspaces` | Browsing and switching project workspaces, plus the workspace file tree in the session inspector. |
-| `plugins/usage` | The Usage & Cost page and widgets that break token usage and spend down by model and by agent. |
+| `plugins/usage` | The Usage & Cost page and widgets that break token usage and spend down by model and by agent, and `GET /usage/accounts` with what is left at each provider (one reader by host). |
 | `plugins/runners` | The Runners page and descriptors for seeing and selecting how agent turns are executed. |
 | `plugins/studio-agents` | The Studio agent library, agent editor tab, orchestrator-to-child hierarchy builder, and live team-run page. |
 | `plugins/studio-workflows` | The Studio workflow canvas for composing, inspecting, and running mixed-block workflows, plus the block inspector tab. |
@@ -70,7 +70,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 |:--|:--|
 | `plugins/browser` | The browser plugin (dsh `skt-browser` port, round 1): shared browser contracts (settings model, defaults/validator, URL policy, permissions, frame/event protocol) and the live `BrowserPanelComponent` registered as `browser.panel` (`order: 100`) in the Workspace right-panel registry (`src/frontend/src/app/plugins/browser-panel.registration.ts`) plus the Browser settings entry; no Chromium backend yet. |
 | `plugins/commands` | Custom slash commands, on by default: the command files of the user and of each workspace, their switches, the import from Claude Code, Codex and OpenCode, the `/custom-commands` routes and the Commands section of the settings. |
-| `plugins/providers` | User-managed OpenAI-compatible LLM providers: a settings layout, persisted provider catalog, REST controller, lifecycle service, and an SSRF-guarded connection test. |
+| `plugins/providers` | User-managed OpenAI-compatible LLM providers: a settings layout, persisted provider catalog, REST controller, lifecycle service, and an SSRF-guarded connection test — plus the CLIs installed on this computer (`claude` today) as providers, with their profiles, models and quota. |
 | `plugins/rewind` | Conversation rewind: `POST /sessions/:id/rewind` retracts a user message, forks the completed-turn prefix into a child session, archives the source, and records a `session/rewind` event without losing the old conversation. |
 | `plugins/session-auto-resume` | Restart/crash recovery: durably marks sessions whose turn is open, then sends exactly one logged continuation turn on the next start, or lists the session in a recovery card when the policy is `ask`. Includes crash-loop protection and durable per-run reports. |
 | `plugins/sandbox-bwrap` | A Bubblewrap (`bwrap`) OS sandbox runner that turns the harness logical policy (`read-only`, `workspace-write`, `danger-full-access`) into a real filesystem boundary for shell and subprocess tools. |

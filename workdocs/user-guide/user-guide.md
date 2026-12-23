@@ -835,6 +835,10 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
 
 ### Providers
 
+> In the merged shell the Providers settings screen also has a CLIs tab: the
+> CLIs installed on this computer (`claude` today) are providers too, each with
+> profiles of the user's logins, a model list and a quota read.
+
 - **Provider cards:** connection health, model count, key fingerprint (never the
   key), spend vs provider cap, rate utilization; local providers show VRAM/queue.
 - **Model table:** context window, input/output price per 1M tokens, p50 latency,
@@ -866,8 +870,10 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
 
 ## Chapter 8 — Chat decisions and Usage/cost (pre-merge UI reference)
 
-> The pre-merge `/usage` and `/routing` pages were not ported into the merged
-> shell; the `/ai/cost`, `/ai/budget`, and `/ai/routing` APIs remain.
+> The pre-merge `/routing` page was not ported into the merged shell; the
+> `/ai/cost`, `/ai/budget`, and `/ai/routing` APIs remain. The Usage pages are
+> the `usage` plugin's (`/usage`), and they also read `GET /usage/accounts` —
+> what is left at each provider, one reader by host.
 
 ### Decisions and rich content
 
@@ -888,7 +894,9 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
   budget line, breakdown by project/model/agent, top sessions.
 - **Cost attribution:** drill-down project → task → agent → model/runner/provider;
   tokens, retries, cost-per-success, budget.
-- **Provider limits** sit beside project spend.
+- **Provider limits** sit beside project spend; `GET /usage/accounts` answers
+  the balance and renewal windows each provider's host reports (a CLI that is
+  on joins the same list).
 - **Budgets:** the pre-merge `/usage` page (not ported into the merged shell)
   loads the persisted company/project budget
   from `GET /ai/budget` and feeds the budget meter, warning/hard-stop amounts,
