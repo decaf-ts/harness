@@ -5,9 +5,12 @@
  * `POST /voice/stop` and `POST /voice/cancel`. The transcript text comes only in the answer
  * of a stop and is inserted straight into the composer: it is never kept in a store.
  */
-import { InjectionToken } from "@angular/core";
+import { InjectionToken, inject } from "@angular/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
-import type { VoiceStatusView } from "../../shared/models/VoiceSettings";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import type { VoiceGpuView, VoiceModelView } from "../../shared/catalog";
+import type { VoiceHealthView, VoiceInstallState } from "../../shared/health";
+import type { VoiceSettings, VoiceStatusView } from "../../shared/models/VoiceSettings";
 
 /**
  * The routes the mic button asks. A host (or a test) may provide its own through
@@ -26,6 +29,38 @@ export interface VoiceTransport {
 /** Overrides the transport of the mic button; optional, so the seat inputs build the default. */
 export const VOICE_TRANSPORT = new InjectionToken<VoiceTransport>("harness-voice.transport");
 
+/**
+ * The routes the settings section asks.
+ * @interface VoiceSettingsTransport
+ * @category Plugins
+ */
+export interface VoiceSettingsTransport {
+  status(): Promise<VoiceStatusView>;
+  settings(): Promise<VoiceSettings>;
+  save(patch: Partial<VoiceSettings>): Promise<VoiceSettings>;
+  gpu(): Promise<VoiceGpuView>;
+  setGpu(on: boolean): Promise<VoiceGpuView>;
+  models(): Promise<VoiceModelView[]>;
+  installModel(id: string): Promise<VoiceInstallState>;
+  cancelModel(id: string): Promise<VoiceInstallState>;
+  removeModel(id: string): Promise<VoiceInstallState>;
+  health(): Promise<VoiceHealthView>;
+  fix(id: string): Promise<VoiceInstallState>;
+  cancelFix(id: string): Promise<VoiceInstallState>;
+  /** The text of one piece: base64 of 16 kHz mono PCM16. */
+  transcribe(pcm: string, signal?: AbortSignal): Promise<{ text: string; engine: string }>;
+}
+
+/** The transport of the settings section: a client on the address and token of the application. */
+export const VOICE_SETTINGS_TRANSPORT = new InjectionToken<VoiceSettingsTransport>("harness-voice.settings-transport", {
+  providedIn: "root",
+  factory: () =>
+    new VoiceClient({
+      baseUrl: inject(HARNESS_UI_API_BASE),
+      token: inject(HARNESS_UI_API_TOKEN, { optional: true })?.(),
+    }),
+});
+
 /** Settings of the client. */
 export interface VoiceClientOptions {
   /** Address of the server, without the trailing slash. */
@@ -41,9 +76,10 @@ export interface VoiceClientOptions {
  * @summary Rejects with the message of the server when a route refuses.
  * @class VoiceClient
  * @implements VoiceTransport
+ * @implements VoiceSettingsTransport
  * @category Plugins
  */
-export class VoiceClient implements VoiceTransport {
+export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
   private readonly baseUrl: string;
   private readonly token?: string;
   private readonly fetchImpl: typeof fetch;
@@ -91,7 +127,60 @@ export class VoiceClient implements VoiceTransport {
     await this.call<{ cancelled: boolean }>("POST", "cancel");
   }
 
-  private async call<T>(method: "GET" | "POST", route: string, body?: unknown): Promise<T> {
+  settings(): Promise<VoiceSettings> {
+    return this.call("GET", "settings");
+  }
+
+  save(patch: Partial<VoiceSettings>): Promise<VoiceSettings> {
+    return this.call("PUT", "settings", patch);
+  }
+
+  gpu(): Promise<VoiceGpuView> {
+    return this.call("GET", "gpu");
+  }
+
+  setGpu(on: boolean): Promise<VoiceGpuView> {
+    return this.call("POST", `gpu/${on ? "enable" : "disable"}`);
+  }
+
+  async models(): Promise<VoiceModelView[]> {
+    return (await this.call<{ items: VoiceModelView[] }>("GET", "models")).items;
+  }
+
+  installModel(id: string): Promise<VoiceInstallState> {
+    return this.call("POST", `models/${encodeURIComponent(id)}/install`);
+  }
+
+  cancelModel(id: string): Promise<VoiceInstallState> {
+    return this.call("POST", `models/${encodeURIComponent(id)}/cancel`);
+  }
+
+  removeModel(id: string): Promise<VoiceInstallState> {
+    return this.call("DELETE", `models/${encodeURIComponent(id)}`);
+  }
+
+  health(): Promise<VoiceHealthView> {
+    return this.call("GET", "health");
+  }
+
+  fix(id: string): Promise<VoiceInstallState> {
+    return this.call("POST", `health/${encodeURIComponent(id)}/fix`);
+  }
+
+  cancelFix(id: string): Promise<VoiceInstallState> {
+    return this.call("POST", `health/${encodeURIComponent(id)}/cancel`);
+  }
+
+  transcribe(pcm: string, signal?: AbortSignal): Promise<{ text: string; engine: string }> {
+    return this.call("POST", "transcriptions", { pcm }, signal);
+  }
+
+  private async call<T>(
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    route: string,
+    body?: unknown,
+    signal?: AbortSignal
+  ): Promise<T> {
     let response: Response;
     try {
       response = await this.fetchImpl(`${this.baseUrl}/voice/${route}`, {
@@ -102,6 +191,7 @@ export class VoiceClient implements VoiceTransport {
           ...(this.token && { Authorization: `Bearer ${this.token}` }),
         },
         ...(body !== undefined && { body: JSON.stringify(body) }),
+        ...(signal && { signal }),
       });
     } catch (error: unknown) {
       throw new HarnessError(
