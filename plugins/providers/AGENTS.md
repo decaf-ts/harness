@@ -20,9 +20,11 @@
   `src/ui/i18n`, and `provideHarnessProviders()` answers the core contract `HARNESS_PROVIDERS_API`; the core
   `src/ui` never imports this plugin. `DcfHarnessProvidersService` is `providedIn: "root"`: the settings page
   draws the section outside the injector of the plugin.
+- `src/cli/` is the second entry (`cliBundle`): the CLIs installed on this computer, as providers without address or
+  key. It may import `src/shared`; `src/shared` and `src/backend` never import it. See "The CLIs" below.
 - One adapter by protocol: `openai-completions` is `"*"` and uses the client of core; each provider of another
   protocol gets its own adapter, registered by its id while the protocol stays. No provider address, model or
-  key name ships. Vendor packages are dependencies of this package only; core gets none.
+  key name ships, except in the folder of a CLI driver, `src/cli/backend/<cli>/`. Vendor packages are dependencies of this package only; core gets none.
 
 ## Rules
 
@@ -55,9 +57,30 @@
   request before it is what it was (`backend/llm/prompt.ts`). It never goes to a screen, export or log line.
 - The AI SDK needs Node 22.
 
+## The CLIs (`src/cli`)
+
+- `backend/CliService.ts` (`harness-cli`) is the only entry: every method receives which CLI. Its parts are `models`,
+  `quota`, `conversations` and `profiles`, one file each in `backend/services/`, with their routes in `backend/http/`.
+- `backend/CliDriver.ts` is the contract. Another CLI is one folder with its driver and one line in `backend/drivers.ts`. No other
+  file of `src/cli` has the name of a program: a test reads them, comments included.
+- Every process starts through `CliProcesses` (`config.processes`), in a group of its own. It ends with the CLI, the plugin
+  and the server, with what it started. Its log never has an argument, a variable or a line of output.
+- A CLI receives the variables of the server without the ones of the harness and the keys of the providers; the
+  driver takes out what changes account, address or model; then come the variables of the user.
+- A login that expired and can be renewed starts nothing but a conversation: its renewal token works once. A driver
+  answers `stale`, and `CliService` completes it with the last known login.
+- `CliProvider` is the one settings model of this part. The default profile is its field `profile`. Secrets are in the encrypted
+  store, by `cliSecretName`; no answer has their value.
+- The provider id is `<cli>-cli` (`cliProviderId`). Its contribution carries the service class: the selector binds a registered
+  adapter only to a provider with an address.
+- The program is asked for its version and login also while the CLI is off, as the settings show both; each question ends
+  before the answer.
+
 ## Tests
 
 `tests/unit/**/*.test.ts` here (`formats.test.ts` runs each AI SDK protocol against the local server
-of `formats-server.ts`), the built server in
+of `formats-server.ts`), the CLIs in `tests/unit/cli/`, the built server in
 `tests/integration/server/providers-registration.test.ts` of the repository, and the screen in
-`src/ui/layout/ProvidersLayoutModel.spec.ts`. No test reaches a real provider.
+`src/ui/layout/ProvidersLayoutModel.spec.ts`. The built server with
+a fake `claude` is `tests/integration/server/cli-provider.*.test.ts`; its tests give their own `PATH`, as the real program may be
+on the one of the computer. No test reaches a real provider or starts a real CLI.

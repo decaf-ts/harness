@@ -178,6 +178,31 @@ A stored provider with the address of the environment one (`HARNESS__LLM__*`), t
 it: the environment provider leaves every list, and a saved default or a conversation that names it goes to
 the stored provider. Delete the row, or change its address, and the environment provider is listed again.
 
+## The CLIs of this computer
+
+`src/cli` offers a program installed on this computer, which uses its own login, as a provider of the chat. Today it
+knows Claude Code (`claude`), with the provider id `claude-cli`. A CLI starts off and isolated.
+
+| Method | Path | Body | Response |
+|:--|:--|:--|:--|
+| `GET` | `/cli` | - | `CliSummary[]`: installed, version, signed in, account, plan, on. |
+| `GET` | `/cli/:id` | - | `CliView`: the same, with the settings and the models. |
+| `PUT` | `/cli/:id` | `CliUpdateRequest` | The `CliView` after it. Only the given fields change. |
+| `POST` | `/cli/:id/models` | - | The `CliView` with the models the CLI announces. |
+| `GET` | `/cli/:id/usage` | `?profile=&refresh=1` | `CliUsage`: the quota of the plan. |
+| `GET`, `POST` | `/cli/:id/profiles` | `{ name }` | The logins of the CLI; a new one. |
+| `PUT`, `DELETE` | `/cli/:id/profiles/:profile` | `CliProfileUpdateRequest` | The login after it; `{}`. |
+
+A part that is not made yet answers `501`. An unknown CLI is `404`, a bad value `400`, and a CLI that is not installed or
+not signed in `409` where it has to be asked.
+
+- `command` is an absolute path or a name on `PATH`; empty, the installed one. `timeLimit` is in minutes, from 1 to 1440.
+- `environment` is a list of `{ name, value, secret }`. The value of a secret one is stored encrypted and never answered; sent without a
+  value, it keeps the stored one.
+- `mcpServers` is a list of `{ name, command | url, enabled }`, given to the CLI while it is `isolated`.
+- `models` gives the order and the switches of the models the CLI announced; it adds and removes none.
+- `stale: true` marks a last known state. With a login that expired and can be renewed, only a conversation starts the program.
+
 ## Models
 
 - A provider may have no model: it is stored, its connection test and its model
@@ -204,7 +229,7 @@ the stored provider. Delete the row, or change its address, and the environment 
 
 ## Persistence
 
-The plugin owns two decaf models and persists them through the existing
+The plugin owns five decaf models and persists them through the existing
 `ModelService`/adapter stack; there is no separate migration or serialization
 format:
 
@@ -212,6 +237,9 @@ format:
 |:--|:--|:--|
 | `CustomProvider` | `harness_provider_settings` | One row per custom provider, keyed by provider id. |
 | `ProviderDefault` | `harness_provider_defaults` | The singleton default selection, keyed by id `default`. |
+| `CliProvider` | `harness_cli_providers` | The settings of one CLI, keyed by its id. |
+| `CliProfile` | `harness_cli_profiles` | One login of a CLI: its name and the last known account and plan, never the login. |
+| `CliSession` | `harness_cli_sessions` | The session a CLI keeps for one conversation. |
 
 - `models` is a list of records inside the row. A row of an older version, with
   models as text or without `protocol`, is read as `{ id }` and
