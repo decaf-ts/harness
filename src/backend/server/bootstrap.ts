@@ -31,6 +31,8 @@ import "../core/scoping/ScopedCredentialResolver";
 import "../core/credentials/secretStore";
 import "../core/externals/ExternalInstallerService";
 import type { ExternalInstallerService } from "../core/externals/ExternalInstallerService";
+import "../core/gpu/GpuDriverService";
+import type { GpuDriverService } from "../core/gpu/GpuDriverService";
 import "../core/studio/AgentProfileService";
 import "../core/hierarchy/AgentHierarchyService";
 import "../core/agentic/AgenticRunService";
@@ -1713,6 +1715,7 @@ export async function bootstrapHarnessServer(
   const defaultScope = { organizationId: DEFAULT_ORGANIZATION_ID };
   const secretStore = Service.get<HarnessSecretStore>("harness-secret-store");
   const installer = Service.get<ExternalInstallerService>("harness-external-installer");
+  const gpu = Service.get<GpuDriverService>("harness-gpu-driver").configure({ installer });
   const credentialStore = new HarnessCredentialStore(secretStore);
   const defaultOrgResolver = scopedCredentialResolver(
     effectiveBindings,
@@ -1868,6 +1871,7 @@ export async function bootstrapHarnessServer(
       llmCore,
       secrets: secretStore,
       installer,
+      gpu,
       plugins: loader,
       pluginWatcher,
       contributions,
@@ -1966,6 +1970,7 @@ export async function bootstrapHarnessServer(
       "registry",
       "llmCore",
       "installer",
+      "gpu",
       "plugins",
       "contributions",
       "pluginHttp",

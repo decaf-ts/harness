@@ -14,6 +14,7 @@ import { VoiceHealthController } from "./http/VoiceHealthController.js";
 import { VoiceController } from "./http/VoiceController.js";
 import { VoiceModelsController } from "./http/VoiceModelsController.js";
 import { VoiceTranscriptionController } from "./http/VoiceTranscriptionController.js";
+import type { VoiceGpuDrivers } from "./install/gpu.js";
 import type { VoiceInstaller } from "./install/installer.js";
 import { VoiceHealthService } from "./services/VoiceHealthService.js";
 import type { VoiceGpuService } from "./services/VoiceGpuService.js";
@@ -47,6 +48,11 @@ interface InstallerCapableContext extends PluginContext {
   readonly installer?: VoiceInstaller;
 }
 
+/** The graphics drivers of the host, when it has them. */
+interface GpuCapableContext extends PluginContext {
+  readonly gpu?: VoiceGpuDrivers;
+}
+
 /**
  * @description Voice harness bundle
  * @summary Registers the `VoiceSettings` model, the `/voice` controllers, the install plans of FFmpeg, the engines, the
@@ -57,7 +63,9 @@ interface InstallerCapableContext extends PluginContext {
 export const voiceBundle = defineBundle({
   name: "voice",
   register(context: PluginContext): void {
-    const ctx = context as ControllerCapableContext & ModelCapableContext & SecretCapableContext & InstallerCapableContext;
+    const ctx = context as ControllerCapableContext & ModelCapableContext & SecretCapableContext &
+      InstallerCapableContext &
+      GpuCapableContext;
     if (typeof ctx.registerModel === "function") {
       ctx.effect(ctx.registerModel(VoiceSettings));
     }
@@ -75,7 +83,7 @@ export const voiceBundle = defineBundle({
     const models = Service.get<VoiceModelsService>("harness-voice-models");
     ctx.effect(models.attach(ctx.installer, settings, health, { card: () => gpu.card() }));
     // After the models, so its health row follows theirs.
-    ctx.effect(gpu.attach(ctx.installer, settings, health));
+    ctx.effect(gpu.attach(ctx.gpu, settings, health));
     const transcription = Service.get<VoiceTranscriptionService>("harness-voice-transcription");
     const stop = transcription.attach(settings, models, gpu);
     ctx.effect(() => {

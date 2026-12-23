@@ -57,20 +57,21 @@ describe("harness server integration: voice pieces, models and card", () => {
     const settings = await libService<any>("harness-voice-settings");
     const health = await libService<any>("harness-voice-health");
     const gpu = await libService<any>("harness-voice-gpu");
+    const drivers = await libService<any>("harness-gpu-driver");
     const models = await libService<any>("harness-voice-models");
     // No download and no real card: the fakes answer.
     installer.configure({ fetch: async () => new Response("no", { status: 404 }) });
     attachGpu = () => {
       installer.configure({ fetch: async () => new Response("no", { status: 404 }) });
-      gpu.attach(installer, settings, health, {
-        platform: "linux",
-        arch: "x64",
+      drivers.configure({
+        installer,
         pollMs: 5,
         run: async () => {
           if (!card) throw new Error("no card");
           return card;
         },
       });
+      gpu.attach(drivers, settings, health, { platform: "linux", arch: "x64" });
       models.attach(installer, settings, health, { platform: "linux", arch: "x64", pollMs: 5 });
     };
     attachGpu();

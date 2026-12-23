@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Injectables } from "@decaf-ts/injectable-decorators";
+import { GpuDriverService, type GpuDriverOptions } from "../../../../src/backend/core/gpu/GpuDriverService.js";
 import type { VoiceInstallPlan } from "../../src/backend/install/installer.js";
 import { VoiceGpuService, type VoiceGpuOptions } from "../../src/backend/services/VoiceGpuService.js";
 import { VoiceHealthService } from "../../src/backend/services/VoiceHealthService.js";
@@ -20,6 +21,7 @@ const VOICE_SERVICE_KEYS = [
   "harness-voice-settings",
   "harness-voice-models",
   "harness-voice-gpu",
+  "harness-gpu-driver",
   "harness-voice-transcription",
   "harness-voice-health",
 ];
@@ -223,7 +225,7 @@ export function piece(seconds = 0.1): string {
 export async function voiceStack(
   options: {
     models?: VoiceModelsOptions;
-    gpu?: VoiceGpuOptions;
+    gpu?: VoiceGpuOptions & Pick<GpuDriverOptions, "run" | "pollMs">;
     transcription?: VoiceTranscriptionOptions;
   } = {}
 ) {
@@ -245,11 +247,14 @@ export async function voiceStack(
     card: () => gpu.card(),
     ...options.models,
   });
-  const offGpu = gpu.attach(installer, settings, health, {
+  const drivers = new GpuDriverService().configure({
+    installer,
+    pollMs: options.gpu?.pollMs ?? 5,
+    run: options.gpu?.run ?? (async () => Promise.reject(new Error("no card"))),
+  });
+  const offGpu = gpu.attach(drivers, settings, health, {
     platform: "linux",
     arch: "x64",
-    pollMs: 5,
-    run: async () => Promise.reject(new Error("no card")),
     ...options.gpu,
   });
   const transcription = new VoiceTranscriptionService();

@@ -76,6 +76,7 @@ const KEY_CAPABILITIES: Readonly<
   agents: ["services"],
   secrets: ["services"],
   installer: ["services"],
+  gpu: ["services"],
   llm: ["llm", "services"],
   llmCore: ["llm"],
   plugins: ["services"],

@@ -98,7 +98,7 @@ export function gpuPlan(
   platform: string,
   arch: string,
   load: (entry: string) => Promise<void>
-): VoiceInstallPlan | undefined {
+): Extract<VoiceInstallPlan, { downloads: unknown }> | undefined {
   const pack = VOICE_GPU_PACKS[`${platform}-${arch}`]?.[variant];
   if (!pack) return undefined;
   return {

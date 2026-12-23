@@ -15,6 +15,9 @@ skill `harness-settings`.
   holds `VoiceSettingsService` (`harness-voice-settings`, encrypted-store credential handling),
   `VoiceService` (`harness-voice`, the status), `VoiceTranscriptionService`,
   `VoiceModelsService`, `VoiceGpuService` and `VoiceHealthService`.
+  `VoiceGpuService` only declares to `ctx.gpu` (local types in `install/gpu.ts`) the Whisper
+  packs, their load check, the switch in the settings and the health row: card detection,
+  CUDA/Vulkan order, install, fallback and libraries are the core `GpuDriverService`.
 - `src/ui/`: `plugin.ts` (`VoicePlugin`), `panels.ts` (the `chat-region.composer.microphone`
   seat), `transport/voice.client.ts` (routes, the `VOICE_TRANSPORT` and `VOICE_SETTINGS_TRANSPORT`
   tokens), `components/mic-button/`, `components/capture-bar/`, the settings section (`layout/`, one component for each card,

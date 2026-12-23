@@ -2,7 +2,7 @@
  * @module harness-voice/shared/catalog
  * @description The models, engines and graphics packs the voice plugin can install
  * @summary Everything is pinned here by address and hash: nothing of a request names a download.
- * The recommendation and the reading of the card are ported from the DSH (`tools/voice/host`).
+ * The recommendation is ported from the DSH (`tools/voice/host`).
  */
 
 import type { VoiceInstallState } from "./health.js";
@@ -181,47 +181,6 @@ const PARAKEET_LANGUAGES = new Set(
 );
 
 /**
- * @description The drivers a card takes, the preferred one first
- * @param {VoiceGpuCard | null} card - the card of the machine.
- * @return {VoiceGpuVariant[]} empty without a card.
- */
-export function gpuVariants(card: VoiceGpuCard | null | undefined): VoiceGpuVariant[] {
-  if (!card) return [];
-  return card.vendor === "nvidia" && card.computeCapability >= 6.1 ? ["cuda", "vulkan"] : ["vulkan"];
-}
-
-/**
- * @description Reads `nvidia-smi --query-gpu=name,compute_cap --format=csv,noheader`
- * @param {string} output - what the program printed.
- * @return {VoiceGpuCard | null} the weakest card listed, or `null`.
- */
-export function parseNvidiaSmi(output: string): VoiceGpuCard | null {
-  const cards = output.split(/\r?\n/).flatMap((line) => {
-    const [name = "", capability = ""] = line.split(",").map((part) => part.trim());
-    const computeCapability = Number(capability);
-    return name && capability && Number.isFinite(computeCapability)
-      ? [{ vendor: "nvidia" as const, name, computeCapability }]
-      : [];
-  });
-  return cards.sort((left, right) => left.computeCapability - right.computeCapability)[0] ?? null;
-}
-
-/**
- * @description Reads `lspci -mm` for an AMD or Intel card
- * @param {string} output - what the program printed.
- * @return {VoiceGpuCard | null} the first one, or `null`.
- */
-export function parseLspci(output: string): VoiceGpuCard | null {
-  const line = output
-    .split(/\r?\n/)
-    .find((row) => /VGA compatible controller|3D controller/i.test(row) && /AMD|ATI\b|Intel/i.test(row));
-  if (!line) return null;
-  // The class and the maker are quoted too; the name of the device is the third quoted field.
-  const quoted = [...line.matchAll(/"([^"]*)"/g)].map((match) => match[1]);
-  return { vendor: /AMD|ATI\b/i.test(line) ? "amd" : "intel", name: quoted[2] ?? line };
-}
-
-/**
  * @description The model recommended for this machine
  * @summary A small machine gets `base`, a machine with a card `turbo`, a language Parakeet
  * covers Parakeet, any other `small`.
@@ -235,7 +194,7 @@ export function recommendModel(machine: {
   locale?: string;
 }): string {
   if (machine.totalRamBytes < 8 * 1024 ** 3 || machine.cpuCores < 4) return "base";
-  if (gpuVariants(machine.card).length) return "turbo";
+  if (machine.card) return "turbo";
   const language = (machine.locale ?? "").split(/[-_.]/)[0]?.toLowerCase() ?? "";
   return PARAKEET_LANGUAGES.has(language) ? PARAKEET_MODEL_ID : "small";
 }
