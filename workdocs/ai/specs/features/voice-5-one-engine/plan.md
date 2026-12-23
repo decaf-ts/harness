@@ -1,6 +1,6 @@
 # Voice 5: one engine chosen by the user, and the settings screen of the DSH
 
-**Status**: waiting for the owner's approval. Nothing is built before he gives it.
+**Status**: never approved and not to be built as one. The owner asked for small specs (AD-084): S4 went to `voice-5a-microphone`; the rest is the source of the next ones.
 
 ## Problem
 
