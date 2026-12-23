@@ -4,6 +4,7 @@
     [className]="resolvedTheme().root + ' ' + className()"
     data-testid="main"
   >
+    <ngx-decaf-harness-settings-failure [class]="resolvedTheme().failure" />
     @if (!bare() && title()) {
       <ngx-decaf-card-title
         [className]="tabs() ? resolvedTheme().hiddenTitle : resolvedTheme().title"

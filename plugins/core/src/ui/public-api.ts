@@ -6,7 +6,7 @@ export { GeneralSettings } from "../shared/models/GeneralSettings";
 export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
 export * from "./shell";
-export { HarnessSettingsHandler } from "./handlers/settings.handler";
+export { HarnessSettingsHandler, settingsFailureReason } from "./handlers/settings.handler";
 export type { HarnessSettingsNotice } from "./handlers/settings.handler";
 export { focusAfterDelete } from "./helpers/row-focus";
 export {
@@ -30,6 +30,8 @@ export { DcfHarnessSettingsDeleteDialogComponent } from "./components/settings/d
 export type { IHarnessSettingsDeleteDialogTheme } from "./components/settings/delete-dialog/theme";
 export { DcfHarnessSettingsEmptyComponent } from "./components/settings/empty/empty.component";
 export type { IHarnessSettingsEmptyTheme } from "./components/settings/empty/theme";
+export { DcfHarnessSettingsFailureComponent } from "./components/settings/failure/failure.component";
+export type { IHarnessSettingsFailureTheme } from "./components/settings/failure/theme";
 export { DcfHarnessSettingsFormComponent } from "./components/settings/form/form.component";
 export { DcfHarnessSettingsGroupComponent } from "./components/settings/group/group.component";
 export { DcfHarnessSettingsItemComponent } from "./components/settings/item/item.component";
@@ -48,7 +50,7 @@ export { DcfHarnessSettingsTabsComponent } from "./components/settings/tabs/tabs
 export type { IHarnessSettingsTab } from "./components/settings/tabs/tabs.component";
 export type { IHarnessSettingsTabsTheme } from "./components/settings/tabs/theme";
 export { DcfHarnessSettingsStateService } from "./services/settings-state.service";
-export type { HarnessSettingsSwitch } from "./services/settings-state.service";
+export type { HarnessSettingsFailure, HarnessSettingsSwitch } from "./services/settings-state.service";
 export {
   DcfHarnessSettingsSaveQueueService,
   SETTINGS_REQUEST_LIMIT_MS,

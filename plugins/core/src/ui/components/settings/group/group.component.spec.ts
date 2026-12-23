@@ -113,17 +113,23 @@ describe("DcfHarnessSettingsGroupComponent", () => {
     expect(input("repeat").value).toBe("11");
   });
 
-  it("says that a save failed, keeps what was typed and sends it again with Retry", async () => {
+  it("leaves a save that failed to the page, keeps what was typed and draws no box in the card", async () => {
     const { save } = open();
     await until(() => expect(input("reply")).not.toBeNull());
-    save.mockRejectedValueOnce(new Error("no answer"));
+    save.mockRejectedValueOnce(new Error("no space"));
     type("reply", "hi");
-    await until(() => expect(find('[data-testid="settings-card-error"]')?.textContent).toContain("no answer"));
-    expect(find('[data-testid="settings-card-error"] [role="alert"]')).not.toBeNull();
+    await until(() => expect(TestBed.inject(DcfHarnessSettingsStateService).failures()).toHaveLength(1));
+    expect(find('[role="alert"]')).toBeNull();
     expect(input("reply").value).toBe("hi");
-    find('[data-testid="settings-card-retry"] button')!.click();
-    await until(() => expect(find('[data-testid="settings-card-error"]')).toBeNull());
-    expect(save.mock.calls).toEqual([[API, { reply: "hi" }], [API, { reply: "hi" }]]);
+  });
+
+  it("shows a refusal under the field the server names", async () => {
+    const { save } = open();
+    await until(() => expect(input("reply")).not.toBeNull());
+    save.mockRejectedValueOnce(new Error("reply must be shorter"));
+    type("reply", "hi");
+    await until(() => expect(input("reply").closest('[data-testid="settings-item"]')!.textContent).toContain("reply must be shorter"));
+    expect(TestBed.inject(DcfHarnessSettingsStateService).failures()).toEqual([]);
   });
 
   it("draws the defaults disabled while the plugin is off, asks nothing, and reads them once it is on", async () => {
@@ -150,10 +156,10 @@ describe("DcfHarnessSettingsGroupComponent", () => {
 
   it("shows the wait, then a failed load with Retry", async () => {
     const { load } = open();
-    load.mockRejectedValueOnce(new Error("offline"));
+    load.mockRejectedValueOnce(new Error("no disk"));
     fixture.detectChanges();
     expect(find("ngx-decaf-spinner")).not.toBeNull();
-    await until(() => expect(find('[data-testid="settings-card-error"]')?.textContent).toContain("offline"));
+    await until(() => expect(find('[data-testid="settings-card-error"]')?.textContent).toContain("no disk"));
     expect(find("form")).toBeNull();
     find('[data-testid="settings-card-retry"] button')!.click();
     await until(() => expect(input("reply")).not.toBeNull());

@@ -181,6 +181,9 @@ describe('settings form save', () => {
     fixture.detectChanges();
   }
 
+  /** What could not be saved, over the page. */
+  const alert = (): HTMLElement | null => root().querySelector('[data-testid="settings-failure"] [role="alert"]');
+
   it('does not clip the menus and select panels that open past the card', async () => {
     await open('branding-form', 'heroHeadline', 'Hello');
     expect(root().querySelector('[data-testid="main"] .dcf-card')?.classList).toContain('overflow-visible!');
@@ -365,7 +368,7 @@ describe('settings form save', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(send).not.toHaveBeenCalled();
       expect([success.mock.calls, failure.mock.calls]).toEqual([[], []]);
-      expect(root().querySelector('[data-testid="main-save-error"]')).toBeNull();
+      expect(alert()).toBeNull();
     });
 
     it('draws no row for a plugin that is always on', async () => {
@@ -409,6 +412,19 @@ describe('settings form save', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect([field('budget') === budget, budget.value]).toEqual([true, '250']);
       expect(api['updateWorkflowPreferences']).not.toHaveBeenCalled();
+    });
+
+    it('drops the failure of a save when the plugin is turned off', async () => {
+      api['pluginStatuses'].mockResolvedValue([status('workflow', true)]);
+      const budget = await open('workflow', 'budget', '100');
+      api['updateWorkflowPreferences'] = vi.fn().mockRejectedValue(new Error('refused'));
+      type(budget, '250');
+      await until(() => expect(alert()).not.toBeNull());
+      api['setPluginEnabled'].mockResolvedValue(status('workflow', false));
+      api['pluginStatuses'].mockResolvedValue([status('workflow', false)]);
+      active()!.click();
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      await until(() => expect(alert()).toBeNull());
     });
 
     it('moves the row back when it could not be turned on', async () => {
@@ -599,11 +615,38 @@ describe('settings form save', () => {
 
     type(input, 'Typed');
     submit();
-    await until(() => expect(failure).toHaveBeenCalledTimes(1));
+    await until(() => expect(alert()?.textContent).toContain('settings.failure.save save refused'));
+    expect(failure).not.toHaveBeenCalled();
     expect(field('heroHeadline')).toBe(input);
     expect(input.value).toBe('Typed');
-    expect(root().querySelector('[data-testid="main-save-error"]')?.textContent).toContain('save refused');
+    // Over the page: before its title, and in no card.
+    expect(alert()!.compareDocumentPosition(root().querySelector('[data-testid="settings-page-title"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(root().querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(alert()!.closest('.dcf-card')).toBeNull();
     expect(api['generalSettings']).toHaveBeenCalledTimes(1);
+    preferences['saveGeneral'].mockResolvedValue(undefined);
+    type(input, 'Typed again');
+    alert()!.querySelector('button')!.click();
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(preferences['saveGeneral'].mock.lastCall![0]).toMatchObject({ heroHeadline: 'Typed again' });
+    await until(() => expect(alert()).toBeNull());
+  });
+
+  it('drops the failure when another section is opened, and tells one of a section that was left with a toast', async () => {
+    const input = await open('branding-form', 'heroHeadline', 'Hello');
+    preferences['saveGeneral'].mockRejectedValueOnce(new Error('save refused'));
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(alert()).not.toBeNull());
+    const late = deferred<void>();
+    preferences['saveGeneral'].mockReturnValueOnce(late.promise);
+    submit();
+    await TestBed.inject(Router).navigateByUrl('/settings/workflow');
+    await until(() => expect(field('budget')?.value).toBe('100'));
+    expect(alert()).toBeNull();
+    late.reject(new Error('refused later'));
+    await until(() => expect(failure).toHaveBeenCalledExactlyOnceWith('settings.failure.save refused later'));
+    expect(alert()).toBeNull();
   });
 
   it('keeps the saved form when the refresh after the save fails', async () => {
@@ -889,8 +932,7 @@ describe('settings form save', () => {
       await until(() => expect(button().disabled).toBe(true));
       await vi.advanceTimersByTimeAsync(30_000);
       await until(() => expect(button().disabled).toBe(false));
-      expect(failure).toHaveBeenCalledTimes(1);
-      expect(root().querySelector('[data-testid="main-save-error"]')?.textContent).toContain('30');
+      expect(alert()!.textContent).toContain('settings.failure.save settings.failure.offline');
       expect(input.value).toBe('Typed');
     });
 
@@ -1052,14 +1094,15 @@ describe('settings form save', () => {
       const input = await open('branding', 'heroHeadline', 'Hello');
       preferences['saveGeneral'].mockRejectedValueOnce(new Error('save refused'));
       type(input, 'Typed');
-      const error = (): Element | null => root().querySelector('[data-testid="main-save-error"]');
-      await until(() => expect(error()?.textContent).toContain('save refused'));
+      await until(() => expect(alert()?.textContent).toContain('save refused'));
       await settle();
-      expect(error()).not.toBeNull();
+      // One for the whole page, whichever of its groups failed.
+      expect(root().querySelectorAll('ngx-decaf-harness-settings-failure')).toHaveLength(1);
+      expect(alert()).not.toBeNull();
       expect(input.value).toBe('Typed');
-      root().querySelector<HTMLElement>('[data-testid="main-save-retry"] button, button[data-testid="main-save-retry"]')!.click();
+      alert()!.querySelector('button')!.click();
       await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(2));
-      await until(() => expect(error()).toBeNull());
+      await until(() => expect(alert()).toBeNull());
     });
 
     it('shows a refused field in its row', async () => {
@@ -1072,6 +1115,7 @@ describe('settings form save', () => {
       );
       await settle();
       expect(preferences['saveWorkspace']).toHaveBeenCalledTimes(1);
+      expect([alert(), failure.mock.calls]).toEqual([null, []]);
     });
 
     it('keeps what was typed in a tab after visiting the other', async () => {

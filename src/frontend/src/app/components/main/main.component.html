@@ -45,23 +45,6 @@
           [handlers]="renderHandlers"
           (listenEvent)="handleRendererEvent($event)"
         />
-        @if (submitError(); as message) {
-          <div [class]="theme.error" role="alert" data-testid="main-save-error">
-            <p class="m-0">{{ message }}</p>
-            @if (autosave()) {
-              <ngx-decaf-button
-                type="button"
-                color="danger"
-                fill="outline"
-                size="small"
-                data-testid="main-save-retry"
-                (clickEvent)="commit()"
-              >
-                {{ "settings.retry" | translate }}
-              </ngx-decaf-button>
-            }
-          </div>
-        }
       </ngx-decaf-harness-settings-card>
       @if (resolvedBelow(); as below) {
         <ngx-decaf-harness-settings-card [title]="belowHeading()">
@@ -129,7 +112,7 @@
             {{ "settings.loadError" | translate }}
           </p>
           @if (resolvedError(); as message) {
-            <p [class]="theme.stateText">{{ message }}</p>
+            <p [class]="theme.stateText">{{ message | translate }}</p>
           }
           <ngx-decaf-button
             type="button"

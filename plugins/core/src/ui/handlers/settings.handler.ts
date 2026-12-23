@@ -17,17 +17,33 @@ export interface HarnessSettingsNotice {
   readonly kind: "saved" | "failed";
   /** Translation key. */
   readonly text: string;
-  /** Values of the text; `reason` is written after it, as the server gave it. */
+  /** Values of the text; `reason` is written after it: a translation key, or the text of the server. */
   readonly values?: Readonly<Record<string, unknown>>;
-  /** Tries again, when that makes sense. */
+  /** Tries again; none when the screen is gone, or when there is nothing to try. */
   readonly retry?: () => void;
+  /** The field that shows the refusal, when the server named one. */
+  readonly field?: string;
+}
+
+/** What the browsers and the time limit say when there was no answer. */
+const NO_ANSWER = /failed to fetch|networkerror|load failed|fetch failed|did not answer in \d+ seconds/i;
+
+/**
+ * @description Why a request failed, for the user
+ * @param {unknown} error - what it rejected with.
+ * @returns {string} the text of the server, or the translation key of a server that did not answer.
+ * @function settingsFailureReason
+ */
+export function settingsFailureReason(error: unknown): string {
+  const reason = formatValidationError(error);
+  return NO_ANSWER.test(reason) ? "settings.failure.offline" : reason;
 }
 
 /**
  * @description Base of the handler of every settings screen
  * @summary A plugin writes `load` and `save`, and nothing else unless it must. The base does the rest, the same way for all: it
  * finds what changed, sends one request at a time with the newest values last, gives up after the time limit, puts a refusal under
- * the field it names or in `error`, keeps what was typed, tells the user (`notify`) and stops everything while the plugin of the page is off.
+ * the field it names or over the page, keeps what was typed, tells the user (`notify`) and stops everything while the plugin of the page is off.
  *
  * It is the event handler of the library, with an instance for each screen, made in an injection context: `new XHandler()` in a
  * field of the component, or the class in the `handler` input of `ngx-decaf-harness-settings-group`. It does not use
@@ -64,14 +80,21 @@ export abstract class HarnessSettingsHandler<T = HarnessPluginSettings, C = Part
   readonly loaded = signal<T | null>(null);
   /** What the server holds, after the last read or save. */
   readonly values = signal<T | null>(null);
-  /** Why the last read or save failed; the one of a save stays until another save is done. */
+  /** Why nothing could be read: the card that has nothing to draw shows it. Any other failure goes to `notify`. */
   readonly error = signal("");
   /** Whether a request is on its way. */
   readonly busy = signal(false);
 
   constructor() {
     super();
-    inject(DestroyRef).onDestroy(() => (this.alive = false));
+    inject(DestroyRef).onDestroy(() => {
+      this.alive = false;
+      this.forget();
+    });
+    // A plugin that was turned off has nothing to try again.
+    effect(() => {
+      if (!this.on()) untracked(() => this.forget());
+    });
   }
 
   /** Reads everything there is. */
@@ -102,8 +125,12 @@ export abstract class HarnessSettingsHandler<T = HarnessPluginSettings, C = Part
       if (!this.alive) return;
       this.values.set(values);
       this.loaded.set(values);
+      this.forget();
     } catch (error: unknown) {
-      if (this.alive) this.error.set(formatValidationError(error));
+      if (!this.alive) return;
+      const reason = settingsFailureReason(error);
+      if (this.values()) this.notify({ kind: "failed", text: "settings.failure.load", values: { reason }, retry: () => void this.read() });
+      else this.error.set(reason);
     } finally {
       if (this.alive) this.busy.set(false);
     }
@@ -144,7 +171,7 @@ export abstract class HarnessSettingsHandler<T = HarnessPluginSettings, C = Part
       else if (control && String(control.value ?? "") !== String(known[field] ?? "")) changed[field] = control.value;
     }
     if (Object.keys(changed).length) void this.submit(changed as C);
-    else if (!this.queue.busy(this.key())) this.error.set("");
+    else if (!this.queue.busy(this.key())) this.forget();
   }
 
   /** Sends a change after the ones on their way; says whether it was saved. */
@@ -178,10 +205,10 @@ export abstract class HarnessSettingsHandler<T = HarnessPluginSettings, C = Part
     }
   }
 
-  /** What Retry does: sends again what was not saved, or reads again when there is no form. */
-  retry(): void {
-    if (this.form && this.loaded()) this.commit();
-    else void this.read();
+  /** What Retry does with a change that failed: the form is compared again, as it may have changed; any other change is sent again. */
+  protected retry(change: C): void {
+    if (this.form) this.commit();
+    else void this.submit(change);
   }
 
   /** The change was saved. */
@@ -189,33 +216,43 @@ export abstract class HarnessSettingsHandler<T = HarnessPluginSettings, C = Part
   protected async succeeded(values: T, _change: C): Promise<void> {
     if (this.alive) {
       this.values.set(values);
-      this.error.set("");
     }
     this.notify({ kind: "saved", text: "main.settingsSavedToast" });
   }
 
-  /** The change was refused or never answered: what was typed stays, with the reason under its field, or in `error`. */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- given to what overrides it
-  protected failed(error: unknown, _change: C): void {
-    const reason = formatValidationError(error);
-    if (this.alive) {
-      const field = Object.keys(this.form?.controls ?? {}).find((name) => reason.startsWith(`${name} `));
-      const control = field && this.form?.get(field);
-      if (control) {
-        control.setErrors({ ...control.errors, server: reason });
-        control.markAsTouched();
-      } else this.error.set(reason);
+  /** The change was refused or never answered: what was typed stays, with the reason under its field or over the page. */
+  protected failed(error: unknown, change: C): void {
+    const reason = settingsFailureReason(error);
+    const field = this.alive ? Object.keys(this.form?.controls ?? {}).find((name) => reason.startsWith(`${name} `)) : undefined;
+    const control = field && this.form?.get(field);
+    if (control) {
+      control.setErrors({ ...control.errors, server: reason });
+      control.markAsTouched();
     }
-    this.notify({ kind: "failed", text: "main.settingsSaveError", values: { reason }, retry: () => this.retry() });
+    const retry = this.alive ? () => this.retry(change) : undefined;
+    this.notify({ kind: "failed", text: "settings.failure.save", values: { reason }, field, retry });
   }
 
   /**
-   * Tells the user what happened to a change. The only place of the settings that knows how: today a toast, which has no button for
-   * `retry`. To show something else, change this method.
+   * Tells the user what happened to a change. The only place of the settings that knows how: a success is a toast; a failure is the
+   * alert over the page, with Retry, until it works. A refusal with a `field` is already under it. A failure with nothing to retry,
+   * as one of a page that was left, is a toast. To show something else, change or override this method.
    */
-  notify({ kind, text, values }: HarnessSettingsNotice): void {
-    const message = [this.translator.instant(text, values), values?.["reason"]].filter(Boolean).join(" ");
+  notify({ kind, text, values, retry, field }: HarnessSettingsNotice): void {
+    const reason = String(values?.["reason"] ?? "");
+    if (kind === "saved" || field) this.forget();
+    if (field) return;
+    if (kind === "failed" && retry && this.state) {
+      this.state.fail({ owner: this, text, reason, retry });
+      return;
+    }
+    const message = [text, reason].filter(Boolean).map((part) => this.translator.instant(part, values) as string).join(" ");
     void (kind === "saved" ? getNgxToast().success(message) : getNgxToast().error(message));
+  }
+
+  /** Takes the failure of this screen away from the page. */
+  forget(): void {
+    this.state?.recover(this);
   }
 
   /** Whether something may be read or saved now. The one stop of a plugin that is off. */

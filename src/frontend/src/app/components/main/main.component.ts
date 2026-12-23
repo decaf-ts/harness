@@ -49,13 +49,12 @@ import {
   DcfHarnessSettingsPageComponent,
   DcfHarnessSettingsSaveQueueService,
   DcfHarnessSettingsStateService,
+  settingsFailureReason,
   withinLimit,
 } from "@decaf-ts/harness-core/ui";
 import {
-  formatValidationError,
   validationFieldForMessage,
 } from "@decaf-ts/harness/shared";
-import { asError } from "../../utils/errors";
 import {
   changedFields,
   fromLeaves,
@@ -154,7 +153,7 @@ export class MainComponent {
   private readonly handler = new SectionHandler({
     send: ({ save, values, changed }) => save(this.api, values, this.preferences, changed),
     saved: (save) => this.finishSave(save),
-    refused: (error, save) => this.showRefusal(error, save),
+    refused: (reason, save) => this.showRefusal(reason, save),
     allows: ({ section }) => this.resolvedSection() !== section || this.pluginOn(),
   });
   /** Page-scoped property store publishing the settings model. */
@@ -246,9 +245,6 @@ export class MainComponent {
 
   /** Whether the submit button had the focus when a save disabled it. */
   private refocusSubmit = false;
-
-  /** Last form-level save error message, or `null` when none is shown. */
-  protected readonly submitError = signal<string | null>(null);
 
   /** Field currently carrying a server validation error, or `null`. */
   private serverErrorField: string | null = null;
@@ -479,8 +475,9 @@ export class MainComponent {
     });
     effect(() => {
       this.resolvedModel();
+      this.resolvedSection();
       this.clearServerFieldError();
-      this.submitError.set(null);
+      untracked(() => this.handler.forget());
     });
     effect(() => {
       const refreshes = this.resolvedRefresh();
@@ -572,7 +569,7 @@ export class MainComponent {
     this.pageService.set(SAVING, { [section]: true });
     // With `autosave` an error stays until the value it is about is saved or changed.
     this.clearServerFieldError();
-    this.submitError.set(null);
+    this.handler.forget();
     try {
       await this.handler.saveNow({ section, save, model, values, submitted: this.fieldValues(Object.keys(model)) });
     } finally {
@@ -601,7 +598,7 @@ export class MainComponent {
     }
     const values = fromLeaves(leaves);
     if (!changedFields(values, before).length) {
-      if (!this.saving()) this.submitError.set(null);
+      if (!this.saving()) this.handler.forget();
       return;
     }
     this.pageService.set(SAVING, { [section]: true });
@@ -622,20 +619,23 @@ export class MainComponent {
       });
   }
 
-  /** Shows why a save was refused: under the field it names, else in the card. */
-  private showRefusal(error: unknown, { model }: SectionSave): string {
-    const message = formatValidationError(error);
-    // The user may have moved to another section meanwhile: its form does not own this error.
-    if (this.resolvedModel() === model) {
-      const field = validationFieldForMessage(message);
-      if (!field || !this.setServerFieldError(field, message)) this.submitError.set(message);
-    }
-    return message;
+  /**
+   * Shows a refusal under the field it names, when the form it is about is on screen, and gives how to try again: with what the form
+   * holds then. None for a section that was left: its form does not own this error.
+   */
+  private showRefusal(reason: string, save: SectionSave): { field?: string; retry?: () => void } {
+    if (this.resolvedModel() !== save.model) return {};
+    const field = validationFieldForMessage(reason);
+    if (field && this.setServerFieldError(field, reason)) return { field };
+    const retry = (): void => {
+      if (this.autosave()) this.commit();
+      else void this.handleSubmit({ ...save.values, ...this.fieldValues(Object.keys(save.values)) });
+    };
+    return { retry };
   }
 
   /** Writes what was saved in the model and refreshes the form on screen. */
   private async finishSave({ section, model, submitted }: SectionSave): Promise<void> {
-    if (this.resolvedModel() === model) this.submitError.set(null);
     // From here on, a control that differs from the model was edited after the submit.
     Object.assign(model, submitted);
     // The user may have left the section and returned to a newer form of it: refresh the one on
@@ -816,7 +816,7 @@ export class MainComponent {
         values: { name: plugin.id },
       });
     } catch (error) {
-      this.handler.notify({ kind: "failed", text: "main.pluginToggleError", values: { reason: asError(error).message } });
+      this.handler.notify({ kind: "failed", text: "main.pluginToggleError", values: { reason: settingsFailureReason(error) } });
     }
     // The switch keeps the position the user chose until the page shows the result.
     await withinLimit(Promise.resolve(this.publishToggle(section, status))).catch(() => undefined);

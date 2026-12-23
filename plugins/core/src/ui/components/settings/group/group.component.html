@@ -3,8 +3,8 @@
   [className]="className()"
   [loading]="!view() && !state().error()"
   [error]="state().error()"
-  [errorTitle]="view() ? 'main.settingsSaveError' : 'settings.card.loadFailed'"
-  (retryEvent)="state().retry()"
+  errorTitle="settings.card.loadFailed"
+  (retryEvent)="state().read()"
 >
   @if (view(); as current) {
     <ngx-decaf-renderer

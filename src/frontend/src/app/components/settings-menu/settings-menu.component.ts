@@ -25,7 +25,7 @@ import type { Model } from '@decaf-ts/decorator-validation';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
 import { isPluginActive } from '@harness/ui';
 import { pluginIcon } from '@decaf-ts/harness/shared';
-import { SETTINGS_REQUEST_LIMIT_MS, withinLimit } from '@decaf-ts/harness-core/ui';
+import { SETTINGS_REQUEST_LIMIT_MS, settingsFailureReason, withinLimit } from '@decaf-ts/harness-core/ui';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
 import {
   PLUGIN_SETTINGS,
@@ -38,7 +38,6 @@ import { HarnessApiClient } from '../../services/harness-api.client';
 import type { HarnessPluginStatus } from '../../services/harness-api.client';
 import { MenuService } from '../../services/menu.service';
 import { PageService } from '../../services/page.service';
-import { asError } from '../../utils/errors';
 import { leavesOf } from '../../utils/settings-values';
 
 /** Whether a layout says it can be drawn while its plugin is off (`static drawnWhileOff`): nothing in it then calls the plugin. */
@@ -285,7 +284,7 @@ export class SettingsMenuService {
         await this.activity.readSettingsSections();
       } catch (error) {
         if (seq === this.mainSeq)
-          this.pageService.set(PAGE, { state: 'error', error: asError(error).message, retry: () => this.loadMain(key) });
+          this.pageService.set(PAGE, { state: 'error', error: settingsFailureReason(error), retry: () => this.loadMain(key) });
         return;
       }
       if (seq !== this.mainSeq) return;
@@ -388,7 +387,7 @@ export class SettingsMenuService {
       if (stale()) return;
       this.pageService.set(page, {
         state: 'error',
-        error: asError(error).message,
+        error: settingsFailureReason(error),
         retry: () => this.loadSection(entry, page, seq),
       });
     }

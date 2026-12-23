@@ -13,11 +13,11 @@
 - `src/backend/`: `GeneralSettingsService` (`harness-general-settings`) validates, merges and stores the row
   and copies the old groups of `harness-settings` once; a failed read of them throws and stores nothing.
   `GeneralSettingsController` serves `/general-settings`. The bundle closes the generated routes.
-- `src/ui/components/settings/`: the page, its card, group, item, rows, empty state, delete question, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`src/ui/services/save-queue.service.ts`). It imports only `../shared`,
+- `src/ui/components/settings/`: the page, its card, group, item, rows, empty state, delete question, failure over the page, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`src/ui/services/save-queue.service.ts`). It imports only `../shared`,
   `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
 - `src/ui/handlers/settings.handler.ts`: `HarnessSettingsHandler`, the one behaviour of a settings screen: read, save of what changed,
-  queue, time limit, refusal, notice (`notify`, the only place that knows the toast) and the stop while the plugin is off. A plugin
+  queue, time limit, refusal, notice (`notify`, the only place that knows how the user is told: a toast for a save, the alert over the page for a failure) and the stop while the plugin is off. A plugin
   writes `load` and `save`. `MainComponent` saves through it too (`section.handler.ts` of the application). The library's
   `NgxTransactionHandler` persists whole records through a repository of the browser, which a plugin does not have.
 - `src/ui/services/settings-state.service.ts`: whether the plugin of the page is on, and the row that switches it. The application

@@ -94,15 +94,23 @@ it("leaves out a field that is not valid", async () => {
 
 it("keeps what was typed after a failure, says it and sends it again", async () => {
   const { handler, group } = await open(SpecHandler);
-  save.mockRejectedValueOnce(new Error("offline"));
+  save.mockRejectedValueOnce(new Error("no space"));
   put(group, "name", "two");
   handler.commit();
-  await vi.waitFor(() => expect(handler.error()).toBe("offline"));
+  const { failures } = screen.get(DcfHarnessSettingsStateService);
+  await vi.waitFor(() => expect(failures()).toMatchObject([{ text: "settings.failure.save", reason: "no space" }]));
   expect(group.get("name")!.value).toBe("two");
-  expect(toasts[1]).toHaveBeenCalledExactlyOnceWith("main.settingsSaveError offline");
-  handler.retry();
-  await vi.waitFor(() => expect(handler.error()).toBe(""));
+  expect(toasts[1]).not.toHaveBeenCalled();
+  // Retried and refused again, it is still one failure.
+  save.mockRejectedValueOnce(new Error("no space"));
+  failures()[0].retry();
+  await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(handler.busy()).toBe(false));
+  expect(failures()).toHaveLength(1);
+  failures()[0].retry();
+  await vi.waitFor(() => expect(failures()).toEqual([]));
   expect(stored["name"]).toBe("two");
+  expect(toasts[0]).toHaveBeenCalledTimes(1);
 });
 
 it("puts a refusal under the field it names", async () => {
@@ -111,7 +119,9 @@ it("puts a refusal under the field it names", async () => {
   put(group, "name", "two");
   handler.commit();
   await vi.waitFor(() => expect(group.get("name")!.errors).toEqual({ server: "name must be shorter" }));
-  expect([handler.error(), group.get("name")!.touched]).toEqual(["", true]);
+  expect(group.get("name")!.touched).toBe(true);
+  expect(screen.get(DcfHarnessSettingsStateService).failures()).toEqual([]);
+  for (const toast of toasts) expect(toast).not.toHaveBeenCalled();
 });
 
 it("gives up on a request that is never answered", async () => {
@@ -121,7 +131,7 @@ it("gives up on a request that is never answered", async () => {
   put(group, "name", "two");
   handler.commit();
   await vi.advanceTimersByTimeAsync(SETTINGS_REQUEST_LIMIT_MS);
-  expect(handler.error()).toContain("did not answer");
+  expect(screen.get(DcfHarnessSettingsStateService).failures()).toMatchObject([{ reason: "settings.failure.offline" }]);
   expect(handler.busy()).toBe(false);
 });
 
@@ -161,6 +171,41 @@ it("waits for a save of a screen that was left before it reads", async () => {
   expect(load).toHaveBeenCalledTimes(2);
 });
 
+it.each(["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed"])(
+  "says in our words that the server did not answer: %s",
+  async (message) => {
+    load.mockRejectedValueOnce(new TypeError(message));
+    const { handler } = await open(SpecHandler);
+    expect(handler.error()).toBe("settings.failure.offline");
+    // Nothing was read: the card says it, not the page.
+    expect(screen.get(DcfHarnessSettingsStateService).failures()).toEqual([]);
+  }
+);
+
+it("keeps each failure until its own success, and drops it when the plugin is turned off or the screen goes", async () => {
+  const { on, failures } = screen.get(DcfHarnessSettingsStateService);
+  const [first, second] = [await open(SpecHandler), await open(SpecHandler)];
+  save.mockRejectedValue(new Error("no space"));
+  for (const { handler, group } of [first, second]) {
+    put(group, "size", "2");
+    handler.commit();
+    await vi.waitFor(() => expect(failures().at(-1)?.owner).toBe(handler));
+  }
+  expect(failures()).toHaveLength(2);
+  save.mockImplementation(async (_api, values) => ({ ...stored, ...values }));
+  second.handler.commit();
+  await vi.waitFor(() => expect(failures().map(({ owner }) => owner)).toEqual([first.handler]));
+  on.set(false);
+  TestBed.tick();
+  expect(failures()).toEqual([]);
+});
+
+it("shares the failures of the page with the sections inside it", () => {
+  const inner = createEnvironmentInjector([DcfHarnessSettingsStateService], screen);
+  expect(inner.get(DcfHarnessSettingsStateService)).not.toBe(screen.get(DcfHarnessSettingsStateService));
+  expect(inner.get(DcfHarnessSettingsStateService).failures).toBe(screen.get(DcfHarnessSettingsStateService).failures);
+});
+
 it("writes nothing on a screen that is gone", async () => {
   const { handler, group } = await open(SpecHandler);
   const slow = later();
@@ -186,7 +231,7 @@ it("tells everything through one method: replaced, there is no toast and it gets
   put(group, "name", "two");
   handler.commit();
   await vi.waitFor(() => expect(notices).toHaveLength(1));
-  expect(notices[0]).toMatchObject({ kind: "failed", text: "main.settingsSaveError", values: { reason: "offline" } });
+  expect(notices[0]).toMatchObject({ kind: "failed", text: "settings.failure.save", values: { reason: "offline" } });
   notices[0].retry!();
   await vi.waitFor(() => expect(notices).toHaveLength(2));
   expect(notices[1]).toEqual({ kind: "saved", text: "main.settingsSavedToast" });

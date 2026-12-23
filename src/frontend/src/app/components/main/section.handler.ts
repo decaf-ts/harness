@@ -2,7 +2,7 @@
  * @module app/components/main/section.handler
  * @description The settings handler of a section drawn from its model.
  */
-import { HarnessSettingsHandler } from "@decaf-ts/harness-core/ui";
+import { HarnessSettingsHandler, settingsFailureReason } from "@decaf-ts/harness-core/ui";
 import type { Model } from "@decaf-ts/decorator-validation";
 import type { PluginSettingsEntry } from "../../pages/settings/plugin-settings.registry";
 
@@ -23,8 +23,8 @@ export interface SectionPage {
   send(save: SectionSave): Promise<void>;
   /** Refreshes the form after it. */
   saved(save: SectionSave): Promise<void>;
-  /** Shows the refusal in the form. */
-  refused(error: unknown, save: SectionSave): string;
+  /** Shows a refusal under the field it names; else gives how to try again, when the form is still on screen. */
+  refused(reason: string, save: SectionSave): { field?: string; retry?: () => void };
   /** Whether the plugin of the section is on. */
   allows(save: SectionSave): boolean;
 }
@@ -59,8 +59,8 @@ export class SectionHandler extends HarnessSettingsHandler<void, SectionSave> {
   }
 
   protected override failed(error: unknown, change: SectionSave): void {
-    const reason = this.page.refused(error, change);
-    this.notify({ kind: "failed", text: "main.settingsSaveError", values: { reason } });
+    const reason = settingsFailureReason(error);
+    this.notify({ kind: "failed", text: "settings.failure.save", values: { reason }, ...this.page.refused(reason, change) });
   }
 
   protected override allows(change?: SectionSave): boolean {

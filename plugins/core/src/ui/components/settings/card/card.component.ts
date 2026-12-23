@@ -70,7 +70,7 @@ export class DcfHarnessSettingsCardComponent implements IDecafComponent {
   readonly title = input<string | undefined>();
   /** Whether the content is still being read: a wait takes its place. */
   readonly loading = input(false);
-  /** Why something failed, already in the language of the user; shown under the content with Retry. */
+  /** Why the content could not be read, as text or translation key: shown in its place with Retry. A save that failed is over the page. */
   readonly error = input("");
   /** What failed, as a translation key. */
   readonly errorTitle = input("settings.card.failed");
