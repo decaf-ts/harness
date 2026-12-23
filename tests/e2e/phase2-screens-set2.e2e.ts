@@ -1426,12 +1426,6 @@ test.describe("phase-2 set 2 plugin gating", () => {
   }> = [
     { name: "evals", path: "/evals", token: "evals", testId: "evals-page" },
     {
-      name: "providers",
-      path: "/providers",
-      token: "providers",
-      testId: "providers-list",
-    },
-    {
       name: "runners",
       path: "/runners",
       token: "runners",
@@ -1473,22 +1467,7 @@ test.describe("phase-2 set 2 plugin gating", () => {
   }
 });
 
-test.describe("providers and runners screens", () => {
-  test("renders the provider catalog cards and settings", async ({ page }) => {
-    await installSet2Api(page);
-    await openApp(page, "/providers");
-
-    await expect(page.locator('[data-testid="providers-list"]')).toBeVisible();
-    await expect(page.locator('[data-testid="provider-openai"]')).toBeVisible();
-    await expect(page.locator('[data-testid="provider-openai"]')).toContainText(
-      "gpt-5-mini",
-    );
-    await expect(
-      page.locator('[data-testid="provider-anthropic"]'),
-    ).toBeVisible();
-    await screenshot(page, "providers");
-  });
-
+test.describe("runners screen", () => {
   test("renders the runner registry cards", async ({ page }) => {
     await installSet2Api(page);
     await openApp(page, "/runners");

@@ -555,7 +555,6 @@
       "studio": "Estúdio",
       "evals": "Avaliações",
       "usage": "Utilização",
-      "providers": "Fornecedores",
       "runners": "Executores",
       "routing": "Encaminhamento"
     },
@@ -643,7 +642,6 @@
     },
     "chat": {
       "title": "Decaf Harness",
-      "providerConfigured": "Fornecedor “{provider}” configurado e definido como predefinido.",
       "context": {
         "scope": "Contexto da sessão",
         "none": "Sem contexto",
@@ -2054,24 +2052,6 @@
       "test": {
         "dryRun": "execução de teste",
         "sample": "Tarefa de exemplo — o agente corre isolado, sem escrever no workspace."
-      }
-    },
-    "firstProvider": {
-      "checking": "A verificar fornecedores configurados…",
-      "step": "Passo 1 de 4",
-      "title": "Configure o seu primeiro fornecedor",
-      "subtitle": "Ligue o pdm.ai para o harness executar conversas com um modelo. A chave API é encriptada no servidor e nunca é mostrada novamente.",
-      "steps": {
-        "provider": "Configurar fornecedor pdm.ai",
-        "project": "Criar um projeto",
-        "workspace": "Criar uma pasta de workspace",
-        "session": "Abrir uma sessão e referenciar um ficheiro com @"
-      },
-      "actions": {
-        "provider": "Abrir configuração do fornecedor",
-        "project": "Abrir formulário de projeto",
-        "workspace": "Abrir formulário de pasta de workspace",
-        "session": "Abrir sessões do workspace"
       }
     },
     "sessionsList": {

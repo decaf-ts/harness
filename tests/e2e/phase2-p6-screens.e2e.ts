@@ -326,21 +326,6 @@ test.describe("studio agents screen", () => {
   });
 });
 
-test.describe("providers dark", () => {
-  test("captures the provider catalog in dark mode", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "dark" });
-    await installScreensApi(page);
-    await openApp(page, "/providers");
-
-    await expect(page.locator('[data-testid="providers-list"]')).toBeVisible();
-    await expect(page.locator('[data-testid="provider-openai"]')).toContainText(
-      "gpt-5-mini",
-    );
-    await expect(page.locator("body")).toHaveAttribute("data-ds-dark-theme", "");
-    await screenshot(page, "providers-dark");
-  });
-});
-
 test.describe("plugin detail states", () => {
   test("screenshots readme, contributions and info tabs", async ({ page }) => {
     await installScreensApi(page);

@@ -208,48 +208,6 @@ test.describe("SAA-3803 studio/provider surfaces live", () => {
     );
   });
 
-  test("UI-117 provider catalog cards", async ({ page }) => {
-    await pointClientAtApi(page);
-    await openApp(page, "/providers");
-
-    await expect(page.locator('[data-testid="providers-list"]')).toBeVisible({
-      timeout: 60_000,
-    });
-    const cards = page.locator('[data-testid^="provider-"]');
-    await expect
-      .poll(async () => cards.count())
-      .toBeGreaterThan(0);
-    await capture(
-      page,
-      {
-        rowId: "UI-117",
-        spec: SPEC,
-        route: "/providers",
-        detail:
-          "Provider page rendered the live LLM provider catalog cards with model chips and settings.",
-      },
-      "providers",
-    );
-  });
-
-  test("UI-118 model table + routing precedence (partial)", async ({ page }) => {
-    await pointClientAtApi(page);
-    await openApp(page, "/providers");
-    await expect(page.locator('[data-testid="providers-list"]')).toBeVisible();
-    await capture(
-      page,
-      {
-        rowId: "UI-118",
-        spec: SPEC,
-        route: "/providers",
-        status: "residual",
-        detail:
-          "Providers page renders per-card model chips from the live catalog; this build has no cross-provider model table on /providers. Routing precedence and fallback editing are proven separately on /routing (UI-119).",
-      },
-      "provider-models",
-    );
-  });
-
   test("UI-119 routing editor resolves precedence and saves", async ({ page }) => {
     await pointClientAtApi(page);
     await openApp(page, "/routing");

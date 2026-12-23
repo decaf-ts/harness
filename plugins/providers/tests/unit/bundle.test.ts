@@ -200,7 +200,6 @@ describe("providers plugin bundle", () => {
       "events",
       "llm",
       "models",
-      "panels",
       "services",
     ]);
     expect(manifest.dependencies).not.toHaveProperty("@decaf-ts/as-graph");

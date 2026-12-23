@@ -1,3 +1,9 @@
+---
+resolved_by: "claude/claude-sonnet-5-6"
+resolved_at: "2026-12-22"
+resolution: "fixed"
+---
+
 # TICKET-22-12-2026-68: leftovers of the removed providers screen
 
 **Status:** open. **Found in:** `1d7494c3` (removal of `src/ui/harness/providers/`).

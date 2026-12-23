@@ -66,8 +66,8 @@ node bin/harness.cjs web
 `PLUGINS__MODE=npm` switches the loader to npm-installed modules instead. See
 [plugin loading modes](../../workdocs/plugin-loading-modes.md).
 
-While enabled the plugin contributes the `providers` capabilities (`panels`,
-`models`, `services`, `controllers`, `events`, `llm`).
+While enabled the plugin contributes the `providers` capabilities (`models`,
+`services`, `controllers`, `events`, `llm`).
 
 ## What the plugin contributes
 
