@@ -9,7 +9,8 @@ process.env.HARNESS__ATTACHMENTS__ROOT ||= join(
 );
 
 // The harness home holds the patch overlay and the installed plugins of whoever runs the
-// application: a suite reading it boots with their plugins. Each process gets an empty one.
+// application: a suite reading it boots with their plugins. Each test file gets an empty one, under
+// the folder of the run (`jest.home-parent.cjs`), which the teardown removes.
 process.env.HARNESS__HOME ||= require("node:fs").mkdtempSync(
-  join(tmpdir(), "harness-jest-home-")
+  join(process.env.HARNESS_JEST_HOMES || tmpdir(), "harness-jest-home-")
 );

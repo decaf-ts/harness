@@ -35,6 +35,8 @@ const config = {
   resolver: "<rootDir>/jest.decaf-resolver.cjs",
   testEnvironment: "node",
   setupFiles: ["<rootDir>/tests/jest.temp-roots.cjs"],
+  globalSetup: "<rootDir>/tests/jest.home-parent.cjs",
+  globalTeardown: "<rootDir>/tests/jest.home-teardown.cjs",
   // Angular client suites import zone.js, which patches Node globals for the
   // rest of the process. Run them last in every worker so a suite that depends
   // on worker_threads or real child processes never runs after them.
