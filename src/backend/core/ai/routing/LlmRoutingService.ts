@@ -350,7 +350,9 @@ export class LlmRoutingService extends Service {
    * fails, the next attempt records an {@link LlmFallbackTrigger} (on the event
    * bus and, when `sessionId` is set, the session log) with a classified reason
    * and redacted error detail before moving on. The first success returns its
-   * result, selection, and the triggers accumulated so far.
+   * result, selection, and the triggers accumulated so far. An error with
+   * `noFallback: true` ends the chain at once and is thrown as it is: its provider
+   * already showed output or ran tools, and another one would do them again.
    * @template T The value produced by a successful `execute` call.
    * @param {ExecuteWithFallbackOptions<T>} options - the operation and routing
    * selection options.
@@ -359,6 +361,7 @@ export class LlmRoutingService extends Service {
    * selection, plus the recorded fallback triggers.
    * @throws {BaseError} a `LlmRoutingError` wrapping the last failure when every
    * candidate fails.
+   * @throws {unknown} the error of a candidate marked `noFallback`.
    */
   async executeWithFallback<T>(
     options: ExecuteWithFallbackOptions<T>,
@@ -395,6 +398,7 @@ export class LlmRoutingService extends Service {
         const result = await options.execute(selection);
         return { result, selection, triggers };
       } catch (error) {
+        if ((error as { noFallback?: boolean } | undefined)?.noFallback) throw error;
         previous = selection;
         lastError = error;
       }
