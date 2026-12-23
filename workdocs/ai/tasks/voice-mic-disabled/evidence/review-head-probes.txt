@@ -1,0 +1,48 @@
+Review of 3ad52bd6, 2026-12-23. The unit suite and the probe file ran over two temporary copies of
+plugins/voice, now removed: "old" has the three changed sources of 3ad52bd6~1, "new" those of 3ad52bd6.
+Fake engine, no microphone, no download.
+
+Gates (main checkout, plugins/voice identical to 3ad52bd6)
+TYPECHECK=0
+Tests:       83 passed, 83 total
+UNIT=0
+ESLINT=0
+Tests:       90 passed, 90 total
+STRUCT=0
+
+Unit suite and first probe run, old sources (tests of the delivery that fail are the ones marked)
+      ✕ is known right after the attach, with nothing prepared or recorded (6 ms)
+      ✕ names what is missing right after the attach (7 ms)
+      ✕ follows a settings change without a start (9 ms)
+      ✕ a settings change during a recording waits for its end (17 ms)
+      ✕ becomes available later, and a poll each second does not probe each second (16 ms)
+      ✕ the plugin going off during the probe leaves nothing behind (5 ms)
+      ✕ the plugin going off before the engine is built builds none (8 ms)
+      ✕ the plugin going off while a start prepares opens no microphone (13 ms)
+    ✕ finds the package installed after a first probe (2 ms)
+
+Probes, old sources
+E phase after the old stop landed: idle
+    ✕ A ram: concurrent first reads (19 ms)
+    ✕ B a settings change during the probe is followed (60 ms)
+    ✕ C off and on during the probe keeps the new answer (66 ms)
+    ✓ D cancel while a start waits for the probe opens no mic (125 ms)
+    ✕ E off and on while a stop transcribes, then a new recording (81 ms)
+    ✕ Z fs: concurrent first reads (23 ms)
+Tests:       5 failed, 1 passed, 6 total
+
+Probes, new sources
+A ram fulfilled: fulfilled: fulfilled: fulfilled:
+E phase after the old stop landed: idle
+    ✓ A ram: concurrent first reads (22 ms)
+    ✓ B a settings change during the probe is followed (77 ms)
+    ✓ C off and on during the probe keeps the new answer (65 ms)
+    ✓ D cancel while a start waits for the probe opens no mic (124 ms)
+    ✕ E off and on while a stop transcribes, then a new recording (85 ms)
+Z fs fulfilled:  | fulfilled:  | fulfilled:  | fulfilled: 
+    ✓ Z fs: concurrent first reads (35 ms)
+Tests:       1 failed, 5 passed, 6 total
+
+Probe of the remote engine against local servers (status waits for it after a settings change)
+silent endpoint: available false, "timed out after 2000 ms", 2017 ms
+closed port: available false, "fetch failed", 14 ms
