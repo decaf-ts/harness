@@ -1,0 +1,141 @@
+# REPORT — voice plugin, first version over `@decaf-ts/for-os`
+
+Branch `spec/usage-and-claude-cli`, worktree `usage-and-claude-cli`, per the owner's correction
+in the task page (the page's first "Where" named a folder/branch that do not exist). Baseline:
+the repository head before the first voice commit (`fdf28b2d docs(providers)`), with the
+`usage-accounts` and `claude-cli-provider` tracks working in the same tree.
+
+## What was built
+
+`@decaf-ts/harness-voice` (`plugins/voice`, id `voice`, default **off**), committed in four
+slices (`git log --grep="(voice)"` lists them): the server (settings model + routes + service +
+for-os engine + tests), the microphone seat (`chat-region.composer.microphone`) in the chat
+host and the workspaces plugin, the mic button component with its seat registration and
+wiring, and the docs.
+
+### Server (`plugins/voice/src/backend`)
+
+- `services/VoiceSettingsService.ts` (`harness-voice-settings`): the `VoiceSettings`
+  singleton row (`harness_voice_settings`, id `voice`), validation of every field, and the
+  credential rule — a raw key is stored in the encrypted secret store
+  (`ctx.secrets`, name `HARNESS_VOICE_API_KEY`) and the row keeps only
+  `${credential:HARNESS_VOICE_API_KEY}`; clearing deletes the secret; a reference passes
+  through. Listeners notify the dictation service of every persisted update.
+- `services/VoiceService.ts` (`harness-voice`): the recording state machine. The seat of the
+  one recording is reserved synchronously before the first await, so two calls at once never
+  make two recordings; `preparing` covers the first-use model download; a recording ends at
+  the settings cap (2..29 s) and hands its text to the stop that comes later, once
+  (`hasPendingText`); cancel works while starting (flag checked on every await of the start
+  flow) and discards a pending text; `dispose()` (plugin off, server stop) cancels a live
+  recording and releases the engine. Never logs the transcript, the audio or the key.
+- `engines/contract.ts`: the harness `VoiceEngine` (`id`, `available()`, `prepare()`,
+  `start()`, `stop()` answering the text, `cancel()`, `dispose()`); `engines/index.ts` is the
+  one-line list; `engines/for-os.ts` is the only file importing `@decaf-ts/for-os`, always by
+  dynamic import, with the module loader injectable for tests. The for-os `Config` is built in
+  code (no `VOICE_*` variables, no `voice.config.json`, capture environment scrubbed to PATH +
+  audio/locale basics); the hotkey service, clipboard paste and tool routing of for-os are
+  never started.
+- `http/VoiceController.ts`: `GET /voice/status`, `POST /voice/start`, `POST /voice/stop`
+  (`{ text }`), `POST /voice/cancel`, `GET`/`PUT /voice/settings`; start/stop/cancel enforce
+  `loopback.ts` (copied rule of `plugins/open-with`, machine-only by peer socket address).
+- `bundle.ts`: model + controller + service, every registration through `ctx.effect`, the
+  secret store handed to the settings service.
+
+### UI
+
+- `src/ui/harness/workspaces/composer-mic.registry.ts` + the chat host
+  (`harness-workspace-chat`): the composer end row draws the entry of the new
+  `chat-region.composer.microphone` slot while its plugin is active, and the always-disabled
+  `ngx-decaf-chat-mic-button` otherwise. The seat-inputs helper is shared with the branch
+  seat. Slot declared in `plugins/workspaces/src/ui/slots.ts`.
+- `src/ui/agent/components/chat-mic-button`: new optional raw `label` input (accessible name +
+  tooltip override); empty keeps today's translated disabled text.
+- `plugins/voice/src/ui/`: `VoicePlugin` (settings section `voice.settings`, texts en/pt,
+  `settings.off.about.voice`), `VoiceMicPanel` on the microphone seat,
+  `transport/voice.client.ts` (`VoiceClient` + the `VOICE_TRANSPORT` injection token) and
+  `components/mic-button/DcfHarnessVoiceMicButtonComponent` — polls the status once a second,
+  starts on click or on the configured key, stops on the next click/press or on the release of
+  a key held past 500 ms, cancels on Escape, inserts the transcript at the caret through
+  `DcfHarnessComposerInsertService`, never sends the message. The tooltip is the accessible
+  name: phase, or failure reason. The key listener is a capture listener owned by the
+  component, so it dies with it; events from the button itself are left to its click.
+
+### Wiring
+
+`package.json` (`build:plugins` += `plugins/voice`), the workspace symlink made by hand
+(`node_modules/@decaf-ts/harness-voice -> ../../plugins/voice`), `src/frontend/tsconfig.json`
++ `tsconfig.spec.json` + `src/app/plugins/tsconfig.browser-app.json` paths and includes,
+`src/frontend/src/tailwind.css` `@source`, `npm run plugin-list` (generated
+`plugins.generated.ts`), `tests/unit/structure/plugin-list.test.ts` package list, the slot
+table of the `harness-plugin` skill, `PARITY.md` §4 row, root `AGENTS.md` module map, plugin
+`README.md` + `AGENTS.md`.
+
+## Gates — real output
+
+| Gate | Result |
+|:--|:--|
+| Plugin unit tests (`jest`, `plugins/voice/tests/unit`) | `Tests: 59 passed, 59 total` (settings 24, service 13, for-os engine 9, loopback 13) |
+| Structure tests (`tests/unit/structure`) | `voice-plugin-structure` `✓` (one for-os import; not in `DEFAULT_ENABLED_PLUGINS`); `plugin-list` `Tests: 5 passed` |
+| Chat host spec | `Tests 46 passed (46)` (incl. the new mic-seat test: entry replaces the button while the plugin is on, the disabled button stays otherwise) |
+| Mic button spec (`plugins/voice/src/ui/components/mic-button`) | `Tests 12 passed (12)` (states, disabled reasons, failure tooltip, shortcut start/second press, repeat ignored, hold, quick release, Escape, own-key guard) |
+| Voice plugin spec (seat contract, saveSettings coercion) | `Tests 2 passed (2)` |
+| Workspaces plugin spec (slots change) | `Tests 3 passed (3)` |
+| `npx tsc -p tsconfig.json --noEmit` | `TypeScript: No errors found` |
+| `npx tsc -p tsconfig.app.json --noEmit` (frontend) | exit 0 |
+| `npx tsc -p tsconfig.spec.json --noEmit` | exit 0 |
+| `npm --prefix plugins/voice run build` | clean (`tsc`) |
+| `npm --prefix plugins/voice run lint` | clean |
+| `npm run lint` | 0 problems in the files of this task; the run reports 7843 pre-existing errors from `angular-lib/fesm2022/*` build bundles (`ngDevMode` no-undef etc.) — baseline noise outside this task |
+
+Full suite not run (page: no full suite). No browser validation (page: the owner does it).
+
+## Decisions (flagged for review)
+
+- `DECISION FLAGGED FOR REVIEW: cancel with nothing recording is a no-op vs a clear error like stop — the page requires the error only for stop; cancel is idempotent so the Escape key is always safe.`
+- `DECISION FLAGGED FOR REVIEW: the shortcut setting is one KeyboardEvent.code name (F1-F24, KeyA, Digit1, Space, Enter, Tab; no modifier combos) vs a full binding parser — the page says only "default F8"; the shortcuts runtime of src/frontend is not reachable from a plugin, so the component owns the listener and needs only one code.`
+- `DECISION FLAGGED FOR REVIEW: GET /voice/settings answers the credential as the ${credential:NAME} reference (never key material) vs omitting the field — the form must round-trip a save that did not touch the key; the providers plugin answers its credentialRef the same way.`
+- `DECISION FLAGGED FOR REVIEW: the engine is rebuilt on every persisted settings change (epoch listener) vs rebuilding only when engine fields changed — a key rotated under the same ${credential:NAME} reference would otherwise stay stale in the engine config; after the first download the for-os prepare is a local presence check, so the rebuild is cheap.`
+- Not decisions, page-settled: the remote-only fields are always visible, labelled "(remote only)" (the form engine has no value-conditional visibility); the loopback rule is copied from open-with instead of a cross-plugin import (a plugin does not import another plugin's backend).
+
+## What the owner must do to try it
+
+1. Build once: `npm run build:plugins` (voice is in the list). The workspace symlink already
+   exists in this worktree: `node_modules/@decaf-ts/harness-voice -> ../../plugins/voice`
+   (recreate with `ln -sfn ../../plugins/voice node_modules/@decaf-ts/harness-voice`).
+2. Enable the plugin (it is default off): `PLUGINS__ENABLED__0=@decaf-ts/harness-voice`, or
+   `POST /plugins/voice/enable`, or the `harness_plugins` tool.
+3. Settings → Voice: turn `Enabled` on; `Backend` `Local model` for dictation on this machine
+   (first use downloads ~17 MB; the button shows "Preparing…"), or `Remote endpoint` with the
+   endpoint/model/key; pick the language (`auto` first; the local model does not list
+   Portuguese — for Portuguese use a remote backend); the key is stored encrypted, never
+   returned.
+4. What to look at: the mic button at the right end of the composer replaces the disabled one
+   while the plugin is on; click it (or press `F8`) → it records (red icon); again → the text
+   appears at the caret, nothing is sent; hold the key for push-to-talk; Escape cancels; the
+   tooltip names the phase and any failure ("ffmpeg is missing" means install the for-os
+   capture dependency); with the plugin off the disabled button is back.
+
+## What waits for the next spec
+
+- SKT Voice fields with no effect today: `polish` (mode, prompts, provider/model), `narrator`,
+  `noteRecord`, `acceleration` (Vulkan/CUDA), `silenceTimeoutSeconds`, `noiseGate`,
+  `modelSources`, `userAddedFolder`, `wakePhrase`, the microphone picker with device labels
+  (the `device` field is free text for now), `voxtype`/`superwhisper` backends, the engine and
+  model catalogue (Whisper/Parakeet as more files in `VOICE_ENGINE_FACTORIES`).
+- `sessionId` input of the mic button is accepted for the seat contract and unused today.
+
+## For other tracks
+
+Shared files touched, one line each, committed alone (`git show` verified only voice lines):
+`package.json` (`build:plugins`), `AGENTS.md` (module map), `PARITY.md` (§4 row),
+`workdocs/ai/skills/harness-plugin/SKILL.md` (slot table), `tests/unit/structure/plugin-list.test.ts`
+(package list), `src/frontend/src/tailwind.css` (`@source`), the three frontend tsconfigs
+(paths/includes), `plugins.generated.ts` (generated). The files of the `usage-accounts` and
+`claude-cli-provider` tracks were never touched. `plugin-settings.registry.spec.ts` and
+`src/frontend/src/environments/environment.ts` were left as the other tracks hold them.
+
+## Tokens
+
+Not available — this harness exposes no token counts for the run.
+
+STATUS: DONE
