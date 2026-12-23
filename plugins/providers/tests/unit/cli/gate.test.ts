@@ -121,6 +121,10 @@ describe("the gate of a CLI", () => {
     // A preset of a deployment that is none of the five takes the narrowest mode that fits it.
     expect(cliPermission({ sandbox: "danger-full-access", approval: "ask" }, true, true)).toBe("ask");
     expect(cliPermission({ sandbox: "workspace-write", approval: "never" }, true, true)).toBe("ask");
+    // An auto-like default of the deployment nobody chose keeps the fall-through of the harness
+    // tools on the web: confined, asking for approval, allowing everything, it runs the program in
+    // "auto" (REVIEW-K note 3).
+    expect(cliPermission({ sandbox: "workspace-write", approval: "ask", allow: "all" }, false, true)).toBe("auto");
   });
 
   it("C23 asks for every command", async () => {
