@@ -89,4 +89,16 @@ describe("the models of a CLI", () => {
     await bench.restart();
     expect(bench.llm.defaultSelectionSnapshot).toEqual({ provider: "other-cli", model: "large" });
   });
+
+  it("takes back a saved default of a CLI when it is turned on", async () => {
+    bench = await openBench([{ label: "Other", driver: otherDriver({ id: "fresh" }) }]);
+    bench.llm.setDefaultSelectionStore({
+      load: async () => ({ provider: "fresh-cli", model: "large" }),
+      save: async () => undefined,
+    });
+    bench.llm.setDefaultSelection();
+    expect(bench.llm.defaultSelectionSnapshot).toBeUndefined();
+    await bench.service.update("fresh", { on: true });
+    expect(bench.llm.defaultSelectionSnapshot).toEqual({ provider: "fresh-cli", model: "large" });
+  });
 });

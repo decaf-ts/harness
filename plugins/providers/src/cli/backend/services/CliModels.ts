@@ -26,11 +26,15 @@ export class CliModels {
    * @param {string} cli - id of the CLI.
    * @param {...any} args - optional decaf context arguments.
    * @return {Promise<CliView>} the CLI after it; unchanged while its login waits to be renewed.
-   * @throws {ProviderConflictError} (409) when it is not installed or not signed in.
+   * @throws {ProviderConflictError} (409) when it is off, not installed or not signed in.
    * @throws {ProvidersError} (503) with the reason when the fetch fails or gives no model; the
    * stored list stays.
    */
   async fetch(cli: string, ...args: any[]): Promise<CliView> {
+    const { label } = this.host.known(cli);
+    if (!(await this.host.row(cli, ...args)).on) {
+      throw new ProviderConflictError(`${label} is turned off`);
+    }
     const { config, status } = await this.host.ready(cli, undefined, ...args);
     if (!status.stale) {
       // One question at a time to a login, the quota included.
@@ -88,7 +92,8 @@ export class CliModels {
   /**
    * @description Take back a saved default that names a CLI
    * @summary The providers plugin reads the saved default before the CLIs offer their models, so
-   * one of a CLI is refused then. Read again after the offer, and only when it names a CLI.
+   * one of a CLI is refused then, and also while the CLI is off. Read again after the offer, at the
+   * start and when a CLI is turned on, and only when it names a CLI.
    * @return {Promise<void>}
    */
   async restoreDefault(): Promise<void> {

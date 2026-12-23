@@ -106,8 +106,16 @@ export type CliChunk =
  * @category Providers
  */
 export interface CliConversation {
-  /** Sends a message and gives its answer, which ends with its `usage`. */
+  /** Whether it can answer no other message. */
+  readonly gone?: boolean;
+  /**
+   * Sends a message and gives its answer, which ends with its `usage`. The folder, the login, the
+   * model, the level and the session are the ones it was opened with. An error of a stop or of the
+   * time limit has `stopped`, and the message is not sent again.
+   */
   send(request: CliRequest): AsyncIterable<CliChunk>;
+  /** Quota of the login, asked through the running process. */
+  usage?(): Promise<CliUsage>;
   /** Ends the process, also while it starts or answers. */
   close(reason: string): Promise<void>;
 }

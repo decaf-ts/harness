@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { ProvidersError } from "../../../shared/errors";
 import type { CliConfig } from "../CliDriver";
 import { claudeEnvironment } from "./environment";
+import { hidden } from "./hidden";
 
 /** Longest wait for the answer to one question. */
 export const CLAUDE_ASK_TIMEOUT_MS = 30_000;
@@ -96,7 +97,7 @@ export async function askClaude<T>(
     if (error instanceof ProvidersError) throw error;
     const why = error instanceof Error ? error.message : String(error);
     throw new ProvidersError(
-      `Claude Code did not answer: ${why.slice(0, 200)}`,
+      `Claude Code did not answer: ${hidden(why, config).slice(0, 200)}`,
       "CliProcessError",
       503
     );

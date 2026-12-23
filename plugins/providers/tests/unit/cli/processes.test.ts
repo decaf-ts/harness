@@ -145,7 +145,8 @@ describe("an expired login", () => {
       reason: "renewal",
     });
     expect((await bench.service.quota.read("claude")).stale).toBe(true);
-    expect((await bench.service.models.fetch("claude")).stale).toBe(true);
+    // Off, its models are not asked for at all.
+    await expect(bench.service.models.fetch("claude")).rejects.toMatchObject({ code: 409 });
     expect(fake.calls()).toEqual([]);
 
     // Turned on, it has no models and starts nothing: only a conversation, or the person, renews it.

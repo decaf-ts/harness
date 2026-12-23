@@ -37,6 +37,7 @@ describe("the quota of a CLI", () => {
     usage = async () => FAKE_USAGE;
     bench = await openBench();
     fake = bench.install();
+    await bench.service.save("claude", () => ({ on: true }));
     sdk();
   });
   afterEach(async () => {
@@ -148,5 +149,26 @@ describe("the quota of a CLI", () => {
     expect(second).toEqual(first);
     expect(asked).toBe(1);
     expect(jest.mocked(query)).toHaveBeenCalledTimes(1);
+  });
+
+  it("a CLI that is off starts no process for its quota", async () => {
+    const good = await read();
+    await bench.service.update("claude", { on: false });
+    fake.forget();
+    jest.mocked(query).mockClear();
+
+    expect(await read(true)).toEqual({ ...good, stale: true });
+    await expect(bench.service.models.fetch("claude")).rejects.toMatchObject({ code: 409 });
+    expect(fake.calls()).toEqual([]);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("logs why the program gave no quota", async () => {
+    usage = async () => ({ ...FAKE_USAGE, rate_limits: null });
+    expect(await read()).toEqual({ status: "unavailable", windows: [], stale: true });
+    expect(bench.log).toContainEqual({
+      message: "The quota of the CLI was not read",
+      meta: { cli: "claude", reason: expect.stringContaining("gave no quota") },
+    });
   });
 });

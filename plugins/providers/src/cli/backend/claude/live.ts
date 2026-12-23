@@ -1,0 +1,463 @@
+import type { ChildProcess } from "node:child_process";
+import { tmpdir } from "node:os";
+import type {
+  CanUseTool,
+  HookCallback,
+  Options,
+  Query,
+  SDKMessage,
+  SDKUserMessage,
+  SpawnedProcess,
+  SpawnOptions,
+} from "@anthropic-ai/claude-agent-sdk";
+import { ProvidersError } from "../../../shared/errors";
+import type { CliUsage } from "../../shared/contracts";
+import type { CliChunk, CliConfig, CliConversation, CliRequest } from "../CliDriver";
+import { computerSettings } from "./computer";
+import { claudeSdk } from "./control";
+import { claudeEnvironment } from "./environment";
+import { hidden } from "./hidden";
+import { readProjectInstructions } from "./instructions";
+import { claudeToolCall, toolSummaries } from "./tool-calls";
+import { claudeQuota } from "./usage";
+
+/** Time the program has to leave by itself after its input ends, so that it saves its session. */
+const LEAVE_AFTER_MS = 2_000;
+/** Longest tail of what the program printed as errors that goes into a failure. */
+const MAX_STDERR = 2_000;
+
+/** The Agent SDK as a conversation uses it; a test gives its own. */
+export type ClaudeSdkLoader = () => Promise<Pick<Awaited<ReturnType<typeof claudeSdk>>, "query">>;
+
+/** The `query` of the Agent SDK. */
+export type ClaudeQuery = Awaited<ReturnType<ClaudeSdkLoader>>["query"];
+
+/** How one message to the program failed. */
+export interface ClaudeFailure {
+  error: ProvidersError;
+  /** Whether the person already saw something of it, or a tool of it was decided. */
+  shown: boolean;
+  /** Whether it was stopped, so it is not sent again. */
+  stopped: boolean;
+}
+
+/** The message being answered, or the last one. */
+interface Answering {
+  request: CliRequest;
+  shown: boolean;
+  done?: boolean;
+  /** Why it was stopped, once somebody asked. */
+  stopped?: string;
+  stop(reason: string): void;
+}
+
+/**
+ * @description The `query` of the Agent SDK
+ * @param {ClaudeSdkLoader} sdk - gives the Agent SDK.
+ * @return {Promise<ClaudeQuery>} the function.
+ * @throws {ProvidersError} (503) without the package of the Agent SDK.
+ * @function claudeQuery
+ * @category Providers
+ */
+export async function claudeQuery(sdk: ClaudeSdkLoader): Promise<ClaudeQuery> {
+  try {
+    return (await sdk()).query;
+  } catch {
+    throw new ProvidersError(
+      'Install the package "@anthropic-ai/claude-agent-sdk" to use Claude Code',
+      "CliPackageError",
+      503
+    );
+  }
+}
+
+/** The options that keep everything of Claude Code out of a run. */
+const BARE: Options = {
+  settingSources: [],
+  strictMcpConfig: true,
+  skills: [],
+  settings: { autoMemoryEnabled: false },
+};
+
+/** The MCP servers of the settings, as the program takes them. */
+function mcpServers(config: CliConfig): NonNullable<Options["mcpServers"]> {
+  const servers: NonNullable<Options["mcpServers"]> = {};
+  for (const { name, command, url } of config.mcpServers) {
+    const [program, ...args] = command ?? [];
+    if (url) servers[name] = { type: "http", url };
+    else if (program) servers[name] = { type: "stdio", command: program, args };
+  }
+  return servers;
+}
+
+/**
+ * The options that differ between a request without a conversation, an isolated conversation and
+ * one that uses the configuration of Claude Code.
+ */
+async function sources(request: CliRequest): Promise<Options> {
+  const { config, cwd, instructions, conversation } = request;
+  if (!conversation) {
+    return {
+      ...BARE,
+      tools: [],
+      persistSession: false,
+      permissionMode: "dontAsk",
+      ...(instructions ? { systemPrompt: instructions } : {}),
+    };
+  }
+  const append = config.isolated ? readProjectInstructions(cwd) : undefined;
+  const shared: Options = {
+    permissionMode: "default",
+    systemPrompt: { type: "preset", preset: "claude_code", ...(append ? { append } : {}) },
+  };
+  if (config.isolated) return { ...shared, ...BARE, mcpServers: mcpServers(config) };
+  return {
+    ...shared,
+    settingSources: ["user", "project", "local"],
+    strictMcpConfig: false,
+    ...(config.folder ? await computerSettings(config.inherited) : {}),
+  };
+}
+
+/** The input of the program: it stays open until it is ended. */
+class Input implements AsyncIterable<SDKUserMessage> {
+  private readonly waiting: SDKUserMessage[] = [];
+  private over = false;
+  private wake: () => void = () => undefined;
+
+  push(content: string): void {
+    this.waiting.push({
+      type: "user",
+      message: { role: "user", content },
+      parent_tool_use_id: null,
+    });
+    this.wake();
+  }
+
+  end(): void {
+    this.over = true;
+    this.wake();
+  }
+
+  async *[Symbol.asyncIterator](): AsyncGenerator<SDKUserMessage> {
+    for (;;) {
+      const next = this.waiting.shift();
+      if (next) yield next;
+      else if (this.over) return;
+      else await new Promise<void>((resolve) => (this.wake = resolve));
+    }
+  }
+}
+
+/** Waits for a process whose input ended to leave by itself, then ends what is left of it. */
+async function leave(config: CliConfig, child: ChildProcess, reason: string): Promise<void> {
+  if (child.exitCode === null && child.signalCode === null) {
+    let timer: NodeJS.Timeout | undefined;
+    let gone: () => void = () => undefined;
+    await new Promise<void>((resolve) => {
+      gone = resolve;
+      child.once("exit", gone);
+      timer = setTimeout(resolve, LEAVE_AFTER_MS);
+    });
+    clearTimeout(timer);
+    child.off("exit", gone);
+  }
+  await config.processes.end(child, reason);
+}
+
+/**
+ * @description One `claude` process and the messages it answers
+ * @summary Drives the installed program through the Agent SDK, never the program the SDK ships. The
+ * first message starts it, with the options of its request: the folder, the login, the model, the
+ * level and the session to resume are fixed from then on. The `gate`, the `forbids` and the signal
+ * are the ones of the message being answered; a tool asked after it ended is decided as for it. A
+ * stop or the time limit of a message ends the process.
+ * @class ClaudeProcess
+ * @category Providers
+ */
+export class ClaudeProcess implements CliConversation {
+  private readonly input = new Input();
+  private readonly abort = new AbortController();
+  private child?: ChildProcess;
+  private asked?: Query;
+  private messages?: AsyncIterator<SDKMessage>;
+  private current?: Answering;
+  private summary?: ReturnType<typeof toolSummaries>;
+  private stderr = "";
+  /** Why the process is over, once it is. */
+  private over?: string;
+
+  /**
+   * @param {CliRequest} first - the request that says how to start the program.
+   * @param {ClaudeQuery} query - the `query` of the Agent SDK.
+   * @param {string} why - why the process starts, for the log.
+   */
+  constructor(
+    private readonly first: CliRequest,
+    private readonly query: ClaudeQuery,
+    private readonly why: string
+  ) {}
+
+  /** Whether it can answer no other message. */
+  get gone(): boolean {
+    const { child } = this;
+    return this.over !== undefined || (!!child && (child.exitCode ?? child.signalCode) !== null);
+  }
+
+  /**
+   * @description Send a message and give its answer, keeping the process open
+   * @param {CliRequest} request - the message.
+   * @return {AsyncGenerator<CliChunk>} the parts of the answer, the last one its tokens.
+   * @throws {ProvidersError} (502) when the program fails, is stopped or passes its time limit; the
+   * process is closed, and an error of a stop has `stopped`.
+   */
+  async *send(request: CliRequest): AsyncGenerator<CliChunk> {
+    const failure = yield* this.answer(request, false);
+    if (!failure) return;
+    await this.close("the message failed");
+    throw Object.assign(failure.error, failure.stopped ? { stopped: true } : {});
+  }
+
+  /**
+   * @description Send a message and give its answer
+   * @param {CliRequest} request - the message. Its `history` is sent only with the first message of
+   * a process that resumes no session.
+   * @param {boolean} last - whether the input ends with this message.
+   * @return {AsyncGenerator<CliChunk>} the parts of the answer; it returns how it failed, if it did.
+   */
+  async *answer(
+    request: CliRequest,
+    last: boolean
+  ): AsyncGenerator<CliChunk, ClaudeFailure | undefined> {
+    const { config, signal, conversation, prompt, history, resume } = request;
+    const answering: Answering = {
+      request,
+      shown: false,
+      ...(this.over !== undefined ? { stopped: this.over } : {}),
+      stop: (reason) => {
+        answering.stopped ??= reason;
+        this.abort.abort();
+        if (this.child) void config.processes.end(this.child, answering.stopped);
+      },
+    };
+    this.current = answering;
+    this.stderr = "";
+    const onAbort = (): void =>
+      answering.stop(typeof signal?.reason === "string" ? signal.reason : "it was stopped");
+    const minutes = Math.round(config.timeLimitMs / 60_000);
+    const timer = setTimeout(
+      () => answering.stop(`it took longer than its time limit of ${minutes} minutes`),
+      config.timeLimitMs
+    );
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
+
+    let result: Extract<SDKMessage, { type: "result" }> | undefined;
+    let failed: string | undefined;
+    try {
+      const first = !this.asked;
+      if (answering.stopped === undefined && first) await this.start(answering);
+      if (answering.stopped === undefined && this.messages) {
+        this.input.push(first && history && !resume ? `${history}\n\n${prompt}` : prompt);
+        if (last) this.input.end();
+        // Not a `for await`: leaving one would close the stream, which the next message reads.
+        for (;;) {
+          const { value: message, done } = await this.messages.next();
+          if (done) break;
+          if (message.type === "result") {
+            result = message;
+            break;
+          }
+          if (message.type === "system" && message.subtype === "init") {
+            if (conversation) yield { type: "session", id: message.session_id };
+          } else if (message.type === "stream_event" && !message.parent_tool_use_id) {
+            if (message.event.type !== "content_block_delta") continue;
+            const delta = message.event.delta;
+            if (delta.type === "text_delta" && delta.text) {
+              answering.shown = true;
+              yield { type: "text", text: delta.text };
+            } else if (delta.type === "thinking_delta" && delta.thinking) {
+              answering.shown = true;
+              yield { type: "reasoning", text: delta.thinking };
+            }
+          } else if (message.type === "assistant" && this.summary) {
+            for (const block of message.message.content) {
+              const line = block.type === "tool_use" ? this.summary(block) : undefined;
+              if (!line) continue;
+              answering.shown = true;
+              yield { type: "reasoning", text: line };
+            }
+          }
+        }
+      }
+    } catch (error: unknown) {
+      failed = error instanceof Error ? error.message : String(error);
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      answering.done = true;
+    }
+
+    const failure = (message: string): ClaudeFailure => ({
+      error: new ProvidersError(hidden(message, config), "CliTurnError", 502),
+      shown: answering.shown,
+      stopped: answering.stopped !== undefined,
+    });
+    if (answering.stopped !== undefined) {
+      return failure(`The answer of Claude Code ended: ${answering.stopped}`);
+    }
+    if (result?.is_error) {
+      const errors = "errors" in result ? result.errors.filter((entry) => entry.trim()) : [];
+      const said = "result" in result ? result.result.trim() : "";
+      failed = errors.join("; ") || said || result.subtype;
+    } else if (!result) failed ??= "it ended without an answer";
+    if (failed !== undefined) {
+      const printed = this.stderr.trim();
+      return failure(`Claude Code failed: ${failed}${printed ? `: ${printed}` : ""}`);
+    }
+    const { usage } = result!;
+    yield {
+      type: "usage",
+      inputTokens: usage.input_tokens,
+      outputTokens: usage.output_tokens,
+      cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
+    };
+    return undefined;
+  }
+
+  /**
+   * @description The quota of the login, asked through this process
+   * @return {Promise<CliUsage>} the quota.
+   * @throws {ProvidersError} (503) when the process is not running, or does not tell it.
+   */
+  async usage(): Promise<CliUsage> {
+    if (!this.asked || this.gone) {
+      throw new ProvidersError("Claude Code is not running", "CliProcessError", 503);
+    }
+    return claudeQuota(this.asked);
+  }
+
+  /**
+   * @description End the process, also while it starts or answers
+   * @param {string} reason - why, for the log.
+   * @return {Promise<void>} resolves when it is gone, with what it started.
+   */
+  async close(reason: string): Promise<void> {
+    this.over ??= reason;
+    // An answer that ended is not stopped: the program leaves by itself and saves its session.
+    if (!this.current?.done) this.current?.stop(reason);
+    this.input.end();
+    this.asked?.close();
+    if (this.child) await leave(this.first.config, this.child, reason);
+  }
+
+  private readonly canUseTool: CanUseTool = async (name, input, options) => {
+    if (name === "AskUserQuestion") {
+      return {
+        behavior: "deny",
+        message:
+          "No user is available to answer questions in this session. Proceed with your best judgment.",
+      };
+    }
+    const answering = this.current;
+    const gate = answering?.request.conversation ? answering.request.gate : undefined;
+    if (!answering || !gate) {
+      return { behavior: "deny", message: "Tools are not available for this request." };
+    }
+    answering.shown = true;
+    const verdict = await gate(
+      claudeToolCall(
+        name,
+        input,
+        options.toolUseID,
+        AbortSignal.any([options.signal, this.abort.signal])
+      )
+    );
+    return verdict.allowed
+      ? { behavior: "allow", updatedInput: input }
+      : { behavior: "deny", message: verdict.message };
+  };
+
+  // Runs for every tool, also one a rule or the mode of the program would allow without
+  // `canUseTool`: an isolated program asks the harness about each one.
+  private readonly beforeTool: HookCallback = async (input) => {
+    if (input.hook_event_name !== "PreToolUse") return {};
+    const answering = this.current;
+    let refused: string | undefined;
+    try {
+      if (!answering) throw new Error("no message is being answered");
+      answering.shown = true;
+      refused = await answering.request.forbids?.(
+        claudeToolCall(input.tool_name, input.tool_input, input.tool_use_id)
+      );
+    } catch {
+      refused = `${input.tool_name} was refused: nobody could decide it`;
+    }
+    if (!refused && !this.first.config.isolated) return {};
+    return {
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: refused ? "deny" : "ask",
+        ...(refused ? { permissionDecisionReason: refused } : {}),
+      },
+    };
+  };
+
+  private async start(answering: Answering): Promise<void> {
+    const { config, conversation, model, effort, cwd, resume } = this.first;
+    const options: Options = {
+      ...(await sources(this.first)),
+      abortController: this.abort,
+      pathToClaudeCodeExecutable: config.command,
+      cwd,
+      env: claudeEnvironment(config),
+      includePartialMessages: true,
+      canUseTool: this.canUseTool,
+      ...(conversation ? { hooks: { PreToolUse: [{ hooks: [this.beforeTool] }] } } : {}),
+      ...(model ? { model } : {}),
+      ...(effort ? { effort: effort as Options["effort"] } : {}),
+      ...(resume ? { resume } : {}),
+      spawnClaudeCodeProcess: (spawn: SpawnOptions) => {
+        const child = config.processes.start({
+          cli: "claude",
+          command: spawn.command,
+          args: spawn.args,
+          env: spawn.env,
+          cwd: spawn.cwd ?? tmpdir(),
+          reason: this.why,
+          ...(conversation ? { conversation } : {}),
+        });
+        this.child = child;
+        child.stderr?.on("data", (data: Buffer) => {
+          this.stderr = (this.stderr + data.toString("utf8")).slice(-MAX_STDERR);
+        });
+        if (this.over !== undefined) void config.processes.end(child, this.over);
+        // `start` opens the three streams, so none of them is `null`.
+        return child as SpawnedProcess;
+      },
+    };
+    // Stopped while the options were being read: nothing starts.
+    if (answering.stopped !== undefined) return;
+    this.summary = conversation ? toolSummaries(cwd) : undefined;
+    this.asked = this.query({ prompt: this.input, options });
+    this.messages = this.asked[Symbol.asyncIterator]();
+  }
+}
+
+/**
+ * @description Keep a process open for the messages of one conversation
+ * @summary No process starts before the first {@link ClaudeProcess.send}.
+ * @param {CliRequest} request - the first message of the process.
+ * @param {ClaudeSdkLoader} [sdk] - gives the Agent SDK.
+ * @return {Promise<CliConversation>} the process.
+ * @throws {ProvidersError} (503) without the package of the Agent SDK.
+ * @function claudeOpen
+ * @category Providers
+ */
+export async function claudeOpen(
+  request: CliRequest,
+  sdk: ClaudeSdkLoader = claudeSdk
+): Promise<CliConversation> {
+  return new ClaudeProcess(request, await claudeQuery(sdk), "a conversation kept open");
+}

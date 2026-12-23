@@ -107,7 +107,7 @@ describe("CliService", () => {
 
   it("says that a program did not answer, and not that it is signed out", async () => {
     const { service } = await open({ status: () => Promise.reject(new Error("no answer")) });
-    expect(await service.get("other")).toMatchObject({ stale: true, reason: "unanswered" });
+    await service.save("other", () => ({ on: true }));
     await expect(service.models.fetch("other")).rejects.toMatchObject({ code: 503 });
     expect(await service.quota.read("other")).toMatchObject({ status: "unavailable" });
   });
@@ -127,6 +127,7 @@ describe("CliService", () => {
 
   it("refuses to ask a program that is signed out, and an unknown profile", async () => {
     const { service } = await open({ status: async () => ({ installed: true, signedIn: false }) });
+    await service.save("other", () => ({ on: true }));
     await expect(service.quota.read("other")).rejects.toMatchObject({ code: 409 });
     await expect(service.models.fetch("other")).rejects.toMatchObject({ code: 409 });
     await expect(service.quota.read("other", { profile: "../x" })).rejects.toMatchObject({ code: 404 });

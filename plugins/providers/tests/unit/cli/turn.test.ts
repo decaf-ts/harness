@@ -85,7 +85,8 @@ describe("a message to Claude Code", () => {
     fake = bench.install();
     cwd = join(realpathSync(bench.root), "workspace");
     mkdirSync(cwd, { recursive: true });
-    await bench.service.save("claude", () => ({ on: true }));
+    // A process for each message: `live.test.ts` has the one that stays open.
+    await bench.service.save("claude", () => ({ on: true, way: "turn" }));
     bench.service.conversations.lookup = (name) =>
       ({
         "harness-sessions": { getSession: async () => ({ workspaceId }) },

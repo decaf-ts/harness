@@ -360,6 +360,8 @@ export class CliProfiles {
         if (this.held.has(key)) {
           throw new ProviderConflictError("The profile is answering a conversation");
         }
+        // None stays running in a folder that is gone.
+        await this.host.conversations.closeProfile(cli, profile);
         await this.removeFolder(cli, row.profile);
         const { secrets } = this.host.deps;
         const token = cliSecretName(cli, row.profile, "token");

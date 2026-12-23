@@ -101,6 +101,7 @@ export class CliService extends Service {
 
   private dependencies: CliDependencies = {};
   private running?: CliProcesses;
+  private writer?: ProcessLog;
   /** The write in progress of each row: the next one of the same row waits for it. */
   private readonly writes = new Map<string, Promise<unknown>>();
   /** The state being asked, by CLI, profile and version of the row. */
@@ -108,6 +109,11 @@ export class CliService extends Service {
 
   constructor() {
     super();
+  }
+
+  /** Where the life of the processes and the failures that are not answered are logged. */
+  get journal(): ProcessLog {
+    return this.writer ?? { info: () => undefined, warn: () => undefined };
   }
 
   /** What the bundle gave. */
@@ -139,7 +145,9 @@ export class CliService extends Service {
   async attach(deps: CliDependencies, ...args: MaybeContextualArg<any>): Promise<void> {
     const { log } = (await this.logCtx(args, "attach", true)).for(this.attach);
     this.dependencies = deps;
-    this.running = new CliProcesses(deps.log ?? log);
+    const writer: ProcessLog = deps.log ?? log;
+    this.writer = writer;
+    this.running = new CliProcesses(writer);
     for (const { driver } of this.clis()) {
       try {
         this.models.offer(await this.row(driver.id, ...args));
@@ -233,8 +241,9 @@ export class CliService extends Service {
   /**
    * @description Change the settings of a CLI
    * @summary Everything is checked before anything is stored. The first time the CLI is on without
-   * models, they are fetched; when that fails the CLI stays on, and the log says why. Turned off,
-   * its models leave the chat and its processes end before the answer.
+   * models, they are fetched; when that fails the CLI stays on, and the log says why. Turned on, a
+   * saved default model of it is selected again. Turned off, its models leave the chat and its
+   * processes end before the answer.
    * @param {string} cli - id of the CLI.
    * @param {CliUpdateRequest} request - the fields to change.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -274,17 +283,24 @@ export class CliService extends Service {
     });
     log.info(`Changed the CLI "${cli}"`, { fields: Object.keys(request).sort(), on: row.on });
     if (request.on === false) await this.end(cli, "the CLI was turned off");
-    if (!request.on || row.models.length) return this.get(cli, ...args);
-    try {
-      const view = await this.models.fetch(cli, ...args);
-      if (view.reason === "renewal") {
-        log.warn(`The models of the CLI "${cli}" were not fetched: its login expired and has to be renewed`);
+    if (request.on && !row.models.length) {
+      try {
+        const view = await this.models.fetch(cli, ...args);
+        if (view.reason === "renewal") {
+          log.warn(`The models of the CLI "${cli}" were not fetched: its login expired and has to be renewed`);
+        }
+      } catch (error: unknown) {
+        log.warn(`The models of the CLI "${cli}" were not fetched: ${(error as Error).message}`);
       }
-      return view;
-    } catch (error: unknown) {
-      log.warn(`The models of the CLI "${cli}" were not fetched: ${(error as Error).message}`);
-      return this.get(cli, ...args);
     }
+    if (request.on) {
+      try {
+        await this.models.restoreDefault();
+      } catch (error: unknown) {
+        log.warn(`The saved default model was not taken back: ${(error as Error).message}`);
+      }
+    }
+    return this.get(cli, ...args);
   }
 
   /**

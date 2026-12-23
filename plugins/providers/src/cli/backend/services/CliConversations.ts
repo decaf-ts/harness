@@ -4,10 +4,68 @@ import type { LlmRequest } from "@decaf-ts/harness/llm";
 import { tmpdir } from "node:os";
 import { ProviderConflictError } from "../../../shared/errors";
 import { CliSession, cliSessionKey } from "../../shared/models/CliSession";
-import type { CliChunk, CliRequest } from "../CliDriver";
+import type { CliUsage } from "../../shared/contracts";
+import type { CliChunk, CliConversation, CliDriver, CliRequest } from "../CliDriver";
 import { createCliGate } from "../CliGate";
 import type { CliService } from "../CliService";
 import { answerMark, splitMessages } from "../messages";
+
+/** Time a process waits for the next message before it ends. */
+const IDLE_MS = 10 * 60_000;
+/** Most processes kept open between messages. */
+const MAX_LIVE = 5;
+/** Channel the workspace registry dispatches for each conversation that is archived. */
+const ARCHIVED_CHANNEL = "workspace/session-archived";
+
+/** The part of the event bus of the harness that tells an archive. */
+interface Bus {
+  register(
+    channel: string,
+    mode: "parallel",
+    handler: (payload: { sessionId?: unknown }) => void
+  ): () => void;
+}
+
+/** One process kept open for a conversation. */
+interface Live {
+  cli: string;
+  sessionId: string;
+  profile: string;
+  /** What the process was started with: a message that needs something else takes a new one. */
+  signature: string;
+  /** What the process has of the conversation, as {@link answerMark}. */
+  mark: string;
+  /** Session the CLI gave to it. */
+  nativeId?: string;
+  opening: Promise<CliConversation>;
+  /** The process, once it answered a message: it can be asked the quota. */
+  answered?: CliConversation;
+  /** Messages being answered or waiting for it. */
+  messages: number;
+  /** Settles when the last of them ended: the next one waits for it. */
+  tail: Promise<void>;
+  /** When its last message ended. */
+  since: number;
+  idle?: NodeJS.Timeout;
+}
+
+/** A process held for one message. */
+interface Held {
+  key: string;
+  live: Live;
+  /** Whether it answered an earlier message, so it needs no session and no history. */
+  reused: boolean;
+  release(): void;
+}
+
+/** What one message needs of a process. */
+interface Wanted {
+  cli: string;
+  sessionId: string;
+  profile: string;
+  signature: string;
+  mark: string;
+}
 
 /** One message being answered. */
 interface Running {
@@ -20,16 +78,25 @@ type Kept = Pick<CliSession, "profile" | "nativeId" | "answerHash">;
 
 /**
  * @description The conversations with the CLIs
- * @summary One message, one process of the CLI. A conversation runs in the folder of its workspace,
- * on the profile it started with, resumes the session the CLI keeps for it and has its tools decided
- * by {@link createCliGate}. When another provider answered in between, or the conversation was
- * compacted, the CLI gets a new session with the earlier conversation as fenced text. A request
- * without a conversation has no workspace, no tool and no session.
+ * @summary A conversation runs in the folder of its workspace, on the profile it started with,
+ * resumes the session the CLI keeps for it and has its tools decided by {@link createCliGate}. When
+ * another provider answered in between, or the conversation was compacted, the CLI gets a new
+ * session with the earlier conversation as fenced text. Unless the settings say `turn`, one process
+ * stays open for each conversation: it ends after 10 idle minutes, when the conversation is
+ * archived, when the CLI, the plugin or the server stops and when its profile is removed, and no
+ * more than 5 are open. A new model, level, profile or setting takes a new process, which resumes
+ * the session. A request without a conversation has no workspace, no tool and no session, and a
+ * process of its own.
  * @class CliConversations
  * @category Providers
  */
 export class CliConversations {
   private readonly running = new Set<Running>();
+  /** The processes kept open, by conversation and CLI. */
+  private readonly live = new Map<string, Live>();
+  /** The processes being ended, by the same key: the next one waits for them. */
+  private readonly closing = new Map<string, Promise<void>>();
+  private unwatch?: () => void;
 
   /** Reads a service of the harness by name; a test gives its own. */
   lookup: (name: string) => unknown = (name) => Service.get(name);
@@ -105,9 +172,17 @@ export class CliConversations {
       });
       let nativeId = resume;
       let answer = "";
-      const keep = (answerHash: string) =>
-        this.keep(cli, sessionId, { profile: use.profile, nativeId: nativeId!, answerHash }, ...args);
-      for await (const chunk of driver.turn({
+      const keep = (answerHash: string) => {
+        const live = this.live.get(cliSessionKey(cli, sessionId));
+        if (live) live.mark = answerHash;
+        return this.keep(
+          cli,
+          sessionId,
+          { profile: use.profile, nativeId: nativeId!, answerHash },
+          ...args
+        );
+      };
+      const asked: CliRequest = {
         ...message,
         conversation: sessionId,
         ...(resume ? { resume } : {}),
@@ -115,8 +190,37 @@ export class CliConversations {
           shown = true;
           return gate(call);
         },
-        forbids,
-      })) {
+        forbids: (call) => {
+          shown = true;
+          return forbids(call);
+        },
+      };
+      const { way } = await this.host.row(cli, ...args);
+      const answering =
+        way === "turn" || !driver.open
+          ? driver.turn(asked)
+          : this.kept(driver, asked, {
+              cli,
+              sessionId,
+              profile: use.profile,
+              // Everything the process is started with. It holds secrets: never log it.
+              signature: JSON.stringify([
+                config.command,
+                use.profile,
+                config.folder,
+                config.token,
+                config.variables,
+                config.isolated,
+                config.mcpServers,
+                cwd,
+                message.model,
+                message.effort,
+              ]),
+              mark,
+              auto: way === "auto",
+              shown: () => shown,
+            });
+      for await (const chunk of answering) {
         if (chunk.type === "session") {
           // Kept at once: after a stop, the next message resumes it.
           nativeId = chunk.id;
@@ -143,18 +247,202 @@ export class CliConversations {
   }
 
   /**
-   * @description Stop the messages being answered by a CLI, or by all of them
+   * @description Stop the messages and end the processes of a CLI, or of all of them
    * @summary Called when the CLI or the plugin is turned off and when the server stops, before
-   * `CliProcesses` ends whatever is left. A stopped message is not sent again. No process stays open
-   * between messages.
+   * `CliProcesses` ends whatever is left. A stopped message is not sent again.
    * @param {string | undefined} cli - id of the CLI; all of them when absent.
    * @param {string} reason - why, for the log.
-   * @return {Promise<void>} resolves once they were told to stop.
+   * @return {Promise<void>} resolves once the processes kept open are gone.
    */
   async end(cli: string | undefined, reason: string): Promise<void> {
     for (const entry of this.running) {
       if (cli === undefined || entry.cli === cli) entry.abort.abort(reason);
     }
+    if (cli === undefined) {
+      this.unwatch?.();
+      this.unwatch = undefined;
+    }
+    await this.closeWhere((live) => cli === undefined || live.cli === cli, reason);
+  }
+
+  /**
+   * @description End the processes kept open on a profile
+   * @summary Called before a profile is removed, so that none stays in a folder that is gone.
+   * @param {string} cli - id of the CLI.
+   * @param {string} profile - id of the profile.
+   * @return {Promise<void>} resolves when they are gone.
+   */
+  closeProfile(cli: string, profile: string): Promise<void> {
+    return this.closeWhere(
+      (live) => live.cli === cli && live.profile === profile,
+      "the profile was removed"
+    );
+  }
+
+  /**
+   * @description The way to ask a running conversation for the quota of its profile
+   * @summary A second process with the same login could race the renewal it makes.
+   * @param {string} cli - id of the CLI.
+   * @param {string} profile - id of the profile.
+   * @return {Function | undefined} asks it; `undefined` when no process that already answered runs
+   * on the profile, or the CLI cannot be asked this way.
+   */
+  quota(cli: string, profile: string): (() => Promise<CliUsage>) | undefined {
+    for (const { answered, ...live } of this.live.values()) {
+      if (live.cli !== cli || live.profile !== profile || answered?.gone) continue;
+      if (answered?.usage) return () => answered.usage!();
+    }
+    return undefined;
+  }
+
+  /**
+   * Answers a message with the process kept for its conversation. When it fails before anything was
+   * shown, and nothing stopped it, the message is answered by a process of its own: always in
+   * `auto`, and in any way when the process was resuming a session, which may be lost.
+   */
+  private async *kept(
+    driver: CliDriver,
+    request: CliRequest,
+    wanted: Wanted & { auto: boolean; shown(): boolean }
+  ): AsyncGenerator<CliChunk> {
+    const { auto, shown, ...what } = wanted;
+    const held = await this.hold(what, () => driver.open!(request));
+    // All of them are busy.
+    if (!held) {
+      yield* driver.turn(request);
+      return;
+    }
+    const { key, live, reused } = held;
+    let done = false;
+    try {
+      const conversation = await live.opening;
+      // A process that stays does not say again which session it has.
+      if (reused && live.nativeId) yield { type: "session", id: live.nativeId };
+      for await (const chunk of conversation.send(request)) {
+        if (chunk.type === "session") live.nativeId = chunk.id;
+        else if (chunk.type === "usage") live.answered = conversation;
+        yield chunk;
+      }
+      done = true;
+    } catch (error: unknown) {
+      await this.close(key, live, "it failed");
+      const lost = !reused && !!request.resume;
+      const stopped =
+        request.signal?.aborted || (error as { stopped?: boolean }).stopped === true;
+      if (shown() || stopped || !(auto || lost)) throw error;
+      this.host.journal.warn("CLI process replaced by one for the message", {
+        cli: what.cli,
+        conversation: what.sessionId,
+        reason: "it failed before any output",
+      });
+      yield* driver.turn(request);
+    } finally {
+      // Left in the middle of an answer: what it would say next is of no message.
+      if (!done) await this.close(key, live, "the answer was left");
+      held.release();
+    }
+  }
+
+  /**
+   * Takes the process of a conversation for one message, after the ones before it, or opens a new
+   * one. `undefined` when the limit is reached and every process is busy.
+   */
+  private async hold(
+    wanted: Wanted,
+    open: () => Promise<CliConversation>
+  ): Promise<Held | undefined> {
+    const key = cliSessionKey(wanted.cli, wanted.sessionId);
+    let live = this.live.get(key);
+    // It cannot have the answer of the message it waits for, which the process has.
+    const queued = !!live?.messages;
+    while (live) {
+      const release = await this.turnOf(key, live);
+      if (this.live.get(key) === live) {
+        const conversation = await live.opening.catch(() => undefined);
+        if (
+          conversation &&
+          !conversation.gone &&
+          live.signature === wanted.signature &&
+          (queued || live.mark === wanted.mark)
+        ) {
+          return { key, live, reused: true, release };
+        }
+        await this.close(key, live, "the conversation changed");
+      }
+      release();
+      live = this.live.get(key);
+    }
+    // No `await` from here to the `set`: the place is taken before anything starts.
+    let evicted: Promise<void> | undefined;
+    if (this.live.size >= MAX_LIVE) {
+      const oldest = [...this.live]
+        .filter(([, entry]) => !entry.messages)
+        .sort(([, one], [, other]) => one.since - other.since)[0];
+      if (!oldest) return undefined;
+      evicted = this.close(...oldest, "the limit of processes was reached");
+    }
+    const opening = open();
+    // Its failure is of the message that waits for it.
+    opening.catch(() => undefined);
+    const made: Live = { ...wanted, opening, messages: 0, tail: Promise.resolve(), since: 0 };
+    const ending = this.closing.get(key);
+    this.live.set(key, made);
+    this.watchArchive();
+    const release = await this.turnOf(key, made);
+    await Promise.all([ending, evicted]);
+    return { key, live: made, reused: false, release };
+  }
+
+  /** Waits for the earlier messages of a process; what it returns ends this one, once. */
+  private async turnOf(key: string, live: Live): Promise<() => void> {
+    live.messages += 1;
+    clearTimeout(live.idle);
+    const before = live.tail;
+    let done: () => void = () => undefined;
+    live.tail = new Promise<void>((resolve) => (done = resolve));
+    await before;
+    return () => {
+      live.messages -= 1;
+      live.since = Date.now();
+      done();
+      if (live.messages || this.live.get(key) !== live) return;
+      live.idle = setTimeout(() => void this.close(key, live, "it was idle"), IDLE_MS);
+      live.idle.unref?.();
+    };
+  }
+
+  /** Takes a process out at once, and ends it, also while it is starting. */
+  private close(key: string, live: Live, reason: string): Promise<void> {
+    if (this.live.get(key) !== live) return this.closing.get(key) ?? Promise.resolve();
+    this.live.delete(key);
+    clearTimeout(live.idle);
+    const closed: Promise<void> = live.opening
+      .then((conversation) => conversation.close(reason))
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.closing.get(key) === closed) this.closing.delete(key);
+      });
+    this.closing.set(key, closed);
+    return closed;
+  }
+
+  private async closeWhere(which: (live: Live) => boolean, reason: string): Promise<void> {
+    await Promise.all(
+      [...this.live]
+        .filter(([, live]) => which(live))
+        .map(([key, live]) => this.close(key, live, reason))
+    );
+  }
+
+  /** Ends the process of a conversation when it is archived. Asked for with the first process. */
+  private watchArchive(): void {
+    const bus = this.lookup("harness-event-bus") as Bus | undefined;
+    this.unwatch ??= bus?.register(ARCHIVED_CHANNEL, "parallel", ({ sessionId }) => {
+      void this.closeWhere(
+        (live) => live.sessionId === sessionId,
+        "the conversation was archived"
+      );
+    });
   }
 
   /** The folder of the workspace of a conversation; a CLI runs nowhere else. */
