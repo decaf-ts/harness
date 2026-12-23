@@ -39,14 +39,17 @@ export function toPcm16(samples: Float32Array): Int16Array {
 
 /**
  * @description One microphone, from the permission to the samples
- * @summary One use: `start`, then `stop` or `release`. A permission that arrives after `release`
- * closes its tracks at once.
+ * @summary One use: `start`, then `stop` or `release`; or `preview`, which opens the microphone only
+ * for its level (DSH `Recording.preview()`), then `release`. A permission that arrives after
+ * `release` closes its tracks at once.
  * @class VoiceRecorder
  */
 export class VoiceRecorder {
   private stream?: MediaStream;
   private context?: AudioContext;
   private analyser?: AnalyserNode;
+  private gainNode?: GainNode;
+  private destination?: MediaStreamAudioDestinationNode;
   private recorder?: MediaRecorder;
   private chunks: Blob[] = [];
   private readonly buffer = new Float32Array(256);
@@ -54,19 +57,18 @@ export class VoiceRecorder {
   private normalize = true;
 
   /**
-   * @description Opens the microphone and records
+   * @description Opens the microphone without recording: only its level is read
    * @param {VoiceCaptureSettings} settings - device, volume and filters.
-   * @param {function(): void} onLost - the microphone was taken away while recording.
-   * @return {Promise<void>} once it records.
+   * @param {function(): void} onLost - the microphone was taken away.
+   * @return {Promise<void>} once the level can be read.
    * @throws {VoiceCaptureError} `notSecure`, `denied`, `missing`, `interrupted` or `cancelled`.
    */
-  async start(settings: VoiceCaptureSettings, onLost: () => void): Promise<void> {
+  async preview(settings: VoiceCaptureSettings, onLost: () => void): Promise<void> {
     assertSecureContext();
     const devices = (navigator as Partial<Navigator>).mediaDevices;
     if (!devices) throw new VoiceCaptureError("notSecure");
-    if (typeof MediaRecorder === "undefined") throw new VoiceCaptureError("missing");
     this.normalize = settings.normalize;
-    let stream = await this.open(devices, settings);
+    let stream = await this.request(devices, settings);
     if (settings.device) stream = await this.named(devices, settings, stream);
     if (this.released) {
       stream.getTracks().forEach((track) => track.stop());
@@ -77,7 +79,7 @@ export class VoiceRecorder {
       this.context = new AudioContext();
       // Some webviews start suspended, which flattens the analyser.
       void Promise.resolve(this.context.resume?.()).catch(() => undefined);
-      const gain = this.context.createGain();
+      const gain = (this.gainNode = this.context.createGain());
       gain.gain.value = settings.gain;
       const destination = this.context.createMediaStreamDestination();
       this.analyser = this.context.createAnalyser();
@@ -85,12 +87,32 @@ export class VoiceRecorder {
       this.context.createMediaStreamSource(stream).connect(gain);
       gain.connect(this.analyser);
       gain.connect(destination);
+      this.destination = destination;
       for (const track of stream.getTracks()) {
         track.addEventListener("ended", () => {
           if (!this.released) onLost();
         });
       }
-      this.recorder = new MediaRecorder(destination.stream);
+    } catch (error: unknown) {
+      this.release();
+      throw new VoiceCaptureError("missing", error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /**
+   * @description Opens the microphone and records
+   * @param {VoiceCaptureSettings} settings - device, volume and filters.
+   * @param {function(): void} onLost - the microphone was taken away while recording.
+   * @return {Promise<void>} once it records.
+   * @throws {VoiceCaptureError} `notSecure`, `denied`, `missing`, `interrupted` or `cancelled`.
+   */
+  async start(settings: VoiceCaptureSettings, onLost: () => void): Promise<void> {
+    assertSecureContext();
+    if (typeof MediaRecorder === "undefined") throw new VoiceCaptureError("missing");
+    await this.preview(settings, onLost);
+    this.check();
+    try {
+      this.recorder = new MediaRecorder(this.destination!.stream);
       this.recorder.ondataavailable = (event) => {
         if (!this.released && event.data.size > 0) this.chunks.push(event.data);
       };
@@ -101,7 +123,12 @@ export class VoiceRecorder {
     }
   }
 
-  /** RMS of the microphone now, after the volume; 0 outside a recording. */
+  /** Changes the volume of the open microphone. */
+  setGain(gain: number): void {
+    if (this.gainNode) this.gainNode.gain.value = gain;
+  }
+
+  /** RMS of the microphone now, after the volume; 0 while none is open. */
   level(): number {
     if (!this.analyser) return 0;
     this.analyser.getFloatTimeDomainData(this.buffer);
@@ -154,7 +181,7 @@ export class VoiceRecorder {
     if (this.recorder?.state === "recording") this.recorder.stop();
     this.stream?.getTracks().forEach((track) => track.stop());
     const context = this.context;
-    this.context = this.analyser = this.stream = undefined;
+    this.context = this.analyser = this.gainNode = this.destination = this.stream = undefined;
     this.chunks = [];
     if (context && context.state !== "closed") void Promise.resolve(context.close()).catch(() => undefined);
   }
@@ -163,7 +190,7 @@ export class VoiceRecorder {
     if (this.released) throw new VoiceCaptureError("cancelled");
   }
 
-  private async open(devices: MediaDevices, settings: VoiceCaptureSettings, deviceId?: string): Promise<MediaStream> {
+  private async request(devices: MediaDevices, settings: VoiceCaptureSettings, deviceId?: string): Promise<MediaStream> {
     const { echoCancellation, noiseSuppression, autoGainControl } = settings;
     try {
       return await devices.getUserMedia({
@@ -193,6 +220,6 @@ export class VoiceRecorder {
     const wanted = all.find((device) => device.kind === "audioinput" && device.label === settings.device);
     if (!wanted?.deviceId) return open;
     open.getTracks().forEach((track) => track.stop());
-    return this.open(devices, settings, wanted.deviceId);
+    return this.request(devices, settings, wanted.deviceId);
   }
 }

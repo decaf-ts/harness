@@ -145,15 +145,14 @@ export const harnessWorkspaceComposerTheme: Partial<IChatComposerTheme> = {
 };
 
 /**
- * Composer theme while the microphone seat has the whole row: the selectors and Send are hidden,
- * still in the page with their state, and the end slot takes the width. Stop stays: a running agent
- * can be stopped during a recording.
+ * Composer theme while the microphone seat has the whole row: the selectors are hidden, still in the
+ * page with their state, and the end slot takes the width. Send stays, as in the DSH, and so does
+ * Stop: a running agent can be stopped during a recording.
  */
 export const harnessWorkspaceCaptureComposerTheme: Partial<IChatComposerTheme> = {
   ...harnessWorkspaceComposerTheme,
   start: 'hidden',
   end: 'flex min-w-0 flex-1 items-center justify-end gap-1.5',
-  send: 'hidden!',
 };
 
 /** Attachment-input theme override: the 28 px ghost-circle attach button of the workspace toolbar. */

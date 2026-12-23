@@ -1734,7 +1734,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       workspaceComposerMicExpanded.set(true);
       await flushAll();
       const seat = root().querySelector('[data-testid="test-mic-seat"]');
-      expect([hidden(plus), hidden(approval), hidden('[data-action="send"] button')]).toEqual([true, true, true]);
+      expect([hidden(plus), hidden(approval), hidden('[data-action="send"] button')]).toEqual([true, true, false]);
       expect(hidden('[data-testid="test-mic-seat"]')).toBe(false);
       expect(grows()).toEqual([true, true]);
 
@@ -1802,6 +1802,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
           engines: [{ id: 'parakeet', usable: true }],
           limits: { maxRecordingSeconds: 120, silenceSeconds: 0, noiseGate: 0.01 },
           shortcut: 'F8',
+          shortcutMode: 'toggle',
         }),
         settings: async () => ({ ...DEFAULT_VOICE_SETTINGS, silenceSeconds: 0 }),
         transcribe: async () => {
@@ -1850,6 +1851,42 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       expect(document.activeElement?.closest('[data-testid="voice-mic-busy"]')).not.toBeNull();
       release();
       await settle();
+    });
+
+    it('M10 keeps the send button in the capture row', async () => {
+      page.contextReading.set({ used: 10, window: 200_000 });
+      page.activeSessionId.set('s1');
+      await flushAll();
+      const hidden = (selector: string): boolean => root().querySelector(selector)!.closest('.hidden, .hidden\\!') !== null;
+      const others = [
+        '[data-testid="workspace-composer-plus"]',
+        'ngx-decaf-harness-workspace-approval-selector',
+        'ngx-decaf-harness-chat-model-selector',
+        'ngx-decaf-harness-chat-context-meter',
+      ];
+      holdText();
+      await press('chat-mic-button');
+      expect(others.map(hidden)).toEqual([true, true, true, true]);
+      expect(bar()!.querySelectorAll('line')).toHaveLength(80);
+      expect(bar()!.querySelector('[data-testid="voice-capture-cancel"]')).not.toBeNull();
+      expect(bar()!.querySelector('[data-testid="voice-capture-stop"]')).not.toBeNull();
+      expect(hidden('[data-action="send"] button')).toBe(false);
+      await press('voice-capture-stop');
+      expect(others.map(hidden)).toEqual([false, false, false, false]);
+      release();
+      await settle();
+    });
+
+    it('M13 writes at the caret and does not send', async () => {
+      const send = vi.spyOn(chatInstance(), 'handleSend');
+      holdText();
+      draftWithSelection('abcd', 2);
+      await press('chat-mic-button');
+      await press('voice-capture-stop');
+      release();
+      await settle();
+      expect(textarea().value).toBe('abxcd');
+      expect(send).not.toHaveBeenCalled();
     });
 
     it('writes a kept text once, also in the next chat', async () => {

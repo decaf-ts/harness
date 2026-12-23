@@ -3,7 +3,8 @@
  * @description One dictation: the capture, the cuts, the pieces and the text.
  * @summary Shared by the capture test of the settings and by the microphone of the chat, so the test
  * proves what the chat does. The samples are cut at pauses, each piece goes in order to the server,
- * and the texts are joined. With the engine of the browser no audio leaves it.
+ * and the texts are joined. With the engine of the browser no audio leaves it: a microphone is
+ * opened only for the level, on the system default, which is the one the browser hears.
  */
 import { signal } from "@angular/core";
 import { cutAtPauses } from "../../shared/audio/cut";
@@ -30,6 +31,8 @@ export interface DictationSettings extends VoiceCaptureSettings {
 export interface DictationOptions {
   /** The engine that will be used, as the status of the server resolved it. */
   readonly engine: VoiceEngineId;
+  /** Language of the application: what the browser listens in when none is chosen. */
+  readonly locale?: string;
   readonly settings: DictationSettings;
   /** Sends one piece: base64 of 16 kHz mono PCM16. */
   readonly transcribe: (pcm: string, signal: AbortSignal) => Promise<{ text: string; engine: string }>;
@@ -72,7 +75,9 @@ export class DictationRun {
   private heard = 0;
 
   /**
-   * @description Opens the microphone, or the recognition of the browser
+   * @description Opens the microphone; with the engine of the browser one for the level, then the recognition
+   * @summary A level microphone that fails for another reason than the permission leaves the
+   * recognition going, with level 0.
    * @param {DictationOptions} options - engine, settings and the transport of the pieces.
    * @return {Promise<void>} once it listens.
    * @throws {VoiceCaptureError} what kept it from listening; `cancelled` when cancelled meanwhile.
@@ -94,8 +99,20 @@ export class DictationRun {
     };
     try {
       if (options.engine === "browser") {
+        const meter = new VoiceRecorder();
+        this.recorder = meter;
+        try {
+          // First the level: it asks the permission.
+          await meter.preview({ ...settings, device: "" }, () => meter.release());
+          if (abort.signal.aborted) throw new VoiceCaptureError("cancelled");
+        } catch (error: unknown) {
+          if (abort.signal.aborted) throw new VoiceCaptureError("cancelled");
+          if (error instanceof VoiceCaptureError && (error.kind === "denied" || error.kind === "notSecure")) throw error;
+          meter.release();
+        }
         this.speech = new BrowserSpeech();
-        this.speech.start(settings.language === "auto" ? navigator.language : settings.language, {
+        const language = settings.language === "auto" ? options.locale || navigator.language : settings.language;
+        this.speech.start(language, {
           live: (text) => {
             this.heard = Date.now();
             this.live.set(text);
@@ -119,15 +136,15 @@ export class DictationRun {
     const silence = settings.silenceSeconds * 1000;
     if (silence > 0) {
       this.meter = setInterval(() => {
-        // The browser gives no level: the last speech it told of or recognised is what was heard.
-        if (this.recorder && this.level() > settings.noiseGate) this.heard = Date.now();
+        // With the browser the level only draws the bars: the speech it told of or recognised is what was heard.
+        if (options.engine !== "browser" && this.level() > settings.noiseGate) this.heard = Date.now();
         else if (Date.now() - this.heard >= silence) end();
       }, LEVEL_MS);
     }
     this.limit = setTimeout(() => end(), settings.maxRecordingSeconds * 1000);
   }
 
-  /** Level of the microphone now, 0 to 1; 0 with the browser. */
+  /** Level of the microphone now, 0 to 1; 0 while none is open. */
   level(): number {
     return this.recorder?.level() ?? 0;
   }
@@ -147,6 +164,8 @@ export class DictationRun {
     };
     try {
       if (speech) {
+        // Both end together; the recording is over.
+        recorder?.release();
         const text = await speech.stop();
         check();
         return { text, engine: "browser", missed: 0 };

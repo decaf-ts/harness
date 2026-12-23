@@ -33,12 +33,21 @@ export interface FakeBrowser {
   speeches: FakeSpeech[];
   /** RMS the analyser reads. */
   level: number;
-  /** Seconds of the recording; each sample is 0.25. */
+  /** Seconds of the recording. */
   seconds: number;
+  /** Value of each sample of the recording. */
+  sample: number;
+  /** How many recorders were created. */
+  recorders: number;
+  /** A microphone is plugged in or taken out. */
+  deviceChange(): void;
+  /** Keeps the next permission waiting; answers how to give it. */
+  holdPermission(): () => void;
 }
 
 /** Puts the fakes on the globals; `vi.unstubAllGlobals()` takes them away. */
 export function fakeBrowser(): FakeBrowser {
+  const changes = new Set<() => void>();
   const fake: FakeBrowser = {
     getUserMedia: vi.fn(async () => {
       let ended: () => void = () => undefined;
@@ -61,6 +70,19 @@ export function fakeBrowser(): FakeBrowser {
     speeches: [],
     level: 0.2,
     seconds: 1,
+    sample: 0.25,
+    recorders: 0,
+    deviceChange: () => changes.forEach((listener) => listener()),
+    holdPermission: () => {
+      const open = fake.getUserMedia.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+      let give: () => void = () => undefined;
+      const given = new Promise<void>((resolve) => (give = resolve));
+      fake.getUserMedia.mockImplementationOnce(async (...args: unknown[]) => {
+        await given;
+        return open(...args);
+      });
+      return give;
+    },
   };
   const node = () => ({ connect: () => undefined });
   vi.stubGlobal("navigator", {
@@ -70,8 +92,8 @@ export function fakeBrowser(): FakeBrowser {
     mediaDevices: {
       getUserMedia: fake.getUserMedia,
       enumerateDevices: fake.enumerateDevices,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
+      addEventListener: (_event: string, listener: () => void) => changes.add(listener),
+      removeEventListener: (_event: string, listener: () => void) => changes.delete(listener),
     },
   });
   vi.stubGlobal(
@@ -104,7 +126,7 @@ export function fakeBrowser(): FakeBrowser {
         private readonly length: number
       ) {}
       createBufferSource = () => ({ ...node(), start: () => undefined });
-      startRendering = async () => ({ getChannelData: () => new Float32Array(this.length).fill(0.25) });
+      startRendering = async () => ({ getChannelData: () => new Float32Array(this.length).fill(fake.sample) });
     }
   );
   vi.stubGlobal(
@@ -115,6 +137,9 @@ export function fakeBrowser(): FakeBrowser {
       ondataavailable: ((event: { data: Blob }) => void) | null = null;
       onstop: (() => void) | null = null;
       onerror: (() => void) | null = null;
+      constructor() {
+        fake.recorders += 1;
+      }
       start = () => (this.state = "recording");
       stop = () => {
         this.state = "inactive";

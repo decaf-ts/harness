@@ -576,13 +576,16 @@ describe("voice section of the settings", () => {
     const api = server();
     api.resolved = "browser";
     await open(api);
+    browser.getUserMedia.mockClear();
     await click(button("voice-test-start"));
     browser.speeches.at(-1)!.say("bom", "dia");
     await until(() => expect(text('[data-testid="voice-test-live"]')).toBe("Ouvindo agora: bom dia"));
     await click(button("voice-test-stop"));
     await until(() => expect(find<HTMLTextAreaElement>('[data-testid="voice-test-result"]')?.value).toBe("bom dia"));
-    expect(browser.speeches.at(-1)!.lang).toBe("pt-BR");
-    expect(browser.getUserMedia).not.toHaveBeenCalled();
+    // The language of the application, and one microphone for the level only, on the system default.
+    expect(browser.speeches.at(-1)!.lang).toBe("pt");
+    expect(browser.getUserMedia).toHaveBeenCalledOnce();
+    expect(browser.recorders).toBe(0);
     expect(api.transcribe).not.toHaveBeenCalled();
   });
 

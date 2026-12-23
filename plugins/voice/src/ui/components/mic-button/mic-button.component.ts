@@ -3,10 +3,12 @@
  * @description The working microphone button of the composer, registered by the voice plugin.
  * @summary A press (or the configured key) records the microphone of the browser with
  * {@link DictationRun}; while it records the capture row takes the composer, through
- * {@link workspaceComposerMicExpanded}. The next press, a press on the row, the release of a key
- * held past 500 ms, silence or the longest duration end it; Escape cancels. The text goes where
- * the caret was when the recording began, through {@link DcfHarnessComposerInsertService}; with
- * another conversation open it is kept and offered as "insert here". It never sends the message.
+ * {@link workspaceComposerMicExpanded}. The next press, a press on the row, silence or the longest
+ * duration end it; with the shortcut in `hold`, so does letting the key go. Escape, leaving the
+ * window, hiding the tab and opening another conversation cancel a recording, never an opening or a
+ * transcription (DSH `MicButton.tsx`). The text goes where the caret was when the recording began,
+ * through {@link DcfHarnessComposerInsertService}; with another conversation opened during the
+ * transcription it is kept and offered as "insert here". It never sends the message.
  * The status of the server is asked when the button is drawn, before each recording and after a
  * change of the settings. The key listener is owned here, so it dies with the plugin.
  */
@@ -45,9 +47,6 @@ import { VOICE_TRANSPORT, VoiceClient, type VoiceTransport } from "../../transpo
 import { DcfHarnessVoiceCaptureBarComponent } from "../capture-bar/capture-bar.component";
 import { voiceMicButtonTheme } from "./theme";
 import type { IVoiceMicButtonTheme } from "./theme";
-
-/** A key held down past this many milliseconds counts as push-to-talk: the release ends it. */
-const HOLD_MS = 500;
 
 /**
  * Whether a surface that owns Escape is open: a dialog, a menu, a listbox, an Ionic modal or
@@ -118,7 +117,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     { height: "h-1.5", delay: 0 },
   ];
 
-  private keyDownAt = 0;
+  /** The key that started the dictation is still down. */
+  private keyHeld = false;
   /** Set while the status, the settings and the microphone are asked for. */
   private starting = false;
   /** Goes up on each start and cancel: an older start gives up. */
@@ -188,13 +188,22 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       const recording = this.recording();
       untracked(() => workspaceComposerMicExpanded.set(recording));
     });
+    effect(() => {
+      // The first message of an unstarted conversation keeps its id, so only another one differs.
+      if (!this.recording()) return;
+      const now = this.insert.captureInsertion()?.sessionId;
+      this.sessionId();
+      if (this.at && now !== undefined && now !== this.at.sessionId) untracked(() => this.cancel());
+    });
     document.addEventListener("keydown", this.handleKeydown, true);
     document.addEventListener("keyup", this.handleKeyup, true);
     window.addEventListener("blur", this.handleBlur);
+    document.addEventListener("visibilitychange", this.handleVisibility);
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener("keydown", this.handleKeydown, true);
       document.removeEventListener("keyup", this.handleKeyup, true);
       window.removeEventListener("blur", this.handleBlur);
+      document.removeEventListener("visibilitychange", this.handleVisibility);
       this.generation += 1;
       this.run.cancel();
       workspaceComposerMicExpanded.set(false);
@@ -228,6 +237,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       this.expected = status.resolved;
       await this.run.start({
         engine: status.resolved,
+        locale: this.translate.currentLang,
         settings,
         transcribe: (pcm, signal) => transport.transcribe(pcm, signal),
         onEnd: (failure) => {
@@ -303,16 +313,15 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   }
 
   /**
-   * The key of the settings starts and ends a recording: a short press toggles, a key held
-   * down records until it is let go. Enter and Space on the controls here stay theirs.
+   * The key of the settings starts a recording; the next press ends it, and in `hold` so does
+   * letting it go. Escape cancels a recording. Enter and Space on the controls here stay theirs.
    * @param {KeyboardEvent} event - the document keydown, captured.
    * @returns {void}
    */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
-    const busy = this.starting || this.run.phase() !== "idle";
     if (event.key === "Escape") {
       // A dialog, a menu or a popup of the application owns Escape.
-      if (!busy || overlayOpen()) return;
+      if (!this.recording() || overlayOpen()) return;
       event.preventDefault();
       this.cancel();
       return;
@@ -323,31 +332,33 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (/^(Enter|Space)$/.test(event.code) && this.host.nativeElement.contains(event.target as Node)) return;
     event.preventDefault();
     if (this.recording()) return void this.stop();
-    if (busy) return;
-    this.keyDownAt = Date.now();
+    if (this.starting || this.run.phase() !== "idle") return;
+    this.keyHeld = true;
     void this.start();
   };
 
   /**
-   * A key held down for a moment records until it is let go. A release past the threshold while
-   * the microphone is still opening cancels: no recording begins with no key held.
+   * In `hold`, letting go of the key that started ends the recording; while the microphone is still
+   * opening, nothing is recorded.
    * @param {KeyboardEvent} event - the document keyup, captured.
    * @returns {void}
    */
   private readonly handleKeyup = (event: KeyboardEvent): void => {
-    if (!this.keyDownAt || event.code !== this.status()?.shortcut) return;
-    const heldMs = Date.now() - this.keyDownAt;
-    this.keyDownAt = 0;
-    if (heldMs < HOLD_MS) return;
+    const status = this.status();
+    if (!this.keyHeld || event.code !== status?.shortcut) return;
+    this.keyHeld = false;
+    if (status.shortcutMode !== "hold") return;
     if (this.recording()) void this.stop();
     else if (this.starting) this.cancel();
   };
 
-  /** The window lost the focus, so the key is gone; a recording goes on. */
+  /** The window lost the focus: a recording is cancelled. */
   private readonly handleBlur = (): void => {
-    if (!this.keyDownAt) return;
-    const heldMs = Date.now() - this.keyDownAt;
-    this.keyDownAt = 0;
-    if (heldMs >= HOLD_MS && this.starting) this.cancel();
+    if (this.recording()) this.cancel();
+  };
+
+  /** The tab was hidden: a recording is cancelled. */
+  private readonly handleVisibility = (): void => {
+    if (document.hidden && this.recording()) this.cancel();
   };
 }
