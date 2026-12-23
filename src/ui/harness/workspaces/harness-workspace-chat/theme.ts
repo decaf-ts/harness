@@ -165,7 +165,7 @@ export const harnessWorkspaceCaptureComposerTheme: Partial<IChatComposerTheme> =
   ...harnessWorkspaceComposerTheme,
   start: 'hidden',
   end: 'flex min-w-0 flex-1 items-center justify-end gap-1.5',
-  send: 'hidden',
+  send: 'hidden!',
 };
 
 /** Attachment-input theme override: the 28 px ghost-circle attach button of the workspace toolbar. */

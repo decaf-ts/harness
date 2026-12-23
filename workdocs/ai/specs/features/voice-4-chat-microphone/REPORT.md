@@ -51,10 +51,10 @@ Built: doors 1 and 2 in `src/ui/harness/workspaces/**`, `src/ui/harness/public-a
 decaf-angular-styling, decaf-angular-testing, frontend-design, accessibility-audit, skt-code-documenter.
 
 Reference Map (printed here, with the report: this delegate has no channel before the first edit)
-- Target: `composer-insert.service.ts`, `composer-mic.registry.ts`, `harness-workspace-chat.component.{ts,html}`, `chat-composer.component.ts`.
-- Analog: the seat and theme override already in the chat (`harness-workspace-chat.component.ts` `micSeat`, `theme.ts` `harnessWorkspaceComposerTheme`).
-- Primitives: `ngx-decaf-chat-composer` `[theme]` input and its `start`, `end`, `send` slots (`chat-composer/theme.ts`).
-- Styles: Tailwind `hidden`; no new colour or token.
+- Target: `composer-insert.service.ts:116`, `composer-mic.registry.ts`, `harness-workspace-chat.component.html:252,355`, `chat-composer.component.ts:317`.
+- Analog: `harness-workspace-chat.component.ts:252` (`micSeat`), `harness-workspace-chat/theme.ts:140` (composer theme override).
+- Primitives: `ngx-decaf-chat-composer` `[theme]`, slots of `chat-composer/theme.ts:30-32`.
+- Styles: `harness-workspace-chat/theme.ts:119` (`endSelectors`); Tailwind `hidden`, `flex-1`; no new colour or token.
 - Repo rules: no semantic class, classes in `theme.ts`, hide and do not destroy (plan facts).
 - Gaps: none visual beyond Stop staying visible (flagged below).
 
@@ -62,7 +62,7 @@ Reference Map (printed here, with the report: this delegate has no channel befor
 
 - `✓ C5 puts the text where the caret was`
 - `✓ C6 loses no typed letter`
-- C21: `Test Files 16 passed (16)`, `Tests 334 passed (334)`
+- C21 and the consumers of the composer (at-file composer, files chat service): `Test Files 18 passed (18)`, `Tests 355 passed (355)`
 - Also: `✓ refuses a text meant for a conversation that is not the open one`, `✓ hides the other controls while the mic seat has the row, and keeps Stop`. They are the chat half of C7 and of C1/C17, not those checks: the latter need the button.
 - `tsc` (root, `tsconfig.app.json` without TS6059, `tsconfig.spec.json` on the touched folders) and `eslint` on the touched folders: no error.
 
@@ -73,7 +73,23 @@ second `@angular`: the test build fails with thousands of type errors. For the r
 aside and replaced by a copy of `angular-lib`, and `src/frontend/node_modules` linked to `../../node_modules`
 (else `apexcharts.scss` does not resolve). Both were put back. The next step needs the same, or a fixed worktree.
 
+The last run also excluded `plugins/voice/src/ui/components/mic-button/*.spec.ts` in `tsconfig.spec.json` (restored
+after): lane A was changing `VoiceStatusView`, uncommitted, and that spec did not compile against it (TS2739). The
+mic button calls `insert(text)`, unchanged in behaviour; its spec was not run. `npm --prefix plugins/voice run typecheck`
+showed two errors at that moment, in `for-os.ts` and `VoiceService.ts`, from the same work in progress.
+
+### Shared worktree: what may have affected the other runs
+
+- The second frontend run started while a jest of the reviewer was running, against "one test process at a time".
+- During the frontend runs after it, `node_modules/@decaf-ts/for-angular` was a copy and not the link: a run of
+  another agent in those windows resolved it differently.
+- `src/frontend/tsconfig.spec.json` was edited for some runs and restored.
+- `git checkout` was run once on `src/frontend/src/environments/environment.ts` (port 3480 changed to 3080). The change
+  was already there before the first test run of this lane, so it may have been another agent's.
+
 ### Decisions
+
+- DECISION FLAGGED FOR REVIEW: `for-angular` swapped for a copy and `tsconfig.spec.json` edited, both temporary, vs reporting the Angular gates as not runnable - C5, C6 and C21 are this lane's proof.
 
 - DECISION FLAGGED FOR REVIEW: Stop of a running agent stays visible during a recording vs hidden with the other controls - a hidden button cannot be pressed (AC 17, C17).
 - DECISION FLAGGED FOR REVIEW: `insert(text, at)` returns `boolean` (`false`: another conversation, or no chat on screen; keep the text) vs `void` - the button needs it for "Inserir aqui".

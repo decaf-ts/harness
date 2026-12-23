@@ -1613,7 +1613,9 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
 
   it('hides the other controls while the mic seat has the row, and keeps Stop', async () => {
     const dispose = registerWorkspaceComposerMicEntry({ id: 'test.mic', component: TestMicSeatComponent });
-    const hidden = (selector: string): boolean => root().querySelector(selector)!.closest('.hidden') !== null;
+    const hidden = (selector: string): boolean => root().querySelector(selector)!.closest('.hidden, .hidden\\!') !== null;
+    const grows = (): boolean[] =>
+      ['[data-role="end"]', '[chatcomposerend]'].map((selector) => root().querySelector(selector)!.classList.contains('flex-1'));
     const plus = '[data-testid="workspace-composer-plus"]';
     const approval = 'ngx-decaf-harness-workspace-approval-selector';
     try {
@@ -1622,6 +1624,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       const seat = root().querySelector('[data-testid="test-mic-seat"]');
       expect([hidden(plus), hidden(approval), hidden('[data-action="send"] button')]).toEqual([true, true, true]);
       expect(hidden('[data-testid="test-mic-seat"]')).toBe(false);
+      expect(grows()).toEqual([true, true]);
 
       chat.running.set(true);
       await flushAll();
@@ -1632,6 +1635,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       await flushAll();
       expect([hidden(plus), hidden(approval), hidden('[data-action="send"] button')]).toEqual([false, false, false]);
       expect(root().querySelector('[data-testid="test-mic-seat"]')).toBe(seat);
+      expect(grows()).toEqual([false, false]);
     } finally {
       workspaceComposerMicExpanded.set(false);
       dispose();

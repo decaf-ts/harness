@@ -352,7 +352,7 @@
           (manageProvidersEvent)="handleManageProviders()"
         />
       </div>
-      <div chatComposerEnd [class]="theme.endSelectors">
+      <div chatComposerEnd [class]="theme.endSelectors" [class.flex-1]="micExpanded()">
         <ngx-decaf-harness-workspace-approval-selector [class.hidden]="micExpanded()" [disabled]="running()" />
         @if (micSeat(); as seat) {
           <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="micSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
