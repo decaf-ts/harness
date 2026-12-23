@@ -258,13 +258,32 @@ describe("DcfHarnessHooksAdvancedComponent", () => {
     expect(input(el, "hooks-timeout")).toBe(field);
     expect(field.value).toBe("30");
 
-    component.pluginEnabled.set(false);
+
+    // An invalid field keeps its stored value and does not hold the switch.
+    component.formTimeout.set("0");
     component.formEnabled.set(false);
-    component.formTimeout.set("40");
     component.commit();
+    await vi.waitFor(() => expect(transport.saveConfig).toHaveBeenCalledTimes(3));
+    expect(transport.saveConfig.mock.calls[2][0]).toMatchObject({ enabled: false, defaultTimeoutSec: 30 });
+  });
+
+  it("turns the plugin on only when the user turns the hooks on, also when the stored settings say on", async () => {
+    const transport = makeTransport();
+    transport.pluginStatus.mockResolvedValue({ enabled: false, config: { ...DEFAULT_HOOKS_SETTINGS, enabled: true } });
+    const { fixture, el } = mount(transport);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="hooks-form"]')).not.toBeNull();
+    });
+    setInputValue(fixture, el, "hooks-timeout", "40");
+    input(el, "hooks-timeout").dispatchEvent(new Event("change", { bubbles: true }));
     await settle(fixture);
     expect(transport.enablePlugin).not.toHaveBeenCalled();
-    expect(transport.saveConfig).toHaveBeenCalledTimes(2);
+    expect(transport.saveConfig).not.toHaveBeenCalled();
+    el.querySelector<HTMLInputElement>('[data-testid="hooks-enabled"] input')!.click();
+    await vi.waitFor(() => expect(transport.saveConfig).toHaveBeenCalledTimes(1));
+    expect(transport.enablePlugin).toHaveBeenCalledTimes(1);
+    expect(transport.saveConfig.mock.calls[0][0]).toMatchObject({ enabled: true, defaultTimeoutSec: 40 });
   });
 
   it("C19 invalid hooks settings are not saved", async () => {

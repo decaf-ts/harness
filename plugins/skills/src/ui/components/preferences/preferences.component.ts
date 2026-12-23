@@ -58,6 +58,7 @@ export class DcfHarnessSkillsPreferencesComponent implements OnInit {
   }
 
   private async load(): Promise<void> {
+    this.error.set("");
     try {
       this.saved = { ...skillSettingsValues(await this.transport.skillPreferences()) };
       this.model.set(new SkillSettings(this.saved));
@@ -70,13 +71,20 @@ export class DcfHarnessSkillsPreferencesComponent implements OnInit {
     if ((event as { name?: unknown } | null)?.name === "commitEvent") this.commit();
   }
 
-  /** Queues what the form holds, when it is valid and differs from the newest values sent or saved. */
+  /** Queues what the form holds, when it differs from the newest values sent or saved. */
   commit(): void {
     const group = (this.renderer() as unknown as { ownedSession?: { formGroup?: FormGroup } } | undefined)
       ?.ownedSession?.formGroup;
-    if (!group) return;
-    if (group.invalid) return group.markAllAsTouched();
+    // No form: the preferences could not be read, and Retry reads them again.
+    if (!group) {
+      if (!this.model()) void this.load();
+      return;
+    }
+    // An invalid field shows its error and goes with its saved value, so it holds nothing else back.
+    group.markAllAsTouched();
     const values = group.getRawValue() as Record<string, unknown>;
+    for (const [key, control] of Object.entries(group.controls))
+      if (control.invalid) values[key] = this.saved[key];
     const known = this.queue.latest<Record<string, unknown>>(QUEUE_KEY) ?? this.saved;
     if (!this.error() && Object.entries(values).every(([key, value]) => String(value ?? "") === String(known[key] ?? "")))
       return;

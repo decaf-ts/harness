@@ -344,6 +344,8 @@ export class DcfHarnessHooksAdvancedComponent
         this.sourceViews.set([]);
         this.workspace.set("");
         this.applySettings(saved);
+        // Off with the plugin, whatever was stored: only the user turning it on may enable the plugin.
+        this.formEnabled.set(false);
         this.stored = this.candidateSettings();
         return;
       }
@@ -370,16 +372,21 @@ export class DcfHarnessHooksAdvancedComponent
 
   /**
    * @description Queue what the form holds, after a change
-   * @summary Nothing is sent while a value is invalid, or when nothing differs from the newest values. While the
+   * @summary An invalid field goes with its stored value, so it holds nothing else back. Nothing is sent when nothing differs from the newest values. While the
    * plugin is off, only turning "Enable hooks" on sends: editing another field must not turn on a plugin that
    * runs commands.
    * @return {void}
    * @method commit
    */
   commit(): void {
-    if (this.loading() || this.loadError() || !this.formValid()) return;
+    if (this.loading() || this.loadError() || !this.stored) return;
     if (!this.pluginEnabled() && !this.formEnabled()) return;
-    const settings = this.candidateSettings();
+    const settings: HooksSettings = { ...this.candidateSettings() };
+    for (const path of Object.keys(this.errors())) {
+      // A source error names a path inside the list: the whole stored list goes then.
+      const key = path.split(/[.[]/)[0] as keyof HooksSettings;
+      Object.assign(settings, { [key]: this.stored[key] });
+    }
     const known = this.queue.latest<HooksSettings>(QUEUE_KEY) ?? this.stored;
     if (!this.saveError() && JSON.stringify(settings) === JSON.stringify(known)) return;
     this.saved.set(false);
