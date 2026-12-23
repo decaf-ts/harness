@@ -1,6 +1,6 @@
 # Voice 5a: the microphone, as in the DSH
 
-**Status**: waiting for the owner's approval. Nothing is built before it.
+**Approved**: 2026-12-23 - user: "Aprovo, pode disparar"
 
 ## Problem
 
@@ -159,18 +159,16 @@ Each one is a later small spec, written after the owner validates this one in th
 
 | Assumption | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| Name of the microphone | the row keeps its name, not the id of the browser | the server is the one store of the settings, and the id changes by browser; two microphones with the same name count as one | n |
+| Name of the microphone | the row keeps its name, not the id of the browser | the server is the one store of the settings, and the id changes by browser; two microphones with the same name count as one | y |
 | Way of the shortcut | a setting, press by default | owner: "F8, vira settings, o usuario escolhe o comportamento", "por padrão é o toque inicia" | y |
 | Chosen microphone that is gone | records with the default one, as today | owner: "Microfone escolhido sumiu - fica omo está" | y |
 | Who validates the screen | the owner, in the browser, on the worktree | owner: "EU VALIDO NO BROWSER" | y |
 
-**Open questions:** Q1 (`blocks`) - three things we have and the DSH does not. Default: keep the three; the criteria above are written with them.
+**Open questions:** none - Q1 was answered with the approval: the three things we have and the DSH does not are kept.
 
 - "Inserir aqui": only for a text that arrives after the user opened another conversation. The DSH puts it in its own conversation; our composer has one draft, and without the button the text would be lost.
 - After a failure to open, the next press tries again. In the DSH the button answers again only when another microphone is chosen.
 - With less motion asked in the system, the bars change height without sliding. In the DSH they always slide.
-
-What is `n` above is approved with this plan.
 
 ## Differences from the source
 
