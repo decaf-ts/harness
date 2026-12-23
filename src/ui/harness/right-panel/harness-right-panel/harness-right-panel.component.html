@@ -200,6 +200,15 @@
         >
           @if (componentOf(entry); as type) {
             <ng-container [ngComponentOutlet]="type" [ngComponentOutletInputs]="inputsFor(entry, tab)" [ngComponentOutletEnvironmentInjector]="entry.injector" />
+          } @else if (!isEntryAvailable(entry)) {
+            <div [class]="theme.pending" data-testid="harness-right-panel-off">
+              <a
+                [href]="settingsHref(entry)"
+                [class]="theme.cardEnable"
+                [attr.aria-label]="enableLabel(entry)"
+                (click)="handleEnableLink($event, entry)"
+              >{{ 'harness.workspace.rightPanel.enableToUse' | translate }}</a>
+            </div>
           } @else if (componentFailed(entry)) {
             <div role="alert" [class]="theme.pending" data-testid="harness-right-panel-load-failed">
               <span>{{ 'harness.workspace.rightPanel.loadFailed' | translate }}</span>

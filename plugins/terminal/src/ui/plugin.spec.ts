@@ -48,15 +48,15 @@ describe("TerminalPlugin", () => {
       }
     };
     const guests = () => (rightPanelGuests()[TERMINAL_PANEL_ID] ?? []).map(({ key }) => key);
-    const listed = () => rightPanelEntries().some(({ id }) => id === TERMINAL_PANEL_ID);
+    const opens = () => rightPanelEntries().some(({ id, loadComponent }) => id === TERMINAL_PANEL_ID && !!loadComponent);
 
     await turn("terminal");
-    expect([listed(), guests()]).toEqual([true, ["agent-1"]]);
+    expect([opens(), guests()]).toEqual([true, ["agent-1"]]);
     await turn();
-    expect([listed(), guests()]).toEqual([false, []]);
+    expect([opens(), guests()]).toEqual([false, []]);
     expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
     await turn("terminal");
-    expect([listed(), guests()]).toEqual([true, ["agent-1"]]);
+    expect([opens(), guests()]).toEqual([true, ["agent-1"]]);
     expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
   });
 });

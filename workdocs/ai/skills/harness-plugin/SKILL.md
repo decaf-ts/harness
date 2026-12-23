@@ -246,7 +246,8 @@ The Workspace right panel is a separate ordered, signal-reactive registry
   and overrides `loadSettings`/`saveSettings` only when `GET`/`PUT /<id>/settings` does not serve. Reference:
   `plugins/terminal/src/ui/plugin.ts`.
 - `npm run plugin-list` writes the list of the application (also run by `npm start`, the builds and `test:frontend`). On and off
-  follow the server: off, the panels leave and the injector of the plugin is destroyed; only the texts stay.
+  follow the server: off, the screens leave and the injector of the plugin is destroyed; the texts and the dimmed card of the
+  right panel stay.
 - A service of the plugin is a plain `@Injectable()` listed in `providers`: with `providedIn: "root"` it outlives the plugin.
 
 - One light class per panel, with `@panel` and a static `components` map from the component name to its own

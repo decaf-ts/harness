@@ -33,11 +33,12 @@ interface PanelProps extends Pick<RightPanelEntry, "hostInputs" | "showInLaunche
 /**
  * @description Registers the panels of the listed classes
  * @param {readonly PluginPanelClass[]} classes - classes decorated with `@panel`.
- * @param {EnvironmentInjector} [injector] - injector of the plugin, which creates its screens.
+ * @param {EnvironmentInjector | null} [injector] - injector of the plugin, which creates its screens. `null` while the
+ * plugin is off: only the cards of the right panel are registered, with no screen and, of the hooks, only `closed`.
  * @returns {() => void} disposer of every entry.
  * @function registerPluginPanels
  */
-export function registerPluginPanels(classes: readonly PluginPanelClass[], injector?: EnvironmentInjector): () => void {
+export function registerPluginPanels(classes: readonly PluginPanelClass[], injector?: EnvironmentInjector | null): () => void {
   const panels = classes.flatMap((type) =>
     getPluginContributions(type, "panel").map((entry) => {
       const panel = entry as PanelContribution;
@@ -46,11 +47,16 @@ export function registerPluginPanels(classes: readonly PluginPanelClass[], injec
   );
   const disposers = panels.flatMap(({ panel, props, load, hooks }) => {
     const { hostInputs, settingsKey, showInLauncher } = props;
-    const owner = { id: panel.id, pluginId: panel.pluginId, registrant: panel.pluginId, loadComponent: load, hostInputs, injector };
+    const owner = {
+      id: panel.id,
+      pluginId: panel.pluginId,
+      registrant: panel.pluginId,
+      ...(injector !== null && { loadComponent: load, hostInputs, injector }),
+    };
     switch (panel.slot) {
       case "sidebar.right.pane.tab":
         return registerRightPanelEntry({
-          ...hooks,
+          ...(injector === null ? { closed: hooks?.closed } : hooks),
           ...owner,
           labelKey: panel.title ?? panel.id,
           descriptionKey: panel.description ?? "",
@@ -58,10 +64,10 @@ export function registerPluginPanels(classes: readonly PluginPanelClass[], injec
           order: panel.order ?? 0,
           settingsKey,
           showInLauncher,
-          loadTitle: panels.find((other) => other.panel.slot === "sidebar.right.pane.tab.title" && other.props.tab === panel.id)?.load,
+          loadTitle: injector === null ? undefined : panels.find((other) => other.panel.slot === "sidebar.right.pane.tab.title" && other.props.tab === panel.id)?.load,
         });
       case "chat-region.footer.branch":
-        return registerWorkspaceBranchEntry(owner);
+        return injector === null ? [] : registerWorkspaceBranchEntry(owner);
       default:
         return [];
     }

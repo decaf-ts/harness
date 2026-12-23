@@ -396,8 +396,8 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   registrations in the `terminalBundle` escape hatch.
 - Workspace right panel: the plugin declares it with `@panel` in `plugins/terminal/src/ui/panels.ts` (`TerminalPanel`), and
   `TerminalPlugin` (`plugins/terminal/src/ui/plugin.ts`, the first `HarnessPlugin` of `@decaf-ts/harness-core/ui/shell`) states its settings,
-  panel, en/pt texts and providers. `provideHarnessPlugins` turns it on and off with the plugin of the server: off, its card, tabs of the
-  agent and event stream leave with its injector. The application takes it from a generated list (`bin/plugin-list.mjs`). It registers `TerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
+  panel, en/pt texts and providers. `provideHarnessPlugins` turns it on and off with the plugin of the server: off, its screens, tabs of
+  the agent and event stream leave with its injector, and its card stays dimmed. The application takes it from a generated list (`bin/plugin-list.mjs`). It registers `TerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
   `workspaceId`, `apiBaseUrl`, `apiToken`, `savedState`, `saveState`, `instanceKey`; one tab per
   terminal, up to three of the person per session, closing ends the shell; pin entries, hourglass,
   agent tabs the user can type in and close, a pin mark on a pinned tab of another session and restore after a reload through `TERMINAL_PANEL_HOOKS` and
