@@ -53,7 +53,7 @@ into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
 `workspaces`, `usage`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
 `extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
 session plugins (`browser`, `providers`, `rewind`, `session-auto-resume`,
-`sandbox-bwrap`), and `dummy`, a reference to copy that is never installed (`reference`). All use `apiVersion: 2`; most
+`sandbox-bwrap`, `voice`), and `dummy`, a reference to copy that is never installed (`reference`). All use `apiVersion: 2`; most
 point at `entry: "./lib/esm/index.js"`, while `browser`, `creator`, and `dummy`
 build to `entry: "./dist/index.js"`. For what each package adds and how to
 enable it, see the [plugin catalog](./plugin-catalog.md).
@@ -413,7 +413,7 @@ merged shell there is no plugin panel outlet (`decaf-slot`), page outlet
 (`decaf-page-outlet`), `/plugin-demo` page, or desktop overlay
 (`decaf-desktop-overlay`) — those pre-merge client surfaces were not ported.
 The merged client routes are the fixed `AppRoutes` set (`/login`, `/home`,
-`/workspace`, `/settings`, `/settings/:plugin`), and the host shell slots
+`/workspace`, `/usage`, `/settings`, `/settings/:plugin`), and the host shell slots
 (`shell.top|main|bottom|footer|right|absolute` in `@harness/slots`) are filled
 by `@uislot` page models through `PageSlotsService` and rendered by
 `SlotOutletComponent`. Plugin catalog contributions are consumed by
@@ -631,3 +631,4 @@ builds.
 - `plugins/providers`, `plugins/rewind`, `plugins/session-auto-resume`,
   `plugins/sandbox-bwrap` — providers, rewind, restart recovery, and OS
   sandboxing.
+- `plugins/voice` — voice dictation for the chat composer, off by default.

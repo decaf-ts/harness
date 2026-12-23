@@ -7,12 +7,13 @@ A layout is a model too. It extends `HarnessLayoutModel` and fills positions wit
 | Part of the example | File |
 |:--|:--|
 | Declaration | `plugins/providers/src/ui/plugin.ts` |
-| Layout | `plugins/providers/src/ui/layout/ProvidersLayoutModel.ts` |
+| Layout | `plugins/providers/src/ui/layout/ProvidersLayoutModel.ts`, drawn in the first tab of `ProvidersTabsLayoutModel.ts`, the one the plugin gives |
 | Model of the form, also the stored row | `plugins/providers/src/shared/models/CustomProvider.ts` |
 | `left` of the body: the providers | `plugins/providers/src/ui/components/list/list.component.ts` |
 | `top` and `footer` of the selected provider: header, save notice | `plugins/providers/src/ui/components/pane/pane.component.ts` |
 | `bottom` of the selected provider: models and their window | `plugins/providers/src/ui/components/models/models.component.ts` |
 | State and saves | `plugins/providers/src/ui/services/providers.service.ts` |
+| The same list, header and models over another list | `plugins/providers/src/cli/ui`: a directive provides its state as `PROVIDERS_STATE` (`src/ui/services/state.ts`) |
 | Handler of the form | `plugins/providers/src/ui/handlers/form.handler.ts` |
 | Handler of the buttons of `top`: receives the name of the position | `plugins/providers/src/ui/handlers/heading.handler.ts` |
 

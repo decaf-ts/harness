@@ -30,7 +30,8 @@ design; update it with every token or menu change.
    `openai-responses`, `anthropic-messages` or `google-generative-ai` gets its own
    over the AI SDK. `MockLlmService` (`mock`) is the offline one. A provider exists because the
    user registered it (one `CustomProvider` row with its protocol, address, key
-   reference and models) or the operator set `HARNESS__LLM__PROVIDER`,
+   reference and models) or turned on a CLI of this computer (`CliProvider` row, no
+   address or key), or the operator set `HARNESS__LLM__PROVIDER`,
    `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL`; a vendor key variable
    alone lists nothing and is never sent. The environment key goes only to the
    environment address, and a saved key never to a host it was not typed for. A
@@ -367,9 +368,9 @@ Hard rules (from the library contract):
   core component: it lives in `plugins/terminal/src/ui`, imported as
   `@decaf-ts/harness-terminal/ui`.
 - **One class per plugin.** `plugins/<id>/src/ui/plugin.ts` exports a class that extends `HarnessPlugin`; `bin/plugin-list.mjs`
-  writes the list the application uses (`src/frontend/src/app/plugins/plugins.generated.ts`, never edited by hand). Today
-  the commands, git, providers, terminal and workspaces plugins work this way, and the dummy, which is a reference and not in the list; the other plugins still register one by one. A plugin that draws
-  the panels of others declares its slots (`registerPanelSlots`): the workspaces plugin owns those of the Workspace page.
+  writes the list the application uses (`src/frontend/src/app/plugins/plugins.generated.ts`, never edited by hand). The plugins
+  of that list work this way, and the dummy, which is a reference and not in it; the other plugins still register one by one. A plugin that draws
+  the panels of others declares its slots (`registerPanelSlots`): the workspaces plugin owns those of the Workspace page, the providers plugin the tabs of its settings.
 - New frontend components extend or compose library components; a library
   template copied into the app is re-synced by hand and must say so in its JSDoc.
 

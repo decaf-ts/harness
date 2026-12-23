@@ -98,7 +98,7 @@ The core knows no page and no slot: never add one there. The application names n
 
 ### The slots that exist today
 
-All belong to the workspaces plugin (`plugins/workspaces/src/ui/slots.ts`).
+The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts`), the others to the workspaces plugin (`plugins/workspaces/src/ui/slots.ts`).
 
 | Slot | Place | `props` | While the plugin of the panel is off |
 |:--|:--|:--|:--|
@@ -107,6 +107,7 @@ All belong to the workspaces plugin (`plugins/workspaces/src/ui/slots.ts`).
 | `chat-region.footer.branch` | branch seat under the chat; one component | `hostInputs` | nothing |
 | `chat-region.composer.microphone` | microphone seat of the composer, in place of the disabled mic button; one component | `hostInputs` | the disabled button |
 | `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
+| `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. Example: `plugins/usage/src/ui/panels.ts` | none | nothing |
 
 In a place for one component the last panel registered wins. What a tab of the right panel can do is in
 `src/ui/harness/right-panel/harness-right-panel/README.md`; the bottom part, in `src/ui/harness/workspaces/bottom/README.md`.

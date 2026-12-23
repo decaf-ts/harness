@@ -54,7 +54,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `onboard` / `patch-env` | `bin/init-env.mjs` writes `.env.local` from `.env.template`; `bin/patch-env.mjs` regenerates `src/frontend/src/environments/environment.ts` from the selected env file |
 | `init` | Install, build plugins, build library, and run onboarding |
 | `start` / `start:web` | `node bin/ng-serve.mjs` starts API + Angular dev server together (port resolution, env patch, clears the Angular cache unless `--keep-cache`, opens browser); `start:web` patches env and serves only the client on port 4220 (`cd src/frontend && ng serve --port 4220`) |
-| `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `usage`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `files`, `gen-ui`, `inbox`, `memory`, `modlens`, `office`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `studio-agents`, `studio-workflows`, `terminal`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
+| `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `files`, `gen-ui`, `inbox`, `memory`, `modlens`, `office`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `studio-agents`, `studio-workflows`, `terminal`, `usage`, `voice`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
 | `test:unit` | Jest over `tests/unit` and the Angular `*.spec.ts` files beside their sources under `src/frontend/src/` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
@@ -574,13 +574,13 @@ Production bundle: `cd src/frontend && npx ng build` produces the static app in 
 
 ### Client routes and the workspace flow
 
-The merged client shell (`src/frontend`) exposes five route patterns in
+The merged client shell (`src/frontend`) exposes six route patterns in
 `AppRoutes.ts`: `/` redirects to `/login`; `/login` renders `LoginForm`;
 `/home` lists workspaces (`HomePageModel` → `@harness/ui` workspaces list);
 `/workspace` (also `/workspace/:workspaceId`) is the main product surface (`WorkspacePageModel` composed through
 `@uislot` into topbar, sidebar, chat, and tabbed right panel); `/settings` and
 `/settings/:plugin` render `SettingsPageModel` over the `PLUGIN_SETTINGS`
-registry. The old first-open wizard (`FirstProviderPage`), `/chat`, `/plugins`,
+registry; `/usage` renders `UsagePageModel` while the usage plugin is on. The old first-open wizard (`FirstProviderPage`), `/chat`, `/plugins`,
 `/projects`, `/workspaces`, and plugin deep-link pages are not mounted in this
 merged shell; the REST APIs and plugin backends behind them remain. The
 `LoginForm` submit handler and logout action are still placeholders, so the app
@@ -1390,6 +1390,34 @@ master switch `OFFICE__ENABLED`, sandbox controls under
 defaults to `<workspaceRoot>/.harness/office/outputs`. See
 `plugins/office/AGENTS.md` for the full tool and configuration contract.
 
+### Shipped plugin: `@decaf-ts/harness-voice`
+
+Voice dictation (`plugins/voice`, manifest id `voice`, off by default): the
+microphone button of the chat composer records, transcribes and puts the text at
+the caret. It never sends the message. Click the button or press `F8` to start
+and again to stop, or hold the key while speaking; Escape cancels.
+
+The recording engine is `@decaf-ts/for-os`, an optional peer: without it the
+plugin starts and `GET /voice/status` says what is missing. Turn the plugin on
+in Settings, Voice, or at boot:
+
+```bash
+PLUGINS__ENABLED__0=@decaf-ts/harness-voice \
+node bin/harness.cjs web
+```
+
+The same settings choose between the local model (`native`) and an
+OpenAI-compatible endpoint (`remote`), whose key goes to the encrypted secret
+store.
+
+Limits:
+
+- A recording has at most 29 seconds; the text of one that reaches the limit is kept for the next stop.
+- It uses the microphone of the machine that runs the server, so start, stop and cancel answer only to that machine.
+- The local model does not list Portuguese: use a remote endpoint for it.
+
+See `plugins/voice/README.md` for the routes and every setting.
+
 ### Shipped plugin: `@decaf-ts/harness-studio-agents` and `@decaf-ts/harness-studio-workflows`
 
 The two Studio plugins are **surface-only** v2 plugins (`apiVersion: 2`,
@@ -2016,10 +2044,12 @@ through the shared secret-redaction helper before they are stored or returned.
 Providers, Runners, and Usage are composable plugins
 (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`,
 `@decaf-ts/harness-usage`), each contributing one `page` contribution
-(`/providers`, `/runners`, `/usage`) whose screens are the providers, runners,
-and cost pages under `src/ui/harness` (`@harness/ui`). The pre-merge host routes
-are not mounted in the merged `AppRoutes`; the servers, `/providers`,
-`/runners`, and `/ai/cost|budget` APIs, and the shared screens remain. Enable
+(`/providers`, `/runners`, `/usage`). The providers and runners screens are under
+`src/ui/harness` (`@harness/ui`) and their pre-merge host routes are not mounted
+in the merged `AppRoutes`; the usage screens belong to the plugin
+(`plugins/usage/src/ui`) and show at `/usage` and in the Usage tab of Settings,
+Providers. The `/providers`, `/runners`, and `/ai/cost|budget` APIs remain.
+Providers and Usage are on by default. Enable
 them through the allowlist or patch overlay:
 
 ```text
