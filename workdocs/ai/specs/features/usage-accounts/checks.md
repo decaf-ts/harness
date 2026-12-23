@@ -2,7 +2,7 @@
 
 Build: `npx tsc -p tsconfig.json --noEmit`; `npm --prefix plugins/providers run typecheck`; `npm --prefix plugins/usage run typecheck`; `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0`
 Run structure: `NODE_OPTIONS=--experimental-vm-modules npx jest tests/unit/structure/usage-plugin-structure.test.ts --verbose`
-Run ui: `npm run test:frontend -- '../../plugins/usage/src/ui/**/*.spec.ts'`
+Run ui: `npm run test:frontend -- '../../../plugins/usage/src/ui/**/*.spec.ts'`
 Run core: `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/core/cost/cost-history.test.ts tests/unit/core/llm/usage-tokens.test.ts --verbose`
 Run providers: `cd plugins/providers && NODE_OPTIONS=--experimental-vm-modules npx jest tests/unit/query-account.test.ts --verbose`
 Run usage: `cd plugins/usage && NODE_OPTIONS=--experimental-vm-modules npx jest tests/unit --verbose`

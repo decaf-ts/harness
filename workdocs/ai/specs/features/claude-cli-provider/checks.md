@@ -4,7 +4,7 @@ Build: `npx tsc -p tsconfig.json --noEmit`; `npm --prefix plugins/providers run 
 Run cli: `cd plugins/providers && NODE_OPTIONS=--experimental-vm-modules npx jest tests/unit/cli --verbose`
 Run core: `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/core/ai/routing-no-fallback.test.ts --verbose`
 Run server: `npm run build && npm --prefix plugins/providers run build && npm --prefix plugins/usage run build && NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/integration/server/cli-provider --verbose`
-Run ui: `npm run test:frontend -- '../../plugins/providers/src/cli/ui/**/*.spec.ts'`
+Run ui: `npm run test:frontend -- '../../../plugins/providers/src/cli/ui/**/*.spec.ts'`
 Plan: `.specs/features/claude-cli-provider/plan.md`
 
 `.specs` is `workdocs/ai/specs` here (see `guide.md`). None of the named test files exists yet: each `it` starts with its check
