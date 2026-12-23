@@ -16,6 +16,8 @@ on by default).
 
 - This plugin never holds a key: it asks through `accounts()` and `queryAccount()` of the service
   `harness-providers`, typed by a local interface, with no import between the packages.
+- A CLI that is on is an account too (`kind: "cli"`): the service `harness-cli` of the same plugin gives it, typed by a
+  local interface; it lists none while the providers plugin is off.
 - A reader is chosen by the whole host, never by how it ends: a resembling host must get no request.
 - A number a reader needs and cannot find makes the account `unreadable`, never a balance of zero.
 - A new provider: its reader in `readers/`, its entry in `READERS`, its test with a body written by hand

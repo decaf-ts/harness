@@ -22,6 +22,30 @@ class FakeProviders extends Service {
   }
 }
 
+/** Stands for the CLIs of the providers plugin, under the key the usage plugin looks for. */
+let cli = { id: "tool", label: "Tool", on: true, installed: true, signedIn: true };
+// Down except in its own test, so that the other ones list providers only.
+let down = true;
+@service("harness-cli")
+class FakeClis extends Service {
+  get processes() {
+    if (down) throw new Error("The CLIs are turned off");
+    return {};
+  }
+  async list() {
+    return [cli];
+  }
+  quota = {
+    read: async () => ({
+      status: "ok" as const,
+      plan: "max",
+      windows: [{ kind: "week", model: "Large", usedPercent: 90, remainingPercent: 10, resetsAt: null }],
+      fetchedAt: 2,
+      stale: false,
+    }),
+  };
+}
+
 const accounts = () => Service.get<UsageAccountsService>("harness-usage-accounts");
 const read = (at: string, body: unknown) => {
   host = at;
@@ -168,5 +192,25 @@ describe("the accounts of the providers", () => {
     asked = [];
     expect((await accounts().accounts(false))[0].status).toBe("unsupported");
     expect(asked).toEqual([]);
+  });
+
+  it("C59 lists a CLI that is on, and says why one cannot be asked", async () => {
+    expect(Service.get("harness-cli")).toBeInstanceOf(FakeClis);
+    down = false;
+    const account = { id: "tool-cli", label: "Tool", kind: "cli" };
+    const listed = async () => (await accounts().accounts(false)).filter(({ kind }) => kind === "cli");
+    expect(await listed()).toEqual([
+      expect.objectContaining({ ...account, status: "ok", plan: "max", alert: "warning", fetchedAt: 2 }),
+    ]);
+    cli = { ...cli, signedIn: false };
+    expect(await listed()).toEqual([{ ...account, status: "unauthorized", alert: "normal", stale: false }]);
+    cli = { ...cli, installed: false };
+    expect(await listed()).toEqual([{ ...account, status: "unavailable", alert: "normal", stale: false }]);
+    cli = { ...cli, on: false };
+    expect(await listed()).toEqual([]);
+    cli = { ...cli, on: true };
+    down = true;
+    expect(await listed()).toEqual([]);
+    await expect(accounts().account("tool-cli", false)).rejects.toBeInstanceOf(NotFoundError);
   });
 });

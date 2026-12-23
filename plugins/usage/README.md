@@ -13,7 +13,7 @@ the plugin is disabled.
 
 ## Accounts
 
-`GET /usage/accounts` lists what is left at every provider that is on, and `GET /usage/accounts/:id` one of
+`GET /usage/accounts` lists what is left at every provider and CLI that is on, and `GET /usage/accounts/:id` one of
 them (`404` for an unknown id). `?refresh=1` asks the providers again. Both use the same token as `/providers`,
 and no answer carries a key: the providers plugin makes the request and keeps each answer for five minutes.
 
@@ -31,6 +31,19 @@ and no answer carries a key: the providers plugin makes the request and keeps ea
 Any other host is `unsupported` and receives no request. `alert` is `critical` with 5% left or less and `warning`
 with 20% or less; for a balance, 5 and 20 CNY, or 1 and 5 in another currency. While the providers plugin is off
 the list is empty.
+
+A CLI that is on (a program installed on the computer, `/cli` routes of the providers plugin) is in the same
+list, with `"kind": "cli"` and the id of its provider (`<cli>-cli`):
+
+```json
+{ "id": "claude-cli", "label": "Claude Code", "kind": "cli", "status": "ok", "plan": "max",
+  "windows": [{ "kind": "5h", "usedPercent": 40, "remainingPercent": 60, "resetsAt": null },
+    { "kind": "week", "model": "Opus", "usedPercent": 10, "remainingPercent": 90, "resetsAt": null }],
+  "alert": "normal", "fetchedAt": 1766448000000, "stale": false }
+```
+
+Its program gives the quota: no address of a provider is called. A window of one model has `model`. A CLI
+that is not installed is `unavailable`, one that is signed out is `unauthorized`.
 
 ## What it contributes
 
