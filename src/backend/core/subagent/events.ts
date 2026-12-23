@@ -1,4 +1,4 @@
-import { sessionEventTypes } from "../../shared/session/models";
+import { sessionEventTypes } from "../../../shared/session/models";
 
 export const SUBAGENT_CHILD_EVENT_TYPE = "subagent/child";
 export const SUBAGENT_DESCRIPTOR_EVENT_TYPE = "subagent/descriptor";

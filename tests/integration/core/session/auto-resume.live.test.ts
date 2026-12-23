@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessServer } from "../../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import {
   bootHarnessFromLib,
   libService,

@@ -30,7 +30,7 @@ describe("open-with packaging and boundaries", () => {
 
     const template = read(".env.template");
     expect(template).toContain("@decaf-ts/harness-open-with");
-    const config = read("src/core/config.ts");
+    const config = read("src/backend/core/config.ts");
     expect(config).toContain("@decaf-ts/harness-open-with");
 
     for (const doc of [
@@ -78,7 +78,7 @@ describe("open-with packaging and boundaries", () => {
     for (const file of sourceFiles(join(root, "plugins/open-with/src"))) {
       const content = readFileSync(file, "utf8");
       expect(content).not.toMatch(
-        /from\s+["'][^"']*(src\/server|src\/frontend|src\/ui)/
+        /from\s+["'][^"']*(src\/backend\/server|src\/frontend|src\/ui)/
       );
       expect(content).not.toMatch(
         /from\s+["']@decaf-ts\/harness(?:\/|["'])/

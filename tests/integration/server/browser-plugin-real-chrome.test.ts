@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootBrowser, browserHome, libService, openStream } from "./browser-plugin-support";
 import { postJson, putJson, serverUrl } from "./server-support";

@@ -5,24 +5,24 @@ import {
   redactDeep,
   redactSecrets,
 } from "@decaf-ts/harness-plugin-sdk";
-import { HarnessError, SessionNotFoundError } from "../../shared/errors";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import {
   COMMAND_DONE_EVENT,
   COMMAND_RUN_EVENT,
-} from "../../shared/commands/types";
+} from "../../../shared/commands/types";
 import type {
   CommandDescriptor,
   CommandExecution,
   CommandInputDescriptor,
   CommandResult,
   CommandSubmitAttachment,
-} from "../../shared/commands/types";
+} from "../../../shared/commands/types";
 import {
   COMMAND_NAME_PATTERN,
   parseCommand,
   resolveCommand,
-} from "../../shared/commands/parse-command";
-import { CUSTOM_COMMAND_DEFINITION_ID } from "../../shared/commands/custom";
+} from "../../../shared/commands/parse-command";
+import { CUSTOM_COMMAND_DEFINITION_ID } from "../../../shared/commands/custom";
 import type { CustomCommandService } from "./CustomCommandService";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import type { PluginLoaderService } from "../../plugins/PluginLoaderService";

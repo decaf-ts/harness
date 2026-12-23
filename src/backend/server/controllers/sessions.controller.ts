@@ -17,8 +17,8 @@ import type { MessageEvent } from "@nestjs/common";
 import { DecafRequestContext, Service } from "@decaf-ts/for-nest";
 import { Service as CoreService } from "@decaf-ts/core";
 import { Observable } from "rxjs";
-import type { Session, SessionEvent } from "../../shared/session/models";
-import { HarnessError } from "../../shared/errors";
+import type { Session, SessionEvent } from "../../../shared/session/models";
+import { HarnessError } from "../../../shared/errors";
 import { SseBridgeService } from "../events/sse";
 import {
   buildHistoryPage,
@@ -46,8 +46,8 @@ import type {
 import type {
   CommandDescriptor,
   CommandExecution,
-} from "../../shared/commands/types";
-import { isFeedbackCategory } from "../../shared/commands/types";
+} from "../../../shared/commands/types";
+import { isFeedbackCategory } from "../../../shared/commands/types";
 import { recordFeedback } from "../../core/session/feedback";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import type { PermissionPresetService } from "../../core/interaction/PermissionPresetService";

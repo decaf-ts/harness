@@ -1,18 +1,18 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { asHarnessError, HarnessError } from "../../shared/errors";
+import { asHarnessError, HarnessError } from "../../../shared/errors";
 import {
   DEFAULT_SKILL_INVOCATION_POLICY,
   SKILL_NAME_PATTERN,
   isSkillName,
   type SkillCatalogEntry,
   type SkillInvocationPolicy,
-} from "../../shared/skills";
+} from "../../../shared/skills";
 import {
   DEFAULT_SKILL_PREFERENCES,
   type SkillPreferences,
-} from "../../shared/settings";
+} from "../../../shared/settings";
 import { EventBus } from "../events/EventBus";
 
 export { SKILL_NAME_PATTERN, isSkillName };

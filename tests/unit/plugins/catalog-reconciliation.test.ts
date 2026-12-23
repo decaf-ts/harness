@@ -16,8 +16,8 @@ import {
   openContributionsOfKind,
   type AnyPluginContribution,
 } from "@decaf-ts/integrations/plugins/sdk";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 
 const PLUGIN = "reconciliation-plugin";
 

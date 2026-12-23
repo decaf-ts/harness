@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { HarnessError } from "../../../src/shared/errors";
-import { INSPECTOR_PROVIDER_IDS } from "../../../src/plugins/inspect/types";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import { INSPECTOR_PROVIDER_IDS } from "../../../src/backend/plugins/inspect/types";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootHarness, PLUGIN_FIXTURES_ROOT, toolsOf } from "./server-support";
 

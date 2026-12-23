@@ -1,4 +1,4 @@
-import { HarnessError } from "../shared/errors";
+import { HarnessError } from "../../shared/errors";
 import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import { serviceKeyAliases } from "../core/registry/ReplaceableService";
 

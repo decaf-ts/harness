@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { Service, service } from "@decaf-ts/core";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import { SESSION_EVENT_CHANNEL, type EventBus } from "../events/EventBus";
 import {
   deriveMessageFromEvent,
@@ -9,7 +9,7 @@ import {
   type Session,
   type SessionEvent,
   type SessionStatus,
-} from "../../shared/session/models";
+} from "../../../shared/session/models";
 import type { SessionLogService } from "./SessionLogService";
 import {
   DEFAULT_SESSION_TITLE_MAX_BYTES,
@@ -24,7 +24,7 @@ import {
   type SessionPressureProjection,
   type SessionStatsProjection,
   type TokenMeasurement,
-} from "../../shared/session/projections";
+} from "../../../shared/session/projections";
 
 /**
  * @description Whether an event contributes to the current model surface

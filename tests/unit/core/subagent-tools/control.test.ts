@@ -5,7 +5,7 @@ import {
   SubagentListTool,
   SubagentMessageTool,
   SubagentToolError,
-} from "../../../../src/core/tools/builtin/subagent.tools";
+} from "../../../../src/backend/core/tools/builtin/subagent.tools";
 import {
   AbortAwareLlm,
   FakeSubagentLlm,

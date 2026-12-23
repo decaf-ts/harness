@@ -1,4 +1,4 @@
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 export class InteractionError extends HarnessError {
   constructor(

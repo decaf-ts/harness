@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { HarnessError, asHarnessError } from "../../shared/errors";
+import { HarnessError, asHarnessError } from "../../../shared/errors";
 import type { SessionLogService } from "./SessionLogService";
-import type { SessionEvent } from "../../shared/session/models";
+import type { SessionEvent } from "../../../shared/session/models";
 
 /**
  * @description Where a session's most recent model turn stands

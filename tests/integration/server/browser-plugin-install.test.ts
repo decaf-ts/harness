@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import {
   bootBrowser,

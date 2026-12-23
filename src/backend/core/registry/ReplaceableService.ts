@@ -1,5 +1,5 @@
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 /**
  * Logical core seams that plugins may replace at runtime. Scoping and seam

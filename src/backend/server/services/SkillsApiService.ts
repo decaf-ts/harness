@@ -8,7 +8,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { asHarnessError, HarnessError } from "../../shared/errors";
+import { asHarnessError, HarnessError } from "../../../shared/errors";
 import {
   isSkillName,
   type SkillImportMode,
@@ -17,7 +17,7 @@ import {
   type SkillImportSelection,
   type SkillLibraryRow,
   type SkillSourceView,
-} from "../../shared/skills";
+} from "../../../shared/skills";
 import {
   consolidateSkillLibrary,
   importSkills,

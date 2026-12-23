@@ -70,7 +70,7 @@ process.env.HARNESS__CORS__ORIGINS = `http://127.0.0.1:${STATIC_PORT}`;
 process.env.CREATOR__WITH_AI__KEY = key;
 
 const { startHarnessServer } = await import(
-  pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
+  pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
 const server = await startHarnessServer();

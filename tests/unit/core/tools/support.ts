@@ -15,7 +15,7 @@ import {
   type ToolCall,
   type ToolExecutionContext,
   type ToolOutput,
-} from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/Tool";
 
 /**
  * Installs a suite-scoped reported-test reporter. Every test in the suite

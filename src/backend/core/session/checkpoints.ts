@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Context, MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import type { EventBus, EventHandler } from "../events/EventBus";
 import type { ToolPipelineContext } from "../tools/pipeline";
-import { sessionEventTypes, type SessionEvent } from "../../shared/session/models";
+import { sessionEventTypes, type SessionEvent } from "../../../shared/session/models";
 import type { SessionLogService } from "./SessionLogService";
 
 export const SESSION_CHECKPOINT_EVENT = "session/checkpoint";

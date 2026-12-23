@@ -6,7 +6,7 @@ import type {
   AgentDefaultModelConfig,
   AgentDefaultModelRegistry,
 } from "../core/agent/agent-default-model";
-import { HarnessError, asHarnessError } from "../shared/errors";
+import { HarnessError, asHarnessError } from "../../shared/errors";
 import type { PromptSection } from "../core/prompt/SystemPromptService";
 import type { PluginLoaderService } from "../plugins/PluginLoaderService";
 import { clonePluginConfig, isPlainConfigObject } from "../plugins/config";

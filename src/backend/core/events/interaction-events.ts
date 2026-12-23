@@ -1,7 +1,7 @@
 import {
   sessionEventTypes,
   type SessionEventTypeRegistry,
-} from "../../shared/session/models";
+} from "../../../shared/session/models";
 import type { InteractionKind, InteractionSnapshot, InteractionStatus } from "../interaction/types";
 
 export const INTERACTION_LIVE_CHANNEL = "interaction/event";

@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { RamAdapter } from "@decaf-ts/core/ram";
-import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import { testProviderConnection } from "../../src/backend/services/connection-test";
 import { ProviderConflictError, ProviderValidationError } from "../../src/shared/errors";

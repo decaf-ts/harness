@@ -120,7 +120,7 @@ function attachmentDisposition(filename: string): string {
  * /workspaces/:workspaceId/files/search`, `GET
  * /workspaces/:workspaceId/files/changes` (SSE) and `GET
  * /workspaces/:workspaceId/files/download`. The core `files/list`, `files/read`, `files/raw` and
- * `files/meta` routes live in `src/server` and are not touched here. Every
+ * `files/meta` routes live in `src/backend/server` and are not touched here. Every
  * handler delegates to a decaf service with the injected request context.
  * @class FilesWorkspaceController
  * @category Plugins

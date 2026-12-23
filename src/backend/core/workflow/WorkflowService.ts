@@ -11,7 +11,7 @@ import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import { normalizeVersion, updateIfVersion } from "./resume-cas";
 import type { LlmServiceLike } from "../agent/AgentLoopService";
 import type { EventBus } from "../events/EventBus";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import {
   WorkflowError,
   WorkflowNotFoundError,

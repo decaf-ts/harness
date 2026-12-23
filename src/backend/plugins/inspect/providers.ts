@@ -1,5 +1,5 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import type { EventBus } from "../../core/events/EventBus";
 import type { SystemPromptService } from "../../core/prompt/SystemPromptService";
 import type { HarnessRegistry } from "../../core/registry/HarnessRegistry";

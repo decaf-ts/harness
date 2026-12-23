@@ -50,7 +50,7 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     async () => {
       const report = newReport();
       const { readHarnessPatch, writeHarnessPatch } = await import(
-        "../../../src/server/patch"
+        "../../../src/backend/server/patch"
       );
 
       const input = {
@@ -119,7 +119,7 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     async () => {
       const report = newReport();
       const { readHarnessPatch, updateHarnessPatch, writeHarnessPatch } =
-        await import("../../../src/server/patch");
+        await import("../../../src/backend/server/patch");
 
       await writeHarnessPatch(patchPath, { settings: { guard: "never" } });
       const updated = await updateHarnessPatch(
@@ -154,7 +154,7 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     "STEP 3 - patchSetPluginEnabled moves a name between lists and disable wins",
     async () => {
       const report = newReport();
-      const { patchSetPluginEnabled } = await import("../../../src/server/patch");
+      const { patchSetPluginEnabled } = await import("../../../src/backend/server/patch");
 
       const enabledPatch = { plugins: { enable: ["plugin-a"], disable: [] } };
       const disabled = patchSetPluginEnabled(enabledPatch, "plugin-a", false);
@@ -215,7 +215,7 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     async () => {
       const report = newReport();
       const { readHarnessPatch, writeHarnessPatch } = await import(
-        "../../../src/server/patch"
+        "../../../src/backend/server/patch"
       );
 
       await writeFile(patchPath, "not json {", "utf8");
@@ -310,7 +310,7 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
         patchSetPluginUninstalled,
         readHarnessPatch,
         writeHarnessPatch,
-      } = await import("../../../src/server/patch");
+      } = await import("../../../src/backend/server/patch");
 
       const written = await writeHarnessPatch(patchPath, {
         plugins: {

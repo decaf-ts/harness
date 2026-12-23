@@ -2,14 +2,14 @@ import "reflect-metadata";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { HEADLESS_PROFILE, executeHeadless } from "../../../src/cli";
+import { HEADLESS_PROFILE, executeHeadless } from "../../../src/backend/cli";
 import {
   BUILTIN_PROFILES,
   baseBundle,
   includesWebSurface,
   resolveProfile,
-} from "../../../src/plugins/builtin/profiles";
-import { aiBundle } from "../../../src/plugins/builtin/ai.bundle";
+} from "../../../src/backend/plugins/builtin/profiles";
+import { aiBundle } from "../../../src/backend/plugins/builtin/ai.bundle";
 
 jest.setTimeout(120000);
 

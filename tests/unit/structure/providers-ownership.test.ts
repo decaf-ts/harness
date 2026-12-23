@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import * as llm from "../../../src/core/llm/public";
+import * as llm from "../../../src/backend/core/llm/public";
 
 const ROOT = resolve(__dirname, "../../..");
 const REMOVED =
@@ -28,7 +28,7 @@ describe("no vendor code is left", () => {
       ])
     );
     const { exports } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-    expect(exports["./llm"].default).toBe("./lib/esm/core/llm/public.js");
+    expect(exports["./llm"].default).toBe("./lib/esm/backend/core/llm/public.js");
     expect(
       [join(ROOT, "src"), join(ROOT, "plugins/providers/src")]
         .flatMap(sources)

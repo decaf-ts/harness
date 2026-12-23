@@ -1,5 +1,5 @@
 import { HarnessError } from "../../../../src/shared/errors";
-import { parseMcpServerConfigs } from "../../../../src/core/tools/McpToolBridge";
+import { parseMcpServerConfigs } from "../../../../src/backend/core/tools/McpToolBridge";
 
 function failure(action: () => unknown): unknown {
   try {

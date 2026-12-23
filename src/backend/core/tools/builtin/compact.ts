@@ -2,7 +2,7 @@ import {
   sessionEventTypes,
   type SessionEvent,
   type SessionEventTypeRegistry,
-} from "../../../shared/session/models";
+} from "../../../../shared/session/models";
 
 export const COMPACT_TOOL_NAME = "compact";
 

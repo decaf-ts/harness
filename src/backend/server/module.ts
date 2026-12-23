@@ -9,7 +9,7 @@ import {
   getModuleFor,
   type DecafModuleOptions,
 } from "@decaf-ts/for-nest";
-import { Session, SessionEvent } from "../shared/session/models";
+import { Session, SessionEvent } from "../../shared/session/models";
 import { PluginsController } from "./controllers/plugins.controller";
 import { ApprovalsController } from "./controllers/approvals.controller";
 import "../core/tools/ApprovalBrokerService";
@@ -27,7 +27,7 @@ import {
   SseController,
 } from "./controllers/events.controller";
 import { Settings } from "./models/Settings";
-import { SkillSettings } from "../shared/settings/SkillSettings";
+import { SkillSettings } from "../../shared/settings/SkillSettings";
 import { SkillRecord } from "./models/SkillRecord";
 import { CustomCommandRecord } from "./models/CustomCommandRecord";
 import { SkillImport } from "./models/SkillImport";

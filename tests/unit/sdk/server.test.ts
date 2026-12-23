@@ -9,14 +9,14 @@ import {
 import {
   EventBus,
   SESSION_EVENT_CHANNEL,
-} from "../../../src/core/events/EventBus";
+} from "../../../src/backend/core/events/EventBus";
 import { SessionNotFoundError } from "../../../src/shared/errors";
 import type { SessionEvent } from "../../../src/shared/session/models";
 import {
   HarnessSdkJsonRpcServer,
   serveSdkStdio,
   type HarnessSdkRuntime,
-} from "../../../src/sdk/server";
+} from "../../../src/backend/sdk/server";
 import {
   JsonRpcLineTransport,
   JsonRpcResponseError,
@@ -24,7 +24,7 @@ import {
   SDK_RPC_ERRORS,
   SDK_SERVER_NAME,
   TransportClosedError,
-} from "../../../src/sdk/protocol";
+} from "../../../src/backend/sdk/protocol";
 
 interface Frame {
   jsonrpc?: string;

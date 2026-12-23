@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { withHarnessContext } from "../context";
-import { asHarnessError, HarnessError } from "../../shared/errors";
+import { asHarnessError, HarnessError } from "../../../shared/errors";
 import { EventBus } from "../events/EventBus";
 import {
   assertRegistryServiceKey,

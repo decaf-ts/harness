@@ -1,4 +1,4 @@
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 /**
  * @description Stable failure codes for the resource-scoping engine.

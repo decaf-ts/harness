@@ -5,13 +5,13 @@ import { join } from "node:path";
 import {
   SkillFsProvider,
   SKILL_FILE_MAX_BYTES,
-} from "../../../../src/core/skills/SkillFsProvider";
+} from "../../../../src/backend/core/skills/SkillFsProvider";
 import {
   SkillRegistryService,
   type SkillProvider,
   type SkillCandidate,
   type SkillContent,
-} from "../../../../src/core/skills/SkillRegistryService";
+} from "../../../../src/backend/core/skills/SkillRegistryService";
 import { normalizeSkillPreferences } from "../../../../src/shared/settings";
 import { removeDir, tempDir, waitFor, waitForFsWatch } from "../tools/support";
 

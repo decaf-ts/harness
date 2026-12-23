@@ -1,15 +1,15 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   McpToolBridge,
   loadPackagedMcpModule,
   type McpManagerLike,
   type McpModuleLike,
-} from "../../../../src/core/tools/McpToolBridge";
+} from "../../../../src/backend/core/tools/McpToolBridge";
 
 const FIXTURE = path.join(__dirname, "fixtures", "mcp-server.cjs");
 

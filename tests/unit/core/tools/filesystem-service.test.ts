@@ -16,14 +16,14 @@ import {
   DEFAULT_FILE_SYSTEM_LIMITS,
   FileSystemError,
   FileSystemService,
-} from "../../../../src/core/tools/FileSystemService";
+} from "../../../../src/backend/core/tools/FileSystemService";
 import {
   FsListTool,
   FsMetaTool,
   FsReadTool,
   FsWriteTool,
-} from "../../../../src/core/tools/builtin/fs.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/builtin/fs.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import {

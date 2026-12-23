@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { CommandRegistry } from "../../../src/plugins/commands/CommandRegistry";
+import { CommandRegistry } from "../../../src/backend/plugins/commands/CommandRegistry";
 import {
   CommandDisabledError,
   CommandError,
@@ -7,15 +7,15 @@ import {
   CommandTimeoutError,
   CommandUnavailableError,
   UnknownCommandError,
-} from "../../../src/plugins/commands/errors";
+} from "../../../src/backend/plugins/commands/errors";
 import type {
   CommandDescriptor,
   CommandHandler,
-} from "../../../src/plugins/commands/types";
+} from "../../../src/backend/plugins/commands/types";
 import {
   CommandDispatcherService,
   type CommandDispatcherDependencies,
-} from "../../../src/server/services/CommandDispatcherService";
+} from "../../../src/backend/server/services/CommandDispatcherService";
 import { SessionNotFoundError } from "../../../src/shared/errors";
 
 interface Contribution {

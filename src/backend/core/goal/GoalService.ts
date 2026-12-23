@@ -6,12 +6,12 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { HarnessError, SessionNotFoundError } from "../../shared/errors";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import {
   SESSION_EVENT_CHANNEL,
   type EventBus,
 } from "../events/EventBus";
-import type { SessionEvent } from "../../shared/session/models";
+import type { SessionEvent } from "../../../shared/session/models";
 import type { SessionLogService } from "../session/SessionLogService";
 import { GoalError } from "./errors";
 import { normalizeGoalSnapshot } from "./models";

@@ -107,10 +107,10 @@ describe("src-boundaries structure", () => {
 
   it("C2 the moved modules no longer exist at the old paths", () => {
     for (const path of [
-      "src/core/errors.ts",
-      "src/core/session/models.ts",
-      "src/core/session/projections.ts",
-      "src/core/llm/decorators.ts",
+      "src/backend/core/errors.ts",
+      "src/backend/core/session/models.ts",
+      "src/backend/core/session/projections.ts",
+      "src/backend/core/llm/decorators.ts",
     ]) {
       expect({ path, exists: existsSync(join(ROOT, path)) }).toEqual({
         path,
@@ -119,10 +119,10 @@ describe("src-boundaries structure", () => {
     }
   });
 
-  it("C13 config lives in src/core/config.ts with its helpers", async () => {
-    expect(existsSync(join(ROOT, "src/server/env.ts"))).toBe(false);
-    expect(existsSync(join(ROOT, "src/core/config.ts"))).toBe(true);
-    const config = await import("../../../src/core/config");
+  it("C13 config lives in src/backend/core/config.ts with its helpers", async () => {
+    expect(existsSync(join(ROOT, "src/backend/server/env.ts"))).toBe(false);
+    expect(existsSync(join(ROOT, "src/backend/core/config.ts"))).toBe(true);
+    const config = await import("../../../src/backend/core/config");
     for (const name of [
       "env",
       "HarnessServerEnvironment",
@@ -178,10 +178,10 @@ describe("src-boundaries structure", () => {
     });
   });
 
-  it("C20 the CLI entry lives in src/cli/bin.ts", () => {
+  it("C20 the CLI entry lives in src/backend/cli/bin.ts", () => {
     expect(existsSync(join(ROOT, "apps/cli"))).toBe(false);
     expect(existsSync(join(ROOT, "src/bin"))).toBe(false);
-    expect(existsSync(join(ROOT, "src/cli/bin.ts"))).toBe(true);
+    expect(existsSync(join(ROOT, "src/backend/cli/bin.ts"))).toBe(true);
   });
 
   it("C22 Angular unit specs are .spec.ts beside their source", () => {
@@ -252,7 +252,7 @@ describe("src-boundaries structure", () => {
     }
     const source = read("src/index.ts");
     expect(source).toContain('export * from "./shared";');
-    expect(source).toContain('from "./plugins/types";');
+    expect(source).toContain('from "./backend/plugins/types";');
     expect(source).not.toContain('"@decaf-ts/harness"');
   });
 
@@ -314,7 +314,7 @@ describe("src-boundaries structure", () => {
   it("C29 docs describe shared and frontend without the old paths", () => {
     for (const path of [
       "AGENTS.md",
-      "src/core/AGENTS.md",
+      "src/backend/core/AGENTS.md",
       "PARITY.md",
       "README.md",
     ]) {

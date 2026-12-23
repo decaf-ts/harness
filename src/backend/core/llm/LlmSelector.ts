@@ -20,8 +20,8 @@ import {
   type LlmServiceConfig,
 } from "./LlmService";
 import { MockLlmService } from "./MockLlmService";
-import { HarnessError, LlmServiceError } from "../../shared/errors";
-import { REASONING_EFFORTS } from "../../shared/llm/models";
+import { HarnessError, LlmServiceError } from "../../../shared/errors";
+import { REASONING_EFFORTS } from "../../../shared/llm/models";
 import { containsCredentialReference } from "../credentials";
 import { withHarnessContext } from "../context";
 import { envCredentialNames } from "../credentials/secretStore";
@@ -30,7 +30,7 @@ import {
   type LlmProviderContribution,
   type LlmProviderDescriptor,
   type LlmProviderServiceConstructor,
-} from "../../shared/llm/decorators";
+} from "../../../shared/llm/decorators";
 
 interface RegisteredProvider extends LlmProviderDescriptor {
   service?: LlmProviderServiceConstructor;

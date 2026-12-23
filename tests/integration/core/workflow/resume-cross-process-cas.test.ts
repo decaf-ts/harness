@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { WorkflowRunError } from "../../../../src/core/workflow/errors";
-import type { WorkflowService } from "../../../../src/core/workflow/WorkflowService";
-import type { WorkflowDocument } from "../../../../src/core/workflow/types";
+import { WorkflowRunError } from "../../../../src/backend/core/workflow/errors";
+import type { WorkflowService } from "../../../../src/backend/core/workflow/WorkflowService";
+import type { WorkflowDocument } from "../../../../src/backend/core/workflow/types";
 import {
   bootStudioWorkflowUnit,
   stubCost,

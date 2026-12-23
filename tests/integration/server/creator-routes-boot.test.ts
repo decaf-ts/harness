@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessBootstrapOptions } from "../../../src/server/bootstrap";
+import type { HarnessBootstrapOptions } from "../../../src/backend/server/bootstrap";
 import {
   installReporter,
   newReport,

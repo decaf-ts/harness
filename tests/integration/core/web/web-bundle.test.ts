@@ -5,16 +5,16 @@ import type { AddressInfo } from "node:net";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { registerWebBundle } from "../../../../src/core/tools/builtin/web-search.tool";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { registerWebBundle } from "../../../../src/backend/core/tools/builtin/web-search.tool";
 import type {
   WebFetchRequestLike,
   WebFetchResultLike,
   WebModuleLike,
   WebSearchRequestLike,
   WebSearchResultLike,
-} from "../../../../src/core/tools/builtin/web-fetch.tool";
+} from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
 import * as realWeb from "@decaf-ts/integrations";
 
 class FakeFetchProvider {

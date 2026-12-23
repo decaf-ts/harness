@@ -32,8 +32,8 @@
       "./plugins/extensions-marketplace/src"
     ],
     "exclude": [
-      "./src/cli/bin.ts",
-      "./src/server/bootstrap.ts",
+      "./src/backend/cli/bin.ts",
+      "./src/backend/server/bootstrap.ts",
       "./src/frontend"
     ],
     "includePattern": "\\.(jsx|js|ts|tsx)$"

@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir, waitFor } from "../core/tools/support";
 import { resetPluginLoader } from "./wp2-support";
 

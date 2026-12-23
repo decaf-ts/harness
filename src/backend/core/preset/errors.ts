@@ -1,5 +1,5 @@
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 /**
  * @description Base error for core preset failures

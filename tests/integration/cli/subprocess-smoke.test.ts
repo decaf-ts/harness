@@ -8,7 +8,7 @@ jest.setTimeout(180000);
 
 const ROOT = resolve(__dirname, "../../..");
 const LAUNCHER = resolve(ROOT, "bin/harness.cjs");
-const BUILT_CLI = resolve(ROOT, "lib/cjs/cli/bin.cjs");
+const BUILT_CLI = resolve(ROOT, "lib/cjs/backend/cli/bin.cjs");
 const HAS_BUILT_CLI = existsSync(BUILT_CLI);
 
 interface ProcessResult {
@@ -57,7 +57,7 @@ function runProcess(
 const smokeTest = HAS_BUILT_CLI ? it : it.skip;
 
 smokeTest(
-  "build-gated smoke: node bin/harness.cjs run ... --json returns parseable JSON (skipped when lib/cjs/cli/bin.cjs is absent)",
+  "build-gated smoke: node bin/harness.cjs run ... --json returns parseable JSON (skipped when lib/cjs/backend/cli/bin.cjs is absent)",
   async () => {
     const rawApiKey = `smoke-secret-${randomUUID()}`;
     const result = await runProcess(

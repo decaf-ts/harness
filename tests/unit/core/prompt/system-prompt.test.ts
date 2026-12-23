@@ -1,12 +1,12 @@
 import "reflect-metadata";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   HARNESS_IDENTITY_SECTION,
   SYSTEM_PROMPT_ASSEMBLE_EVENT,
   SYSTEM_PROMPT_CHANGE_EVENT,
   SystemPromptService,
   TOOL_ORDER_REST,
-} from "../../../../src/core/prompt/SystemPromptService";
+} from "../../../../src/backend/core/prompt/SystemPromptService";
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection, nextTick } from "../helpers";
 

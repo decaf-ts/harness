@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import type { PluginStatus, PluginTrustModel } from "../../plugins/types";
 import { PluginLoaderService } from "../../plugins/PluginLoaderService";
-import { asHarnessError } from "../../shared/errors";
+import { asHarnessError } from "../../../shared/errors";
 
 export interface HostPluginInventoryEntry {
   readonly name: string;

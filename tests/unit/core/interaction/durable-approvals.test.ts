@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { InteractionService } from "../../../../src/core/interaction/InteractionService";
+import { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
 import { bootInteractionUnit } from "./support";
 
 describe("InteractionService durable approvals (filesystem reload)", () => {

@@ -110,7 +110,7 @@ if (LLM_LIVE) {
 if (WITH_AI_KEY) process.env.CREATOR__WITH_AI__KEY = WITH_AI_KEY;
 
 const { startHarnessServer } = await import(
-  pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
+  pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
 // Pass the allowlist explicitly: the array-shaped `PLUGINS__ENABLED__N` env

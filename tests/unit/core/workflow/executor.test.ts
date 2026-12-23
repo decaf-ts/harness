@@ -2,12 +2,12 @@ import "reflect-metadata";
 import {
   executeWorkflow,
   type WorkflowCostSink,
-} from "../../../../src/core/workflow/executor";
+} from "../../../../src/backend/core/workflow/executor";
 import type {
   WorkflowBlock,
   WorkflowDocument,
-} from "../../../../src/core/workflow/types";
-import { WorkflowValidationError } from "../../../../src/core/workflow/errors";
+} from "../../../../src/backend/core/workflow/types";
+import { WorkflowValidationError } from "../../../../src/backend/core/workflow/errors";
 
 const block = (
   id: string,

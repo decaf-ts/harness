@@ -2,7 +2,7 @@ import {
   sessionEventTypes,
   type SessionEvent,
   type SessionEventTypeRegistry,
-} from "../../shared/session/models";
+} from "../../../shared/session/models";
 import { PLAN_MODE_EVENT, type PlanUnitState } from "./types";
 
 /**

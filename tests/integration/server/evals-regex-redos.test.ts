@@ -32,7 +32,7 @@ const ROOT = resolve(__dirname, "../../..");
 // run against a patched build while validating the regression harness itself.
 const BUILT_BOOTSTRAP = process.env.SAA3603_BOOTSTRAP_PATH
   ? resolve(process.env.SAA3603_BOOTSTRAP_PATH)
-  : resolve(ROOT, "lib/esm/server/bootstrap.js");
+  : resolve(ROOT, "lib/esm/backend/server/bootstrap.js");
 // Booting the built tree is how production and the sibling eval HTTP suite run;
 // report an unbuilt checkout as a build-gated skip instead of a false failure.
 const HAS_BUILT_LIB = existsSync(BUILT_BOOTSTRAP);

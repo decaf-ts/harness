@@ -10,7 +10,7 @@ import type {
   LlmServiceLike,
 } from "../agent/AgentLoopService";
 import type { LlmResponse } from "../llm/LlmService";
-import type { Session } from "../../shared/session/models";
+import type { Session } from "../../../shared/session/models";
 import { SubagentError } from "./errors";
 import {
   registerSubagentEventTypes,

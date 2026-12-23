@@ -5,8 +5,8 @@ import { join } from "node:path";
 import {
   clearDefaultLlmCredentialResolver,
   getDefaultLlmCredentialResolver,
-} from "../../../src/core/credentials";
-import { PerRequestScopedCredentialResolver } from "../../../src/core/scoping/ScopedCredentialResolver";
+} from "../../../src/backend/core/credentials";
+import { PerRequestScopedCredentialResolver } from "../../../src/backend/core/scoping/ScopedCredentialResolver";
 import {
   installReporter,
   newReport,
@@ -35,7 +35,7 @@ describe("harness bootstrap: per-request LLM credential resolver", () => {
     "registers the per-request resolver as the default LLM credential seam",
     async () => {
       const { bootstrapHarnessServer } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
       const server = await bootstrapHarnessServer({
         profile: "base",

@@ -56,8 +56,8 @@ import {
   HarnessError,
   PluginLoadError,
   PluginManagementError,
-} from "../shared/errors";
-import type { LlmProviderContribution } from "../shared/llm/decorators";
+} from "../../shared/errors";
+import type { LlmProviderContribution } from "../../shared/llm/decorators";
 import type {
   HarnessRegistry,
   ServiceChangeEvent,
@@ -186,8 +186,8 @@ function resolveHarnessVersion(explicit?: string): string {
   const candidates: string[] = [];
   if (typeof __dirname === "string") {
     candidates.push(
-      resolve(__dirname, "../../package.json"),
-      resolve(__dirname, "../../../package.json")
+      resolve(__dirname, "../../../package.json"),
+      resolve(__dirname, "../../../../package.json")
     );
   }
   candidates.push(resolve(process.cwd(), "package.json"));

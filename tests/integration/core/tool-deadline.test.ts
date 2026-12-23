@@ -2,10 +2,10 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import {
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
@@ -14,13 +14,13 @@ import {
   type ToolDeadlinePolicy,
   type ToolPipelineContext,
   type ToolPostExecutionContext,
-} from "../../../src/core/tools/pipeline";
+} from "../../../src/backend/core/tools/pipeline";
 import type {
   ToolOutput,
-} from "../../../src/core/tools/Tool";
-import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
-import { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import { MockLlmService } from "../../../src/core/llm/MockLlmService";
+} from "../../../src/backend/core/tools/Tool";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
+import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import type { SessionEvent } from "../../../src/shared/session/models";
 import * as timeoutPrimitive from "@decaf-ts/integrations";
 import {

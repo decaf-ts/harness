@@ -1,4 +1,4 @@
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 /**
  * @description Message returned when the optional archive writer is missing

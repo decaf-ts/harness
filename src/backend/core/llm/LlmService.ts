@@ -7,9 +7,9 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { Environment } from "@decaf-ts/logging";
-import type { LlmMessage, LlmRole } from "../../shared/session/models";
+import type { LlmMessage, LlmRole } from "../../../shared/session/models";
 import { EventBus } from "../events/EventBus";
-import { LlmServiceError } from "../../shared/errors";
+import { LlmServiceError } from "../../../shared/errors";
 import {
   containsCredentialReference,
   getDefaultLlmCredentialResolver,
@@ -18,7 +18,7 @@ import {
   type LlmCredentialScope,
 } from "../credentials";
 import { redactUrl } from "./redaction";
-import { REASONING_EFFORTS } from "../../shared/llm/models";
+import { REASONING_EFFORTS } from "../../../shared/llm/models";
 
 /**
  * @description Supported LLM provider identifiers

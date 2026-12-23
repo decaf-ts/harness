@@ -1,7 +1,7 @@
 import { ProcessManager } from "@decaf-ts/integrations";
-import { SubprocessService } from "../../../src/core/tools/SubprocessService";
-import { Tool } from "../../../src/core/tools/Tool";
-import type { ToolExecutionContext, ToolOutput } from "../../../src/core/tools/Tool";
+import { SubprocessService } from "../../../src/backend/core/tools/SubprocessService";
+import { Tool } from "../../../src/backend/core/tools/Tool";
+import type { ToolExecutionContext, ToolOutput } from "../../../src/backend/core/tools/Tool";
 
 jest.setTimeout(30000);
 

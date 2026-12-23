@@ -4,22 +4,22 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Context, Service } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
-import { EventBus } from "../../../src/core/events/EventBus";
-import type { InteractionService } from "../../../src/core/interaction/InteractionService";
-import type { PermissionPresetService } from "../../../src/core/interaction/PermissionPresetService";
-import "../../../src/core/interaction/InteractionService";
-import "../../../src/core/interaction/PermissionPresetService";
-import { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import "../../../src/core/workspace/WorkspaceFiles";
-import "../../../src/core/workspace/WorkspaceRegistry";
-import { baseBundle } from "../../../src/plugins/builtin/base.bundle";
-import type { BundleContext } from "../../../src/plugins/types";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import type { InteractionService } from "../../../src/backend/core/interaction/InteractionService";
+import type { PermissionPresetService } from "../../../src/backend/core/interaction/PermissionPresetService";
+import "../../../src/backend/core/interaction/InteractionService";
+import "../../../src/backend/core/interaction/PermissionPresetService";
+import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import "../../../src/backend/core/workspace/WorkspaceFiles";
+import "../../../src/backend/core/workspace/WorkspaceRegistry";
+import { baseBundle } from "../../../src/backend/plugins/builtin/base.bundle";
+import type { BundleContext } from "../../../src/backend/plugins/types";
 import {
   installReporter,
   newReport,

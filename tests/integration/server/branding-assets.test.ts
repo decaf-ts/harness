@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   bootHarness,
   putJson,
@@ -204,7 +204,7 @@ describe("branding asset routes", () => {
 
   test("branding image GET is anonymous while every other REST route still requires the bearer token", async () => {
     const { createRestAuthGuard } = await import(
-      "../../../src/server/bootstrap"
+      "../../../src/backend/server/bootstrap"
     );
     const guard = createRestAuthGuard("127.0.0.1", "review-token");
     const call = (

@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { Context, Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../../src/core/workspace/WorkspaceRegistry";
-import type { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
+import "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import {
   FileWatchService,
   normalizeWatchDirs,

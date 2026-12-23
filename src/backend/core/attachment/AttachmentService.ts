@@ -16,7 +16,7 @@ import { Model } from "@decaf-ts/decorator-validation";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { LocalBlobStoreService } from "@decaf-ts/integrations/blob/local";
 import { withHarnessContext } from "../context";
-import type { LlmMessage } from "../../shared/session/models";
+import type { LlmMessage } from "../../../shared/session/models";
 import { AttachmentStore } from "./AttachmentStore";
 import {
   AttachmentForbiddenError,

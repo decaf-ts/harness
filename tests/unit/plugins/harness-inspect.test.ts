@@ -1,22 +1,22 @@
 import "reflect-metadata";
 import { join } from "node:path";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
 import {
   HarnessRegistry,
   HARNESS_CAPABILITIES,
-} from "../../../src/core/registry/HarnessRegistry";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import type { SkillProvider } from "../../../src/core/skills/SkillRegistryService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { INSPECTOR_PROVIDER_IDS } from "../../../src/plugins/inspect/types";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
+} from "../../../src/backend/core/registry/HarnessRegistry";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import type { SkillProvider } from "../../../src/backend/core/skills/SkillRegistryService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { INSPECTOR_PROVIDER_IDS } from "../../../src/backend/plugins/inspect/types";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import {
   HARNESS_INSPECT_TOOL_NAME,
   HarnessInspectTool,
   redactHarnessConfig,
-} from "../../../src/plugins/tools/harness-inspect.tool";
-import { env } from "../../../src/core/config";
+} from "../../../src/backend/plugins/tools/harness-inspect.tool";
+import { env } from "../../../src/backend/core/config";
 import {
   ProbeTool,
   removeDir,

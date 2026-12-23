@@ -1,4 +1,4 @@
-import { describeError } from "../../../shared/errors";
+import { describeError } from "../../../../shared/errors";
 import type { CommandInvocation, CommandResult } from "../types";
 import { GoalError } from "../../../core/goal/errors";
 import type {

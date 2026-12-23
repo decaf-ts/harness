@@ -1,11 +1,11 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { AgenticRunService } from "../../../../src/core/agentic/AgenticRunService";
-import type { AgentTurnOptions } from "../../../../src/core/agent/AgentLoopService";
-import type { LlmRequest, LlmResponse } from "../../../../src/core/llm/LlmService";
-import type { AgentProfileView } from "../../../../src/core/studio/types";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { AgenticRunService } from "../../../../src/backend/core/agentic/AgenticRunService";
+import type { AgentTurnOptions } from "../../../../src/backend/core/agent/AgentLoopService";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/LlmService";
+import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
 import {
   ReportExpect,
   TestReporter,

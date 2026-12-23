@@ -3,19 +3,19 @@ import { randomUUID } from "node:crypto";
 import {
   EventBus,
   SESSION_EVENT_CHANNEL,
-} from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+} from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   defaultToolRegistryConfig,
   ToolRegistry,
-} from "../../../../src/core/tools/ToolRegistry";
+} from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
   type ToolPipelineContext,
   type ToolPostExecutionContext,
-} from "../../../../src/core/tools/pipeline";
+} from "../../../../src/backend/core/tools/pipeline";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import {
   installReporter,

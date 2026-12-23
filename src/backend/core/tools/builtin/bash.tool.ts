@@ -1,6 +1,6 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError } from "../../../../shared/errors";
 import {
   Tool,
   type JsonSchema,

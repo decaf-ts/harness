@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { setDefaultLlmCredentialResolver } from "../../../../src/core/credentials";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { setDefaultLlmCredentialResolver } from "../../../../src/backend/core/credentials";
 import { registerAdapters } from "../../../support/llm-adapters";
 
 /** One request that would have left the machine. */

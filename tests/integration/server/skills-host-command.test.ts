@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   bootHarness,
   postJson,

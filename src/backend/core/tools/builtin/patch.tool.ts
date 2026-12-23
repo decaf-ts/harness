@@ -1,4 +1,4 @@
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError } from "../../../../shared/errors";
 import { resolve } from "node:path";
 import type { SandboxPolicyResolver } from "../SandboxPolicy";
 import {

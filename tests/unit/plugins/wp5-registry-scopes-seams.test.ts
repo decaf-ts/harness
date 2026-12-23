@@ -7,12 +7,12 @@ import {
   HARNESS_SERVICE_RESTORED_EVENT,
   type ServiceChangeEvent,
   type ServiceRegistryEventPayload,
-} from "../../../src/core/registry/HarnessRegistry";
+} from "../../../src/backend/core/registry/HarnessRegistry";
 import {
   PROTECTED_SEAM_KEYS,
   assertReplaceableSeamKey,
-} from "../../../src/core/registry/ReplaceableService";
-import type { BundleContext, PluginStatus } from "../../../src/plugins/types";
+} from "../../../src/backend/core/registry/ReplaceableService";
+import type { BundleContext, PluginStatus } from "../../../src/backend/plugins/types";
 import {
   installReporter,
   newReport,

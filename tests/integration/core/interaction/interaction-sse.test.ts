@@ -5,7 +5,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import { InteractionService } from "../../../../src/core/interaction/InteractionService";
+import { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
 import { sleep, waitFor } from "../../../unit/core/tools/support";
 import {
   bootHarness,

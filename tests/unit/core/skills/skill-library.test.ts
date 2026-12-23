@@ -19,8 +19,8 @@ import {
   refreshSkillLibrary,
   scanSkillImports,
   skillLibraryRoot,
-} from "../../../../src/core/skills/SkillLibrary";
-import { SkillFsProvider, parseFrontmatter } from "../../../../src/core/skills/SkillFsProvider";
+} from "../../../../src/backend/core/skills/SkillLibrary";
+import { SkillFsProvider, parseFrontmatter } from "../../../../src/backend/core/skills/SkillFsProvider";
 
 const previousHome = process.env.HOME;
 let home = "";

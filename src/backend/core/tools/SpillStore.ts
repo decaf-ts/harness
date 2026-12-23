@@ -13,7 +13,7 @@ import {
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 /**
  * @description Default spill root below the process working directory

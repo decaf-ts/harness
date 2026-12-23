@@ -1,4 +1,4 @@
-import { isWebhookIngressRequest } from "../../../../src/plugins/PluginHttpRegistry";
+import { isWebhookIngressRequest } from "../../../../src/backend/plugins/PluginHttpRegistry";
 import {
   DEFAULT_WEBHOOK_SETTINGS,
   validateWebhookSettings,

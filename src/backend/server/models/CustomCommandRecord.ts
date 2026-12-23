@@ -6,8 +6,8 @@ import { prop } from "@decaf-ts/decoration";
 import type {
   CustomCommandOrigin,
   CustomCommandScope,
-} from "../../shared/commands/custom";
-import { HARNESS_CUSTOM_COMMANDS_TABLE } from "../../shared/constants/tables";
+} from "../../../shared/commands/custom";
+import { HARNESS_CUSTOM_COMMANDS_TABLE } from "../../../shared/constants/tables";
 
 /**
  * @description What the harness keeps about one command file

@@ -1,20 +1,20 @@
 import "reflect-metadata";
 import { join } from "node:path";
-import { HarnessPtyService } from "../../../../src/core/tools/builtin/pty.service";
+import { HarnessPtyService } from "../../../../src/backend/core/tools/builtin/pty.service";
 import type {
   PtyReadViewLike,
   PtyRuntimeLike,
   PtyScreenViewLike,
   PtySessionViewLike,
   PtySpawnRequestLike,
-} from "../../../../src/core/tools/builtin/pty.service";
-import { PtyTool } from "../../../../src/core/tools/builtin/pty.tool";
+} from "../../../../src/backend/core/tools/builtin/pty.service";
+import { PtyTool } from "../../../../src/backend/core/tools/builtin/pty.tool";
 import type {
   SandboxConfinedArgvLike,
   SandboxExecutionPolicy,
   SandboxPolicyResolver,
-} from "../../../../src/core/tools/SandboxPolicy";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { removeDir, tempDir } from "./support";
 
 const POSIX = process.platform !== "win32";

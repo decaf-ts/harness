@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { EventBus } from "../events/EventBus";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import { withHarnessContext } from "../context";
 import type {
   ToolApprovalAnswer,

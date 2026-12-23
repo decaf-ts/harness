@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 export type BudgetScope = "company" | "project";
 export type BudgetState = "unset" | "ok" | "warning" | "hard-stop";

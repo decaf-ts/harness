@@ -1,4 +1,4 @@
-import { LlmServiceError } from "../../shared/errors";
+import { LlmServiceError } from "../../../shared/errors";
 
 export type LlmCredentialErrorCode =
   | "CREDENTIAL_RESOLVER_MISSING"

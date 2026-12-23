@@ -5,7 +5,7 @@ import {
   HARNESS_CAPABILITIES,
   HARNESS_CAPABILITY_INJECTABLE_KEYS,
 } from "../../core/registry/HarnessRegistry";
-import { sessionEventTypes } from "../../shared/session/models";
+import { sessionEventTypes } from "../../../shared/session/models";
 import { SystemPromptService } from "../../core/prompt/SystemPromptService";
 import { SkillRegistryService } from "../../core/skills/SkillRegistryService";
 import {

@@ -11,13 +11,13 @@ import {
   FsEditTool,
   FsWriteTool,
   isFileSystemError,
-} from "../../../../src/core/tools/builtin/fs.tool";
+} from "../../../../src/backend/core/tools/builtin/fs.tool";
 import {
   sandboxDenialMarker,
   type SandboxExecutionPolicy,
   type SandboxPolicyResolver,
-} from "../../../../src/core/tools/SandboxPolicy";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import { removeDir, tempDir } from "./support";

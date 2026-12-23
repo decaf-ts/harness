@@ -11,7 +11,7 @@ import {
 } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import type { TerminalStreamSink } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/NodePtyBackend";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { buildTerminalEnvironment } from "../../../../plugins/terminal/src/backend/pty/environment";
 import { createTerminalTools } from "../../../../plugins/terminal/src/backend/tools/terminal.tools";
 import type { TerminalStreamEvent } from "../../../../plugins/terminal/src/shared/live";

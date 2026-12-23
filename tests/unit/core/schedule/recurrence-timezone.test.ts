@@ -5,8 +5,8 @@ import {
   localParts,
   nextOccurrence,
   wallClockToEpoch,
-} from "../../../../src/core/schedule/recurrence";
-import type { ScheduleTiming } from "../../../../src/core/schedule/types";
+} from "../../../../src/backend/core/schedule/recurrence";
+import type { ScheduleTiming } from "../../../../src/backend/core/schedule/types";
 import {
   installReporter,
   newReport,

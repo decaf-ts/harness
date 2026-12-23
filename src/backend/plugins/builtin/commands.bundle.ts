@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { defineCommand } from "@decaf-ts/integrations/plugins/sdk";
-import { registerCommandEventTypes } from "../../shared/commands/types";
-import { BUILTIN_COMMAND_DEFINITION_IDS } from "../../shared/commands/builtin";
+import { registerCommandEventTypes } from "../../../shared/commands/types";
+import { BUILTIN_COMMAND_DEFINITION_IDS } from "../../../shared/commands/builtin";
 import type { CommandHandler } from "../commands/types";
 import type { HarnessBundle } from "../types";
 import type { BundleContext } from "../types";

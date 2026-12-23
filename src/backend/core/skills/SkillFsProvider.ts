@@ -28,9 +28,9 @@ import {
   DEFAULT_SKILL_INVOCATION_POLICY,
   isSkillName,
   type SkillInvocationPolicy,
-} from "../../shared/skills";
-import type { SkillPreferences } from "../../shared/settings";
-import type { SkillImportHarness } from "../../shared/skills/library";
+} from "../../../shared/skills";
+import type { SkillPreferences } from "../../../shared/settings";
+import type { SkillImportHarness } from "../../../shared/skills/library";
 import {
   SKILL_LAYERS,
   SkillError,

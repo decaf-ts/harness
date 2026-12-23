@@ -2,20 +2,20 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { MemoryBlobStoreService } from "@decaf-ts/integrations/blob/memory";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   AgentLoopService,
   type LlmServiceLike,
-} from "../../../../src/core/agent/AgentLoopService";
+} from "../../../../src/backend/core/agent/AgentLoopService";
 import type {
   LlmChunkHandler,
   LlmRequest,
   LlmResponse,
-} from "../../../../src/core/llm/LlmService";
-import { AttachmentService } from "../../../../src/core/attachment/AttachmentService";
+} from "../../../../src/backend/core/llm/LlmService";
+import { AttachmentService } from "../../../../src/backend/core/attachment/AttachmentService";
 
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";

@@ -17,7 +17,7 @@ import {
   PERMISSION_PRESET_CHANNEL,
   PERMISSION_PRESET_EVENT,
 } from "../events/interaction-events";
-import { asHarnessError } from "../../shared/errors";
+import { asHarnessError } from "../../../shared/errors";
 import type { SessionLogService } from "../session/SessionLogService";
 import { ESCALATING_TOOLS, judgeEscalation } from "../tools/escalation";
 import {

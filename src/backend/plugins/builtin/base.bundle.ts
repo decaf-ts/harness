@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { COMMAND_NAME_PATTERN } from "../../shared/commands/parse-command";
+import { COMMAND_NAME_PATTERN } from "../../../shared/commands/parse-command";
 import { Adapter, Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { stat } from "node:fs/promises";
@@ -25,7 +25,7 @@ import { SkillInvocationService } from "../../core/skills/SkillInvocationService
 import {
   builtinCommandName,
   builtinCommandTokens,
-} from "../../shared/commands/builtin";
+} from "../../../shared/commands/builtin";
 import {
   FsEditTool,
   FsListTool,
@@ -116,7 +116,7 @@ import {
   expandHomePath,
   resolveToolGuardMode,
 } from "../../core/config";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
 import { registerHarnessPluginsTool } from "../tools/harness-plugins.tool";
 import { TurnTrackingService } from "../../core/session/turnTracking";

@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { mkdir, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError } from "../../../../shared/errors";
 import { normalizeStringArray } from "../string-array";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 import { isPathInside } from "./fs.tool";

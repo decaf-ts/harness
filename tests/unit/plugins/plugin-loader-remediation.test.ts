@@ -8,16 +8,16 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
-import { EventBus } from "../../../src/core/events/EventBus";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { PluginLoadError } from "../../../src/shared/errors";
-import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import { HarnessInspectTool } from "../../../src/plugins/tools/harness-inspect.tool";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import { HarnessInspectTool } from "../../../src/backend/plugins/tools/harness-inspect.tool";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import { resetPluginLoader } from "./wp2-support";
 

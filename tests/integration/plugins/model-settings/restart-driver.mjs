@@ -6,7 +6,7 @@
 import "reflect-metadata";
 import process from "node:process";
 import { ModelService } from "@decaf-ts/core";
-import { bootstrapHarnessServer } from "../../../../lib/esm/server/bootstrap.js";
+import { bootstrapHarnessServer } from "../../../../lib/esm/backend/server/bootstrap.js";
 
 const [phase, workspaceDir] = process.argv.slice(2);
 const server = await bootstrapHarnessServer({
@@ -65,7 +65,7 @@ const GENERAL = { language: "pt", fontSize: 18, heroHeadline: "Kept" };
 
 /** Leaves groups in the general row, as an earlier version did. */
 async function writeOldGroups(groups) {
-  const { HARNESS_SETTINGS_ID, Settings } = await import("../../../../lib/esm/server/models/Settings.js");
+  const { HARNESS_SETTINGS_ID, Settings } = await import("../../../../lib/esm/backend/server/models/Settings.js");
   const general = ModelService.forModel(Settings);
   const row = await general.read(HARNESS_SETTINGS_ID);
   await general.update(new Settings({ id: row.id, values: { ...row.values, ...groups }, updatedAt: new Date() }));

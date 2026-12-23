@@ -1,16 +1,16 @@
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { randomUUID } from "node:crypto";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   completionAuthority,
   requireDirectHuman,
-} from "../../../../src/core/goal/authority";
-import { registerGoalTools } from "../../../../src/core/goal/tools";
-import { resolveTurnAuthority } from "../../../../src/core/goal/state";
+} from "../../../../src/backend/core/goal/authority";
+import { registerGoalTools } from "../../../../src/backend/core/goal/tools";
+import { resolveTurnAuthority } from "../../../../src/backend/core/goal/state";
 import type {
   GoalTurnAuthority,
   GoalView,
-} from "../../../../src/core/goal/types";
+} from "../../../../src/backend/core/goal/types";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   bootGoalHarness,

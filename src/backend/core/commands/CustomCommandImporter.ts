@@ -6,14 +6,14 @@ import {
   parseCommandFile,
   serializeCommandFile,
   validateName,
-} from "../../shared/commands/custom";
+} from "../../../shared/commands/custom";
 import type {
   CustomCommandHarness,
   CustomCommandHarnessScan,
   CustomCommandImportCandidate,
   CustomCommandImportMode,
   CustomCommandImportResult,
-} from "../../shared/commands/custom";
+} from "../../../shared/commands/custom";
 import {
   MAX_COMMAND_BYTES,
   readCommandFile,

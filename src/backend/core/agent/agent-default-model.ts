@@ -1,5 +1,5 @@
 import type { AgentModelSelection } from "./Agent";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 /**
  * @description Provider/model pair accepted as a default model selection

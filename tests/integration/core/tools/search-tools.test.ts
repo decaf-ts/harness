@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { GlobTool } from "../../../../src/core/tools/builtin/glob.tool";
-import { GrepTool } from "../../../../src/core/tools/builtin/grep.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { GlobTool } from "../../../../src/backend/core/tools/builtin/glob.tool";
+import { GrepTool } from "../../../../src/backend/core/tools/builtin/grep.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 import { RipgrepSearch } from "@decaf-ts/integrations";
 

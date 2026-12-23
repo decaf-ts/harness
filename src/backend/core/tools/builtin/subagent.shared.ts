@@ -3,7 +3,7 @@ import type {
   AgentLoopService,
   LlmServiceLike,
 } from "../../agent/AgentLoopService";
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError } from "../../../../shared/errors";
 import type { LlmResponse } from "../../llm/LlmService";
 import type { SubagentService } from "../../subagent/SubagentService";
 import type {

@@ -16,9 +16,9 @@ import type { ContributionCatalog as SharedContributionCatalog } from "@decaf-ts
 import type {
   LlmProviderContribution,
   LlmProviderDescriptor,
-} from "../../shared/llm/decorators";
+} from "../../../shared/llm/decorators";
 import type { EventBus } from "../../core/events/EventBus";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 /**
  * @description Event channel that broadcasts revisioned catalog changes

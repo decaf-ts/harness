@@ -4,16 +4,16 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { TokenMeterService } from "../../../../src/core/llm/TokenMeterService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterService";
 import {
   BasicCompactionService,
-} from "../../../../src/core/session/BasicCompactionService";
+} from "../../../../src/backend/core/session/BasicCompactionService";
 import {
   COMPACTION_EVENT_TYPE,
   registerCompactionEventType,
-} from "../../../../src/core/session/compaction";
+} from "../../../../src/backend/core/session/compaction";
 import {
   LlmServiceError,
   HarnessError,
@@ -22,7 +22,7 @@ import type {
   LlmRequest,
   LlmResponse,
   LlmStreamChunk,
-} from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/llm/LlmService";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import { sessionEventTypes } from "../../../../src/shared/session/models";
 

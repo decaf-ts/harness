@@ -1,14 +1,14 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { Tool } from "../../../../src/core/tools/Tool";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { Tool } from "../../../../src/backend/core/tools/Tool";
 import {
   TOOL_PRE_EXECUTE_EVENT,
   type ToolGuardMode,
   type ToolPipelineContext,
-} from "../../../../src/core/tools/pipeline";
+} from "../../../../src/backend/core/tools/pipeline";
 
 class ProbeTool extends Tool {
   override readonly name: string = "probe_ask_tool";

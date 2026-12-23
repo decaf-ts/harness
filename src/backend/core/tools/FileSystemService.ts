@@ -22,7 +22,7 @@ import {
   resolve,
   sep,
 } from "node:path";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 export interface FileSystemServiceOptions {
   workspaceRoot: string;

@@ -3,8 +3,8 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../../src/core/workspace/WorkspaceRegistry";
-import type { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
+import "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import { removeDir, tempDir } from "../../core/tools/support";
 
 function resetService(key: string): void {

@@ -75,7 +75,7 @@ jest.mock("@decaf-ts/for-nest", () => {
 });
 
 import "reflect-metadata";
-import { createHarnessServerModule } from "../../../src/server/module.js";
+import { createHarnessServerModule } from "../../../src/backend/server/module.js";
 
 describe("audit and inbox generated-route exposure", () => {
   it("keeps AuditEntry and InboxItem off the generated CRUD routes", () => {

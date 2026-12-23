@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { ModelService } from "@decaf-ts/core";
-import { StudioError } from "../../../../src/core/studio/errors";
-import { AgentProfile } from "../../../../src/core/studio/models";
+import { StudioError } from "../../../../src/backend/core/studio/errors";
+import { AgentProfile } from "../../../../src/backend/core/studio/models";
 import {
   bootStudioWorkflowUnit,
   stubCost,

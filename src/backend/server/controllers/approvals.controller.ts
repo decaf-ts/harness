@@ -12,7 +12,7 @@ import {
   APPROVAL_ACCESS_SERVICE_KEY,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import type {
   ApprovalBrokerService,
   ApprovalDecision,

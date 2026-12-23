@@ -9,7 +9,7 @@
  */
 "use strict";
 
-const { startHarnessServer } = require("../lib/cjs/server/index.cjs");
+const { startHarnessServer } = require("../lib/cjs/backend/server/index.cjs");
 
 startHarnessServer()
   .then((server) => {

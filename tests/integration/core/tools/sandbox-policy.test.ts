@@ -1,16 +1,16 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { TOOL_POST_EXECUTE_EVENT } from "../../../../src/core/tools/pipeline";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { TOOL_POST_EXECUTE_EVENT } from "../../../../src/backend/core/tools/pipeline";
 import {
   SANDBOX_POLICY_EVENT_TYPE,
   SandboxPolicyService,
   registerSandboxPolicyEventType,
   type SandboxPolicyRecord,
   type SandboxProviderLike,
-} from "../../../../src/core/tools/SandboxPolicy";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
 import {
   ProbeTool,
   removeDir,

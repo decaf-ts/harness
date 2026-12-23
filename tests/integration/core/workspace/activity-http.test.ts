@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   installReporter,
   newReport,

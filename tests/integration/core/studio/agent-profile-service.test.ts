@@ -4,7 +4,7 @@ import {
   AgentProfileValidationError,
   AgentProfileVersionNotFoundError,
   StudioError,
-} from "../../../../src/core/studio/errors";
+} from "../../../../src/backend/core/studio/errors";
 import {
   bootStudioWorkflowUnit,
   stubCost,

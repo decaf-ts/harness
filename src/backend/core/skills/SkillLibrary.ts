@@ -24,7 +24,7 @@ import {
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Logging } from "@decaf-ts/logging";
-import { isSkillName } from "../../shared/skills";
+import { isSkillName } from "../../../shared/skills";
 import type {
   SkillImportCandidate,
   SkillImportHarness,
@@ -33,7 +33,7 @@ import type {
   SkillImportScan,
   SkillImportSelection,
   SkillLibraryRow,
-} from "../../shared/skills";
+} from "../../../shared/skills";
 import {
   SKILL_FILE_MAX_BYTES,
   defaultSkillRoots,

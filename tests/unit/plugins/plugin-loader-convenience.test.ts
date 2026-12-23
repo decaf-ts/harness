@@ -3,8 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { PluginLoadError } from "../../../src/shared/errors";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir } from "../core/tools/support";
 import { createPluginRoot, writeBundlePlugin } from "./fixture-support";
 

@@ -1,6 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import { FileSystemError, isPathInside } from "./FileSystemService";
 import {
   resolveConfiguredSandbox,

@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { PluginLoadError } from "../../shared/errors";
+import { PluginLoadError } from "../../../shared/errors";
 import type { HarnessBundle, HarnessProfile } from "../types";
 import { baseBundle } from "./base.bundle";
 import { aiBundle } from "./ai.bundle";

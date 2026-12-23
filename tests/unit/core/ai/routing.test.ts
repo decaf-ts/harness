@@ -1,17 +1,17 @@
 import "reflect-metadata";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { HarnessError } from "../../../../src/shared/errors";
-import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   LLM_FALLBACK_CHANNEL,
   LLM_FALLBACK_EVENT_TYPE,
   LlmRoutingService,
-} from "../../../../src/core/ai/routing/LlmRoutingService";
+} from "../../../../src/backend/core/ai/routing/LlmRoutingService";
 import type {
   LlmModelProviderDescriptor,
   LlmSelection,
-} from "../../../../src/core/ai/models";
+} from "../../../../src/backend/core/ai/models";
 
 const provider = (
   id: string,

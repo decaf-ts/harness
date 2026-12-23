@@ -6,8 +6,8 @@ import { join } from "node:path";
 import type {
   HarnessBootstrapOptions,
   HarnessServer,
-} from "../../../src/server/bootstrap";
-import type { PluginStatus } from "../../../src/plugins/types";
+} from "../../../src/backend/server/bootstrap";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
 import {
   installReporter,
   newReport,
@@ -40,7 +40,7 @@ async function coldBoot(
 ): Promise<HarnessServer> {
   jest.resetModules();
   const { bootstrapHarnessServer } = await import(
-    "../../../src/server/bootstrap"
+    "../../../src/backend/server/bootstrap"
   );
   const server = await bootstrapHarnessServer(options);
   return server.listen();

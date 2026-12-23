@@ -10,12 +10,12 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   SESSION_END_SEED_EVENT,
   findRewindBoundary,
-} from "../../../../src/core/session/fork";
+} from "../../../../src/backend/core/session/fork";
 import { SessionEvent } from "../../../../src/shared/session/models";
 import {
   installReporter,

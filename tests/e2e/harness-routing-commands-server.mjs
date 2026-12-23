@@ -34,7 +34,7 @@ process.env.HARNESS__HOME =
   process.env.ROUTING_HARNESS_HOME ?? join(tmpdir(), `harness-routing-home-${PORT}`);
 
 const { bootstrapHarnessServer } = await import(
-  pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
+  pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
 const server = await bootstrapHarnessServer({

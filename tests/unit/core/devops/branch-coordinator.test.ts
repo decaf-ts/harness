@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { BranchCoordinator } from "../../../../src/core/devops/BranchCoordinator";
-import { BranchCoordinationError } from "../../../../src/core/devops/errors";
+import { BranchCoordinator } from "../../../../src/backend/core/devops/BranchCoordinator";
+import { BranchCoordinationError } from "../../../../src/backend/core/devops/errors";
 
 function captureBranchError(run: () => unknown): BranchCoordinationError {
   try {

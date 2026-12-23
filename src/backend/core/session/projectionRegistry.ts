@@ -1,5 +1,5 @@
-import { HarnessError } from "../../shared/errors";
-import type { SessionEvent } from "../../shared/session/models";
+import { HarnessError } from "../../../shared/errors";
+import type { SessionEvent } from "../../../shared/session/models";
 import {
   SessionStateRegistry,
   type SessionDataViewLike,

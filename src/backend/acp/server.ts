@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { format } from "node:util";
 import { Service, type MaybeContextualArg } from "@decaf-ts/core";
-import { asHarnessError, HarnessError } from "../shared/errors";
+import { asHarnessError, HarnessError } from "../../shared/errors";
 import {
   bootHarnessSdkRuntime,
   withHarnessContext,

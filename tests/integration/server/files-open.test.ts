@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
-import { toHostPluginInventory } from "../../../src/server/host/PluginInventoryService";
+import { toHostPluginInventory } from "../../../src/backend/server/host/PluginInventoryService";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { postJson, request, serverUrl } from "./server-support";
 import { FILES_PLUGIN } from "./files-server-support";

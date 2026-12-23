@@ -5,25 +5,25 @@ import { mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ShellService } from "../../../../src/core/tools/shell.service";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { PersistentBashTool } from "../../../../src/core/tools/builtin/bash.tool";
-import { JobCreateTool } from "../../../../src/core/tools/builtin/job.tool";
-import { PatchTool } from "../../../../src/core/tools/builtin/patch.tool";
-import { HarnessPtyService } from "../../../../src/core/tools/builtin/pty.service";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ShellService } from "../../../../src/backend/core/tools/shell.service";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { PersistentBashTool } from "../../../../src/backend/core/tools/builtin/bash.tool";
+import { JobCreateTool } from "../../../../src/backend/core/tools/builtin/job.tool";
+import { PatchTool } from "../../../../src/backend/core/tools/builtin/patch.tool";
+import { HarnessPtyService } from "../../../../src/backend/core/tools/builtin/pty.service";
 import type {
   PtyReadViewLike,
   PtyRuntimeLike,
   PtyScreenViewLike,
   PtySessionViewLike,
   PtySpawnRequestLike,
-} from "../../../../src/core/tools/builtin/pty.service";
-import { PtyTool } from "../../../../src/core/tools/builtin/pty.tool";
-import { ShellTool } from "../../../../src/core/tools/builtin/shell.tool";
-import { StrReplaceTool } from "../../../../src/core/tools/builtin/str-replace.tool";
-import "../../../../src/core/workspace/WorkspaceRegistry";
-import type { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
+} from "../../../../src/backend/core/tools/builtin/pty.service";
+import { PtyTool } from "../../../../src/backend/core/tools/builtin/pty.tool";
+import { ShellTool } from "../../../../src/backend/core/tools/builtin/shell.tool";
+import { StrReplaceTool } from "../../../../src/backend/core/tools/builtin/str-replace.tool";
+import "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import {
   ProbeTool,
   removeDir,

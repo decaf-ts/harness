@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { Service, service } from "@decaf-ts/core";
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError } from "../../../../shared/errors";
 
 export type JobStatusLike =
   | "running"

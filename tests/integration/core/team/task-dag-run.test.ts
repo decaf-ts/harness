@@ -1,20 +1,20 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   TEAM_TASK_CHANGE_CHANNEL,
   TeamTaskService,
-} from "../../../../src/core/team/TeamTaskService";
-import { TeamRunError } from "../../../../src/core/team/errors";
-import { TeamRunner } from "../../../../src/core/team/TeamRunner";
+} from "../../../../src/backend/core/team/TeamTaskService";
+import { TeamRunError } from "../../../../src/backend/core/team/errors";
+import { TeamRunner } from "../../../../src/backend/core/team/TeamRunner";
 import type {
   TeamNode,
   TeamNodeExecutionContext,
   TeamNodeExecutor,
   TeamNodeResult,
   TeamTaskChange,
-} from "../../../../src/core/team/types";
+} from "../../../../src/backend/core/team/types";
 
 function node(id: string, blockedBy: string[] = []): TeamNode {
   return {

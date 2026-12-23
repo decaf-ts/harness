@@ -2,21 +2,21 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   defaultToolRegistryConfig,
   ToolRegistry,
-} from "../../../../src/core/tools/ToolRegistry";
-import { TOOL_POST_EXECUTE_EVENT } from "../../../../src/core/tools/pipeline";
+} from "../../../../src/backend/core/tools/ToolRegistry";
+import { TOOL_POST_EXECUTE_EVENT } from "../../../../src/backend/core/tools/pipeline";
 import {
   DEFAULT_SPILL_POLICY_CONFIG,
   SPILL_GAP,
   SpillPolicy,
   resolveSpillPolicyConfig,
-} from "../../../../src/core/tools/SpillPolicy";
-import { SpillStore } from "../../../../src/core/tools/SpillStore";
-import type { ToolResult } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/SpillPolicy";
+import { SpillStore } from "../../../../src/backend/core/tools/SpillStore";
+import type { ToolResult } from "../../../../src/backend/core/tools/Tool";
 import { ProbeTool, removeDir, tempDir, toolCall } from "./support";
 
 const BIG = "abcdefghij".repeat(400);

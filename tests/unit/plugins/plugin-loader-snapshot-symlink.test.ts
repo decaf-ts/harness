@@ -9,16 +9,16 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import type {
   BundleContext,
   InstalledPlugin,
-} from "../../../src/plugins/types";
+} from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import { resetPluginLoader } from "./wp2-support";
 

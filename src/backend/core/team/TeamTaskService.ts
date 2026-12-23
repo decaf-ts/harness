@@ -14,7 +14,7 @@ import type { Constructor } from "@decaf-ts/decoration";
 import { Model } from "@decaf-ts/decorator-validation";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { EventBus } from "../events/EventBus";
-import { asHarnessError } from "../../shared/errors";
+import { asHarnessError } from "../../../shared/errors";
 import { TeamError } from "./errors";
 import {
   fromSnapshot,

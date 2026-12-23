@@ -16,7 +16,7 @@ describe("guard configuration: live server env auto opt-in", () => {
     "STEP 1 - HARNESS__GUARD=auto resolves to auto for the live server env",
     async () => {
       const report = newReport();
-      const { resolveToolGuardMode } = await import("../../../src/core/config");
+      const { resolveToolGuardMode } = await import("../../../src/backend/core/config");
       const server = resolveToolGuardMode();
 
       report.assertToBe("auto", server, "server env auto guard mode");

@@ -1,4 +1,4 @@
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import type { TeamNode, TeamNodeResult } from "./types";
 
 export type TeamErrorCode =

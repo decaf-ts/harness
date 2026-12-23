@@ -24,13 +24,13 @@ import {
 import {
   BUILTIN_COMMAND_DEFINITION_IDS,
   parseCommand,
-} from "../../shared/commands";
+} from "../../../shared/commands";
 import {
   expandCustomCommandPrompt,
   parseCommandFile,
   serializeCommandFile,
   validateName,
-} from "../../shared/commands/custom";
+} from "../../../shared/commands/custom";
 import type {
   CustomCommandCreate,
   CustomCommandDetail,
@@ -45,7 +45,7 @@ import type {
   CustomCommandRow,
   CustomCommandScope,
   CustomCommandUpdate,
-} from "../../shared/commands/custom";
+} from "../../../shared/commands/custom";
 import type { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
 import { CustomCommandRecord } from "../models/CustomCommandRecord";
 

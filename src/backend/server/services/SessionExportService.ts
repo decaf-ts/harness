@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { redactDeep } from "@decaf-ts/harness-plugin-sdk";
-import { HarnessError, SessionNotFoundError } from "../../shared/errors";
-import type { SessionEvent } from "../../shared/session/models";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
+import type { SessionEvent } from "../../../shared/session/models";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import type { AttachmentService } from "../../core/attachment/AttachmentService";
 import {

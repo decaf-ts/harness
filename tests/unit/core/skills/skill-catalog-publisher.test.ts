@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { renderSkillCatalogUpdate } from "../../../../src/core/skills/SkillCatalogPublisher";
+import { renderSkillCatalogUpdate } from "../../../../src/backend/core/skills/SkillCatalogPublisher";
 
 describe("renderSkillCatalogUpdate escaping (F3)", () => {
   it("escapes HTML markup in a catalog entry name", () => {

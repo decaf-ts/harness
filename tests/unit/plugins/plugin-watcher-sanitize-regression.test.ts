@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { PluginWatcherService } from "../../../src/plugins/PluginWatcherService";
+import { PluginWatcherService } from "../../../src/backend/plugins/PluginWatcherService";
 import { resetWatcher } from "./wp43-support";
 
 const REDACTED = "[REDACTED]";

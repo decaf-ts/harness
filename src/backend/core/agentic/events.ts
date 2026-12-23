@@ -1,4 +1,4 @@
-import { sessionEventTypes } from "../../shared/session/models";
+import { sessionEventTypes } from "../../../shared/session/models";
 
 /**
  * @description Session event emitted once when an agentic run starts.

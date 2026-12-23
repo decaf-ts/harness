@@ -9,7 +9,7 @@ import {
 } from "@decaf-ts/core";
 import { AgentLoopService } from "../../core/agent/AgentLoopService";
 import { LlmSelector } from "../../core/llm/LlmSelector";
-import { HarnessError, asHarnessError } from "../../shared/errors";
+import { HarnessError, asHarnessError } from "../../../shared/errors";
 import { SessionLogService } from "../../core/session/SessionLogService";
 import {
   SessionGraphInvolvementService,
@@ -21,7 +21,7 @@ import {
   Session,
   SessionEvent,
   type SessionStatus,
-} from "../../shared/session/models";
+} from "../../../shared/session/models";
 
 /**
  * @description Input accepted by `POST /sessions`

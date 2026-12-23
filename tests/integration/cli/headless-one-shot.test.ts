@@ -2,8 +2,8 @@ import "reflect-metadata";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { runCli } from "../../../src/cli";
-import { resolveHarnessBootConfig } from "../../../src/server/bootstrap";
+import { runCli } from "../../../src/backend/cli";
+import { resolveHarnessBootConfig } from "../../../src/backend/server/bootstrap";
 
 jest.setTimeout(120000);
 

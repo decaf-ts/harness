@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   exerciseResumeRestart,
   SilentSessionBus,

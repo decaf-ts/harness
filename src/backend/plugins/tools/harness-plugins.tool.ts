@@ -1,5 +1,5 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import { assertSandboxWrite } from "../../core/tools/sandboxWrite";
 import {
   Tool,

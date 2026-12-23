@@ -11,18 +11,18 @@ import {
   HarnessSdkClient,
   type HarnessSdkNotification,
   type HarnessSdkSubscription,
-} from "../../../src/sdk/client";
+} from "../../../src/backend/sdk/client";
 import {
   SDK_PROTOCOL_VERSION,
   SDK_RPC_ERRORS,
   SDK_SERVER_NAME,
   SdkVersionMismatchError,
-} from "../../../src/sdk/protocol";
+} from "../../../src/backend/sdk/protocol";
 
 jest.setTimeout(120000);
 
 const ROOT = resolve(__dirname, "../../..");
-const BUILT_SERVER = resolve(ROOT, "lib/cjs/sdk/server.cjs");
+const BUILT_SERVER = resolve(ROOT, "lib/cjs/backend/sdk/server.cjs");
 const HAS_BUILT_SERVER = existsSync(BUILT_SERVER);
 const SESSION_ID = `sdk-integration-${Date.now()}`;
 const STDIO_BOOTSTRAP = `

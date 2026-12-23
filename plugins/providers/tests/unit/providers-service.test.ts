@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { FilesystemAdapter } from "@decaf-ts/core/fs";
-import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import {
   ProviderConflictError,

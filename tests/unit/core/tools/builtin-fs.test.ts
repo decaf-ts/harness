@@ -5,8 +5,8 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import {
   FsReadTool,
   FsWriteTool,
-} from "../../../../src/core/tools/builtin/fs.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/builtin/fs.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import {

@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { configSnapshot, runCli } from "../../../src/cli";
+import { configSnapshot, runCli } from "../../../src/backend/cli";
 
 jest.setTimeout(120000);
 

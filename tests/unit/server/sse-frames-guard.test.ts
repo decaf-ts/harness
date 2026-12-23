@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import type { SessionEvent } from "../../../src/shared/session/models";
-import { SESSION_EVENT_CHANNEL } from "../../../src/core/events/EventBus";
-import { PLUGIN_CATALOG_CHANNEL } from "../../../src/plugins/contributions/ContributionRegistry";
+import { SESSION_EVENT_CHANNEL } from "../../../src/backend/core/events/EventBus";
+import { PLUGIN_CATALOG_CHANNEL } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import {
   buildHistoryPage,
   frameId,
@@ -14,13 +14,13 @@ import {
   sessionIdOf,
   seqOf,
   toMessageEvent,
-} from "../../../src/server/events/frames";
+} from "../../../src/backend/server/events/frames";
 import {
   bearerToken,
   decideRemoteMethodAccess,
   isLoopbackAddress,
   tokensMatch,
-} from "../../../src/server/auth/remote-method.guard";
+} from "../../../src/backend/server/auth/remote-method.guard";
 import { installReporter, newReport, submitReport } from "../core/tools/support";
 
 jest.setTimeout(20000);

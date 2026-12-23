@@ -15,8 +15,8 @@
  *   - determinism.json         — comparison verdict + sha256
  *   - summary.md               — exact command and counts
  *
- * The combined gate requires the compiled CLI (`lib/cjs/cli/bin.cjs`) and SDK
- * stdio runtime (`lib/cjs/sdk/server.cjs`); run `npm run build` first.
+ * The combined gate requires the compiled CLI (`lib/cjs/backend/cli/bin.cjs`) and SDK
+ * stdio runtime (`lib/cjs/backend/sdk/server.cjs`); run `npm run build` first.
  * `run-apps-parity.mjs` fails with that guidance when they are absent instead
  * of silently skipping a surface.
  */
@@ -32,7 +32,7 @@ const evidenceDir = join(harnessRoot, "workdocs", "parity", "apps");
 const jestBin = join(harnessRoot, "node_modules", "jest", "bin", "jest.js");
 const testPattern = "tests/integration/apps/apps-parity.test.ts";
 const builtCli = join(harnessRoot, "lib", "cjs", "bin", "cli.cjs");
-const builtSdk = join(harnessRoot, "lib", "cjs", "sdk", "server.cjs");
+const builtSdk = join(harnessRoot, "lib", "cjs", "backend", "sdk", "server.cjs");
 
 mkdirSync(evidenceDir, { recursive: true });
 

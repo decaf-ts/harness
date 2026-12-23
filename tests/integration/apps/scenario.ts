@@ -32,14 +32,14 @@ import {
   HarnessSdkClient,
   type HarnessSdkNotification,
   type HarnessSdkSubscription,
-} from "../../../src/sdk/client";
+} from "../../../src/backend/sdk/client";
 
 export const APPS_PARITY_SCENARIO = "apps-host-parity-v1";
 
 const ROOT = resolve(__dirname, "../../..");
 const LAUNCHER = resolve(ROOT, "bin/harness.cjs");
-const BUILT_CLI = resolve(ROOT, "lib/cjs/cli/bin.cjs");
-const BUILT_SDK_SERVER = resolve(ROOT, "lib/cjs/sdk/server.cjs");
+const BUILT_CLI = resolve(ROOT, "lib/cjs/backend/cli/bin.cjs");
+const BUILT_SDK_SERVER = resolve(ROOT, "lib/cjs/backend/sdk/server.cjs");
 
 /** Whether the compiled CLI needed by the headless/CLI steps is present. */
 export const HAS_BUILT_CLI = existsSync(BUILT_CLI);

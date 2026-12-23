@@ -6,13 +6,13 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { BaseError, NotFoundError } from "@decaf-ts/db-decorators";
-import { HarnessError, asHarnessError } from "../../shared/errors";
+import { HarnessError, asHarnessError } from "../../../shared/errors";
 import {
   brandingVersions,
   isBrandingTarget,
   validateBrandingUpload,
   type BrandingTarget,
-} from "../../shared/settings";
+} from "../../../shared/settings";
 import { BrandingAsset } from "../models/BrandingAsset";
 import { SettingsService } from "./SettingsService";
 

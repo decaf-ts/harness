@@ -5,17 +5,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Adapter, Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import type { ProjectService } from "../../../src/core/project/ProjectService";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SessionGraphInvolvementService } from "../../../src/core/session/graphInvolvement";
-import type { WorkspaceRegistry } from "../../../src/core/workspace/WorkspaceRegistry";
-import { SessionsApiService } from "../../../src/server/services/SessionsApiService";
-import "../../../src/core/project/ProjectService";
-import "../../../src/core/scoping/CredentialBindingService";
-import "../../../src/core/scoping/EffectiveBindingResolver";
-import "../../../src/core/task/TaskService";
-import "../../../src/core/workspace/WorkspaceRegistry";
+import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import type { ProjectService } from "../../../src/backend/core/project/ProjectService";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SessionGraphInvolvementService } from "../../../src/backend/core/session/graphInvolvement";
+import type { WorkspaceRegistry } from "../../../src/backend/core/workspace/WorkspaceRegistry";
+import { SessionsApiService } from "../../../src/backend/server/services/SessionsApiService";
+import "../../../src/backend/core/project/ProjectService";
+import "../../../src/backend/core/scoping/CredentialBindingService";
+import "../../../src/backend/core/scoping/EffectiveBindingResolver";
+import "../../../src/backend/core/task/TaskService";
+import "../../../src/backend/core/workspace/WorkspaceRegistry";
 
 const RESET_KEYS = [
   "harness-projects",

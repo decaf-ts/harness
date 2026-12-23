@@ -10,7 +10,7 @@ import {
   type LlmProvider,
   type LlmServiceConfig,
 } from "./LlmService";
-import { LlmServiceError } from "../../shared/errors";
+import { LlmServiceError } from "../../../shared/errors";
 import { withHarnessContext } from "../context";
 
 /**

@@ -4,7 +4,7 @@ import { readFile, realpath } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import { PluginLoaderService } from "../../plugins/PluginLoaderService";
 import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
 import type { PluginStatus } from "../../plugins/types";

@@ -4,7 +4,7 @@ import {
   clonePluginConfig,
   mergePluginConfig,
   validatePluginConfig,
-} from "../../../src/plugins/config";
+} from "../../../src/backend/plugins/config";
 
 const FORBIDDEN_KEYS = ["__proto__", "prototype", "constructor"] as const;
 

@@ -1,7 +1,7 @@
 import type {
   HarnessBootstrapOptions,
   HarnessServer,
-} from "../../../src/server/bootstrap";
+} from "../../../src/backend/server/bootstrap";
 
 /**
  * Boots the harness from the built `lib/esm` tree.
@@ -16,7 +16,7 @@ import type {
 export async function bootHarnessFromLib(
   options: HarnessBootstrapOptions
 ): Promise<HarnessServer> {
-  const module = await import("../../../lib/esm/server/bootstrap");
+  const module = await import("../../../lib/esm/backend/server/bootstrap");
   const server = await module.bootstrapHarnessServer(options);
   return server.listen();
 }

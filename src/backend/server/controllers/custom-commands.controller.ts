@@ -19,7 +19,7 @@ import type {
   CustomCommandResult,
   CustomCommandScope,
   CustomCommandUpdate,
-} from "../../shared/commands/custom";
+} from "../../../shared/commands/custom";
 
 /**
  * @description HTTP surface of the custom command files

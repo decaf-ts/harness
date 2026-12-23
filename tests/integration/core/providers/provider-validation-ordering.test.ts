@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { ModelService } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore";
-import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
-import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { HarnessSecretStore } from "../../../../src/backend/core/credentials/secretStore";
+import type { CredentialBindingService } from "../../../../src/backend/core/scoping/CredentialBindingService";
+import { providerSecretName } from "../../../../src/backend/core/scoping/providerSecretNamespace";
 import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
 import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import type {

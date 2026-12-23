@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import {
   InteractionConflictError,
   InteractionValidationError,
-} from "../../../../src/core/interaction/errors";
-import { InteractionService } from "../../../../src/core/interaction/InteractionService";
-import type { InteractionQuestion } from "../../../../src/core/interaction/types";
+} from "../../../../src/backend/core/interaction/errors";
+import { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
+import type { InteractionQuestion } from "../../../../src/backend/core/interaction/types";
 import { captureRejection } from "../helpers";
 import { bootInteractionUnit } from "./support";
 

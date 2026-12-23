@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DeliverableService } from "../../../../src/core/deliverables/DeliverableService";
-import { DeliverableMissingReferenceError } from "../../../../src/core/deliverables/errors";
-import { PresentTool } from "../../../../src/core/tools/builtin/present.tool";
-import type { ToolOutput } from "../../../../src/core/tools/Tool";
+import { DeliverableService } from "../../../../src/backend/core/deliverables/DeliverableService";
+import { DeliverableMissingReferenceError } from "../../../../src/backend/core/deliverables/errors";
+import { PresentTool } from "../../../../src/backend/core/tools/builtin/present.tool";
+import type { ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import { captureRejection } from "../helpers";
 
 const SESSION_ID = "session-present-unit";

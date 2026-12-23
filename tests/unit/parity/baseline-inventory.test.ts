@@ -5,16 +5,16 @@ import { join, relative } from "node:path";
 import {
   HARNESS_CAPABILITIES,
   HarnessRegistry,
-} from "../../../src/core/registry/HarnessRegistry";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { registerBuiltinTools } from "../../../src/core/tools/builtin";
+} from "../../../src/backend/core/registry/HarnessRegistry";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { registerBuiltinTools } from "../../../src/backend/core/tools/builtin";
 import {
   TOOL_GUARD_MODES,
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
   isToolGuardMode,
   deniedToolResult,
-} from "../../../src/core/tools/pipeline";
+} from "../../../src/backend/core/tools/pipeline";
 import {
   Session,
   SessionEvent,
@@ -23,25 +23,25 @@ import {
   isEmptyContent,
   sessionEventTypes,
 } from "../../../src/shared/session/models";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
 import { ChatCompletionsLlmService } from "../../support/llm-adapters";
-import { MockLlmService } from "../../../src/core/llm/MockLlmService";
-import { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import { isLlmService } from "../../../src/core/llm/LlmService";
+import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
+import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import { isLlmService } from "../../../src/backend/core/llm/LlmService";
 import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk/skills";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import { SkillCatalogPublisher } from "../../../src/core/skills/SkillCatalogPublisher";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import { SkillCatalogPublisher } from "../../../src/backend/core/skills/SkillCatalogPublisher";
 import {
   TodoReadTool,
   TodoStore,
   TodoWriteTool,
-} from "../../../src/core/tools/builtin/todo.tool";
+} from "../../../src/backend/core/tools/builtin/todo.tool";
 import {
   HARNESS_SETTINGS_ID,
   Settings,
-} from "../../../src/server/models/Settings";
-import { SettingsService } from "../../../src/server/services/SettingsService";
+} from "../../../src/backend/server/models/Settings";
+import { SettingsService } from "../../../src/backend/server/services/SettingsService";
 import {
   BUILTIN_PROFILES,
   baseBundle,
@@ -49,7 +49,7 @@ import {
   resolveProfile,
   sdkAppBundle,
   webAppBundle,
-} from "../../../src/plugins/builtin/profiles";
+} from "../../../src/backend/plugins/builtin/profiles";
 
 const HARNESS_ROOT = join(__dirname, "..", "..", "..");
 const TESTS_ROOT = join(HARNESS_ROOT, "tests");
@@ -105,9 +105,9 @@ const CAPABILITIES: readonly Capability[] = [
     id: "registry",
     name: "Registry and built-in tool inventory",
     sources: [
-      "src/core/registry/HarnessRegistry.ts",
-      "src/core/tools/ToolRegistry.ts",
-      "src/core/tools/builtin/index.ts",
+      "src/backend/core/registry/HarnessRegistry.ts",
+      "src/backend/core/tools/ToolRegistry.ts",
+      "src/backend/core/tools/builtin/index.ts",
     ],
     testTokens: ["HarnessRegistry", "ToolRegistry"],
     expectedStatus: "covered",
@@ -116,9 +116,9 @@ const CAPABILITIES: readonly Capability[] = [
     id: "tools-pipeline",
     name: "Tools pipeline and built-in tool registration",
     sources: [
-      "src/core/tools/pipeline.ts",
-      "src/core/tools/builtin/index.ts",
-      "src/core/tools/Tool.ts",
+      "src/backend/core/tools/pipeline.ts",
+      "src/backend/core/tools/builtin/index.ts",
+      "src/backend/core/tools/Tool.ts",
     ],
     testTokens: [
       "TOOL_PRE_EXECUTE_EVENT",
@@ -132,7 +132,7 @@ const CAPABILITIES: readonly Capability[] = [
     name: "Session models, log and projections",
     sources: [
       "src/shared/session/models.ts",
-      "src/core/session/SessionLogService.ts",
+      "src/backend/core/session/SessionLogService.ts",
     ],
     testTokens: [
       "SessionLogService",
@@ -144,7 +144,7 @@ const CAPABILITIES: readonly Capability[] = [
   {
     id: "prompt",
     name: "Prompt assembly",
-    sources: ["src/core/prompt/SystemPromptService.ts"],
+    sources: ["src/backend/core/prompt/SystemPromptService.ts"],
     testTokens: ["SystemPromptService"],
     expectedStatus: "covered",
   },
@@ -153,9 +153,9 @@ const CAPABILITIES: readonly Capability[] = [
     name: "LLM services (chat completions/mock seam)",
     sources: [
       "plugins/providers/src/backend/adapters.ts",
-      "src/core/llm/MockLlmService.ts",
-      "src/core/llm/LlmSelector.ts",
-      "src/core/llm/LlmService.ts",
+      "src/backend/core/llm/MockLlmService.ts",
+      "src/backend/core/llm/LlmSelector.ts",
+      "src/backend/core/llm/LlmService.ts",
     ],
     testTokens: [
       "ChatCompletionsLlmService",
@@ -169,8 +169,8 @@ const CAPABILITIES: readonly Capability[] = [
     name: "Skills (bundled provider and creator catalog)",
     sources: [
       "harness-plugin-sdk/src/skills/BundledSkillProvider.ts",
-      "src/core/skills/SkillRegistryService.ts",
-      "src/core/skills/SkillCatalogPublisher.ts",
+      "src/backend/core/skills/SkillRegistryService.ts",
+      "src/backend/core/skills/SkillCatalogPublisher.ts",
     ],
     testTokens: [
       "BundledSkillProvider",
@@ -182,7 +182,7 @@ const CAPABILITIES: readonly Capability[] = [
   {
     id: "todo",
     name: "Todo tool",
-    sources: ["src/core/tools/builtin/todo.tool.ts"],
+    sources: ["src/backend/core/tools/builtin/todo.tool.ts"],
     testTokens: ["TodoStore", "TodoWriteTool", "todo_write"],
     expectedStatus: "covered",
   },
@@ -190,8 +190,8 @@ const CAPABILITIES: readonly Capability[] = [
     id: "settings",
     name: "Settings model and service",
     sources: [
-      "src/server/models/Settings.ts",
-      "src/server/services/SettingsService.ts",
+      "src/backend/server/models/Settings.ts",
+      "src/backend/server/services/SettingsService.ts",
     ],
     testTokens: ['"/settings"', "settings.body", "HARNESS_SETTINGS_ID"],
     expectedStatus: "covered",
@@ -200,9 +200,9 @@ const CAPABILITIES: readonly Capability[] = [
     id: "bundles",
     name: "Base and web-app bundle profiles",
     sources: [
-      "src/plugins/builtin/base.bundle.ts",
-      "src/plugins/builtin/web-app.bundle.ts",
-      "src/plugins/builtin/profiles.ts",
+      "src/backend/plugins/builtin/base.bundle.ts",
+      "src/backend/plugins/builtin/web-app.bundle.ts",
+      "src/backend/plugins/builtin/profiles.ts",
     ],
     testTokens: [
       "baseBundle",

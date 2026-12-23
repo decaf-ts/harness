@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ScheduleService } from "../../../../src/core/schedule/ScheduleService";
+import type { ScheduleService } from "../../../../src/backend/core/schedule/ScheduleService";
 import { otherProcess } from "../session/other-process";
 
 const NOW = Date.UTC(2026, 0, 1, 9, 0, 0);

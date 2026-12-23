@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { AgentLoopService } from "../../../../src/core/agent/AgentLoopService";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { TokenMeterService } from "../../../../src/core/llm/TokenMeterService";
-import { BasicCompactionService } from "../../../../src/core/session/BasicCompactionService";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterService";
+import { BasicCompactionService } from "../../../../src/backend/core/session/BasicCompactionService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { SessionProjectionFold, resolveContextWindow } from "../../../../src/shared/session/projections";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 

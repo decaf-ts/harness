@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { HarnessError } from "../shared/errors";
+import { HarnessError } from "../../shared/errors";
 
 /**
  * Supported harness SDK protocol version.

@@ -7,13 +7,13 @@ import {
   newReport,
   submitReport,
 } from "../../unit/core/tools/support";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
-import { MockLlmService } from "../../../src/core/llm/MockLlmService";
-import { CostService } from "../../../src/core/cost/CostService";
-import type { LlmModelProviderDescriptor } from "../../../src/core/ai/models";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
+import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
+import { CostService } from "../../../src/backend/core/cost/CostService";
+import type { LlmModelProviderDescriptor } from "../../../src/backend/core/ai/models";
 import { EchoTool } from "./fixtures/echo.tool";
 
 // A custom provider/model with a non-zero rate card, so the assertion proves

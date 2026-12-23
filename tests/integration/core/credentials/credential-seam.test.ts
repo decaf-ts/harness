@@ -5,10 +5,10 @@ import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import {
   LLM_STREAM_CHANNEL,
   type LlmStreamChunk,
-} from "../../../../src/core/llm/LlmService";
-import { LlmCredentialError } from "../../../../src/core/credentials";
+} from "../../../../src/backend/core/llm/LlmService";
+import { LlmCredentialError } from "../../../../src/backend/core/credentials";
 import { LlmServiceError } from "../../../../src/shared/errors";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 
 const PROVIDER = "deepseek";
 const MODEL = "deepseek-chat";

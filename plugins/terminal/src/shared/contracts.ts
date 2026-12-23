@@ -14,7 +14,7 @@ import type {
 
 /**
  * @description Minimal event-bus surface used by the terminal plugin
- * @summary Keeps the plugin decoupled from `src/core/events`: bundles receive
+ * @summary Keeps the plugin decoupled from `src/backend/core/events`: bundles receive
  * the harness `EventBus` through the bundle context and the terminal services
  * only need dispatch.
  * @interface TerminalEventBus

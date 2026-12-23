@@ -4,8 +4,8 @@ import { mkdir, realpath, rename, rm, symlink, writeFile } from "node:fs/promise
 import { join, resolve } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../../src/core/workspace/WorkspaceRegistry";
-import type { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
+import "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import { resolveSessionWorkspaceRoot } from "../../../../plugins/files/src/backend/workspace-root";
 import { filesBundle } from "../../../../plugins/files/src/backend/bundle";
 import { removeDir, tempDir } from "../../core/tools/support";

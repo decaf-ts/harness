@@ -9,7 +9,7 @@ import {
   SESSION_EVENT_CHANNEL,
 } from "../../core/events/EventBus";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import {
   HARNESS_AGENT_EVENT_CHANNELS,

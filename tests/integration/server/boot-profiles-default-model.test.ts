@@ -38,7 +38,7 @@ interface BootOptions {
 
 async function boot(options: BootOptions) {
   const { bootstrapHarnessServer } = await import(
-    "../../../src/server/bootstrap"
+    "../../../src/backend/server/bootstrap"
   );
   return bootstrapHarnessServer(options);
 }

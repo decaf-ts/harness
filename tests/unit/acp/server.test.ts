@@ -6,21 +6,21 @@ import {
   newReport,
   submitReport,
 } from "../core/tools/support";
-import { EventBus } from "../../../src/core/events/EventBus";
-import type { LlmStreamChunk } from "../../../src/core/llm/LlmService";
-import type { HarnessSdkRuntime } from "../../../src/sdk/server";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import type { LlmStreamChunk } from "../../../src/backend/core/llm/LlmService";
+import type { HarnessSdkRuntime } from "../../../src/backend/sdk/server";
 import {
   JsonRpcLineTransport,
   JsonRpcResponseError,
   SDK_RPC_ERRORS,
-} from "../../../src/sdk/protocol";
+} from "../../../src/backend/sdk/protocol";
 import {
   ACP_PROTOCOL_VERSION,
   ACP_RPC_ERRORS,
   ACP_SERVER_NAME,
   type AcpSessionUpdateNotification,
-} from "../../../src/acp/protocol";
-import { AcpJsonRpcServer } from "../../../src/acp/server";
+} from "../../../src/backend/acp/protocol";
+import { AcpJsonRpcServer } from "../../../src/backend/acp/server";
 
 interface Frame {
   jsonrpc?: string;

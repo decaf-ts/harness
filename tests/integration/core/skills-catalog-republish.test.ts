@@ -2,16 +2,16 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
-import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import {
   SkillCatalogPublisher,
   SKILLS_CATALOG_UPDATE_EVENT,
   digestSkillCatalog,
-} from "../../../src/core/skills/SkillCatalogPublisher";
-import { SkillFsProvider } from "../../../src/core/skills/SkillFsProvider";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
+} from "../../../src/backend/core/skills/SkillCatalogPublisher";
+import { SkillFsProvider } from "../../../src/backend/core/skills/SkillFsProvider";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
 import type { SessionEvent } from "../../../src/shared/session/models";
 import {
   removeDir,

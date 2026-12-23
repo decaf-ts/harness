@@ -11,8 +11,8 @@ import {
   resolveStaticTarget,
   serveStaticShell,
   staticEtag,
-} from "../../../../src/server/host/StaticShellService";
-import { HostError } from "../../../../src/server/host/errors";
+} from "../../../../src/backend/server/host/StaticShellService";
+import { HostError } from "../../../../src/backend/server/host/errors";
 
 async function makeShellRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "harness-static-shell-"));

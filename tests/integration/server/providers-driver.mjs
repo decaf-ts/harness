@@ -6,9 +6,9 @@
 import "reflect-metadata";
 import process from "node:process";
 import { Service } from "@decaf-ts/core";
-import { resolveBootstrapOptions } from "../../../lib/esm/cli/runtime.js";
-import { bootstrapHarnessServer } from "../../../lib/esm/server/bootstrap.js";
-import { SessionsApiService } from "../../../lib/esm/server/services/SessionsApiService.js";
+import { resolveBootstrapOptions } from "../../../lib/esm/backend/cli/runtime.js";
+import { bootstrapHarnessServer } from "../../../lib/esm/backend/server/bootstrap.js";
+import { SessionsApiService } from "../../../lib/esm/backend/server/services/SessionsApiService.js";
 
 // No request leaves the machine: one that tries is reported, and refused.
 const realFetch = globalThis.fetch;

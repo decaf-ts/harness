@@ -5,8 +5,8 @@ import {
   TodoStore,
   TodoWriteTool,
   type TodoItem,
-} from "../../../../src/core/tools/builtin/todo.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/builtin/todo.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import {
   installReporter,
   newReport,

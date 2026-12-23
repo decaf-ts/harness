@@ -2,17 +2,17 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import { CommandRegistry } from "../../../src/plugins/commands/CommandRegistry";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import { CommandRegistry } from "../../../src/backend/plugins/commands/CommandRegistry";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import type {
   BundleContext,
   InstalledPlugin,
-} from "../../../src/plugins/types";
+} from "../../../src/backend/plugins/types";
 
 export interface Wp2FixturePlugin {
   version?: string;

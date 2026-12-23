@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import studioAgentsBundle, {
   AGENTS_PAGE_ID,
   AGENT_INSPECTOR_ID,

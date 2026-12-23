@@ -1,5 +1,5 @@
 import type { BlobStoreService } from "@decaf-ts/integrations/blob";
-import type { LlmMessage } from "../../shared/session/models";
+import type { LlmMessage } from "../../../shared/session/models";
 
 /**
  * Request headers consulted for the attachment owner id.

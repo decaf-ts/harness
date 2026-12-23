@@ -5,11 +5,11 @@ import { join } from "node:path";
 import {
   WorkspaceChangeLedger,
   projectWorkspaceChanges,
-} from "../../../../src/core/deliverables/ledger";
+} from "../../../../src/backend/core/deliverables/ledger";
 import type {
   LedgerReference,
   WorkspaceChange,
-} from "../../../../src/core/deliverables/types";
+} from "../../../../src/backend/core/deliverables/types";
 
 async function tempDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), "harness-deliverable-ledger-"));

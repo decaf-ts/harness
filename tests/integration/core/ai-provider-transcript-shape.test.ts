@@ -7,11 +7,11 @@ import {
   newReport,
   submitReport,
 } from "../../unit/core/tools/support";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import type { LlmMessage } from "../../../src/shared/session/models";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
 import {
   BaseLlmService,
   MockLlmClient,
@@ -19,9 +19,9 @@ import {
   type LlmClient,
   type LlmOfflineResponse,
   type LlmServiceConfig,
-} from "../../../src/core/llm/LlmService";
-import type { LlmModelProviderDescriptor } from "../../../src/core/ai/models";
-import { LlmRoutingService } from "../../../src/core/ai/routing/LlmRoutingService";
+} from "../../../src/backend/core/llm/LlmService";
+import type { LlmModelProviderDescriptor } from "../../../src/backend/core/ai/models";
+import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
 import { EchoTool } from "./fixtures/echo.tool";
 
 // Two offline providers that share the real BaseLlmService streaming pipeline

@@ -1,8 +1,8 @@
 import "reflect-metadata";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { CostService } from "../../../../src/core/cost/CostService";
-import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import type { WorkflowDocument } from "../../../../src/core/workflow/types";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { CostService } from "../../../../src/backend/core/cost/CostService";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import type { WorkflowDocument } from "../../../../src/backend/core/workflow/types";
 import {
   bootStudioWorkflowUnit,
   stubCost,

@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { HARNESS_BRANDING_ASSETS_TABLE } from "../../shared/constants/tables";
+import { HARNESS_BRANDING_ASSETS_TABLE } from "../../../shared/constants/tables";
 
 /**
  * @description Durable branding asset row

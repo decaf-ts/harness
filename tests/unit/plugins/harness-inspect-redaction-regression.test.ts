@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import { HarnessInspectTool } from "../../../src/plugins/tools/harness-inspect.tool";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import { HarnessInspectTool } from "../../../src/backend/plugins/tools/harness-inspect.tool";
 import { removeDir, tempDir } from "../core/tools/support";
 import {
   cleanupWp2Harness,

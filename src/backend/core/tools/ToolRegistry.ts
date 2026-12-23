@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { LoggedEnvironment } from "@decaf-ts/logging";
 import { withHarnessContext } from "../context";
-import { asHarnessError, HarnessError } from "../../shared/errors";
+import { asHarnessError, HarnessError } from "../../../shared/errors";
 import { EventBus } from "../events/EventBus";
 import { SessionLogService } from "../session/SessionLogService";
 import {

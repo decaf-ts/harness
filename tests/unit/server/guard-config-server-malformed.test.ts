@@ -31,7 +31,7 @@ describe("guard configuration: malformed live server env", () => {
     "STEP 1 - HARNESS__GUARD=bogus throws ConfigurationError at server configuration time",
     async () => {
       const report = newReport();
-      const { resolveToolGuardMode } = await import("../../../src/core/config");
+      const { resolveToolGuardMode } = await import("../../../src/backend/core/config");
 
       const failure = capture(() => resolveToolGuardMode());
 

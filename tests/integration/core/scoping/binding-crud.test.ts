@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { ScopeError } from "../../../../src/core/scoping/errors";
-import { validateSecretRef } from "../../../../src/core/scoping/scope";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
+import { validateSecretRef } from "../../../../src/backend/core/scoping/scope";
 import { bootScopingUnit, type ScopingUnit } from "./support";
 
 const RAW_SECRET = "sk-live-raw-secret-value";

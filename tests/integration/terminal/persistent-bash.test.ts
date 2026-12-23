@@ -7,7 +7,7 @@
  */
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PersistentBashTool } from "../../../src/core/tools/builtin/bash.tool";
+import { PersistentBashTool } from "../../../src/backend/core/tools/builtin/bash.tool";
 import {
   createHarnessPty,
   createWorkspace,

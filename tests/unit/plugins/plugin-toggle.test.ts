@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { BundleContext } from "../../../src/plugins/types";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
+import type { BundleContext } from "../../../src/backend/plugins/types";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import {
   installReporter,
   newReport,

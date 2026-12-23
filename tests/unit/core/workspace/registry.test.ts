@@ -2,13 +2,13 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   WORKSPACE_REGISTRY_CHANNEL,
   WorkspaceRegistry,
-} from "../../../../src/core/workspace/WorkspaceRegistry";
-import { WorkspaceError } from "../../../../src/core/workspace/errors";
-import type { WorkspaceFollowFrame } from "../../../../src/core/workspace/types";
+} from "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import { WorkspaceError } from "../../../../src/backend/core/workspace/errors";
+import type { WorkspaceFollowFrame } from "../../../../src/backend/core/workspace/types";
 import { captureRejection, nextTick } from "../helpers";
 import {
   installReporter,

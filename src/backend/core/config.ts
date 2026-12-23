@@ -6,7 +6,7 @@ import {
   DEFAULT_LLM_TIMEOUT_MS,
   type LlmProvider,
 } from "./llm/LlmService";
-import { HarnessError } from "../shared/errors";
+import { HarnessError } from "../../shared/errors";
 import {
   isToolGuardMode,
   type ToolGuardMode,

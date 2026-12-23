@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { P9V_ROWS, type P9VRow } from "./fixtures/p9v-plug-rows";
-import { LOCKED_PLUGINS } from "../../../src/core/config";
+import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
 
 /**
  * SAA-3802 — live e2e for the 121 residual P9-V `PLUG-*` contribution rows.

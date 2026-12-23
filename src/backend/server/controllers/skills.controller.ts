@@ -1,14 +1,14 @@
 import "reflect-metadata";
 import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import type {
   SkillImportResult,
   SkillImportScan,
   SkillImportSelection,
   SkillLibraryRow,
   SkillSourceView,
-} from "../../shared/skills";
+} from "../../../shared/skills";
 import {
   SKILL_FILE_MAX_BYTES,
   skillImportSources,

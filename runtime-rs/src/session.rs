@@ -5,7 +5,7 @@
 //! every append. This core keeps the last sequence in an in-memory map and
 //! appends JSONL directly, which is the main measurable difference the
 //! benchmark reports. Event shape and fold semantics match
-//! `src/core/session/SessionLogService.ts`.
+//! `src/backend/core/session/SessionLogService.ts`.
 
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
@@ -175,7 +175,7 @@ impl SessionLog {
 
 /// Pure fold used by both the log and the benchmark harness.
 ///
-/// Mirrors `deriveMessageFromEvent` in `src/core/session/models.ts`: the event
+/// Mirrors `deriveMessageFromEvent` in `src/backend/core/session/models.ts`: the event
 /// type registry decides the role and which payload field holds the message.
 /// `user/message` carries the message at the payload top level; every other
 /// message-producing event wraps it under `payload.message`.

@@ -7,9 +7,9 @@ import {
 } from "@decaf-ts/core";
 import { EventBus } from "../events/EventBus";
 import { SessionLogService } from "../session/SessionLogService";
-import type { SessionEvent } from "../../shared/session/models";
-import type { LlmMessage } from "../../shared/session/models";
-import { HarnessError, SessionNotFoundError } from "../../shared/errors";
+import type { SessionEvent } from "../../../shared/session/models";
+import type { LlmMessage } from "../../../shared/session/models";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { withHarnessContext } from "../context";
 import { LATEST_REMINDER_REQUEST_CHANNEL } from "../context/latest-reminder";
 import {
@@ -20,7 +20,7 @@ import {
 import { LlmSelector } from "../llm/LlmSelector";
 import { MockLlmService } from "../llm/MockLlmService";
 import { TokenMeterService } from "../llm/TokenMeterService";
-import { resolveContextWindow } from "../../shared/session/projections";
+import { resolveContextWindow } from "../../../shared/session/projections";
 import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
 import type { LlmSelection } from "../ai/models";
 import type {

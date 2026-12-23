@@ -12,7 +12,7 @@ import type {
 } from "@decaf-ts/ui-decorators/plugin";
 import type { AgentLoopService } from "../core/agent/AgentLoopService";
 import type { EventBus } from "../core/events/EventBus";
-import type { LlmProviderContribution } from "../shared/llm/decorators";
+import type { LlmProviderContribution } from "../../shared/llm/decorators";
 import type { ProviderSecretStoreLike } from "../core/credentials/types";
 import type { LlmSelector } from "../core/llm/LlmSelector";
 import type { LlmCore } from "../core/llm/public";
@@ -31,7 +31,7 @@ import type { PluginHttpRegistry } from "./PluginHttpRegistry";
 
 /**
  * @description Server capability a bundle may toggle from a plugin
- * @summary Keeps `src/plugins` independent from `src/server`: the server passes
+ * @summary Keeps `src/backend/plugins` independent from `src/backend/server`: the server passes
  * an implementation in, and bundles only call the generic surface.
  * @interface HarnessServerSurface
  * @category Plugins

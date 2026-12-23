@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../src/core/board/BoardSourceRegistry";
-import type { BoardSourceRegistry } from "../../../src/core/board/BoardSourceRegistry";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
+import "../../../src/backend/core/board/BoardSourceRegistry";
+import type { BoardSourceRegistry } from "../../../src/backend/core/board/BoardSourceRegistry";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import boardBundle from "../../../plugins/board/src/index";
 import boardJiraBundle from "../../../plugins/board-jira/src/index";
 import boardGithubBundle from "../../../plugins/board-github/src/index";

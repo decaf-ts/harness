@@ -11,7 +11,7 @@
 import type {
   CommandDefinitionId,
   CommandSubmitAttachment,
-} from "../../shared/commands/types";
+} from "../../../shared/commands/types";
 
 export type {
   CommandDescriptor,
@@ -19,7 +19,7 @@ export type {
   CommandInputDescriptor,
   CommandResult,
   CommandSubmitAttachment,
-} from "../../shared/commands/types";
+} from "../../../shared/commands/types";
 
 /**
  * @description Execution context handed to a command handler.

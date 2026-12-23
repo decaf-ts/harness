@@ -2,9 +2,9 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { HarnessError } from "../../../../src/shared/errors";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   SESSION_CHECKPOINT_EVENT,
   SESSION_CHECKPOINT_PHASES,
@@ -13,12 +13,12 @@ import {
   isCheckpointEvent,
   registerCheckpointEventType,
   type SessionCheckpoint,
-} from "../../../../src/core/session/checkpoints";
+} from "../../../../src/backend/core/session/checkpoints";
 import {
   SessionEventTypeRegistry,
   type SessionEvent,
 } from "../../../../src/shared/session/models";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   ProbeTool,
   installReporter,

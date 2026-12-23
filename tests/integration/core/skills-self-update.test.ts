@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import { SkillFsProvider } from "../../../src/core/skills/SkillFsProvider";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import { SkillFsProvider } from "../../../src/backend/core/skills/SkillFsProvider";
 import {
   installReporter,
   newReport,

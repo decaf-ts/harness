@@ -1,6 +1,6 @@
-import type { LlmMessage } from "../../shared/session/models";
+import type { LlmMessage } from "../../../shared/session/models";
 import type { LlmProvider } from "../llm/LlmService";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 
 /**
  * @description Lifecycle states an {@link Agent} can occupy

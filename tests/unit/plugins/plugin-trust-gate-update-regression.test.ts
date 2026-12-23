@@ -2,18 +2,18 @@ import "reflect-metadata";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import { PluginHttpRegistry } from "../../../src/plugins/PluginHttpRegistry";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import { PluginHttpRegistry } from "../../../src/backend/plugins/PluginHttpRegistry";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import type {
   BundleContext,
   InstalledPlugin,
   PluginStatus,
-} from "../../../src/plugins/types";
+} from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import { resetPluginLoader, uniqueName } from "./wp2-support";
 

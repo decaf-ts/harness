@@ -7,20 +7,20 @@ import {
 } from "@decaf-ts/core";
 import { expose } from "@decaf-ts/for-nest";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { asHarnessError } from "../../shared/errors";
+import { asHarnessError } from "../../../shared/errors";
 import { env, resolveToolGuardMode } from "../../core/config";
 import {
   normalizeSkillPreferences,
   type BrandingTarget,
   type SkillPreferences,
-} from "../../shared/settings";
+} from "../../../shared/settings";
 import type { SkillRegistryService } from "../../core/skills/SkillRegistryService";
 import {
   HARNESS_SETTINGS_ID,
   Settings,
   type HarnessSettingsDocument,
 } from "../models/Settings";
-import { SkillSettings } from "../../shared/settings/SkillSettings";
+import { SkillSettings } from "../../../shared/settings/SkillSettings";
 
 // The row names folders whose skills are loaded: no generated route. Applied here, as `shared/`
 // cannot import for-nest.

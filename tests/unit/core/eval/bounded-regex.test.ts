@@ -2,7 +2,7 @@ import "reflect-metadata";
 import {
   BoundedRegexExecutor,
   REGEX_TIMEOUT_MS,
-} from "../../../../src/core/eval/bounded-regex";
+} from "../../../../src/backend/core/eval/bounded-regex";
 
 describe("BoundedRegexExecutor", () => {
   const executor = new BoundedRegexExecutor();

@@ -27,12 +27,12 @@ import crypto from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Service } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus.js";
+import { EventBus } from "../../../../src/backend/core/events/EventBus.js";
 import {
   SKILLS_CHANGE_EVENT,
   SkillRegistryService,
   type SkillSummary,
-} from "../../../../src/core/skills/SkillRegistryService.js";
+} from "../../../../src/backend/core/skills/SkillRegistryService.js";
 import {
   createCreatorBundle,
   type CreatorBundleContext,

@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../../shared/session/models";
+import type { SessionEvent } from "../../../../shared/session/models";
 import type {
   SubagentCapabilities,
   SubagentPrepareContext,

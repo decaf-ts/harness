@@ -17,7 +17,7 @@ import {
   type ModelArg,
 } from "@decaf-ts/decorator-validation";
 import { featureFlag } from "@decaf-ts/integrations/feature-flags";
-import { SettingsService } from "../../../../../../src/server/services/SettingsService";
+import { SettingsService } from "../../../../../../src/backend/server/services/SettingsService";
 
 export const WP3_GATEWAY_SURFACE_GLOBAL = "__HARNESS_WP3_GATEWAY_FIXTURE__";
 

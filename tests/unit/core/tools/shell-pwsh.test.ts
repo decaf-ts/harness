@@ -8,7 +8,7 @@ import {
   quoteForPwsh,
   quotePwshArg,
   resolvePwshPath,
-} from "../../../../src/core/tools/shell.service";
+} from "../../../../src/backend/core/tools/shell.service";
 
 describe("PowerShell quoting and framing", () => {
   it("escapes backticks, double quotes, and dollars", () => {

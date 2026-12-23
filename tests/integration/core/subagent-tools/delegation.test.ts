@@ -1,18 +1,18 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { AgentLoopService } from "../../../../src/core/agent/AgentLoopService";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
-import { SubagentService } from "../../../../src/core/subagent/SubagentService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
+import { SubagentService } from "../../../../src/backend/core/subagent/SubagentService";
 import {
   SUBAGENT_SPAWN_TOOL_NAME,
   registerSubagentTools,
-} from "../../../../src/core/tools/builtin/subagent.tools";
+} from "../../../../src/backend/core/tools/builtin/subagent.tools";
 
 function messageText(content: unknown): string {
   if (typeof content === "string") return content;

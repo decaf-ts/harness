@@ -74,7 +74,7 @@ jest.mock("@decaf-ts/for-nest", () => {
 });
 
 import "reflect-metadata";
-import { createHarnessServerModule } from "../../../src/server/module.js";
+import { createHarnessServerModule } from "../../../src/backend/server/module.js";
 
 const DENIED_BY_DEFAULT = [
   "Session",

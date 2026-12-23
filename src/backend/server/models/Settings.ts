@@ -8,7 +8,7 @@ import {
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
-import { HARNESS_SETTINGS_TABLE } from "../../shared/constants/tables";
+import { HARNESS_SETTINGS_TABLE } from "../../../shared/constants/tables";
 
 /**
  * @description Identifier of the singleton harness settings row

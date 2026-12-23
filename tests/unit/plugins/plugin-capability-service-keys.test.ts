@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { HarnessError } from "../../../src/shared/errors";
-import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
-import { restrictBundleContext } from "../../../src/plugins/capabilities";
-import { createPluginContext } from "../../../src/plugins/contributions/context";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
+import { restrictBundleContext } from "../../../src/backend/plugins/capabilities";
+import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import {
   cleanupWp2Harness,

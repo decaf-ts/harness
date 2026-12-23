@@ -1,10 +1,10 @@
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_RECORD_EVENT,
   isFeedbackCategory,
-} from "../../shared/commands/types";
-import type { FeedbackRecord } from "../../shared/commands/types";
+} from "../../../shared/commands/types";
+import type { FeedbackRecord } from "../../../shared/commands/types";
 import { scrubSensitivePatterns } from "../llm/redaction";
 
 /**

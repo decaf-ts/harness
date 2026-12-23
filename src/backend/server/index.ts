@@ -28,9 +28,9 @@ export * from "./controllers/budget.controller";
 
 /**
  * @description Core seams re-exported for the CLI layer
- * @summary The CLI may import only `src/server`, `src/sdk`, `src/acp` and
+ * @summary The CLI may import only `src/backend/server`, `src/backend/sdk`, `src/backend/acp` and
  * `src/shared`; the services and stream types it reads from the booted runtime
- * are exposed here instead of reaching into `src/core` or `src/plugins`.
+ * are exposed here instead of reaching into `src/backend/core` or `src/backend/plugins`.
  */
 export type { AgentLoopService } from "../core/agent/AgentLoopService";
 export type { LlmSelector } from "../core/llm/LlmSelector";
@@ -38,5 +38,5 @@ export type { LlmStreamChunk } from "../core/llm/LlmService";
 export type { SessionLogService } from "../core/session/SessionLogService";
 export type { SkillRegistryService } from "../core/skills/SkillRegistryService";
 export type { ToolRegistry } from "../core/tools/ToolRegistry";
-export type { Session, SessionEvent } from "../shared/session/models";
+export type { Session, SessionEvent } from "../../shared/session/models";
 export type { PluginLoaderService } from "../plugins/PluginLoaderService";

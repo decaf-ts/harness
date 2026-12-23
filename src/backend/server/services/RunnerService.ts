@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import type { CredentialBindingService } from "../../core/scoping/CredentialBindingService";
 import {
   DEFAULT_ORGANIZATION_ID,

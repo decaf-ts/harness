@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { GoalService } from "../../../../src/core/goal/GoalService";
-import type { GoalSnapshotChange } from "../../../../src/core/goal/types";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { GoalService } from "../../../../src/backend/core/goal/GoalService";
+import type { GoalSnapshotChange } from "../../../../src/backend/core/goal/types";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 
 export {

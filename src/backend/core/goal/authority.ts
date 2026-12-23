@@ -1,4 +1,4 @@
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import type { GoalTurnAuthority, GoalView } from "./types";
 
 /** Stable machine-routable goal-tool authority failure classes. */

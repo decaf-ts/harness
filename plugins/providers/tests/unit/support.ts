@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter, ModelService, Repository } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { CustomProvider } from "../../src/shared/models/CustomProvider";
 import { ProviderDefault } from "../../src/shared/models/ProviderDefault";
 

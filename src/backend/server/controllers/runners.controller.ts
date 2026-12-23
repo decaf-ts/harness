@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import { RunnerService } from "../services/RunnerService";
 import type {
   RunnerCatalogView,

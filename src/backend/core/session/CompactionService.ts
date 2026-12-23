@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { asHarnessError, HarnessError } from "../../shared/errors";
+import { asHarnessError, HarnessError } from "../../../shared/errors";
 import { TokenMeterService } from "../llm/TokenMeterService";
 import {
   COMPACTION_EVENT_TYPE,
@@ -19,8 +19,8 @@ import {
   type LlmMessage,
   type LlmRole,
   type SessionEvent,
-} from "../../shared/session/models";
-import { estimateMessage, resolveContextWindow } from "../../shared/session/projections";
+} from "../../../shared/session/models";
+import { estimateMessage, resolveContextWindow } from "../../../shared/session/projections";
 
 export interface CompactionConfig {
   enabled?: boolean;

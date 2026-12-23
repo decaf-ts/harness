@@ -49,7 +49,7 @@ describe("envStringArray indexed-form environment overrides (SAA-1848 PoC regres
       process.env.HARNESS__CORS__ORIGINS__0 = "https://allowed.example";
 
       const { env, envStringArray } = await import(
-        "../../../src/core/config"
+        "../../../src/backend/core/config"
       );
 
       const enabled = envStringArray(env.plugins.enabled);
@@ -90,7 +90,7 @@ describe("envStringArray indexed-form environment overrides (SAA-1848 PoC regres
     async () => {
       const report = newReport();
       const { env, envStringArray } = await import(
-        "../../../src/core/config"
+        "../../../src/backend/core/config"
       );
 
       const emptyEnabled = envStringArray(env.plugins.enabled);

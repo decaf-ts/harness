@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { ModelService } from "@decaf-ts/core";
-import { CostRow } from "../../../../src/core/cost/CostRow";
+import { CostRow } from "../../../../src/backend/core/cost/CostRow";
 import { bootWorkflowUnit, type WorkflowUnit } from "./fs-support";
 
 /**

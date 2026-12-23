@@ -1,6 +1,6 @@
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import type { ForkSessionInput, ForkSessionResult } from "./fork";
-import type { Session, SessionEvent } from "../../shared/session/models";
+import type { Session, SessionEvent } from "../../../shared/session/models";
 import {
   SessionProjectionRegistry,
   type SessionProjectionDefinition,

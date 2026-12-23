@@ -10,14 +10,14 @@ import {
 import { FilesystemAdapter } from "@decaf-ts/core/fs";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../../src/core/workflow/WorkflowService";
-import type { WorkflowService } from "../../../../src/core/workflow/WorkflowService";
+import "../../../../src/backend/core/workflow/WorkflowService";
+import type { WorkflowService } from "../../../../src/backend/core/workflow/WorkflowService";
 import {
   Workflow,
   WorkflowRun,
   WorkflowVersion,
-} from "../../../../src/core/workflow/models";
-import { CostRow } from "../../../../src/core/cost/CostRow";
+} from "../../../../src/backend/core/workflow/models";
+import { CostRow } from "../../../../src/backend/core/cost/CostRow";
 
 const SERVICE_KEYS = ["harness-workflows", "harness-agent-profiles", "harness-cost"];
 

@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   DEFAULT_WORKSPACE_INDEX_CONCURRENCY,
   DEFAULT_WORKSPACE_INDEX_LIMIT,
@@ -14,7 +14,7 @@ import {
   WorkspaceRegistry,
   type WorkspaceActivityPayload,
   type WorkspaceSessionActivity,
-} from "../../../../src/core/workspace";
+} from "../../../../src/backend/core/workspace";
 import { captureRejection } from "../helpers";
 import {
   installReporter,

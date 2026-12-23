@@ -12,7 +12,7 @@ import {
   BaseLlmService,
   ChatCompletionsClient,
   resolveLlmConfig,
-} from "../../../../../../lib/esm/core/llm/LlmService.js";
+} from "../../../../../../lib/esm/backend/core/llm/LlmService.js";
 
 export const FIXTURE_PROVIDER_ID = "fixture-contributed";
 

@@ -21,8 +21,8 @@ import { basename, dirname, join, sep } from "node:path";
 import type {
   CustomCommandErrorCode,
   CustomCommandHarness,
-} from "../../shared/commands/custom";
-import { HarnessError } from "../../shared/errors";
+} from "../../../shared/commands/custom";
+import { HarnessError } from "../../../shared/errors";
 
 /** Largest command file read or written, in bytes. */
 export const MAX_COMMAND_BYTES = 100_000;

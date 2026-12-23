@@ -3,7 +3,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { FilePreviewService } from "../../../../plugins/files/src/backend/services/FilePreviewService";
 import "../../../../plugins/files/src/backend/services/FileOpenService";
-import { isFilesPreviewRequest } from "../../../../src/plugins/PluginHttpRegistry";
+import { isFilesPreviewRequest } from "../../../../src/backend/plugins/PluginHttpRegistry";
 import { testWorkspace, type TestWorkspace } from "./content-support";
 
 describe("HTML preview tickets", () => {

@@ -13,7 +13,7 @@ import {
 import { postJson, serverUrl } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { PLUGIN_FIXTURES_ROOT } from "./plugins-v2-support";
-import type { PluginStatus } from "../../../src/plugins/types";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
 
 const SEAM_FIXTURE = "harness-wp5-seam-fixture";
 const CONSUMER_FIXTURE = "harness-wp5-consumer-fixture";

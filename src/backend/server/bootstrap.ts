@@ -79,11 +79,11 @@ import {
   HarnessError,
   asHarnessError,
   describeError,
-} from "../shared/errors";
+} from "../../shared/errors";
 import {
   normalizeSkillPreferences,
   type SkillPreferences,
-} from "../shared/settings";
+} from "../../shared/settings";
 import { LlmSelector } from "../core/llm/LlmSelector";
 import * as llmCore from "../core/llm/public";
 import { setDefaultLlmCredentialResolver } from "../core/credentials";

@@ -11,16 +11,16 @@ import {
 import {
   HarnessAcpClient,
   type HarnessAcpSubscription,
-} from "../../../src/acp/client";
+} from "../../../src/backend/acp/client";
 import {
   ACP_PROTOCOL_VERSION,
   ACP_SERVER_NAME,
-} from "../../../src/acp/protocol";
+} from "../../../src/backend/acp/protocol";
 
 jest.setTimeout(180000);
 
 const ROOT = resolve(__dirname, "../../..");
-const BUILT_SERVER = resolve(ROOT, "lib/cjs/acp/server.cjs");
+const BUILT_SERVER = resolve(ROOT, "lib/cjs/backend/acp/server.cjs");
 const HAS_BUILT_SERVER = existsSync(BUILT_SERVER);
 const STDIO_BOOTSTRAP = `
 "use strict";

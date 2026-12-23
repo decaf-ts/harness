@@ -22,10 +22,10 @@ describe("guard configuration: core tool env auto opt-in", () => {
     async () => {
       const report = newReport();
       const { ToolRegistry, defaultToolRegistryConfig } = await import(
-        "../../../src/core/tools/ToolRegistry"
+        "../../../src/backend/core/tools/ToolRegistry"
       );
       const { SessionLogService } = await import(
-        "../../../src/core/session/SessionLogService"
+        "../../../src/backend/core/session/SessionLogService"
       );
 
       const config = defaultToolRegistryConfig();

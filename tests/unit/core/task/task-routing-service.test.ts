@@ -4,7 +4,7 @@ import {
   TaskNotFoundError,
   TaskRouteReferenceError,
   TaskRoutingError,
-} from "../../../../src/core/task/errors";
+} from "../../../../src/backend/core/task/errors";
 import {
   TaskRoutingService,
   type TaskRoutingAgentProfiles,
@@ -14,12 +14,12 @@ import {
   type TaskRoutingSessions,
   type TaskRoutingTaskStore,
   type TaskRoutingWorkflows,
-} from "../../../../src/core/task/TaskRoutingService";
+} from "../../../../src/backend/core/task/TaskRoutingService";
 import type {
   SetTaskRouteRequest,
   TaskRouteTarget,
   TaskView,
-} from "../../../../src/core/task/types";
+} from "../../../../src/backend/core/task/types";
 
 function taskView(overrides: Partial<TaskView> = {}): TaskView {
   return {

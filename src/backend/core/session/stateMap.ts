@@ -1,5 +1,5 @@
-import { HarnessError } from "../../shared/errors";
-import type { SessionEvent, SessionStatus } from "../../shared/session/models";
+import { HarnessError } from "../../../shared/errors";
+import type { SessionEvent, SessionStatus } from "../../../shared/session/models";
 
 /**
  * @description Error code for two registrations of one state key at different `stateVersion`s

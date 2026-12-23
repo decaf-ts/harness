@@ -1,11 +1,11 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { PermissionPresetError } from "../../../../src/core/interaction/errors";
+import { PermissionPresetError } from "../../../../src/backend/core/interaction/errors";
 import {
   PermissionPresetService,
   classifyTool,
-} from "../../../../src/core/interaction/PermissionPresetService";
-import type { PresetDecision } from "../../../../src/core/interaction/types";
+} from "../../../../src/backend/core/interaction/PermissionPresetService";
+import type { PresetDecision } from "../../../../src/backend/core/interaction/types";
 
 const PRESETS = ["read-only", "workspace-write", "danger-full-access"] as const;
 

@@ -6,12 +6,12 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import {
   SandboxPolicyService,
   type SandboxMode,
-} from "../../../../src/core/tools/SandboxPolicy";
-import { FsWriteTool } from "../../../../src/core/tools/builtin/fs.tool";
-import { JobCreateTool } from "../../../../src/core/tools/builtin/job.tool";
-import { PatchTool } from "../../../../src/core/tools/builtin/patch.tool";
-import { StrReplaceTool } from "../../../../src/core/tools/builtin/str-replace.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
+import { FsWriteTool } from "../../../../src/backend/core/tools/builtin/fs.tool";
+import { JobCreateTool } from "../../../../src/backend/core/tools/builtin/job.tool";
+import { PatchTool } from "../../../../src/backend/core/tools/builtin/patch.tool";
+import { StrReplaceTool } from "../../../../src/backend/core/tools/builtin/str-replace.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { captureRejection } from "../helpers";
 import {
   installReporter,

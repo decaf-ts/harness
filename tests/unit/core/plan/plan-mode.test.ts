@@ -2,17 +2,17 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
-import { PlanModeService } from "../../../../src/core/plan/PlanModeService";
-import { foldPlanState } from "../../../../src/core/plan/state";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { PlanModeService } from "../../../../src/backend/core/plan/PlanModeService";
+import { foldPlanState } from "../../../../src/backend/core/plan/state";
 import {
   DEFAULT_PLAN_MODE_SECTION,
   PLAN_MODE_EVENT,
   PLAN_POLICY_SECTION,
   PLAN_STATUS_SECTION,
-} from "../../../../src/core/plan/types";
+} from "../../../../src/backend/core/plan/types";
 import {
   installReporter,
   newReport,

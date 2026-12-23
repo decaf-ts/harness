@@ -17,7 +17,7 @@ import { Logging } from "@decaf-ts/logging";
 import {
   HarnessError,
   PluginRouteConflictError,
-} from "../shared/errors";
+} from "../../shared/errors";
 
 export { PluginRouteConflictError };
 

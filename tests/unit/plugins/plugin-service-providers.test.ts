@@ -8,7 +8,7 @@ import {
   HARNESS_SERVICE_WITHDRAWN_EVENT,
   type ServiceChangeEvent,
   type ServiceRegistryEventPayload,
-} from "../../../src/core/registry/HarnessRegistry";
+} from "../../../src/backend/core/registry/HarnessRegistry";
 import {
   installReporter,
   newReport,

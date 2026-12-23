@@ -18,8 +18,8 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
-import "../../../../src/core/tools/SandboxPolicy";
-import type { SandboxPolicyService } from "../../../../src/core/tools/SandboxPolicy";
+import "../../../../src/backend/core/tools/SandboxPolicy";
+import type { SandboxPolicyService } from "../../../../src/backend/core/tools/SandboxPolicy";
 import { BwrapSandboxProvider } from "../../src/backend/BwrapSandboxProvider";
 import {
   createSandboxBwrapBundle,

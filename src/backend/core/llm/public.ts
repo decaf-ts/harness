@@ -27,7 +27,7 @@ export {
   type LlmCredentialResolver,
   type LlmCredentialScope,
 } from "../credentials";
-export { LlmServiceError } from "../../shared/errors";
+export { LlmServiceError } from "../../../shared/errors";
 
 /**
  * @description Type of the module itself, as handed to plugins

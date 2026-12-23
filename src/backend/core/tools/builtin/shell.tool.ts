@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, realpath } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError } from "../../../../shared/errors";
 import { isPathInside } from "./fs.tool";
 import { normalizeStringArray } from "../string-array";
 import {

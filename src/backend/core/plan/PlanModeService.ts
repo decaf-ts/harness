@@ -5,7 +5,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { HarnessError, SessionNotFoundError } from "../../shared/errors";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import {
   SESSION_EVENT_CHANNEL,
   type EventBus,
@@ -16,7 +16,7 @@ import {
   type PromptAssembly,
   type SystemPromptService,
 } from "../prompt/SystemPromptService";
-import type { SessionEvent } from "../../shared/session/models";
+import type { SessionEvent } from "../../../shared/session/models";
 import type { SessionLogService } from "../session/SessionLogService";
 import { PlanModeError } from "./errors";
 import {

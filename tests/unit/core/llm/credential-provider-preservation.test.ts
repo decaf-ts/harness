@@ -2,13 +2,13 @@ import "reflect-metadata";
 import {
   resolveLlmConfig,
   type LlmServiceConfig,
-} from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/llm/LlmService";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import {
   LlmCredentialError,
   type LlmCredentialResolver,
-} from "../../../../src/core/credentials";
-import { ScopeError } from "../../../../src/core/scoping/errors";
+} from "../../../../src/backend/core/credentials";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
 import { LlmServiceError } from "../../../../src/shared/errors";
 
 const BASE_URL = "https://api.deepseek.com";

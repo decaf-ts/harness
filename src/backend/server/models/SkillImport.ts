@@ -3,7 +3,7 @@ import { pk, table } from "@decaf-ts/core";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { expose } from "@decaf-ts/for-nest";
-import { HARNESS_SKILL_IMPORTS_TABLE } from "../../shared/constants/tables";
+import { HARNESS_SKILL_IMPORTS_TABLE } from "../../../shared/constants/tables";
 
 /**
  * @description Source of one skill copied into the global skills folder

@@ -6,7 +6,7 @@ import {
   asHarnessError,
   HarnessError,
   SessionNotFoundError,
-} from "../shared/errors";
+} from "../../shared/errors";
 import { AgentLoopService } from "../core/agent/AgentLoopService";
 import type { AgentTurnOptions } from "../core/agent/AgentLoopService";
 import {
@@ -15,8 +15,8 @@ import {
 } from "../core/events/EventBus";
 import { LlmSelector } from "../core/llm/LlmSelector";
 import { SessionLogService } from "../core/session/SessionLogService";
-import type { SessionEvent } from "../shared/session/models";
-import { sessionEventTypes } from "../shared/session/models";
+import type { SessionEvent } from "../../shared/session/models";
+import { sessionEventTypes } from "../../shared/session/models";
 import {
   PresetRegistry,
   STANDARD_PRESET_ID,
@@ -45,9 +45,9 @@ import {
 
 /**
  * @description Re-exported core seams consumed by the ACP surface
- * @summary The ACP layer may import only `src/sdk` and `src/shared`; these two
+ * @summary The ACP layer may import only `src/backend/sdk` and `src/shared`; these two
  * bindings are the part of the core runtime it needs, exposed here instead of
- * reaching into `src/core` directly.
+ * reaching into `src/backend/core` directly.
  */
 export { withHarnessContext } from "../core/context";
 export type { LlmStreamChunk } from "../core/llm/LlmService";

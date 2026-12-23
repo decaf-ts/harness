@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { WorkflowRunError } from "../../../../src/core/workflow/errors";
-import type { WorkflowDocument } from "../../../../src/core/workflow/types";
+import { WorkflowRunError } from "../../../../src/backend/core/workflow/errors";
+import type { WorkflowDocument } from "../../../../src/backend/core/workflow/types";
 import {
   bootStudioWorkflowUnit,
   stubCost,

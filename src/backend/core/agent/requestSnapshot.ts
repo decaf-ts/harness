@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { LlmRequest, LlmToolDefinition } from "../llm/LlmService";
-import type { TokenMeterRequestHeader } from "../../shared/session/projections";
+import type { TokenMeterRequestHeader } from "../../../shared/session/projections";
 import { isSecretName, scrubSensitivePatterns } from "../llm/redaction";
 
 /** Maximum characters kept for any string inside the request snapshot. */

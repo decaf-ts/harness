@@ -3,7 +3,7 @@ import {
   BUNDLE_CONTEXT_SERVICE_KEYS,
   isHarnessBundle,
   isHarnessProfile,
-} from "../../../src/plugins/types";
+} from "../../../src/backend/plugins/types";
 
 describe("plugin type guards", () => {
   describe("isHarnessBundle", () => {

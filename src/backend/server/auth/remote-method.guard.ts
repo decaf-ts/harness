@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
-import { HarnessError } from "../../shared/errors";
+import { HarnessError } from "../../../shared/errors";
 import { env } from "../../core/config";
 
 /**
