@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import * as llm from "../../../src/backend/core/llm/public";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -59,6 +59,7 @@ describe("no vendor code is left", () => {
         expect(name).toMatch(/^DcfHarnessProviders\w+Component$/);
       }
     }
-    expect(sources(app).filter((path) => /provider/i.test(path))).toEqual([]);
+    // The name below the folder only: a checkout may have the word in its own path.
+    expect(sources(app).filter((path) => /provider/i.test(relative(app, path)))).toEqual([]);
   });
 });
