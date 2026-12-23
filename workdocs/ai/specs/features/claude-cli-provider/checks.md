@@ -86,19 +86,19 @@ Proof: run cli | ✓ C20 resumes with only the new message
 **C21** - A session that no longer exists, with nothing shown, is asked once more with the fenced earlier conversation; with something shown, it is not (AC 19)
 Proof: run cli | ✓ C21 rebuilds a lost session once
 
-**C22** - In `workspace-write`, a write inside is allowed, one outside asks, and one through a link that leads outside asks (AC 20)
+**C22** - In `ask`, every write asks, inside the workspace, outside it and through a link; in `workspace-write` and `auto`, every write the program asks about goes to the person; a relative path, `~` and `..` are denied; each preset gives its mode (AC 20, 21) (owner, 2026-12-23)
 Proof: run cli | ✓ C22 asks for a write outside the workspace
 
-**C23** - In `read-only` and `workspace-write` every command asks, and the reason says that it runs without isolation; in `danger-full-access` none asks (AC 21)
+**C23** - In every mode but `danger-full-access`, every command that reaches the harness asks, and the reason says that it runs without isolation; in `danger-full-access` none asks (AC 21, 53) (owner, 2026-12-23)
 Proof: run cli | ✓ C23 asks for every command
 
 **C24** - A policy that fails, an approval that fails and one that expires each deny the tool (AC 22)
 Proof: run cli | ✓ C24 denies when nobody can answer
 
-**C25** - In `read-only` and `workspace-write`, `mcp__x__y`, `Agent` and a tool with an unknown name ask; each name of the list of tools that only read does not (AC 53)
+**C25** - In `read-only`, `ask`, `workspace-write` and `auto`, `mcp__x__y`, `Agent` and a tool with an unknown name ask; each name of the list of tools that only read does not (AC 53) (owner, 2026-12-23)
 Proof: run cli | ✓ C25 asks for a tool that is not known to only read
 
-**C70** - In `danger-full-access`, a write, a command and an unknown tool pass without asking (AC 20, 21, 53)
+**C70** - In `danger-full-access`, a write, a command and an unknown tool pass without asking; a write to the data folder is denied without asking (AC 53, 54) (owner, 2026-12-23)
 Proof: run cli | ✓ C70 full access never asks
 
 **C26** - A write to the data folder inside the workspace is denied and no approval is asked (AC 54)
@@ -107,7 +107,7 @@ Proof: run cli | ✓ C26 never writes the data of the harness
 **C27** - Isolated: `settingSources` is `[]`, `strictMcpConfig` is `true`, only the servers that are on are given, and `CLAUDE.md` is cut at 64 KiB (AC 23)
 Proof: run cli | ✓ C27 isolated takes nothing from Claude Code
 
-**C28** - Not isolated: `settingSources` is `["user", "project", "local"]` and `strictMcpConfig` is off (AC 24)
+**C28** - Not isolated: `settingSources` is `["user", "project", "local"]` and `strictMcpConfig` is off; isolated or not, each mode of the chat gives the program its permission mode, also in the built server, and every tool is asked about only in `ask` and `read-only` (AC 21, 24) (owner, 2026-12-23)
 Proof: run cli | ✓ C28 not isolated uses the settings of Claude Code
 
 **C71** - Not isolated and with another profile, `settings` has the hooks and permissions of the computer and `mcpServers` its servers, without `apiKeyHelper`, `forceLoginMethod` and the login variables (AC 57)

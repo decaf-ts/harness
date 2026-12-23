@@ -73,9 +73,12 @@
   driver takes out what changes account, address or model; then come the variables of the user.
 - A login that expired and can be renewed starts nothing but a conversation: its renewal token works once. A driver
   answers `stale`, and `CliService` completes it with the last known login.
-- `CliGate` decides every tool: a read passes, a write follows the rule of core (`isSandboxData`, `assertSandboxWrite`),
-  anything else asks; a doubt denies or asks. A driver names what each tool does (`CliToolCall.access`) and asks `forbids`
-  before the rules of its program. The system prompt and tools of the harness never reach a CLI. After something was
+- `permission.ts` is the one place where the mode of a conversation becomes what the CLI may do (`CliPermission`), by the
+  rule of the preset; the driver gives each the mode of its program. The permissions of the agent of the harness go there.
+- `CliGate` decides every tool that reaches it: a write to the data of the server (`isSandboxData`) is denied in every
+  mode, full access allows the rest, and otherwise a read passes and anything else asks; a doubt denies or asks. A driver
+  names what each tool does (`CliToolCall.access`), asks `forbids` before the rules of its program, has the harness decide
+  each tool in `ask` and `read-only`, and never stays in a wider mode than `currentPermission` answers. The system prompt and tools of the harness never reach a CLI. After something was
   shown, an error has `noFallback`.
 - `CliConversations` keeps the processes that stay (`CliDriver.open`): one for each conversation, at most 5. What a
   process is started with is its `signature`: a message that needs something else takes a new one. The `gate`, `forbids`

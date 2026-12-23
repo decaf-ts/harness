@@ -145,7 +145,7 @@
         "help": {
           "on": "Shows the models of this CLI in the chat. While off, none of its processes is running.",
           "command": "Program the harness starts. Leave it empty to use the one installed on this computer.",
-          "isolated": "On, the CLI uses only what the harness gives it. Off, it uses the configuration of Claude Code, with its permissions, hooks and MCP servers: what is already allowed there runs without asking.",
+          "isolated": "On, the CLI uses only what the harness gives it. Off, it uses the configuration of Claude Code, with its permissions, hooks and MCP servers. With \"Accept edits\" and \"Auto-approve\", what is already allowed there runs without asking. With \"Use agent permissions\", everything that does more than read is still asked.",
           "way": "Automatic keeps one process open for each conversation, which answers faster, and changes by itself to one process for each message if that fails.",
           "mcpServers": "Extra tools the CLI can use. They count only while it is isolated; otherwise the ones of Claude Code are used.",
           "environment": "Variables given only to this CLI. Mark one as secret to store it encrypted; its value is not shown again.",

@@ -215,7 +215,19 @@ The default one, `terminal` and one that is answering are not removed.
 ### Conversations
 
 A conversation runs in the folder of its workspace, on the profile it started with, and resumes the session the program
-keeps for it. Every tool that changes something asks, by the sandbox mode of the conversation.
+keeps for it. The program runs in the approval mode of the conversation, and a write to the data of the harness is refused
+in every one:
+
+| Mode of the chat | Preset | Program | Who decides |
+|:--|:--|:--|:--|
+| Use agent permissions | `ask` | `default` | The harness, each action: a tool that only reads passes, anything else asks, also with `isolated` off. |
+| Accept edits | `workspace-write` | `acceptEdits` | The program; what it asks goes to the person. |
+| Auto-approve | `auto` | `auto` (`default` where it is not offered) | The program; what it asks goes to the person. |
+| Bypass permissions | `danger-full-access` | `bypassPermissions` | Nobody. |
+| - | `read-only` | `default` | As `ask`. |
+
+A preset of a deployment is judged by its rule, not by its name, and a default that nobody chose skips no question. The
+program loads its `defaultMode` in none. A mode that gets narrower while a message is answered holds for the next tool.
 
 The setting `way` says how it is answered:
 
@@ -226,8 +238,8 @@ The setting `way` says how it is answered:
 
 A kept process ends after 10 idle minutes, when the conversation is archived, when the CLI, the plugin or the server
 stops and when its profile is removed. No more than 5 are kept: a new one ends the one idle longest, and with all busy
-the message is answered by a process of its own. A new model, reasoning level or setting takes a new process, which
-resumes the session; a new approval mode needs none. With `isolated` off, a change to the files of Claude Code is read
+the message is answered by a process of its own. A new model, reasoning level, approval mode or setting takes a new
+process, which resumes the session. With `isolated` off, a change to the files of Claude Code is read
 by the next process.
 
 - `command` is an absolute path or a name on `PATH`; empty, the installed one. `timeLimit` is in minutes, from 1 to 1440.

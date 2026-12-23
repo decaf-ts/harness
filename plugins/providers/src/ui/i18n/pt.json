@@ -145,7 +145,7 @@
         "help": {
           "on": "Mostra os modelos desta CLI no chat. Desligada, nenhum processo dela fica aberto.",
           "command": "Programa que o harness abre. Deixe vazio para usar o que está instalado no computador.",
-          "isolated": "Ligado, a CLI usa só o que o harness entrega. Desligado, ela usa a configuração do Claude Code, com permissões, hooks e MCPs: o que já está liberado lá roda sem pedir aprovação.",
+          "isolated": "Ligado, a CLI usa só o que o harness entrega. Desligado, ela usa a configuração do Claude Code, com permissões, hooks e MCPs. Em \"Aceitar edições\" e \"Aprovação automática\", o que já está liberado lá roda sem pedir aprovação. Em \"Usar permissões do agente\", tudo que não é só leitura continua pedindo.",
           "way": "Automático mantém um processo aberto por conversa, que responde mais rápido, e troca sozinho para um processo por mensagem se ele falhar.",
           "mcpServers": "Ferramentas extras que a CLI pode usar. Só valem quando ela está isolada; sem isolar, valem as do Claude Code.",
           "environment": "Variáveis entregues só a esta CLI. Marque como secreta para guardar cifrada; o valor não aparece de novo.",

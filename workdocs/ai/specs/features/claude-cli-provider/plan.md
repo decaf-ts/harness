@@ -149,18 +149,18 @@ New: the three entities. One-way constraints: one `CliSession` per conversation 
 17. WHEN the user sends a message with a model of `claude-cli` THEN text and reasoning SHALL arrive in parts and the turn SHALL end with its tokens, separated in input, output, cache read and cache write
 18. WHEN the second message is sent THEN the program SHALL resume its own session and receive only that message
 19. IF the stored session no longer exists and nothing was shown yet THEN the message SHALL be sent once more with the earlier conversation as fenced text
-20. WHILE the sandbox mode is `workspace-write`, a file written inside the workspace SHALL be allowed and one outside SHALL ask
-    - a link inside the workspace that points outside → asks
-21. WHILE the sandbox mode is not `danger-full-access`, every command SHALL ask, and the request SHALL say that it runs without isolation
-22. IF the sandbox policy or the approval cannot answer THEN the tool SHALL be denied
+20. WHILE the mode of the chat is "Accept edits" (`workspace-write`) or "Auto-approve" (`auto`), the program SHALL run in `acceptEdits` or `auto`, and what it asks SHALL go to the person (owner, 2026-12-23)
+    - `auto` not offered to the model or the account → the program asks
+21. WHILE the mode of the chat is "Use agent permissions" (`ask`) or `read-only`, the program SHALL run in `default` and every tool that does more than read SHALL ask, also with `isolated` off; the request of a command SHALL say that it runs without isolation (owner, 2026-12-23)
+22. IF the mode, the sandbox policy or the approval cannot answer THEN the tool SHALL be denied, and a mode that gets narrower while a message is answered SHALL hold for the next tool (owner, 2026-12-23)
 23. WHILE `isolated` is on, no settings, hook, MCP server or skill of Claude Code SHALL be loaded; the turned-on MCP servers and the `CLAUDE.md` of the workspace, up to 64 KiB, SHALL be given
-24. WHILE `isolated` is off, the program SHALL load its user, project and local settings as in a terminal
+24. WHILE `isolated` is off, the program SHALL load its user, project and local settings as in a terminal, and their `defaultMode` SHALL never win over the mode of the chat (owner, 2026-12-23)
 57. WHILE `isolated` is off and the profile is not `terminal`, the program SHALL receive the settings and MCP servers of the computer without the keys that choose a login
 25. IF the conversation has no workspace THEN the turn SHALL fail and no process SHALL start
 26. WHEN a request comes without a session THEN it SHALL run without tools and store no session
 27. WHEN the user stops the turn THEN the program and everything it started SHALL be gone within 10 s
-53. WHILE the sandbox mode is not `danger-full-access`, a tool that is not in the list of tools that only read SHALL ask, one of an MCP server included
-54. WHILE the sandbox mode is not `danger-full-access`, a write to the data folder of the harness SHALL be denied without asking, also when it is inside the workspace
+53. WHILE the mode of the chat is `danger-full-access`, chosen by somebody, the program SHALL run in `bypassPermissions` and nobody SHALL be asked; in any other, a tool not in the list of tools that only read SHALL ask when it reaches the harness, one of an MCP server included (owner, 2026-12-23)
+54. A write to the data folder of the harness SHALL be denied without asking in every mode, full access included, also when it is inside the workspace (owner, 2026-12-23)
 55. The program SHALL NOT receive the system prompt or the tool list of the harness
 56. WHEN the last answer in the conversation is not the last one the program gave, because of another provider or a compaction, THEN the next turn SHALL give it the whole earlier conversation as fenced text
 
