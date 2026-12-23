@@ -102,7 +102,7 @@ committed releases and are not part of this verdict; the table uses each submodu
 
 - Local `master` is **2 commits past `v0.16.6`**, ending at `a5d8f9e "SAA-2210 phase 1: plugin API split"`.
   It adds `src/plugins/harness.ts` (670 lines, the backend-plugin manifest/context/host contract) and
-  re-exports it from `src/backend/plugins/index.ts`.
+  re-exports it from `src/plugins/index.ts`.
 - The published `0.16.6` **does** have a `./plugins` subpath, but that is the older BI-dashboard embed
   surface (`contract`, `kibana`, `superset`). Symbols the harness needs —
   `isBackendPluginContribution`, `isBackendPluginManifestEntry`, `BACKEND_PLUGIN_API_VERSION`,
