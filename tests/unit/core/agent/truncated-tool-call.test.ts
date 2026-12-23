@@ -4,6 +4,7 @@ import { Adapter } from "@decaf-ts/core";
 import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { buildOpenAiRequestBody } from "../../../../src/backend/core/llm/LlmService";
 import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterService";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { Tool, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
@@ -87,5 +88,16 @@ describe("a tool call cut by the output token limit", () => {
     ).rejects.toThrow(/output token limit.*write/s);
     expect(ran).toEqual([]);
     expect(JSON.stringify(await sessions.deriveMessages(sessionId))).not.toContain("toolCalls");
+  });
+
+  it("leaves an answer that kept only reasoning out of the next openai-completions request", () => {
+    const body = buildOpenAiRequestBody({ provider: "cut", baseUrl: "https://provider.invalid", model: "m" }, {
+      messages: [
+        { id: "u", role: "user", content: "write it" },
+        { id: "a", role: "assistant", content: [{ type: "reasoning", text: "so" }], reasoningContent: "so" },
+        { id: "v", role: "user", content: "again" },
+      ],
+    });
+    expect((body["messages"] as Array<{ role: string }>).map((message) => message.role)).toEqual(["user", "user"]);
   });
 });

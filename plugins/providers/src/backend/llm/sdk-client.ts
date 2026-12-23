@@ -55,15 +55,15 @@ const ANTHROPIC_OUTPUT_TOKENS = 32_000;
 
 /**
  * The limit to send when neither the caller nor the row gives one. Anthropic requires one, and
- * the SDK uses 4096 for a model that is no Claude, which cuts its answers with no notice. A
- * model with a smaller context window gets half of it, so that the prompt still fits. A gateway
+ * the SDK uses 4096 for a model that is no Claude, which cuts its answers with no notice. No
+ * more than half of a known context window is asked, so that the prompt still fits. A gateway
  * with a lower limit answers an error, which is shown.
  */
 function defaultOutput(protocol: SdkProtocol, model: string, contextWindow?: number): number | undefined {
   if (protocol !== "anthropic-messages" || model.includes("claude-")) return undefined;
-  return contextWindow !== undefined && contextWindow <= ANTHROPIC_OUTPUT_TOKENS
-    ? Math.floor(contextWindow / 2)
-    : ANTHROPIC_OUTPUT_TOKENS;
+  return contextWindow === undefined
+    ? ANTHROPIC_OUTPUT_TOKENS
+    : Math.min(ANTHROPIC_OUTPUT_TOKENS, Math.floor(contextWindow / 2));
 }
 
 /** The levels each protocol takes as its own option; any other sends nothing. */

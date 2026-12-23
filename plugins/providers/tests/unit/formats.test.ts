@@ -345,7 +345,10 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
       return server.requests[0].body.max_tokens;
     };
     expect(await limit("glm-5.2")).toBe(32000);
-    expect(await limit("glm-5.2", { contextWindow: 8000 })).toBeLessThan(8000);
+    // half of a smaller window, so the prompt still fits
+    for (const [contextWindow, output] of [[8000, 4000], [32768, 16384], [40960, 20480]]) {
+      expect(await limit("glm-5.2", { contextWindow })).toBe(output);
+    }
     expect(await limit("glm-5.2", { contextWindow: 200000 })).toBe(32000);
     expect(await limit("glm-5.2", { maxTokens: 64000 })).toBe(64000);
     expect(await limit("glm-5.2", undefined, 100)).toBe(100);
