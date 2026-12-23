@@ -449,6 +449,7 @@ describe('WorkspaceService and the chat engine', () => {
       },
     };
     engine.running.set(false);
+    engine.error.set(null);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -472,6 +473,14 @@ describe('WorkspaceService and the chat engine', () => {
     engine.running.set(true);
     await service.sendMessage('now', [], true);
     expect(engine.cancel).toHaveBeenCalledWith();
+
+    // With no active session the chat's own session id is the conversation that is adopted.
+    engine.running.set(false);
+    service.activeSessionId.set(null);
+    await expect(service.adoptSession()).resolves.toBe('engine-session');
+    // A rollback the log cannot resolve is reported on the chat.
+    await expect(service.rollbackToMessage('s', 'unknown')).resolves.toBeNull();
+    expect(engine.error()).toBe('harness.workspace.chat.error.rollback_unavailable');
   });
 
   it('C3 transcript writes: reopened session, command, generated UI action, running chat, no transcript', async () => {
@@ -504,9 +513,23 @@ describe('WorkspaceService and the chat engine', () => {
     await service.openSession('s', 'Title', 'ws-1');
     expect(messages).toBe(before);
 
+    const actionFinished = async () => {
+      const reads = api.history.mock.calls.length;
+      api.history.mockResolvedValue([...reopened, ...action, event(8, 'user/message', { id: 'u3', content: 'again' })]);
+      TestBed.inject(GenuiActionEvents).notify({ sessionId: 's' } as never);
+      TestBed.tick();
+      await vi.waitFor(() => expect(api.history.mock.calls.length).toBeGreaterThan(reads));
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    await actionFinished();
+    expect(messages).toBe(before);
+
     engine.running.set(false);
     transcript = null;
     await expect(service.refreshCommandTranscript('s')).resolves.toBeUndefined();
+    expect(engine.error()).toBeNull();
+    expect(messages).toBe(before);
+    await actionFinished();
     expect(engine.error()).toBeNull();
     expect(messages).toBe(before);
   });

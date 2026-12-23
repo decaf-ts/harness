@@ -41,7 +41,7 @@
     "build": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs --passWithNoTests",
     "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
     "lint": "eslint ."
   },
