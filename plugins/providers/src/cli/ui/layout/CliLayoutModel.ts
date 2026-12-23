@@ -1,21 +1,15 @@
 /**
  * @module harness-providers/cli/ui/layout/CliLayoutModel
  * @description Layout of the tab of the CLIs, with the shape of the one of the providers by key.
- * @summary `top` the title, the refresh button and the text; `main` one framed section of two
- * columns, the CLIs on the `left` and the selected one in its `main`: `top` header, `main` the model
- * `CliProvider` as a form, `bottom` the profiles with the quota and then the models, `footer` save
- * notice. The list, the header and the models are the ones of the providers section.
+ * @summary `top` the title, the refresh button and the text; `main` the CLIs as collapsible rows
+ * (`DcfHarnessProvidersAccordionComponent`), with the settings of the open one under its row.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
-import { DcfCrudFieldComponent, DcfRendererComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsItemComponent, harnessSettingsCardSurfaceClass } from "@decaf-ts/harness-core/ui";
+import { DcfCrudFieldComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
-import { DcfHarnessProvidersListComponent } from "../../../ui/components/list/list.component";
-import { DcfHarnessProvidersModelsComponent } from "../../../ui/components/models/models.component";
-import { DcfHarnessProvidersPaneComponent } from "../../../ui/components/pane/pane.component";
-import { DcfHarnessProvidersQuotaComponent } from "../components/quota/quota.component";
-import { CLI_FORM } from "../handlers/form.handler";
+import { DcfHarnessProvidersAccordionComponent } from "../components/accordion/accordion.component";
 import { CliHeadingHandler } from "../handlers/heading.handler";
 
 /**
@@ -51,87 +45,7 @@ export class CliHeadingModel extends Model {
 }
 
 /**
- * @description The form of the selected CLI, alone in its section
- * @class CliFormModel
- * @extends Model
- */
-@uilayout("ngx-decaf-section", 1)
-@model()
-export class CliFormModel extends Model {
-  constructor(args: ModelArg<CliFormModel> = {}) {
-    super(args);
-  }
-
-  @uislot(DcfRendererComponent, CLI_FORM)
-  main!: string;
-}
-
-/**
- * @description What follows the form: `top` the profiles and the quota, `bottom` the models
- * @class CliBelowModel
- * @extends Model
- */
-@uilayout("ngx-decaf-section", 1)
-@model()
-export class CliBelowModel extends Model {
-  constructor(args: ModelArg<CliBelowModel> = {}) {
-    super(args);
-  }
-
-  @uislot(DcfHarnessProvidersQuotaComponent)
-  top!: string;
-
-  @uislot(DcfHarnessProvidersModelsComponent)
-  bottom!: string;
-}
-
-/**
- * @description The selected CLI: header, form, profiles with quota and models, save notice
- * @class CliDetailModel
- * @extends Model
- */
-@uilayout("ngx-decaf-section", 1)
-@model()
-export class CliDetailModel extends Model {
-  constructor(args: ModelArg<CliDetailModel> = {}) {
-    super(args);
-  }
-
-  @uislot(DcfHarnessProvidersPaneComponent, { part: "header" })
-  top!: string;
-
-  @uislot(CliFormModel, { breakpoint: "medium" })
-  main?: CliFormModel;
-
-  @uislot(CliBelowModel, { breakpoint: "medium" })
-  bottom!: string;
-
-  @uislot(DcfHarnessProvidersPaneComponent, { part: "status" })
-  footer!: string;
-}
-
-/**
- * @description The two columns: the CLIs on the `left`, the selected one in `main`
- * @class CliBodyModel
- * @extends Model
- */
-@uilayout("ngx-decaf-section", 4)
-@model()
-export class CliBodyModel extends Model {
-  constructor(args: ModelArg<CliBodyModel> = {}) {
-    super(args);
-  }
-
-  @uislot(DcfHarnessProvidersListComponent, {}, { layout: 1 })
-  left!: string;
-
-  // The width goes in the props, as in the providers section.
-  @uislot(CliDetailModel, { breakpoint: "medium", col: 3 })
-  main!: string;
-}
-
-/**
- * @description The tab of the CLIs: `top` the heading, `main` the framed columns
+ * @description The tab of the CLIs: `top` the heading, `main` the rows
  * @class CliLayoutModel
  * @extends HarnessLayoutModel
  */
@@ -143,10 +57,7 @@ export class CliLayoutModel extends HarnessLayoutModel {
     DcfSectionComponent,
     DcfCrudFieldComponent,
     DcfHarnessSettingsItemComponent,
-    DcfHarnessProvidersListComponent,
-    DcfHarnessProvidersPaneComponent,
-    DcfHarnessProvidersModelsComponent,
-    DcfHarnessProvidersQuotaComponent,
+    DcfHarnessProvidersAccordionComponent,
   ];
 
   constructor(args: ModelArg<CliLayoutModel> = {}) {
@@ -156,17 +67,6 @@ export class CliLayoutModel extends HarnessLayoutModel {
   @uislot(CliHeadingModel, { flexMode: true, breakpoint: "medium" })
   override top!: string;
 
-  // The frame and the columns of the providers section (`ProvidersLayoutModel`).
-  @uislot(CliBodyModel, {
-    framed: true,
-    className: harnessSettingsCardSurfaceClass,
-    cols: 4,
-    breakpoint: "medium",
-    gap: "small",
-    centered: false,
-    theme: {
-      layout: "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden",
-    },
-  })
+  @uislot(DcfHarnessProvidersAccordionComponent)
   override main!: string;
 }

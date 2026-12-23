@@ -80,6 +80,7 @@
         "on": "Ligada",
         "installed": "Instalada",
         "installedVersion": "Instalada, versão {version}",
+        "status": "Situação",
         "notInstalled": "Não instalada neste computador",
         "signedIn": "Com login",
         "signedInAs": "Login de {account}",

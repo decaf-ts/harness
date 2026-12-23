@@ -8,7 +8,7 @@ import { DcfHarnessProvidersCliService } from "../services/cli.service";
 
 /**
  * @description State of the CLIs for what is drawn under the element
- * @summary Put on the renderer of the layout of the tab: its list, header and models then read
+ * @summary Put on the renderer of the layout of the tab: its header and models then read
  * `DcfHarnessProvidersCliService` instead of the providers by key.
  * @class DcfHarnessProvidersCliDirective
  * @category Harness UI

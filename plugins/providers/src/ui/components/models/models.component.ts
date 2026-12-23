@@ -7,7 +7,7 @@
  * patch of the service. The models of an installed program (`state.program`) are only fetched
  * and switched, and show their reasoning levels.
  */
-import { SlicePipe } from "@angular/common";
+import { NgTemplateOutlet, SlicePipe } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,7 +42,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
-import { DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsRowsComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsItemComponent, DcfHarnessSettingsRowsComponent, harnessSettingsRowTheme } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@harness/ui";
 import { TranslateService } from "@ngx-translate/core";
 import { providerAddress } from "../../../shared/address";
@@ -62,7 +62,7 @@ import {
 } from "../../services/providers.service";
 import { PROVIDERS_STATE } from "../../services/state";
 import { PROVIDERS_TRANSPORT } from "../../transport/providers.transport";
-import { harnessProvidersModelsTheme, type IHarnessProvidersModelsTheme } from "./theme";
+import { harnessProvidersModelsTheme, harnessProvidersProgramModelsTheme, type IHarnessProvidersModelsTheme } from "./theme";
 
 /** The fields of the window, by the form that draws them. */
 const BASIC = ["id", "name", "contextWindow", "maxTokens"];
@@ -87,6 +87,8 @@ function sizeOf(tokens: number): string {
   selector: "ngx-decaf-harness-providers-models",
   standalone: true,
   imports: [
+    NgTemplateOutlet,
+    DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsEmptyComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
@@ -110,7 +112,11 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   /** Theme override, merged one level over the default slots. */
   readonly theme = input<Partial<IHarnessProvidersModelsTheme>>();
   protected readonly resolvedTheme = computed<IHarnessProvidersModelsTheme>(() =>
-    mergeTheme<IHarnessProvidersModelsTheme>(harnessProvidersModelsTheme, this.theme())
+    mergeTheme<IHarnessProvidersModelsTheme>(
+      // An installed program draws its models as settings rows, under its own row.
+      this.state.program ? { ...harnessProvidersModelsTheme, ...harnessProvidersProgramModelsTheme } : harnessProvidersModelsTheme,
+      this.theme()
+    )
   );
   /** Caller-provided classes. */
   readonly className = input("");
@@ -123,6 +129,7 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   /** Whether the component follows the dark palette of the media service. */
   readonly enableDarkMode = input(true);
   protected readonly state = inject(PROVIDERS_STATE);
+  protected readonly rowTheme = harnessSettingsRowTheme;
   private readonly transport = inject(PROVIDERS_TRANSPORT);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);

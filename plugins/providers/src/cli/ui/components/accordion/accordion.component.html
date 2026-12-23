@@ -1,0 +1,86 @@
+<div [class]="resolvedTheme().root + ' ' + className()">
+  @if (state.loadError(); as message) {
+    <ngx-decaf-alert
+      data-testid="provider-load-error"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="'harness.ai.cli.loadError' | translate: { message: message }"
+    >
+      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="provider-retry" (clickEvent)="state.load()">
+        {{ "settings.retry" | translate }}
+      </ngx-decaf-button>
+    </ngx-decaf-alert>
+  }
+
+  @if (state.loading() && !state.entries().length) {
+    <ngx-decaf-spinner name="crescent" color="primary" data-testid="provider-loading" [label]="'main.loading' | translate" />
+  } @else if (!state.entries().length && !state.loadError()) {
+    <ngx-decaf-harness-settings-empty
+      data-testid="provider-empty"
+      [title]="'harness.ai.providers.noProviders'"
+      subtitle="harness.ai.providers.noProvidersHint"
+      [showIcon]="false"
+    />
+  }
+
+  @if (state.entries().length) {
+    <ngx-decaf-harness-settings-card>
+      @for (cli of state.entries(); track cli.id) {
+        @let open = cli.id === state.selectedId();
+        @let status = state.status(cli);
+        @let panelId = uid() + "-" + cli.id;
+        <div [class]="resolvedTheme().item">
+          <h4 [class]="resolvedTheme().heading">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().row"
+              [ariaExpanded]="open"
+              [ariaControls]="panelId"
+              [attr.data-testid]="'cli-row-' + cli.id"
+              (clickEvent)="toggle(cli.id)"
+            >
+              @let mark = markOf(cli);
+              @if (mark.kind === "image") {
+                <img
+                  [ngClass]="mark.darkSrc ? resolvedTheme().mark + ' dark:hidden' : resolvedTheme().mark"
+                  [src]="mark.src"
+                  alt=""
+                />
+                @if (mark.darkSrc) {
+                  <img [ngClass]="resolvedTheme().mark + ' hidden dark:block'" [src]="mark.darkSrc" alt="" />
+                }
+              } @else if (mark.kind === "icon") {
+                <ngx-decaf-icon [name]="mark.name" size="small" aria-hidden="true" />
+              }
+              <span [ngClass]="resolvedTheme().name">{{ cli.label }}</span>
+              <span [ngClass]="resolvedTheme().status">
+                <span [ngClass]="resolvedTheme().dot[status]" [attr.data-status]="status" aria-hidden="true"></span>
+                {{ "harness.ai.providers.status." + status | translate }}
+              </span>
+              <ngx-decaf-icon
+                [ngClass]="open ? resolvedTheme().chevron + ' rotate-180' : resolvedTheme().chevron"
+                name="chevron-down"
+                size="small"
+                aria-hidden="true"
+              />
+            </ngx-decaf-button>
+          </h4>
+          <div [id]="panelId" role="region" [attr.aria-label]="cli.label" [attr.hidden]="open ? null : ''">
+            @if (open) {
+              <div [class]="resolvedTheme().panel" data-testid="cli-panel">
+                <ngx-decaf-harness-providers-pane part="header" />
+                <ngx-decaf-renderer [model]="form.model" [globals]="form.globals" [handlers]="$any(form.handlers)" />
+                <ngx-decaf-harness-providers-quota />
+                <ngx-decaf-harness-providers-models />
+                <ngx-decaf-harness-providers-pane part="status" />
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </ngx-decaf-harness-settings-card>
+  }
+</div>

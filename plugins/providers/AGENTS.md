@@ -21,7 +21,7 @@
   `src/ui` never imports this plugin. `DcfHarnessProvidersService` is `providedIn: "root"`: the settings page
   draws the section outside the injector of the plugin.
 - The list, the header and the models read their state through `PROVIDERS_STATE` (`src/ui/services/state.ts`);
-  `src/cli/ui` provides the one of the CLIs with a directive, so both tabs use the same components.
+  `src/cli/ui` provides the one of the CLIs with a directive, so both tabs use the same header and models.
 - `src/cli/` is the second entry (`cliBundle`): the CLIs installed on this computer, as providers without address or
   key. It may import `src/shared`; `src/shared` and `src/backend` never import it. See "The CLIs" below.
 - One adapter by protocol: `openai-completions` is `"*"` and uses the client of core; each provider of another
@@ -30,8 +30,8 @@
 
 ## Rules
 
-- A screen of `src/cli/ui` adds no part that exists: its one component is the rows of the quota, with the logins
-  in settings rows. A list of the form is a text area, one entry for each line (`src/cli/ui/helpers/fields.ts`).
+- A screen of `src/cli/ui` adds no part that exists: its components are the collapsible rows of the CLIs and the
+  rows of the quota, with everything in settings rows. A list of the form is a text area, one entry for each line (`src/cli/ui/helpers/fields.ts`).
 - A provider is listed because it has an enabled row with an enabled model. An adapter lists nothing. A row may have no model:
   it is stored and registers nothing.
 - **The database wins.** A stored provider with the address of the environment one (`HARNESS__LLM__*`), on
