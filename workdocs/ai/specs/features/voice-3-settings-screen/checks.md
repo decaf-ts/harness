@@ -135,6 +135,6 @@ Proof: run structure | ✓ one file of the plugin imports for-os, and it is not 
 
 - **Settled mid-build:** none
 - **Dispatched:** none
-- **Boundary:** none
+- **Boundary:** `28529911..8fa6b5d8`; `proofs.md` 32 pass, 0 fail; no Verifier dispatched by the implementer
 - **Abandoned:** none
 - **Walked:** the owner walks the screen; no agent opens a browser (his decision of 2026-12-23)
