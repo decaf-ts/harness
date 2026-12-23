@@ -259,7 +259,7 @@ views, events, and logs expose only the reference token and a
 `POST /providers/:id/test` calls only the stored provider base URL plus the
 models path of its format; a caller can never supply an arbitrary URL.
 `POST /providers/:id/test-model` calls only the chat path under the stored URL,
-with `POST`, one output token and the same rules below.
+with `POST`, one output token (16 for `openai-responses`, its minimum) and the same rules below.
 
 - `http` or `https`; embedded credentials, query strings, and fragments are rejected
   before any request.

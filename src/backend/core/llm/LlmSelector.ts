@@ -1127,12 +1127,6 @@ export class LlmSelector extends ClientBasedService<
   }
 
   /**
-   * @description Whether a runtime override (an address or a key) applies to a provider
-   * @param {string} providerId - the provider id.
-   * @return {boolean} true when an override is set.
-   * @method
-   */
-  /**
    * Whether the saved provider still sends its key to this host. While a save moves it, the row
    * holds no key reference, and that answers no too.
    */
@@ -1141,6 +1135,12 @@ export class LlmSelector extends ClientBasedService<
     return !!override?.apiKeyReference && originOf(override.baseUrl) === originOf(baseUrl);
   }
 
+  /**
+   * @description Whether a runtime override (an address or a key) applies to a provider
+   * @param {string} providerId - the provider id.
+   * @return {boolean} true when an override is set.
+   * @method
+   */
   hasOverride(providerId: string): boolean {
     return this.providerOverrides.has(providerId);
   }
