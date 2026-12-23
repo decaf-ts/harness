@@ -88,7 +88,8 @@ settings page).
 There is no save button: a field saves when it is left or on Enter, a switch, a select, the order and a model
 at once, one request per provider at a time (the save queue of the settings,
 `DcfHarnessSettingsSaveQueueService`). A new provider is a draft until its address is valid, then it is created by itself;
-leaving before that discards it, and so does "Cancel", which is off while the creation runs. A stored key does
+leaving before that discards it, and so does "Cancel", which is off while the creation runs.
+When a creation passed the time limit, a provider the server stores for it after "Cancel" is removed. A stored key does
 not follow the address to another host: the address waits until the key is typed. A typed key is sent with the
 address it was typed for (`apiKeyOrigin`), and dropped when the address moves to another host; the server
 refuses one that does not match.

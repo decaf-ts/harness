@@ -319,4 +319,70 @@ describe('DcfHarnessProvidersService', () => {
     });
     expect(state.save().error).toBe('');
   });
+
+  describe('a cancelled draft whose creation passed the time limit', () => {
+    let answer: () => void;
+
+    beforeEach(async () => {
+      await open(row('acme'));
+      transport['remove'] = vi.fn(async (id: string) => {
+        rows = rows.filter((entry) => entry.id !== id);
+      });
+      const served = transport['create'].getMockImplementation() as (body: unknown) => Promise<unknown>;
+      transport['create'].mockImplementationOnce(
+        (body) => new Promise((resolve) => (answer = () => resolve(served(body))))
+      );
+      state.add();
+      await leave('baseUrl', 'https://late.test/v1');
+      await tick(SETTINGS_REQUEST_LIMIT_MS);
+      expect(state.save().saving).toBe(false);
+    });
+
+    const ids = (): string[] => state.entries().map(({ id }) => id);
+
+    it('removes the provider the server then stored, and nothing else', async () => {
+      state.cancelDraft();
+      expect(ids()).toEqual(['acme']);
+      answer();
+      await tick();
+      await state.load();
+      expect(ids()).toEqual(['acme']);
+      expect(transport['remove'].mock.calls).toEqual([['new1']]);
+    });
+
+    it('leaves a new draft started meanwhile alone', async () => {
+      state.cancelDraft();
+      state.add();
+      answer();
+      await tick();
+      expect(ids()).toEqual(['acme', DRAFT_PROVIDER]);
+      expect(state.selectedId()).toBe(DRAFT_PROVIDER);
+    });
+
+    it('takes it off a list already read, and keeps it off while the removal runs', async () => {
+      state.cancelDraft();
+      transport['remove'].mockImplementationOnce(() => new Promise(() => undefined));
+      answer();
+      await state.load();
+      await tick();
+      await state.load();
+      expect(ids()).toEqual(['acme']);
+    });
+
+    it('shows it again, with the reason, when it cannot be removed', async () => {
+      state.cancelDraft();
+      transport['remove'].mockRejectedValueOnce(new Error('refused'));
+      answer();
+      await tick();
+      expect(ids()).toEqual(['acme', 'new1']);
+      expect(state.failure()).toContain('refused');
+    });
+
+    it('removes nothing when the screen is only left', async () => {
+      state.discardDraft();
+      answer();
+      await tick();
+      expect(transport['remove']).not.toHaveBeenCalled();
+    });
+  });
 });

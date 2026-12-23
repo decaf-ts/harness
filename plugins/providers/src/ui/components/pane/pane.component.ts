@@ -149,7 +149,7 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
   /** Drops the new provider. A rename in progress goes with it, or it would rename the next one. */
   protected cancel(): void {
     this.renaming.set(null);
-    this.state.discardDraft();
+    this.state.cancelDraft();
     this.focusTab();
   }
 

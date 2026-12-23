@@ -140,6 +140,8 @@ export class DcfHarnessProvidersService {
     answer: Promise<ProviderSettingsView>;
     done: boolean;
   };
+  /** Providers stored for a cancelled draft, while their removal runs: no list shows them. */
+  private readonly cancelled = new Set<string>();
   /** Id of the provider the last draft became. */
   private createdId?: string;
   /** Models of a refused save, by provider and model: kept on their row until edited or retried. */
@@ -303,6 +305,8 @@ export class DcfHarnessProvidersService {
       );
       for (const [id, row] of this.server)
         if (newer(id) && !listed.some((entry) => entry.id === id)) rows.push(row);
+      for (let index = rows.length - 1; index >= 0; index -= 1)
+        if (this.cancelled.has(rows[index].id)) rows.splice(index, 1);
       this.server.clear();
       rows.forEach((row) => this.server.set(row.id, row));
       this.providers.set(rows.map((row) => this.overlay(row)));
@@ -350,6 +354,40 @@ export class DcfHarnessProvidersService {
     this.draft.set(null);
     this.forget(DRAFT_PROVIDER);
     if (this.selectedId() === DRAFT_PROVIDER) this.open(this.providers()[0]?.id ?? "");
+  }
+
+  /**
+   * @description Cancel the new provider
+   * @summary As {@link discardDraft}; and when the creation passed the time limit and the server
+   * answers it later with a stored provider, that provider is removed. Leaving the screen only
+   * discards, so it does not remove what the user did not cancel.
+   * @return {void}
+   * @method
+   */
+  cancelDraft(): void {
+    if (this.creation) return;
+    const pending = this.request;
+    this.discardDraft();
+    void pending?.answer.then(
+      (saved) => this.removeCancelled(saved.id),
+      () => undefined
+    );
+  }
+
+  /** Removes a provider stored for a cancelled draft; it comes back, with the reason, if that fails. */
+  private async removeCancelled(id: string): Promise<void> {
+    this.cancelled.add(id);
+    this.drop(id);
+    try {
+      await withinLimit(this.transport.remove(id));
+      // A list asked while the removal ran may still hold it.
+      this.writtenAt.set(id, ++this.revision);
+      this.cancelled.delete(id);
+    } catch (error) {
+      this.cancelled.delete(id);
+      await this.load();
+      this.failure.set(reasonOf(error));
+    }
   }
 
   /**
@@ -620,7 +658,7 @@ export class DcfHarnessProvidersService {
   async askRemoval(): Promise<void> {
     const provider = this.current();
     if (!provider) return;
-    if (provider.id === DRAFT_PROVIDER) return this.discardDraft();
+    if (provider.id === DRAFT_PROVIDER) return this.cancelDraft();
     this.failure.set("");
     try {
       const sessions = await this.transport.pinnedSessions(provider);
@@ -638,16 +676,21 @@ export class DcfHarnessProvidersService {
     this.failure.set("");
     try {
       await this.transport.remove(id);
-      this.forget(id);
-      this.server.delete(id);
-      this.writtenAt.set(id, ++this.revision);
-      const index = this.providers().findIndex((provider) => provider.id === id);
-      this.providers.update((rows) => rows.filter((row) => row.id !== id));
-      if (this.selectedId() === id)
-        this.open(this.entries()[Math.max(0, index - 1)]?.id ?? "");
+      this.drop(id);
     } catch (error) {
       this.failure.set(reasonOf(error));
     }
+  }
+
+  /** Takes a provider off the screen, with what waited to be saved on it. */
+  private drop(id: string): void {
+    this.forget(id);
+    this.server.delete(id);
+    this.writtenAt.set(id, ++this.revision);
+    const index = this.providers().findIndex((provider) => provider.id === id);
+    this.providers.update((rows) => rows.filter((row) => row.id !== id));
+    if (this.selectedId() === id)
+      this.open(this.entries()[Math.max(0, index - 1)]?.id ?? "");
   }
 
   private open(id: string): void {
@@ -726,6 +769,7 @@ export class DcfHarnessProvidersService {
         const found = (await withinLimit(this.transport.list())).find(
           (row) =>
             !known.has(row.id) &&
+            !this.cancelled.has(row.id) &&
             row.hasCredential === !!sent.apiKey &&
             row.label === sent.label &&
             row.baseUrl === sent.baseUrl &&
