@@ -10,8 +10,16 @@ import { DcfHarnessVoiceMicButtonComponent } from "./mic-button.component";
 /** The status the fake transport answers, changed by the running test. */
 let mockStatus: VoiceStatusView;
 
+/** The fields of the status the button does not read. */
+const UNREAD = {
+  resolved: "native" as const,
+  engines: [],
+  limits: { maxRecordingSeconds: 29, silenceSeconds: 1.5, noiseGate: 0.01 },
+};
+
 function statusOf(overrides: Partial<VoiceStatusView> = {}): VoiceStatusView {
   return {
+    ...UNREAD,
     enabled: true,
     backend: "native",
     shortcut: "F8",
@@ -155,6 +163,7 @@ describe("the voice mic button", () => {
   it("a click starts from the status the server gives at boot, with nothing recorded before", async () => {
     // The answer of GET /voice/status right after the plugin is attached, with ffmpeg present.
     mockStatus = {
+      ...UNREAD,
       enabled: true,
       backend: "native",
       shortcut: "F8",
