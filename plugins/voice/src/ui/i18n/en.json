@@ -180,7 +180,9 @@
       "notSecure": "The microphone needs HTTPS or localhost. Open the application at one of these addresses.",
       "noRecognition": "This browser does not recognise speech. Choose another engine in Recognition.",
       "refused": "The server refused the transcription: {reason}",
-      "cancelled": ""
+      "cancelled": "",
+      "unsaved": "The test uses what is saved, and a choice was refused: {reason}",
+      "unusable": "This engine cannot be used now: {reason}"
     }
   },
   "settings": {

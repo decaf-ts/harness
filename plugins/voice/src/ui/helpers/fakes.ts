@@ -16,6 +16,10 @@ export interface FakeSpeech {
   onresult: ((event: unknown) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
+  onstart: (() => void) | null;
+  onaudiostart: (() => void) | null;
+  onspeechstart: (() => void) | null;
+  start: ReturnType<typeof vi.fn>;
   stop: ReturnType<typeof vi.fn>;
   abort: ReturnType<typeof vi.fn>;
   say(...texts: string[]): void;
@@ -135,7 +139,10 @@ export function fakeBrowser(): FakeBrowser {
       onresult: FakeSpeech["onresult"] = null;
       onerror: FakeSpeech["onerror"] = null;
       onend: FakeSpeech["onend"] = null;
-      start = () => undefined;
+      onstart: FakeSpeech["onstart"] = null;
+      onaudiostart: FakeSpeech["onaudiostart"] = null;
+      onspeechstart: FakeSpeech["onspeechstart"] = null;
+      start = vi.fn();
       stop = vi.fn(() => this.onend?.());
       abort = vi.fn();
       say = (...texts: string[]) => this.onresult?.({ results: texts.map((transcript) => [{ transcript }]) });

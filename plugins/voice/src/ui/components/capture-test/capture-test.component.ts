@@ -10,6 +10,7 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsCardComponent } from "@decaf-ts/harness-core/ui";
+import { TranslateService } from "@ngx-translate/core";
 import { voiceBackendOptions, type VoiceEngineId } from "../../../shared/models/VoiceSettings";
 import { VoiceCaptureError, type VoiceCaptureFailure } from "../../helpers/capture-error";
 import { DictationRun, type DictationResult } from "../../helpers/dictation";
@@ -40,6 +41,7 @@ export class DcfHarnessVoiceCaptureTestComponent {
   protected readonly theme = voiceSectionTheme;
   private readonly transport = inject(VOICE_SETTINGS_TRANSPORT);
   private readonly devices = inject(DcfHarnessVoiceDevicesService);
+  private readonly translate = inject(TranslateService);
   protected readonly run = new DictationRun();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -47,7 +49,8 @@ export class DcfHarnessVoiceCaptureTestComponent {
   protected readonly engine = signal<VoiceEngineId | "">("");
   protected readonly level = signal(0);
   protected readonly result = signal<DictationResult | null>(null);
-  protected readonly failure = signal<{ kind: VoiceCaptureFailure; reason: string } | null>(null);
+  /** `unsaved`: a refused choice; `unusable`: the engine cannot run, `reason` being a translation key. */
+  protected readonly failure = signal<{ kind: VoiceCaptureFailure | "unsaved" | "unusable"; reason: string } | null>(null);
   protected readonly engineName = computed(
     () => voiceBackendOptions().find((option) => option.value === this.engine())?.text ?? ""
   );
@@ -60,15 +63,25 @@ export class DcfHarnessVoiceCaptureTestComponent {
   }
 
   protected async start(): Promise<void> {
-    const values = this.store.values();
-    if (!values || this.starting() || this.run.phase() !== "idle") return;
+    if (!this.store.values() || this.starting() || this.run.phase() !== "idle") return;
     const turn = ++this.turn;
     this.starting.set(true);
     this.failure.set(null);
     this.result.set(null);
     try {
-      const { resolved } = await this.transport.status();
+      // The server answers about what is saved: a choice just made goes first.
+      await this.store.settled();
       if (turn !== this.turn) return;
+      const [refused] = Object.values(this.store.errors());
+      const values = this.store.values();
+      if (refused !== undefined || !values) return this.failure.set({ kind: "unsaved", reason: refused ?? "" });
+      const { resolved, engines } = await this.transport.status();
+      if (turn !== this.turn) return;
+      const engine = engines.find((one) => one.id === resolved);
+      if (engine && !engine.usable) {
+        this.engine.set("");
+        return this.failure.set({ kind: "unusable", reason: engine.reason ?? "voice.engine.unavailable" });
+      }
       this.engine.set(resolved);
       await this.run.start({
         engine: resolved,
@@ -92,7 +105,11 @@ export class DcfHarnessVoiceCaptureTestComponent {
     this.stopBar();
     try {
       const result = await this.run.stop();
-      if (turn === this.turn) this.result.set(result);
+      if (turn === this.turn) {
+        this.result.set(result);
+        // The server may have answered with another engine than the one asked about.
+        this.engine.set(result.engine as VoiceEngineId);
+      }
     } catch (error: unknown) {
       if (turn === this.turn) this.fail(error);
     }
@@ -100,7 +117,9 @@ export class DcfHarnessVoiceCaptureTestComponent {
   }
 
   protected escape(): void {
-    if (this.starting() || this.run.phase() !== "idle") this.cancel();
+    if (!this.starting() && this.run.phase() === "idle") return;
+    this.cancel();
+    keepFocus(this.host.nativeElement);
   }
 
   private cancel(): void {
@@ -113,7 +132,9 @@ export class DcfHarnessVoiceCaptureTestComponent {
   private fail(error: unknown): void {
     const kind = error instanceof VoiceCaptureError ? error.kind : "refused";
     this.cancel();
-    if (kind !== "cancelled") this.failure.set({ kind, reason: reasonOf(error) });
+    // A refusal of the server may name why an engine is not usable by its translation key.
+    const reason = reasonOf(error).replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key));
+    if (kind !== "cancelled") this.failure.set({ kind, reason });
   }
 
   private stopBar(): void {

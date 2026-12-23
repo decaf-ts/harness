@@ -65,7 +65,8 @@ function server() {
     items: [model("small"), model("parakeet-tdt-0.6b-v3")] as ReturnType<typeof model>[],
     rows: [] as VoiceHealthRow[],
     stored: () => stored,
-    status: vi.fn(async () => ({ resolved: api.resolved })),
+    engines: [] as { id: string; usable: boolean; reason?: string }[],
+    status: vi.fn(async () => ({ resolved: api.resolved, engines: api.engines })),
     settings: vi.fn(async () => ({ ...stored })),
     save: vi.fn(async (patch: object) => ({ ...(stored = { ...stored, ...patch }) })),
     gpu: vi.fn(async () => ({ card: api.card, ...api.gpuView })),
@@ -238,6 +239,12 @@ describe("voice section of the settings", () => {
     type("silenceSeconds", "99");
     await until(() => expect(text('[data-testid="voice-recognition"] [role="alert"]')).toBe("silenceSeconds must be a number from 0 to 30"));
     expect(input("silenceSeconds").value).toBe("99");
+    // Emptied after the refusal: the saved value and no reason.
+    type("silenceSeconds", "");
+    await settle();
+    expect(input("silenceSeconds").value).toBe("3");
+    expect(all('[data-testid="voice-recognition"] [role="alert"]')).toHaveLength(0);
+    expect(api.save).toHaveBeenCalledTimes(2);
   });
 
   it("C5 sends the remote engine again once it has an address", async () => {
@@ -642,5 +649,74 @@ describe("voice section of the settings", () => {
     await click(button("voice-test-stop"));
     await until(() => expect(id("voice-test-result")).not.toBeNull());
     expect(insert).not.toHaveBeenCalled();
+  });
+
+  const status = (): string => text('[data-testid="voice-test-status"]');
+
+  it("C20 names the engine that answered", async () => {
+    const api = await open();
+    api.resolved = "parakeet";
+    await click(button("voice-test-start"));
+    await until(() => expect(status()).toBe("Gravando · Parakeet local"));
+    await click(button("voice-test-stop"));
+    await until(() => expect(id("voice-test-result")).not.toBeNull());
+    expect(status()).toBe("Mecanismo: Whisper local");
+  });
+
+  it("C20 waits for the choice just made to be saved", async () => {
+    const api = await open();
+    let saved: () => void = () => undefined;
+    api.save.mockImplementationOnce(async (patch) => {
+      await new Promise<void>((resolve) => (saved = resolve));
+      api.set(patch);
+      api.resolved = "parakeet";
+      return { ...api.stored() };
+    });
+    await pick("backend", "Parakeet local");
+    await click(button("voice-test-start"));
+    expect(api.status).not.toHaveBeenCalled();
+    saved();
+    await until(() => expect(status()).toBe("Gravando · Parakeet local"));
+  });
+
+  it("C23 does not test a refused choice, and says why", async () => {
+    const api = await open();
+    api.save.mockRejectedValueOnce(new Error("A remote backend requires a transcription endpoint"));
+    await pick("backend", "Compatível com OpenAI");
+    await click(button("voice-test-start"));
+    await until(() =>
+      expect(text('[data-testid="voice-test-error"]')).toBe(
+        "O teste usa o que está salvo, e uma escolha foi recusada: A remote backend requires a transcription endpoint"
+      )
+    );
+    expect(browser.getUserMedia).not.toHaveBeenCalled();
+    expect(api.status).not.toHaveBeenCalled();
+  });
+
+  it("C23 does not open the microphone for an engine that cannot run", async () => {
+    const api = await open();
+    api.engines = [{ id: "whisper", usable: false, reason: "voice.engine.noModel" }];
+    await click(button("voice-test-start"));
+    await until(() =>
+      expect(text('[data-testid="voice-test-error"]')).toBe("Este mecanismo não pode ser usado agora: O modelo não está instalado")
+    );
+    expect(browser.getUserMedia).not.toHaveBeenCalled();
+    // The same key inside a refusal of the server.
+    api.engines = [];
+    api.transcribe.mockRejectedValue(new Error('The engine "whisper" is not usable: voice.engine.noModel'));
+    await click(button("voice-test-start"));
+    await until(() => expect(id("voice-test-stop")).not.toBeNull());
+    await click(button("voice-test-stop"));
+    await until(() => expect(text('[data-testid="voice-test-error"]')).toContain("not usable: O modelo não está instalado"));
+  });
+
+  it("C25 keeps the keyboard in the card after Escape", async () => {
+    await open();
+    await click(button("voice-test-start"));
+    await until(() => expect(id("voice-test-stop")).not.toBeNull());
+    button("voice-test-stop").focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await settle();
+    await until(() => expect(document.activeElement).toBe(button("voice-test-start")));
   });
 });

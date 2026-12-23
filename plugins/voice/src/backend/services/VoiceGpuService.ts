@@ -146,8 +146,9 @@ export class VoiceGpuService extends Service {
       if (now === "ready" || RUNNING.includes(now)) state = now;
       if (RUNNING.includes(now)) progress = install?.progress;
     }
-    if (this.turningOn && state === "absent") state = "downloading";
-    else if (!this.turningOn && state === "absent" && this.failures.size) state = "failed";
+    // While it is turned on it runs, also after the pack is ready and until the driver is saved.
+    if (this.turningOn) state = RUNNING.includes(state) ? state : "downloading";
+    else if (state === "absent" && this.failures.size) state = "failed";
     return {
       card,
       variants,

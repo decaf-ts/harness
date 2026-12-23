@@ -6,6 +6,8 @@ import { assertSecureContext, VoiceCaptureError, type VoiceCaptureFailure } from
 
 /** Longest wait for the browser to end after `stop`. */
 const END_LIMIT_MS = 3000;
+/** Times in a row the browser is asked again without it listening. */
+const RESTARTS = 3;
 
 interface SpeechResultEvent {
   readonly results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
@@ -18,6 +20,9 @@ interface SpeechApi {
   onresult: ((event: SpeechResultEvent) => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
+  onstart: (() => void) | null;
+  onaudiostart: (() => void) | null;
+  onspeechstart: (() => void) | null;
   start(): void;
   stop(): void;
   abort(): void;
@@ -27,7 +32,9 @@ interface SpeechApi {
 export interface BrowserSpeechListener {
   /** The text so far, at each result. */
   live(text: string): void;
-  /** The browser stopped listening by itself, or failed. */
+  /** The browser listens now (the permission is given), or hears someone begin to speak. */
+  heard(): void;
+  /** The browser failed, or stopped by itself and does not start again. */
   ended(failure?: VoiceCaptureError): void;
 }
 
@@ -42,7 +49,8 @@ const FAILURES: Readonly<Record<string, VoiceCaptureFailure>> = {
 
 /**
  * @description One listening of the browser
- * @summary No audio goes to our server: the browser recognises by itself.
+ * @summary No audio goes to our server: the browser recognises by itself. When it ends a
+ * listening on its own it is started again, and the text so far is kept (DSH `MicButton.tsx`).
  * @class BrowserSpeech
  */
 export class BrowserSpeech {
@@ -66,11 +74,18 @@ export class BrowserSpeech {
     if (!Api) throw new VoiceCaptureError("noRecognition");
     const api = new Api();
     let failure: VoiceCaptureError | undefined;
+    let restarts = 0;
+    let before = "";
+    api.onstart = api.onaudiostart = () => {
+      restarts = 0;
+      listener.heard();
+    };
+    api.onspeechstart = () => listener.heard();
     api.lang = language;
     api.continuous = true;
     api.interimResults = true;
     api.onresult = (event) => {
-      this.text = Array.from(event.results, (result) => result[0]?.transcript?.trim() ?? "")
+      this.text = [before, ...Array.from(event.results, (result) => result[0]?.transcript?.trim() ?? "")]
         .filter(Boolean)
         .join(" ");
       listener.live(this.text);
@@ -80,11 +95,22 @@ export class BrowserSpeech {
       if (kind) failure = new VoiceCaptureError(kind, event.error);
     };
     api.onend = () => {
+      if (!this.done && !failure && ++restarts <= RESTARTS) {
+        before = this.text;
+        try {
+          api.start();
+          return;
+        } catch {
+          // A browser that does not start again has ended.
+        }
+      }
       this.api = undefined;
       if (this.done) this.done();
       else listener.ended(failure);
     };
     this.api = api;
+    this.done = undefined;
+    this.text = "";
     api.start();
   }
 
@@ -108,7 +134,7 @@ export class BrowserSpeech {
     const api = this.api;
     this.api = undefined;
     if (!api) return;
-    api.onresult = api.onerror = api.onend = null;
+    api.onresult = api.onerror = api.onend = api.onstart = api.onaudiostart = api.onspeechstart = null;
     api.abort();
     this.done?.();
   }

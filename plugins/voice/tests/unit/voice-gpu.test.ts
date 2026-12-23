@@ -94,6 +94,18 @@ describe("voice graphics card", () => {
     expect((await stack.gpu.view()).failures.map((failure) => failure.reason.trim())).toEqual(["one", "two"]);
   });
 
+  it("runs until the driver is saved, so a screen does not stop asking before", async () => {
+    stack = await voiceStack({ gpu: { run: card, node: loader("late", {}), pollMs: 100 } });
+    await stack.gpu.enable();
+    const early: unknown[] = [];
+    await until(async () => {
+      const view = await stack.gpu.view();
+      if (view.state === "ready" && !view.variant) early.push(view);
+      return view.state === "ready" && view.variant === "cuda";
+    });
+    expect(early).toEqual([]);
+  });
+
   it("C16 names the packages of a missing library", async () => {
     const libraries = [
       ["libvulkan.so.1", "libvulkan1"],

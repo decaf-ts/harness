@@ -180,7 +180,9 @@
       "notSecure": "O acesso ao microfone exige HTTPS ou localhost. Abra a aplicação por um desses endereços.",
       "noRecognition": "Este navegador não reconhece fala. Escolha outro mecanismo em Reconhecimento.",
       "refused": "O servidor recusou a transcrição: {reason}",
-      "cancelled": ""
+      "cancelled": "",
+      "unsaved": "O teste usa o que está salvo, e uma escolha foi recusada: {reason}",
+      "unusable": "Este mecanismo não pode ser usado agora: {reason}"
     }
   },
   "settings": {

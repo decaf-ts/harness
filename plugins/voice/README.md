@@ -75,7 +75,7 @@ second while something installs.
 `DictationRun` (`src/ui/helpers/dictation.ts`) is the capture of the browser: it records
 (`recorder.ts`), cuts at pauses, sends each piece to `POST /voice/transcriptions` (a second try
 for a failed one) and joins the texts; with the browser engine it uses the speech recognition of
-the browser (`browser-speech.ts`) and sends no audio to the harness. The capture test uses it and
+the browser (`browser-speech.ts`), started again when it ends on its own (at most 3 times in a row without listening), with silence counted only once it listens and sends no audio to the harness. The capture test uses it and
 never writes in the chat. It needs HTTPS or localhost.
 
 ## FFmpeg

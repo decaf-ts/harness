@@ -43,7 +43,7 @@
       }
       @if (failure(); as problem) {
         <p [class]="theme.error" role="alert" data-testid="voice-test-error">
-          {{ "voice.capture." + problem.kind | translate: { reason: problem.reason } }}
+          {{ "voice.capture." + problem.kind | translate: { reason: (problem.reason | translate) } }}
         </p>
       }
     </div>

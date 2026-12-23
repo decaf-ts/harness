@@ -35,6 +35,20 @@ export class DcfHarnessVoiceSettingsService {
   /** Goes up when something was installed or removed, so the other cards read again. */
   readonly installs = signal(0);
 
+  /** The row as the server has it. */
+  private stored: VoiceSettingsValues | null = null;
+
+  /** Resolves once no save is left to send. */
+  settled(): Promise<void> {
+    return this.queue.settled(KEY);
+  }
+
+  /** Puts the saved value of a field back, and forgets why it was refused. */
+  revert(field: keyof VoiceSettingsValues): void {
+    this.clear([field]);
+    this.values.update((values) => values && ({ ...values, [field]: this.stored?.[field] } as VoiceSettingsValues));
+  }
+
   /** Reads them again; a save still waiting goes first. */
   async load(): Promise<void> {
     this.values.set(null);
@@ -42,7 +56,8 @@ export class DcfHarnessVoiceSettingsService {
     this.errors.set({});
     try {
       await this.queue.settled(KEY);
-      this.values.set((await withinLimit(this.transport.settings())) as VoiceSettingsValues);
+      this.stored = (await withinLimit(this.transport.settings())) as VoiceSettingsValues;
+      this.values.set(this.stored);
     } catch (error: unknown) {
       this.loadError.set(reasonOf(error));
     }
@@ -80,6 +95,7 @@ export class DcfHarnessVoiceSettingsService {
 
   /** The stored row, under what was typed and refused or still waits. */
   private merge(stored: VoiceSettings): void {
+    this.stored = stored as VoiceSettingsValues;
     const shown = this.values() as Record<string, unknown> | null;
     const typed = Object.fromEntries(Object.keys(this.errors()).map((key) => [key, shown?.[key]]));
     this.values.set({ ...stored, ...typed, ...this.queue.waiting<object>(KEY) } as VoiceSettingsValues);

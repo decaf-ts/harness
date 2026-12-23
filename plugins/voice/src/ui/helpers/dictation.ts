@@ -83,6 +83,7 @@ export class DictationRun {
     this.abort = abort;
     this.options = options;
     this.live.set("");
+    this.heard = Infinity;
     const { settings } = options;
     let ended = false;
     const end = (failure?: VoiceCaptureError): void => {
@@ -99,6 +100,7 @@ export class DictationRun {
             this.heard = Date.now();
             this.live.set(text);
           },
+          heard: () => (this.heard = Date.now()),
           ended: end,
         });
       } else {
@@ -112,11 +114,12 @@ export class DictationRun {
       throw error;
     }
     this.phase.set("recording");
-    this.heard = Date.now();
+    // The browser may still be asking for the permission: its silence counts from when it listens.
+    if (options.engine !== "browser") this.heard = Date.now();
     const silence = settings.silenceSeconds * 1000;
     if (silence > 0) {
       this.meter = setInterval(() => {
-        // The browser gives no level: what it recognised last is what was heard.
+        // The browser gives no level: the last speech it told of or recognised is what was heard.
         if (this.recorder && this.level() > settings.noiseGate) this.heard = Date.now();
         else if (Date.now() - this.heard >= silence) end();
       }, LEVEL_MS);

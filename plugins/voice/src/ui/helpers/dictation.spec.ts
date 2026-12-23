@@ -81,6 +81,54 @@ describe("DictationRun", () => {
     expect(onEnd).toHaveBeenCalledOnce();
   });
 
+  it("C22 counts the silence of the browser only once it listens, and speech as voice", async () => {
+    const onEnd = vi.fn();
+    await run.start(options({}, { engine: "browser", onEnd }));
+    const speech = browser.speeches.at(-1)!;
+    // The permission is still asked.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(onEnd).not.toHaveBeenCalled();
+    speech.onstart!();
+    await vi.advanceTimersByTimeAsync(1400);
+    speech.onspeechstart!();
+    await vi.advanceTimersByTimeAsync(1400);
+    expect(onEnd).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(onEnd).toHaveBeenCalledOnce();
+
+    onEnd.mockClear();
+    await run.start(options({}, { engine: "browser", onEnd }));
+    browser.speeches.at(-1)!.onaudiostart!();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it("C22 goes on when the browser ends by itself, keeping the text, up to a limit", async () => {
+    const onEnd = vi.fn();
+    await run.start(options({ silenceSeconds: 0 }, { engine: "browser", onEnd }));
+    const speech = browser.speeches.at(-1)!;
+    speech.onstart!();
+    speech.say("bom");
+    speech.onend!();
+    expect(speech.start).toHaveBeenCalledTimes(2);
+    speech.onstart!();
+    speech.say("dia");
+    expect(run.live()).toBe("bom dia");
+    expect(onEnd).not.toHaveBeenCalled();
+    // Three times in a row without listening are tried; then it ends.
+    for (let turn = 0; turn < 4; turn += 1) speech.onend!();
+    expect(speech.start).toHaveBeenCalledTimes(5);
+    expect(onEnd).toHaveBeenCalledOnce();
+    expect(await run.stop()).toMatchObject({ text: "bom dia" });
+
+    await run.start(options({ silenceSeconds: 0 }, { engine: "browser", onEnd }));
+    const refused = browser.speeches.at(-1)!;
+    refused.onerror!({ error: "not-allowed" });
+    refused.onend!();
+    expect(refused.start).toHaveBeenCalledOnce();
+    expect(onEnd).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "denied" }));
+  });
+
   it("C24 loses only the piece that failed", async () => {
     browser.seconds = 50;
     let call = 0;

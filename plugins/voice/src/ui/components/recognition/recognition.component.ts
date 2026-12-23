@@ -82,10 +82,11 @@ export class DcfHarnessVoiceRecognitionComponent {
   /** An emptied number is not sent, and the saved one comes back. */
   protected count(field: NumberField, event: Event): void {
     const input = event.target as HTMLInputElement;
-    const saved = this.store.values()?.[field];
-    // After the library field has written its own emptied value.
-    if (input.value.trim() === "") queueMicrotask(() => (input.value = String(saved)));
-    else if (Number(input.value) !== saved) void this.store.save({ [field]: Number(input.value) });
+    if (input.value.trim() === "") {
+      if (this.store.errors()[field]) this.store.revert(field);
+      // After the library field has written its own emptied value.
+      queueMicrotask(() => (input.value = String(this.store.values()?.[field])));
+    } else if (Number(input.value) !== this.store.values()?.[field]) void this.store.save({ [field]: Number(input.value) });
   }
 
   protected restore(): void {
