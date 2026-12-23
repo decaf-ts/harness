@@ -20,6 +20,8 @@ export interface FakeClaudeState {
   usage?: Record<string, unknown>;
   /** The program starts a child and never ends by itself. */
   hang?: boolean;
+  /** How it answers a message; with `hang`, it starts a child and never ends the answer. */
+  turn?: { session?: string; text?: string; hang?: boolean };
 }
 
 /** One start of the fake program. */

@@ -40,8 +40,28 @@ const answers = {
 };
 
 /**
+ * Answers one message with `state.turn`: its session, its text and its tokens. With `hang`, it
+ * starts a child in its group, writes it in `fake-calls.jsonl` and never ends the answer.
+ */
+function answer() {
+  const { session = "fake-session", text = "one", hang } = state.turn ?? {};
+  const say = (value) => console.log(JSON.stringify({ ...value, session_id: session }));
+  say({ type: "system", subtype: "init" });
+  const delta = { type: "text_delta", text };
+  say({ type: "stream_event", parent_tool_use_id: null, event: { type: "content_block_delta", index: 0, delta } });
+  if (hang) {
+    const child = spawn("sleep", ["300"], { stdio: "ignore" }).pid;
+    appendFileSync(join(__dirname, "fake-calls.jsonl"), `${JSON.stringify({ ...call, child })}\n`);
+    setInterval(() => undefined, 1000);
+    return;
+  }
+  const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 3, cache_creation_input_tokens: 2 };
+  say({ type: "result", subtype: "success", is_error: false, result: text, usage });
+}
+
+/**
  * The start of the Agent SDK: one JSON message a line, on both sides. Every message received is
- * written in `fake-input.jsonl`; only control requests are answered.
+ * written in `fake-input.jsonl`; control requests and messages of the user are answered.
  */
 function stream() {
   const controls = {
@@ -60,6 +80,7 @@ function stream() {
     .on("line", (line) => {
       appendFileSync(join(__dirname, "fake-input.jsonl"), `${line}\n`);
       const message = JSON.parse(line);
+      if (message.type === "user") return answer();
       if (message.type !== "control_request") return;
       const response = {
         subtype: "success",
