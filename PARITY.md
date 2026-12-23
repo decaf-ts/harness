@@ -1465,6 +1465,9 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
   every scanned folder (`PluginLoaderService.scanRoot`, `compiledSourcePluginDirs`, `bin/plugin-list.mjs`, `bin/mmpm.cjs`), and it left the root dependencies and the
   marketplace catalog. It has a settings model (`harness_dummy_settings`), as the example of the settings page,
   which it draws as a layout with tabs and cards (`src/ui/layout`), and a list of records (`harness_dummy_notes`, `/dummy/notes`).
+- **Changed (settings pages, no upstream counterpart):** the page of a plugin that is off is drawn complete and disabled, reads and saves nothing, and its first row
+  switches the plugin; a locked plugin has no such row. Layouts opt in with `static drawnWhileOff` (the dummy); the others keep the page with the switch only.
+  Sections and layouts save through `HarnessSettingsHandler` of the core plugin.
 
 ## Workspace right panel: memory only, hooks and unsaved text
 
