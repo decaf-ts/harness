@@ -28,9 +28,9 @@ const oldNames = (folder: string): { className: string; tag: string } => {
   const old = MOVED_FROM[folder].split("/").pop() as string;
   const prefix = old.startsWith("harness-") ? "Dcf" : "DcfChat";
   const className = old.startsWith("chat-") ? `Dcf${pascal(old)}Component` : `${prefix}${pascal(old)}Component`;
-  // Two of the old classes did not follow the prefix of the rest.
-  const irregular: Record<string, string> = { "harness-at-file-picker": "HarnessAtFilePickerComponent", "harness-workspace-chat": "HarnessWorkspaceChatComponent" };
-  return { className: irregular[old] ?? className, tag: `ngx-decaf-${old}` };
+  // Two of the old classes took no `Dcf` prefix.
+  const bare = old === "harness-at-file-picker" || old === "harness-workspace-chat";
+  return { className: bare ? `${pascal(old)}Component` : className, tag: `ngx-decaf-${old}` };
 };
 
 describe("the move of the chat into its plugin", () => {
