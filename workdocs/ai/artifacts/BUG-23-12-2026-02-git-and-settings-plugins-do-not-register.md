@@ -20,8 +20,8 @@ Finding why the command line suites failed (DECAF-895, review of the providers s
 `PluginLoaderService.activateAll` only logs it. `applyPatchOverlay`, reached when the user's
 `harness.patch.json` enables the plugin, lets it through and the whole boot fails.
 
-Reproduce: point `HARNESS__HOME` at a folder whose `harness.patch.json` enables
-`@decaf-ts/harness-git`, then `harness run x --provider mock --persistence ram`.
+Reproduce (from the sources under jest; the built ESM CLI registers git and does not fail): point `HARNESS__HOME` at a folder whose `harness.patch.json` enables
+`@decaf-ts/harness-git`, then run `tests/unit/cli/exit-codes.test.ts` with that variable set.
 
 ## Suggested fix
 
