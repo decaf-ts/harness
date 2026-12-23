@@ -80,7 +80,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 
 | Package | What it adds |
 |:--|:--|
-| `plugins/dummy` | The smallest complete plugin, the model to copy for a new one: `GET /dummy/ping`, a Click me tab in the right panel of the Workspace page, the `dummy.echo` command and a settings page. Reference only (`decaf.plugin.reference`): the server and the application do not find it. |
+| `plugins/dummy` | The plugin to copy for a new one: `GET /dummy/ping`, a Click me tab in the right panel of the Workspace page, the `dummy.echo` command, a list of notes (`/dummy/notes`) and a settings page in its two forms, a model and a layout. Reference only (`decaf.plugin.reference`): the server and the application do not find it. |
 
 ## Package READMEs
 
