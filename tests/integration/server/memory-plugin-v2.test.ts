@@ -73,7 +73,7 @@ describe("harness server integration: memory plugin v2 contribution lifecycle", 
       );
       report.assertToBeDefined(panel, "memory.settings panel in catalog");
       report.assertToBe("memory", panel?.pluginId, "panel plugin id");
-      report.assertToBe("sidebar", panel?.slot, "panel slot");
+      report.assertToBe("sidebar.settings", panel?.slot, "panel slot");
       report.assertToBe("MemorySettings", panel?.component, "panel component");
 
       const memory = await libService<Record<string, any>>("harness-memory");

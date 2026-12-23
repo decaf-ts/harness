@@ -56,14 +56,14 @@
     },
     "./ui": {
       "import": {
-        "types": "./lib/types/ui/index.d.mts",
-        "default": "./lib/esm/ui/index.js"
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
       },
       "require": {
-        "types": "./lib/types/ui/index.d.cts",
-        "default": "./lib/cjs/ui/index.cjs"
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
       },
-      "default": "./lib/esm/ui/index.js"
+      "default": "./lib/esm/shared/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -83,7 +83,13 @@
         "skills",
         "events"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "settings": {
+        "id": "memory.settings",
+        "title": "Memory",
+        "description": "Configure layered memory providers and strategy.",
+        "order": 7
+      }
     }
   },
   "scripts": {
@@ -125,7 +131,8 @@
     "@decaf-ts/ui-decorators": "^1.8.0",
     "reflect-metadata": "^0.2.2",
     "@decaf-ts/for-nest": "^1.2.0",
-    "@nestjs/common": "^12.5.1"
+    "@nestjs/common": "^12.5.1",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.0"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -152,5 +159,17 @@
     "llm",
     "typescript",
     "ts"
-  ]
+  ],
+  "peerDependencies": {
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/harness-core": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    }
+  }
 }

@@ -1,179 +1,182 @@
+/**
+ * @module harness-memory/shared/models/MemorySettings
+ * @description The one model of the memory settings: what is stored and what the settings screen draws.
+ */
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { MEMORY_SETTINGS_TABLE } from "../constants";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import { MemoryEnvironment } from "../config";
+import { DEFAULT_MEMORY_SNAPSHOT_MAX_CHARACTERS, DEFAULT_MEMORY_VIEW_BUDGET } from "../constants";
+import { MEMORY_SETTINGS_TABLE } from "../constants";
 
-/**
- * @description Identifier of the memory settings client contribution
- * @const MEMORY_SETTINGS_PANEL_ID
- * @type {string}
- * @category Plugins
- * @memberOf module:harness-memory
- */
+/** Id of the `@panel` of the settings section. */
 export const MEMORY_SETTINGS_PANEL_ID = "memory.settings";
 
-/**
- * @description Primary key of the memory settings singleton row
- * @const MEMORY_SETTINGS_ID
- * @type {string}
- * @category Plugins
- */
+/** Values of the settings, as stored and as the routes answer them. */
+export interface MemorySettingsData {
+  id: string;
+  workingEnabled: boolean;
+  projectEnabled: boolean;
+  crossSessionEnabled: boolean;
+  viewEnabled: boolean;
+  snapshotEnabled: boolean;
+  viewRoute: boolean;
+  viewAction: boolean;
+  skillsEnabled: boolean;
+  skillsEvolution: boolean;
+  skillsCustomRoot: string;
+  maxProjectionCharacters: number;
+  maxSnapshotCharacters: number;
+}
+
+/** Primary key of the settings singleton row. */
 export const MEMORY_SETTINGS_ID = "memory";
 
+/** What the form shows before the server answers. */
+export const DEFAULT_MEMORY_SETTINGS: MemorySettingsData = {
+  id: MEMORY_SETTINGS_ID,
+  workingEnabled: true,
+  projectEnabled: true,
+  crossSessionEnabled: true,
+  viewEnabled: true,
+  snapshotEnabled: true,
+  viewRoute: true,
+  viewAction: true,
+  skillsEnabled: true,
+  skillsEvolution: true,
+  skillsCustomRoot: "",
+  maxProjectionCharacters: DEFAULT_MEMORY_VIEW_BUDGET.maxProjectionCharacters,
+  maxSnapshotCharacters: DEFAULT_MEMORY_SNAPSHOT_MAX_CHARACTERS,
+};
+
 /**
- * @description Read-only project of the active memory configuration
- * @summary A config-backed settings model registered under the `harness_memory_settings` table. Its values mirror
- * {@link MemoryEnvironment} so the shared decaf model renderer can show the
- * active layer, View, snapshot, tool and skill gates through the plugin's
- * `memory.settings` panel. Editing happens through `MEMORY__...` environment
- * variables; the model carries no write path.
- * @param {ModelArg<MemorySettings>} [data] - optional initial field values.
+ * @description Persisted memory settings (one singleton row)
+ * @summary The environment is in force until a row is saved.
+ * @param {ModelArg<MemorySettings>} [data] - optional initial values.
  * @class MemorySettings
  * @extends Model
  * @category Plugins
- * @memberOf module:harness-memory
- * @example
- * ```typescript
- * import { MemorySettings } from "@decaf-ts/harness-memory";
- *
- * const settings = new MemorySettings();
- * console.log(settings.enabled, settings.workingEnabled);
- * ```
  */
+// The `@panel` feeds the catalogue of the server, where the settings page reads the title and the order of the section.
+// `decaf.plugin.settings` of package.json repeats them for when the plugin is off.
 @table(MEMORY_SETTINGS_TABLE)
-@panel({
-  id: MEMORY_SETTINGS_PANEL_ID,
-  slot: "sidebar",
-  title: "Memory",
-  description: "Configure layered memory providers and strategy.",
-  order: 45,
-  weight: 1,
-  width: "md",
-  collapsible: true,
-  props: { modelId: "memory" },
-})
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-memory-settings-model" })
+@panel({ id: MEMORY_SETTINGS_PANEL_ID, pluginId: "memory", slot: "sidebar.settings", title: "Memory", description: "Configure layered memory providers and strategy.", order: 7 })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-memory-settings-model" })
 @model()
 export class MemorySettings extends Model {
+  static readonly description = "Persisted memory plugin settings.";
+
   constructor(data?: ModelArg<MemorySettings>) {
     super(data);
+    // `Model` ignores what `super` gets: after this constructor, `@model()` writes the given `data`
+    // over the defaults and skips what is `undefined`.
+    Object.assign(this, DEFAULT_MEMORY_SETTINGS);
   }
 
   /** Fixed singleton id; always {@link MEMORY_SETTINGS_ID}. */
   @pk()
-  @uielement("ngx-decaf-crud-field", {
-    label: "Id",
-    hidden: ["create", "update", "read", "delete"],
-  })
-  id: string = MEMORY_SETTINGS_ID;
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "settings.memory.id.label" })
+  id!: string;
 
-  /** Master switch for the plugin. */
+  /** The switch of the plugin in the settings page; never stored. */
+  @uielement("ngx-decaf-harness-settings-item", { label: "settings.memory.enabled.label", switcher: true })
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Master switch",
+  enabled?: boolean;
+
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.workingEnabled.label",
+    helperText: "settings.memory.workingEnabled.description",
     switcher: true,
   })
-  enabled: boolean = MemoryEnvironment.memory.enabled;
+  workingEnabled!: boolean;
 
-  /** Whether the in-process working layer is active. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Working layer",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.projectEnabled.label",
+    helperText: "settings.memory.projectEnabled.description",
     switcher: true,
   })
-  workingEnabled: boolean = MemoryEnvironment.memory.working.enabled;
+  projectEnabled!: boolean;
 
-  /** Whether the persisted project layer is active. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Project layer",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.crossSessionEnabled.label",
+    helperText: "settings.memory.crossSessionEnabled.description",
     switcher: true,
   })
-  projectEnabled: boolean = MemoryEnvironment.memory.project.enabled;
+  crossSessionEnabled!: boolean;
 
-  /** Whether the persisted cross-session layer is active. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Cross-session layer",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.viewEnabled.label",
+    helperText: "settings.memory.viewEnabled.description",
     switcher: true,
   })
-  crossSessionEnabled: boolean = MemoryEnvironment.memory.crossSession.enabled;
+  viewEnabled!: boolean;
 
-  /** Whether per-turn View composition is active. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "View composition",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.snapshotEnabled.label",
+    helperText: "settings.memory.snapshotEnabled.description",
     switcher: true,
   })
-  viewEnabled: boolean = MemoryEnvironment.memory.view.enabled;
+  snapshotEnabled!: boolean;
 
-  /** Whether the runtime snapshot is rendered into the prompt. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Snapshot rendering",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.viewRoute.label",
+    helperText: "settings.memory.viewRoute.description",
     switcher: true,
   })
-  snapshotEnabled: boolean = MemoryEnvironment.memory.snapshot.enabled;
+  viewRoute!: boolean;
 
-  /** Whether `mnemon_view_route` is registered. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "View route tool",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.viewAction.label",
+    helperText: "settings.memory.viewAction.description",
     switcher: true,
   })
-  viewRoute: boolean = MemoryEnvironment.memory.tools.viewRoute;
+  viewAction!: boolean;
 
-  /** Whether the approval-gated `mnemon_view_action` is registered. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "View action tool",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.skillsEnabled.label",
+    helperText: "settings.memory.skillsEnabled.description",
     switcher: true,
   })
-  viewAction: boolean = MemoryEnvironment.memory.tools.viewAction;
+  skillsEnabled!: boolean;
 
-  /** Whether the memory-backed skill provider is registered. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Memory skills",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.skillsEvolution.label",
+    helperText: "settings.memory.skillsEvolution.description",
     switcher: true,
   })
-  skillsEnabled: boolean = MemoryEnvironment.memory.skills.enabled;
+  skillsEvolution!: boolean;
 
-  /** Whether the memory-backed skill evolution surface (rename/merge) is enabled. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Skill evolution",
-    switcher: true,
-  })
-  skillsEvolution: boolean = MemoryEnvironment.memory.skills.evolution;
-
-  /** Optional filesystem root exposed as the custom skill layer. */
-  @prop()
-  @uielement("ngx-decaf-crud-field", {
-    label: "Custom skill root",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.skillsCustomRoot.label",
+    helperText: "settings.memory.skillsCustomRoot.description",
     type: "text",
   })
-  skillsCustomRoot: string = MemoryEnvironment.memory.skills.customRoot ?? "";
+  skillsCustomRoot!: string;
 
-  /** Maximum characters of eagerly projected memory. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
-    label: "Max projection characters",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.maxProjectionCharacters.label",
     type: "number",
   })
-  maxProjectionCharacters: number =
-    MemoryEnvironment.memory.view.maxProjectionCharacters;
+  maxProjectionCharacters!: number;
 
-  /** Maximum characters rendered into the runtime snapshot. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
-    label: "Max snapshot characters",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.memory.maxSnapshotCharacters.label",
     type: "number",
   })
-  maxSnapshotCharacters: number =
-    MemoryEnvironment.memory.snapshot.maxCharacters;
+  maxSnapshotCharacters!: number;
 }

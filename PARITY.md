@@ -615,9 +615,9 @@ keeps the user's plain `@path` prose.
   `GenuiSettings` model), `backend/` (prompt sections, tools, skill provider,
   action/asset/fence-feedback services, controller, bundle), and `ui/`
   (client-facing contribution surface re-exporting the shared model and spec).
-- Contribution: the `@panel({ id: "genui.settings", slot: "sidebar", … })`
-  decorator on `GenuiSettings` replaces manual UI registration and the loader v2
-  entry scan publishes it to the server contribution catalog. The imperative
+- Settings (harness addition): `GenuiSettings` is a stored model, saved through `/genui/settings` and
+  drawn by the plugin's `HarnessPlugin`; the `GENUI__...` environment holds until a row is saved.
+  The imperative
   backend registrations (prompt sections, tools, skill provider, services,
   turn-stopping hook, `/genui` controller) stay in the `genuiBundle` escape
   hatch because they are not model metadata.
@@ -675,9 +675,9 @@ identity; it still bounds every session with the same caps.
   decorated `MemoryEntry` + `MemorySettings` models), `backend/` (services,
   provider registry, local provider, strategy, tools, skill provider, bundle),
   and `ui/` (client-facing re-export of the shared models).
-- Contribution: the `@panel({ id: "memory.settings", slot: "sidebar", … })`
-  decorator on `MemorySettings` replaces manual UI registration and the loader
-  v2 entry scan publishes it to the server contribution catalog; `MemoryEntry`
+- Settings (harness addition): `MemorySettings` is a stored model, saved through `/memory/settings` and
+  drawn by the plugin's `HarnessPlugin`; the `MEMORY__...` environment holds until a row is saved.
+  `MemoryEntry`
   persists via `harness_memory_entries` and carries the shared renderer
   metadata. The imperative backend registrations (model, provider, View and
   snapshot config, prompt sections, `agent/pre-step`, tools, skill provider)
@@ -720,10 +720,9 @@ and memory-spaces cloud providers.
   input, SSRF network guard, provider chain, vision service, tool, skill
   provider, subprocess helper, bundle) and `ui/` (client-facing re-export of
   the shared settings model). Root files are thin re-export shims.
-- Contribution: the `@panel({ id: "modlens.settings", slot: "sidebar", … })`
-  decorator on `ModlensSettings` replaces manual UI registration and the loader
-  v2 entry scan publishes it to the server contribution catalog; it mirrors the
-  read-only environment config and never includes provider keys. The vision
+- Settings (harness addition): `ModlensSettings` is a stored model, saved through `/modlens/settings` and
+  drawn by the plugin's `HarnessPlugin`; the `MODLENS__...` environment holds until a row is saved.
+  The vision
   tool, bundled skill provider and prompt section remain imperative
   registrations in the `modlensBundle` escape hatch.
 - Activation posture: allowlist-only, identical to the other plugins.
@@ -999,13 +998,13 @@ declarations, and theme isolation, but the plugin panel outlet that would mount
 Decorator example (real first-party panel):
 
 ```ts
-@panel({ id: "memory.settings", slot: "sidebar", order: 45, weight: 1, width: "md", collapsible: true, props: { modelId: "memory" } })
-@uimodel("ngx-decaf-memory-settings")
+@panel({ id: MEMORY_SETTINGS_PANEL_ID, pluginId: "memory", slot: "sidebar.settings", title: "Memory", description: "...", order: 7 })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-memory-settings-model" })
 @model()
 export class MemorySettings extends ... {}
 ```
 
-(`plugins/memory/src/shared/models/MemorySettings.ts:48-61`; the same
+(`plugins/memory/src/shared/models/MemorySettings.ts`; the same
 pattern is in `plugins/files/src/shared/models/FilesSettings.ts:54-67`.)
 
 Manifest example:

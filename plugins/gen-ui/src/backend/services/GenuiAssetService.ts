@@ -104,14 +104,14 @@ export class GenuiAssetService extends Service {
    * @return {void}
    */
   configure(
-    directory: string,
+    directory: string | undefined,
     ...args: MaybeContextualArg<any>
   ): void {
     const { log: ctxLog } = this.logCtx(
       withGenuiContext(args),
       this.configure
     );
-    this.directory = resolve(directory);
+    this.directory = directory === undefined ? undefined : resolve(directory);
     ctxLog.debug(`GenUI assets serve from "${this.directory}"`);
   }
 

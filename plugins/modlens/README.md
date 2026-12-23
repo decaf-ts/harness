@@ -124,3 +124,11 @@ This project is licensed under the [GNU Affero General Public License v3.0 (AGPL
 
 By developers, for developers...
 
+
+## Settings
+
+Settings: one `@table` model, `ModlensSettings`, registered and saved by `harness-modlens-settings`
+through `GET`/`PUT /modlens/settings`, which answer also while the plugin is off (`registerAlways`).
+While no row is saved the `MODLENS__...` environment is in force; once saved, the row wins for the
+fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+`decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. Provider keys, addresses and commands stay in the environment; keys are never stored nor returned.

@@ -128,3 +128,11 @@ This project is licensed under the [GNU Affero General Public License v3.0 (AGPL
 
 By developers, for developers...
 
+
+## Settings
+
+Settings: one `@table` model, `MemorySettings`, registered and saved by `harness-memory-settings`
+through `GET`/`PUT /memory/settings`, which answer also while the plugin is off (`registerAlways`).
+While no row is saved the `MEMORY__...` environment is in force; once saved, the row wins for the
+fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+`decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. The skill version routes follow a restart, or the plugin off and on.

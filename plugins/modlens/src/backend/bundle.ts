@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { ModlensEnvironment } from "../shared/config";
@@ -7,15 +8,22 @@ import type {
   ModlensHarnessBundle,
 } from "../shared/contracts";
 import {
+  DEFAULT_TOOL_NAME,
   MODLENS_PROMPT_GUIDANCE,
   MODLENS_PROMPT_ORDER,
   MODLENS_PROMPT_SECTION,
 } from "../shared/defaults";
 import { ModlensVisionService } from "./services/ModlensVisionService";
 import { ModlensSkillProvider } from "./skill/ModlensSkillProvider";
+import { ModlensSettingsController } from "./http/ModlensSettingsController";
+import { ModlensSettings, type ModlensSettingsData } from "../shared/models/ModlensSettings";
+import { ModlensSettingsService } from "./services/ModlensSettingsService";
 import { ReadImageTool } from "./tools/read-image.tool";
 
 void ModlensVisionService;
+void ModlensSettingsService;
+// The service validates and merges every write: no generated route. Applied here, as `shared/` cannot import for-nest.
+expose("never")(ModlensSettings);
 
 const log = Logging.for("HarnessModlensPlugin");
 
@@ -40,50 +48,73 @@ const log = Logging.for("HarnessModlensPlugin");
  */
 export const modlensBundle: ModlensHarnessBundle = {
   name: "modlens",
-  register(ctx: ModlensBundleContext): void {
+  registerAlways(ctx: ModlensBundleContext): void {
+    ctx.effect(ctx.registerModel(ModlensSettings, { always: true }));
+    if (ctx.registerController) ctx.effect(ctx.registerController(ModlensSettingsController, { always: true }));
+  },
+  async register(ctx: ModlensBundleContext): Promise<void> {
     const config = ModlensEnvironment.modlens;
+    ctx.effect(ctx.registerModel(ModlensSettings));
     if (!config.enabled) {
       log.info("The modlens plugin is disabled by configuration");
       return;
     }
 
     const vision = Service.get<ModlensVisionService>("harness-modlens");
+    const store = Service.get<ModlensSettingsService>("harness-modlens-settings");
 
-    if (config.skills.enabled) {
-      const provider = new ModlensSkillProvider(ctx.plugin.directory);
-      ctx.effect(ctx.skills.registerProvider(provider, ctx.context));
-    }
+    const disposers: Array<() => void> = [];
+    const keep = (disposer: () => void): void => {
+      disposers.push(disposer);
+    };
+    const remove = (): void => disposers.splice(0).reverse().forEach((dispose) => dispose());
+    /** Everything a saved setting changes; run again on each save. */
+    const apply = (settings: ModlensSettingsData): void => {
+      remove();
+      vision.configure(settings);
 
-    ctx.effect(
-      ctx.tools.register(
-        new ReadImageTool(vision, {
-          name: config.tool.name,
-          requiresApproval: config.tool.requiresApproval,
-        }),
-        ctx.context
-      )
-    );
+      if (settings.skillsEnabled) {
+        const provider = new ModlensSkillProvider(ctx.plugin.directory);
+        keep(ctx.skills.registerProvider(provider, ctx.context));
+      }
 
-    if (config.prompts.enabled) {
-      ctx.effect(
-        ctx.prompts.section(
-          {
-            name: MODLENS_PROMPT_SECTION,
-            description:
-              "Instructs the model to call modlens_read_image when a message references an image.",
-            order: MODLENS_PROMPT_ORDER,
-            interpolate: false,
-            text: MODLENS_PROMPT_GUIDANCE,
-          },
+      keep(
+        ctx.tools.register(
+          new ReadImageTool(vision, {
+            name: settings.toolName,
+            requiresApproval: settings.requiresApproval,
+          }),
           ctx.context
         )
       );
-    }
 
-    log.info("Registered the modlens vision bridge", {
-      tool: config.tool.name,
-      skills: config.skills.enabled,
-      prompt: config.prompts.enabled,
+      if (settings.promptsEnabled) {
+        keep(
+          ctx.prompts.section(
+            {
+              name: MODLENS_PROMPT_SECTION,
+              description:
+                "Instructs the model to call modlens_read_image when a message references an image.",
+              order: MODLENS_PROMPT_ORDER,
+              interpolate: false,
+              text: MODLENS_PROMPT_GUIDANCE.replaceAll(DEFAULT_TOOL_NAME, settings.toolName),
+            },
+            ctx.context
+          )
+        );
+      }
+    };
+
+    const saved = await store.stored(ctx.context);
+    ctx.effect(() => {
+      remove();
+      vision.configure(undefined);
     });
+    apply(saved ?? (await store.get(ctx.context)));
+    // While no row was saved the service keeps reading the environment.
+    if (!saved) vision.configure(undefined);
+    ctx.effect(store.onChange(apply));
+
+    log.info("Registered the modlens vision bridge");
   },
 };

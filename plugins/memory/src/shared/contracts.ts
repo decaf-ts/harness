@@ -1317,7 +1317,7 @@ export interface MemoryBundleContext {
    * @param {MemoryModelConstructor} model - model constructor.
    * @returns {function(): void} a disposer.
    */
-  registerModel(model: MemoryModelConstructor): () => void;
+  registerModel(model: MemoryModelConstructor, options?: { always?: boolean }): () => void;
   /**
    * @description Attach a disposer to the bundle lifecycle
    * @param {function(): void} disposer - cleanup callback.
@@ -1329,7 +1329,7 @@ export interface MemoryBundleContext {
    * @param {any} controller - controller class.
    * @returns {function(): void} a disposer.
    */
-  registerController?(controller: any): () => void;
+  registerController?(controller: any, options?: { always?: boolean }): () => void;
 }
 
 /**
@@ -1341,6 +1341,8 @@ export interface MemoryBundleContext {
 export interface MemoryHarnessBundle {
   /** Bundle name. */
   readonly name: string;
+  /** Registers what stays while the plugin is off: the settings model and routes. */
+  registerAlways?(ctx: MemoryBundleContext): void;
   /**
    * @description Wire the plugin into a bundle context
    * @param {MemoryBundleContext} ctx - harness seams available to the plugin.

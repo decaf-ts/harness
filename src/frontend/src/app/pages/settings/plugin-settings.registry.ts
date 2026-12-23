@@ -12,7 +12,6 @@ import type { Type } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
 import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 import { DcfRendererComponent } from "@decaf-ts/for-angular";
-import { GenuiSettings } from "@decaf-ts/harness-genui/ui";
 import { DcfHarnessHooksSettingsComponent } from "@decaf-ts/harness-hooks/ui";
 import {
   WebhookSettingsClient,
@@ -20,9 +19,7 @@ import {
   webhookFormValues,
   webhookSettingsFromValues,
 } from "@decaf-ts/harness-webhook/ui";
-import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ProvidersClient, providersApiOf } from "@decaf-ts/harness-providers/ui/shell";
-import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
 import { FILES_SECTION } from "@decaf-ts/harness-files/ui";
 import {
@@ -282,24 +279,6 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   // Layout sections come before the hand-written plugin sections, forms after them.
   ...LAYOUT_ENTRIES,
   {
-    key: "genui",
-    plugin: "genui",
-    label: "Gen UI",
-    model: GenuiSettings as unknown as PluginSettingsModel,
-  },
-  {
-    key: "memory",
-    plugin: "memory",
-    label: "Memory",
-    model: MemorySettings as unknown as PluginSettingsModel,
-  },
-  {
-    key: "modlens",
-    plugin: "modlens",
-    label: "Modlens",
-    model: ModlensSettings as unknown as PluginSettingsModel,
-  },
-  {
     key: "workflow",
     plugin: "workflow",
     label: "Workflow",
@@ -335,23 +314,14 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   },
 ];
 
-/** Published sections with a lower `order` come before the hand-written forms; the others, before Workflow. */
-const LEADING_ORDER = 10;
-
 /**
  * @description Every section of the settings menu
  * @param {ReadonlyArray<HarnessSettingsSection>} sections - sections listed by the catalogue of the server.
- * @returns {PluginSettingsEntry[]} the static sections, with the published ones before Gen UI when their `order` is
- * below {@link LEADING_ORDER} and before Workflow otherwise.
+ * @returns {PluginSettingsEntry[]} the static sections, with the published ones, in the catalogue order, before Workflow.
  */
 export function settingsEntries(sections: readonly HarnessSettingsSection[]): PluginSettingsEntry[] {
   const entries = [...PLUGIN_SETTINGS];
-  const published = publishedEntries(sections);
-  const leads = ({ order }: PluginSettingsEntry) => order !== undefined && order < LEADING_ORDER;
-  const insert = (before: string, added: PluginSettingsEntry[]) =>
-    entries.splice(entries.findIndex(({ key }) => key === before), 0, ...added);
-  insert("genui", published.filter(leads));
-  insert("workflow", published.filter((entry) => !leads(entry)));
+  entries.splice(entries.findIndex(({ key }) => key === "workflow"), 0, ...publishedEntries(sections));
   return entries;
 }
 

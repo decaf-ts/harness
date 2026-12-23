@@ -150,6 +150,13 @@ describe("GitPlugin", () => {
     await expect(plugin.saveSettings({ baseUrl: "http://x" }, { worktreesPath: "../x" })).rejects.toThrow("bad folder");
   });
 
+  it("sends a cleared select as its default", async () => {
+    const send = vi.fn(async (_url: string, init?: RequestInit) => new Response(init?.body as string));
+    vi.stubGlobal("fetch", send);
+    await new GitPlugin().saveSettings({ baseUrl: "http://x" }, { autoBaseline: null, commitModel: null });
+    expect(JSON.parse(send.mock.calls[0][1]!.body as string)).toEqual({ autoBaseline: "current", commitModel: "default" });
+  });
+
   describe("texts", () => {
     it("are there with the first catalogue, in the language the application starts in", async () => {
       const { translate } = await start();

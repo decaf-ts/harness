@@ -301,7 +301,10 @@ describe('settings form save', () => {
       const terminal = { pluginId: 'terminal', id: 'terminal.settings', title: 'Terminal', enabled: false };
       const git = { pluginId: 'git', id: 'git.settings', title: 'Git', enabled: false };
       const browser = { pluginId: 'browser', id: 'browser.settings', title: 'Browser', enabled: false };
-      api['uiContributions'].mockResolvedValue({ settings: [browser, git, terminal] });
+      const migrated = ['genui', 'memory', 'modlens'].map((pluginId) => (
+        { pluginId, id: `${pluginId}.settings`, title: pluginId, enabled: false }
+      ));
+      api['uiContributions'].mockResolvedValue({ settings: [browser, ...migrated, git, terminal] });
       await TestBed.inject(Router).navigateByUrl(`/settings/${key}`);
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(toggle()?.checked).toBe(false));

@@ -8,6 +8,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import ts from "typescript";
 
 const ROOT = resolve(__dirname, "../../..");
 const SCRIPT = join(ROOT, "bin/plugin-list.mjs");
@@ -38,10 +39,19 @@ const references = manifests.filter(({ decaf }) => decaf.plugin.reference).map((
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-git", "@decaf-ts/harness-providers", "@decaf-ts/harness-terminal", "@decaf-ts/harness-workspaces"]);
+    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-providers", "@decaf-ts/harness-terminal", "@decaf-ts/harness-workspaces"]);
     expect(references).toEqual(["@decaf-ts/harness-dummy"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);
+  });
+
+  it("gives the build a path to an existing file for every package of the list", () => {
+    const config = `${APP}/plugins/tsconfig.browser-app.json`;
+    const { options } = ts.parseJsonConfigFileContent(ts.readConfigFile(join(ROOT, config), ts.sys.readFile).config, ts.sys, join(ROOT, APP, "plugins"));
+    const imported = [...read(LIST).matchAll(/from "(.+\/ui\/shell)";$/gm)].map(([, name]) => name);
+    expect(imported.length).toBeGreaterThan(0);
+    const resolves = (name: string) => (options.paths?.[name] ?? []).some((path) => existsSync(resolve(options.baseUrl ?? join(ROOT, APP, "plugins"), path)));
+    expect(imported.filter((name) => !resolves(name))).toEqual([]);
   });
 
   it("is the only file of the application that names them", () => {

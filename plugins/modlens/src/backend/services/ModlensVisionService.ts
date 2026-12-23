@@ -27,6 +27,7 @@ import {
   ModlensValidationError,
 } from "../../shared/errors";
 import { loadImage } from "../image-input";
+import type { ModlensSettingsData } from "../../shared/models/ModlensSettings";
 import { redactSecrets } from "../../shared/redact";
 import { assertVisionResult } from "../../shared/schema";
 import { commandAvailable } from "../util/spawn";
@@ -94,8 +95,19 @@ const CANONICAL_NAMES = [
  */
 @service("harness-modlens")
 export class ModlensVisionService extends Service {
+  private saved?: ModlensSettingsData;
+
   constructor() {
     super();
+  }
+
+  /**
+   * @description Uses the saved settings over the environment
+   * @param {ModlensSettingsData | undefined} saved - the stored row; `undefined` reads the environment again.
+   * @return {void}
+   */
+  configure(saved: ModlensSettingsData | undefined): void {
+    this.saved = saved;
   }
 
   /**
@@ -228,9 +240,9 @@ export class ModlensVisionService extends Service {
 
     const timeoutMs = this.timeoutOf(request);
     const image = await loadImage(request.input, {
-      allowRemoteImages: config.allowRemoteImages,
+      allowRemoteImages: this.saved?.allowRemoteImages ?? config.allowRemoteImages,
       timeoutMs,
-      maxBytes: config.defaults.maxImageBytes || MAX_IMAGE_BYTES,
+      maxBytes: (this.saved?.maxImageBytes ?? config.defaults.maxImageBytes) || MAX_IMAGE_BYTES,
     });
 
     const chain = this.chain(request, log);
@@ -243,7 +255,7 @@ export class ModlensVisionService extends Service {
       const settings = resolved.settings;
       const model =
         (attempts.length === 0
-          ? request.model || config.defaults.model
+          ? request.model || (this.saved?.model ?? config.defaults.model)
           : undefined) ||
         settings.model ||
         provider.defaultModel;
@@ -412,7 +424,7 @@ export class ModlensVisionService extends Service {
    * @returns {number} timeout in milliseconds.
    */
   private timeoutOf(request: ModlensAnalyzeRequest): number {
-    const configured = ModlensEnvironment.modlens.defaults.timeoutMs;
+    const configured = this.saved?.timeoutMs ?? ModlensEnvironment.modlens.defaults.timeoutMs;
     const candidate = request.timeoutMs ?? configured ?? DEFAULT_TIMEOUT_MS;
     return Number.isFinite(candidate) && candidate > 0
       ? candidate
@@ -427,7 +439,7 @@ export class ModlensVisionService extends Service {
    * @returns {string[]} canonical provider names in chain order.
    */
   private orderedProviders(): string[] {
-    const raw: unknown = ModlensEnvironment.modlens.providers.order;
+    const raw: unknown = this.saved?.providerOrder ?? ModlensEnvironment.modlens.providers.order;
     const configured: string[] = Array.isArray(raw)
       ? raw.map((entry) => String(entry))
       : typeof raw === "string"
@@ -474,7 +486,7 @@ export class ModlensVisionService extends Service {
     }
 
     const preferred = this.canonical(
-      ModlensEnvironment.modlens.defaults.provider || ""
+      (this.saved?.provider ?? ModlensEnvironment.modlens.defaults.provider) || ""
     );
     const ordered = this.orderedProviders();
     const names = preferred
@@ -519,7 +531,7 @@ export class ModlensVisionService extends Service {
     switch (name) {
       case "gemini-api":
         return {
-          enabled: providers.geminiApi.enabled,
+          enabled: this.saved?.geminiApiEnabled ?? providers.geminiApi.enabled,
           settings: {
             apiKey: providers.geminiApi.apiKey,
             baseUrl: providers.geminiApi.baseUrl,
@@ -530,7 +542,7 @@ export class ModlensVisionService extends Service {
         };
       case "openai":
         return {
-          enabled: providers.openai.enabled,
+          enabled: this.saved?.openaiEnabled ?? providers.openai.enabled,
           settings: {
             apiKey: providers.openai.apiKey,
             baseUrl: providers.openai.baseUrl,
@@ -541,7 +553,7 @@ export class ModlensVisionService extends Service {
         };
       case "anthropic":
         return {
-          enabled: providers.anthropic.enabled,
+          enabled: this.saved?.anthropicEnabled ?? providers.anthropic.enabled,
           settings: {
             apiKey: providers.anthropic.apiKey,
             baseUrl: providers.anthropic.baseUrl,
@@ -552,13 +564,13 @@ export class ModlensVisionService extends Service {
         };
       case "antigravity-cli":
         return {
-          enabled: providers.antigravity.enabled,
+          enabled: this.saved?.antigravityEnabled ?? providers.antigravity.enabled,
           providerBin: providers.antigravity.command,
           settings: { model: providers.antigravity.model },
         };
       case "claude-cli":
         return {
-          enabled: providers.claudeCli.enabled,
+          enabled: this.saved?.claudeCliEnabled ?? providers.claudeCli.enabled,
           providerBin: providers.claudeCli.command,
           settings: { model: providers.claudeCli.model },
         };
@@ -603,7 +615,7 @@ export class ModlensVisionService extends Service {
           !(
             resolved.settings.model ||
             requestModel ||
-            ModlensEnvironment.modlens.defaults.model
+            (this.saved?.model ?? ModlensEnvironment.modlens.defaults.model)
           )
             ? "model"
             : undefined,
