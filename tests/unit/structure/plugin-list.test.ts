@@ -8,6 +8,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import ts from "typescript";
 
 const ROOT = resolve(__dirname, "../../..");
 const SCRIPT = join(ROOT, "bin/plugin-list.mjs");
@@ -29,6 +30,9 @@ const WORKSPACES_CONTRACT =
 const FILES_CONTRACT =
   /^import (type )?\{ (FILES_SECTION|provideHarnessFiles|AtFileSettings, AtFileSettingsUpdate) \} from ["']@decaf-ts\/harness-files\/ui(\/shell)?["'];$/gm;
 
+/** The webhooks tab of the Git settings page, which the registry joins to the section of the git plugin. */
+const WEBHOOK_CONTRACT = /^import \{ WEBHOOK_SECTION \} from ["']@decaf-ts\/harness-webhook\/ui["'];$/gm;
+
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 const manifests = readdirSync(join(ROOT, "plugins"))
   .filter((folder) => existsSync(join(ROOT, "plugins", folder, "src/ui/plugin.ts")))
@@ -38,10 +42,19 @@ const references = manifests.filter(({ decaf }) => decaf.plugin.reference).map((
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-providers", "@decaf-ts/harness-terminal", "@decaf-ts/harness-workspaces"]);
+    expect(packages).toEqual(["@decaf-ts/harness-browser", "@decaf-ts/harness-commands", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-hooks", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-providers", "@decaf-ts/harness-skills", "@decaf-ts/harness-terminal", "@decaf-ts/harness-webhook", "@decaf-ts/harness-workflow", "@decaf-ts/harness-workspaces"]);
     expect(references).toEqual(["@decaf-ts/harness-dummy"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);
+  });
+
+  it("gives the build a path to an existing file for every package of the list", () => {
+    const config = `${APP}/plugins/tsconfig.browser-app.json`;
+    const { options } = ts.parseJsonConfigFileContent(ts.readConfigFile(join(ROOT, config), ts.sys.readFile).config, ts.sys, join(ROOT, APP, "plugins"));
+    const imported = [...read(LIST).matchAll(/from "(.+\/ui\/shell)";$/gm)].map(([, name]) => name);
+    expect(imported.length).toBeGreaterThan(0);
+    const resolves = (name: string) => (options.paths?.[name] ?? []).some((path) => existsSync(resolve(options.baseUrl ?? join(ROOT, APP, "plugins"), path)));
+    expect(imported.filter((name) => !resolves(name))).toEqual([]);
   });
 
   it("is the only file of the application that names them", () => {
@@ -49,7 +62,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, ""))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(WEBHOOK_CONTRACT, ""))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

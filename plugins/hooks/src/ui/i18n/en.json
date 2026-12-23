@@ -1,0 +1,143 @@
+{
+  "settings": {
+    "menu": {
+      "hooks": "Hooks"
+    },
+    "off": {
+      "about": {
+        "hooks": "Runs command hooks around the work of the agent."
+      }
+    },
+    "hooks": {
+      "title": "Hooks",
+      "manage": {
+        "scopeUser": "User",
+        "settingsFile": "Settings file",
+        "filter": "Filter hooks",
+        "refresh": "Refresh hooks",
+        "new": "New",
+        "import": "Import",
+        "loadError": "Hooks could not be loaded.",
+        "off": "Hooks are switched off, so none of them runs.",
+        "turnOn": "Turn hooks on",
+        "userGroup": "Your hooks",
+        "projectGroup": "Project hooks",
+        "empty": "No hooks yet.",
+        "emptyHint": "Create a hook or import the ones you already keep for other agents.",
+        "legacyGroup": "Found in other tools",
+        "legacyEmpty": "No hooks found in Claude Code or Codex.",
+        "origin": {
+          "created": "Created",
+          "imported": "Imported"
+        },
+        "switchEnable": "Enable hook",
+        "edit": "Edit",
+        "delete": "Delete",
+        "deleteConfirm": "Delete this hook? This cannot be undone.",
+        "newTitle": "New hook",
+        "editTitle": "Edit hook",
+        "enable": "Enable",
+        "advanced": "Advanced",
+        "untrustedTitle": "This project file does not run until you trust these commands.",
+        "fieldEvent": "Event",
+        "fieldMatcher": "Matcher (optional regex)",
+        "fieldCommand": "Command",
+        "fieldTimeout": "Timeout in seconds (optional)",
+        "fieldDialect": "Runs with",
+        "fieldTargetFile": "Save in",
+        "enableNote": "Enable this hook right away?",
+        "invalidEvent": "Choose one of the listed events.",
+        "invalidMatcher": "The matcher is not a valid regular expression.",
+        "emptyCommand": "The command must not be empty.",
+        "invalidTimeout": "The timeout must be a whole number between 1 and 600.",
+        "errors": {
+          "generic": "The hook request failed.",
+          "badRequest": "The hook request is invalid.",
+          "invalidEvent": "The event is not supported.",
+          "invalidMatcher": "The matcher is not a valid regular expression.",
+          "unknownProject": "The selected project could not be found.",
+          "notFound": "The hook could not be found.",
+          "duplicate": "An identical hook already exists in this scope.",
+          "operationFailed": "The hook could not be saved.",
+          "confirmationRequired": "Enabling a hook needs your confirmation."
+        },
+        "confirmEnableTitle": "Enable this hook?",
+        "confirmEnableAcknowledge": "I reviewed the command and want to enable it.",
+        "confirmImportTitle": "Import this hook?",
+        "confirmImportAcknowledge": "I reviewed the command and want to import it disabled.",
+        "confirmImportDisabled": "The hook is always imported switched off; you enable it after reviewing it.",
+        "confirmMatcher": "Matcher",
+        "scopeGlobal": "User (global)",
+        "saved": "Hook saved.",
+        "updated": "Hook updated.",
+        "imported": "Hook imported switched off; review it before enabling.",
+        "deleted": "Hook deleted.",
+        "trusted": "Project file trusted.",
+        "turnedOn": "Hooks are on.",
+        "actionErrorTitle": "The hook action failed.",
+        "actionErrorDetails": "Error details",
+        "actionResolveHint": "Check the hook settings file and try again."
+      },
+      "hint": "Run Claude Code and Codex command hooks at the harness lifecycle events.",
+      "loading": "Loading hooks settings...",
+      "loadError": "Could not load hooks settings: {message}",
+      "retry": "Retry",
+      "offHint": "Hooks are off. Hook files are checked once hooks are enabled.",
+      "saveError": "Could not save hooks settings: {message}",
+      "saved": "Hooks settings saved.",
+      "enabled": "Enable hooks",
+      "timeout": "Default timeout (seconds)",
+      "timeoutHint": "Whole number from 1 to 600 seconds.",
+      "stderrCap": "Stderr summary (characters)",
+      "stderrCapHint": "Whole number from 100 to 10000 characters.",
+      "continuations": "Max stop continuations",
+      "continuationsHint": "Whole number from 0 to 10.",
+      "passthrough": "Environment passthrough",
+      "passthroughHint": "Uppercase variable names, one per line or comma separated. HARNESS__ variables, keys, tokens, secrets and passwords are refused.",
+      "projectDir": "Project directory",
+      "projectDirHint": "Directory for ${CLAUDE_PROJECT_DIR}; empty uses the session directory.",
+      "pluginRoot": "Plugin root",
+      "pluginRootHint": "Directory for ${CLAUDE_PLUGIN_ROOT}; empty leaves it unset.",
+      "sourcesTitle": "Hook sources",
+      "addSource": "Add source",
+      "cancel": "Cancel",
+      "scopeLabel": "Scope",
+      "dialectLabel": "Dialect",
+      "pathLabel": "Path",
+      "pathHint": "Path to the hooks file, with ~ or <workspace> placeholders.",
+      "empty": "No hook sources. Add a Claude Code or Codex hooks file.",
+      "trust": "Trust this file",
+      "remove": "Remove",
+      "removeQuestion": "Remove this hook source?",
+      "commandsLabel": "Commands in this file",
+      "eventsCount": "{count} events",
+      "skippedCount": "{count} skipped",
+      "sourceError": "Source error: {message}",
+      "save": "Save",
+      "scope": {
+        "user": "User",
+        "project": "Project"
+      },
+      "dialect": {
+        "claudeCode": "Claude Code",
+        "codex": "Codex"
+      },
+      "status": {
+        "loaded": "Loaded",
+        "untrusted": "Untrusted",
+        "missing": "Missing",
+        "invalid": "Invalid"
+      },
+      "errors": {
+        "invalid-boolean": "Must be a checkbox value.",
+        "invalid-timeout": "Use a whole number from 1 to 600.",
+        "invalid-stderr-cap": "Use a whole number from 100 to 10000.",
+        "invalid-continuations": "Use a whole number from 0 to 10.",
+        "invalid-passthrough": "Use uppercase environment variable names; HARNESS__ variables, keys, tokens, secrets and passwords are refused.",
+        "invalid-path": "Use a non-empty path without control characters.",
+        "invalid-source": "Every source needs an id, scope, dialect and valid path.",
+        "invalid-sources": "Every source needs a valid id, scope, dialect and path."
+      }
+    }
+  }
+}

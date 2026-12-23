@@ -928,32 +928,6 @@
           "label": "Updated at"
         }
       },
-      "preferences": {
-        "id": {
-          "label": "Workflow preferences id"
-        },
-        "potetoDefault": {
-          "label": "Poteto default"
-        },
-        "budget": {
-          "label": "Budget"
-        },
-        "restrictSubagentModels": {
-          "label": "Restrict subagent models"
-        },
-        "checkpointContextPercent": {
-          "label": "Checkpoint context percent"
-        },
-        "checkpointTriggerTurns": {
-          "label": "Checkpoint trigger turns"
-        },
-        "checkpointRepeatTurns": {
-          "label": "Checkpoint repeat turns"
-        },
-        "updatedAt": {
-          "label": "Updated at"
-        }
-      },
       "inspector": {
         "routing": {
           "label": "Model routing",
@@ -2044,11 +2018,8 @@
       "switch": "Turn on",
       "about": {
         "providers": "Registers the AI providers and runs the messages on them.",
-        "hooks": "Runs command hooks around the work of the agent.",
-        "webhook": "Creates sessions from signed GitHub webhooks.",
         "git": "Shows status, branches, changes and worktrees of a repository.",
-        "terminal": "Adds the terminal panel, questions to the user and approvals.",
-        "workflow": "Adds workflow skills, roles and subagents."
+        "terminal": "Adds the terminal panel, questions to the user and approvals."
       }
     },
     "fields": {
@@ -2060,71 +2031,8 @@
       "enabled": "Enabled",
       "disabled": "Disabled"
     },
-    "skills": {
-      "catalogDescriptionMaxLength": {
-        "label": "Catalog description limit",
-        "description": "Maximum characters of a skill description shown in the model catalog (3 to 2000)."
-      },
-      "customRoots": {
-        "label": "Custom skill roots",
-        "description": "Comma-separated absolute folders scanned for skills."
-      },
-      "watch": {
-        "label": "Watch skill folders",
-        "description": "Reload skills when a skill file changes."
-      },
-      "installed": "Installed",
-      "searchPlaceholder": "Search skills by title…",
-      "import": "Import",
-      "rescan": "Scan again",
-      "loading": "Scanning…",
-      "error": "Failed to load the skills section.",
-      "empty": "No skills in the global skills folder.",
-      "noMatch": "No skill matches the search.",
-      "sourceMissing": "Source missing: {names}",
-      "consolidate": "Consolidate",
-      "rowSourceMissing": "The linked source folder is missing.",
-      "rowInvalidName": "The skill name is not kebab-case, so it is not loaded.",
-      "on": "Installed",
-      "off": "Not installed",
-      "preview": "Preview",
-      "close": "Close",
-      "importTitle": "Import external agent skills",
-      "selectAll": "Select all",
-      "selectedCount": "{n}/{m} selected",
-      "scanning": "Scanning…",
-      "noCandidates": "No skill folders found for this harness set.",
-      "harness": {
-        "claude-code": "Claude Code",
-        "codex": "Codex CLI",
-        "opencode": "OpenCode"
-      },
-      "count": "{n} skills",
-      "notInstalled": "not installed",
-      "skip": {
-        "sameNameExists": "A folder with this name already exists in the global skills folder",
-        "duplicateInBatch": "Duplicate of another skill in this scan"
-      },
-      "found": "Found {n} importable skills",
-      "importMode": "Import mode",
-      "mode": {
-        "copy": "Copy",
-        "symlink": "Symlink"
-      },
-      "importModeInfo": "Copy duplicates the skill folder into the global skills folder; Symlink links to the original folder, so source edits propagate.",
-      "importToGlobal": "Import to Global",
-      "results": "Imported: {imported} · Skipped: {skipped} · Failed: {failed}",
-      "importReason": {
-        "nameTaken": "A folder with this name already exists in the global skills folder",
-        "pathOutsideAllowed": "The source folder is outside the external agent skill directories",
-        "operationFailed": "The skill folder could not be imported"
-      }
-    },
     "menu": {
-      "general": "General",
-      "skills": "Skills",
-      "hooks": "Hooks",
-      "webhooks": "Webhooks"
+      "general": "General"
     },
     "workspace": {
       "defaultEditor": {
@@ -2190,149 +2098,6 @@
         "preview": "Current favicon preview"
       },
       "uploadError": "The image could not be uploaded."
-    },
-    "hooks": {
-      "title": "Hooks",
-      "manage": {
-        "scopeUser": "User",
-        "settingsFile": "Settings file",
-        "filter": "Filter hooks",
-        "refresh": "Refresh hooks",
-        "new": "New",
-        "import": "Import",
-        "loadError": "Hooks could not be loaded.",
-        "off": "Hooks are switched off, so none of them runs.",
-        "turnOn": "Turn hooks on",
-        "userGroup": "Your hooks",
-        "projectGroup": "Project hooks",
-        "empty": "No hooks yet.",
-        "emptyHint": "Create a hook or import the ones you already keep for other agents.",
-        "legacyGroup": "Found in other tools",
-        "legacyEmpty": "No hooks found in Claude Code or Codex.",
-        "origin": {
-          "created": "Created",
-          "imported": "Imported"
-        },
-        "switchEnable": "Enable hook",
-        "edit": "Edit",
-        "delete": "Delete",
-        "deleteConfirm": "Delete this hook? This cannot be undone.",
-        "newTitle": "New hook",
-        "editTitle": "Edit hook",
-        "enable": "Enable",
-        "advanced": "Advanced",
-        "untrustedTitle": "This project file does not run until you trust these commands.",
-        "fieldEvent": "Event",
-        "fieldMatcher": "Matcher (optional regex)",
-        "fieldCommand": "Command",
-        "fieldTimeout": "Timeout in seconds (optional)",
-        "fieldDialect": "Runs with",
-        "fieldTargetFile": "Save in",
-        "enableNote": "Enable this hook right away?",
-        "invalidEvent": "Choose one of the listed events.",
-        "invalidMatcher": "The matcher is not a valid regular expression.",
-        "emptyCommand": "The command must not be empty.",
-        "invalidTimeout": "The timeout must be a whole number between 1 and 600.",
-        "errors": {
-          "generic": "The hook request failed.",
-          "badRequest": "The hook request is invalid.",
-          "invalidEvent": "The event is not supported.",
-          "invalidMatcher": "The matcher is not a valid regular expression.",
-          "unknownProject": "The selected project could not be found.",
-          "notFound": "The hook could not be found.",
-          "duplicate": "An identical hook already exists in this scope.",
-          "operationFailed": "The hook could not be saved.",
-          "confirmationRequired": "Enabling a hook needs your confirmation."
-        },
-        "confirmEnableTitle": "Enable this hook?",
-        "confirmEnableAcknowledge": "I reviewed the command and want to enable it.",
-        "confirmImportTitle": "Import this hook?",
-        "confirmImportAcknowledge": "I reviewed the command and want to import it disabled.",
-        "confirmImportDisabled": "The hook is always imported switched off; you enable it after reviewing it.",
-        "confirmMatcher": "Matcher",
-        "scopeGlobal": "User (global)",
-        "saved": "Hook saved.",
-        "updated": "Hook updated.",
-        "imported": "Hook imported switched off; review it before enabling.",
-        "deleted": "Hook deleted.",
-        "trusted": "Project file trusted.",
-        "turnedOn": "Hooks are on.",
-        "actionErrorTitle": "The hook action failed.",
-        "actionErrorDetails": "Error details",
-        "actionResolveHint": "Check the hook settings file and try again."
-      },
-      "hint": "Run Claude Code and Codex command hooks at the harness lifecycle events.",
-      "loading": "Loading hooks settings...",
-      "loadError": "Could not load hooks settings: {message}",
-      "retry": "Retry",
-      "offHint": "Hooks are off. Hook files are checked once hooks are enabled.",
-      "saveError": "Could not save hooks settings: {message}",
-      "saved": "Hooks settings saved.",
-      "enabled": "Enable hooks",
-      "timeout": "Default timeout (seconds)",
-      "timeoutHint": "Whole number from 1 to 600 seconds.",
-      "stderrCap": "Stderr summary (characters)",
-      "stderrCapHint": "Whole number from 100 to 10000 characters.",
-      "continuations": "Max stop continuations",
-      "continuationsHint": "Whole number from 0 to 10.",
-      "passthrough": "Environment passthrough",
-      "passthroughHint": "Uppercase variable names, one per line or comma separated. HARNESS__ variables, keys, tokens, secrets and passwords are refused.",
-      "projectDir": "Project directory",
-      "projectDirHint": "Directory for ${CLAUDE_PROJECT_DIR}; empty uses the session directory.",
-      "pluginRoot": "Plugin root",
-      "pluginRootHint": "Directory for ${CLAUDE_PLUGIN_ROOT}; empty leaves it unset.",
-      "sourcesTitle": "Hook sources",
-      "addSource": "Add source",
-      "cancel": "Cancel",
-      "scopeLabel": "Scope",
-      "dialectLabel": "Dialect",
-      "pathLabel": "Path",
-      "pathHint": "Path to the hooks file, with ~ or <workspace> placeholders.",
-      "empty": "No hook sources. Add a Claude Code or Codex hooks file.",
-      "trust": "Trust this file",
-      "remove": "Remove",
-      "removeQuestion": "Remove this hook source?",
-      "commandsLabel": "Commands in this file",
-      "eventsCount": "{count} events",
-      "skippedCount": "{count} skipped",
-      "sourceError": "Source error: {message}",
-      "save": "Save",
-      "scope": {
-        "user": "User",
-        "project": "Project"
-      },
-      "dialect": {
-        "claudeCode": "Claude Code",
-        "codex": "Codex"
-      },
-      "status": {
-        "loaded": "Loaded",
-        "untrusted": "Untrusted",
-        "missing": "Missing",
-        "invalid": "Invalid"
-      },
-      "errors": {
-        "invalid-boolean": "Must be a checkbox value.",
-        "invalid-timeout": "Use a whole number from 1 to 600.",
-        "invalid-stderr-cap": "Use a whole number from 100 to 10000.",
-        "invalid-continuations": "Use a whole number from 0 to 10.",
-        "invalid-passthrough": "Use uppercase environment variable names; HARNESS__ variables, keys, tokens, secrets and passwords are refused.",
-        "invalid-path": "Use a non-empty path without control characters.",
-        "invalid-source": "Every source needs an id, scope, dialect and valid path.",
-        "invalid-sources": "Every source needs a valid id, scope, dialect and path."
-      }
-    },
-    "webhooks": {
-      "enabled": "Enable GitHub webhook",
-      "source": "Source id",
-      "sourceHint": "Adapter instance id carried to rules.",
-      "path": "Path",
-      "pathHint": "Exact route path with one segment after /webhooks/github/.",
-      "secretEnv": "Secret environment variable",
-      "secretEnvHint": "Name of the server environment variable holding the shared secret. The value is never stored or shown.",
-      "maxBodyBytes": "Max body (bytes)",
-      "maxBodyHint": "Raw body ceiling from 1024 to 26214400 bytes.",
-      "rulesTitle": "Registered rules"
     },
     "general": {
       "tabs": {

@@ -19,11 +19,13 @@ import {
   rm,
   stat,
   symlink,
+  unlink,
   writeFile,
 } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Logging } from "@decaf-ts/logging";
+import { HarnessError } from "../../../shared/errors";
 import { isSkillName } from "../../../shared/skills";
 import type {
   SkillImportCandidate,
@@ -153,6 +155,7 @@ export async function listSkillLibrary(): Promise<SkillLibraryEntry[]> {
           path: "",
           content: "",
           error: "source-missing",
+          linked: true,
         });
         continue;
       }
@@ -171,6 +174,7 @@ export async function listSkillLibrary(): Promise<SkillLibraryEntry[]> {
       path,
       content,
       ...(isSkillName(name) ? {} : { error: "invalid-name" as const }),
+      ...(entry.isSymbolicLink() ? { linked: true } : {}),
     });
   }
   return rows.sort((a, b) => a.name.localeCompare(b.name));
@@ -397,4 +401,32 @@ export async function consolidateSkillLibrary(): Promise<void> {
     const target = join(root, row.dir);
     if (await readlink(target).catch(() => undefined)) await rm(target);
   }
+}
+
+/**
+ * @description Delete one skill of the global folder
+ * @summary Only an entry that {@link listSkillLibrary} lists is removed, so a bundled, plugin or extra-root
+ * skill is never reached, and neither is the folder itself. Of a link only the link is removed: its target and
+ * the files of the target stay.
+ * @param {string} dir - entry name inside the global folder.
+ * @return {Promise<string>} the skill name of the removed entry.
+ * @throws {HarnessError} `ValidationError` (400) on a path, `NotFoundError` (404) on anything the folder does
+ * not list.
+ * @function deleteSkill
+ */
+export async function deleteSkill(dir: string): Promise<string> {
+  const refuse = (message: string) => new HarnessError(message, "ValidationError", 400);
+  if (!dir || dir.startsWith(".") || /[/\\]/.test(dir) || dir !== basename(dir)) {
+    throw refuse(`"${String(dir)}" is not a skill of the global folder`);
+  }
+  const row = (await listSkillLibrary()).find((entry) => entry.dir === dir);
+  if (!row) {
+    throw new HarnessError(`Unknown skill "${dir}" in the global folder`, "NotFoundError", 404);
+  }
+  // `dir` is one name, so the parent of the target is the global folder itself.
+  const target = join(skillLibraryRoot(), dir);
+  // `unlink` never follows a link: nothing behind it is touched.
+  if ((await lstat(target)).isSymbolicLink()) await unlink(target);
+  else await rm(target, { recursive: true });
+  return row.name;
 }

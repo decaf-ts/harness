@@ -9,9 +9,9 @@ import {
 } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
 import type { SkillLibraryRow } from "@decaf-ts/harness/shared";
-import EN from "../../../../frontend/src/assets/i18n/en.json";
-import { DcfHarnessSkillsSettingsComponent } from "./harness-skills-settings.component";
-import { SKILL_LIBRARY_TRANSPORT } from "./skill-library.transport";
+import EN from "../../i18n/en.json";
+import { DcfHarnessSkillsListComponent } from "./list.component";
+import { SKILL_LIBRARY_TRANSPORT } from "../../transport/token";
 
 const row = (name: string, extra: Partial<SkillLibraryRow> = {}): SkillLibraryRow => ({
   name,
@@ -53,10 +53,11 @@ function makeTransport(rows = [row("alpha"), row("beta", { enabled: false })]) {
     }),
     skillPreferences: vi.fn().mockResolvedValue(preferences),
     saveSkillPreferences: vi.fn().mockResolvedValue(undefined),
+    deleteSkill: vi.fn().mockResolvedValue(rows.slice(1)),
   };
 }
 
-const fixtures: ComponentFixture<DcfHarnessSkillsSettingsComponent>[] = [];
+const fixtures: ComponentFixture<DcfHarnessSkillsListComponent>[] = [];
 
 async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   for (let i = 0; i < 8; i += 1) {
@@ -77,7 +78,7 @@ async function mount(transport = makeTransport()) {
   const translate = TestBed.inject(TranslateService);
   translate.setTranslation("en", EN);
   translate.use("en");
-  const fixture = TestBed.createComponent(DcfHarnessSkillsSettingsComponent);
+  const fixture = TestBed.createComponent(DcfHarnessSkillsListComponent);
   fixtures.push(fixture);
   await settle(fixture);
   const el = fixture.nativeElement as HTMLElement;
@@ -94,16 +95,16 @@ afterEach(() => {
   for (const fixture of fixtures.splice(0)) fixture.destroy();
 });
 
-describe("DcfHarnessSkillsSettingsComponent", () => {
+describe("DcfHarnessSkillsListComponent", () => {
   it("lists the skills with their state and filters by name", async () => {
     const view = await mount();
 
     expect(view.all("skills-row").map((item) => item.dataset["skill"])).toEqual(["alpha", "beta"]);
     expect(view.q("skills-heading")?.textContent?.trim()).toBe("Installed 2");
-    expect(view.all("skills-toggle").map((item) => item.textContent?.trim())).toEqual([
-      "Installed",
-      "Not installed",
-    ]);
+    // No "Installed" or "Not installed" beside the switch: the switch says it, the label is for screen readers.
+    expect(view.all("skills-toggle").map((item) => item.textContent?.trim())).toEqual(["Enable skill", "Enable skill"]);
+    expect(view.all("skills-toggle").map((item) => item.querySelector("input")!.checked)).toEqual([true, false]);
+    expect(view.all("settings-item-label").map((item) => item.textContent?.trim())).toEqual(["alpha", "beta"]);
 
     view.component.search.set("ALP");
     view.fixture.detectChanges();
@@ -123,6 +124,38 @@ describe("DcfHarnessSkillsSettingsComponent", () => {
     expect(view.transport.skillLibrary).toHaveBeenCalledTimes(2);
   });
 
+  it("deletes a skill once the user accepts, deletes a link as a link, and offers no delete for a skill kept elsewhere", async () => {
+    const rows = [row("alpha"), row("linked", { linked: true }), row("gone", { dir: "", content: "" })];
+    const transport = makeTransport(rows);
+    transport.deleteSkill.mockResolvedValueOnce(rows.slice(1)).mockResolvedValue([]);
+    const view = await mount(transport);
+    document.body.appendChild(view.fixture.nativeElement);
+    const buttons = () => view.all("skills-delete").map((item) => item.querySelector("button")!);
+    expect(buttons().map((button) => button.disabled)).toEqual([false, false, true]);
+    expect(view.all("skills-row")[2].textContent).toContain("not in the global skills folder");
+
+    // The library window of the confirmation is stood in for.
+    const component = view.component as unknown as {
+      confirmDelete: (name: string, linked?: boolean) => Promise<boolean>;
+    };
+    component.confirmDelete = vi.fn(async () => false);
+    await view.click(view.all("skills-delete")[0]);
+    expect(component.confirmDelete).toHaveBeenCalledWith("alpha", undefined);
+    expect(transport.deleteSkill).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(buttons()[0]);
+
+    component.confirmDelete = vi.fn(async () => true);
+    await view.click(view.all("skills-delete")[0]);
+    expect(transport.deleteSkill).toHaveBeenCalledWith("alpha");
+    expect(view.all("skills-row")).toHaveLength(2);
+    expect(document.activeElement).toBe(buttons()[0]);
+
+    await view.click(view.all("skills-delete")[0]);
+    expect(component.confirmDelete).toHaveBeenLastCalledWith("linked", true);
+    expect(view.all("skills-row")).toHaveLength(0);
+    expect(document.activeElement).toBe(view.q("skills-search")!.querySelector("input"));
+  });
+
   it("previews a skill source", async () => {
     const view = await mount();
 
@@ -130,7 +163,7 @@ describe("DcfHarnessSkillsSettingsComponent", () => {
 
     expect(view.q("skills-source")?.textContent).toContain("beta BODY");
     expect(view.q("modal-dialog")?.textContent).toContain("Preview · beta");
-    await view.click(view.q("skills-preview-close"));
+    await view.click(view.q("skills-source-close"));
     expect(view.q("skills-source")).toBeNull();
   });
 

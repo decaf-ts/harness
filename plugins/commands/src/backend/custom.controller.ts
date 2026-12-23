@@ -87,6 +87,16 @@ export class CustomCommandsController {
   }
 
   /**
+   * @description The file of any listed command, for the preview
+   * @param {string} id - command id.
+   * @return {Promise<CustomCommandResult>} its path and text.
+   */
+  @Get("source")
+  source(@Query("id") id: string) {
+    return this.envelope(() => this.commands.source(id, this.context));
+  }
+
+  /**
    * @description Create a command file
    * @param {CustomCommandCreate} body - scope, name and texts.
    * @return {Promise<CustomCommandResult>} the new path.

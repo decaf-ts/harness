@@ -12,27 +12,12 @@ import type { Type } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
 import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 import { DcfRendererComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessHooksSettingsComponent } from "@decaf-ts/harness-hooks/ui";
-import {
-  WebhookSettingsClient,
-  WebhookSettingsForm,
-  webhookFormValues,
-  webhookSettingsFromValues,
-} from "@decaf-ts/harness-webhook/ui";
+import { WEBHOOK_SECTION } from "@decaf-ts/harness-webhook/ui";
 import { ProvidersClient, providersApiOf } from "@decaf-ts/harness-providers/ui/shell";
-import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
 import { FILES_SECTION } from "@decaf-ts/harness-files/ui";
-import {
-  SkillSettings,
-  skillPreferencesFromValues,
-  skillSettingsValues,
-} from "@decaf-ts/harness/shared";
 import { GENERAL_SECTION, type GeneralSettingsGroup } from "@decaf-ts/harness-core/ui";
 import { WORKSPACE_SECTION } from "@decaf-ts/harness-workspaces/ui";
 import type { HarnessPreferencesService } from "@harness/ui";
-import {
-  DcfHarnessSkillsSettingsComponent,
-} from "@harness/ui";
 import type {
   HarnessApiClient,
   HarnessSettingsSection,
@@ -147,6 +132,25 @@ const WORKSPACE_BLOCK: PluginSettingsEntry = {
     ),
 };
 
+/** What a plugin class or tab needs to call its routes. */
+const apiTarget = (api: HarnessApiClient) => ({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() });
+
+/** Tabs that a plugin adds to the page of another, by the key of that page. */
+const ADDED_TABS: Readonly<Record<string, readonly PluginSettingsEntry[]>> = {
+  [WEBHOOK_SECTION.page]: [
+    {
+      ...WEBHOOK_SECTION,
+      model: WEBHOOK_SECTION.model as unknown as PluginSettingsModel,
+      load: (api) => WEBHOOK_SECTION.load(apiTarget(api)),
+      save: (api, values) => WEBHOOK_SECTION.save(apiTarget(api), values),
+    },
+  ],
+};
+
+/** The section with the tabs other plugins add to it; its own form is the first one. */
+const withAddedTabs = (entry: PluginSettingsEntry): PluginSettingsEntry =>
+  ADDED_TABS[entry.key] ? { ...entry, tabs: [entry, ...ADDED_TABS[entry.key]] } : entry;
+
 /**
  * Sections of the plugins that draw a layout, sorted by the order of the `@panel` of the plugin class. The
  * server does not know these layouts, so they still come from the generated list.
@@ -172,12 +176,11 @@ const LAYOUT_ENTRIES: readonly PluginSettingsEntry[] = HARNESS_PLUGINS.flatMap((
  * with the same id gives the form, its load and its save. A section with no such class is left out.
  */
 function publishedEntries(sections: readonly HarnessSettingsSection[]): PluginSettingsEntry[] {
-  const target = (api: HarnessApiClient) => ({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() });
   return sections.flatMap(({ pluginId, title, description, order }): PluginSettingsEntry[] => {
     const plugin = HARNESS_PLUGINS.find(({ id }) => id === pluginId);
     if (!plugin?.settings || plugin.layout) return [];
     return [
-      {
+      withAddedTabs({
         key: pluginId,
         plugin: pluginId,
         order,
@@ -185,9 +188,9 @@ function publishedEntries(sections: readonly HarnessSettingsSection[]): PluginSe
         title,
         description,
         model: plugin.settings as unknown as PluginSettingsModel,
-        load: (api) => plugin.loadSettings(target(api)),
-        save: async (api, values) => void (await plugin.saveSettings(target(api), values)),
-      },
+        load: (api) => plugin.loadSettings(apiTarget(api)),
+        save: async (api, values) => void (await plugin.saveSettings(apiTarget(api), values)),
+      }),
     ];
   });
 }
@@ -227,102 +230,29 @@ const GENERAL_ENTRY: PluginSettingsEntry = {
   })),
 };
 
-/** Tab of the General section that holds what an older section showed: its links still work. */
+/** Section and tab that hold what an older section showed: its links still work. */
 export const SETTINGS_ALIASES: Readonly<Record<string, string>> = {
-  workspace: "general",
-  files: "general",
-  appearance: "theme",
-  branding: "theme",
+  workspace: "general#general",
+  files: "general#general",
+  appearance: "general#theme",
+  branding: "general#theme",
+  webhooks: "git#webhooks",
 };
 
 /** Static sections of the settings menu: General first, then the others. {@link settingsEntries} adds the published ones. */
 export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   GENERAL_ENTRY,
-  {
-    key: "hooks",
-    plugin: "hooks",
-    label: "settings.menu.hooks",
-    component: DcfHarnessHooksSettingsComponent,
-    load: async (api) => ({
-      apiBaseUrl: api.baseUrl,
-      apiToken: resolveHarnessApiToken(),
-    }),
-  },
-  {
-    key: "webhooks",
-    plugin: "webhook",
-    label: "settings.menu.webhooks",
-    model: WebhookSettingsForm as unknown as PluginSettingsModel,
-    load: async (api) =>
-      webhookFormValues(
-        await new WebhookSettingsClient(api.baseUrl, {
-          token: resolveHarnessApiToken(),
-        }).settings()
-      ),
-    save: async (api, values) => {
-      await new WebhookSettingsClient(api.baseUrl, {
-        token: resolveHarnessApiToken(),
-      }).saveConfig(webhookSettingsFromValues(values));
-    },
-  },
-  {
-    key: "skills",
-    label: "settings.menu.skills",
-    model: SkillSettings as unknown as PluginSettingsModel,
-    below: DcfHarnessSkillsSettingsComponent,
-    load: async (api) => skillSettingsValues(await api.skillPreferences()),
-    save: async (api, values) =>
-      api.saveSkillPreferences(
-        skillPreferencesFromValues(values, await api.skillPreferences())
-      ),
-  },
   // Layout sections come before the hand-written plugin sections, forms after them.
   ...LAYOUT_ENTRIES,
-  {
-    key: "workflow",
-    plugin: "workflow",
-    label: "Workflow",
-    model: WorkflowPreferences as unknown as PluginSettingsModel,
-    load: async (api) => {
-      const workflow = await api.workflowPreferences();
-      return {
-        id: "workflow",
-        potetoDefault: workflow.potetoDefault,
-        budget: workflow.budget,
-        restrictSubagentModels: workflow.restrictSubagentModels === true,
-        checkpointContextPercent: workflow.checkpoint?.contextPercent,
-        checkpointTriggerTurns: workflow.checkpoint?.triggerTurns,
-        checkpointRepeatTurns: workflow.checkpoint?.repeatTurns,
-        updatedAt: workflow.updatedAt,
-      };
-    },
-    save: async (api, values) => {
-      const rawBudget = values["budget"];
-      const budget =
-        typeof rawBudget === "string" ? rawBudget.trim() : "";
-      await api.updateWorkflowPreferences({
-        potetoDefault: values["potetoDefault"] === true,
-        budget: budget ? budget : null,
-        restrictSubagentModels: values["restrictSubagentModels"] === true,
-        checkpoint: {
-          contextPercent: Number(values["checkpointContextPercent"]),
-          triggerTurns: Number(values["checkpointTriggerTurns"]),
-          repeatTurns: Number(values["checkpointRepeatTurns"]),
-        },
-      });
-    },
-  },
 ];
 
 /**
  * @description Every section of the settings menu
  * @param {ReadonlyArray<HarnessSettingsSection>} sections - sections listed by the catalogue of the server.
- * @returns {PluginSettingsEntry[]} the static sections, with the published ones, in the catalogue order, before Workflow.
+ * @returns {PluginSettingsEntry[]} the static sections, then the published ones, in the catalogue order.
  */
 export function settingsEntries(sections: readonly HarnessSettingsSection[]): PluginSettingsEntry[] {
-  const entries = [...PLUGIN_SETTINGS];
-  entries.splice(entries.findIndex(({ key }) => key === "workflow"), 0, ...publishedEntries(sections));
-  return entries;
+  return [...PLUGIN_SETTINGS, ...publishedEntries(sections)];
 }
 
 /** Finds the entry of a section key, among the static ones by default. */

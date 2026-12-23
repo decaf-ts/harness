@@ -928,32 +928,6 @@
           "label": "Atualizado em"
         }
       },
-      "preferences": {
-        "id": {
-          "label": "Id das preferências de fluxo de trabalho"
-        },
-        "potetoDefault": {
-          "label": "Poteto predefinido"
-        },
-        "budget": {
-          "label": "Orçamento"
-        },
-        "restrictSubagentModels": {
-          "label": "Restringir modelos de subagente"
-        },
-        "checkpointContextPercent": {
-          "label": "Percentagem de contexto do checkpoint"
-        },
-        "checkpointTriggerTurns": {
-          "label": "Turnos de acionamento do checkpoint"
-        },
-        "checkpointRepeatTurns": {
-          "label": "Turnos de repetição do checkpoint"
-        },
-        "updatedAt": {
-          "label": "Atualizado em"
-        }
-      },
       "inspector": {
         "routing": {
           "label": "Encaminhamento de modelo",
@@ -1949,11 +1923,8 @@
       "switch": "Ligar",
       "about": {
         "providers": "Cadastra os provedores de IA e envia as mensagens por eles.",
-        "hooks": "Executa comandos (hooks) em volta do trabalho do agente.",
-        "webhook": "Cria sessões a partir de webhooks assinados do GitHub.",
         "git": "Mostra status, branches, alterações e worktrees de um repositório.",
-        "terminal": "Adiciona o painel de terminal, perguntas ao usuário e aprovações.",
-        "workflow": "Adiciona skills de fluxo, papéis e subagentes."
+        "terminal": "Adiciona o painel de terminal, perguntas ao usuário e aprovações."
       }
     },
     "fields": {
@@ -1965,71 +1936,8 @@
       "enabled": "Ativo",
       "disabled": "Desativado"
     },
-    "skills": {
-      "catalogDescriptionMaxLength": {
-        "label": "Limite da descrição no catálogo",
-        "description": "Máximo de caracteres da descrição de uma skill exibida no catálogo do modelo (3 a 2000)."
-      },
-      "customRoots": {
-        "label": "Pastas de skills personalizadas",
-        "description": "Pastas absolutas separadas por vírgula onde skills são procuradas."
-      },
-      "watch": {
-        "label": "Monitorar pastas de skills",
-        "description": "Recarregar as skills quando um arquivo de skill mudar."
-      },
-      "installed": "Instaladas",
-      "searchPlaceholder": "Pesquisar skills por título…",
-      "import": "Importar",
-      "rescan": "Escanear de novo",
-      "loading": "Escaneando…",
-      "error": "Falha ao carregar a seção de skills.",
-      "empty": "Nenhuma skill na pasta global de skills.",
-      "noMatch": "Nenhuma skill corresponde à pesquisa.",
-      "sourceMissing": "Origem ausente: {names}",
-      "consolidate": "Consolidar",
-      "rowSourceMissing": "A pasta de origem do link não existe.",
-      "rowInvalidName": "O nome da skill não está em kebab-case, então ela não é carregada.",
-      "on": "Instalada",
-      "off": "Não instalada",
-      "preview": "Pré-visualizar",
-      "close": "Fechar",
-      "importTitle": "Importar skills de agentes externos",
-      "selectAll": "Selecionar tudo",
-      "selectedCount": "{n}/{m} selecionadas",
-      "scanning": "Escaneando…",
-      "noCandidates": "Nenhuma pasta de skill encontrada para esse conjunto de harnesses.",
-      "harness": {
-        "claude-code": "Claude Code",
-        "codex": "Codex CLI",
-        "opencode": "OpenCode"
-      },
-      "count": "{n} skills",
-      "notInstalled": "não instalado",
-      "skip": {
-        "sameNameExists": "Uma pasta com este nome já existe na pasta global de skills",
-        "duplicateInBatch": "Duplicada de outra skill neste escaneamento"
-      },
-      "found": "{n} skills importáveis encontradas",
-      "importMode": "Modo de importação",
-      "mode": {
-        "copy": "Cópia",
-        "symlink": "Symlink"
-      },
-      "importModeInfo": "Cópia duplica a pasta da skill na pasta global de skills; Symlink aponta para a pasta original, então edições na origem se propagam.",
-      "importToGlobal": "Importar para Global",
-      "results": "Importadas: {imported} · Ignoradas: {skipped} · Falhas: {failed}",
-      "importReason": {
-        "nameTaken": "Uma pasta com este nome já existe na pasta global de skills",
-        "pathOutsideAllowed": "A pasta de origem está fora dos diretórios de skills de agentes externos",
-        "operationFailed": "Não foi possível importar a pasta da skill"
-      }
-    },
     "menu": {
-      "general": "Geral",
-      "skills": "Habilidades",
-      "hooks": "Hooks",
-      "webhooks": "Webhooks"
+      "general": "Geral"
     },
     "workspace": {
       "defaultEditor": {
@@ -2095,149 +2003,6 @@
         "preview": "Pré-visualização do favicon atual"
       },
       "uploadError": "Não foi possível carregar a imagem."
-    },
-    "hooks": {
-      "title": "Hooks",
-      "manage": {
-        "scopeUser": "Usuário",
-        "settingsFile": "Arquivo de configuração",
-        "filter": "Filtrar hooks",
-        "refresh": "Atualizar hooks",
-        "new": "Novo",
-        "import": "Importar",
-        "loadError": "Não foi possível carregar os hooks.",
-        "off": "Os hooks estão desligados, então nenhum deles executa.",
-        "turnOn": "Ligar hooks",
-        "userGroup": "Seus hooks",
-        "projectGroup": "Hooks do projeto",
-        "empty": "Nenhum hook ainda.",
-        "emptyHint": "Crie um hook ou importe os que você já mantém para outros agentes.",
-        "legacyGroup": "Encontrados em outras ferramentas",
-        "legacyEmpty": "Nenhum hook encontrado no Claude Code ou no Codex.",
-        "origin": {
-          "created": "Criado",
-          "imported": "Importado"
-        },
-        "switchEnable": "Ativar hook",
-        "edit": "Editar",
-        "delete": "Excluir",
-        "deleteConfirm": "Excluir este hook? A ação não pode ser desfeita.",
-        "newTitle": "Novo hook",
-        "editTitle": "Editar hook",
-        "enable": "Ativar",
-        "advanced": "Avançado",
-        "untrustedTitle": "Este arquivo do projeto não executa até você confiar nestes comandos.",
-        "fieldEvent": "Evento",
-        "fieldMatcher": "Matcher (regex opcional)",
-        "fieldCommand": "Comando",
-        "fieldTimeout": "Tempo limite em segundos (opcional)",
-        "fieldDialect": "Executa com",
-        "fieldTargetFile": "Salvar em",
-        "enableNote": "Ativar este hook imediatamente?",
-        "invalidEvent": "Escolha um dos eventos listados.",
-        "invalidMatcher": "O matcher não é uma expressão regular válida.",
-        "emptyCommand": "O comando não pode ficar vazio.",
-        "invalidTimeout": "O tempo limite deve ser um número inteiro entre 1 e 600.",
-        "errors": {
-          "generic": "A solicitação do hook falhou.",
-          "badRequest": "A solicitação do hook é inválida.",
-          "invalidEvent": "O evento não é compatível.",
-          "invalidMatcher": "O matcher não é uma expressão regular válida.",
-          "unknownProject": "Não foi possível encontrar o projeto selecionado.",
-          "notFound": "Não foi possível encontrar o hook.",
-          "duplicate": "Já existe um hook idêntico neste escopo.",
-          "operationFailed": "Não foi possível salvar o hook.",
-          "confirmationRequired": "Ativar um hook exige sua confirmação."
-        },
-        "confirmEnableTitle": "Ativar este hook?",
-        "confirmEnableAcknowledge": "Revisei o comando e quero ativá-lo.",
-        "confirmImportTitle": "Importar este hook?",
-        "confirmImportAcknowledge": "Revisei o comando e quero importá-lo desativado.",
-        "confirmImportDisabled": "O hook é sempre importado desligado; você o ativa depois de revisá-lo.",
-        "confirmMatcher": "Matcher",
-        "scopeGlobal": "Usuário (global)",
-        "saved": "Hook salvo.",
-        "updated": "Hook atualizado.",
-        "imported": "Hook importado desligado; revise-o antes de ativar.",
-        "deleted": "Hook excluído.",
-        "trusted": "Arquivo do projeto confiável.",
-        "turnedOn": "Hooks ligados.",
-        "actionErrorTitle": "A ação do hook falhou.",
-        "actionErrorDetails": "Detalhes do erro",
-        "actionResolveHint": "Confira o arquivo de configuração dos hooks e tente novamente."
-      },
-      "hint": "Execute hooks de comando do Claude Code e do Codex nos eventos do ciclo de vida do harness.",
-      "loading": "Carregando configurações de hooks...",
-      "loadError": "Não foi possível carregar as configurações de hooks: {message}",
-      "retry": "Tentar novamente",
-      "offHint": "Os hooks estão desligados. Os arquivos de hooks são verificados quando os hooks forem ativados.",
-      "saveError": "Não foi possível salvar as configurações de hooks: {message}",
-      "saved": "Configurações de hooks salvas.",
-      "enabled": "Ativar hooks",
-      "timeout": "Tempo limite padrão (segundos)",
-      "timeoutHint": "Número inteiro de 1 a 600 segundos.",
-      "stderrCap": "Resumo de stderr (caracteres)",
-      "stderrCapHint": "Número inteiro de 100 a 10000 caracteres.",
-      "continuations": "Continuações máximas de stop",
-      "continuationsHint": "Número inteiro de 0 a 10.",
-      "passthrough": "Repasse de ambiente",
-      "passthroughHint": "Nomes de variáveis em maiúsculas, um por linha ou separados por vírgula. Variáveis HARNESS__, chaves, tokens, segredos e senhas são recusados.",
-      "projectDir": "Diretório do projeto",
-      "projectDirHint": "Diretório para ${CLAUDE_PROJECT_DIR}; vazio usa o diretório da sessão.",
-      "pluginRoot": "Raiz do plugin",
-      "pluginRootHint": "Diretório para ${CLAUDE_PLUGIN_ROOT}; vazio deixa sem valor.",
-      "sourcesTitle": "Fontes de hooks",
-      "addSource": "Adicionar fonte",
-      "cancel": "Cancelar",
-      "scopeLabel": "Escopo",
-      "dialectLabel": "Dialeto",
-      "pathLabel": "Caminho",
-      "pathHint": "Caminho do arquivo de hooks, com os marcadores ~ ou <workspace>.",
-      "empty": "Nenhuma fonte de hooks. Adicione um arquivo de hooks do Claude Code ou do Codex.",
-      "trust": "Confiar neste arquivo",
-      "remove": "Remover",
-      "removeQuestion": "Remover esta fonte de hooks?",
-      "commandsLabel": "Comandos neste arquivo",
-      "eventsCount": "{count} eventos",
-      "skippedCount": "{count} ignorados",
-      "sourceError": "Erro na fonte: {message}",
-      "save": "Salvar",
-      "scope": {
-        "user": "Usuário",
-        "project": "Projeto"
-      },
-      "dialect": {
-        "claudeCode": "Claude Code",
-        "codex": "Codex"
-      },
-      "status": {
-        "loaded": "Carregada",
-        "untrusted": "Não confiável",
-        "missing": "Ausente",
-        "invalid": "Inválida"
-      },
-      "errors": {
-        "invalid-boolean": "Deve ser um valor de caixa de seleção.",
-        "invalid-timeout": "Use um número inteiro de 1 a 600.",
-        "invalid-stderr-cap": "Use um número inteiro de 100 a 10000.",
-        "invalid-continuations": "Use um número inteiro de 0 a 10.",
-        "invalid-passthrough": "Use nomes de variáveis de ambiente em maiúsculas; variáveis HARNESS__, chaves, tokens, segredos e senhas são recusados.",
-        "invalid-path": "Use um caminho não vazio sem caracteres de controle.",
-        "invalid-source": "Cada fonte precisa de id, escopo, dialeto e caminho válido.",
-        "invalid-sources": "Cada fonte precisa de id, escopo, dialeto e caminho válidos."
-      }
-    },
-    "webhooks": {
-      "enabled": "Ativar webhook do GitHub",
-      "source": "Id da fonte",
-      "sourceHint": "Id da instância do adaptador levado às regras.",
-      "path": "Caminho",
-      "pathHint": "Caminho exato da rota com um segmento após /webhooks/github/.",
-      "secretEnv": "Variável de ambiente do segredo",
-      "secretEnvHint": "Nome da variável de ambiente do servidor que guarda o segredo compartilhado. O valor nunca é armazenado ou exibido.",
-      "maxBodyBytes": "Corpo máximo (bytes)",
-      "maxBodyHint": "Limite do corpo bruto de 1024 a 26214400 bytes.",
-      "rulesTitle": "Regras registradas"
     },
     "general": {
       "tabs": {

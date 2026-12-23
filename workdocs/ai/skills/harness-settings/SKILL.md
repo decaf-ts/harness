@@ -73,7 +73,7 @@ export class ProvidersPlugin extends HarnessPlugin {
 }
 ```
 
-Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section: write no entry by hand. Layout sections come after Skills, model sections before Workflow, each group by `order`.
+Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section: write no entry by hand. Layout sections come after General, model sections last, each group by `order`.
 
 **A model section exists because the server lists it.** The page reads the `settings` list of `GET /plugins/ui-contributions` and matches each item with the `HarnessPlugin` of the same id, which gives the form, the load and the save. To be listed, on or off, the plugin declares in `package.json` a copy of the `@panel` of its model (the server never loads the code of a plugin that is off):
 
@@ -90,7 +90,7 @@ Without this block the section does not show. The server reads it when it starts
 
 The injector: a service of a panel is a plain `@Injectable()` in `providers`, so it dies with the plugin. The settings section is drawn **outside** that injector, so a service the section injects is `@Injectable({ providedIn: "root" })` (`DcfHarnessProvidersService`): it cannot use `providers` of the plugin and must hold nothing that has to die with it. What the rest of the application asks a plugin (the chat asks providers) is a token provided in `app.config.ts` (`provideHarnessProviders()`).
 
-Old, do not copy: sections written by hand in the registry (`webhooks`, `workflow`, `skills`, `hooks`). `above`, `below`, tabs and groups exist only there: a plugin that needs them uses a layout. The General section is declared by its plugins (`GENERAL_SECTION` of `core`, `WORKSPACE_SECTION` of `workspaces`, `FILES_SECTION` of `files`), because the contract has no tabs, no groups, no save on change and no group in the section of another plugin; the registry only puts them together.
+No plugin section is written by hand in the registry. `above`, `below`, tabs and groups exist only there: a plugin that needs them uses a layout. The General section is declared by its plugins (`GENERAL_SECTION` of `core`, `WORKSPACE_SECTION` of `workspaces`, `FILES_SECTION` of `files`), and so is the tab a plugin adds to the page of another (`WEBHOOK_SECTION` of `webhook` on the Git page), because the contract has no tabs, no groups, no save on change and no group in the section of another plugin; the registry only puts them together.
 
 ## 3 to 6
 

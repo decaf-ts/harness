@@ -4,6 +4,7 @@
  * @summary Exports the Hooks settings component, the default HTTP client, the
  * injection token and helper that replace it, and the shared contracts.
  */
+export { HooksLayoutModel } from "./layout/HooksLayoutModel";
 export { DcfHarnessHooksSettingsComponent } from "./components/harness-hooks-settings/harness-hooks-settings.component";
 export { DcfHarnessHooksAdvancedComponent } from "./components/harness-hooks-advanced/harness-hooks-advanced.component";
 export {

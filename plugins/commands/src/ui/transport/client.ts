@@ -15,6 +15,7 @@ import type {
   CustomCommandProject,
   CustomCommandResult,
   CustomCommandScope,
+  CustomCommandSource,
   CustomCommandUpdate,
 } from "../../shared/types.js";
 
@@ -58,6 +59,10 @@ export class CustomCommandsClient {
 
   get(id: string): Promise<CustomCommandDetail> {
     return this.request("GET", this.query("/file", { id }));
+  }
+
+  source(id: string): Promise<CustomCommandSource> {
+    return this.request("GET", this.query("/source", { id }));
   }
 
   create(input: CustomCommandCreate): Promise<{ id: string }> {

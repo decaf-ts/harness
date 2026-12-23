@@ -5,6 +5,7 @@
 @source "../../../plugins/terminal/src/ui/**/*.{html,ts}";
 @source "../../../plugins/browser/src/ui/**/*.{html,ts}";
 @source "../../../plugins/hooks/src/ui/**/*.{html,ts}";
+@source "../../../plugins/skills/src/ui/**/*.{html,ts}";
 @source "../../../plugins/webhook/src/ui/**/*.{html,ts}";
 @source "../../../plugins/git/src/ui/**/*.{html,ts}";
 @source "../../../plugins/commands/src/ui/**/*.{html,ts}";

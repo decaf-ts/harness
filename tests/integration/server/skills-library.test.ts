@@ -1,5 +1,12 @@
 import "reflect-metadata";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
@@ -103,5 +110,43 @@ describe("harness server integration: skill library", () => {
       selections: [{ path: homeRoot }],
     });
     expect(outside.body.results[0].reason).toBe("pathOutsideAllowed");
+  });
+
+  it("deletes only an entry of the global folder, never through a path, and of a link only the link", async () => {
+    const library = join(homeRoot, ".decaf-harness", "skills");
+    const remove = (dir: string) =>
+      request<any>(`${url}/skills/library/${encodeURIComponent(dir)}`, { method: "DELETE" });
+    // Listed (a symlink import of another agent) and unlisted (a link anywhere else).
+    const agent = writeSkill(join(homeRoot, ".claude", "skills"), "linked-out");
+    const outside = writeSkill(join(homeRoot, "elsewhere-skills"), "stray");
+    symlinkSync(agent, join(library, "linked-out"), "dir");
+    symlinkSync(outside, join(library, "stray"), "dir");
+    writeSkill(join(workspaceRoot, ".harness", "skills"), "workspace-only");
+
+    for (const dir of [".imports", "a/..", "../skills", "local-one/SKILL.md"]) {
+      expect([dir, (await remove(dir)).status]).toEqual([dir, 400]);
+    }
+    // A skill of another root, or one nobody holds, is not an entry of the folder.
+    // `stray` points outside every folder a skill is read from, so it is not listed.
+    for (const dir of ["workspace-only", "nobody", "stray"]) {
+      expect([dir, (await remove(dir)).status]).toEqual([dir, 404]);
+    }
+    expect(existsSync(join(outside, "SKILL.md"))).toBe(true);
+    expect(existsSync(join(agent, "SKILL.md"))).toBe(true);
+    expect(existsSync(join(workspaceRoot, ".harness", "skills", "workspace-only"))).toBe(true);
+
+    await putJson(`${url}/settings`, { values: { skills: { excludedSkills: ["local-one"] } } });
+    const listed = await request<any[]>(`${url}/skills/library`);
+    expect(listed.body.find((row) => row.name === "linked-out").linked).toBe(true);
+    const after = await remove("local-one");
+    expect(after.status).toBe(200);
+    // No ghost row of a switched-off name that no source holds any more.
+    expect(after.body.map((row: any) => row.name)).toEqual(["from-claude", "linked-out"]);
+    expect(existsSync(join(library, "local-one"))).toBe(false);
+    expect(existsSync(library)).toBe(true);
+
+    expect((await remove("linked-out")).status).toBe(200);
+    expect(existsSync(join(library, "linked-out"))).toBe(false);
+    expect(existsSync(join(agent, "SKILL.md"))).toBe(true);
   });
 });

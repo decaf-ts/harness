@@ -20,6 +20,7 @@ import {
 } from "../../../shared/skills";
 import {
   consolidateSkillLibrary,
+  deleteSkill,
   importSkills,
   listSkillLibrary,
   refreshSkillLibrary,
@@ -188,6 +189,37 @@ export class SkillsApiService extends Service {
   }
 
   /**
+   * @description Delete one skill of the global folder and list the folder
+   * @summary Drops its import record. Its name leaves `excludedSkills` only when no other source holds it, so
+   * deleting never switches another skill of the same name on.
+   * @param {string} dir - entry name inside the global folder.
+   * @param {...MaybeContextualArg<any>} args - optional context and tracing arguments.
+   * @return {Promise<SkillLibraryRow[]>} the fresh rows.
+   * @method
+   * @memberOf SkillsApiService
+   */
+  async deleteLibrary(
+    dir: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SkillLibraryRow[]> {
+    const { log } = (await this.logCtx(args, "deleteLibrary", true)).for(
+      this.deleteLibrary
+    );
+    const name = await deleteSkill(dir);
+    await this.record(dir, undefined, ...args);
+    this.skills.rescan(...args);
+    if (this.skills.preferences().excludedSkills.includes(name)) {
+      const held = await this.skills.loadUnexcluded(name, ...args).then(
+        () => true,
+        () => false
+      );
+      if (!held) await this.include([name], ...args);
+    }
+    log.info("Deleted skill", { dir });
+    return this.library(...args);
+  }
+
+  /**
    * @description Import skill folders of other agents into the global folder
    * @summary The source of each copy is recorded. An imported skill that was
    * switched off is switched on.
@@ -269,9 +301,18 @@ export class SkillsApiService extends Service {
         .filter((row) => folders.includes(row.dir))
         .map((row) => row.name)
     );
+    await this.include(names, ...args);
+  }
+
+  /** Take these names out of `excludedSkills`. */
+  private async include(
+    names: Iterable<string>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const off = new Set(names);
     const preferences = this.skills.preferences();
     const excludedSkills = preferences.excludedSkills.filter(
-      (name) => !names.has(name)
+      (name) => !off.has(name)
     );
     if (excludedSkills.length === preferences.excludedSkills.length) return;
     await this.settings.update(

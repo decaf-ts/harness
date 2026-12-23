@@ -885,6 +885,9 @@ through the shared decaf renderer, persists writes, and toggles the plugin's
 classes the plugins persist. Enable/disable and config changes apply live
 through `PluginHttpRegistry`.
 
+The GitHub webhook settings have no section of their own: they are the
+"GitHub webhooks" tab of **Settings > Git** (`/settings/webhooks` opens it).
+
 ### Extension surfaces and per-plugin detail
 
 The plugin backends keep their extension surfaces: marketplace

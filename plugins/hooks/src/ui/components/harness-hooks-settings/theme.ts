@@ -5,6 +5,8 @@
  * the same surfaces as the Skills settings section.
  */
 
+import { harnessSettingsRowTheme, type IHarnessSettingsItemTheme } from "@decaf-ts/harness-core/ui";
+
 /**
  * @description Class slots of the Hooks settings section
  * @interface IHarnessHooksSettingsTheme
@@ -25,12 +27,12 @@ export interface IHarnessHooksSettingsTheme {
   readonly buttonDanger: string;
   readonly iconButton: string;
   readonly list: string;
-  readonly row: string;
+  /** Theme of the settings item that is one row: a command in monospace. */
+  readonly rowItem: Partial<IHarnessSettingsItemTheme>;
   readonly rowMain: string;
   readonly rowTitle: string;
   readonly rowControls: string;
   readonly dimmed: string;
-  readonly command: string;
   readonly code: string;
   readonly commands: string;
   readonly badge: string;
@@ -70,7 +72,7 @@ const warning =
  * @type {IHarnessHooksSettingsTheme}
  */
 export const harnessHooksSettingsTheme = {
-  root: "dcf-harness-hooks-settings flex min-w-0 flex-col gap-3 text-gray-900 dark:text-white",
+  root: "dcf-harness-hooks-settings flex min-w-0 flex-col gap-3 py-6 text-gray-900 dark:text-white",
   section: "flex flex-col gap-3 px-6",
   toolbar: "flex flex-wrap items-center gap-3",
   scope: "w-full sm:w-52",
@@ -84,13 +86,15 @@ export const harnessHooksSettingsTheme = {
   buttonPrimary: `${button} border-primary-500 bg-primary-500 text-white hover:bg-primary-600 dark:border-primary-400`,
   buttonDanger: `${button} border-error-600 bg-error-600 text-white hover:bg-error-700 dark:border-error-500`,
   iconButton: `${button} ${neutral} inline-flex size-8 items-center justify-center px-0`,
-  list: "m-0 flex list-none flex-col divide-y divide-[var(--dcf-harness-color-border)] border-t border-[var(--dcf-harness-color-border)] p-0",
-  row: "flex flex-wrap items-center gap-3 px-6 py-3",
-  rowMain: "flex min-w-0 flex-1 basis-48 flex-col gap-0.5",
+  list: "border-t border-[var(--dcf-harness-color-border)]",
+  rowItem: {
+    ...harnessSettingsRowTheme,
+    label: "font-mono text-sm break-words [overflow-wrap:anywhere] text-[var(--dcf-harness-fg)]",
+  },
+  rowMain: "flex min-w-0 flex-col gap-0.5",
   rowTitle: "m-0 text-sm font-medium break-words",
-  rowControls: "ml-auto flex shrink-0 items-center gap-2",
-  dimmed: "opacity-55",
-  command: "font-mono text-sm break-words [overflow-wrap:anywhere]",
+  rowControls: "flex flex-wrap items-center justify-end gap-2",
+  dimmed: "[&>div:first-child]:opacity-55",
   code: "whitespace-pre-wrap font-mono text-xs [overflow-wrap:anywhere]",
   commands: "m-0 flex list-none flex-col gap-1 p-0",
   badge:

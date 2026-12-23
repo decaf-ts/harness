@@ -6,6 +6,8 @@
  * carry a translated label, never colour alone.
  */
 
+import { harnessSettingsRowTheme, type IHarnessSettingsItemTheme } from "@decaf-ts/harness-core/ui";
+
 /** Status keys of a hook source row. */
 export type HookSourceBadgeState =
   | "loaded"
@@ -69,13 +71,14 @@ export interface IHooksSettingsTheme {
   readonly toggle: string;
   /** Source row list reset. */
   readonly list: string;
+
+  /** Theme of the settings item that is one row: a path in monospace. */
+  readonly rowItem: Partial<IHarnessSettingsItemTheme>;
+  /** Lines under the path of a source row. */
+  readonly rowText: string;
+  /** Icon button of a row. */
+  readonly iconButton: string;
   readonly commandList: string;
-  /** One source row card. */
-  readonly row: string;
-  /** Row title, path and badges line. */
-  readonly rowHeader: string;
-  /** Row title typography. */
-  readonly rowTitle: string;
   /** Badge group row. */
   readonly badges: string;
   /** Complete badge classes per status. */
@@ -84,8 +87,6 @@ export interface IHooksSettingsTheme {
   readonly badge: string;
   /** Row metadata typography. */
   readonly rowMeta: string;
-  /** Monospace path/command token. */
-  readonly code: string;
   /** Row action group. */
   readonly rowActions: string;
   /** Read-only command list surface. */
@@ -136,11 +137,15 @@ export const hooksSettingsTheme = {
     "min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-error-600 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-error-400 dark:hover:bg-error-500/10 dark:focus-visible:outline-primary-400",
   buttonDisabled: "cursor-progress opacity-70",
   toggle: "inline-flex items-center gap-2 text-[0.8125rem] text-gray-900 dark:text-white",
-  list: "my-0 flex list-none flex-col divide-y divide-[var(--dcf-harness-color-border)] border-y border-[var(--dcf-harness-color-border)] p-0",
+  list: "border-y border-[var(--dcf-harness-color-border)]",
+  rowItem: {
+    ...harnessSettingsRowTheme,
+    label: "font-mono text-xs break-words [overflow-wrap:anywhere] text-[var(--dcf-harness-fg)]",
+  },
+  rowText: "flex min-w-0 flex-col gap-1",
+  iconButton:
+    "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06]",
   commandList: "m-0 flex list-none flex-col gap-2 p-0",
-  row: "flex flex-col gap-2 px-6 py-3",
-  rowHeader: "flex flex-wrap items-center gap-2",
-  rowTitle: "m-0 text-sm font-semibold text-gray-900 dark:text-white",
   badges: "inline-flex flex-wrap gap-1",
   statusBadge: {
     loaded:
@@ -155,7 +160,6 @@ export const hooksSettingsTheme = {
   badge:
     "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-gray-700 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
   rowMeta: "m-0 text-xs text-gray-500 dark:text-gray-400",
-  code: "font-mono text-xs break-words",
   rowActions: "flex flex-wrap items-center gap-2",
   commands:
     "m-0 flex list-none flex-col gap-1 rounded-md border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-white/[0.04]",

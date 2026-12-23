@@ -133,6 +133,9 @@ URL-userinfo credentials with `[REDACTED]` while preserving `${env:NAME}` /
 
 ### Scaffolding a plugin
 
+The creator console scaffolds a plugin in the current structure, without a screen (`plugins/creator/README.md`). For a
+plugin with a screen, copy `plugins/dummy`. The command-line scaffolder below still writes the older structure.
+
 `@decaf-ts/integrations/plugins/cli` ships the `create-decaf-plugin` /
 `decaf-plugin` bins. They resolve the v2 plugin template and write a package
 that already carries the `decaf.plugin` manifest:

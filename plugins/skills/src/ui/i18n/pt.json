@@ -1,0 +1,75 @@
+{
+  "settings": {
+    "menu": {
+      "skills": "Habilidades"
+    },
+    "off": {
+      "about": {
+        "skills": "Lista, importa, mostra e exclui as habilidades da pasta global."
+      }
+    },
+    "skills": {
+      "catalogDescriptionMaxLength": {
+        "label": "Limite da descrição no catálogo",
+        "description": "Máximo de caracteres da descrição de uma skill exibida no catálogo do modelo (3 a 2000)."
+      },
+      "customRoots": {
+        "label": "Pastas de skills personalizadas",
+        "description": "Pastas absolutas separadas por vírgula onde skills são procuradas."
+      },
+      "watch": {
+        "label": "Monitorar pastas de skills",
+        "description": "Recarregar as skills quando um arquivo de skill mudar."
+      },
+      "installed": "Instaladas",
+      "searchPlaceholder": "Pesquisar skills por título…",
+      "import": "Importar",
+      "rescan": "Escanear de novo",
+      "loading": "Escaneando…",
+      "error": "Falha ao carregar a seção de skills.",
+      "empty": "Nenhuma skill na pasta global de skills.",
+      "noMatch": "Nenhuma skill corresponde à pesquisa.",
+      "sourceMissing": "Origem ausente: {names}",
+      "consolidate": "Consolidar",
+      "rowSourceMissing": "A pasta de origem do link não existe.",
+      "rowInvalidName": "O nome da skill não está em kebab-case, então ela não é carregada.",
+      "preview": "Pré-visualizar",
+      "close": "Fechar",
+      "importTitle": "Importar skills de agentes externos",
+      "selectAll": "Selecionar tudo",
+      "selectedCount": "{n}/{m} selecionadas",
+      "scanning": "Escaneando…",
+      "noCandidates": "Nenhuma pasta de skill encontrada para esse conjunto de harnesses.",
+      "harness": {
+        "claude-code": "Claude Code",
+        "codex": "Codex CLI",
+        "opencode": "OpenCode"
+      },
+      "count": "{n} skills",
+      "notInstalled": "não instalado",
+      "skip": {
+        "sameNameExists": "Uma pasta com este nome já existe na pasta global de skills",
+        "duplicateInBatch": "Duplicada de outra skill neste escaneamento"
+      },
+      "found": "{n} skills importáveis encontradas",
+      "importMode": "Modo de importação",
+      "mode": {
+        "copy": "Cópia",
+        "symlink": "Symlink"
+      },
+      "importModeInfo": "Cópia duplica a pasta da skill na pasta global de skills; Symlink aponta para a pasta original, então edições na origem se propagam.",
+      "importToGlobal": "Importar para Global",
+      "results": "Importadas: {imported} · Ignoradas: {skipped} · Falhas: {failed}",
+      "importReason": {
+        "nameTaken": "Uma pasta com este nome já existe na pasta global de skills",
+        "pathOutsideAllowed": "A pasta de origem está fora dos diretórios de skills de agentes externos",
+        "operationFailed": "Não foi possível importar a pasta da skill"
+      },
+      "enable": "Ativar habilidade",
+      "delete": "Excluir habilidade",
+      "deleteConfirm": "Excluir a habilidade {name}? A pasta é removida da pasta global de habilidades. Não é possível desfazer.",
+      "notInFolder": "Esta habilidade não está na pasta global: não pode ser excluída aqui.",
+      "deleteLinkConfirm": "Excluir a habilidade {name}? É um link: só o link é removido da pasta global, a pasta original e os arquivos dela continuam."
+    }
+  }
+}

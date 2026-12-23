@@ -88,6 +88,8 @@ const ALWAYS_SERVED: readonly string[] = [
   "modlens:controller:ModlensSettingsController",
   "modlens:model:ModlensSettings",
   "terminal:controller:TerminalSettingsController",
+  "webhook:controller:WebhookSettingsController",
+  "webhook:model:WebhookSettingsForm",
   "workflow:controller:WorkflowSettingsController",
   "workflow:model:WorkflowPreferences",
 ];

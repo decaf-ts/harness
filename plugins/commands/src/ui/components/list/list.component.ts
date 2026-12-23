@@ -1,8 +1,8 @@
 /**
  * @module harness-commands/ui/components/list
  * @description Rows of the custom commands, in Settings > Commands.
- * @summary A list the library has no component for: each row has a switch, and the commands created here an
- * edit button. It draws also the loading, failure and empty states, and holds the two windows. The title, the
+ * @summary Each row is a settings item with a switch, a preview and a delete button, and the commands created
+ * here an edit button. It draws also the loading, failure and empty states, and holds the two windows. The title, the
  * buttons, the scope and the search are in the layout model. It also names the refresh button of the heading, a
  * library icon button that translates no label.
  */
@@ -10,6 +10,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EnvironmentInjector,
   type OnInit,
   afterEveryRender,
   inject,
@@ -26,7 +27,15 @@ import {
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
+import {
+  DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsPreviewComponent,
+  focusAfterDelete,
+  harnessSettingsRowTheme,
+  harnessSettingsRowsClass,
+} from "@decaf-ts/harness-core/ui";
 import type { CustomCommandRow } from "../../../shared/types.js";
+import { confirmCommandDelete } from "../../helpers/confirm";
 import { CommandsHeadingHandler } from "../../handlers/heading.handler";
 import { DcfHarnessCommandsService } from "../../services/state.service";
 import { DcfHarnessCommandsFormComponent } from "../form/form.component";
@@ -50,6 +59,8 @@ import { harnessCommandsListTheme, type IHarnessCommandsListTheme } from "./them
     DcfEmptyStateComponent,
     DcfHarnessCommandsFormComponent,
     DcfHarnessCommandsImportComponent,
+    DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsPreviewComponent,
     DcfIconComponent,
     DcfTranslatePipe,
   ],
@@ -62,12 +73,18 @@ export class DcfHarnessCommandsListComponent implements OnInit {
   readonly uid = input("dcf-harness-commands-list");
   protected readonly theme: IHarnessCommandsListTheme = harnessCommandsListTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly translate = inject(TranslateService);
+  private readonly injector = inject(EnvironmentInjector);
+  protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowsClass = harnessSettingsRowsClass;
+  protected readonly confirmDelete = (linked?: boolean): Promise<boolean> =>
+    confirmCommandDelete(this.translate, this.injector, linked);
 
   constructor() {
     // The refresh button over the frame is the library icon, which translates no label and takes
     // none from the model: it is named here, in the language of the moment. After every render, because
     // the heading may be drawn after this list.
-    const label = toSignal<string>(inject(TranslateService).stream("settings.commands.refresh"));
+    const label = toSignal<string>(this.translate.stream("settings.commands.refresh"));
     afterEveryRender(() => {
       const name = label();
       const page: ParentNode = this.host.nativeElement.closest(".ion-page") ?? this.host.nativeElement.ownerDocument;
@@ -80,6 +97,17 @@ export class DcfHarnessCommandsListComponent implements OnInit {
     // The buttons of the layout have no injector to find it.
     CommandsHeadingHandler.state = this.state;
     void this.state.start();
+  }
+
+  /** Delete from a row; the focus stays in the list. */
+  protected async remove(row: CustomCommandRow, index: number): Promise<void> {
+    await this.state.removeRow(row, () => this.confirmDelete(row.origin === "symlink"));
+    const host = this.host.nativeElement;
+    // The search field is drawn by the layout, outside this list.
+    const page: ParentNode = host.closest(".ion-page") ?? host.ownerDocument;
+    focusAfterDelete(this.injector, host, "commands-row-delete", index, () =>
+      page.querySelector<HTMLElement>('input[type="search"]')
+    );
   }
 
   /** Translation key of the badge telling where a row comes from. */

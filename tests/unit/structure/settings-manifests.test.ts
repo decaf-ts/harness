@@ -10,12 +10,14 @@ import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
 import { GenuiSettings } from "../../../plugins/gen-ui/src/shared/models/GenuiSettings";
 import { MemorySettings } from "../../../plugins/memory/src/shared/models/MemorySettings";
 import { ModlensSettings } from "../../../plugins/modlens/src/shared/models/ModlensSettings";
+import { WorkflowPreferences } from "../../../plugins/workflow/src/shared/models/WorkflowPreferences";
 
 describe("settings declared in package.json", () => {
   it.each([
     ["gen-ui", GenuiSettings],
     ["memory", MemorySettings],
     ["modlens", ModlensSettings],
+    ["workflow", WorkflowPreferences],
   ])("%s repeats the @panel of its model", (folder, model) => {
     const { decaf } = JSON.parse(readFileSync(join(process.cwd(), "plugins", folder, "package.json"), "utf8"));
     const panel = getPluginContributions(model, "panel")[0] as any;

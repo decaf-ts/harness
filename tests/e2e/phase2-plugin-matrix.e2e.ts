@@ -410,6 +410,11 @@ const SPECS: PluginSpec[] = [
     contributions: [],
   },
   {
+    key: "skills",
+    name: "@decaf-ts/harness-skills",
+    contributions: [],
+  },
+  {
     key: "core",
     name: "@decaf-ts/harness-core",
     contributions: [],

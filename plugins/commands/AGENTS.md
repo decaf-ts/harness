@@ -20,7 +20,8 @@ The dispatcher, the built-in commands, the slash menu and the command palette ar
 
 - The content of a command is always its file. `CustomCommandRecord` holds only the switch and the origin; its table
   `harness_custom_commands`, its class name and its fields never change.
-- Only a file the harness created is edited or deleted, and a project file never leads outside its workspace.
+- Only a file the harness created is edited. Any listed file of the command folders is deleted, a link as a link; a file
+  not ours under a built-in name stays. A project file never leads outside its workspace.
 - No generated route reaches the record (`@expose("never")`).
 - Turned off, nothing is deleted: the files and the records are there when it is on again.
 

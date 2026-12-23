@@ -30,6 +30,7 @@ import {
   DcfButtonComponent,
   DcfCheckboxComponent,
   DcfEmptyStateComponent,
+  DcfIconComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
   DcfSelectComponent,
@@ -38,8 +39,8 @@ import {
   Dynamic,
   NgxMediaService,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@harness/ui";
-import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { DcfHarnessSettingsItemComponent, harnessSettingsRowsClass } from "@decaf-ts/harness-core/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
   HookDialect,
@@ -87,6 +88,7 @@ function errorMessageOf(error: unknown): string {
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfEmptyStateComponent,
+    DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSelectComponent,
@@ -108,6 +110,10 @@ export class DcfHarnessHooksAdvancedComponent
   private readonly injectedTransport = inject(HOOKS_SETTINGS_TRANSPORT, {
     optional: true,
   });
+
+  private readonly defaultBase = inject(HARNESS_UI_API_BASE, { optional: true });
+  private readonly defaultToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  protected readonly rowsClass = harnessSettingsRowsClass;
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -267,7 +273,9 @@ export class DcfHarnessHooksAdvancedComponent
   private transport(): HooksSettingsTransport {
     return (
       this.injectedTransport ??
-      new HooksSettingsClient(this.apiBaseUrl(), { token: this.apiToken() })
+      new HooksSettingsClient(this.apiBaseUrl() || (this.defaultBase ?? ""), {
+        token: this.apiToken() ?? this.defaultToken?.() ?? undefined,
+      })
     );
   }
 

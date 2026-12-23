@@ -143,14 +143,16 @@ package is retired; this single package replaces both profiles.
   `@decaf-ts/with-ai` is the only with-ai edge and appears in `devDependencies`
   and as an optional `peerDependencies` entry: it is build-time only. Runtime
   decryption uses `@decaf-ts/crypto`.
+  Its console scaffolds a plugin in the structure of `plugins/dummy` (server side, settings, tool; no screen, as
+  screens are compiled with the application) and compiles it itself.
 
   | Skill | Use |
   |:--|:--|
-  | `harness-ui-contrib` | `@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@uion` metadata, slot vocabulary, contribution templates |
+  | `harness-ui-contrib` | a screen of a plugin written in the repository: `HarnessPlugin`, `@panel`, slots, texts |
   | `harness-provider` | `@llmProvider` recipe, models/settings, key sourcing |
   | `harness-theme` | scoped plugin stylesheets and token rules |
-  | `harness-plugin-publish` | scaffold, build, test, install, enable, update, publish |
-  | `creator-mode` | the composite request -> metadata -> install -> enable -> verify loop with per-step token budgets |
+  | `harness-plugin-publish` | build, test, install, enable, update, remove, publish |
+  | `creator-mode` | request -> plugin -> install -> enable -> verify, and what works inside and outside the repository |
 
 - **Build:** `npm run build:plugins` builds `harness-plugin-sdk` and then every
   package under `plugins/`, `@decaf-ts/harness-creator` (into its package
@@ -159,7 +161,7 @@ package is retired; this single package replaces both profiles.
   with the plugin package discoverable under a configured `plugins.roots`,
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
-  `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`,
+  `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
   `@decaf-ts/harness-providers` and `@decaf-ts/harness-workspaces` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
@@ -250,10 +252,11 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
   session-auto-resume/ interrupted-turn recovery, resume/ask/off policy, crash-loop protection and recovery endpoints
+  skills/      Settings > Skills: the preferences form, the global skills folder with import, preview and delete, and its client (`plugins/skills/src/ui`, `@decaf-ts/harness-skills/ui`); the registry, the folder routes and the stored preferences stay in core
   studio-agents/ Studio Agents screen: agent library and editor surface
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
   terminal/    dsh-tui capability port: user questions, approvals, web surface, PTY sessions and the terminal panel UI (`plugins/terminal/src/ui`, `@decaf-ts/harness-terminal/ui`)
-  webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the Webhooks settings section
+  webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the webhooks tab of the Git settings page
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
   workspaces/  workspaces page and files inspector contributions, and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page (`@decaf-ts/harness-workspaces/ui`)
 tests/         unit and integration suites (tests/unit, tests/integration);

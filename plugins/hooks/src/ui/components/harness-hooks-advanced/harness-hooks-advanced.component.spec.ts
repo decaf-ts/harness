@@ -8,7 +8,7 @@ import {
   TranslateService,
 } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
-import EN from "../../../../../../src/frontend/src/assets/i18n/en.json";
+import EN from "../../i18n/en.json";
 import type {
   HookSourcesResponse,
   HooksSettings,

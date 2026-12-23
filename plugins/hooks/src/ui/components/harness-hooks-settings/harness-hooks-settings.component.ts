@@ -12,6 +12,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   OnInit,
   computed,
   effect,
@@ -37,7 +38,12 @@ import {
   NgxMediaService,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@harness/ui";
+import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import {
+  DcfHarnessSettingsItemComponent,
+  focusAfterDelete,
+  harnessSettingsRowsClass,
+} from "@decaf-ts/harness-core/ui";
 import type { HookDialect, HooksSettingsTransport } from "../../../shared/contracts";
 import {
   HOOK_EVENTS,
@@ -121,6 +127,7 @@ function codeOf(error: unknown): string {
     DcfTranslatePipe,
     DcfHarnessModalComponent,
     DcfHarnessHooksAdvancedComponent,
+    DcfHarnessSettingsItemComponent,
   ],
   templateUrl: "./harness-hooks-settings.component.html",
   styleUrl: "./harness-hooks-settings.component.scss",
@@ -131,6 +138,11 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly injectedTransport = inject(HOOKS_SETTINGS_TRANSPORT, { optional: true });
+
+  private readonly defaultBase = inject(HARNESS_UI_API_BASE, { optional: true });
+  private readonly defaultToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  protected readonly rowsClass = harnessSettingsRowsClass;
+  private readonly injector = inject(Injector);
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -227,7 +239,9 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
   private transport(): HooksSettingsTransport {
     return (
       this.injectedTransport ??
-      new HooksSettingsClient(this.apiBaseUrl(), { token: this.apiToken() })
+      new HooksSettingsClient(this.apiBaseUrl() || (this.defaultBase ?? ""), {
+        token: this.apiToken() ?? this.defaultToken?.() ?? undefined,
+      })
     );
   }
 
@@ -504,8 +518,15 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
     const row = this.deleting();
     if (!row) return;
     const scope = this.scope();
+    const index = this.entries().indexOf(row);
     this.deleting.set(null);
     await this.act(`row:${row.id}`, "deleted", () => this.transport().deleteHook(row.id, scope));
+    // A refused delete opens the error window, which takes the focus itself.
+    if (this.failure()) return;
+    const host = this.host.nativeElement;
+    focusAfterDelete(this.injector, host, "hooks-delete", index, () =>
+      host.querySelector<HTMLElement>('[data-testid="hooks-filter"] input')
+    );
   }
 
   /**

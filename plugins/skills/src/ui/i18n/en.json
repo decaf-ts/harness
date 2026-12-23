@@ -1,0 +1,75 @@
+{
+  "settings": {
+    "menu": {
+      "skills": "Skills"
+    },
+    "off": {
+      "about": {
+        "skills": "Lists, imports, previews and deletes the skills of the global folder."
+      }
+    },
+    "skills": {
+      "catalogDescriptionMaxLength": {
+        "label": "Catalog description limit",
+        "description": "Maximum characters of a skill description shown in the model catalog (3 to 2000)."
+      },
+      "customRoots": {
+        "label": "Custom skill roots",
+        "description": "Comma-separated absolute folders scanned for skills."
+      },
+      "watch": {
+        "label": "Watch skill folders",
+        "description": "Reload skills when a skill file changes."
+      },
+      "installed": "Installed",
+      "searchPlaceholder": "Search skills by title…",
+      "import": "Import",
+      "rescan": "Scan again",
+      "loading": "Scanning…",
+      "error": "Failed to load the skills section.",
+      "empty": "No skills in the global skills folder.",
+      "noMatch": "No skill matches the search.",
+      "sourceMissing": "Source missing: {names}",
+      "consolidate": "Consolidate",
+      "rowSourceMissing": "The linked source folder is missing.",
+      "rowInvalidName": "The skill name is not kebab-case, so it is not loaded.",
+      "preview": "Preview",
+      "close": "Close",
+      "importTitle": "Import external agent skills",
+      "selectAll": "Select all",
+      "selectedCount": "{n}/{m} selected",
+      "scanning": "Scanning…",
+      "noCandidates": "No skill folders found for this harness set.",
+      "harness": {
+        "claude-code": "Claude Code",
+        "codex": "Codex CLI",
+        "opencode": "OpenCode"
+      },
+      "count": "{n} skills",
+      "notInstalled": "not installed",
+      "skip": {
+        "sameNameExists": "A folder with this name already exists in the global skills folder",
+        "duplicateInBatch": "Duplicate of another skill in this scan"
+      },
+      "found": "Found {n} importable skills",
+      "importMode": "Import mode",
+      "mode": {
+        "copy": "Copy",
+        "symlink": "Symlink"
+      },
+      "importModeInfo": "Copy duplicates the skill folder into the global skills folder; Symlink links to the original folder, so source edits propagate.",
+      "importToGlobal": "Import to Global",
+      "results": "Imported: {imported} · Skipped: {skipped} · Failed: {failed}",
+      "importReason": {
+        "nameTaken": "A folder with this name already exists in the global skills folder",
+        "pathOutsideAllowed": "The source folder is outside the external agent skill directories",
+        "operationFailed": "The skill folder could not be imported"
+      },
+      "enable": "Enable skill",
+      "delete": "Delete skill",
+      "deleteConfirm": "Delete the skill {name}? Its folder is removed from the global skills folder. This cannot be undone.",
+      "notInFolder": "This skill is not in the global skills folder: it cannot be deleted here.",
+      "deleteLinkConfirm": "Delete the skill {name}? It is a link: only the link is removed from the global skills folder, the original folder and its files stay."
+    }
+  }
+}

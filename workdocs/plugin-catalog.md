@@ -37,7 +37,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 | `plugins/memory` | Composable layered memory: working, project, and cross-session layers, a provider registry, View/Route/Action receipts, prompt assembly, and memory-backed skills. |
 | `plugins/modlens` | The vision bridge: typed image evidence from local files and SSRF-guarded remote URLs through inline API providers or agent CLIs, provider failover, and the modlens skill. |
 | `plugins/hooks` | Claude Code and Codex command hooks: lifecycle bridge on the core agent/tool seams, sandboxed runner, sha256 project-file trust, local-only `/hooks` routes and the Hooks settings section. |
-| `plugins/webhook` | Signed GitHub webhook ingress: raw-body HMAC verification on `POST /webhooks/github/<segment>`, fire-and-forget session-creating rules, local-only `/webhooks/settings` and the Webhooks settings section. |
+| `plugins/webhook` | Signed GitHub webhook ingress: raw-body HMAC verification on `POST /webhooks/github/<segment>`, fire-and-forget session-creating rules, local-only `/webhooks/settings` and the webhooks tab of the Git settings page. |
 
 ## Creator and document tooling
 

@@ -9,7 +9,7 @@
       [class]="resolvedTheme().label"
       data-testid="settings-item-label"
     >
-      {{ label() | translate }}
+      {{ literal() ? label() : (label() | translate) }}
       @if (required()) {
         <span [class]="resolvedTheme().required" aria-hidden="true">*</span>
       }
@@ -20,9 +20,10 @@
         [class]="resolvedTheme().helper"
         data-testid="settings-item-helper"
       >
-        {{ text | translate }}
+        {{ literal() ? text : (text | translate) }}
       </p>
     }
+    <ng-content select="[itemText]" />
   </div>
   <div #controlElement [class]="resolvedTheme().control">
     @if (field(); as definition) {
