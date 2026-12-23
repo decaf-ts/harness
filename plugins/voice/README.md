@@ -9,7 +9,7 @@ the message. The server opens no microphone: it takes pieces of audio at
 ## Surfaces
 
 - `GET /voice/status` — `enabled`, `backend`, `resolved` (the engine a dictation uses now),
-  `engines` (each one, usable or why not), `limits` and `shortcut`. Never a key, a transcript or
+  `engines` (each one, usable or why not), `limits`, `shortcut` and `shortcutMode`. Never a key, a transcript or
   audio.
 - `POST /voice/transcriptions` — `{ pcm }`, base64 of 16 kHz mono PCM16LE, at most 30 seconds;
   answers `{ text, engine, device }` (`device`: `cuda`, `vulkan`, `cpu` or `null`). `400` bad
@@ -41,7 +41,8 @@ the message. The server opens no microphone: it takes pieces of audio at
 model of for-os | `remote` OpenAI-compatible endpoint), `language` (`auto` first; `pt` is never
 given to for-os), `endpoint`/`model`/`credential` (remote and `auto`), `device`, `keywords`,
 `maxRecordingSeconds` (2..600, default 120), `shortcut` (one key,
-`F8` default; Escape stays free to cancel), `whisperModel`, `silenceSeconds`, `noiseGate`,
+`F8` default; Escape stays free to cancel), `shortcutMode` (`toggle` default: press to start and
+press to stop; `hold`: records while the key is held), `whisperModel`, `silenceSeconds`, `noiseGate`,
 `gpuEnabled`, `gpuVariant`, `gain`, `echoCancellation`, `noiseSuppression`, `autoGainControl`,
 `normalize`. `device` is the name of a microphone as the browser gives it, found again by name in
 each browser; empty, or a name this browser does not have, is the default one.
@@ -62,20 +63,25 @@ endpoint to another origin needs the key typed again or emptied, else `400` nami
 `chat-region.composer.microphone` seat of the composer (declared by the workspaces plugin). A
 press or the configured key starts `DictationRun`, and `DcfHarnessVoiceCaptureBarComponent`
 (`components/capture-bar/`) takes the row of the composer with cancel, live bars and stop. The
-next press, a press on the row, the release of a key held past 500 ms, silence or the longest
-duration end it; Escape cancels. The text goes where the caret was, through
+next press, a press on the row, silence or the longest duration end it, and with `hold` so does
+letting the key go. Escape, leaving the window, hiding the tab and opening another conversation
+cancel a recording. The text goes where the caret was, through
 `DcfHarnessComposerInsertService`. The tooltip says why dictation is off or failed, how many parts
 were missed and which engine answered.
 
 Settings, Voice is a layout (`src/ui/layout/VoiceLayoutModel.ts`) of seven cards, each a
 component: graphics card (only with a card), microphone, recognition, models, capture test,
-shortcut and health. Each change is saved by itself. The models and health cards ask again once a
+shortcut and health. Each change is saved by itself. While the microphone card is looked at it
+keeps the chosen microphone open without recording, which asks the permission, gives the names and
+drives 8 level bars. The models and health cards ask again once a
 second while something installs.
 
 `DictationRun` (`src/ui/helpers/dictation.ts`) is the capture of the browser: it records
 (`recorder.ts`), cuts at pauses, sends each piece to `POST /voice/transcriptions` (a second try
 for a failed one) and joins the texts; with the browser engine it uses the speech recognition of
-the browser (`browser-speech.ts`), started again when it ends on its own (at most 3 times in a row without listening), with silence counted only once it listens and sends no audio to the harness. The capture test uses it and
+the browser (`browser-speech.ts`), started again when it ends on its own (at most 3 times in a row without listening), with silence counted only once it listens. It sends no audio to the harness; a microphone
+is opened on the system default only for the level bars. With no language chosen the recognition
+uses the language of the application. The capture test uses it and
 never writes in the chat. It needs HTTPS or localhost.
 
 ## FFmpeg

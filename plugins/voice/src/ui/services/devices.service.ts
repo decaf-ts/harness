@@ -4,10 +4,10 @@
  */
 import { Injectable, signal } from "@angular/core";
 
-/** Names of the microphones; `unnamed` says the browser hides some until a permission is given. */
+/** The microphones: their names, and the ids of those the browser gives without one. */
 export interface VoiceDevices {
   readonly names: readonly string[];
-  readonly unnamed: boolean;
+  readonly unnamed: readonly string[];
 }
 
 /**
@@ -16,17 +16,19 @@ export interface VoiceDevices {
  */
 @Injectable({ providedIn: "root" })
 export class DcfHarnessVoiceDevicesService {
-  readonly list = signal<VoiceDevices>({ names: [], unnamed: false });
+  readonly list = signal<VoiceDevices>({ names: [], unnamed: [] });
 
   async refresh(): Promise<void> {
     const media = (navigator as Partial<Navigator>).mediaDevices;
     const all = await media?.enumerateDevices().catch(() => []);
     const inputs = (all ?? []).filter(
-      (device) => device.kind === "audioinput" && device.deviceId !== "default" && device.deviceId !== "communications"
+      // Without a permission the browser gives entries with no id: they are not microphones to choose.
+      (device) =>
+        device.kind === "audioinput" && !!device.deviceId && !["default", "communications"].includes(device.deviceId)
     );
     this.list.set({
       names: [...new Set(inputs.map((device) => device.label).filter(Boolean))],
-      unnamed: inputs.some((device) => !device.label),
+      unnamed: inputs.filter((device) => !device.label).map((device) => device.deviceId),
     });
   }
 

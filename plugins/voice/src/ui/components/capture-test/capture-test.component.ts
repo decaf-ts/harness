@@ -85,6 +85,7 @@ export class DcfHarnessVoiceCaptureTestComponent {
       this.engine.set(resolved);
       await this.run.start({
         engine: resolved,
+        locale: this.translate.currentLang,
         settings: values,
         transcribe: (pcm, signal) => this.transport.transcribe(pcm, signal),
         onEnd: (failure) => (failure ? this.fail(failure) : void this.stop()),

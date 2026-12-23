@@ -10,9 +10,12 @@ the seat; recording, the `capture-bar`; transcribing, four small bars.
 
 - Asks `GET /voice/status` when drawn, before each recording and after a change of the settings.
 - A press or the configured key records the microphone of the browser (`DictationRun`); the next
-  press, a press on the row, the release of a key held 500 ms or more, silence or the longest
-  duration end it. A key let go while the microphone is still opening cancels.
-- Escape cancels, also while the text is produced; an open dialog, menu or list keeps Escape.
+  press, a press on the row, silence or the longest duration end it.
+- `shortcutMode` `toggle`: how long the key is held changes nothing. `hold`: letting the key go
+  ends the recording; let go while the microphone is still opening, nothing is recorded. The button
+  is always press to start, press to stop.
+- Escape, leaving the window, hiding the tab and opening another conversation cancel a recording,
+  never an opening or a transcription; an open dialog, menu or list keeps Escape.
 - While it records it sets `workspaceComposerMicExpanded`, so the chat hides its other controls.
 - The text goes where the caret was (`DcfHarnessComposerInsertService`). With another
   conversation open it is kept and the button is "Insert here". The message is never sent.

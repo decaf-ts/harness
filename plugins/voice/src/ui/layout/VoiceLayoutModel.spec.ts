@@ -4,19 +4,20 @@
  */
 import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
+import { Router, provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
-import { DcfHarnessComposerInsertService } from "@harness/ui";
+import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@harness/ui";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceHealthRow } from "../../shared/health";
 import { DEFAULT_VOICE_SETTINGS } from "../../shared/models/VoiceSettings";
+import { DcfHarnessVoiceMicButtonComponent } from "../components/mic-button/mic-button.component";
 import { fakeBrowser, type FakeBrowser } from "../helpers/fakes";
 import en from "../i18n/en.json";
 import pt from "../i18n/pt.json";
 import { VoicePlugin } from "../plugin";
 import { VOICE_CONFIRM } from "../services/confirm";
-import { VOICE_SETTINGS_TRANSPORT } from "../transport/voice.client";
+import { VOICE_SETTINGS_TRANSPORT, VOICE_TRANSPORT } from "../transport/voice.client";
 
 /** Stands for the confirmation of a removal. */
 const confirm = vi.fn<(title: string, message: string) => Promise<boolean>>();
@@ -66,7 +67,13 @@ function server() {
     rows: [] as VoiceHealthRow[],
     stored: () => stored,
     engines: [] as { id: string; usable: boolean; reason?: string }[],
-    status: vi.fn(async () => ({ resolved: api.resolved, engines: api.engines })),
+    status: vi.fn(async () => ({
+      enabled: true,
+      resolved: api.resolved,
+      engines: api.engines,
+      shortcut: stored["shortcut"],
+      shortcutMode: stored["shortcutMode"],
+    })),
     settings: vi.fn(async () => ({ ...stored })),
     save: vi.fn(async (patch: object) => ({ ...(stored = { ...stored, ...patch }) })),
     gpu: vi.fn(async () => ({ card: api.card, ...api.gpuView })),
@@ -92,8 +99,10 @@ async function draw(api = server(), language = "pt") {
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
-      provideRouter([]),
+      // Any address: the section is left by going to another one.
+      provideRouter([{ path: "**", children: [] }]),
       { provide: VOICE_SETTINGS_TRANSPORT, useValue: api },
+      { provide: VOICE_TRANSPORT, useValue: api },
       { provide: VOICE_CONFIRM, useValue: confirm },
     ],
   });
@@ -278,7 +287,7 @@ describe("voice section of the settings", () => {
       noiseGate: 0.01,
     });
     await click(button("voice-shortcut-restore"));
-    expect(api.save).toHaveBeenLastCalledWith({ shortcut: "F8" });
+    expect(api.save).toHaveBeenLastCalledWith({ shortcut: "F8", shortcutMode: "toggle" });
     expect(api.stored()["gain"]).toBe(3);
   });
 
@@ -350,7 +359,7 @@ describe("voice section of the settings", () => {
       "Redução de ruído",
       "Controle automático de ganho",
       "Normalizar volume",
-      "A seleção de microfone vale para reconhecimento Whisper e compatível com OpenAI.",
+      "O microfone, o volume e os filtros não mudam o reconhecimento do navegador, que ouve o microfone padrão por conta própria.",
       "Testar captura",
       "Grava uma amostra e mostra a transcrição aqui. A barra se move com sua voz quando o mecanismo é local.",
       "Gravar teste",
@@ -550,9 +559,10 @@ describe("voice section of the settings", () => {
     expect(labels("voice-microphone")).toContain("Volume do microfone · 250%");
   });
 
-  it("C19 does not open the microphone by itself", async () => {
+  it("C19 opens the microphone only for the card of the microphone", async () => {
     await open();
-    expect(browser.getUserMedia).not.toHaveBeenCalled();
+    expect(browser.getUserMedia).toHaveBeenCalledOnce();
+    expect(browser.recorders).toBe(0);
   });
 
   it("C20 tests the chosen engine", async () => {
@@ -668,6 +678,7 @@ describe("voice section of the settings", () => {
 
   it("C20 waits for the choice just made to be saved", async () => {
     const api = await open();
+    api.status.mockClear();
     let saved: () => void = () => undefined;
     api.save.mockImplementationOnce(async (patch) => {
       await new Promise<void>((resolve) => (saved = resolve));
@@ -684,8 +695,10 @@ describe("voice section of the settings", () => {
 
   it("C23 does not test a refused choice, and says why", async () => {
     const api = await open();
+    api.status.mockClear();
     api.save.mockRejectedValueOnce(new Error("A remote backend requires a transcription endpoint"));
     await pick("backend", "Compatível com OpenAI");
+    browser.getUserMedia.mockClear();
     await click(button("voice-test-start"));
     await until(() =>
       expect(text('[data-testid="voice-test-error"]')).toBe(
@@ -699,6 +712,7 @@ describe("voice section of the settings", () => {
   it("C23 does not open the microphone for an engine that cannot run", async () => {
     const api = await open();
     api.engines = [{ id: "whisper", usable: false, reason: "voice.engine.noModel" }];
+    browser.getUserMedia.mockClear();
     await click(button("voice-test-start"));
     await until(() =>
       expect(text('[data-testid="voice-test-error"]')).toBe("Este mecanismo não pode ser usado agora: O modelo não está instalado")
@@ -721,5 +735,242 @@ describe("voice section of the settings", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await settle();
     await until(() => expect(document.activeElement).toBe(button("voice-test-start")));
+  });
+
+  const devices = async (): Promise<string[]> => (await optionsOf("device")).map((option) => option.textContent!.trim());
+  const lit = (): number => all('[data-testid="voice-device-level"] [data-active="true"]').length;
+  const live = () => browser.tracks.filter((track) => !track.stop.mock.calls.length);
+  const opened = async (count: number): Promise<void> => {
+    await until(() => expect(browser.getUserMedia).toHaveBeenCalledTimes(count));
+    await settle();
+  };
+  const listed = (...labels: string[]) =>
+    browser.enumerateDevices.mockImplementation(async () =>
+      labels.map((label, at) => ({ kind: "audioinput", deviceId: `id-${at}`, label }))
+    );
+  const hide = async (hidden: boolean): Promise<void> => {
+    Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+  };
+  const go = async (url: string): Promise<void> => {
+    await TestBed.inject(Router).navigateByUrl(url);
+    await settle();
+  };
+
+  it("M1 opens the chosen microphone when the card is drawn and lists again", async () => {
+    await open();
+    await opened(1);
+    expect(browser.getUserMedia.mock.calls[0][0].audio).not.toHaveProperty("deviceId");
+    expect(browser.recorders).toBe(0);
+    expect(browser.enumerateDevices.mock.invocationCallOrder.at(-1)!).toBeGreaterThan(
+      browser.getUserMedia.mock.invocationCallOrder[0]
+    );
+    close();
+    browser.getUserMedia.mockClear();
+    const api = server();
+    api.set({ device: "USB mic" });
+    await open(api);
+    await until(() =>
+      expect(browser.getUserMedia).toHaveBeenLastCalledWith({
+        audio: expect.objectContaining({ deviceId: { exact: "usb" } }),
+        video: false,
+      })
+    );
+    await settle();
+    expect(live()).toHaveLength(1);
+  });
+
+  it("M2 lists the microphones by name", async () => {
+    browser.enumerateDevices.mockImplementation(async () => [
+      { kind: "audioinput", deviceId: "default", label: "Default - USB mic" },
+      { kind: "audioinput", deviceId: "communications", label: "Communications - USB mic" },
+      { kind: "audioinput", deviceId: "", label: "" },
+      { kind: "audioinput", deviceId: "usb", label: "USB mic" },
+      { kind: "audioinput", deviceId: "other", label: "" },
+    ]);
+    await open();
+    expect(await devices()).toEqual(["Padrão do sistema", "USB mic", "Microfone sem nome"]);
+    close();
+    listed();
+    await open();
+    expect(await devices()).toEqual(["Padrão do sistema — indisponível"]);
+  });
+
+  it("M3 lights the bars by the level", async () => {
+    const every = vi.spyOn(globalThis, "setInterval");
+    browser.level = 0;
+    await open();
+    expect(every.mock.calls.some(([, ms]) => ms === 50)).toBe(true);
+    const meter = find('[data-testid="voice-device-level"]')!;
+    expect([meter.getAttribute("role"), meter.getAttribute("aria-label"), meter.children.length]).toEqual([
+      "img",
+      "Nível de entrada",
+      8,
+    ]);
+    for (const [level, bars] of [
+      [0, 0],
+      [0.05, 2],
+      [0.2, 8],
+      [1, 8],
+    ]) {
+      browser.level = level;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      fixture!.detectChanges();
+      expect(lit()).toBe(bars);
+    }
+    every.mockRestore();
+  });
+
+  it("M4 changes the microphone and opens nothing for another field", async () => {
+    const api = await open();
+    await opened(1);
+    const first = browser.tracks.at(-1)!;
+    await pick("device", "USB mic");
+    expect(api.save).toHaveBeenLastCalledWith({ device: "USB mic" });
+    await until(() => expect(first.stop).toHaveBeenCalled());
+    await until(() =>
+      expect(browser.getUserMedia).toHaveBeenLastCalledWith({
+        audio: expect.objectContaining({ deviceId: { exact: "usb" } }),
+        video: false,
+      })
+    );
+    await settle();
+    expect(live()).toHaveLength(1);
+    const calls = browser.getUserMedia.mock.calls.length;
+    await click(inner("voice-echoCancellation"));
+    expect(api.save).toHaveBeenLastCalledWith({ echoCancellation: true });
+    expect(browser.getUserMedia).toHaveBeenCalledTimes(calls);
+  });
+
+  it("M5 follows the volume while it is open", async () => {
+    const api = await open();
+    await opened(1);
+    const slider = inner("voice-gain");
+    slider.value = "250";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    slider.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(api.save).toHaveBeenLastCalledWith({ gain: 2.5 });
+    expect(browser.gains.at(-1)!.value).toBe(2.5);
+    expect(browser.getUserMedia).toHaveBeenCalledOnce();
+  });
+
+  it("M6 follows the devices that come and go", async () => {
+    const api = server();
+    api.set({ device: "USB mic" });
+    await open(api);
+    expect(await devices()).toEqual(["Padrão do sistema", "USB mic", "Webcam mic"]);
+    combo("device").click();
+    await settle();
+    listed("Webcam mic", "New mic");
+    browser.deviceChange();
+    await settle();
+    expect(await devices()).toEqual(["Padrão do sistema", "Webcam mic", "New mic", "USB mic — indisponível"]);
+  });
+
+  it("M7 releases the microphone when nobody looks", async () => {
+    try {
+      await open();
+      await opened(1);
+      await hide(true);
+      expect(live()).toHaveLength(0);
+      await hide(false);
+      await opened(2);
+      expect(live()).toHaveLength(1);
+      await go("/another");
+      expect(live()).toHaveLength(0);
+      await go("/");
+      await opened(3);
+      expect(live()).toHaveLength(1);
+
+      // A permission given after the page was hidden, or the section left.
+      for (const leave of [() => hide(true), () => go("/another"), async () => close()]) {
+        close();
+        Object.defineProperty(document, "hidden", { value: false, configurable: true });
+        const give = browser.holdPermission();
+        await open();
+        await leave();
+        give();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(live()).toHaveLength(0);
+      }
+    } finally {
+      await new Promise((resolve) => setTimeout(resolve));
+      Object.defineProperty(document, "hidden", { value: false, configurable: true });
+    }
+  });
+
+  it("M8 says what is wrong in the card", async () => {
+    const named = (name: string) => Object.assign(new Error(name), { name });
+    for (const [arrange, key] of [
+      [() => browser.getUserMedia.mockRejectedValue(named("NotAllowedError")), "denied"],
+      [() => browser.getUserMedia.mockRejectedValue(named("NotFoundError")), "missing"],
+      [() => vi.stubGlobal("isSecureContext", false), "notSecure"],
+    ] as const) {
+      close();
+      vi.unstubAllGlobals();
+      browser = fakeBrowser();
+      arrange();
+      const api = await open();
+      await until(() => expect(text('[data-testid="voice-microphone"] [role="alert"]')).toBe(pt.voice.capture[key]));
+      await click(inner("voice-echoCancellation"));
+      expect(api.save).toHaveBeenLastCalledWith({ echoCancellation: true });
+    }
+  });
+
+  it("M9 says when the filters do not apply", async () => {
+    const note = () => text('[data-testid="voice-microphone"]').includes(pt.voice.microphone.note);
+    const api = server();
+    for (const [backend, resolved, shown] of [
+      ["browser", "browser", true],
+      ["auto", "browser", true],
+      ["auto", "whisper", false],
+      ["whisper", "whisper", false],
+    ] as const) {
+      api.resolved = resolved;
+      close();
+      api.set({ backend });
+      await open(api);
+      await settle();
+      expect(note()).toBe(shown);
+    }
+  });
+
+  it("M21 chooses the way of the shortcut", async () => {
+    const api = await open();
+    expect(labels("voice-shortcut")).toContain("Modo do atalho");
+    const options = await optionsOf("shortcutMode");
+    expect(options.map((option) => option.textContent!.trim())).toEqual(["Tocar para iniciar e parar", "Segurar para falar"]);
+    combo("shortcutMode").click();
+    await settle();
+
+    // The button of the chat, drawn before the choice is made.
+    const chat = TestBed.createComponent(DcfHarnessVoiceMicButtonComponent);
+    document.body.appendChild(chat.nativeElement);
+    const key = async (type: "keydown" | "keyup") => {
+      document.dispatchEvent(new KeyboardEvent(type, { code: "F8", cancelable: true }));
+      await settle();
+      chat.detectChanges();
+    };
+    const recording = () => chat.nativeElement.querySelector('[data-testid="voice-capture-bar"]') !== null;
+    try {
+      await settle();
+      await pick("shortcutMode", "Segurar para falar");
+      expect(api.save).toHaveBeenLastCalledWith({ shortcutMode: "hold" });
+      await key("keydown");
+      expect(recording()).toBe(true);
+      await key("keyup");
+      expect(recording()).toBe(false);
+
+      await click(button("voice-shortcut-restore"));
+      expect(api.save).toHaveBeenLastCalledWith({ shortcut: "F8", shortcutMode: "toggle" });
+      await key("keydown");
+      await key("keyup");
+      expect(recording()).toBe(true);
+    } finally {
+      chat.destroy();
+      workspaceComposerMicExpanded.set(false);
+    }
   });
 });

@@ -23,7 +23,12 @@ skill `harness-settings`.
   tokens), `components/mic-button/`, `components/capture-bar/`, the settings section (`layout/`, one component for each card,
   `services/` for what they share) and `helpers/` (`DictationRun`, the recorder, the recognition of
   the browser). `src/ui` never imports `src/backend`.
-- The microphone of the browser opens only after the user asks, never when a screen opens.
+- The microphone of the browser opens when the user dictates or tests, and when the card
+  "Microfone" of the settings is drawn (without recording, only for the level and the names). It is
+  released when the card goes, the tab is hidden or the section is left, and after every recording.
+- Shortcut key: `shortcutMode` `toggle` (press to start, press to stop) or `hold` (records while
+  held); the button of the chat is always press and press. Only a recording is cancelled by Escape,
+  leaving the window or the tab and another conversation.
 - **`src/backend/engines/for-os.ts` is the only file that may import `@decaf-ts/for-os`, always
   by dynamic import** (`tests/unit/structure/voice-plugin-structure.test.ts` enforces it). The
   for-os `Config` is built in code: no `VOICE_*` variable and no `voice.config.json` may reach a

@@ -27,7 +27,8 @@
       "silenceSeconds": "Parar após silêncio (segundos)",
       "silenceSecondsHelp": "Para a gravação automaticamente depois de tantos segundos sem voz. 0 deixa gravar até você clicar de novo.",
       "noiseGate": "Limiar de ruído (nível do microfone)",
-      "noiseGateHelp": "Nível do microfone que conta como voz para a parada por silêncio. Aumente se um ambiente ruidoso mantém a gravação viva; diminua se ela te corta."
+      "noiseGateHelp": "Nível do microfone que conta como voz para a parada por silêncio. Aumente se um ambiente ruidoso mantém a gravação viva; diminua se ela te corta.",
+      "shortcutMode": "Modo do atalho"
     },
     "mic": {
       "panel": "Microfone",
@@ -67,19 +68,22 @@
       "health": "Saúde"
     },
     "shortcut": {
-      "refused": "Só as teclas de F1 a F24 podem ser o atalho."
+      "refused": "Só as teclas de F1 a F24 podem ser o atalho.",
+      "toggle": "Tocar para iniciar e parar",
+      "hold": "Segurar para falar"
     },
     "microphone": {
       "device": "Dispositivo de entrada",
       "system": "Padrão do sistema",
       "missing": "indisponível",
-      "unnamed": "Grave um teste e permita o microfone para ver os nomes.",
+      "unnamed": "Microfone sem nome",
       "volume": "Volume do microfone · {percent}%",
       "echo": "Cancelamento de eco",
       "noise": "Redução de ruído",
       "autoGain": "Controle automático de ganho",
       "normalize": "Normalizar volume",
-      "note": "A seleção de microfone vale para reconhecimento Whisper e compatível com OpenAI."
+      "note": "O microfone, o volume e os filtros não mudam o reconhecimento do navegador, que ouve o microfone padrão por conta própria.",
+      "level": "Nível de entrada"
     },
     "gpu": {
       "help": "Acelera a transcrição do Whisper local com GPU NVIDIA CUDA ou Vulkan.",

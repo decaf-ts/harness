@@ -27,7 +27,8 @@
       "silenceSeconds": "Stop after silence (seconds)",
       "silenceSecondsHelp": "Stops the recording after so many seconds without voice. 0 records until you click again.",
       "noiseGate": "Noise threshold (microphone level)",
-      "noiseGateHelp": "Microphone level that counts as voice for the stop on silence. Raise it if a noisy room keeps the recording alive; lower it if it cuts you off."
+      "noiseGateHelp": "Microphone level that counts as voice for the stop on silence. Raise it if a noisy room keeps the recording alive; lower it if it cuts you off.",
+      "shortcutMode": "Shortcut mode"
     },
     "mic": {
       "panel": "Microphone",
@@ -67,19 +68,22 @@
       "health": "Health"
     },
     "shortcut": {
-      "refused": "Only the keys F1 to F24 can be the shortcut."
+      "refused": "Only the keys F1 to F24 can be the shortcut.",
+      "toggle": "Press to start and stop",
+      "hold": "Hold to talk"
     },
     "microphone": {
       "device": "Input device",
       "system": "System default",
       "missing": "unavailable",
-      "unnamed": "Record a test and allow the microphone to see the names.",
+      "unnamed": "Unnamed microphone",
       "volume": "Microphone volume · {percent}%",
       "echo": "Echo cancellation",
       "noise": "Noise suppression",
       "autoGain": "Automatic gain control",
       "normalize": "Normalize volume",
-      "note": "The microphone choice applies to Whisper and OpenAI compatible recognition."
+      "note": "The microphone, the volume and the filters do not change the recognition of the browser, which hears the default microphone by itself.",
+      "level": "Input level"
     },
     "gpu": {
       "help": "Speeds up local Whisper transcription with an NVIDIA CUDA or Vulkan GPU.",

@@ -15,6 +15,20 @@
         <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
       }
     </ngx-decaf-harness-settings-item>
+    <ngx-decaf-harness-settings-item label="voice.settings.shortcutMode">
+      <ngx-decaf-select
+        name="voice-shortcutMode"
+        data-testid="voice-shortcutMode"
+        [clearInput]="false"
+        [options]="modes()"
+        [translatable]="false"
+        [value]="values.shortcutMode"
+        (changeEvent)="chooseMode($event)"
+      />
+      @if (store.errors()["shortcutMode"]; as reason) {
+        <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
     <div [class]="theme.actions">
       <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-shortcut-restore" (clickEvent)="restore()">
         {{ "voice.section.restore" | translate }}
