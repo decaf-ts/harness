@@ -71,6 +71,7 @@ export class VoiceService extends Service {
         noiseGate: settings.noiseGate,
       },
       shortcut: settings.shortcut,
+      shortcutMode: settings.shortcutMode,
     };
   }
 }

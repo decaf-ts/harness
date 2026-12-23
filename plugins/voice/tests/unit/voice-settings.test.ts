@@ -9,6 +9,7 @@ import {
   isVoiceCredentialToken,
   voiceCredentialToken,
 } from "../../src/backend/services/VoiceSettingsService.js";
+import { VoiceService } from "../../src/backend/services/VoiceService.js";
 import { FakeSecrets, resetVoiceServices } from "./support.js";
 
 describe("voice settings service", () => {
@@ -39,6 +40,7 @@ describe("voice settings service", () => {
       keywords: "",
       maxRecordingSeconds: 120,
       shortcut: "F8",
+      shortcutMode: "toggle",
       whisperModel: "",
       silenceSeconds: 1.5,
       noiseGate: 0.01,
@@ -167,6 +169,34 @@ describe("voice settings service", () => {
   it("declare no panel of the model and no settings block: the section is a layout of the screen", () => {
     expect(getPluginContributions(VoiceSettings, "panel")).toEqual([]);
     expect((manifest.decaf.plugin as { settings?: unknown }).settings).toBeUndefined();
+  });
+
+  it("M22 keeps the way of the shortcut", async () => {
+    const status = async () => {
+      const voice = new VoiceService();
+      voice.attach(service);
+      return (await voice.status()).shortcutMode;
+    };
+    for (const shortcutMode of ["hold", "toggle"]) {
+      expect((await service.update({ shortcutMode })).shortcutMode).toBe(shortcutMode);
+      expect((await service.get()).shortcutMode).toBe(shortcutMode);
+      expect(await status()).toBe(shortcutMode);
+    }
+    for (const shortcutMode of ["", "press", "Hold", true, null]) {
+      await expect(service.update({ shortcutMode })).rejects.toMatchObject({
+        code: 400,
+        message: expect.stringContaining("shortcutMode must be one of: toggle, hold"),
+      });
+    }
+    expect((await service.get()).shortcutMode).toBe("toggle");
+    await service.update({ shortcutMode: "hold" });
+    // A row as the earlier version stored it: without the field.
+    const old = new VoiceSettings({ id: "voice" });
+    delete (old as any).shortcutMode;
+    await (service as any).repo().delete("voice");
+    await (service as any).repo().create(old);
+    expect((await service.get()).shortcutMode).toBe("toggle");
+    expect(await status()).toBe("toggle");
   });
 
   it("C1 an old row keeps its values", async () => {

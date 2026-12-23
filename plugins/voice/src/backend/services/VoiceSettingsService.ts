@@ -44,6 +44,7 @@ const LANGUAGES: readonly VoiceLanguage[] = ["auto", "en", "de", "fr", "es", "it
 const CHOICES: Readonly<Record<string, readonly string[]>> = {
   whisperModel: ["", "tiny", "base", "small", "medium", "large", "turbo"],
   gpuVariant: ["", "cuda", "vulkan"],
+  shortcutMode: ["toggle", "hold"],
 };
 /** Lowest, highest and, for some, the step of each number. */
 const RANGES: Readonly<Record<string, readonly [number, number, number?]>> = {
@@ -260,7 +261,8 @@ export class VoiceSettingsService extends Service {
       }
       if (Object.hasOwn(CHOICES, field)) {
         if (typeof value !== "string" || !CHOICES[field]!.includes(value)) {
-          throw invalid(`${field} must be one of: ${CHOICES[field]!.filter(Boolean).join(", ")}, or empty`);
+          const empty = CHOICES[field]!.includes("") ? ", or empty" : "";
+          throw invalid(`${field} must be one of: ${CHOICES[field]!.filter(Boolean).join(", ")}${empty}`);
         }
         out[field] = value;
         continue;

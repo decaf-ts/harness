@@ -28,6 +28,9 @@ export const VOICE_MIN_SECONDS_LIMIT = 2;
 /** Keyboard key that starts and ends a recording, as a `KeyboardEvent.code` name. */
 export type VoiceShortcutCode = string;
 
+/** How the shortcut key works: `toggle` a press starts and the next stops; `hold` records while held. */
+export type VoiceShortcutMode = "toggle" | "hold";
+
 /** Default of every field, with the fixed id of the only row. */
 export const DEFAULT_VOICE_SETTINGS = {
   id: VOICE_SETTINGS_ID,
@@ -52,6 +55,7 @@ export const DEFAULT_VOICE_SETTINGS = {
   autoGainControl: true,
   normalize: true,
   shortcut: "F8" satisfies VoiceShortcutCode,
+  shortcutMode: "toggle" as VoiceShortcutMode,
 };
 
 /**
@@ -176,6 +180,16 @@ export class VoiceSettings extends Model {
   })
   shortcut!: VoiceShortcutCode;
 
+  /** Way of the shortcut key: press to start and press to stop, or hold to talk. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "voice.settings.shortcutMode",
+    type: "select",
+    startEmpty: false,
+    options: () => voiceShortcutModeOptions(),
+  })
+  shortcutMode!: VoiceShortcutMode;
+
   /** Active Whisper model; empty is none. */
   @prop()
   whisperModel!: "" | WhisperModelId;
@@ -229,6 +243,14 @@ export function voiceBackendOptions(): { value: VoiceBackend; text: string }[] {
   ];
 }
 
+/** Static options of the shortcut way; `toggle` first, and first is also the default. */
+export function voiceShortcutModeOptions(): { value: VoiceShortcutMode; text: string }[] {
+  return [
+    { value: "toggle", text: "voice.shortcut.toggle" },
+    { value: "hold", text: "voice.shortcut.hold" },
+  ];
+}
+
 /** Static options of the language select; `auto` first, and first is also the default. */
 export function voiceLanguageOptions(): { value: VoiceLanguage; text: string }[] {
   return [
@@ -273,4 +295,6 @@ export interface VoiceStatusView {
   };
   /** Keyboard key that starts and ends a recording, as a `KeyboardEvent.code` name. */
   readonly shortcut: string;
+  /** Way of that key. */
+  readonly shortcutMode: VoiceShortcutMode;
 }
