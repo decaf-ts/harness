@@ -16,8 +16,11 @@ skill `harness-settings`.
   `VoiceService` (`harness-voice`, the recording state machine), `VoiceTranscriptionService`,
   `VoiceModelsService`, `VoiceGpuService` and `VoiceHealthService`.
 - `src/ui/`: `plugin.ts` (`VoicePlugin`), `panels.ts` (the `chat-region.composer.microphone`
-  seat), `transport/voice.client.ts` (routes + the `VOICE_TRANSPORT` token) and
-  `components/mic-button/`. `src/ui` never imports `src/backend`.
+  seat), `transport/voice.client.ts` (routes, the `VOICE_TRANSPORT` and `VOICE_SETTINGS_TRANSPORT`
+  tokens), `components/mic-button/`, the settings section (`layout/`, one component for each card,
+  `services/` for what they share) and `helpers/` (`DictationRun`, the recorder, the recognition of
+  the browser). `src/ui` never imports `src/backend`.
+- The microphone of the browser opens only after the user asks, never when a screen opens.
 - **`src/backend/engines/for-os.ts` is the only file that may import `@decaf-ts/for-os`, always
   by dynamic import** (`tests/unit/structure/voice-plugin-structure.test.ts` enforces it). The
   for-os `Config` is built in code: no `VOICE_*` variable and no `voice.config.json` may reach a
@@ -48,5 +51,7 @@ skill `harness-settings`.
 `tests/unit/**/*.test.ts` (`npm run test:unit`): settings, service, for-os engine (fake module),
 loopback, models, graphics card, worker and choice of the engine (fake engine packages, fake
 installer). Angular specs beside `src/ui`: the mic button states, shortcut and Escape; the empty
-seat keeps the disabled button (`src/ui/harness/workspaces/harness-workspace-chat` spec).
+seat keeps the disabled button (`src/ui/harness/workspaces/harness-workspace-chat` spec);
+`layout/VoiceLayoutModel.spec.ts` draws the whole settings section on a fake server;
+`helpers/dictation.spec.ts` the capture. The browser objects are faked in `helpers/fakes.ts`.
 No real microphone, model or network in a test.

@@ -34,7 +34,8 @@ by a caller into text with Whisper, Parakeet, for-os or an OpenAI-compatible end
   `externals/voice/runtime/`. What installs or removes answers only to the machine itself.
 - `GET /voice/gpu`, `POST /voice/gpu/enable` (`202`, `409` with no card) and `.../disable`. The
   card decides: CUDA then Vulkan, Vulkan, or the processor. Each pack
-  (`externals/voice/gpu/<driver>/`) is loaded once in a process apart before it counts.
+  (`externals/voice/gpu/<driver>/`) is loaded once in a process apart before it counts. The view
+  carries `progress` (0 to 1) while a pack installs.
 - `GET /voice/health` — `{ os, items }`: `ffmpeg`, `for-os`, `whisper-engine`, `parakeet-engine`,
   `model` and, with a card, `gpu` (system libraries, installed with the system password). It reads
   only. `detail` is a translation key, or the path of the program that was found.
@@ -42,7 +43,7 @@ by a caller into text with Whisper, Parakeet, for-os or an OpenAI-compatible end
   starts the fixed install plan of the row; the body is ignored. A row that is ok or has no
   automatic repair answers `409`, an unknown one `404`.
 - `GET`/`PUT /voice/settings` — the `VoiceSettings` row (`harness_voice_settings`), one
-  singleton (`id` `"voice"`), drawn as the settings section `voice.settings`.
+  singleton (`id` `"voice"`), edited by the settings section `voice.settings`.
 
 ## Settings fields
 
@@ -50,9 +51,10 @@ by a caller into text with Whisper, Parakeet, for-os or an OpenAI-compatible end
 model of for-os | `remote` OpenAI-compatible endpoint), `language` (`auto` first; `pt` is never
 given to for-os), `endpoint`/`model`/`credential` (remote and `auto`), `device`, `keywords`,
 `maxRecordingSeconds` (2..600, default 120; the for-os button stops at 29), `shortcut` (one key,
-`F8` default; Escape stays free to cancel). Not drawn yet: `whisperModel`, `silenceSeconds`,
-`noiseGate`, `gpuEnabled`, `gpuVariant`, `gain`, `echoCancellation`, `noiseSuppression`,
-`autoGainControl`, `normalize`.
+`F8` default; Escape stays free to cancel), `whisperModel`, `silenceSeconds`, `noiseGate`,
+`gpuEnabled`, `gpuVariant`, `gain`, `echoCancellation`, `noiseSuppression`, `autoGainControl`,
+`normalize`. `device` is the name of a microphone as the browser gives it, found again by name in
+each browser; empty, or a name this browser does not have, is the default one.
 
 `auto` takes Parakeet, then the active Whisper model, then the endpoint (address and key), then
 the browser; an engine that does not load is left out until the settings or installs change. An
@@ -73,6 +75,17 @@ wraps the always-disabled chat mic button: click or the configured key starts, t
 or press (or the release of a key held past 500 ms) stops and inserts the transcript through
 `DcfHarnessComposerInsertService`, Escape cancels. The key listener is owned by the component,
 so it dies with it. The tooltip is the accessible name: the phase, or the failure reason.
+
+Settings, Voice is a layout (`src/ui/layout/VoiceLayoutModel.ts`) of seven cards, each a
+component: graphics card (only with a card), microphone, recognition, models, capture test,
+shortcut and health. Each change is saved by itself. The models and health cards ask again once a
+second while something installs.
+
+`DictationRun` (`src/ui/helpers/dictation.ts`) is the capture of the browser: it records
+(`recorder.ts`), cuts at pauses, sends each piece to `POST /voice/transcriptions` (a second try
+for a failed one) and joins the texts; with the browser engine it uses the speech recognition of
+the browser (`browser-speech.ts`) and sends no audio to the harness. The capture test uses it and
+never writes in the chat. It needs HTTPS or localhost.
 
 ## FFmpeg
 
