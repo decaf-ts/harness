@@ -50,6 +50,8 @@ export interface UsageBalance {
 export interface UsageWindow {
   /** `5h`, `week`, or the name the provider gives it. */
   kind: string;
+  /** Name of the model, for a window of one model. */
+  model?: string;
   usedPercent: number;
   remainingPercent: number;
   /** ISO date of the renewal; `null` when the provider does not say. */
