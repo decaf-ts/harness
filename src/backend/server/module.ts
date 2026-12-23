@@ -101,6 +101,7 @@ import type { SessionLogService } from "../core/session/SessionLogService";
 import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import type { AttachmentService } from "../core/attachment/AttachmentService";
 import type { CostService } from "../core/cost/CostService";
+import { CostRow } from "../core/cost/CostRow";
 
 function tryService<T>(key: string): T | undefined {
   try {
@@ -156,6 +157,7 @@ export const HARNESS_SERVER_MODELS = [
   EvalRun,
   EvalCaseResult,
   PromptEvalRun,
+  CostRow,
 ] as const;
 
 /**
@@ -252,7 +254,8 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
  * `AgentProfileVersion`, `AgentHierarchy`, `AgentHierarchyNode`, `Workflow`,
  * `WorkflowVersion`, `WorkflowRun`, `WorkflowRunEvent`, `EvalSuite`,
  * `EvalCase`, `EvalRun`, `EvalCaseResult`, `PromptEvalRun`,
- * `CredentialBinding`, `IntegrationBinding`, and `Attachment`. Clients
+ * `CredentialBinding`, `IntegrationBinding`, `CostRow` (written only by
+ * `CostService`, read through `/ai/cost`), and `Attachment`. Clients
  * therefore cannot mass-assign server-owned fields such as `revision`,
  * `contentHash`, `status`, `costByBlock`, `totalCost`, the session event
  * sequence, or the `Task` routing refs (`agentProfileId`, `workflowId`,
@@ -296,6 +299,7 @@ export function resolveHarnessControllerExposure(
     WorkflowVersion: false,
     WorkflowRun: false,
     WorkflowRunEvent: false,
+    CostRow: false,
     CreatorRequest: false,
     CreatorAuditEvent: false,
     AuditEntry: false,
