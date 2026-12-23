@@ -1,7 +1,10 @@
 # models
 
 `DcfHarnessProvidersModelsComponent` (`ngx-decaf-harness-providers-models`): the models of the provider on
-screen. It has no inputs and works on `DcfHarnessProvidersService`.
+screen. It works on the state of `PROVIDERS_STATE`, `DcfHarnessProvidersService` by default.
+
+With `state.program` (the CLIs) the models come from the program: there is no add, edit or test, "Fetch" asks
+the program, a help line says so and each row shows its reasoning levels. Order and switches are the same.
 
 - "Fetch available models" adds the unknown ones at the end, turned off; it changes and removes nothing.
 - "Add model" and the pencil open the harness modal with `CustomProviderModel` drawn twice by the renderer:
@@ -13,4 +16,4 @@ screen. It has no inputs and works on `DcfHarnessProvidersService`.
 It exists because no library control edits a list of records with these actions: `ngx-decaf-fieldset` rows
 hold only a title, a description and a popover.
 
-Proof: `layout/ProvidersLayoutModel.spec.ts`.
+Proof: `layout/ProvidersLayoutModel.spec.ts` and `../../cli/ui/layout/CliLayoutModel.spec.ts`.

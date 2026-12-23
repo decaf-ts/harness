@@ -23,76 +23,112 @@
         } @else {
           <h3 [class]="resolvedTheme().name" data-testid="provider-name">{{ provider.label }}</h3>
         }
-        <ngx-decaf-checkbox
-          [name]="uid() + '-enabled'"
-          data-testid="provider-enabled"
-          [switcher]="true"
-          [harnessInnerAria]="{ 'aria-label': 'harness.ai.providers.enabled' | translate }"
-          [checked]="provider.enabled"
-          (changeEvent)="toggle($event)"
-        />
-        <ngx-decaf-button
-          type="button"
-          fill="outline"
-          size="small"
-          data-testid="provider-test"
-          [disabled]="draft || state.tests()[provider.id] === null"
-          (clickEvent)="state.test()"
-        >
-          @if (state.tests()[provider.id] === null) {
-            <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+        @if (!state.program) {
+          <ngx-decaf-checkbox
+            [name]="uid() + '-enabled'"
+            data-testid="provider-enabled"
+            [switcher]="true"
+            [harnessInnerAria]="{ 'aria-label': 'harness.ai.providers.enabled' | translate }"
+            [checked]="provider.enabled"
+            (changeEvent)="toggle($event)"
+          />
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            data-testid="provider-test"
+            [disabled]="draft || state.tests()[provider.id] === null"
+            (clickEvent)="state.test()"
+          >
+            @if (state.tests()[provider.id] === null) {
+              <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+            }
+            {{ "harness.ai.providers.testConnection" | translate }}
+          </ngx-decaf-button>
+          @if (draft) {
+            <!-- The press keeps the focus where it is: leaving a field saves it, and that would create the draft. -->
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              color="medium"
+              size="small"
+              data-testid="provider-cancel"
+              [disabled]="state.save().saving"
+              (mousedown)="$event.preventDefault()"
+              (clickEvent)="cancel()"
+            >
+              {{ "harness.ai.providers.cancel" | translate }}
+            </ngx-decaf-button>
           }
-          {{ "harness.ai.providers.testConnection" | translate }}
-        </ngx-decaf-button>
-        @if (draft) {
-          <!-- The press keeps the focus where it is: leaving a field saves it, and that would create the draft. -->
-          <ngx-decaf-button
-            type="button"
-            fill="clear"
-            color="medium"
-            size="small"
-            data-testid="provider-cancel"
-            [disabled]="state.save().saving"
-            (mousedown)="$event.preventDefault()"
-            (clickEvent)="cancel()"
-          >
-            {{ "harness.ai.providers.cancel" | translate }}
-          </ngx-decaf-button>
+          <div [class]="resolvedTheme().menuAnchor">
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              color="medium"
+              size="small"
+              data-testid="provider-menu"
+              [ariaLabel]="'harness.ai.providers.menu' | translate: { provider: provider.label }"
+              [ariaHasPopup]="'menu'"
+              [ariaExpanded]="menuOpen()"
+              [ariaControls]="uid() + '-menu'"
+              (clickEvent)="menuOpen.set(!menuOpen())"
+            >
+              <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+            </ngx-decaf-button>
+            <ngx-decaf-dropdown
+              [isOpen]="menuOpen()"
+              [id]="uid() + '-menu'"
+              [ariaLabel]="'harness.ai.providers.menu' | translate: { provider: provider.label }"
+              [baseClassName]="resolvedTheme().menu"
+              (closeEvent)="closeMenu()"
+            >
+              <button type="button" role="menuitem" data-testid="provider-rename" [class]="resolvedTheme().item" (click)="startRename()">
+                <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
+                {{ "harness.ai.providers.rename" | translate }}
+              </button>
+              <div [class]="resolvedTheme().divider" role="separator"></div>
+              <button type="button" role="menuitem" data-testid="provider-delete" [class]="resolvedTheme().item + ' ' + resolvedTheme().danger" (click)="askRemoval()">
+                <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+                {{ "harness.ai.providers.remove" | translate }}
+              </button>
+            </ngx-decaf-dropdown>
+          </div>
         }
-        <div [class]="resolvedTheme().menuAnchor">
-          <ngx-decaf-button
-            type="button"
-            fill="clear"
-            color="medium"
-            size="small"
-            data-testid="provider-menu"
-            [ariaLabel]="'harness.ai.providers.menu' | translate: { provider: provider.label }"
-            [ariaHasPopup]="'menu'"
-            [ariaExpanded]="menuOpen()"
-            [ariaControls]="uid() + '-menu'"
-            (clickEvent)="menuOpen.set(!menuOpen())"
-          >
-            <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
-          </ngx-decaf-button>
-          <ngx-decaf-dropdown
-            [isOpen]="menuOpen()"
-            [id]="uid() + '-menu'"
-            [ariaLabel]="'harness.ai.providers.menu' | translate: { provider: provider.label }"
-            [baseClassName]="resolvedTheme().menu"
-            (closeEvent)="closeMenu()"
-          >
-            <button type="button" role="menuitem" data-testid="provider-rename" [class]="resolvedTheme().item" (click)="startRename()">
-              <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
-              {{ "harness.ai.providers.rename" | translate }}
-            </button>
-            <div [class]="resolvedTheme().divider" role="separator"></div>
-            <button type="button" role="menuitem" data-testid="provider-delete" [class]="resolvedTheme().item + ' ' + resolvedTheme().danger" (click)="askRemoval()">
-              <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
-              {{ "harness.ai.providers.remove" | translate }}
-            </button>
-          </ngx-decaf-dropdown>
-        </div>
       </div>
+      @if (state.program; as program) {
+        <ul [class]="resolvedTheme().facts">
+          @for (fact of program.facts(); track fact.key) {
+            <li data-testid="provider-fact">{{ fact.key | translate: fact.params ?? {} }}</li>
+          }
+        </ul>
+        @if (program.command(); as command) {
+          <div [class]="resolvedTheme().command" data-testid="provider-command">
+            <p [class]="resolvedTheme().muted">{{ command.label | translate }}</p>
+            <div [class]="resolvedTheme().commandRow">
+              <code [class]="resolvedTheme().code">{{ command.value }}</code>
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="provider-command-copy"
+                (clickEvent)="copy(command.value)"
+              >
+                <ngx-decaf-icon name="copy" size="small" aria-hidden="true" />
+                {{ (copied() === command.value ? "harness.ai.cli.copied" : "harness.ai.cli.copy") | translate }}
+              </ngx-decaf-button>
+            </div>
+          </div>
+        }
+        <ngx-decaf-harness-settings-item [label]="program.enabled.label" [helperText]="program.enabled.help">
+          <ngx-decaf-checkbox
+            [name]="uid() + '-enabled'"
+            data-testid="provider-enabled"
+            [switcher]="true"
+            [checked]="provider.enabled"
+            (changeEvent)="toggle($event)"
+          />
+        </ngx-decaf-harness-settings-item>
+      }
       <div role="status" data-testid="provider-test-result">
         @if (state.tests()[provider.id]; as result) {
           <p [class]="result.ok ? resolvedTheme().success : resolvedTheme().error">

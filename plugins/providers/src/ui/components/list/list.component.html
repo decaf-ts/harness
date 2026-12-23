@@ -6,7 +6,7 @@
       [closable]="false"
       [animated]="false"
       [translatable]="false"
-      [message]="'harness.ai.providers.loadError' | translate: { message: message }"
+      [message]="(state.program?.loadError ?? 'harness.ai.providers.loadError') | translate: { message: message }"
     >
       <ngx-decaf-button type="button" fill="outline" size="small" data-testid="provider-retry" (clickEvent)="state.load()">
         {{ "settings.retry" | translate }}
@@ -34,7 +34,7 @@
     [class]="resolvedTheme().tabs"
     role="tablist"
     aria-orientation="vertical"
-    [attr.aria-label]="'harness.ai.providers.listTitle' | translate"
+    [attr.aria-label]="(state.program?.listLabel ?? 'harness.ai.providers.listTitle') | translate"
     [attr.hidden]="state.entries().length ? null : ''"
   >
     @for (provider of state.entries(); track provider.id; let index = $index) {

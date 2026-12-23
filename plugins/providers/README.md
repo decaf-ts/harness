@@ -95,6 +95,16 @@ not follow the address to another host: the address waits until the key is typed
 address it was typed for (`apiKeyOrigin`), and dropped when the address moves to another host; the server
 refuses one that does not match.
 
+The section has the tabs "Por chave" (this screen), "CLIs" and the ones of other plugins.
+
+The tab "CLIs" (`CliLayoutModel`, `src/cli/ui/layout`) has the same shape and the same list, header and models.
+The header says what is known of the CLI, with the command to run and a copy button when it is not installed or
+not signed in, and the switch with its help. The form is the model `CliProvider`: a field saves when it changes,
+with a retry when the server refuses it; "MCP servers" is one line for each (`name command arguments` or
+`name address`, `#` before one that is off) and "Environment" one for each variable (`NAME=value`, `!` before a
+secret one, whose value is not shown again). Under it, the profiles and the quota
+(`DcfHarnessProvidersQuotaComponent`), then the models, which are only fetched, ordered and switched.
+
 ### What the application uses (`./ui/shell`)
 
 `PROVIDERS_TRANSPORT`, `ProvidersTransport` and `ProvidersClient`, with no component. The chat, the

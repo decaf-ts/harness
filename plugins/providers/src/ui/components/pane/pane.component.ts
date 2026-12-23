@@ -2,7 +2,9 @@
  * @module harness-providers/ui/components/pane
  * @description Header and save notice of the selected provider.
  * @summary The right position of the providers section holds the form of the model; this component
- * gives what no model does around it. `part="header"`: name (renamed in place), switch, connection
+ * gives what no model does around it. For a list of installed programs (`state.program`) the header
+ * has, instead of the test and the menu, what is known of the program, the command to run when
+ * something is missing and the switch in a settings row with its help. `part="header"`: name (renamed in place), switch, connection
  * test, Cancel on a new provider, the menu with Rename and Delete and the confirmation of a removal. `part="status"`: the save
  * notice, the failed save with its retry and the failure of an action.
  */
@@ -35,7 +37,9 @@ import {
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
 import { HarnessInnerAriaDirective } from "@harness/ui";
+import { copyText } from "../../helpers/clipboard";
 import { followTheme } from "../../helpers/theme";
 import { textOf } from "../../helpers/values";
 import { DRAFT_PROVIDER } from "../../services/providers.service";
@@ -56,6 +60,7 @@ import { harnessProvidersPaneTheme, type IHarnessProvidersPaneTheme } from "./th
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfDropdownComponent,
+    DcfHarnessSettingsItemComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfSpinnerComponent,
@@ -93,6 +98,8 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
   protected readonly menuOpen = signal(false);
   /** The name being typed; `null` while the title is not an input. */
   protected readonly renaming = signal<string | null>(null);
+  /** Command copied last. */
+  protected readonly copied = signal<string | null>(null);
 
   constructor() {
     followTheme(this.enableDarkMode);
@@ -107,6 +114,10 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-label", label ?? "");
     });
+  }
+
+  protected async copy(command: string): Promise<void> {
+    if (await copyText(command)) this.copied.set(command);
   }
 
   protected toggle(event: unknown): void {

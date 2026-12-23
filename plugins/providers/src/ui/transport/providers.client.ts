@@ -2,8 +2,7 @@
  * @module harness-providers/ui/transport/providers.client
  * @description HTTP client of the providers plugin.
  */
-import { HarnessError, type LlmProviderDescriptor } from "@decaf-ts/harness/shared";
-import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
+import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
@@ -18,6 +17,7 @@ import type {
   SessionLike,
 } from "../../shared/contracts";
 import type { ProvidersTransport } from "./providers.transport";
+import { requestJson } from "./request";
 
 /** Optional overrides for {@link ProvidersClient}. */
 export interface ProvidersClientOptions {
@@ -115,41 +115,7 @@ export class ProvidersClient implements ProvidersTransport {
     return `/providers/${encodeURIComponent(id)}`;
   }
 
-  /**
-   * Sends one request. A refused one throws the server's own message, which the
-   * screen shows; it never carries the key.
-   */
-  private async request<T>(
-    method: string,
-    path: string,
-    body?: unknown
-  ): Promise<T> {
-    const { token, fetchImpl } = this.options;
-    const response = await (fetchImpl ?? globalThis.fetch.bind(globalThis))(
-      this.baseUrl + path,
-      {
-        method,
-        headers: {
-          ...(body === undefined ? {} : { "content-type": "application/json" }),
-          ...(token ? { authorization: `Bearer ${token}` } : {}),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      }
-    );
-    const text = await response.text();
-    let answer: any;
-    try {
-      answer = text ? JSON.parse(text) : undefined;
-    } catch {
-      answer = undefined;
-    }
-    if (!response.ok) {
-      throw new HarnessError(
-        failureReason(answer) ?? `HTTP ${response.status}`,
-        "ProvidersRequestError",
-        response.status
-      );
-    }
-    return answer as T;
+  private request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    return requestJson<T>(this.baseUrl, this.options, method, path, body);
   }
 }

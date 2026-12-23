@@ -22,6 +22,46 @@ export type ProvidersViewRow = Pick<ProviderSettingsView, "id" | "label" | "base
     apiKey?: string;
   };
 
+/** One line about the item on screen: a translation key and its values. */
+export interface ProvidersViewFact {
+  readonly key: string;
+  readonly params?: Record<string, unknown>;
+}
+
+/** A command the user runs in a terminal, with what it is for as a translation key. */
+export interface ProvidersViewCommand {
+  readonly label: string;
+  readonly value: string;
+}
+
+/**
+ * @description What a list of installed programs changes in the three components
+ * @summary Its items cannot be added, renamed, tested or removed, and their models come from the
+ * program: they are only fetched, ordered and switched. Every text is a translation key.
+ * @interface ProvidersViewProgram
+ * @category Harness UI
+ */
+export interface ProvidersViewProgram {
+  /** Name of the list. */
+  readonly listLabel: string;
+  /** Takes `message`. */
+  readonly loadError: string;
+  /** Label and help of the switch of the item on screen. */
+  readonly enabled: { readonly label: string; readonly help: string };
+  /** What is known of the item on screen, under its name. */
+  readonly facts: Signal<readonly ProvidersViewFact[]>;
+  /** What to run when something is missing. */
+  readonly command: Signal<ProvidersViewCommand | undefined>;
+  /** Help under the title of the models, and the message of an empty list. */
+  readonly modelsHelp: string;
+  readonly modelsEmpty: string;
+  /**
+   * @description Ask the program for its models again
+   * @return {Promise<string>} the translation key of what happened.
+   */
+  fetchModels(): Promise<string>;
+}
+
 /**
  * @description State of a list of providers and of the one on screen
  * @interface ProvidersViewState
@@ -30,6 +70,8 @@ export type ProvidersViewRow = Pick<ProviderSettingsView, "id" | "label" | "base
 export interface ProvidersViewState {
   /** Id of the right position of the section, which the tabs of the list control. */
   readonly panelId: string;
+  /** Present for a list of installed programs; the providers by key have none. */
+  readonly program?: ProvidersViewProgram;
   readonly entries: Signal<readonly ProvidersViewRow[]>;
   readonly current: Signal<ProvidersViewRow | undefined>;
   readonly selectedId: Signal<string>;

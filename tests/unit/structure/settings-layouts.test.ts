@@ -63,8 +63,9 @@ function check(sources: readonly string[], positions: readonly string[]): { layo
 const contract = classesOf([readFileSync(join(ROOT, "src/ui/slots/layout-model.ts"), "utf8")]).get(BASE)!;
 const POSITIONS = propertiesOf(contract).map(({ name }) => name.getText());
 
+// The CLIs are a second entry of the providers plugin, with a screen of their own.
 const folders = readdirSync(join(ROOT, "plugins"))
-  .map((id) => join("plugins", id, "src/ui/layout"))
+  .flatMap((id) => [join("plugins", id, "src/ui/layout"), join("plugins", id, "src/cli/ui/layout")])
   .filter((folder) => existsSync(join(ROOT, folder)));
 const filesOf = (folder: string): string[] =>
   readdirSync(join(ROOT, folder), { recursive: true, encoding: "utf8" }).map((file) => join(folder, file));

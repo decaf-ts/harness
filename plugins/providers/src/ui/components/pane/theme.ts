@@ -17,6 +17,10 @@
  * @property {string} muted - a neutral text.
  * @property {string} success - a text of what worked.
  * @property {string} error - a text of what failed.
+ * @property {string} facts - what is known of an installed program.
+ * @property {string} command - the command to run, with what it is for.
+ * @property {string} commandRow - the command and its copy button.
+ * @property {string} code - the command itself.
  */
 export interface IHarnessProvidersPaneTheme {
   readonly root: string;
@@ -30,6 +34,10 @@ export interface IHarnessProvidersPaneTheme {
   readonly muted: string;
   readonly success: string;
   readonly error: string;
+  readonly facts: string;
+  readonly command: string;
+  readonly commandRow: string;
+  readonly code: string;
 }
 
 export const harnessProvidersPaneTheme = {
@@ -44,4 +52,8 @@ export const harnessProvidersPaneTheme = {
   muted: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
   success: "m-0 text-xs text-[var(--dcf-harness-color-text-success)]",
   error: "m-0 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
+  facts: "m-0 flex list-none flex-col gap-0.5 p-0 text-sm text-[var(--dcf-harness-fg-muted)]",
+  command: "flex min-w-0 flex-col gap-1",
+  commandRow: "flex min-w-0 flex-wrap items-center gap-2",
+  code: "min-w-0 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-2 py-1 font-mono text-[13px] break-all select-all",
 } as const satisfies IHarnessProvidersPaneTheme;

@@ -86,7 +86,12 @@ export class DcfHarnessProvidersListComponent implements IDecafComponent, OnInit
   constructor() {
     followTheme(this.enableDarkMode);
     // The buttons over the frame belong to the providers by key: another state has its own heading.
-    if (this.state instanceof DcfHarnessProvidersService) ProvidersHeadingHandler.state = this.state;
+    if (this.state instanceof DcfHarnessProvidersService) this.nameHeading(this.state);
+  }
+
+  /** Hands the buttons of the heading their state, and names the refresh one. */
+  private nameHeading(state: DcfHarnessProvidersService): void {
+    ProvidersHeadingHandler.state = state;
     // The refresh button over the frame is the library icon, which translates no label and takes
     // none from the model: it is named here, in the language of the moment.
     const label = toSignal<string>(inject(TranslateService).stream("harness.ai.providers.refresh"));

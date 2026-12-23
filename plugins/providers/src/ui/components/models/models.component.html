@@ -8,7 +8,7 @@
         fill="outline"
         size="small"
         data-testid="provider-models-fetch"
-        [disabled]="!state.current()?.baseUrl || loading()"
+        [disabled]="loading() || (!state.program && !state.current()?.baseUrl)"
         (clickEvent)="fetch()"
       >
         @if (loading()) {
@@ -16,12 +16,18 @@
         }
         {{ "harness.ai.providers.fetchModels" | translate }}
       </ngx-decaf-button>
-      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="provider-models-add" (clickEvent)="edit(-1)">
-        <ngx-decaf-icon name="plus" size="small" aria-hidden="true" />
-        {{ "harness.ai.providers.addModel" | translate }}
-      </ngx-decaf-button>
+      @if (!state.program) {
+        <ngx-decaf-button type="button" fill="outline" size="small" data-testid="provider-models-add" (clickEvent)="edit(-1)">
+          <ngx-decaf-icon name="plus" size="small" aria-hidden="true" />
+          {{ "harness.ai.providers.addModel" | translate }}
+        </ngx-decaf-button>
+      }
     </div>
   </div>
+
+  @if (state.program; as program) {
+    <p [class]="resolvedTheme().label">{{ program.modelsHelp | translate }}</p>
+  }
 
   <div role="status" data-testid="provider-models-notice">
     @if (notice(); as message) {
@@ -70,37 +76,44 @@
             @if (model.contextWindow) {
               <ngx-decaf-badge fill="outline" color="dark" shape="rounded" size="small">{{ sizeOf(model.contextWindow) }}</ngx-decaf-badge>
             }
+            @if (state.program && model.reasoningEfforts?.length) {
+              <ngx-decaf-badge fill="outline" color="dark" size="small" data-testid="provider-model-levels">
+                {{ "harness.ai.cli.levels" | translate: { levels: model.reasoningEfforts!.join(", ") } }}
+              </ngx-decaf-badge>
+            }
             @if (model.vision) {
               <ngx-decaf-badge fill="outline" color="dark" size="small">{{ "harness.ai.providers.vision" | translate }}</ngx-decaf-badge>
             }
-            <ngx-decaf-button
-              type="button"
-              fill="clear"
-              color="medium"
-              size="small"
-              data-testid="provider-model-test"
-              [ariaLabel]="'harness.ai.providers.testModel' | translate: { model: model.id }"
-              [disabled]="state.selectedId() === draftId || test === null"
-              (clickEvent)="state.testModel(model.id)"
-            >
-              @if (test === null) {
-                <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
-              } @else {
-                <ngx-decaf-icon name="plug-connected" size="small" aria-hidden="true" />
-              }
-            </ngx-decaf-button>
-            <ngx-decaf-button
-              type="button"
-              fill="clear"
-              color="medium"
-              size="small"
-              data-testid="provider-model-edit"
-              [attr.data-edit]="row.index"
-              [ariaLabel]="'harness.ai.providers.editModel' | translate: { model: model.id }"
-              (clickEvent)="edit(row.index)"
-            >
-              <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
-            </ngx-decaf-button>
+            @if (!state.program) {
+              <ngx-decaf-button
+                type="button"
+                fill="clear"
+                color="medium"
+                size="small"
+                data-testid="provider-model-test"
+                [ariaLabel]="'harness.ai.providers.testModel' | translate: { model: model.id }"
+                [disabled]="state.selectedId() === draftId || test === null"
+                (clickEvent)="state.testModel(model.id)"
+              >
+                @if (test === null) {
+                  <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+                } @else {
+                  <ngx-decaf-icon name="plug-connected" size="small" aria-hidden="true" />
+                }
+              </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                fill="clear"
+                color="medium"
+                size="small"
+                data-testid="provider-model-edit"
+                [attr.data-edit]="row.index"
+                [ariaLabel]="'harness.ai.providers.editModel' | translate: { model: model.id }"
+                (clickEvent)="edit(row.index)"
+              >
+                <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+            }
             <ngx-decaf-checkbox
               data-testid="provider-model-enabled"
               [name]="'model-enabled-' + model.id"
@@ -136,7 +149,7 @@
       [closable]="false"
       [animated]="false"
       [translatable]="false"
-      [message]="'harness.ai.providers.modelsEmpty' | translate"
+      [message]="(state.program?.modelsEmpty ?? 'harness.ai.providers.modelsEmpty') | translate"
     />
   }
 </div>

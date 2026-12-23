@@ -4,7 +4,8 @@
  * @summary A list the library has no control for: each row has its own actions (drag or move with
  * the arrows, test, edit, switch), and the list asks the provider for its models. The window that
  * adds or edits one is the model `CustomProviderModel` drawn by the renderer. Every change is a
- * patch of the service.
+ * patch of the service. The models of an installed program (`state.program`) are only fetched,
+ * ordered and switched, and show their reasoning levels.
  */
 import {
   ChangeDetectionStrategy,
@@ -268,6 +269,7 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
    */
   protected async fetch(): Promise<void> {
     if (!this.state.current() || this.loading()) return;
+    if (this.state.program) return this.fetchFromProgram();
     // A draft being created is waited for: its id changes, and the answer is for the new one.
     if (this.state.selectedId() === DRAFT_PROVIDER) {
       this.loading.set(true);
@@ -310,6 +312,21 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
     } catch (error) {
       if (asked === this.asked())
         this.notice.set({ key: "harness.ai.providers.fetchFailed", reason: reasonOf(error) });
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /** The program announces its models and the server stores them. */
+  private async fetchFromProgram(): Promise<void> {
+    const id = this.state.selectedId();
+    this.loading.set(true);
+    this.notice.set(null);
+    try {
+      const key = await this.state.program!.fetchModels();
+      if (id === this.state.selectedId()) this.notice.set({ key });
+    } catch (error) {
+      if (id === this.state.selectedId()) this.notice.set({ key: "harness.ai.providers.fetchFailed", reason: reasonOf(error) });
     } finally {
       this.loading.set(false);
     }

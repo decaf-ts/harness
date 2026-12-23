@@ -3,21 +3,18 @@
     <!-- The first tab brings the title of the page; while it is hidden, screen readers still need one. -->
     <ngx-decaf-card-title [className]="resolvedTheme().title" content="settings.menu.providers" [translatable]="true" />
   }
-  <ngx-decaf-harness-settings-tabs
-    [tabs]="tabs()"
-    [activeIndex]="active()"
-    [theme]="listTheme()"
-    (activeIndexChange)="handleOpen($event)"
-  >
+  <ngx-decaf-harness-settings-tabs [tabs]="tabs()" [activeIndex]="active()" (activeIndexChange)="handleOpen($event)">
     <ng-template let-tab>
       @let entry = $any(tab).entry;
-      @if (!entry) {
-        <div [class]="tabs().length > 1 ? resolvedTheme().panel : ''">
+      @if (!$any(tab).id) {
+        <div [class]="resolvedTheme().panel">
           <ngx-decaf-renderer [model]="layout" />
         </div>
-      } @else if (visited().has(entry.id)) {
+      } @else if (visited().has($any(tab).id)) {
         <div [class]="resolvedTheme().panel">
-          @if (componentOf(entry); as type) {
+          @if ($any(tab).id === cliTab) {
+            <ngx-decaf-renderer dcfHarnessProvidersCli [model]="cliLayout" />
+          } @else if (componentOf(entry); as type) {
             <ng-container [ngComponentOutlet]="type" [ngComponentOutletEnvironmentInjector]="entry.injector" />
           } @else if (componentFailed(entry)) {
             <ngx-decaf-alert

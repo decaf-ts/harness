@@ -51,6 +51,7 @@
     "src/**/*.spec.ts",
     "../ui/**/*.spec.ts",
     "../../plugins/*/src/ui/**/*.spec.ts",
+    "../../plugins/providers/src/cli/ui/**/*.spec.ts",
     "../../plugins/hooks/src/ui/**/*.spec.ts",
     "../../plugins/webhook/src/ui/**/*.spec.ts",
     "../../plugins/files/src/shared/**/*.ts",
