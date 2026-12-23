@@ -213,6 +213,15 @@ No `tests/e2e`, `tests/parity` or `tests/fixtures` file leaves: none names these
   - Imported by: nothing.
   - Leaves with it: `tests/unit/structure/chat-unused.test.ts` (C36); the `frozen` probes of C12 and the `ignores` of `eslint.config.js`; the `src/ui/agent` lines of `AGENTS.md`, `DESIGN.md`, `PARITY.md` and `workdocs/ai/skills/harness-ui-components`.
 
+## Outside this folder
+
+Independent of the steps above.
+
+- `src/ui/harness/chat/harness-rewind-confirm`
+  - For: Its own dialog that confirmed a rewind. The chat asks through the library modal with the same content (`plugins/chat/src/ui/helpers/confirm-rewind.ts`).
+  - Imported by: `src/ui/harness/public-api.ts` (export line).
+  - Leaves with it: that line; the `rewind confirm` case and import of `src/ui/harness/workspaces/fallback-pipe.spec.ts`; its mention in `src/ui/harness/README.md`; its three entries in `tests/unit/frontend/harness-ui/b1-standards.test.ts`; `REWIND_CONFIRM` in `tests/unit/structure/chat-unused.test.ts`; the keys `rewind.confirm.confirm` and `rewind.confirm.cancel`. Keep the other `rewind.confirm` keys: the chat uses them.
+
 ## In `plugins/chat`, used only by these parts
 
 After step 7 these have no reader; delete them in a last commit if nothing new uses them by then:

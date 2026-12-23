@@ -17,7 +17,7 @@ import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/sha
 import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
 import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, DcfHarnessClientCommandsService, agentChatMessagesFromUI, DcfHarnessChatComponent } from '@decaf-ts/harness-chat/ui';
 import { HARNESS_CHAT_ENGINE } from '@harness/ui';
-import { DcfHarnessCommandDirectoryService } from '@decaf-ts/harness-chat/ui';
+import { CHAT_CONFIRM_MODAL, DcfHarnessCommandDirectoryService } from '@decaf-ts/harness-chat/ui';
 import type { AgentChatMessageView } from '@decaf-ts/harness-chat/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActivePlugins } from '@harness/ui';
@@ -121,6 +121,10 @@ describe('DcfHarnessWorkspacesChatComponent roll back against the session log', 
         { provide: HARNESS_PROVIDERS_API, useValue: api },
         { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
+        {
+          provide: CHAT_CONFIRM_MODAL,
+          useValue: async () => ({ present: async () => undefined, onDidDismiss: async () => ({ role: 'confirm' }) }),
+        },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
           provide: AgentChatService,

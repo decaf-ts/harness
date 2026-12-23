@@ -135,7 +135,11 @@ and previews update live while a reply streams.
   a disabled terminal plugin (404) or failing request renders no dock and logs no console error.
 - **Roll back to here / Fork.** Assistant action rows carry both labeled buttons
   (`component.agent.messageActions.rollback`/`.fork`); Roll back is disabled when no later user
-  message exists. Roll back reads the session log and calls `POST /sessions/:id/rewind` with the first
+  message exists. Roll back asks first, through the library confirmation (`helpers/confirm-rewind.ts`, token
+  `CHAT_CONFIRM_MODAL`, texts `rewind.confirm.*`): what is kept, the new session, the archived one, that files are
+  not restored, and the running turn when there is one. Any other answer than confirm does nothing; a second click
+  while it asks or runs does nothing; a session, reply or run that changed meanwhile rolls nothing back. Fork is not
+  destructive and does not ask. Roll back then reads the session log and calls `POST /sessions/:id/rewind` with the first
   user message stored after the reply, because the log may hold turns the screen does not show; Fork
   calls `POST /sessions/:id/fork` with the assistant message id. A live message keeps its client
   id for rendering, so both requests send its `durableId` (read from the `session/event` frames);

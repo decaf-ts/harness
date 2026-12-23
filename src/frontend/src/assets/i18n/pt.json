@@ -3,24 +3,29 @@
     "action": "Reverter esta mensagem",
     "actionDescription": "Cria uma bifurcação da conversa antes desta mensagem e arquiva a sessão de origem",
     "confirm": {
-      "title": "Reverter esta mensagem?",
-      "body": "Isto cria uma bifurcação da conversa antes da mensagem e arquiva a sessão de origem.",
+      "title": "Voltar até esta resposta?",
+      "body": "A conversa continua a partir desta resposta. Tudo o que vem depois fica de fora.",
       "forkAt": {
-        "label": "Bifurcar em",
-        "value": "O limite do turno concluído antes desta mensagem"
+        "label": "Mantido",
+        "value": "Os turnos até esta resposta, com ela incluída"
       },
       "child": {
-        "label": "Filho",
-        "value": "Uma nova sessão abre no lugar"
+        "label": "Nova sessão",
+        "value": "Abre no lugar desta"
       },
       "source": {
-        "label": "Origem",
-        "value": "Arquivada, mas ainda legível"
+        "label": "Esta sessão",
+        "value": "Arquivada e ainda legível. As abas do painel lateral dela fecham e o que elas executam termina"
+      },
+      "files": {
+        "label": "Arquivos",
+        "value": "As alterações já feitas em arquivos continuam como estão"
       },
       "running": {
         "label": "Turno em execução",
-        "value": "Cancelado antes da bifurcação"
+        "value": "Interrompido"
       },
+      "changed": "A conversa mudou enquanto a pergunta estava aberta. Nada foi revertido.",
       "confirm": "Reverter e continuar",
       "cancel": "Cancelar"
     },

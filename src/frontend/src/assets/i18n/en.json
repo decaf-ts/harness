@@ -3,24 +3,29 @@
     "action": "Retract this message",
     "actionDescription": "Forks the conversation before this message and archives the source session",
     "confirm": {
-      "title": "Retract this message?",
-      "body": "This forks the conversation before the message and archives the source session.",
+      "title": "Roll back to this reply?",
+      "body": "The conversation continues from this reply. Everything after it is left out.",
       "forkAt": {
-        "label": "Fork at",
-        "value": "The completed turn boundary before this message"
+        "label": "Kept",
+        "value": "The turns up to and including this reply"
       },
       "child": {
-        "label": "Child",
-        "value": "A new session opens in place"
+        "label": "New session",
+        "value": "Opens in the place of this one"
       },
       "source": {
-        "label": "Source",
-        "value": "Archived but still readable"
+        "label": "This session",
+        "value": "Archived and still readable. Its side panel tabs close and what they run ends"
+      },
+      "files": {
+        "label": "Files",
+        "value": "Changes already made to files stay as they are"
       },
       "running": {
         "label": "Running turn",
-        "value": "Cancelled before the fork"
+        "value": "Stopped"
       },
+      "changed": "The conversation changed while the question was open. Nothing was rolled back.",
       "confirm": "Retract and continue",
       "cancel": "Cancel"
     },
