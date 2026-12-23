@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import * as ts from "typescript";
+import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
 import { TerminalEnvironment } from "../../../plugins/terminal/src/backend/config";
 import { TERMINAL_DEFAULTS } from "../../../plugins/terminal/src/shared/constants";
 import { TerminalSettings } from "../../../plugins/terminal/src/shared/models/TerminalSettings";
@@ -23,6 +24,7 @@ const TREE = [
   "backend/bundle.ts",
   "backend/config.ts",
   "backend/http/TerminalController.ts",
+  "backend/http/TerminalSettingsController.ts",
   "backend/index.ts",
   "backend/pty/NodePtyBackend.ts",
   "backend/pty/TerminalPtyService.ts",
@@ -351,6 +353,21 @@ describe("terminal plugin structure", () => {
       expect(TERMINAL_DEFAULTS.approval.timeoutMs).toBe(300_000);
     } finally {
       delete process.env.TERMINAL__APPROVAL__TIMEOUT_MS;
+    }
+  });
+
+  it("the manifest repeats the texts and the order of the settings panel", () => {
+    const [{ id, title, description, order }] = getPluginContributions(TerminalSettings, "panel");
+    expect(json(join(PLUGIN, "package.json")).decaf.plugin.settings).toEqual({ id, title, description, order });
+  });
+
+  it("every plugin whose settings page is a form declares it in the manifest", () => {
+    for (const folder of readdirSync(join(ROOT, "plugins"))) {
+      const file = join(ROOT, "plugins", folder, "src/ui/plugin.ts");
+      const source = existsSync(file) ? readFileSync(file, "utf8") : "";
+      if (!/readonly settings\b/.test(source) || /readonly layout\b/.test(source)) continue;
+      const { settings } = json(join(ROOT, "plugins", folder, "package.json")).decaf.plugin;
+      expect({ folder, settings }).toEqual({ folder, settings: expect.objectContaining({ title: expect.any(String) }) });
     }
   });
 

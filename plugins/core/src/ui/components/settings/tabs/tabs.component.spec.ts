@@ -31,6 +31,7 @@ it("draws each panel once, keeps the hidden one mounted, and reports the open ta
   expect(panels()).toEqual([false, true]);
   expect(root.querySelector("input")).toBe(input);
   expect(input.value).toBe("typed");
-  // Rows reach both edges of the card: only the tab list has an inset.
+  // The tabs line up with the edges of the cards under them.
+  expect(root.querySelector('[role="tablist"]')!.className).not.toMatch(/(^|\s)(p|px)-/);
   expect(root.querySelector('[role="tabpanel"]')!.className).not.toMatch(/(^|\s)(p|px|py)-/);
 });

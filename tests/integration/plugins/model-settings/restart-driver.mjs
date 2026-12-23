@@ -4,6 +4,8 @@
  * with `PERSISTENCE__ROOT`, `HOME` and `HARNESS__HOME` on temporary folders; prints one JSON line.
  */
 import "reflect-metadata";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import process from "node:process";
 import { ModelService } from "@decaf-ts/core";
 import { bootstrapHarnessServer } from "../../../../lib/esm/backend/server/bootstrap.js";
@@ -15,7 +17,9 @@ const server = await bootstrapHarnessServer({
   host: "127.0.0.1",
   patchPath: false,
   pluginRoots: [],
-  enabledPlugins: ["webhook", "hooks", "git", "core"].map((id) => `@decaf-ts/harness-${id}`),
+  // The dummy is found only by its folder (`decaf.plugin.reference`); the list replaces the own search of the server.
+  pluginDirs: readdirSync("plugins").map((name) => join(process.cwd(), "plugins", name)),
+  enabledPlugins: ["webhook", "hooks", "git", "core", "dummy"].map((id) => `@decaf-ts/harness-${id}`),
 });
 await server.listen();
 const base = `http://127.0.0.1:${server.app.getHttpServer().address().port}`;
@@ -109,6 +113,10 @@ if (phase === "save") {
     invalid: (await call("/workspace-settings", "PUT", { sidebarActions: "list", workFolder: "/abs" })).status,
     saved: (await call("/workspace-settings", "PUT", WORKSPACE)).status,
   }));
+  await item("dummy", async () => ({
+    invalid: (await call("/dummy/settings", "PUT", { repeat: "2" })).status,
+    saved: (await call("/dummy/settings", "PUT", { reply: "kept", repeat: 2 })).status,
+  }));
   await item("skills", async () => (await call("/settings", "PUT", { skills: SKILLS })).status);
   await item("git", async () => {
     const before = (await call(`${git}/config`)).body?.redactDiff;
@@ -126,6 +134,7 @@ if (phase === "read") {
   await item("git", async () => (await call(`${git}/config`)).body?.redactDiff);
   await item("general", async () => (await call("/general-settings")).body);
   await item("workspace", async () => (await call("/workspace-settings")).body);
+  await item("dummy", async () => (await call("/dummy/settings")).body);
   await item("generated", async () => {
     const status = async (path) => (await call(path)).status;
     return {
@@ -135,6 +144,7 @@ if (phase === "read") {
       skills: await status("/harness-skill-settings/skills"),
       general: await status("/harness-general-settings/general"),
       workspace: await status("/harness-workspace-settings/workspace"),
+      dummy: await status("/harness-dummy-settings/dummy"),
     };
   });
   // What an earlier version left: the group inside the general row, and no row of its own.

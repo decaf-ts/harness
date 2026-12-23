@@ -177,7 +177,9 @@ describe("DcfHarnessGitBranchComponent", () => {
     await mount();
     press("git-branch-trigger");
     expect(all("git-branch-row")).toHaveLength(3);
-    expect(one("git-branch-dirty").textContent).toContain("3");
+    expect(one("git-branch-dirty").querySelector("ngx-decaf-badge")?.textContent?.trim()).toBe(
+      "Uncommitted changes: 3 files"
+    );
     type("git-branch-search", "FEAT");
     expect(all("git-branch-row")).toHaveLength(1);
     expect(all("git-branch-row")[0].textContent).toContain("feature/x");

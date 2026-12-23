@@ -1,15 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CommandsLayoutModel } from '@decaf-ts/harness-commands/ui';
 import { ProvidersLayoutModel } from '@decaf-ts/harness-providers/ui';
 import { GitSettings, getGitCommitModelOptions } from '@decaf-ts/harness-git/ui';
 import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-terminal/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import { SkillSettings } from '@decaf-ts/harness/shared';
-import type { HarnessApiClient } from '../../services/harness-api.client';
-import { PLUGIN_SETTINGS, findPluginSettings } from './plugin-settings.registry';
+import type { HarnessApiClient, HarnessSettingsSection } from '../../services/harness-api.client';
+import { PLUGIN_SETTINGS, findPluginSettings, settingsEntries } from './plugin-settings.registry';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 
 // The browser entry pulls packages the runner cannot load; its section is not looked at here.
 vi.mock('@decaf-ts/harness-browser/ui', () => ({ BrowserSettings: class {} }));
+
+/** What the server publishes for the terminal plugin, with texts that are not those of the compiled model. */
+const TERMINAL: HarnessSettingsSection = {
+  pluginId: 'terminal', id: 'terminal.settings', title: 'Shells', description: 'About shells', order: 60, enabled: false,
+};
 
 describe('git settings section', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -74,8 +80,8 @@ describe('terminal settings section', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('is the form of its model, and a save sends only what changed since the last answer', async () => {
-    const entry = findPluginSettings('terminal')!;
-    expect(entry).toMatchObject({ plugin: 'terminal', label: 'Terminal' });
+    const entry = findPluginSettings('terminal', settingsEntries([TERMINAL]))!;
+    expect(entry).toMatchObject({ plugin: 'terminal', label: 'Shells', title: 'Shells', description: 'About shells' });
     expect(entry.model).toBe(TerminalSettings);
     let stored: Record<string, unknown> = { ...DEFAULT_TERMINAL_SETTINGS, shell: '/bin/zsh' };
     const send = vi.fn(async (_url: string, init: RequestInit) => {
@@ -183,9 +189,25 @@ describe('providers settings section', () => {
   });
 });
 
+describe('commands settings section', () => {
+  it('is registered once, by its plugin, at the address it had', async () => {
+    const entries = settingsEntries([]).filter(({ key }) => key === 'commands');
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ plugin: 'commands', label: 'settings.menu.commands' });
+    expect((await entries[0].load!({} as never))['model']).toBeInstanceOf(CommandsLayoutModel);
+  });
+});
+
 describe('settings menu', () => {
+  it('lists a plugin with a settings model only when the catalogue does', () => {
+    expect(findPluginSettings('terminal', settingsEntries([]))).toBeUndefined();
+    // Unknown to the application, drawn as a layout, or still written by hand: no second or broken entry.
+    const others = ['unknown', 'providers', 'workflow'].map((pluginId) => ({ ...TERMINAL, pluginId }));
+    expect(settingsEntries(others)).toEqual(PLUGIN_SETTINGS);
+  });
+
   it('keeps each plugin section in its place', () => {
-    expect(PLUGIN_SETTINGS.map(({ key }) => key)).toEqual([
+    expect(settingsEntries([TERMINAL]).map(({ key }) => key)).toEqual([
       'general', 'hooks', 'webhooks', 'skills', 'commands', 'providers', 'browser', 'genui', 'memory',
       'modlens', 'git', 'terminal', 'workflow',
     ]);

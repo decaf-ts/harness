@@ -4,13 +4,12 @@
 //
 // This mirrors `harness-real-server.mjs`, but allowlists the in-tree dummy
 // plugin alongside the creator plugin so the plugin's `registerController`
-// mounts `GET /dummy/ping` and the backend publishes its `dummy.ping` panel at
-// `GET /plugins/ui-contributions`.
+// mounts `GET /dummy/ping`. The plugin is only a reference (`decaf.plugin.reference`),
+// so its folder is given to the server, and the built client does not have its screens.
 //
 // Readiness is gated on the acceptance surface itself: the process exits
-// non-zero unless `/dummy/ping` answers `DUMMY PLUGIN OK` and the contribution
-// catalog already advertises the dock panel. That keeps the Playwright run from
-// starting against a half-booted server.
+// non-zero unless `/dummy/ping` answers `DUMMY PLUGIN OK`. That keeps the
+// Playwright run from starting against a half-booted server.
 //
 // The with-ai key is read from the repo `.with-ai` (or the documented env
 // order) and placed in `CREATOR__WITH_AI__KEY` before the server module is
@@ -24,6 +23,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PLUGIN_DIRS } from "./plugin-dirs.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
@@ -86,6 +86,7 @@ const { startHarnessServer } = await import(
 // Pass the allowlist explicitly: the array-shaped `PLUGINS__ENABLED__N` env
 // proxy reports `length: 0`, so the option is the reliable channel.
 const server = await startHarnessServer({
+  pluginDirs: PLUGIN_DIRS,
   enabledPlugins: ["@decaf-ts/harness-creator", "@decaf-ts/harness-dummy"],
 });
 
@@ -101,46 +102,7 @@ async function gate() {
     return false;
   }
 
-  const catalogResponse = await fetch(`${BASE}/plugins/ui-contributions`);
-  if (!catalogResponse.ok) {
-    console.error(
-      `dummy-plugin e2e: /plugins/ui-contributions gate failed (status=${catalogResponse.status})`
-    );
-    return false;
-  }
-  const catalog = await catalogResponse.json();
-  const panel = Array.isArray(catalog?.panels)
-    ? catalog.panels.find((entry) => entry?.id === "dummy.ping")
-    : undefined;
-  if (
-    !panel ||
-    panel.pluginId !== "dummy" ||
-    panel.slot !== "dock" ||
-    panel.component !== "DummyPluginPanelComponent"
-  ) {
-    console.error(
-      `dummy-plugin e2e: contribution catalog gate failed (panel=${JSON.stringify(
-        panel
-      )})`
-    );
-    return false;
-  }
-
-  const extra = Array.isArray(catalog.panels)
-    ? catalog.panels.filter((entry) => entry?.id === "dummy.ping").length
-    : 0;
-  console.log(
-    `REAL_DUMMY_GATE ${JSON.stringify({
-      ping: body,
-      panel: {
-        id: panel.id,
-        pluginId: panel.pluginId,
-        slot: panel.slot,
-        component: panel.component,
-        occurrences: extra,
-      },
-    })}`
-  );
+  console.log(`REAL_DUMMY_GATE ${JSON.stringify({ ping: body })}`);
   return true;
 }
 

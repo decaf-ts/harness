@@ -9,6 +9,7 @@ import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import {
   COMMAND_DONE_EVENT,
   COMMAND_RUN_EVENT,
+  CUSTOM_COMMAND_DEFINITION_ID,
 } from "../../../shared/commands/types";
 import type {
   CommandDescriptor,
@@ -22,8 +23,7 @@ import {
   parseCommand,
   resolveCommand,
 } from "../../../shared/commands/parse-command";
-import { CUSTOM_COMMAND_DEFINITION_ID } from "../../../shared/commands/custom";
-import type { CustomCommandService } from "./CustomCommandService";
+import type { CommandSource } from "./commandSource";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import type { PluginLoaderService } from "../../plugins/PluginLoaderService";
 import type { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
@@ -60,8 +60,8 @@ export interface CommandDispatcherDependencies {
   readonly contributions: ContributionRegistry;
   readonly loader: PluginLoaderService;
   readonly sessions?: SessionLogService;
-  /** Command files, which are not contributions: they depend on the workspace. */
-  readonly custom?: Pick<CustomCommandService, "available" | "send">;
+  /** Commands that are not contributions, as they depend on the workspace; none while no plugin provides them. */
+  readonly source?: () => CommandSource | undefined;
 }
 
 interface PluginState {
@@ -482,11 +482,9 @@ export class CommandDispatcherService {
         `Command "${parsed.name}" belongs to disabled plugin "${entry.pluginId}"`
       );
     }
+    const source = file && this.deps.source?.();
     const handler: CommandHandler | undefined = file
-      ? async () => {
-          await this.deps.custom?.send(sessionId, line, file.id, ...args);
-          return { kind: "success" };
-        }
+      ? source && (() => source.send(sessionId, line, file.id, ...args))
       : this.handlerFor(entry);
     if (!handler) {
       throw new CommandUnavailableError(
@@ -905,22 +903,19 @@ export class CommandDispatcherService {
     return entries;
   }
 
-  /** Command files as descriptors; a contributed name hides the file. */
+  /** Commands of the source as descriptors; a contributed name hides one. */
   private async fileCommands(
     state: PluginState,
     sessionId?: string,
     workspaceId?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<CommandDescriptor[]> {
-    if (!this.deps.custom) return [];
+    const source = this.deps.source?.();
+    if (!source) return [];
     const taken = new Set(
       this.allEntries(state).map(({ entry }) => entryName(entry))
     );
-    const rows = await this.deps.custom.available(
-      sessionId,
-      workspaceId,
-      ...args
-    );
+    const rows = await source.available(sessionId, workspaceId, ...args);
     return rows
       .filter((row) => !taken.has(row.name))
       .map((row) => ({

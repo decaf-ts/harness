@@ -80,7 +80,9 @@ export class PluginsController {
    * @summary Serves the live `@panel`/`@page`/`@flow`/`@theme`/`@locale`
    * contribution catalog tagged with its `catalogRevision`. A client that
    * already holds the current revision (`?rev=<n>`) receives a `304` so it can
-   * keep its reconciled registry without re-parsing the payload.
+   * keep its reconciled registry without re-parsing the payload. `settings`
+   * lists the settings sections, also those of the plugins that are off, which
+   * `panels` leaves out.
    * @param {string} [rev] - the catalog revision the client already holds.
    * @param {any} res - the HTTP response used for the 304 revalidation path.
    * @return {void}
@@ -96,7 +98,9 @@ export class PluginsController {
       return;
     }
     res.setHeader("cache-control", "no-cache");
-    res.status(200).json(catalog);
+    res
+      .status(200)
+      .json({ ...catalog, settings: this.loader.settingsSections() });
   }
 
   /**

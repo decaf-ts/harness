@@ -28,7 +28,10 @@ export type HarnessPluginSettings = Record<string, unknown>;
 export abstract class HarnessPlugin {
   /** Id of the plugin manifest; also the key of its settings section and of its routes. */
   abstract readonly id: string;
-  /** Decorated settings model, drawn as the form of the section; its `@panel` gives the title and the order of the section. */
+  /**
+   * Decorated settings model, drawn as the form of the section. The section shows when the server catalogue lists it:
+   * its `@panel` gives the title and the order, and `decaf.plugin.settings` of package.json repeats them for when the plugin is off.
+   */
   readonly settings?: new (...args: never[]) => Model;
   /**
    * Layout of the settings section, for a page that one form cannot draw; loaded when the section opens. Its title

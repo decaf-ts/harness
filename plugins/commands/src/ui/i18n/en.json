@@ -1,0 +1,85 @@
+{
+  "settings": {
+    "menu": {
+      "commands": "Commands"
+    },
+    "off": {
+      "about": {
+        "commands": "Adds your own slash commands to the chat, kept as command files."
+      }
+    },
+    "commands": {
+      "title": "Commands",
+      "scopeUser": "User",
+      "fieldScope": "Scope",
+      "search": "Search commands",
+      "installed": "Installed",
+      "import": "Import",
+      "refresh": "Refresh commands",
+      "new": "New",
+      "loading": "Loading commands…",
+      "error": "Commands could not be loaded.",
+      "retry": "Retry",
+      "empty": "No commands yet.",
+      "emptyHint": "Create your own command or import the ones you already keep for other agents.",
+      "overriddenBy": "Overridden by",
+      "imported": "Imported",
+      "enable": "Enable command",
+      "edit": "Edit",
+      "newTitle": "New command",
+      "fieldName": "Name",
+      "fieldDescription": "Description",
+      "fieldArgumentHint": "Argument hint",
+      "fieldPrompt": "Prompt",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteConfirm": "Delete this command file? This cannot be undone.",
+      "importTitle": "Import external agent commands",
+      "rescan": "Rescan",
+      "selectAll": "Select all",
+      "selectedCount": "{n}/{m} selected",
+      "notInstalled": "Not installed",
+      "noCandidates": "No command files found.",
+      "importMode": "Import mode",
+      "importModeCopy": "Copy",
+      "importModeSymlink": "Symlink",
+      "importModeInfo": "Copy duplicates the file into this harness; Symlink links to the original file, so source edits propagate.",
+      "importTo": "Import to {scope}",
+      "importResults": "Imported: {imported} · Skipped: {skipped} · Failed: {failed}",
+      "scope": {
+        "global": "Global",
+        "project": "Project",
+        "builtin": "Built-in"
+      },
+      "harness": {
+        "claude-code": "Claude Code",
+        "codex": "Codex",
+        "opencode": "OpenCode"
+      },
+      "skip": {
+        "sameNameExists": "A hand-made command with this name already exists.",
+        "invalidName": "The file name is not a valid command name.",
+        "duplicateInBatch": "Another file in this scan already carries this name.",
+        "tooLarge": "The file is larger than 100 kB."
+      },
+      "errors": {
+        "badRequest": "The command request is invalid.",
+        "unknownProject": "The selected project could not be found.",
+        "scopeRequired": "Choose a project for this command.",
+        "notFound": "The command file could not be found.",
+        "pathOutsideAllowed": "The command path is outside the allowed folders.",
+        "readOnly": "This command is read-only.",
+        "nameTaken": "A command named {name} already exists.",
+        "invalidName": "Use 1-64 lowercase letters, digits, _ or -; it must start with a letter.",
+        "emptyPrompt": "The prompt must not be empty.",
+        "operationFailed": "The command request failed.",
+        "registrationFailed": "Another command already owns {name}.",
+        "projectScopeMismatch": "This command belongs to another project.",
+        "commandFileUnreadable": "The command file could not be read.",
+        "tooLarge": "The command is larger than 100 kB.",
+        "changedOnDisk": "The command file changed on disk. Refresh the list and try again."
+      }
+    }
+  }
+}

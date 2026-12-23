@@ -12,6 +12,7 @@ import {
   setActivePlugins,
   workspaceBranchEntry,
 } from "@harness/ui";
+import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HarnessPlugin } from "./plugin";
@@ -85,14 +86,15 @@ describe("provideHarnessPlugins", () => {
           useValue: { activeSessionId: signal(null), activeWorkspaceId: signal(null), activeWorkspace: signal(null) },
         },
         { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
-        provideHarnessPlugins([new NotesPlugin()]),
+        // Notes comes first: its panels wait for the owner of their slots.
+        provideHarnessPlugins([new NotesPlugin(), new WorkspacesPlugin()]),
       ],
     });
   });
   afterEach(() => setActivePlugins(null));
 
   const turn = (...ids: string[]): void => {
-    setActivePlugins(ids);
+    setActivePlugins(["workspaces", ...ids]);
     TestBed.tick();
   };
   const text = () => TestBed.inject(TranslateService).instant("notes.title");
@@ -101,7 +103,7 @@ describe("provideHarnessPlugins", () => {
     TestBed.inject(TranslateService).setTranslation("en", {});
     turn("notes");
     expect(log).toEqual(["start from the plugin"]);
-    // The slot without a host is not an entry of any other.
+    // The slot without an owner is not an entry of any other.
     expect(entries().map(({ id }) => id)).toEqual(["notes.tab"]);
     expect(workspaceBranchEntry()?.id).toBe("notes.branch");
     const { injector } = entries()[0];

@@ -40,7 +40,8 @@ interface RealPlugin {
 }
 
 /**
- * Enumerates every real workspace plugin package under `plugins/*`.
+ * Enumerates every real workspace plugin package under `plugins/*`. The examples marked
+ * `decaf.plugin.reference` are left out: no server discovers them.
  *
  * The regression is intentionally data-driven: a newly added plugin package
  * must be covered by add/remove symmetry without editing this test.
@@ -55,10 +56,10 @@ function realPlugins(): RealPlugin[] {
       readFileSync(join(directory, "package.json"), "utf8")
     ) as {
       name?: string;
-      decaf?: { plugin?: { id?: string; capabilities?: string[] } };
+      decaf?: { plugin?: { id?: string; capabilities?: string[]; reference?: boolean } };
     };
     const manifest = pkg.decaf?.plugin;
-    if (!pkg.name || !manifest) continue;
+    if (!pkg.name || !manifest || manifest.reference === true) continue;
     plugins.push({
       name: pkg.name,
       id: manifest.id ?? pkg.name,
@@ -77,6 +78,7 @@ const ALWAYS_SERVED: readonly string[] = [
   "browser:model:BrowserSettings",
   "files:controller:FilesSettingsController",
   "files:model:FilesSettings",
+  "terminal:controller:TerminalSettingsController",
   "workflow:controller:WorkflowSettingsController",
   "workflow:model:WorkflowPreferences",
 ];

@@ -1,6 +1,6 @@
 # Terminal
 
-`TerminalComponent` (`ngx-decaf-terminal`): one terminal tab over one live terminal of the server, exported
+`TerminalComponent` (`ngx-decaf-terminal`): one live terminal of the server, in a tab of the right panel or in the bottom part of the Workspace page, exported
 from `@decaf-ts/harness-terminal/ui`.
 
 ## Inputs
@@ -12,6 +12,7 @@ from `@decaf-ts/harness-terminal/ui`.
 | `apiBaseUrl` | `string` | `""` | harness API base URL of the default client |
 | `apiToken` | `string \| undefined` | `undefined` | bearer token of the default client |
 | `instanceKey` | `string \| undefined` | `undefined` | terminal id; without it the saved one, else one per session (`tab.<sessionId>`, random for a draft) |
+| `takeFocus` | `boolean` | `true` | whether a terminal just opened takes the focus; read once |
 | `savedState`, `saveState` | tab state | - | keep that id across a reload |
 | `transport` | `TerminalPtyTransport \| undefined` | `undefined` | transport of this terminal only |
 
@@ -46,3 +47,7 @@ npm run test:frontend -- '../../../plugins/terminal/src/ui/**/*.spec.ts'
 In the right panel `instanceKey` is the terminal id, or the alias `<id>@<panel>` of a pinned terminal
 shown in another session. A terminal of the agent takes typing like any other. The tab takes its title from the
 shell once attached. Tabs, limit, menu and restore are in `../../panel`.
+
+In the bottom part `instanceKey` is `bottom.<workspaceId>`: one terminal per workspace, in every conversation of it. It has no tab,
+takes no number and is left out of `restore`. It belongs to the workspace: it takes no place of a conversation, archiving or
+rolling back one leaves it running, and removing the workspace ends it.

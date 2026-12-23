@@ -4,25 +4,29 @@
     [className]="resolvedTheme().root + ' ' + className()"
     data-testid="main"
   >
-    @if (bare()) {
-      <ng-container *ngTemplateOutlet="content()" />
-    } @else {
-    <ngx-decaf-harness-settings-card [title]="title()">
-      @if (tabs(); as list) {
-        <ngx-decaf-harness-settings-tabs
-          [tabs]="list"
-          [(activeIndex)]="activeIndex"
-        >
-          <ng-template let-tab>
+    @if (!bare() && title()) {
+      <ngx-decaf-card-title
+        [className]="tabs() ? resolvedTheme().hiddenTitle : resolvedTheme().title"
+        [content]="title()"
+        [translatable]="true"
+        data-testid="settings-page-title"
+      />
+    }
+    @if (!bare() && tabs(); as list) {
+      <ngx-decaf-harness-settings-tabs
+        [tabs]="list"
+        [(activeIndex)]="activeIndex"
+      >
+        <ng-template let-tab>
+          <div [class]="resolvedTheme().panel">
             <ng-container
               *ngTemplateOutlet="content(); context: { $implicit: tab }"
             />
-          </ng-template>
-        </ngx-decaf-harness-settings-tabs>
-      } @else {
-        <ng-container *ngTemplateOutlet="content()" />
-      }
-    </ngx-decaf-harness-settings-card>
+          </div>
+        </ng-template>
+      </ngx-decaf-harness-settings-tabs>
+    } @else {
+      <ng-container *ngTemplateOutlet="content()" />
     }
   </ngx-decaf-container>
 </div>

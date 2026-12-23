@@ -145,17 +145,17 @@ is running.
 
 1. Ask the model to call `harness_plugins` with `{ "action": "list" }`. This is
    read-only and is **not** approval-gated.
-2. Enable a disabled plugin with `{ "action": "enable", "target": "dummy" }`.
+2. Enable a disabled plugin with `{ "action": "enable", "target": "audit" }`.
    The call requests approval because it crosses the process trust boundary.
-3. Disable it again with `{ "action": "disable", "target": "dummy" }`.
+3. Disable it again with `{ "action": "disable", "target": "audit" }`.
 4. Install a package with `{ "action": "install", "target": "@scope/name" }`
    (local path or npm spec accepted). Installation places files on disk but
    never activates the plugin; call `enable` explicitly.
 5. Change runtime settings with
-   `{ "action": "update_config", "target": "dummy", "config": { ... }, "merge": true }`.
+   `{ "action": "update_config", "target": "audit", "config": { ... }, "merge": true }`.
    The config is validated against the plugin's manifest schema and persisted;
    `merge: false` replaces instead of deep-merging.
-6. Remove with `{ "action": "remove", "target": "dummy" }`.
+6. Remove with `{ "action": "remove", "target": "audit" }`.
 
 **Expected result:** `list` shows each plugin's `state` (`active`,
 `inactive`, `pending`, `failed`), `compatibility`, `effects`,

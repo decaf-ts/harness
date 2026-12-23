@@ -13,7 +13,7 @@ import {
   closeTerminal,
 } from "../transport/terminal-live.connection";
 import type { TerminalLiveConnection } from "../transport/terminal-live.connection";
-import { TERMINAL_LIVE_LIMITS } from "../../shared/live";
+import { TERMINAL_LIVE_LIMITS, isBottomTerminal } from "../../shared/live";
 import type { TerminalInfo, TerminalPinScope } from "../../shared/live";
 
 /** Right panel entry id of the terminal. */
@@ -112,8 +112,9 @@ export function terminalTitle(info: TerminalInfo): string {
   return title;
 }
 
-/** Puts the title on the terminal's own tab. */
+/** Puts the title on the terminal's own tab; the one of the bottom part has none and takes no number. */
 export function nameTerminalTab(info: TerminalInfo): void {
+  if (isBottomTerminal(info.id)) return;
   const title = terminalTitle(info);
   updateRightPanelTabs({
     id: TERMINAL_PANEL_ID,
@@ -141,6 +142,7 @@ export function terminalUnavailable(open: readonly string[]): string | null {
   const own = (listing?.terminals ?? []).filter(
     (terminal) =>
       terminal.kind === "user" &&
+      !isBottomTerminal(terminal.id) &&
       terminal.state !== "exited" &&
       (terminal.sessionId ?? undefined) === listing?.sessionId &&
       (!!listing?.sessionId || (terminal.workspaceId ?? undefined) === listing?.workspaceId)

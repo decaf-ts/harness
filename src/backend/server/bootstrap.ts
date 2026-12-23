@@ -170,6 +170,7 @@ import {
   resolveHarnessControllerExposure,
 } from "./module";
 import { SettingsService } from "./services/SettingsService";
+import { COMMAND_HOST_SERVICE, commandHost } from "./services/commandSource";
 import {
   DEFAULT_ENABLED_PLUGINS,
   LOCKED_PLUGINS,
@@ -1802,6 +1803,9 @@ export async function bootstrapHarnessServer(
       installInjectableServiceProxy(REPLACEABLE_SEAM_SERVICE_KEYS[key], proxy)
     );
   }
+  coreSeamCleanups.push(
+    registry.provide(COMMAND_HOST_SERVICE, commandHost(contributions), BUILTIN_OWNER)
+  );
   const sessions = seamProxies.sessions as SessionLogService;
   const tools = seamProxies.tools as ToolRegistry;
   const prompts = seamProxies.prompts as SystemPromptService;
@@ -2606,14 +2610,15 @@ function unique(values: string[]): string[] {
  * @description Discover built plugin packages to load from compiled source in place
  * @summary Scans a folder whose children are plugin packages (the harness
  * `plugins/*` build output) and returns the children that declare a
- * `decaf.plugin` manifest with an already-built entrypoint. This is the
+ * `decaf.plugin` manifest with an already-built entrypoint, except the ones
+ * marked `reference` (examples to copy). This is the
  * compiled-source loading path and is deliberately named for plugin packages,
  * not "workspaces": a harness workspace is a folder on disk that an agent can
  * browse, and it has nothing to do with npm workspaces or this discovery.
  * @param {string} root - folder containing built plugin package folders.
  * @return {Promise<string[]>} directories that can load in place.
  */
-async function compiledSourcePluginDirs(root: string): Promise<string[]> {
+export async function compiledSourcePluginDirs(root: string): Promise<string[]> {
   let entries;
   try {
     entries = await readdir(root, { withFileTypes: true });
@@ -2630,6 +2635,7 @@ async function compiledSourcePluginDirs(root: string): Promise<string[]> {
       ) as Record<string, any>;
       const plugin = manifest?.decaf?.plugin;
       if (!plugin || typeof plugin !== "object") continue;
+      if (plugin.reference === true) continue;
       const declared = Array.isArray(plugin.bundles)
         ? plugin.bundles.filter((value: unknown) => typeof value === "string")
         : [];

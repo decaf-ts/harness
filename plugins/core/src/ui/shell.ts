@@ -7,6 +7,6 @@
  */
 export { HarnessPlugin } from "./plugin/plugin";
 export type { HarnessPluginApi, HarnessPluginSettings } from "./plugin/plugin";
-export { registerPluginPanels } from "./plugin/panels";
-export type { PluginPanelClass } from "./plugin/panels";
+export { registerPanelSlots, registerPluginPanels } from "./plugin/panels";
+export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels";
 export { provideHarnessPlugins } from "./plugin/provide";

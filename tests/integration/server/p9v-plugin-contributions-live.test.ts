@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { allPluginDirs } from "./server-support";
 import { P9V_ROWS, type P9VRow } from "./fixtures/p9v-plug-rows";
 import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
 
@@ -621,6 +622,7 @@ describe("SAA-3802 live plugin contributions (real built backend, all plugins)",
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(ROOT, "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: ALL_PLUGINS,
     });
     base = `http://127.0.0.1:${(server.app.getHttpServer().address() as any).port}`;

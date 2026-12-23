@@ -57,6 +57,12 @@ V2 is the standard (`apiVersion: 2`; no legacy fields required):
   the plugin removes it on the next catalog revision.
 - `capabilities` is validated against `PLUGIN_CAPABILITIES` (aliases from
   `capabilities.ts` are normalized); an unknown capability name is rejected.
+- `settings` (`{ id, title, description?, order? }`) declares the settings section of the plugin, a copy of the
+  `@panel` of its settings model with the same `id`. `settingsSections()` publishes it in the `settings` list of
+  `GET /plugins/ui-contributions` also while the plugin is off, without loading its code; the
+  registered panel wins while it is on. A block without `id` or `title` is ignored.
+- `reference: true` marks an example to copy (`plugins/dummy`): every scan of a folder skips it, and only a directory
+  given in `pluginDirs` loads it.
 - `dependsOn` is enforced, not informational: semver ranges are validated and
   the loader orders activation deterministically (topological order), reports
   missing dependencies as `missingDependencies` (leaving the plugin `pending`),

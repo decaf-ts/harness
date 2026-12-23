@@ -15,7 +15,8 @@ import type {
   AgentCommandFeedbackInput,
   AgentCommandTransport,
 } from "@harness/agent";
-import { CustomCommandsClient, WorkspaceService } from "@harness/ui";
+import { CustomCommandsClient } from "@decaf-ts/harness-commands/ui/shell";
+import { WorkspaceService } from "@harness/ui";
 import {
   HarnessApiClient,
   resolveHarnessApiToken,

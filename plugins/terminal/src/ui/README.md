@@ -12,7 +12,7 @@ Client entry of the terminal plugin, imported as `@decaf-ts/harness-terminal/ui`
 | `testing/` | the xterm stub shared by the specs |
 
 `public-api.ts` is the entry. `shell.ts` is the light one, used at start: `plugin.ts` (`TerminalPlugin`, what the plugin has) and `panels.ts` (its
-right panel entry, with `@panel`). Nothing it reaches imports a component. The `TerminalPtyTransport` interface and the live types come from
+right panel entry and the terminal of the bottom part of the page, with `@panel`). Nothing it reaches imports a component. The `TerminalPtyTransport` interface and the live types come from
 `../shared/contracts.ts`; [the component README](components/terminal/README.md) gives the transport
 precedence and the plugin README an example.
 

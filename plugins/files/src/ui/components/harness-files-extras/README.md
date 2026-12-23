@@ -1,7 +1,7 @@
 # DcfHarnessFilesExtrasComponent
 
 `ngx-decaf-harness-files-extras` lists the optional extras of the Files plugin under the
-Files settings form. It reads the list and follows the install job through
+Files settings form, in a card of its own: the settings page draws the card and its title. It reads the list and follows the install job through
 `WORKSPACE_FILES_EXTRAS` (root default `DcfHarnessFilesExtrasService`).
 
 ## Behaviour

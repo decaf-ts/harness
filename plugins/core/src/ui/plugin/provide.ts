@@ -19,9 +19,9 @@ import type { HarnessPlugin } from "./plugin";
 
 /**
  * @description Registers the plugins in the application
- * @summary A plugin that is on has its own injector, its panels in their hosts and its `start` run. Turned off,
+ * @summary A plugin that is on has its own injector, its panels in their slots and its `start` run. Turned off,
  * its screens leave and the injector is destroyed, with everything it created. What stays is what turns it on again:
- * the dimmed card of the right panel launcher, and the texts, which the settings section needs too.
+ * what the owner of each slot keeps of a panel that is off, and the texts, which the settings section needs too.
  * @param {readonly HarnessPlugin[]} plugins - one instance of each plugin.
  * @returns {EnvironmentProviders} the providers.
  * @function provideHarnessPlugins

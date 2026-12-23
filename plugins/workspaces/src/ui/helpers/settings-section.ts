@@ -8,6 +8,7 @@ import {
   encodeProviderModel,
   setEditorOptionsFromApps,
   setProviderModelOptions,
+  WorkspaceSettings,
   type OpenWithAppRow,
 } from "../../shared/models/WorkspaceSettings";
 import { WORKSPACE_SETTINGS_FIELDS, type WorkspaceSettingsValues } from "../../shared/settings";
@@ -55,10 +56,16 @@ async function save(
   if (selected) await store.saveDefaultProvider(selected.provider, selected.model);
 }
 
-/** The Workspace group, drawn under the general settings. */
+/**
+ * The Workspace group, a card under the general settings. It has no `settings` on the plugin class: that would give it
+ * a section of its own too.
+ */
 export const WORKSPACE_SECTION = {
   key: "workspace",
   label: "settings.general.sections.workspace",
+  heading: "settings.general.sections.workspace",
+  model: WorkspaceSettings,
+  autosave: true,
   load,
   save,
 } as const;

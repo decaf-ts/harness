@@ -8,14 +8,14 @@ import { TerminalSettings } from "../shared/models/TerminalSettings";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { DcfHarnessTerminalPanelService } from "./panel/terminal-panel.service";
-import { TerminalPanel } from "./panels";
+import { TerminalBottomPanel, TerminalPanel } from "./panels";
 import { terminalSettingsFromValues } from "./transport/terminal-pty.client";
 
-/** One tab per terminal in the right panel, and the settings section. */
+/** One tab per terminal in the right panel, one terminal in the bottom part of the page, and the settings section. */
 export class TerminalPlugin extends HarnessPlugin {
   readonly id = "terminal";
   override readonly settings = TerminalSettings;
-  override readonly panels = [TerminalPanel];
+  override readonly panels = [TerminalPanel, TerminalBottomPanel];
   override readonly texts = { en, pt };
   override readonly providers = [DcfHarnessTerminalPanelService];
 

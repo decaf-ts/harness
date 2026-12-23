@@ -168,7 +168,7 @@ is dropped (§3).
 | `bundle/sdk-preset` (`packages/bundle/sdk-preset`, Web preset roster copied for the SDK) | `src/backend/core/preset/builtins.ts` (`WEB_PRESETS`, `WEB_PRESET_IDS`) + `src/backend/sdk/server.ts` (`HarnessSdkPresetRuntime`, `composeAgentPreset`) | The SDK profile registers the Web-equivalent preset roster (standard, chat, ptc, minimal, cordis), so an SDK host exposes the same preset ids as the Web bundle. Selection comes from `HarnessSdkRuntimeOptions.preset`, `initialize({preset})`, or `SdkStdioOptions.preset`; the composed id is pinned per session through the `sdk/session-preset` event and echoed in `InitializeResult.preset`/`SessionPromptResult.preset` |
 | `host`, `apps/cli`, `apps/web` | `src/backend/server/host/` (`HostController`, `HostShellController`, `PluginInventoryService`, `StaticShellService`, `open-in-app`), `src/backend/cli/` (`bin.ts` is the executable entry), `src/frontend/` | Host shell/static serving and the `harness` CLI (`serve`/`web`/`run`/`session`/`model`/`skills`/`plugin`/`config`); desktop/desktop-host/desktop-publisher remain dropped |
 | `interaction/commands`, `client/ui-commands`, `client/ui-input-trigger` (slash menu and dispatch kinds) | `src/shared/commands/` (`types.ts`, `parse-command.ts`, `builtin.ts`), `src/backend/plugins/commands/` (`CommandRegistry.ts`, `errors.ts`, `handlers/`), `src/backend/plugins/builtin/commands.bundle.ts`, `src/backend/server/services/CommandDispatcherService.ts`, `GET/POST /sessions/:id/commands` (`sessions.controller.ts`); client `src/ui/agent/components/chat-slash-commands/` (`command-menu.ts`, `DcfChatSlashCommandsComponent`), `harness-command-popup-select/`, `harness-command-claim-chip/`, `src/ui/agent/services/harness-command-directory.service.ts`, `src/frontend/src/app/transport/harness-agent-command.transport.ts` | Door-2 descriptors carry `name`, optional `definitionId` and `input { hint, attachments? }` sorted by name; first-party definitions `harness.command.<name>` with `en`/`pt` aliases resolved by `definitionId` (exact name wins, AD-041). A typed line is bounded (8000 chars, 10 attachments), parsed, resolved, refused when attachments are undeclared, then appends `command/run` and `command/done` around a timeout-bounded handler (10 s default, 30 s cap, 120 s for `compact`); handler errors settle as `{ kind: 'error' }` with HTTP 200. The client menu follows the dsh layout: Add (File, Goal, Plan, Feedback) and Commands (Compact, Permission, Model, Export), plugin rows by name, user-invocable skills as the Skills section, fuzzy subsequence matching with prefix first, four dispatch kinds (`popupSelect`, `action`, `leadingInput`, `execute`), combobox keyboard model with `aria-activedescendant` on the textarea, popup select for `/model` and `/permission`, claim chip for leading-input rows, `/feedback` dialog, transcript command rows folded by `projectSessionCommands` with linked `feedback/record`/`session/compacted` presentations, `/model` selector mirror and `/export` blob download. The legacy `command/dispatch`, `command/result`, `command/error` events are dropped (OD-2, AD-040) |
-| Custom command files, Settings > Commands, import; `client/ui-commands` popup and client commands; `/context` | files and rules: `src/shared/commands/custom`, `src/backend/core/commands`; records (`CustomCommandRecord`), `/custom-commands` routes and expansion: `CustomCommandService`; screen: `src/ui/harness/settings/harness-commands-settings`; client commands: `DcfHarnessClientCommandsService`. Differences: folders `<harness home>/commands` and `<workspace>/.harness/commands`; the global and the project command of one name are both usable (`global:<name>`, `project:<workspaceId>:<name>`), each conversation lists its own workspace; only files created here are edited or deleted; imports go to the user folder; custom commands are not contributions, the dispatcher lists them per session; the web chat sends the expanded prompt itself; `/context` focuses the context meter |
+| Custom command files, Settings > Commands, import; `client/ui-commands` popup and client commands; `/context` | plugin `plugins/commands` (`@decaf-ts/harness-commands`, on by default, can be turned off): files, rules, records (`CustomCommandRecord`), `/custom-commands` routes and expansion (`CustomCommandService`) and the screen (`src/ui`); the dispatcher stays in core and reads them through the service `command-source` (`src/backend/server/services/commandSource.ts`), empty while the plugin is off; client commands: `DcfHarnessClientCommandsService`. Differences: folders `<harness home>/commands` and `<workspace>/.harness/commands`; the global and the project command of one name are both usable (`global:<name>`, `project:<workspaceId>:<name>`), each conversation lists its own workspace; only files created here are edited or deleted; imports go to the user folder; custom commands are not contributions, the dispatcher lists them per session; the web chat sends the expanded prompt itself; `/context` focuses the context meter |
 | `goal/command-goal` | `src/backend/plugins/commands/handlers/goal.command.ts` over `GoalService` | `/goal` grammar: bare shows the goal or usage, `<objective>` creates, `edit <objective>` edits, `pause`/`resume`/`clear` call `GoalService` with a `GoalRef`; control words count only as the whole input; attachments are checked before the mutation and appended as one user follow-up built by `AttachmentService.composeUserMessage` |
 | `compaction/command-compact` | `createCompactCommandHandler` in `src/backend/plugins/commands/handlers/session.commands.ts` over `CompactionService.compact({ reason: 'manual' })` | `/compact` reports the replaced item count and estimated tokens saved, links the compaction event as `sourceEventSeq`, and keeps the three dsh texts (no arguments, no compactable history, busy agent); its 120 s handler bound sits above the 30 s host cap (OD-6) |
 | `feedback/command-feedback`, `client/ui-message-feedback` (feedback dialog) | `src/backend/core/session/feedback.ts` (`recordFeedback`), `createFeedbackCommandHandler` and `recordSessionFeedback`, `POST /sessions/:id/feedback`, `src/ui/agent/components/harness-feedback-dialog/` (`DcfHarnessFeedbackDialogComponent`) | `/feedback <text>` records one `feedback/record` with `source: 'command'` after trimming and redacting; the bare `/feedback` (menu or send) opens the dialog with the seven fixed categories and an optional description, which posts through the feedback route with `source: 'dialog'`, shows a toast and adds no command row. The per-message Like/Dislike pair (`feedback/message-feedback`) stays dropped |
@@ -392,9 +392,14 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   decorator on `TerminalSettings` replaces manual UI registration and the loader
   v2 entry scan publishes it to the server contribution catalog; the settings page takes its title and order from it.
   `DEFAULT_TERMINAL_SETTINGS` (`plugins/terminal/src/shared/settings.ts`) holds every default of the row; the `TERMINAL__*` settings
-  values only fill the first row, and `TERMINAL__SURFACE__ENABLED` also decides at each start whether the routes exist. The persisted model, question tool and provider
+  values only fill the first row, and `TERMINAL__SURFACE__ENABLED` also decides at each start whether the routes exist, `/terminal/settings` excepted. The persisted model, question tool and provider
   seat, approval handler, controller and SSE surface remain imperative
   registrations in the `terminalBundle` escape hatch.
+- Workspace bottom part: `TerminalBottomPanel` (`plugins/terminal/src/ui/panels.ts`, slot `workspace.dock.bottom`) puts one terminal per
+  workspace in the shell `footer` region, hidden until its button in the top bar shows it and drawn by
+  `DcfHarnessWorkspacesBottomComponent` (`src/ui/harness/workspaces/bottom`). It uses the stream of the page and keeps running while hidden;
+  a page reload with the part hidden ends it after the reconnect grace. The archive or rollback of a conversation
+  leaves it running; the removal of its workspace ends it.
 - Workspace right panel: the plugin declares it with `@panel` in `plugins/terminal/src/ui/panels.ts` (`TerminalPanel`), and
   `TerminalPlugin` (`plugins/terminal/src/ui/plugin.ts`, the first `HarnessPlugin` of `@decaf-ts/harness-core/ui/shell`) states its settings,
   panel, en/pt texts and providers. `provideHarnessPlugins` turns it on and off with the plugin of the server: off, its screens, tabs of
@@ -931,7 +936,9 @@ There is no plugin `@slot` decorator and no `SlotContribution` type. A panel
 (`ui-decorators/src/plugin/types.ts:59-63`); plugin slots belong to the host and
 are matched by the frozen v1 vocabulary `sidebar`, `dock`, `chat-region`,
 `pages`, `desktop.overlay`. Dotted targets such as `sidebar.right.pane.tab`
-resolve to the root `sidebar` target (no nested tab/pane model). The merged
+resolve to the root `sidebar` target (no nested tab/pane model); `workspace.dock.bottom` is the bottom part of the Workspace page.
+In the browser a slot belongs to whoever declares it with `registerPanelSlots` (`@decaf-ts/harness-core/ui/shell`): the workspaces plugin
+(`plugins/workspaces/src/ui/slots.ts`) owns this one, `sidebar.right.pane.tab` and `chat-region.footer.branch`. The merged
 client shell has its own framework-neutral host slot registry in `src/ui/slots`
 (`@harness/slots`, kinds `single`/`keyed`/`list`/`chain`/`hoc`) with shell
 regions `shell.top`, `shell.main`, `shell.bottom`, `shell.footer`,
@@ -955,7 +962,7 @@ The panel body is a decaf model rendered through the model-decoration chain,
 4. The client renders decorated models through the decaf rendering engine
    (`Renderable.render` → `RenderingEngine.render` →
    `NgxRenderingEngine.fromFieldDefinition` + `createComponent`); for example
-   the settings page renders each `PLUGIN_SETTINGS` model through
+   the settings page renders each `settingsEntries` model through
    `DcfRendererComponent`. The pre-merge plugin `contribution-renderer` host is
    not part of the merged shell.
 
@@ -1432,6 +1439,17 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 - **Changed:** `HarnessServer.close()` ends every event stream before waiting and drops what is left after 5 s (`src/backend/server/shutdown.ts`); the Nest signal hooks are gone, so the host handles the signals.
 - **Added:** `RootSseController` serves `catalog/stream`, the path the web client reads.
 - **Changed (client):** the settings section of a disabled plugin shows its switch and reads nothing; confirmations close with Escape and give the focus back.
+- **Changed:** the catalogue says which settings sections exist, as upstream, first for the terminal plugin. `GET /plugins/ui-contributions` has a `settings`
+  list (`PluginLoaderService.settingsSections()`) with the plugins whose manifest declares `decaf.plugin.settings`, on or off: the registered `@panel` gives
+  the texts while the plugin is on, the manifest while it is off, because the code of a plugin that is off is never loaded. `panels` did not change. The
+  settings page matches each section with the compiled `HarnessPlugin` of the same id; it does not load plugin code or draw through an outlet, and a
+  change of the catalogue never rebuilds an open form. Layout sections (providers) and the ones written by hand do not come from it yet.
+- **Changed (terminal):** `TerminalSettingsController` (`registerAlways`) keeps `/terminal/settings` answering after the plugin is turned off; a server that starts
+  with the plugin off does not have the route.
+- **Changed (dummy, no upstream counterpart):** its panel left the server catalogue (slot `dock`, which nothing drew) for a tab of the Workspace right panel
+  declared in `plugins/dummy/src/ui`; the bundle is in `src/backend/bundle.ts`. It is now only a reference: `decaf.plugin.reference` in its manifest keeps it out of
+  every scanned folder (`PluginLoaderService.scanRoot`, `compiledSourcePluginDirs`, `bin/plugin-list.mjs`, `bin/mmpm.cjs`), and it left the root dependencies and the
+  marketplace catalog. It has a settings model (`harness_dummy_settings`), as the example of the settings page.
 
 ## Workspace right panel: memory only, hooks and unsaved text
 
@@ -1455,7 +1473,8 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
   entries (their routes redirect). The page, its tabs and their components are `plugins/core`
   (`@decaf-ts/harness-core`, id `core`, always on); other plugins (hooks) draw their rows with its settings item,
   from `@decaf-ts/harness-core/ui`. Workspace and Files are drawn under the general settings
-  with their own models and storage; the Files form is the stored `FilesSettings` model of its plugin, whose list fields it
+  with their own models and storage. Each group is a card with its title above, and the tabs are outside the cards. The core plugin declares the section
+  (`GENERAL_SECTION`) and the workspaces plugin its group (`WORKSPACE_SECTION`), with model, load and save; the Files form is the stored `FilesSettings` model of its plugin, whose list fields it
   edits as text (`plugins/files/src/shared/settings-form.ts`). The screen saves each change on its own (`autosave` of the registry entry).
 - **Stored:** one `GeneralSettings` row (`harness_general_settings`, `GET`/`PUT /general-settings`, no generated route) with
   the preferences and the branding texts. While it does not exist, the old `preferences` and `branding` groups of the

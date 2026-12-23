@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { request, serverUrl, type JsonResponse } from "./server-support";
+import { allPluginDirs, request, serverUrl, type JsonResponse } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { removeDir } from "../../unit/core/tools/support";
 
@@ -102,6 +102,7 @@ describe("session slash-command routes over the real harness (Nest e2e)", () => 
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(process.cwd(), "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: [DUMMY_PLUGIN],
     });
     baseUrl = serverUrl(server);

@@ -16,6 +16,7 @@
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PLUGIN_DIRS } from "./plugin-dirs.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
@@ -38,6 +39,7 @@ const { bootstrapHarnessServer } = await import(
 );
 
 const server = await bootstrapHarnessServer({
+  pluginDirs: PLUGIN_DIRS,
   enabledPlugins: ["@decaf-ts/harness-board", "@decaf-ts/harness-dummy"],
 });
 

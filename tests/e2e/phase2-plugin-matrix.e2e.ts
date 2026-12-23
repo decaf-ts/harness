@@ -129,6 +129,16 @@ const SPECS: PluginSpec[] = [
     contributions: [],
   },
   {
+    key: "commands",
+    name: "@decaf-ts/harness-commands",
+    contributions: [],
+    endpoint: {
+      path: "/custom-commands",
+      kind: "json",
+      body: { ok: true, value: { commands: [], diagnostics: [] } },
+    },
+  },
+  {
     key: "cost",
     name: "@decaf-ts/harness-cost",
     route: "/usage",
@@ -161,6 +171,7 @@ const SPECS: PluginSpec[] = [
     ],
     endpoint: { path: "/creator/requests", kind: "json", body: [] },
   },
+  // A reference plugin (`decaf.plugin.reference`): only this mocked server lists it, a real one never does.
   {
     key: "dummy",
     name: "@decaf-ts/harness-dummy",

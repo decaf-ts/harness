@@ -12,7 +12,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { getNgxToast } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService } from '@harness/ui';
+import { HarnessPreferencesService, setActivePlugins } from '@harness/ui';
 import type { HarnessGeneralValues } from '@harness/ui';
 import { HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { HarnessApiClient } from '../../services/harness-api.client';
@@ -26,9 +26,9 @@ import { FILES_SETTINGS, PLUGIN_SETTINGS, findPluginSettings } from '../../pages
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
 
 // Sections with an Update button, made from models whose real section saves on change.
-const themeTab = findPluginSettings('general')!.tabs![1];
+const textsGroup = findPluginSettings('general')!.tabs![1].blocks!.find(({ key }) => key === 'texts')!;
 (PLUGIN_SETTINGS as PluginSettingsEntry[]).push(
-  { ...themeTab, key: 'branding-form', above: undefined, autosave: false },
+  { ...textsGroup, key: 'branding-form', label: 'Texts', heading: undefined, autosave: false },
   { ...FILES_SETTINGS, key: 'files-form' }
 );
 
@@ -65,6 +65,8 @@ describe('settings form save', () => {
   let preferences: Record<string, Mock>;
   let fixture: ComponentFixture<SettingsHostComponent>;
   let success: Mock;
+  /** Sends a frame of the catalogue stream. */
+  let catalogueFrame: () => void;
   let failure: Mock;
 
   beforeEach(() => {
@@ -77,6 +79,11 @@ describe('settings form save', () => {
       saveFilesSetting: vi.fn().mockResolvedValue(undefined),
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
+      uiContributions: vi.fn().mockResolvedValue({ settings: [] }),
+      startCatalogStream: vi.fn((handlers: { onFrame: (frame: { channel: string }) => void }) => {
+        catalogueFrame = () => handlers.onFrame({ channel: 'plugin.catalog' });
+        return { controller: new AbortController(), ready: Promise.resolve() };
+      }),
       // The sections ask the providers plugin over `fetch`, on this address.
       baseUrl: 'http://harness.test' as unknown as Mock,
     };
@@ -113,7 +120,9 @@ describe('settings form save', () => {
   afterEach(() => {
     vi.useRealTimers();
     fixture?.destroy();
+    setActivePlugins(null);
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -155,14 +164,31 @@ describe('settings form save', () => {
     expect(root().querySelector('[data-testid="main"] .dcf-card')?.classList).toContain('overflow-visible!');
   });
 
+  /** Level-one headings on screen. */
+  const headings = (): string[] =>
+    [...root().querySelectorAll('h1, [role="heading"][aria-level="1"]')].map((heading) => heading.textContent!.trim());
+  /** Title over each card on screen, in order; `null` for a card without one. */
+  const cards = (within: Element = root()): (string | null)[] =>
+    [...within.querySelectorAll('ngx-decaf-harness-settings-card')].map(
+      (card) => card.querySelector('[data-testid="settings-card-title"]')?.textContent?.trim() ?? null
+    );
+
+  it('draws a section without groups as its heading and one card with no title of its own', async () => {
+    await open('branding-form', 'heroHeadline', 'Hello');
+    expect(headings()).toEqual(['Texts']);
+    expect(cards()).toEqual([null]);
+    expect(root().querySelector('[data-testid="settings-page-title"]')!.closest('.dcf-card')).toBeNull();
+    expect(root().querySelector('.dcf-card form button[type="submit"]')).not.toBeNull();
+    expect(root().querySelector('.dcf-card .dcf-card')).toBeNull();
+  });
+
   it('draws every model field as a settings item whose control has no label or helper of its own', async () => {
     await open('branding-form', 'heroHeadline', 'Hello');
     const items = [...root().querySelectorAll<HTMLElement>('[data-testid="settings-item"]')];
-    // The font size, four text fields, the logo and the favicon.
-    expect(items).toHaveLength(7);
+    expect(items).toHaveLength(3);
     for (const item of items) {
       const label = item.querySelector('[data-testid="settings-item-label"]')!;
-      expect(label.textContent!.trim()).toMatch(/^settings\.(branding|preferences\.fontSize)\./);
+      expect(label.textContent!.trim()).toMatch(/^settings\.branding\./);
       expect(item.querySelectorAll('ngx-decaf-label, .dcf-input-helper')).toHaveLength(0);
       expect(item.querySelector('input')!.getAttribute('aria-labelledby')).toBe(label.id);
     }
@@ -261,11 +287,15 @@ describe('settings form save', () => {
 
     it.each(PLUGINS)('shows the switch of %s and reads nothing', async (key, plugin) => {
       api['pluginStatuses'].mockResolvedValue([status(plugin, false)]);
+      const terminal = { pluginId: 'terminal', id: 'terminal.settings', title: 'Terminal', enabled: false };
+      api['uiContributions'].mockResolvedValue({ settings: [terminal] });
       await TestBed.inject(Router).navigateByUrl(`/settings/${key}`);
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(toggle()?.checked).toBe(false));
       expect(root().querySelector('[data-testid="settings-off"]')!.textContent).toContain(`settings.off.about.${plugin}`);
       expect(root().querySelector('[data-testid="settings-error"]')).toBeNull();
+      expect(headings()).toHaveLength(1);
+      expect(cards()).toEqual([null]);
       expect(api['workflowPreferences']).not.toHaveBeenCalled();
       expect(api['filesSettings']).not.toHaveBeenCalled();
     });
@@ -802,17 +832,44 @@ describe('settings form save', () => {
 
     it.each([
       ['workspace', 0], ['files', 0], ['appearance', 1], ['branding', 1], ['general', 0],
-    ])('/settings/%s lands on General, tab %i, with the three groups in it', async (section, tab) => {
+    ])('/settings/%s lands on General, tab %i, with each group in its card', async (section, tab) => {
       await open(section, 'fontSize', '14');
       expect(TestBed.inject(Router).url.split('#')[0]).toBe('/settings/general');
       expect(panels().map((panel) => panel.hidden)).toEqual([tab !== 0, tab !== 1]);
       expect(panels()[0].querySelectorAll('form')).toHaveLength(3);
-      expect(panels()[0].querySelectorAll('[data-testid="settings-section"] h3')).toHaveLength(3);
+      const group = (name: string): string => `settings.general.sections.${name}`;
+      expect(cards(panels()[0])).toEqual([group('preferences'), group('workspace'), group('files'), 'harness.files.extras.title']);
+      expect(cards(panels()[1])).toEqual([group('appearance'), group('branding'), group('texts')]);
+      expect(headings()).toEqual(['settings.menu.general']);
+      expect(root().querySelector('[role="tablist"]')!.closest('.dcf-card')).toBeNull();
+      expect(root().querySelector('.dcf-card .dcf-card')).toBeNull();
+      const rows = [...panels()[1].querySelectorAll<HTMLElement>('ngx-decaf-harness-settings-card')].map((card) =>
+        [...card.querySelectorAll('[data-testid="settings-item-label"]')].map((label) => label.textContent!.trim().split('.').at(-2))
+      );
+      expect(rows).toEqual([['theme', 'fontSize'], ['harnessName', 'logo', 'favicon'], ['heroHeadline', 'heroBadge', 'appTitle']]);
       expect(panels()[0].querySelector('[data-name="fontSize"]')).toBeNull();
       expect(panels()[1].querySelector('[data-name="fontSize"]')).not.toBeNull();
       expect(field('workFolder')?.value).toBe('notes');
       expect(field('ignoreFiles')?.value).toBe('dist');
       expect(root().querySelector('button[type="submit"]')).toBeNull();
+    });
+
+    it('keeps the title of a group that failed, and draws no empty card while the groups load', async () => {
+      const slow = deferred<unknown>();
+      api['generalSettings'].mockReturnValue(slow.promise);
+      api['workspaceSettings'].mockRejectedValue(new Error('down'));
+      await TestBed.inject(Router).navigateByUrl('/settings/general');
+      fixture = TestBed.createComponent(SettingsHostComponent);
+      const failed = (): Element | null => root().querySelector('[data-testid="settings-error"]');
+      await until(() => expect(failed()).not.toBeNull());
+      expect(failed()!.closest('ngx-decaf-harness-settings-card')!.querySelector('h2')!.textContent).toContain('sections.workspace');
+      for (const card of root().querySelectorAll('[data-testid="settings-card-body"]'))
+        expect(card.textContent!.trim()).not.toBe('');
+      // One spinner per tab: the other groups wait in silence.
+      expect(root().querySelectorAll('[data-testid="main-loading"]')).toHaveLength(2);
+      slow.resolve(branding('Hello'));
+      await until(() => expect(field('heroHeadline')?.value).toBe('Hello'));
+      expect(cards(panels()[1])).toHaveLength(3);
     });
 
     it('saves a text when the field is left, not at each key, and only its own group', async () => {
@@ -1010,6 +1067,92 @@ describe('settings form save', () => {
     });
   });
 
+  describe('section of the server catalogue', () => {
+    const section = { pluginId: 'terminal', id: 'terminal.settings', title: 'Shells', order: 60, enabled: true };
+    const terminal = (enabled: boolean) => ({ id: 'terminal', name: '@decaf-ts/harness-terminal', enabled });
+    const menu = (): (string | undefined)[] =>
+      TestBed.inject(MenuService).items()?.map(({ label }) => label) ?? [];
+    const off = (): Element | null => root().querySelector('[data-testid="settings-off"]');
+    const enabledSwitch = (): HTMLInputElement | null => root().querySelector('input[name="enabled"]');
+    let send: Mock;
+
+    /** Publishes what the server answers from now on. */
+    function serve(enabled: boolean): void {
+      api['pluginStatuses'].mockResolvedValue([terminal(enabled)]);
+      api['uiContributions'].mockResolvedValue({ settings: [{ ...section, enabled }] });
+    }
+
+    async function mount(key: string): Promise<void> {
+      await TestBed.inject(Router).navigateByUrl(`/settings/${key}`);
+      fixture = TestBed.createComponent(SettingsHostComponent);
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      send = vi.fn(async () => new Response(JSON.stringify({ shell: '/bin/zsh', fontSize: 12 })));
+      vi.stubGlobal('fetch', send);
+    });
+
+    it('is in the menu with the title of the catalogue, and opens its form when the plugin is on', async () => {
+      serve(true);
+      await mount('terminal');
+      await until(() => expect(field('shell')?.value).toBe('/bin/zsh'));
+      expect(menu()).toContain('Shells');
+      expect(headings()).toEqual(['Shells']);
+    });
+
+    it('is in the menu with the plugin off, and opens its form when the plugin is turned on elsewhere', async () => {
+      serve(false);
+      await mount('terminal');
+      await until(() => expect(off()).not.toBeNull());
+      expect(menu()).toContain('Shells');
+      expect(send).not.toHaveBeenCalled();
+      serve(true);
+      catalogueFrame();
+      await until(() => expect(field('shell')?.value).toBe('/bin/zsh'));
+    });
+
+    it('keeps the open form and what was typed when the catalogue changes, and moves only the switch', async () => {
+      serve(true);
+      await mount('terminal');
+      await until(() => expect(field('shell')?.value).toBe('/bin/zsh'));
+      const input = field('shell')!;
+      const reads = send.mock.calls.length;
+      type(input, '/bin/fish');
+      api['pluginStatuses'].mockResolvedValue([terminal(false)]);
+      api['uiContributions'].mockResolvedValue({ settings: [{ ...section, title: 'Consoles', enabled: false }] });
+      catalogueFrame();
+      await until(() => {
+        expect(menu()).toContain('Consoles');
+        expect(enabledSwitch()?.checked).toBe(false);
+      });
+      expect(field('shell')).toBe(input);
+      expect(input.value).toBe('/bin/fish');
+      expect(send.mock.calls.length).toBe(reads);
+    });
+
+    it('leaves the other sections working when the catalogue cannot be read, and tries again on demand', async () => {
+      api['uiContributions'].mockRejectedValue(new Error('catalogue down'));
+      await mount('workflow');
+      await until(() => expect(field('budget')?.value).toBe('100'));
+      expect(menu()).toContain('Workflow');
+      expect(menu()).not.toContain('Shells');
+
+      await TestBed.inject(Router).navigateByUrl('/settings/terminal');
+      await until(() =>
+        expect(root().querySelector('[data-testid="settings-error"]')?.textContent).toContain('catalogue down')
+      );
+      serve(true);
+      root().querySelector<HTMLButtonElement>('[data-testid="settings-retry"] button')!.click();
+      await until(() => expect(field('shell')?.value).toBe('/bin/zsh'));
+    });
+
+    it('says that a section nobody lists was not found', async () => {
+      await mount('terminal');
+      await until(() => expect(root().querySelector('[data-testid="settings-not-found"]')).not.toBeNull());
+    });
+  });
+
   describe('providers settings', () => {
     it('[C22] offers to enable the plugin while it is off, and reads nothing from it', async () => {
       const list = vi.fn().mockResolvedValue([]);
@@ -1022,12 +1165,13 @@ describe('settings form save', () => {
       await until(() => expect(root().querySelector('[data-testid="settings-off"]')).not.toBeNull());
       expect(root().querySelector('[data-testid="settings-off"] [role="switch"], [data-testid="settings-off"] input')).not.toBeNull();
       expect(root().querySelector('ngx-decaf-harness-providers-list')).toBeNull();
-      // The states of a section keep the card of the page.
-      expect(root().querySelector('[data-testid="settings-card-title"]')).not.toBeNull();
+      // The states of a section have the heading of the page and a card.
+      expect(headings()).toEqual(['settings.menu.providers']);
+      expect(cards()).toEqual([null]);
       expect(list).not.toHaveBeenCalled();
     });
 
-    it('draws the screen with its own title, outside the card of the page', async () => {
+    it('draws the screen with its own title and frame, without those of the page', async () => {
       const list = vi.fn().mockResolvedValue([]);
       TestBed.overrideProvider(PROVIDERS_TRANSPORT, { useValue: { list } });
       api['pluginStatuses'].mockResolvedValue([
@@ -1037,7 +1181,8 @@ describe('settings form save', () => {
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(root().querySelector('[data-testid="provider-empty"]')).not.toBeNull());
       expect(root().querySelector('[role="tablist"]')).not.toBeNull();
-      expect(root().querySelector('[data-testid="settings-card-title"]')).toBeNull();
+      expect(root().querySelector('[data-testid="settings-page-title"]')).toBeNull();
+      expect(cards()).toEqual([]);
     });
   });
 

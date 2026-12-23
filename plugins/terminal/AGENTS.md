@@ -30,8 +30,8 @@ SAA-2194): nothing here imports or reads it at runtime.
   `TerminalLiveConnection`), `helpers/` (colours, font, keys, links, the emulator access) and `testing/` (xterm stub). It also re-exports the shared
   decorated models. What the application uses at start is the light `shell.ts` (`@decaf-ts/harness-terminal/ui/shell`):
   `plugin.ts` is the plugin, `TerminalPlugin extends HarnessPlugin`: settings, panel, the texts of `i18n/{en,pt}.json` and the
-  service of the tabs, which lives while the plugin is on. `panels.ts` declares the right panel entry with `@panel`, with its
-  `hooks`. Nothing the light entry reaches imports a component. The folder imports `../shared`, `@decaf-ts/harness/shared`, the core
+  service of the tabs, which lives while the plugin is on. `panels.ts` declares, with `@panel`, the right panel entry with its
+  `hooks` and the terminal of the bottom part of the Workspace page (slot `workspace.dock.bottom`). Nothing the light entry reaches imports a component. The folder imports `../shared`, `@decaf-ts/harness/shared`, the core
   `@harness/*` entries, `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/ui-decorators/plugin`, `@decaf-ts/harness-plugin-sdk/sse`, Angular, `@ngx-translate/core` and
   `@decaf-ts/for-angular`; never `../backend` or `src/frontend`.
 - `src/index.ts` is the only root file. There are no re-export shims: import from
@@ -51,12 +51,14 @@ SAA-2194): nothing here imports or reads it at runtime.
 - v2 manifest: `apiVersion: 2`, `id: "terminal"`, `entry: "./lib/esm/index.js"`,
   capabilities `panels`, `models`, `tools`, `services`, `controllers`, `events`.
 - The `@panel({ id: "terminal.settings", slot: "sidebar", … })` decorator on
-  `TerminalSettings` is what the loader v2 entry scan publishes to the server catalog, and gives
-  the settings page the title and the order of the section. The right panel reads `src/ui/panels.ts`, which
+  `TerminalSettings` is what the loader v2 entry scan publishes to the server catalog, from which
+  the settings page takes the title and the order of the section. `decaf.plugin.settings` in `package.json` repeats them for
+  when the plugin is off: change both (`tests/unit/structure/terminal-plugin-structure.test.ts` compares them). The right panel reads `src/ui/panels.ts`, which
   the server never sees.
 - The `TERMINAL__*` values of questions, approval and surface fill the first settings row; after
   that the row wins. `TERMINAL__SURFACE__ENABLED` also decides, at each start, whether the routes
-  exist. An older row without a field reads the value of `DEFAULT_TERMINAL_SETTINGS`.
+  exist, except `/terminal/settings`: `TerminalSettingsController` is mounted by `registerAlways` and stays after the plugin is
+  turned off (not in a server that starts with it off). An older row without a field reads the value of `DEFAULT_TERMINAL_SETTINGS`.
 - The imperative registrations (persisted model, question tool and provider
   seat, approval handler, controller, SSE) stay in the `terminalBundle` escape
   hatch because they are not model metadata; each is pushed through
@@ -104,6 +106,10 @@ SAA-2194): nothing here imports or reads it at runtime.
   `closeTerminal(id)` (the closed tab) kills it. Typed input and output are never logged.
 - A tab is keyed by its terminal id; a pinned terminal in another session's panel by
   `<id>@<panel>`, since the panel keeps one guest tab per key. Closing any tab ends its terminal.
+- The terminal of the bottom part is `bottom.<workspaceId>`, one per workspace. It never becomes a tab of the right panel, and
+  hiding the bottom part leaves it running. After a page reload with the part hidden nothing attaches to it, so the grace ends it.
+  It belongs to the workspace (`isBottomTerminal`, `src/shared/live.ts`, for server and client): the archive or rollback of a
+  conversation never ends it, it takes no place under the limit, and the removal of the workspace ends it.
 - The plugin is allowlist-gated. Registration alone must never activate it.
 
 ## Boundaries

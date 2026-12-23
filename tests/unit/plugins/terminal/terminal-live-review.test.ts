@@ -14,6 +14,8 @@ import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/Nod
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { buildTerminalEnvironment } from "../../../../plugins/terminal/src/backend/pty/environment";
 import { createTerminalTools } from "../../../../plugins/terminal/src/backend/tools/terminal.tools";
+import { terminalBundle } from "../../../../plugins/terminal/src/backend/bundle";
+import type { TerminalBundleContext } from "../../../../plugins/terminal/src/shared/contracts";
 import type { TerminalStreamEvent } from "../../../../plugins/terminal/src/shared/live";
 import { bootTerminalUnit, resetTerminalServices } from "./support";
 
@@ -99,6 +101,65 @@ describe("terminal live review", () => {
   afterEach(async () => {
     await live.dispose().catch(() => undefined);
     resetTerminalServices();
+  });
+
+  describe("the terminal of the bottom part", () => {
+    const ids = () => [...(live as any).terminals.keys()];
+
+    it("survives the archive of the conversation it was opened in, also while it starts", async () => {
+      live.connect("a", new Sink());
+      await live.attach("a", { id: "bottom.w", sessionId: "s" });
+      await live.attach("a", { id: "tab", sessionId: "s" });
+      await live.closeSessionTerminals("s");
+      expect(ids()).toEqual(["bottom.w"]);
+      expect(ptys.map(({ killed }) => killed)).toEqual([false, true]);
+
+      const starting = live.attach("a", { id: "bottom.w2", sessionId: "s" });
+      await live.closeSessionTerminals("s");
+      await starting;
+      expect(ids()).toEqual(["bottom.w", "bottom.w2"]);
+    });
+
+    it("takes no place of the conversation and needs none", async () => {
+      live.configure({ maxPerSession: 1 });
+      live.connect("a", new Sink());
+      await live.attach("a", { id: "bottom.w", sessionId: "s" });
+      await live.attach("a", { id: "tab", sessionId: "s" });
+      await expect(live.attach("a", { id: "tab2", sessionId: "s" })).rejects.toThrow(/limit/);
+      await live.attach("a", { id: "bottom.w2", sessionId: "s" });
+      expect(ids()).toEqual(["bottom.w", "tab", "bottom.w2"]);
+    });
+
+    it("ends with its workspace, and with the plugin", async () => {
+      const handlers = new Map<string, (payload: unknown) => void>();
+      const disposers: Array<() => void> = [];
+      const undo = () => () => undefined;
+      const find = Service.get.bind(Service);
+      const get = jest
+        .spyOn(Service, "get")
+        .mockImplementation(((key: any) => (key === "harness-terminal-live" ? live : find(key))) as any);
+      await terminalBundle.register({
+        bus: { register: (event: string, _mode: string, handler: any) => (handlers.set(event, handler), () => undefined) },
+        tools: { register: undo, configure: () => undefined, settings: () => ({}) },
+        registerModel: undo,
+        registerController: undo,
+        effect: (disposer: () => void) => disposers.push(disposer),
+      } as unknown as TerminalBundleContext);
+      get.mockRestore();
+
+      live.connect("a", new Sink());
+      for (const id of ["bottom.w", "bottom.w2", "tab"]) await live.attach("a", { id, sessionId: "s" });
+      handlers.get("workspace/registry")!({ type: "upsert", workspace: { workspaceId: "w" } });
+      handlers.get("workspace/registry")!({ type: "remove", workspaceId: "w" });
+      await delay(20);
+      expect(ids()).toEqual(["bottom.w2", "tab"]);
+      handlers.get("workspace/session-archived")!({ sessionId: "s" });
+      await delay(20);
+      expect(ids()).toEqual(["bottom.w2"]);
+      disposers.reverse().forEach((dispose) => dispose());
+      await delay(20);
+      expect(ids()).toEqual([]);
+    });
   });
 
   it("C3 one stalled page does not stop the program or the others, and is dropped", async () => {

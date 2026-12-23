@@ -45,7 +45,7 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
 
 The second argument of `@uislot` is `"main"`: the body. The slots `top`, `right`, `bottom` and `footer` are regions of the whole application, filled only by a routed page.
 
-`static ownCard` is only for a section whose title or buttons sit outside its frame: the page then draws no card. The others leave it out.
+`static ownCard` is only for a section whose title or buttons sit outside its frame: the page then draws neither heading nor card. The others leave it out.
 
 ## Traps of the engine
 

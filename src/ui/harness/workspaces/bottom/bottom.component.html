@@ -1,0 +1,38 @@
+<div #box [class]="resolvedTheme().root" data-testid="workspaces-bottom">
+  @if (entry(); as seat) {
+    @if (!isAvailable(seat)) {
+      <div [class]="resolvedTheme().message" data-testid="workspaces-bottom-off">
+        <a
+          [href]="settingsHref(seat)"
+          [class]="resolvedTheme().enable"
+          [attr.aria-label]="'harness.workspace.rightPanel.enableToUseAria' | translate: { entry: (seat.labelKey | translate) }"
+          (click)="handleEnableLink($event, seat)"
+        >{{ 'harness.workspace.rightPanel.enableToUse' | translate }}</a>
+      </div>
+    } @else if (componentFailed(seat)) {
+      <div role="alert" [class]="resolvedTheme().message" data-testid="workspaces-bottom-failed">
+        <span>{{ 'harness.workspace.rightPanel.loadFailed' | translate }}</span>
+        <ngx-decaf-button type="button" data-testid="workspaces-bottom-retry" (clickEvent)="retryComponent(seat)">
+          {{ 'harness.workspace.rightPanel.retry' | translate }}
+        </ngx-decaf-button>
+      </div>
+    } @else {
+      <!-- One component per workspace: another workspace gets its own. -->
+      @for (id of workspaces(); track id) {
+        @if (componentOf(seat); as type) {
+          <ng-container [ngComponentOutlet]="type" [ngComponentOutletInputs]="inputs()" [ngComponentOutletEnvironmentInjector]="seat.injector" />
+        } @else {
+          <div role="status" [class]="resolvedTheme().message" data-testid="workspaces-bottom-loading">
+            {{ 'harness.workspace.rightPanel.loading' | translate }}
+          </div>
+        }
+      } @empty {
+        @if (shown()) {
+          <div role="status" [class]="resolvedTheme().message" data-testid="workspaces-bottom-empty">
+            {{ 'harness.workspace.inspector.noWorkspace' | translate }}
+          </div>
+        }
+      }
+    }
+  }
+</div>

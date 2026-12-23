@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
-import { postJson, request, serverUrl } from "./server-support";
+import { allPluginDirs, postJson, request, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   libService,
@@ -325,6 +325,7 @@ describe("SAA-3804 residual background flows (real built backend, all plugins)",
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(ROOT, "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: ALL_PLUGINS,
     });
     base = serverUrl(server);

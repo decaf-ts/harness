@@ -1,0 +1,24 @@
+{
+  "dummy": {
+    "ping": {
+      "title": "Dummy plugin",
+      "description": "Calls the server side of the example plugin.",
+      "click": "Click me",
+      "failed": "The server did not answer."
+    },
+    "settings": {
+      "title": "Dummy plugin",
+      "description": "What the example plugin answers.",
+      "id": "Id",
+      "reply": "Answer",
+      "repeat": "Times it is written"
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "dummy": "Example plugin: a button that calls its server side."
+      }
+    }
+  }
+}

@@ -17,8 +17,9 @@ export const TERMINAL_SETTINGS_PANEL_ID = "terminal.settings";
  */
 export const TERMINAL_SETTINGS_ID = DEFAULT_TERMINAL_SETTINGS.id;
 
-// This `@panel` feeds the catalogue the server publishes (`GET /plugins/ui-contributions`) and gives the
-// settings page the title and the order of the section.
+// This `@panel` feeds the catalogue the server publishes (`GET /plugins/ui-contributions`), where the settings page
+// reads the title and the order of the section. `decaf.plugin.settings` of package.json repeats its texts and order for
+// when the plugin is off.
 @table(TERMINAL_SETTINGS_TABLE)
 @panel({
   id: TERMINAL_SETTINGS_PANEL_ID,
@@ -93,8 +94,8 @@ export class TerminalSettings extends Model {
   approvalTimeoutMs!: number;
 
   /**
-   * Surface switch kept in the stored row; it has no form control because turning
-   * the surface off would remove the settings route that renders this form.
+   * Surface switch kept in the stored row; it has no form control because the server mounts the
+   * surface from `TERMINAL__SURFACE__ENABLED`, not from this value.
    */
   @required()
   @prop()

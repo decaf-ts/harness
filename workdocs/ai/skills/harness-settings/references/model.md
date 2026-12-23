@@ -40,7 +40,7 @@ export class BrowserSettings extends Model {
 }
 ```
 
-`TerminalSettings` (`plugins/terminal/src/shared/models/TerminalSettings.ts`) is the same shape, plus `@panel`, which gives the title and the order of the section:
+`GeneralSettings` (`plugins/core`) and `WorkspaceSettings` (`plugins/workspaces`) are built the same way. `TerminalSettings` (`plugins/terminal/src/shared/models/TerminalSettings.ts`) is the same shape, plus `@panel`, which gives the title and the order of the section:
 
 ```ts
 @panel({ id: TERMINAL_SETTINGS_PANEL_ID, slot: "sidebar", title: "Terminal", order: 60 })

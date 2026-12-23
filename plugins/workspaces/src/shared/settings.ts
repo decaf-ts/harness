@@ -2,15 +2,22 @@
  * @module harness-workspaces/shared/settings
  * @description Rules of the values of {@link WorkspaceSettings}.
  */
+import type { Model } from "@decaf-ts/decorator-validation";
 import { oneOf } from "@decaf-ts/harness-plugin-sdk/utils";
 import { WorkspaceSettingsValidationError } from "./errors";
-import {
-  DEFAULT_TURN_RAIL_THRESHOLD,
-  DEFAULT_WORK_FOLDER,
-  SIDEBAR_ACTIONS_MODES,
-  SIDEBAR_COLLAPSE_MODES,
-  type WorkspaceSettings,
-} from "./models/WorkspaceSettings";
+import { SIDEBAR_ACTIONS_MODES, SIDEBAR_COLLAPSE_MODES } from "./constants/sidebar";
+import type { WorkspaceSettings } from "./models/WorkspaceSettings";
+
+/** Every default of the stored row, with the fixed id of the only one; the service stamps `updatedAt`. */
+export const DEFAULT_WORKSPACE_SETTINGS: Readonly<Omit<WorkspaceSettings, keyof Model | "updatedAt">> = {
+  id: "workspace",
+  defaultModel: "",
+  defaultEditor: "",
+  sidebarCollapse: "icons",
+  sidebarActions: "icons",
+  workFolder: "workdocs/ai",
+  turnRailThreshold: 5,
+};
 
 /** Values the route answers and the screens read; the id, the default model and the timestamp are not. */
 export type WorkspaceSettingsValues = Pick<
@@ -34,8 +41,8 @@ function validationError(message: string): WorkspaceSettingsValidationError {
 /**
  * @description Normalise a work folder setting value
  * @summary Accepts repository-relative POSIX paths, converting backslashes to
- * forward slashes. An empty or missing value falls back to
- * {@link DEFAULT_WORK_FOLDER}. Absolute paths, drive prefixes, empty segments,
+ * forward slashes. An empty or missing value falls back to the folder of
+ * {@link DEFAULT_WORKSPACE_SETTINGS}. Absolute paths, drive prefixes, empty segments,
  * `.` and `..` segments are rejected with a {@link WorkspaceSettingsValidationError} (400).
  * @param {unknown} value - raw work folder value.
  * @return {string} the normalised relative path.
@@ -44,12 +51,12 @@ function validationError(message: string): WorkspaceSettingsValidationError {
  * @function normalizeWorkFolder
  */
 export function normalizeWorkFolder(value: unknown): string {
-  if (value === undefined || value === null) return DEFAULT_WORK_FOLDER;
+  if (value === undefined || value === null) return DEFAULT_WORKSPACE_SETTINGS.workFolder;
   if (typeof value !== "string") {
     throw validationError("Work folder must be a string");
   }
   const trimmed = value.trim();
-  if (trimmed.length === 0) return DEFAULT_WORK_FOLDER;
+  if (trimmed.length === 0) return DEFAULT_WORKSPACE_SETTINGS.workFolder;
   const normalized = trimmed.replace(/\\/g, "/");
   if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) {
     throw validationError(
@@ -67,7 +74,7 @@ export function normalizeWorkFolder(value: unknown): string {
 
 function normalizeTurnRailThreshold(value: unknown): number {
   if (value === undefined || value === null || value === "") {
-    return DEFAULT_TURN_RAIL_THRESHOLD;
+    return DEFAULT_WORKSPACE_SETTINGS.turnRailThreshold;
   }
   // The number input of the settings form may submit its value as text.
   const count = typeof value === "string" ? Number(value) : value;
@@ -97,8 +104,8 @@ function normalizeDefaultEditor(value: unknown): string | null {
 const READERS: {
   readonly [Field in WorkspaceSettingsField]: (value: unknown) => WorkspaceSettingsValues[Field];
 } = {
-  sidebarCollapse: (value) => oneOf(value, SIDEBAR_COLLAPSE_MODES, "sidebarCollapse", SIDEBAR_COLLAPSE_MODES[0], validationError),
-  sidebarActions: (value) => oneOf(value, SIDEBAR_ACTIONS_MODES, "sidebarActions", SIDEBAR_ACTIONS_MODES[0], validationError),
+  sidebarCollapse: (value) => oneOf(value, SIDEBAR_COLLAPSE_MODES, "sidebarCollapse", DEFAULT_WORKSPACE_SETTINGS.sidebarCollapse, validationError),
+  sidebarActions: (value) => oneOf(value, SIDEBAR_ACTIONS_MODES, "sidebarActions", DEFAULT_WORKSPACE_SETTINGS.sidebarActions, validationError),
   workFolder: normalizeWorkFolder,
   turnRailThreshold: normalizeTurnRailThreshold,
   defaultEditor: normalizeDefaultEditor,

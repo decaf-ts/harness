@@ -9,7 +9,7 @@ import {
   removeDir,
   submitReport,
 } from "../../unit/core/tools/support";
-import { postJson, request, serverUrl } from "./server-support";
+import { allPluginDirs, postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-theme-ws-"));
@@ -53,6 +53,7 @@ describe("harness server integration: plugin theme route and manifest id status"
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(process.cwd(), "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: ["@decaf-ts/harness-creator", "@decaf-ts/harness-dummy"],
     });
     baseUrl = serverUrl(server);

@@ -414,6 +414,16 @@ export interface HarnessPluginManifest {
    * Model tools must refuse to change or enable such a plugin.
    */
   readonly localUserOnly?: boolean;
+  /**
+   * The package is an example to read and copy: scanning a folder skips it, so it is never installed
+   * by itself. Only a directory given by name (`pluginDirs`) loads it.
+   */
+  readonly reference?: boolean;
+  /**
+   * Settings section of the plugin, a copy of the `@panel` of its settings model. Read from
+   * `package.json`, so the section is published while the plugin is off, when its code is never loaded.
+   */
+  readonly settings?: PluginSettingsDeclaration;
   /** Optional plugin config schema/defaults metadata. */
   readonly config?: {
     readonly schema?: Readonly<Record<string, unknown>>;
@@ -422,6 +432,31 @@ export interface HarnessPluginManifest {
     /** Config keys whose identifier values stay visible in redacted snapshots. */
     readonly redactExempt?: ReadonlyArray<string>;
   };
+}
+
+/**
+ * @description Settings section a plugin declares in its manifest (`decaf.plugin.settings`)
+ * @interface PluginSettingsDeclaration
+ * @category Plugins
+ */
+export interface PluginSettingsDeclaration {
+  /** Id of the `@panel` of the settings model. */
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly order?: number;
+}
+
+/**
+ * @description Settings section published in the `settings` list of `GET /plugins/ui-contributions`
+ * @interface PluginSettingsSection
+ * @category Plugins
+ */
+export interface PluginSettingsSection extends PluginSettingsDeclaration {
+  /** Manifest id of the plugin. */
+  readonly pluginId: string;
+  /** Whether the plugin is on: its `@panel` is registered. */
+  readonly enabled: boolean;
 }
 
 /**

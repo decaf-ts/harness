@@ -7,7 +7,6 @@ import {
   Headers,
   Param,
   Post,
-  Put,
   Query,
   Req,
   Res,
@@ -25,8 +24,6 @@ import { TerminalPtyService } from "../pty/TerminalPtyService";
 import type { TerminalPtySpawnRequest } from "../pty/types";
 import type {
   TerminalAttachRequest,
-  TerminalSettingsData,
-  TerminalSettingsPatch,
   TerminalStatus,
   TerminalWatchRequest,
 } from "../../shared/live";
@@ -40,7 +37,6 @@ import {
   TerminalSseWriter,
   type TerminalSseResponse,
 } from "../services/TerminalLiveService";
-import { TerminalSettingsService } from "../services/TerminalSettingsService";
 
 interface ApprovalAccessServiceLike {
   verify(headers?: ApprovalAccessHeaders): ApprovalAccessGrant;
@@ -56,10 +52,6 @@ function pty(): TerminalPtyService {
 
 function live(): TerminalLiveService {
   return Service.get<TerminalLiveService>("harness-terminal-live");
-}
-
-function terminalSettings(): TerminalSettingsService {
-  return Service.get<TerminalSettingsService>("harness-terminal-settings");
 }
 
 interface StreamRequest {
@@ -492,27 +484,6 @@ export class TerminalController {
   @Get("status")
   terminalStatus(): Promise<TerminalStatus> {
     return live().status(this.context);
-  }
-
-  /**
-   * @description Read the persisted terminal settings
-   * @returns {Promise<TerminalSettingsData>} the current settings.
-   */
-  @Get("settings")
-  getSettings(): Promise<TerminalSettingsData> {
-    return terminalSettings().get(this.context);
-  }
-
-  /**
-   * @description Save a terminal settings patch
-   * @param {TerminalSettingsPatch} body - fields to change.
-   * @returns {Promise<TerminalSettingsData>} settings after the change.
-   */
-  @Put("settings")
-  updateSettings(
-    @Body() body: TerminalSettingsPatch
-  ): Promise<TerminalSettingsData> {
-    return terminalSettings().update(body, this.context);
   }
 
   /**

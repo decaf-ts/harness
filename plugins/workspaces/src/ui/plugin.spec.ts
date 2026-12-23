@@ -1,0 +1,78 @@
+import { TestBed } from "@angular/core/testing";
+import { provideHarnessPlugins, registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
+import { rightPanelEntries, setActivePlugins, workspaceBottomEntry, workspaceBranchEntry } from "@harness/ui";
+import { provideTranslateService } from "@ngx-translate/core";
+import { getPluginContributions, panel } from "@decaf-ts/ui-decorators/plugin";
+import { afterEach, describe, expect, it } from "vitest";
+import { WorkspacesPlugin } from "./plugin";
+
+const load = async () => class {};
+const components = { Screen: load };
+
+@panel({ id: "x.tab", pluginId: "x", slot: "sidebar.right.pane.tab", component: "Screen", props: { settingsKey: "x-settings" } })
+class TabPanel {
+  static readonly components = components;
+  static readonly hooks = { closed: () => undefined, badge: () => 1 };
+}
+
+const loadTitle = async () => class {};
+@panel({ id: "x.title", pluginId: "x", slot: "sidebar.right.pane.tab.title", component: "Title", props: { tab: "x.tab" } })
+class TitlePanel {
+  static readonly components = { Title: loadTitle };
+}
+
+@panel({ id: "x.branch", pluginId: "x", slot: "chat-region.footer.branch", component: "Screen" })
+class BranchPanel {
+  static readonly components = components;
+}
+
+@panel({ id: "x.bottom", pluginId: "x", slot: "workspace.dock.bottom", title: "x.name", component: "Screen" })
+class BottomPanel {
+  static readonly components = components;
+}
+
+const PANELS = [TabPanel, TitlePanel, BranchPanel, BottomPanel];
+
+describe("WorkspacesPlugin", () => {
+  let dispose: (() => void) | undefined;
+  afterEach(() => {
+    dispose?.();
+    setActivePlugins(null);
+  });
+
+  const tab = () => rightPanelEntries().find(({ id }) => id === "x.tab");
+  const start = (): void => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService(), provideHarnessPlugins([new WorkspacesPlugin()])] });
+    setActivePlugins(["workspaces"]);
+    TestBed.tick();
+  };
+
+  it("draws the panels of the three slots registered before it starts, and takes them back when the application ends", () => {
+    dispose = registerPluginPanels(PANELS);
+    expect(tab()).toBeUndefined();
+    start();
+    expect(tab()).toMatchObject({ ...TabPanel.hooks, loadComponent: load, loadTitle, icon: "puzzle", order: 0, settingsKey: "x-settings" });
+    expect(workspaceBranchEntry()).toMatchObject({ id: "x.branch", loadComponent: load });
+    expect(workspaceBottomEntry()).toMatchObject({ id: "x.bottom", labelKey: "x.name", loadComponent: load });
+    TestBed.resetTestingModule();
+    expect([tab(), workspaceBranchEntry(), workspaceBottomEntry()]).toEqual([undefined, null, null]);
+  });
+
+  it("keeps only the card and the name of the bottom part of a plugin that is off", () => {
+    start();
+    dispose = registerPluginPanels(PANELS, null);
+    expect(tab()).toMatchObject({ closed: TabPanel.hooks.closed, settingsKey: "x-settings" });
+    expect([tab()?.loadComponent, tab()?.loadTitle, tab()?.badge]).toEqual([undefined, undefined, undefined]);
+    expect(workspaceBranchEntry()).toBeNull();
+    expect(workspaceBottomEntry()).toMatchObject({ id: "x.bottom", labelKey: "x.name" });
+    expect(workspaceBottomEntry()?.loadComponent).toBeUndefined();
+    dispose();
+    expect([tab(), workspaceBottomEntry()]).toEqual([undefined, null]);
+  });
+
+  it("adds no settings section: its settings are a group of the general ones", () => {
+    const plugin = new WorkspacesPlugin();
+    expect([plugin.settings, plugin.layout]).toEqual([undefined, undefined]);
+    expect(getPluginContributions(WorkspacesPlugin, "panel")).toEqual([]);
+  });
+});

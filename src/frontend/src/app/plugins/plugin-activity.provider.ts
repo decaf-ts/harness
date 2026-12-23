@@ -5,14 +5,16 @@
  * settings toggle of the application and on window focus, and publishes the enabled plugin ids
  * through `setActivePlugins`. Frames of the catalogue stream can arrive while the loader is still
  * unwinding, before `enabled` flips, so a frame-triggered read that returns the same answer reads
- * once more. The service is started by an app initializer.
+ * once more. The same reads keep the settings sections the server publishes, for the settings
+ * page. The service is started by an app initializer.
  */
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { setActivePlugins } from '@harness/ui';
 import {
   HarnessApiClient,
   type HarnessPluginStatus,
+  type HarnessSettingsSection,
 } from '../services/harness-api.client';
 
 /** Wait after the last `plugin.catalog` frame before reading the statuses. */
@@ -67,6 +69,13 @@ export class DcfHarnessPluginActivity {
   private reading = false;
   private queued = false;
   private stream: AbortController | null = null;
+  private readonly published = signal<readonly HarnessSettingsSection[]>([], {
+    equal: (left, right) => JSON.stringify(left) === JSON.stringify(right),
+  });
+  private readingSections: Promise<void> | null = null;
+
+  /** Settings sections of the catalogue, plugins that are off included; the last ones read. */
+  readonly settingsSections = this.published.asReadonly();
   private readonly onFocus = (): void => {
     void this.refresh(false);
   };
@@ -88,6 +97,22 @@ export class DcfHarnessPluginActivity {
     });
   }
 
+  /**
+   * Reads the settings sections of the catalogue. Calls made during a read share it.
+   * @returns {Promise<void>} resolves once {@link settingsSections} has them; rejects when the
+   * catalogue cannot be read, which leaves the previous ones in place.
+   */
+  readSettingsSections(): Promise<void> {
+    return (this.readingSections ??= this.api
+      .uiContributions()
+      .then((catalog) => {
+        if (catalog) this.published.set(catalog.settings ?? []);
+      })
+      .finally(() => {
+        this.readingSections = null;
+      }));
+  }
+
   /** Debounces the read after the last catalogue frame. */
   private schedule(): void {
     if (this.timer !== null) clearTimeout(this.timer);
@@ -98,7 +123,7 @@ export class DcfHarnessPluginActivity {
   }
 
   /**
-   * Reads the statuses once and publishes them.
+   * Reads the statuses and the settings sections once and publishes them.
    * @summary A read asked for while another is in flight runs again when it ends, so a toggle that
    * landed meanwhile is never lost. When a frame-triggered read finds the same answer, it reads
    * once more after the same delay: the frame may have arrived before the loader flipped `enabled`.
@@ -112,6 +137,8 @@ export class DcfHarnessPluginActivity {
     }
     this.reading = true;
     let changed: boolean | null = null;
+    // Not awaited: the statuses do not wait for it. The settings page reports a failure when it needs a section.
+    this.readSettingsSections().catch(() => undefined);
     try {
       const statuses = await this.api.pluginStatuses();
       if (Array.isArray(statuses)) changed = applyPluginStatuses(statuses);

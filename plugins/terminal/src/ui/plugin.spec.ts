@@ -1,6 +1,7 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
+import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 import { HARNESS_UI_API_BASE, WorkspaceService, rightPanelEntries, rightPanelGuests, setActivePlugins } from "@harness/ui";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -37,11 +38,11 @@ describe("TerminalPlugin", () => {
         { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
         { provide: WorkspaceService, useValue: { activeSessionId: signal("s1"), activeWorkspaceId: signal("w1") } },
         { provide: TERMINAL_PTY_TRANSPORT, useValue: server },
-        provideHarnessPlugins([new TerminalPlugin()]),
+        provideHarnessPlugins([new TerminalPlugin(), new WorkspacesPlugin()]),
       ],
     });
     const turn = async (...ids: string[]) => {
-      setActivePlugins(ids);
+      setActivePlugins(["workspaces", ...ids]);
       for (let step = 0; step < 3; step += 1) {
         TestBed.tick();
         await new Promise((resolve) => setTimeout(resolve, 0));

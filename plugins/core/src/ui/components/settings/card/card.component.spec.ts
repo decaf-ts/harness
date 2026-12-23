@@ -28,12 +28,17 @@ describe("DcfHarnessSettingsCardComponent", () => {
 
   afterEach(() => fixture.destroy());
 
-  it("draws the title and the rows, and drops the title when it is empty", () => {
-    expect(root.textContent).toContain("Branding");
+  it("draws the title above the card, which it names, and drops it when it is empty", () => {
+    const title = root.querySelector('[data-testid="settings-card-title"]')!;
+    expect(title.tagName).toBe("H2");
+    expect(title.textContent).toContain("Branding");
+    expect(title.closest(".dcf-card")).toBeNull();
+    expect(root.querySelector("section")!.getAttribute("aria-labelledby")).toBe(title.id);
     expect(root.querySelector('[data-testid="settings-card-body"] #row')).not.toBeNull();
     fixture.componentInstance.title.set(undefined);
     fixture.detectChanges();
     expect(root.querySelector('[data-testid="settings-card-title"]')).toBeNull();
+    expect(root.querySelector("section")!.hasAttribute("aria-labelledby")).toBe(false);
     expect(root.querySelector("#row")).not.toBeNull();
   });
 

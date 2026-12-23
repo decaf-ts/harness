@@ -42,7 +42,9 @@
 
         @if (dirtyCount() > 0) {
           <div [class]="theme.dirty" data-testid="git-branch-dirty">
-            {{ 'harness.git.selector.dirty' | translate: { count: dirtyCount() } }}
+            <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light" [theme]="theme.dirtyBadge">
+              {{ 'harness.git.selector.dirty' | translate: { count: dirtyCount() } }}
+            </ngx-decaf-badge>
           </div>
         }
 

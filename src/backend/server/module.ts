@@ -1,6 +1,4 @@
 import "reflect-metadata";
-import { homedir } from "node:os";
-import { harnessHomePath } from "../core/config";
 import { Module, type DynamicModule, type Type } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import type { ModelConstructor } from "@decaf-ts/decorator-validation";
@@ -29,7 +27,6 @@ import {
 import { Settings } from "./models/Settings";
 import { SkillSettings } from "../../shared/settings/SkillSettings";
 import { SkillRecord } from "./models/SkillRecord";
-import { CustomCommandRecord } from "./models/CustomCommandRecord";
 import { SkillImport } from "./models/SkillImport";
 import { BrandingAsset } from "./models/BrandingAsset";
 import { LastUsedModel } from "./models/LastUsedModel";
@@ -44,8 +41,6 @@ import {
 import { AttachmentController } from "./controllers/attachments.controller";
 import { TaskController } from "./controllers/tasks.controller";
 import { CommandsController } from "./controllers/commands.controller";
-import { CustomCommandsController } from "./controllers/custom-commands.controller";
-import { CustomCommandService } from "./services/CustomCommandService";
 import { ProjectController } from "./controllers/projects.controller";
 import { BoardController } from "./controllers/board.controller";
 import { CredentialsController } from "./controllers/credentials.controller";
@@ -99,9 +94,11 @@ import { RunnerService } from "./services/RunnerService";
 import { BudgetService } from "./services/BudgetService";
 import { SkillsApiService } from "./services/SkillsApiService";
 import { CommandDispatcherService } from "./services/CommandDispatcherService";
+import { COMMAND_SOURCE_SERVICE, type CommandSource } from "./services/commandSource";
 import { SessionExportService } from "./services/SessionExportService";
 import { TaskRoutingService } from "../core/task/TaskRoutingService";
 import type { SessionLogService } from "../core/session/SessionLogService";
+import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import type { AttachmentService } from "../core/attachment/AttachmentService";
 import type { CostService } from "../core/cost/CostService";
 
@@ -137,7 +134,6 @@ export const HARNESS_SERVER_MODELS = [
   SkillSettings,
   SkillRecord,
   SkillImport,
-  CustomCommandRecord,
   BrandingAsset,
   LastUsedModel,
   Attachment,
@@ -221,7 +217,6 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     AttachmentController,
     TaskController,
     CommandsController,
-    CustomCommandsController,
     ProjectController,
     BoardController,
     CredentialsController,
@@ -288,7 +283,6 @@ export function resolveHarnessControllerExposure(
     SkillSettings: false,
     SkillRecord: false,
     SkillImport: false,
-    CustomCommandRecord: false,
     BrandingAsset: false,
     LastUsedModel: false,
     Task: false,
@@ -403,32 +397,17 @@ export function createHarnessServerModule(
       },
       {
         provide: CommandDispatcherService,
-        useFactory: (
-          loader: PluginLoaderService,
-          custom: CustomCommandService
-        ) =>
+        useFactory: (loader: PluginLoaderService) =>
           new CommandDispatcherService({
             contributions,
             loader,
-            custom,
+            source: () =>
+              tryService<HarnessRegistry>("harness-registry")
+                ?.serviceProviders(COMMAND_SOURCE_SERVICE)
+                .at(-1)?.value as CommandSource | undefined,
             sessions: tryService<SessionLogService>("harness-sessions"),
           }),
-        inject: [PluginLoaderService, CustomCommandService],
-      },
-      {
-        provide: CustomCommandService,
-        useFactory: () =>
-          requireService<CustomCommandService>(
-            "harness-custom-commands",
-            "custom commands"
-          ).configure({
-            contributions,
-            commandsDir: harnessHomePath("commands"),
-            home: homedir(),
-            workspaces: tryService("harness-workspace-registry"),
-            sessions: tryService("harness-session-api"),
-            changed: () => contributions.touch(),
-          }),
+        inject: [PluginLoaderService],
       },
       {
         provide: SessionExportService,

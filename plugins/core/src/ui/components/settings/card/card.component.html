@@ -1,16 +1,22 @@
-<ngx-decaf-card
-  [className]="resolvedTheme().card + ' ' + className()"
-  [theme]="cardTheme"
+<section
+  [class]="resolvedTheme().root"
+  [attr.aria-labelledby]="title() ? titleId() : null"
 >
   @if (title(); as text) {
-    <ngx-decaf-card-title
-      [className]="resolvedTheme().title"
-      [content]="text"
-      [translatable]="true"
+    <h2
+      [id]="titleId()"
+      [class]="resolvedTheme().title"
       data-testid="settings-card-title"
-    />
+    >
+      {{ text | translate }}
+    </h2>
   }
-  <div [class]="resolvedTheme().body" data-testid="settings-card-body">
-    <ng-content />
-  </div>
-</ngx-decaf-card>
+  <ngx-decaf-card
+    [className]="resolvedTheme().card + ' ' + className()"
+    [theme]="cardTheme"
+  >
+    <div [class]="resolvedTheme().body" data-testid="settings-card-body">
+      <ng-content />
+    </div>
+  </ngx-decaf-card>
+</section>

@@ -138,18 +138,6 @@ export const MARKETPLACE_CATALOG_ENTRIES: readonly MarketplaceCatalogEntry[] =
       tags: ["creator", "authoring", "skills"],
     }),
     entry({
-      id: "dummy",
-      packageName: "@decaf-ts/harness-dummy",
-      name: "Dummy",
-      description:
-        "Creator-mode acceptance demo plugin: a plain-text backend route and a dock panel that proves the install, enable, use, and disable lifecycle.",
-      category: "authoring",
-      npm: "@decaf-ts/harness-dummy",
-      source: `${PLUGIN_SOURCE}/dummy`,
-      bundled: true,
-      tags: ["dummy", "acceptance", "creator"],
-    }),
-    entry({
       id: "board",
       packageName: "@decaf-ts/harness-board",
       name: "Board",

@@ -14,7 +14,7 @@ Owner rule (`workdocs/ai/project/instructions.md`, Decisions): **a plugin owns i
 | Write any component | [which-component](./references/which-component.md): what we already have, when to wrap, when a new one is allowed |
 | Add a menu, a selector, a confirmation or a large panel | [menus-and-dialogs](./references/menus-and-dialogs.md) |
 | Load or save data | [transport](./references/transport.md) |
-| Attach a panel to a slot | skill `harness-plugin`, section 5 |
+| Attach a panel to a slot | skill `harness-plugin`, "Where each side registers" |
 | Show or edit something the server keeps | skill `harness-plugin`, `references/feature-end-to-end.md`: the model is the one in `src/shared`, never another one here |
 
 ## Search before writing (mandatory)
@@ -42,7 +42,7 @@ plugins/<id>/src/
   shared/     isomorphic contracts, DTOs, models; no node:*, @nestjs/*, @angular/*
   backend/    server side
   ui/         Angular only
-    plugin.ts, shell.ts           what the application loads at start: no component
+    plugin.ts, panels.ts, shell.ts   what the application loads at start: no component
     public-api.ts                 the ./ui entry
     components/<name>/            one folder per component
     transport/                    injection token + default HTTP client
@@ -70,19 +70,17 @@ These rules apply to what is created now and win over the `decaf-*` skills for n
 
 ## Wiring a new plugin `ui/`
 
-The app compiles the source. Reference: `plugins/terminal/src/ui`, imported as `@decaf-ts/harness-terminal/ui`, guarded by `tests/unit/structure/terminal-plugin-structure.test.ts`.
+The app compiles the source. References: `plugins/dummy/src/ui` (the smallest; only an example, so it is not in the files below) and `plugins/terminal/src/ui`, imported as `@decaf-ts/harness-terminal/ui`, guarded by `tests/unit/structure/terminal-plugin-structure.test.ts`.
 
 | File | Add |
 |:--|:--|
 | `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json`, `src/frontend/src/app/plugins/tsconfig.browser-app.json` | in each `paths`: `@decaf-ts/harness-<id>/ui` to `src/ui/public-api.ts` and `.../ui/shell` to `src/ui/shell.ts` |
 | `src/frontend/src/app/plugins/tsconfig.browser-app.json` | the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` in `include`, `src/ui/**/*.spec.ts` in `exclude` |
-| `src/frontend/tsconfig.spec.json` | the plugin `src/ui/**/*.spec.ts` in `include` |
-| `src/frontend/angular.json`, `test` options | `../../../plugins/<id>/src/ui/**/*.spec.ts` in `include`, or the runner never lists the specs |
 | `src/frontend/src/tailwind.css` | `@source "../../../plugins/<id>/src/ui/**/*.{html,ts}";` |
 | `plugins/<id>/tsconfig.json` | `src/ui` in `exclude` |
 | `plugins/<id>/package.json` | Angular, `@decaf-ts/for-angular` and other ui-only packages as optional peers |
 
-The wiring of `browser` (`browser-ui.d.ts`) is old: do not copy it.
+The specs need no wiring: `tsconfig.spec.json` and `angular.json` already take `plugins/*/src/ui/**/*.spec.ts`. The wiring of `browser` (`browser-ui.d.ts`) is old: do not copy it.
 
 ## What has not moved yet: `src/ui`
 

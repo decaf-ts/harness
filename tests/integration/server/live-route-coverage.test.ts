@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
-import { serverUrl } from "./server-support";
+import { allPluginDirs, serverUrl } from "./server-support";
 
 /**
  * SAA-3800 — live route coverage for the P9-V residual matrix rows.
@@ -229,6 +229,7 @@ describe("SAA-3800 live route coverage (real built backend, all plugins)", () =>
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(ROOT, "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: ALL_PLUGINS,
     });
     base = serverUrl(server);

@@ -5,9 +5,9 @@
 import "reflect-metadata";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { WORKSPACE_SETTINGS_ID } from "../../shared/constants/tables";
 import { WorkspaceSettings } from "../../shared/models/WorkspaceSettings";
 import {
+  DEFAULT_WORKSPACE_SETTINGS,
   WORKSPACE_SETTINGS_FIELDS,
   workspaceSettingsPatch,
   workspaceSettingsValues,
@@ -103,7 +103,6 @@ export class WorkspaceSettingsService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<WorkspaceSettings> {
     const next = new WorkspaceSettings({
-      id: WORKSPACE_SETTINGS_ID,
       ...values,
       defaultEditor: values.defaultEditor ?? "",
       updatedAt: Date.now(),
@@ -113,7 +112,7 @@ export class WorkspaceSettingsService extends Service {
 
   private async row(...args: MaybeContextualArg<any>): Promise<WorkspaceSettings | undefined> {
     try {
-      return await this.repo().read(WORKSPACE_SETTINGS_ID, ...args);
+      return await this.repo().read(DEFAULT_WORKSPACE_SETTINGS.id, ...args);
     } catch (error: unknown) {
       if (error instanceof NotFoundError) return undefined;
       throw error;

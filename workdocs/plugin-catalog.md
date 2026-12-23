@@ -69,16 +69,17 @@ DeepSeek harness and are the heaviest plugins in the tree.
 | Package | What it adds |
 |:--|:--|
 | `plugins/browser` | The browser plugin (dsh `skt-browser` port, round 1): shared browser contracts (settings model, defaults/validator, URL policy, permissions, frame/event protocol) and the live `BrowserPanelComponent` registered as `browser.panel` (`order: 100`) in the Workspace right-panel registry (`src/frontend/src/app/plugins/browser-panel.registration.ts`) plus the Browser settings entry; no Chromium backend yet. |
+| `plugins/commands` | Custom slash commands, on by default: the command files of the user and of each workspace, their switches, the import from Claude Code, Codex and OpenCode, the `/custom-commands` routes and the Commands section of the settings. |
 | `plugins/providers` | User-managed OpenAI-compatible LLM providers: a settings layout, persisted provider catalog, REST controller, lifecycle service, and an SSRF-guarded connection test. |
 | `plugins/rewind` | Conversation rewind: `POST /sessions/:id/rewind` retracts a user message, forks the completed-turn prefix into a child session, archives the source, and records a `session/rewind` event without losing the old conversation. |
 | `plugins/session-auto-resume` | Restart/crash recovery: durably marks sessions whose turn is open, then sends exactly one logged continuation turn on the next start, or lists the session in a recovery card when the policy is `ask`. Includes crash-loop protection and durable per-run reports. |
 | `plugins/sandbox-bwrap` | A Bubblewrap (`bwrap`) OS sandbox runner that turns the harness logical policy (`read-only`, `workspace-write`, `danger-full-access`) into a real filesystem boundary for shell and subprocess tools. |
 
-## Demo and acceptance
+## Reference
 
 | Package | What it adds |
 |:--|:--|
-| `plugins/dummy` | The creator-mode acceptance demo: `GET /dummy/ping` plus a Click me panel. Useful as a minimal complete v2 package, not as product functionality. |
+| `plugins/dummy` | The smallest complete plugin, the model to copy for a new one: `GET /dummy/ping`, a Click me tab in the right panel of the Workspace page, the `dummy.echo` command and a settings page. Reference only (`decaf.plugin.reference`): the server and the application do not find it. |
 
 ## Package READMEs
 

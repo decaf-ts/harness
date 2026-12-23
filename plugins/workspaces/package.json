@@ -95,10 +95,18 @@
     "reflect-metadata": "^0.2.2"
   },
   "peerDependencies": {
+    "@angular/core": "^21.2.17",
     "@decaf-ts/for-nest": "^1.2.0",
+    "@decaf-ts/harness-core": "^0.1.0",
     "@nestjs/common": "^12.5.1"
   },
   "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
     "@decaf-ts/for-nest": {
       "optional": true
     },

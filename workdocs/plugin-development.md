@@ -42,6 +42,8 @@ Version 2 is the standard manifest:
 | `dependsOn` | no | Dependency ranges; **enforced** for ordering and activation gating. Semver ranges are validated, activation follows deterministic topological order, missing dependencies leave the plugin `pending` (`missingDependencies`), and cycles report the cycle path. Service `inject` is reactive. |
 | `compatibility` | no | `compatibility.harness` (or `engines.harness`) semver range checked against the running harness alongside `apiVersion` `1\|2`; failures are reported in status and block activation/placement. |
 | `config` | no | JSON-schema-style config declaration (bounded JSON: depth/node/key/array/string limits); runtime values arrive as `ctx.config` and update via `updateConfig`/`onConfigChange`. |
+| `settings` | no | `{ id, title, description?, order? }`, a copy of the `@panel` of the settings model. Lists the settings section of the plugin in the settings page, on or off. |
+| `reference` | no | `true` marks an example to copy. Scanning a folder skips it, so it is never installed or listed; only a directory given in `pluginDirs` loads it. A copy must remove it. |
 | `bundles` | v1 | Legacy list of imperative bundle entrypoints. Supported as an escape hatch. |
 
 The 27 shipped packages under `plugins/*` are working v2 examples. They split
@@ -51,7 +53,7 @@ into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
 `workspaces`, `cost`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
 `extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
 session plugins (`browser`, `providers`, `rewind`, `session-auto-resume`,
-`sandbox-bwrap`), and the `dummy` acceptance demo. All use `apiVersion: 2`; most
+`sandbox-bwrap`), and `dummy`, a reference to copy that is never installed (`reference`). All use `apiVersion: 2`; most
 point at `entry: "./lib/esm/index.js"`, while `browser`, `creator`, and `dummy`
 build to `entry: "./dist/index.js"`. For what each package adds and how to
 enable it, see the [plugin catalog](./plugin-catalog.md).
@@ -415,7 +417,11 @@ by `@uislot` page models through `PageSlotsService` and rendered by
 `ContributionCatalog` and the workspace right-panel registry; a contributed
 component payload has no generic client renderer yet in the merged shell.
 
-There is no `@slot` decorator, no slot registry, and no `DynamicModelBuilding`
+In the browser a slot belongs to the plugin that owns the page, which declares it with
+`registerPanelSlots`; the skill `harness-plugin`, "Where each side registers", has both
+sides with examples (`plugins/workspaces/src/ui`, `plugins/dummy/src/ui`).
+
+There is no `@slot` decorator and no `DynamicModelBuilding`
 class. The panel body is a decorated decaf model rendered through:
 
 `@uimodel`/`@uilayout`/`@uielement`/`@uilayoutprop` → `ModelRendererComponent`

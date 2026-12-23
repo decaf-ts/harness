@@ -302,8 +302,35 @@ export function selectRepository(
 }
 
 /**
+ * Working folder of the primary checkout. Git lists the primary checkout of a
+ * submodule by its git directory. The folder `core.worktree` names replaces it
+ * only when its own `.git` leads back to that git directory; any other answer
+ * keeps the listed path, which `assertCheckout` refuses.
+ */
+async function primaryWorkingFolder(
+  runner: GitRunner,
+  listed: string,
+  signal?: AbortSignal
+): Promise<string> {
+  if (existsSync(join(listed, ".git"))) return listed;
+  const options = { read: true, timeoutMs: DISCOVERY_TIMEOUT_MS, signal };
+  const result = await runner.run(topLevelArgv(), listed, options);
+  const top = result.stdout.trim();
+  if (result.exitCode !== 0 || !existsSync(join(top, ".git"))) return listed;
+  const [own, back] = await Promise.all(
+    [listed, top].map((dir) => runner.run(gitDirArgv(), dir, options))
+  );
+  return own!.exitCode === 0 &&
+    back!.exitCode === 0 &&
+    own!.stdout === back!.stdout
+    ? top
+    : listed;
+}
+
+/**
  * @description List the usable checkouts of a repository
- * @summary Prunable records (whose directory vanished) are excluded.
+ * @summary Prunable records (whose directory vanished) are excluded. The
+ * primary checkout of a submodule is listed by its working folder.
  * @param {GitRunner} runner - git runner.
  * @param {string} cwd - directory inside the repository.
  * @param {AbortSignal} [signal] - cancellation signal.
@@ -328,7 +355,12 @@ export async function listedWorktrees(
     }
   }
   if (result.exitCode !== 0) return [];
-  return parseWorktreeList(result.stdout).filter((entry) => !entry.prunable);
+  const records = parseWorktreeList(result.stdout);
+  const primary = records[0];
+  if (primary !== undefined) {
+    primary.path = await primaryWorkingFolder(runner, primary.path, signal);
+  }
+  return records.filter((entry) => !entry.prunable);
 }
 
 /**

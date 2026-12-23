@@ -814,7 +814,6 @@
         "board-jira": "Importa issues do Jira para o quadro e espelha o progresso.",
         "cost": "Atribuição de custos e medidores de orçamento por projeto, tarefa e agente.",
         "creator": "Pedir, planear, aprovar, aplicar e reverter alterações a plugins.",
-        "dummy": "Plugin de referência para testar instalação, ativação e atualização.",
         "evals": "Gestão de suites, execução, resultados e comparação de prompts.",
         "extensions-marketplace": "Catálogo curado do marketplace com instalações sujeitas a aprovação.",
         "files": "Pesquisa de caminhos no workspace e referências @path no compositor.",
@@ -2179,7 +2178,7 @@
     "submit": "Entrar"
   },
   "shell": {
-    "toggleFooter": "Alternar rodapé",
+    "toggleFooter": "Painel inferior",
     "menuFooter": {
       "label": "Ferramentas do shell",
       "settings": "Configurações",
@@ -2301,8 +2300,7 @@
       "general": "Geral",
       "skills": "Habilidades",
       "hooks": "Hooks",
-      "webhooks": "Webhooks",
-      "commands": "Comandos"
+      "webhooks": "Webhooks"
     },
     "workspace": {
       "defaultEditor": {
@@ -2512,86 +2510,16 @@
       "maxBodyHint": "Limite do corpo bruto de 1024 a 26214400 bytes.",
       "rulesTitle": "Regras registradas"
     },
-    "commands": {
-      "title": "Comandos",
-      "scopeUser": "Usuário",
-      "fieldScope": "Escopo",
-      "search": "Buscar comandos",
-      "installed": "Instalados",
-      "import": "Importar",
-      "refresh": "Atualizar comandos",
-      "new": "Novo",
-      "loading": "Carregando comandos…",
-      "error": "Não foi possível carregar os comandos.",
-      "retry": "Tentar novamente",
-      "empty": "Nenhum comando ainda.",
-      "emptyHint": "Crie o seu comando ou importe os que você já mantém para outros agentes.",
-      "overriddenBy": "Substituído por",
-      "imported": "Importado",
-      "enable": "Ativar comando",
-      "edit": "Editar",
-      "newTitle": "Novo comando",
-      "fieldName": "Nome",
-      "fieldDescription": "Descrição",
-      "fieldArgumentHint": "Dica de argumento",
-      "fieldPrompt": "Prompt",
-      "save": "Salvar",
-      "cancel": "Cancelar",
-      "delete": "Excluir",
-      "deleteConfirm": "Excluir este arquivo de comando? Não há como desfazer.",
-      "importTitle": "Importar comandos de outros agentes",
-      "rescan": "Buscar de novo",
-      "selectAll": "Selecionar todos",
-      "selectedCount": "{n}/{m} selecionados",
-      "notInstalled": "Não instalado",
-      "noCandidates": "Nenhum arquivo de comando encontrado.",
-      "importMode": "Modo de importação",
-      "importModeCopy": "Cópia",
-      "importModeSymlink": "Link simbólico",
-      "importModeInfo": "Cópia duplica o arquivo neste harness; o link simbólico aponta para o original, então as edições se propagam.",
-      "importTo": "Importar para {scope}",
-      "importResults": "Importados: {imported} · Ignorados: {skipped} · Falhas: {failed}",
-      "scope": {
-        "global": "Global",
-        "project": "Projeto",
-        "builtin": "Nativo"
-      },
-      "harness": {
-        "claude-code": "Claude Code",
-        "codex": "Codex",
-        "opencode": "OpenCode"
-      },
-      "skip": {
-        "sameNameExists": "Já existe um comando feito à mão com este nome.",
-        "invalidName": "O nome do arquivo não é um nome de comando válido.",
-        "duplicateInBatch": "Outro arquivo desta busca já tem este nome.",
-        "tooLarge": "O arquivo tem mais de 100 kB."
-      },
-      "errors": {
-        "badRequest": "A requisição de comando é inválida.",
-        "unknownProject": "O projeto selecionado não foi encontrado.",
-        "scopeRequired": "Escolha um projeto para este comando.",
-        "notFound": "O arquivo de comando não foi encontrado.",
-        "pathOutsideAllowed": "O caminho do comando está fora das pastas permitidas.",
-        "readOnly": "Este comando é somente leitura.",
-        "nameTaken": "Já existe um comando {name}.",
-        "invalidName": "Use de 1 a 64 letras minúsculas, dígitos, _ ou -; comece com uma letra.",
-        "emptyPrompt": "O prompt não pode ficar vazio.",
-        "operationFailed": "A requisição de comando falhou.",
-        "registrationFailed": "Outro comando já usa {name}.",
-        "projectScopeMismatch": "Este comando pertence a outro projeto.",
-        "commandFileUnreadable": "Não foi possível ler o arquivo do comando.",
-        "tooLarge": "O comando tem mais de 100 kB.",
-        "changedOnDisk": "O arquivo do comando mudou no disco. Atualize a lista e tente de novo."
-      }
-    },
     "general": {
       "tabs": {
         "general": "Generals",
         "theme": "Tema"
       },
       "sections": {
-        "preferences": "Gerais",
+        "preferences": "Preferências",
+        "appearance": "Aparência",
+        "branding": "Marca",
+        "texts": "Textos da aplicação",
         "workspace": "Workspace",
         "files": "Menções de arquivos"
       }

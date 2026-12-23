@@ -1,6 +1,6 @@
 /**
  * @module harness-terminal/ui/components/terminal/terminal.component
- * @description One terminal tab of the right panel.
+ * @description One terminal: a tab of the right panel, or the bottom part of the Workspace page.
  * @summary Draws one live terminal through the for-angular `TerminalEmulatorComponent`. The shell
  * runs on the server; the tab attaches while its session is on screen, parks the terminal when the
  * session leaves or the view is unmounted, and draws what the server kept before the live output.
@@ -120,6 +120,8 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
   readonly apiToken = input<string | undefined>(undefined);
   /** Terminal id of the tab, or its alias in another session's panel; without it the tab mints one and keeps it in its saved state. */
   readonly instanceKey = input<string | undefined>(undefined);
+  /** Whether a terminal just opened takes the focus once its program runs. Read once, when it opens. */
+  readonly takeFocus = input(true);
   /** What the tab saved before a reload. */
   readonly savedState = input<unknown>(undefined);
   /** Keeps a state with the tab. */
@@ -306,7 +308,7 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
         `terminal-${Math.random().toString(36).slice(2)}`));
     // Only a tab the person opened takes the focus: not one brought back, shared or of the agent.
     this.wantsFocus =
-      saved === undefined && !isRestoredTerminal(id) && !isAliasKey(key) && !isAgentTerminal(id);
+      this.takeFocus() && saved === undefined && !isRestoredTerminal(id) && !isAliasKey(key) && !isAgentTerminal(id);
     this.agent.set(isAgentTerminal(id));
     const connection = terminalConnectionFor(
       this.transport() ?? this.appTransport,

@@ -413,6 +413,18 @@ export interface HarnessPluginDetail {
   error?: string;
 }
 
+/** One settings section the server publishes, of a plugin that is on or off. */
+export interface HarnessSettingsSection {
+  /** Manifest id of the plugin, matched with `HarnessPlugin.id`. */
+  pluginId: string;
+  /** Id of the `@panel` of its settings model. */
+  id: string;
+  title: string;
+  description?: string;
+  order?: number;
+  enabled: boolean;
+}
+
 /** The revisioned client-plane contribution catalog. */
 export interface HarnessContributionCatalog {
   catalogRevision: number;
@@ -421,6 +433,8 @@ export interface HarnessContributionCatalog {
   flow: FlowStepContribution[];
   theme: ThemeContribution[];
   locales: LocaleNamespaceContribution[];
+  /** Absent from a server older than this client. */
+  settings?: HarnessSettingsSection[];
   llmProviders?: LlmProviderDescriptor[];
   byKind?: Record<string, readonly unknown[]>;
 }
@@ -2009,10 +2023,14 @@ export class HarnessApiClient {
         `/plugins/ui-contributions${query}`,
       );
     }
+    const token = resolveHarnessApiToken();
     let response: Response;
     try {
       response = await fetchImpl(url, {
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          ...(token && { Authorization: `Bearer ${token}` }),
+        },
         cache: "no-store",
       });
     } catch (error) {

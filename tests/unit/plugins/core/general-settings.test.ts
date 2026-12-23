@@ -6,6 +6,7 @@ import { GeneralSettingsService } from "../../../../plugins/core/src/backend/ser
 import { GeneralSettingsValidationError } from "../../../../plugins/core/src/shared/errors";
 import { GeneralSettings } from "../../../../plugins/core/src/shared/models/GeneralSettings";
 import {
+  DEFAULT_GENERAL_SETTINGS,
   generalSettingsPatch,
   generalSettingsValues,
 } from "../../../../plugins/core/src/shared/settings";
@@ -112,5 +113,40 @@ describe("GeneralSettingsService", () => {
     await Promise.all([service.save({ language: "pt" }), service.save({ fontSize: 18 })]);
     await expect(service.save({ language: "en", fontSize: 99 })).rejects.toThrow("fontSize");
     expect(await service.get()).toMatchObject({ language: "pt", fontSize: 18 });
+  });
+});
+
+describe("GeneralSettings model", () => {
+  test("a new one holds every default, and what is given wins over them", () => {
+    expect(new GeneralSettings()).toMatchObject(DEFAULT_GENERAL_SETTINGS);
+    expect(new GeneralSettings({ fontSize: 20, language: undefined })).toMatchObject({
+      ...DEFAULT_GENERAL_SETTINGS,
+      fontSize: 20,
+    });
+    // The empty values of the route are named in the row.
+    const { sessionPermission, language, ...shared } = generalSettingsValues();
+    expect(DEFAULT_GENERAL_SETTINGS).toMatchObject(shared);
+    expect([sessionPermission, language]).toEqual(["", ""]);
+  });
+
+  test("a row saved by an earlier version is read back unchanged", async () => {
+    new RamAdapter({ user: "harness" }, "general-settings-model");
+    Adapter.setCurrent("general-settings-model");
+    const saved = {
+      sessionPermission: "auto",
+      language: "pt",
+      workDetail: "verbose",
+      busySend: "interrupt",
+      fontSize: 18,
+      heroHeadline: "Hi",
+      heroBadge: "beta",
+      harnessName: "Mine",
+      appTitle: "Tab",
+    } as const;
+    await ModelService.forModel(GeneralSettings).create(
+      new GeneralSettings({ id: "general", ...saved, updatedAt: 1 })
+    );
+    expect(await new GeneralSettingsService().get()).toEqual(saved);
+    await ModelService.forModel(GeneralSettings).delete("general");
   });
 });

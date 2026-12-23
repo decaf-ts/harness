@@ -19,6 +19,20 @@ import type { TerminalSettings } from "./models/TerminalSettings";
  */
 export const TERMINAL_LIVE_LIMITS = TERMINAL_DEFAULTS.live;
 
+/** Start of the id of the terminal in the bottom part of the page; the id of its workspace follows. */
+export const BOTTOM_TERMINAL_PREFIX = "bottom.";
+
+/**
+ * @description Whether a terminal is the one of the bottom part of the page
+ * @summary It belongs to its workspace and not to the conversation it was opened in: the end of a
+ * conversation leaves it running and it takes none of the places of one.
+ * @param {string} id - terminal id.
+ * @returns {boolean} true for the terminal of the bottom part.
+ */
+export function isBottomTerminal(id: string): boolean {
+  return id.startsWith(BOTTOM_TERMINAL_PREFIX);
+}
+
 /** Lifecycle state of one live terminal process. */
 export type TerminalState =
   | "attached"

@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import type {
@@ -15,6 +15,15 @@ export const SERVER_FIXTURES_ROOT = join(
   process.cwd(),
   "tests/integration/server/fixtures"
 );
+
+/**
+ * Every plugin folder of the repository, for `pluginDirs`. The server does not find `plugins/dummy` by itself,
+ * as it is marked `decaf.plugin.reference`; giving `pluginDirs` replaces its own search, so all of them go.
+ */
+export function allPluginDirs(): string[] {
+  const root = join(process.cwd(), "plugins");
+  return readdirSync(root).map((name) => join(root, name));
+}
 
 /**
  * Root scanned by the plugin loader; every fixture package lives one level in.

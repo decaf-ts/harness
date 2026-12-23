@@ -1,8 +1,8 @@
 /**
  * @module app/components/main/main.component
  * @description Renders the settings content currently bound to the page `main` slot.
- * @summary Receives the `model`, `title` and `plugin` inputs: it renders the card heading and
- * the model through the library model renderer, a component-backed section (`providers`) through
+ * @summary Receives the `model`, `title` and `plugin` inputs: each group is a card
+ * with its title above, drawn from the model through the library model renderer, a component-backed section (`providers`) through
  * `NgComponentOutlet`, the translated not-found or error state with a Retry button, or the
  * library spinner while loading. The model's own `enabled` field drives the installed plugin
  * status; changes call the plugin enable/disable endpoint. It knows nothing about routes or the
@@ -45,6 +45,7 @@ import type { HarnessPluginStatus } from "../../services/harness-api.client";
 import { PageService } from "../../services/page.service";
 import { HarnessPreferencesService } from "@harness/ui";
 import {
+  DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsFormComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPageComponent,
@@ -137,6 +138,7 @@ interface UiMetadata {
   imports: [
     DcfButtonComponent,
     DcfCheckboxComponent,
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsPageComponent,
     DcfRendererComponent,
@@ -184,9 +186,14 @@ export class MainComponent {
     operation: "update",
     autosave: this.autosave(),
     fields: this.published<readonly string[]>("fields"),
-    heading: this.published<string>("heading"),
     gate: this.published<string>("gate"),
   }));
+
+  /** Title over the card of the section, when it is one group among others. */
+  protected readonly heading = computed(() => this.published<string>("heading"));
+
+  /** Title over the card of the component drawn under the form. */
+  protected readonly belowHeading = computed(() => this.published<string>("belowHeading"));
 
   /** Renderer event handlers: the submit action calls the page's save function. */
   protected readonly renderHandlers: Record<
@@ -206,7 +213,7 @@ export class MainComponent {
    */
   readonly model = input<Model | string | undefined>();
 
-  /** Card title, or the page key whose `title` property in {@link PageService} holds it. */
+  /** Heading of the page, or the page key whose `title` property in {@link PageService} holds it. */
   readonly title = input<string | undefined>();
 
   /**
@@ -217,7 +224,7 @@ export class MainComponent {
 
   readonly page = input<string>("settings");
 
-  /** Whether it is the content of a tab: it draws neither the page container nor the card. */
+  /** Whether it is the content of a tab: it draws its cards without the page around them. */
   readonly embedded = input(false);
 
   /** Whether it draws nothing while loading: another section of the tab shows the spinner. */
@@ -324,7 +331,7 @@ export class MainComponent {
       : 0;
   });
 
-  /** Component drawn over a model-backed form, when the entry has one. */
+  /** Component drawn over a model-backed form, in the same card, when the entry has one. */
   protected readonly resolvedAbove = computed<Type<unknown> | undefined>(() => {
     const key = this.model();
     return typeof key === "string"
@@ -333,7 +340,7 @@ export class MainComponent {
   });
 
   /**
-   * Component drawn under a model-backed form (for example the Files extras), when the entry has
+   * Component drawn in a card under a model-backed form (for example the Files extras), when the entry has
    * one and the plugin that serves it is on.
    */
   protected readonly resolvedBelow = computed<Type<unknown> | undefined>(() => {
@@ -358,8 +365,8 @@ export class MainComponent {
   });
 
   /**
-   * Whether the section on screen brings its own card: its layout model says so with a static
-   * `ownCard`. The states `main` draws itself keep the card of the page.
+   * Whether the section on screen brings its own heading and card: its layout model says so with a
+   * static `ownCard`. The states `main` draws itself have the heading of the page and a card.
    */
   protected readonly ownCard = computed<boolean>(
     () =>

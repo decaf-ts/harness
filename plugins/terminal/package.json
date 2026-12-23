@@ -82,7 +82,13 @@
         "controllers",
         "events"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "settings": {
+        "id": "terminal.settings",
+        "title": "Terminal",
+        "description": "Configure terminal interaction and approval behavior.",
+        "order": 60
+      }
     }
   },
   "scripts": {

@@ -50,8 +50,6 @@ export class DcfHarnessSettingsFormComponent extends DcfCrudFormComponent {
 
   /** Names of the fields to draw; all of them when absent. */
   readonly fields = input<readonly string[] | undefined>();
-  /** Title over the rows, as text or translation key. */
-  readonly heading = input<string | undefined>();
   /** Switch field that opens the form: while it is off only its row shows. */
   readonly gate = input<string | undefined>();
 

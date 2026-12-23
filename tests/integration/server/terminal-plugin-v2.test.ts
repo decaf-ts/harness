@@ -163,6 +163,28 @@ describe("harness server integration: terminal plugin v2 contribution lifecycle"
         after.body.panels.some((entry) => entry.id === "terminal.settings"),
         "terminal.settings panel removed after disable"
       );
+      const section = {
+        pluginId: "terminal",
+        id: "terminal.settings",
+        title: "Terminal",
+        description: "Configure terminal interaction and approval behavior.",
+        order: 60,
+      };
+      report.assertToEqual(
+        [{ ...section, enabled: true }],
+        catalog.body.settings,
+        "settings section listed while the plugin is on"
+      );
+      report.assertToEqual(
+        [{ ...section, enabled: false }],
+        after.body.settings,
+        "settings section still listed, as off, after disable"
+      );
+      const settings = await request<Record<string, any>>(
+        `${baseUrl}/terminal/settings`
+      );
+      report.assertToBe(200, settings.status, "settings answer after disable");
+      report.assertToBe("terminal", settings.body.id, "settings row");
       report.assertToBeGreaterThan(
         beforeDisable,
         after.body.catalogRevision,

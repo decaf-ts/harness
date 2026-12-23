@@ -158,7 +158,7 @@ package is retired; this single package replaces both profiles.
   with the plugin package discoverable under a configured `plugins.roots`,
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
-  `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`,
+  `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`,
   `@decaf-ts/harness-providers` and `@decaf-ts/harness-workspaces` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
@@ -227,10 +227,11 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   board-github/ GitHub board source for the board page
   board-jira/  Jira board source for the board page
   browser/     agent browser tools, live screencast panel and site permissions
+  commands/    custom slash commands: the command files of the user and of each workspace, their switches, the import from other agents, the `/custom-commands` routes and the settings layout (`plugins/commands/src/ui`, `@decaf-ts/harness-commands/ui`); the dispatcher and the built-in commands stay in core
   core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`) and the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`)
   cost/        AI usage/cost screen, usage widgets and budget settings
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
-  dummy/       creator-mode acceptance demo: GET /dummy/ping and Click me panel
+  dummy/       reference only, never installed (`decaf.plugin.reference`): the smallest complete plugin, to copy: a route, a tab of the right panel, a command and settings
   evals/       eval-plane screens for suites, runs, results and prompt evaluation
   extensions-marketplace/ curated catalog of installable first-party plugins and Extensions page
   files/       dsh-at-file capability port: bounded workspace path search, @path references, workspace tree/search/content/save/mutations/upload/extras/quotes/preview routes, the plugin-owned workspace files tab UI (tree, editor, viewers, Files settings fields, extras list) in `plugins/files/src/ui` (`@decaf-ts/harness-files/ui`), and the sandboxed document frame for Word, PowerPoint, spreadsheets and rich PDF
@@ -362,7 +363,8 @@ Hard rules (from the library contract):
   `@decaf-ts/harness-terminal/ui`.
 - **One class per plugin.** `plugins/<id>/src/ui/plugin.ts` exports a class that extends `HarnessPlugin`; `bin/plugin-list.mjs`
   writes the list the application uses (`src/frontend/src/app/plugins/plugins.generated.ts`, never edited by hand). Today
-  the terminal and providers plugins work this way; the other plugins still register one by one.
+  the commands, providers, terminal and workspaces plugins work this way, and the dummy, which is a reference and not in the list; the other plugins still register one by one. A plugin that draws
+  the panels of others declares its slots (`registerPanelSlots`): the workspaces plugin owns those of the Workspace page.
 - New frontend components extend or compose library components; a library
   template copied into the app is re-synced by hand and must say so in its JSDoc.
 

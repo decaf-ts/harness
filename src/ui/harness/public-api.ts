@@ -280,11 +280,6 @@ export {
 } from "./projects/scoping-validation";
 export { DcfHarnessSkillsSettingsComponent } from "./settings/harness-skills-settings/harness-skills-settings.component";
 export { SKILL_LIBRARY_TRANSPORT } from "./settings/harness-skills-settings/skill-library.transport";
-export { DcfHarnessCommandsSettingsComponent } from "./settings/harness-commands-settings/harness-commands-settings.component";
-export {
-  CustomCommandsClient,
-  CustomCommandsRequestError,
-} from "./settings/harness-commands-settings/custom-commands.client";
 export { DcfHarnessModalComponent } from "./modal/harness-modal/harness-modal.component";
 export { DcfHarnessModalSectionComponent } from "./modal/harness-modal-section/harness-modal-section.component";
 export { DcfHarnessPathInputComponent } from "./path-input/harness-path-input/harness-path-input.component";
@@ -480,6 +475,13 @@ export {
   workspaceTopbarEntries,
 } from "./workspaces/harness-workspace-topbar-host/workspace-topbar.registry";
 export type { WorkspaceTopbarEntry } from "./workspaces/harness-workspace-topbar-host/workspace-topbar.registry";
+export { DcfHarnessWorkspacesBottomComponent } from "./workspaces/bottom/bottom.component";
+export {
+  WORKSPACE_BOTTOM_KEY,
+  registerWorkspaceBottomEntry,
+  workspaceBottomEntry,
+} from "./workspaces/bottom/bottom.registry";
+export type { WorkspaceBottomEntry } from "./workspaces/bottom/bottom.registry";
 export { HarnessRightPanelComponent } from "./right-panel/harness-right-panel/harness-right-panel.component";
 export {
   acknowledgeRightPanelRequest,

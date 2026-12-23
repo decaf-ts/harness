@@ -65,6 +65,7 @@ export interface CatalogBody {
   theme: Array<Record<string, any>>;
   locales: Array<Record<string, any>>;
   llmProviders?: Array<Record<string, any>>;
+  settings?: Array<Record<string, any>>;
 }
 
 export interface ContributionChange {

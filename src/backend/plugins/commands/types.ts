@@ -47,7 +47,7 @@ export interface CommandInvocation {
   args: string;
   /** Exact text after the command name, including separator whitespace. */
   rawInput: string;
-  /** Full raw invocation (for example `/dummy.echo hello`). */
+  /** Full raw invocation (for example `/goal ship it`). */
   raw: string;
   /** Admitted attachment references in submission order. */
   attachments: readonly CommandSubmitAttachment[];

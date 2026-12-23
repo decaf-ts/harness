@@ -1,18 +1,20 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reflectComponentType, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { provideTranslateService } from "@ngx-translate/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { GIT_PANELS } from "@decaf-ts/harness-git/ui/shell";
-import { registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
+import { provideHarnessPlugins, registerPluginPanels, type HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
+import { HARNESS_PLUGINS } from "./plugins.generated";
 import {
   DcfHarnessRightPanelStateService,
   HarnessPreferencesService,
   HarnessRightPanelComponent,
   WorkspaceService,
   rightPanelEntries,
+  workspaceBottomEntry,
   workspaceBranchEntry,
 } from "@harness/ui";
 import "./panel-stubs.registration";
@@ -20,7 +22,7 @@ import "./panel-stubs.registration";
 vi.mock("@xterm/xterm", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
 vi.mock("@xterm/addon-fit", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
 
-const TERMINAL_PANELS = new TerminalPlugin().panels;
+const TERMINAL_PANELS: HarnessPlugin["panels"] = new TerminalPlugin().panels;
 
 @panel({ id: "x.elsewhere", pluginId: "x", slot: "dock", component: "Any" })
 class ElsewherePanel {
@@ -32,6 +34,22 @@ const entriesOf = (pluginId: string) => rightPanelEntries().filter((entry) => en
 
 describe("panels a plugin declares", () => {
   let dispose: (() => void) | undefined;
+  // The plugin that owns the slots, as the application lists it.
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        provideHarnessPlugins(HARNESS_PLUGINS.filter(({ id }) => id === "workspaces")),
+        provideRouter([]),
+        {
+          provide: WorkspaceService,
+          useValue: { activeSessionId: signal(null), activeWorkspaceId: signal(null), activeWorkspace: signal(null) },
+        },
+        { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
+      ],
+    });
+    TestBed.tick();
+  });
   afterEach(() => dispose?.());
 
   it("ignores a slot the application does not have", () => {
@@ -103,7 +121,7 @@ describe("panels a plugin declares", () => {
       settingsKey: "terminal",
       hostInputs: ["sessionId", "workspaceId", "apiBaseUrl", "apiToken", "savedState", "saveState", "instanceKey"],
     });
-    expect(entry).toMatchObject(TERMINAL_PANELS[0].hooks);
+    expect(entry).toMatchObject(TERMINAL_PANELS[0].hooks!);
     // One tab per terminal: each pick has a key of its own.
     expect(entry.newInstance?.().key).not.toBe(entry.newInstance?.().key);
     const type = await entry.loadComponent?.();
@@ -113,20 +131,32 @@ describe("panels a plugin declares", () => {
     expect(entriesOf("terminal")).toEqual([]);
   });
 
+  it("gives the terminal to the bottom part of the page, and only its name and settings while the plugin is off", async () => {
+    const own = {
+      id: "terminal.bottom",
+      labelKey: "harness.workspace.rightPanel.terminal.label",
+      pluginId: "terminal",
+      settingsKey: "terminal",
+    };
+    dispose = registerPluginPanels(TERMINAL_PANELS, null);
+    expect(workspaceBottomEntry()).toMatchObject(own);
+    expect(workspaceBottomEntry()?.loadComponent).toBeUndefined();
+    dispose();
+    expect(workspaceBottomEntry()).toBeNull();
+
+    dispose = registerPluginPanels(TERMINAL_PANELS);
+    const entry = workspaceBottomEntry();
+    expect(entry).toMatchObject(own);
+    const type = await entry?.loadComponent?.();
+    const mirror = type && reflectComponentType(type);
+    expect(mirror?.selector).toBe("ngx-decaf-terminal");
+    // Setting an input the component does not have is an error.
+    expect(mirror?.inputs.map(({ templateName }) => templateName)).toEqual(expect.arrayContaining([...(entry?.hostInputs ?? [])]));
+  });
+
   it("C1 the terminal card mounts the terminal panel", async () => {
     dispose = registerPluginPanels(TERMINAL_PANELS);
     vi.stubGlobal("fetch", () => new Promise<Response>(() => undefined));
-    TestBed.configureTestingModule({
-      providers: [
-        provideTranslateService(),
-        provideRouter([]),
-        {
-          provide: WorkspaceService,
-          useValue: { activeSessionId: signal(null), activeWorkspaceId: signal(null), activeWorkspace: signal(null) },
-        },
-        { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
-      ],
-    });
     const fixture = TestBed.createComponent(HarnessRightPanelComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;

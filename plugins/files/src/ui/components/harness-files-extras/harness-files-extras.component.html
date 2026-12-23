@@ -4,9 +4,6 @@
   data-testid="files-extras"
 >
   <div [class]="theme.section">
-    <h2 [class]="theme.title">
-      {{ "harness.files.extras.title" | translate }}
-    </h2>
     @if (offline()) {
       <p
         [class]="theme.notice"

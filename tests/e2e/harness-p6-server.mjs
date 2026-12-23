@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global process */
-// Boots the REAL compiled harness server for the SAA-3560 P6 dummy-install and
-// creator-runtime e2e suites.
+// Boots the REAL compiled harness server for the SAA-3560 P6 creator-runtime
+// e2e suite.
 //
 // Mirrors `harness-dummy-server.mjs` but takes its allowlisted plugin set from
 // `P6_PLUGINS` (comma-separated package names) so a suite can boot exactly the
@@ -17,6 +17,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PLUGIN_DIRS } from "./plugin-dirs.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
@@ -73,7 +74,7 @@ const { startHarnessServer } = await import(
 
 // Pass the allowlist explicitly: the array-shaped `PLUGINS__ENABLED__N` env
 // proxy reports `length: 0`, so the option is the reliable channel.
-const server = await startHarnessServer({ enabledPlugins: PLUGINS });
+const server = await startHarnessServer({ enabledPlugins: PLUGINS, pluginDirs: PLUGIN_DIRS });
 
 async function gate() {
   const response = await fetch(`${BASE}/plugins`);

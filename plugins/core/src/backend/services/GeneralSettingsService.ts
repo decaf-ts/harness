@@ -5,13 +5,9 @@
 import "reflect-metadata";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { GENERAL_SETTINGS_ID } from "../../shared/constants/tables.js";
+import { GeneralSettings } from "../../shared/models/GeneralSettings.js";
 import {
-  BROWSER_LANGUAGE,
-  GeneralSettings,
-  SERVER_SESSION_PERMISSION,
-} from "../../shared/models/GeneralSettings.js";
-import {
+  DEFAULT_GENERAL_SETTINGS,
   GENERAL_SETTINGS_FIELDS,
   generalSettingsPatch,
   generalSettingsValues,
@@ -110,10 +106,9 @@ export class GeneralSettingsService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<GeneralSettings> {
     const next = new GeneralSettings({
-      id: GENERAL_SETTINGS_ID,
       ...values,
-      sessionPermission: values.sessionPermission || SERVER_SESSION_PERMISSION,
-      language: values.language || BROWSER_LANGUAGE,
+      sessionPermission: values.sessionPermission || DEFAULT_GENERAL_SETTINGS.sessionPermission,
+      language: values.language || DEFAULT_GENERAL_SETTINGS.language,
       updatedAt: Date.now(),
     });
     return exists ? this.repo().update(next, ...args) : this.repo().create(next, ...args);
@@ -121,7 +116,7 @@ export class GeneralSettingsService extends Service {
 
   private async row(...args: MaybeContextualArg<any>): Promise<GeneralSettings | undefined> {
     try {
-      return await this.repo().read(GENERAL_SETTINGS_ID, ...args);
+      return await this.repo().read(DEFAULT_GENERAL_SETTINGS.id, ...args);
     } catch (error: unknown) {
       if (error instanceof NotFoundError) return undefined;
       throw error;

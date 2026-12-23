@@ -1,10 +1,12 @@
 /**
  * @module harness-core/ui/helpers/settings-tabs
- * @description The two tabs of the settings page: their fields of {@link GeneralSettings}, load and save.
+ * @description The General section of the settings: its two tabs and the groups of fields of each one, with their
+ * load and save. Every group draws other fields of {@link GeneralSettings} in a card of its own.
  */
 import type { Type } from "@angular/core";
-import { BROWSER_LANGUAGE, SERVER_SESSION_PERMISSION } from "../../shared/models/GeneralSettings";
+import { GeneralSettings } from "../../shared/models/GeneralSettings";
 import {
+  DEFAULT_GENERAL_SETTINGS,
   generalSettingsPatch,
   type GeneralSettingsField,
   type GeneralSettingsValues,
@@ -21,21 +23,21 @@ export interface GeneralSettingsStore {
   saveGeneral(values: Partial<GeneralSettingsValues>): Promise<unknown>;
 }
 
-/** One tab of the settings page. */
-export interface GeneralSettingsTab {
-  /** Name of the tab in the address (`/settings/general#<key>`). */
+/** One group of fields of a tab, drawn as a card. */
+export interface GeneralSettingsGroup {
   readonly key: string;
-  /** Translation key of the title. */
-  readonly label: string;
-  /** Translation key of the title over the rows, when they are a group among others. */
-  readonly heading?: string;
-  /** Component drawn over the form. */
+  /** Translation key of the title over the card. */
+  readonly heading: string;
+  readonly model: typeof GeneralSettings;
+  /** Each change is saved on its own. */
+  readonly autosave: true;
+  /** Component drawn over the form, in the same card. */
   readonly above?: Type<unknown>;
-  /** Fields of the model the tab draws; the upload rows are not values. */
+  /** Fields of the model the group draws; the upload rows are not values. */
   readonly fields: readonly (GeneralSettingsField | "logo" | "favicon")[];
   /** Form values: an empty mode or language shows its named option. */
   readonly load: (api: GeneralSettingsApi) => Promise<Record<string, unknown>>;
-  /** Saves the changed fields of the tab, or all of them when `changed` is absent. */
+  /** Saves the changed fields of the group, or all of them when `changed` is absent. */
   readonly save: (
     api: unknown,
     values: Record<string, unknown>,
@@ -44,16 +46,25 @@ export interface GeneralSettingsTab {
   ) => Promise<void>;
 }
 
+/** One tab of the settings page: its first group, and the others under it. */
+export interface GeneralSettingsTab extends GeneralSettingsGroup {
+  /** Name of the tab in the address (`/settings/general#<key>`). */
+  readonly key: string;
+  /** Translation key of the title of the tab. */
+  readonly label: string;
+  readonly blocks: readonly GeneralSettingsGroup[];
+}
+
 async function load(api: GeneralSettingsApi): Promise<Record<string, unknown>> {
   const values = await api.generalSettings();
   return {
     ...values,
-    sessionPermission: values.sessionPermission || SERVER_SESSION_PERMISSION,
-    language: values.language || BROWSER_LANGUAGE,
+    sessionPermission: values.sessionPermission || DEFAULT_GENERAL_SETTINGS.sessionPermission,
+    language: values.language || DEFAULT_GENERAL_SETTINGS.language,
   };
 }
 
-function saver(fields: GeneralSettingsTab["fields"]): GeneralSettingsTab["save"] {
+function saver(fields: GeneralSettingsGroup["fields"]): GeneralSettingsGroup["save"] {
   return async (_api, values, store, changed) => {
     const patch = generalSettingsPatch(
       Object.fromEntries(
@@ -66,33 +77,49 @@ function saver(fields: GeneralSettingsTab["fields"]): GeneralSettingsTab["save"]
   };
 }
 
-const GENERAL_FIELDS = ["sessionPermission", "language", "workDetail", "busySend"] as const;
-const THEME_FIELDS = [
-  "fontSize",
-  "heroHeadline",
-  "heroBadge",
-  "harnessName",
-  "appTitle",
-  "logo",
-  "favicon",
-] as const;
+/** A group whose title is `settings.general.sections.<name>`. */
+const group = (
+  key: string,
+  name: string,
+  fields: GeneralSettingsGroup["fields"],
+  above?: Type<unknown>
+): GeneralSettingsGroup => ({
+  key,
+  heading: `settings.general.sections.${name}`,
+  model: GeneralSettings,
+  autosave: true,
+  above,
+  fields,
+  load,
+  save: saver(fields),
+});
 
-/** Tabs of the settings page, in order. */
-export const SETTINGS_TABS: readonly GeneralSettingsTab[] = [
-  {
-    key: "general",
-    label: "settings.general.tabs.general",
-    heading: "settings.general.sections.preferences",
-    fields: GENERAL_FIELDS,
-    load,
-    save: saver(GENERAL_FIELDS),
-  },
-  {
-    key: "theme",
-    label: "settings.general.tabs.theme",
-    above: HarnessThemeSettingsComponent,
-    fields: THEME_FIELDS,
-    load,
-    save: saver(THEME_FIELDS),
-  },
-];
+/**
+ * The General section of the settings menu, always there: the core plugin cannot be turned off. The application adds
+ * the groups of other plugins to its first tab.
+ */
+export const GENERAL_SECTION: {
+  readonly key: string;
+  readonly label: string;
+  readonly icon: string;
+  readonly tabs: readonly GeneralSettingsTab[];
+} = {
+  key: "general",
+  label: "settings.menu.general",
+  icon: "ti-settings",
+  tabs: [
+    {
+      ...group("general", "preferences", ["sessionPermission", "language", "workDetail", "busySend"]),
+      label: "settings.general.tabs.general",
+      blocks: [],
+    },
+    {
+      ...group("theme", "appearance", ["fontSize"], HarnessThemeSettingsComponent),
+      label: "settings.general.tabs.theme",
+      blocks: [
+        group("branding", "branding", ["harnessName", "logo", "favicon"]),
+        group("texts", "texts", ["heroHeadline", "heroBadge", "appTitle"]),
+      ],
+    },
+  ],
+};

@@ -1,7 +1,7 @@
 {
   "name": "@decaf-ts/harness-dummy",
   "version": "0.3.0",
-  "description": "Creator-mode acceptance demo plugin: GET /dummy/ping plus a Click me panel",
+  "description": "Reference plugin, to read and copy: a route, a command, a tab of the right panel and a settings page",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,9 +14,13 @@
       "types": "./dist/shared/index.d.ts",
       "default": "./dist/shared/index.js"
     },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
     "./ui": {
-      "types": "./dist/ui/index.d.ts",
-      "default": "./dist/ui/index.js"
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -29,17 +33,25 @@
       "id": "dummy",
       "capabilities": [
         "panels",
+        "models",
         "controllers",
         "commands"
       ],
-      "entry": "./dist/index.js"
+      "entry": "./dist/index.js",
+      "reference": true,
+      "settings": {
+        "id": "dummy.settings",
+        "title": "dummy.settings.title",
+        "description": "dummy.settings.description",
+        "order": 200
+      }
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
-    "test": "jest --runInBand --config jest.config.cjs",
-    "test:unit": "jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs",
+    "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
     "lint": "eslint ."
   },
   "keywords": [
@@ -56,12 +68,55 @@
     "url": "git+https://github.com/decaf-ts/harness.git"
   },
   "dependencies": {
+    "@decaf-ts/core": "^1.1.0",
     "@decaf-ts/decoration": "^1.0.0",
     "@decaf-ts/decorator-validation": "^1.26.1",
-    "@decaf-ts/integrations": "^1.8.0",
     "@decaf-ts/ui-decorators": "^1.8.0",
-    "@nestjs/common": "^12.5.1",
     "reflect-metadata": "^0.2.2"
+  },
+  "peerDependencies": {
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/for-angular": "^1.7.2",
+    "@decaf-ts/for-nest": "^1.2.0",
+    "@decaf-ts/harness": "^0.5.0",
+    "@decaf-ts/harness-core": "^0.1.0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.0",
+    "@decaf-ts/integrations": "^1.8.0",
+    "@nestjs/common": "^12.5.1",
+    "@ngx-translate/core": "^17.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/db-decorators": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/for-nest": {
+      "optional": true
+    },
+    "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@decaf-ts/harness-plugin-sdk": {
+      "optional": true
+    },
+    "@decaf-ts/integrations": {
+      "optional": true
+    },
+    "@nestjs/common": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

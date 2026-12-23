@@ -1,9 +1,10 @@
 import "reflect-metadata";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
+import { compiledSourcePluginDirs } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../core/tools/support";
 import {
   createPluginRoot,
@@ -205,5 +206,26 @@ describe("PluginLoaderService loading modes", () => {
     expect(loader.loadingMode).toBe("source");
     expect(loader.configSnapshot().sourceRoots).toContain(directory);
     expect(existsSync(join(installRoot, "in-place-plugin"))).toBe(false);
+  });
+
+  it("skips a reference plugin in every root, and loads it only by its directory", async () => {
+    const plugin = { bundles: ["./bundle.mjs"] };
+    const sourceRoot = await emptyRoot(base, "source");
+    const npmRoot = await emptyRoot(base, "npm");
+    const directory = await writeBundlePlugin(sourceRoot, "example", { plugin: { ...plugin, reference: true } });
+    await writeBundlePlugin(npmRoot, "example", { plugin: { ...plugin, reference: true } });
+    await writeBundlePlugin(sourceRoot, "copy", { plugin });
+    const found = async (pluginDirs: string[]) => {
+      const loader = freshLoader();
+      loader.initialize(
+        { sourceRoots: [sourceRoot], roots: [npmRoot], installRoot: npmRoot, pluginDirs, enabled: ["example", "copy"] },
+        factory
+      );
+      return (await loader.activateAll()).map(({ name, enabled }) => [name, enabled]).sort();
+    };
+
+    expect(await found([])).toEqual([["copy", true]]);
+    expect(await found([directory])).toEqual([["copy", true], ["example", true]]);
+    expect((await compiledSourcePluginDirs(sourceRoot)).map((path) => basename(path))).toEqual(["copy"]);
   });
 });

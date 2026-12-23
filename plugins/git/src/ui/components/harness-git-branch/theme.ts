@@ -4,10 +4,16 @@
  * @summary The trigger, search, divider, list and row slots look like the panel of the model selector
  * of the chat.
  */
+import type { DcfBadgeComponent } from "@decaf-ts/for-angular";
+
+type BadgeTheme = NonNullable<ReturnType<DcfBadgeComponent["theme"]>>;
+
 export interface IHarnessGitBranchTheme {
   readonly root: string;
   readonly check: string;
   readonly dirty: string;
+  /** Library badge theme of the uncommitted count: neutral harness tokens instead of the grey scale. */
+  readonly dirtyBadge: BadgeTheme;
   readonly noticeOk: string;
   readonly noticeError: string;
   readonly actions: string;
@@ -49,7 +55,12 @@ export interface IHarnessGitBranchTheme {
 export const harnessGitBranchTheme = {
   root: 'relative inline-flex min-w-0 flex-col',
   check: 'ml-auto shrink-0 text-[var(--dcf-harness-fg)]',
-  dirty: 'px-2 pb-0.5 text-xs text-[var(--dcf-harness-fg-muted)]',
+  dirty: 'flex px-2 py-2',
+  dirtyBadge: {
+    color: {
+      light: { light: 'bg-[var(--dcf-harness-accent-weak)] text-[var(--dcf-harness-fg)]' },
+    } as BadgeTheme['color'],
+  },
   noticeOk:
     'mx-1 mb-1 rounded-md bg-[var(--dcf-harness-interactive-hover)] px-2 py-1.5 text-xs text-[var(--dcf-harness-color-status-ready)]',
   noticeError:

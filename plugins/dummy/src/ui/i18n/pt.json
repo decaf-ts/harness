@@ -1,0 +1,24 @@
+{
+  "dummy": {
+    "ping": {
+      "title": "Plugin de exemplo",
+      "description": "Chama o lado do servidor do plugin de exemplo.",
+      "click": "Clique aqui",
+      "failed": "O servidor não respondeu."
+    },
+    "settings": {
+      "title": "Plugin de exemplo",
+      "description": "O que o plugin de exemplo responde.",
+      "id": "Id",
+      "reply": "Resposta",
+      "repeat": "Vezes que é escrita"
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "dummy": "Plugin de exemplo: um botão que chama o lado do servidor."
+      }
+    }
+  }
+}

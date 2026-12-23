@@ -4,6 +4,7 @@ import { Model } from "@decaf-ts/decorator-validation";
 import { provideHarnessGit } from "@decaf-ts/harness-git/ui/shell";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
+import { CommandsPlugin } from "@decaf-ts/harness-commands/ui/shell";
 import { ProvidersPlugin } from "@decaf-ts/harness-providers/ui/shell";
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import { HARNESS_UI_API_BASE, HarnessUiApi, WorkspaceService } from "@harness/ui";
@@ -17,6 +18,8 @@ import {
 } from "@ngx-translate/core";
 import { type Observable, firstValueFrom, of } from "rxjs";
 import { describe, expect, it, vi } from "vitest";
+import commandsEn from "../../../../../plugins/commands/src/ui/i18n/en.json";
+import commandsPt from "../../../../../plugins/commands/src/ui/i18n/pt.json";
 import gitEn from "../../../../../plugins/git/src/ui/i18n/en.json";
 import gitPt from "../../../../../plugins/git/src/ui/i18n/pt.json";
 import providersEn from "../../../../../plugins/providers/src/ui/i18n/en.json";
@@ -90,6 +93,16 @@ describe("texts of the plugins", () => {
     const keys = leaves(providersEn).map(([key]) => key);
     expect(leaves(providersPt).map(([key]) => key)).toEqual(keys);
     expect(keys).toContain(getPluginContributions(ProvidersPlugin, "panel")[0].title);
+    for (const catalogue of [en, pt]) {
+      const own = new Set(leaves(catalogue).map(([key]) => key));
+      expect(keys.filter((key) => own.has(key))).toEqual([]);
+    }
+  });
+
+  it("keeps the texts of the custom commands in the plugin, in both languages", () => {
+    const keys = leaves(commandsEn).map(([key]) => key);
+    expect(leaves(commandsPt).map(([key]) => key)).toEqual(keys);
+    expect(keys).toEqual(expect.arrayContaining(["settings.menu.commands", "settings.off.about.commands", "settings.commands.scope.global"]));
     for (const catalogue of [en, pt]) {
       const own = new Set(leaves(catalogue).map(([key]) => key));
       expect(keys.filter((key) => own.has(key))).toEqual([]);

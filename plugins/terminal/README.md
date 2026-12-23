@@ -154,14 +154,16 @@ on the pipes.
 - `GET /terminal/status`, `GET /terminal/settings`, `PUT /terminal/settings` — native backend
   availability, and the persisted `TerminalSettings` row (`shell`, `shellArgs`, `fontFamily`,
   `fontSize` 10..20, `agentTools`, question/approval fields applied live; the surface switch is
-  stored but not rendered in the form).
+  stored but not rendered in the form). The settings routes keep answering after the plugin is turned off;
+  a server that starts with it off does not have them.
 - Agent tools `terminal_create`, `terminal_list`, `terminal_send`, `terminal_read`,
   `terminal_wait_for`, `terminal_resize`, `terminal_signal`, `terminal_close` exist only while
   `agentTools` is on; turning it off closes agent terminals. `terminal_create` and
   `terminal_send` require approval and `terminal_create` is confined by the sandbox policy or
   refuses with `SANDBOX_UNAVAILABLE`. A terminal keeps the confinement it was opened with: once
   the sandbox mode of the session changes, `terminal_send` closes it and refuses. Terminals of the agent and ended terminals do not count
-  against the per-session limit; archived sessions and plugin disposal close their terminals.
+  against the per-session limit; archived sessions and plugin disposal close their terminals. The terminal of the bottom
+  part of the page belongs to its workspace: it does not count, survives an archived session and ends with its workspace.
 
 ### What a shell does not receive
 

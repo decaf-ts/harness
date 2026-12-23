@@ -68,7 +68,7 @@ import { rootShellTheme, SHELL_CONTENT_ID, shellTheme as libraryShellTheme } fro
 import { ShellTopComponent } from './top/top.component';
 import { MenuService } from '../../services/menu.service';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types';
-import { SHELL_RIGHT_MIN_WIDTH } from './types';
+import { SHELL_FOOTER_MIN_HEIGHT, SHELL_RIGHT_MIN_WIDTH } from './types';
 
 /** Debounce, in milliseconds, of layout writes to the persisted store. */
 const PERSIST_DEBOUNCE_MS = 250;
@@ -95,7 +95,7 @@ const PERSIST_DEBOUNCE_MS = 250;
  * `harness.shell-layout.v1`.
  *
  * The header carries the footer toggle and the right sidebar toggle (the drawer at 768px and
- * below) in its `slot="end"` projection. The shell also opens the closed right region — or the
+ * below) in its `slot="end"` projection; without the header both sit at the end of the `top` region. The shell also opens the closed right region — or the
  * narrow drawer — whenever an external `requestRightPanelEntry` request arrives. When a page left part replaces the route menu
  * (`menuHeader`), the expanded header renders the logo row (icon-only 24 px logo unless the
  * logo config sets `iconSize`, collapse/pin button at the row end) above its own-line actions
@@ -383,7 +383,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   readonly expandLabel = input('Expand');
   /** Accessible label of the expand control while expanded. */
   readonly collapseLabel = input('Collapse');
-  /** Accessible label of the footer toggle. */
+  /** Accessible label of the footer region and of its toggle. */
   readonly footerToggleLabel = input('Toggle footer');
   /** Accessible label of the inspector region. */
   readonly inspectorLabel = input('Inspector');
@@ -501,7 +501,11 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   /** Height bound of the right sidebar docked top or bottom. */
   protected readonly maxRightHeight = computed(() => Math.max(120, this.shellSize().height - 200));
   /** Height bound of the footer. */
-  protected readonly maxFooterHeight = computed(() => Math.max(28, Math.floor(this.shellSize().height / 2)));
+  protected readonly maxFooterHeight = computed(() =>
+    Math.max(SHELL_FOOTER_MIN_HEIGHT, Math.floor(this.shellSize().height / 2)),
+  );
+  /** Lower height bound of the footer. */
+  protected readonly minFooterHeight = SHELL_FOOTER_MIN_HEIGHT;
 
   /** Grid track custom properties bound on the shell root. */
   protected readonly gridVars = computed<Record<string, string>>(() => {
@@ -802,7 +806,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   }
 
   /**
-   * @description Shows or hides the footer from the header toggle.
+   * @description Shows or hides the footer from its toggle.
    * @returns {void}
    */
   protected handleToggleFooter(): void {

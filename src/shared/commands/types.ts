@@ -160,6 +160,13 @@ export interface CommandDescriptor {
 }
 
 /**
+ * @description `definitionId` of every command backed by a command file
+ * @const CUSTOM_COMMAND_DEFINITION_ID
+ * @category Commands
+ */
+export const CUSTOM_COMMAND_DEFINITION_ID = "harness.command.custom";
+
+/**
  * @description Durable event payload written before a command handler runs
  * @interface CommandRunPayload
  * @category Commands

@@ -1,6 +1,6 @@
 /**
  * @module harness-core/ui/components/settings/tabs/theme
- * @description Theme of the tabs of a settings card.
+ * @description Theme of the tabs of a settings page.
  */
 import type { DcfTabComponent } from "@decaf-ts/for-angular";
 
@@ -10,15 +10,14 @@ export type IHarnessSettingsTabsTheme = NonNullable<
 >;
 
 /**
- * @description Library tab slots changed inside a settings card
- * @summary The tab list keeps the card inset and the panels have none, so their rows reach both
- * card edges.
+ * @description Library tab slots changed in a settings page
+ * @summary The tab list and the panels have no inset, so they line up with the edges of the cards.
  * @const harnessSettingsTabsTheme
  * @type {IHarnessSettingsTabsTheme}
  * @memberOf module:harness-core/ui/components/settings/tabs/theme
  */
 export const harnessSettingsTabsTheme = {
   tabList: () =>
-    "flex flex-row items-center gap-2 overflow-x-auto overflow-y-clip border-b border-[var(--dcf-harness-color-border)] px-6",
+    "flex flex-row items-center gap-2 overflow-x-auto overflow-y-clip border-b border-[var(--dcf-harness-color-border)]",
   panel: "min-w-0 flex-1 text-[var(--dcf-harness-fg)]",
 } satisfies IHarnessSettingsTabsTheme;

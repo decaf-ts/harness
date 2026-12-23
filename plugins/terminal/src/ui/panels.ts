@@ -31,3 +31,19 @@ export class TerminalPanel {
   /** New tab, limit, close, tab menu, badge and restore: functions, so they do not fit in `props`. */
   static readonly hooks = TERMINAL_PANEL_HOOKS;
 }
+
+/** The terminal of the bottom part of the Workspace page: one per workspace, with no tab. */
+@panel({
+  id: "terminal.bottom",
+  pluginId: "terminal",
+  slot: "workspace.dock.bottom",
+  title: "harness.workspace.rightPanel.terminal.label",
+  component: "TerminalComponent",
+  props: {
+    settingsKey: "terminal",
+    hostInputs: ["sessionId", "workspaceId", "apiBaseUrl", "apiToken", "instanceKey", "takeFocus"],
+  },
+})
+export class TerminalBottomPanel {
+  static readonly components = TerminalPanel.components;
+}

@@ -43,7 +43,7 @@ function readJson(path) {
 
 function pluginEntryExists(directory, manifest) {
   const plugin = manifest?.decaf?.plugin;
-  if (!plugin) return false;
+  if (!plugin || plugin.reference === true) return false;
   const candidates = Array.isArray(plugin.bundles)
     ? plugin.bundles.filter((value) => typeof value === "string")
     : [plugin.entry, manifest.main].filter(
@@ -139,8 +139,8 @@ enabledNames.forEach((name, index) => {
 
 // Prefer the ESM build: plugins are ESM packages, and the CJS integrations
 // loader resolves a cache-busted plugin entry with require(file://...), which
-// cannot load ESM-only plugin entries (for example the creator and dummy
-// plugins). The ESM entry is what `bin/harness.cjs` boots too.
+// cannot load ESM-only plugin entries (for example the creator
+// plugin). The ESM entry is what `bin/harness.cjs` boots too.
 const esmServer = join(harnessRoot, "lib", "esm", "backend", "server", "index.js");
 const cjsServer = join(harnessRoot, "lib", "cjs", "backend", "server", "index.cjs");
 const serverModule = existsSync(esmServer) ? esmServer : cjsServer;

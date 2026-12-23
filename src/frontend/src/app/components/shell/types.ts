@@ -52,3 +52,6 @@ export function clampNumber(value: number, min: number, max: number): number {
 
 /** Minimum width in pixels of the right sidebar. */
 export const SHELL_RIGHT_MIN_WIDTH = 300;
+
+/** Minimum height in pixels of the footer, which holds a terminal. */
+export const SHELL_FOOTER_MIN_HEIGHT = 120;

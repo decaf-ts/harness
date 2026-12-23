@@ -22,6 +22,7 @@ import type {
 } from "@harness/ui";
 import { terminalConnectionFor } from "../transport/terminal-live.connection";
 import type { TerminalLiveConnection, TerminalListing } from "../transport/terminal-live.connection";
+import { isBottomTerminal } from "../../shared/live";
 import { TERMINAL_PTY_TRANSPORT } from "../transport/terminal-pty.transport";
 import {
   TERMINAL_PANEL_ID,
@@ -121,6 +122,7 @@ export class DcfHarnessTerminalPanelService {
             (terminal) =>
               terminal.kind === "user" &&
               terminal.sessionId === sessionId &&
+              !isBottomTerminal(terminal.id) &&
               // Attaching to an ended one would start a shell nobody asked for.
               terminal.state !== "exited"
           )

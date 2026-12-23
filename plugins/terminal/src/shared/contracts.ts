@@ -159,9 +159,10 @@ export interface TerminalBundleContext {
   enableSse?(): () => void;
   /**
    * @param {any} controller - Nest controller class to mount.
+   * @param {Object} [options] - `always` keeps it mounted after the plugin is turned off.
    * @returns {function(): void} disposer that unmounts the controller.
    */
-  registerController?(controller: any): () => void;
+  registerController?(controller: any, options?: { always?: boolean }): () => void;
 }
 
 /**
@@ -176,6 +177,12 @@ export interface TerminalBundleContext {
 export interface TerminalHarnessBundle {
   /** Bundle name, `"terminal"`. */
   readonly name: string;
+  /**
+   * Registers what stays mounted after the plugin is turned off.
+   * @param {TerminalBundleContext} ctx - the bundle runtime.
+   * @returns {void | Promise<void>}
+   */
+  registerAlways?(ctx: TerminalBundleContext): void | Promise<void>;
   /**
    * @param {TerminalBundleContext} ctx - the bundle runtime.
    * @returns {void | Promise<void>}

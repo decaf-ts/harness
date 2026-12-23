@@ -157,15 +157,16 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
       enabled: true,
     });
     const unit = harness({
-      custom: {
+      source: () => ({
         available: async () => [
           row("project:a:go", "project"),
           row("global:go", "global"),
         ],
         send: async (_session: string, _line: string, id: string) => {
           sent.push(id);
+          return { kind: "success" as const };
         },
-      },
+      }),
     });
 
     const listed = await unit.dispatcher.listForSession("session-known");

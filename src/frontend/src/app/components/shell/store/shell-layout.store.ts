@@ -7,6 +7,7 @@
  */
 import { defineStore } from '../../../runtime/store';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from '../types';
+import { SHELL_FOOTER_MIN_HEIGHT } from '../types';
 
 /**
  * @description Persisted layout of the root shell, one entry per region.
@@ -51,7 +52,7 @@ export function defaultShellLayout(): ShellLayoutState {
     top: { visibility: true },
     main: { visibility: true, minWidth: 360 },
     bottom: { visibility: true, minWidth: 360 },
-    footer: { visibility: false, height: 36 },
+    footer: { visibility: false, height: 260 },
     absolute: { visibility: true },
   };
 }
@@ -69,6 +70,8 @@ export function normalizeShellLayout(stored: unknown): ShellLayoutState {
     const entry = source[key];
     if (entry && typeof entry === 'object') Object.assign(base[key], entry);
   }
+  // Snapshots written while the footer was a 36px status bar.
+  if (!(base.footer.height >= SHELL_FOOTER_MIN_HEIGHT)) base.footer.height = defaultShellLayout().footer.height;
   return base;
 }
 

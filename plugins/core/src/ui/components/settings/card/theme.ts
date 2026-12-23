@@ -6,12 +6,14 @@
 /**
  * @description Class slots of the settings card
  * @interface IHarnessSettingsCardTheme
+ * @property {string} root - Column of the title and the card.
  * @property {string} card - Library card: it must not clip select panels and menus.
- * @property {string} title - Card title, inside the card inset.
+ * @property {string} title - Small muted title over the card, aligned with its edge.
  * @property {string} body - Content area. It has no inset: rows reach both card edges.
  * @memberOf module:harness-core/ui/components/settings/card/theme
  */
 export interface IHarnessSettingsCardTheme {
+  readonly root: string;
   readonly card: string;
   readonly title: string;
   readonly body: string;
@@ -24,7 +26,8 @@ export interface IHarnessSettingsCardTheme {
  * @memberOf module:harness-core/ui/components/settings/card/theme
  */
 export const harnessSettingsCardTheme = {
+  root: "flex w-full flex-col gap-3",
   card: "overflow-visible!",
-  title: "px-6 pt-6 pb-4",
+  title: "m-0 text-sm font-medium text-[var(--dcf-harness-fg-muted)]",
   body: "flex w-full flex-col text-sm text-[var(--dcf-harness-fg)]",
 } as const satisfies IHarnessSettingsCardTheme;

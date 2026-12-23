@@ -7,6 +7,7 @@
 @source "../../../plugins/hooks/src/ui/**/*.{html,ts}";
 @source "../../../plugins/webhook/src/ui/**/*.{html,ts}";
 @source "../../../plugins/git/src/ui/**/*.{html,ts}";
+@source "../../../plugins/commands/src/ui/**/*.{html,ts}";
 @source "../../../plugins/core/src/ui/**/*.{html,ts}";
 @source "../../../plugins/workspaces/src/ui/**/*.{html,ts}";
 @source "../../../plugins/providers/src/ui/**/*.{html,ts}";

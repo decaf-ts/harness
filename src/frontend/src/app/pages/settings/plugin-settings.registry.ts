@@ -1,8 +1,9 @@
 /**
  * @module app/pages/settings/plugin-settings.registry
- * @description Static registry of the settings sections (plugin screens and built-in sections).
- * @summary Every settings model and component is imported up front (no runtime injection), so the
- * settings menu and the settings card always show every section, whether or not its plugin is
+ * @description Registry of the settings sections (plugin screens and built-in sections).
+ * @summary Every settings model and component is imported up front (no runtime injection). The
+ * section of a plugin with a settings model exists because the catalogue of the server lists it
+ * ({@link settingsEntries}); the others are static and always show, whether or not their plugin is
  * enabled on the server. Each entry names the route key, the label, the decorated model or
  * component-backed section, the loader that turns the server response into model values or
  * component inputs and, when writable, the function that persists the submitted values.
@@ -37,15 +38,16 @@ import {
   skillPreferencesFromValues,
   skillSettingsValues,
 } from "@decaf-ts/harness/shared";
-import { GeneralSettings, SETTINGS_TABS } from "@decaf-ts/harness-core/ui";
-import { WORKSPACE_SECTION, WorkspaceSettings } from "@decaf-ts/harness-workspaces/ui";
+import { GENERAL_SECTION, type GeneralSettingsGroup } from "@decaf-ts/harness-core/ui";
+import { WORKSPACE_SECTION } from "@decaf-ts/harness-workspaces/ui";
 import type { HarnessPreferencesService } from "@harness/ui";
 import {
-  CustomCommandsClient,
-  DcfHarnessCommandsSettingsComponent,
   DcfHarnessSkillsSettingsComponent,
 } from "@harness/ui";
-import type { HarnessApiClient } from "../../services/harness-api.client";
+import type {
+  HarnessApiClient,
+  HarnessSettingsSection,
+} from "../../services/harness-api.client";
 import { resolveHarnessApiToken } from "../../services/harness-api.client";
 import { HARNESS_PLUGINS } from "../../plugins/plugins.generated";
 /** Constructor of a decorated settings model. */
@@ -59,6 +61,10 @@ export interface PluginSettingsEntry {
   readonly key: string;
   /** Label shown in the menu and as the card title. */
   readonly label: string;
+  /** Card title of a section of the catalogue; the one of the model's `@panel` by default. */
+  readonly title?: string;
+  /** What the section is for, from the catalogue. */
+  readonly description?: string;
   /**
    * Manifest id of the plugin that serves the section; absent for the sections of the product core.
    * While that plugin is off the section shows its switch and nothing is read.
@@ -73,10 +79,12 @@ export interface PluginSettingsEntry {
   readonly component?: Type<unknown>;
   /**
    * Component rendered under the form of a model-backed section (for example the extras of the
-   * Files plugin). It receives no inputs; it reaches the server through its own transport.
+   * Files plugin), in a card of its own. It receives no inputs; it reaches the server through its own transport.
    */
   readonly below?: Type<unknown>;
-  /** Component rendered over the form of a model-backed section, with no inputs. */
+  /** Title over the card of {@link PluginSettingsEntry.below}. */
+  readonly belowHeading?: string;
+  /** Component rendered over the form of a model-backed section, in the same card and with no inputs. */
   readonly above?: Type<unknown>;
   /** Menu icon; the one of the plugin by default. */
   readonly icon?: string;
@@ -105,7 +113,7 @@ export interface PluginSettingsEntry {
   ) => Promise<void>;
   /** Fields of the model to draw; all of them when absent. */
   readonly fields?: readonly string[];
-  /** Title over the rows of a section that is one group among others. */
+  /** Title over the card of a section that is one group among others. */
   readonly heading?: string;
   /** Switch field that opens the form: while it is off only its row shows. */
   readonly gate?: string;
@@ -125,9 +133,7 @@ function providersOf(api: HarnessApiClient) {
 /** Workspace group under the general settings. */
 const WORKSPACE_BLOCK: PluginSettingsEntry = {
   ...WORKSPACE_SECTION,
-  model: WorkspaceSettings as unknown as PluginSettingsModel,
-  heading: WORKSPACE_SECTION.label,
-  autosave: true,
+  model: WORKSPACE_SECTION.model as unknown as PluginSettingsModel,
   load: (api) => {
     const providers = providersOf(api);
     return WORKSPACE_SECTION.load({
@@ -168,32 +174,48 @@ const GIT_ENTRY: PluginSettingsEntry = {
 };
 
 /**
- * Sections of the plugins of the generated list, sorted by the order of their `@panel`: the one of the settings
- * model, which gives a form, or the one of the plugin class, which gives its layout.
+ * Sections of the plugins that draw a layout, sorted by the order of the `@panel` of the plugin class. The
+ * server does not know these layouts, so they still come from the generated list.
  */
-const PLUGIN_ENTRIES: readonly PluginSettingsEntry[] = HARNESS_PLUGINS.flatMap((plugin) => {
-  const { settings: model, layout } = plugin;
-  const declaring = layout ? plugin.constructor : model;
-  if (!declaring) return [];
-  const panel = getPluginContributions(declaring, "panel")[0] as PanelContribution | undefined;
-  const target = (api: HarnessApiClient) => ({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() });
+const LAYOUT_ENTRIES: readonly PluginSettingsEntry[] = HARNESS_PLUGINS.flatMap(({ id, layout, constructor }) => {
+  if (!layout) return [];
+  const panel = getPluginContributions(constructor, "panel")[0] as PanelContribution | undefined;
   const entry: PluginSettingsEntry = {
-    key: plugin.id,
-    plugin: plugin.id,
-    label: panel?.title ?? plugin.id,
-    ...(layout
-      ? // A layout is drawn by the renderer, outside the form of the settings models.
-        { component: DcfRendererComponent, load: async () => ({ model: new (await layout())() }) }
-      : {
-          model: model as unknown as PluginSettingsModel,
-          load: (api) => plugin.loadSettings(target(api)),
-          save: async (api, values) => void (await plugin.saveSettings(target(api), values)),
-        }),
+    key: id,
+    plugin: id,
+    label: panel?.title ?? id,
+    // A layout is drawn by the renderer, outside the form of the settings models.
+    component: DcfRendererComponent,
+    load: async () => ({ model: new (await layout())() }),
   };
   return [{ entry, order: panel?.order ?? 0 }];
 })
   .sort((left, right) => left.order - right.order)
   .map(({ entry }) => entry);
+
+/**
+ * Sections the catalogue of the server lists, in its order. The catalogue says what exists; the class of the plugin
+ * with the same id gives the form, its load and its save. A section with no such class is left out.
+ */
+function publishedEntries(sections: readonly HarnessSettingsSection[]): PluginSettingsEntry[] {
+  const target = (api: HarnessApiClient) => ({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() });
+  return sections.flatMap(({ pluginId, title, description }): PluginSettingsEntry[] => {
+    const plugin = HARNESS_PLUGINS.find(({ id }) => id === pluginId);
+    if (!plugin?.settings || plugin.layout) return [];
+    return [
+      {
+        key: pluginId,
+        plugin: pluginId,
+        label: title,
+        title,
+        description,
+        model: plugin.settings as unknown as PluginSettingsModel,
+        load: (api) => plugin.loadSettings(target(api)),
+        save: async (api, values) => void (await plugin.saveSettings(target(api), values)),
+      },
+    ];
+  });
+}
 
 /** Settings of the Files plugin. */
 export const FILES_SETTINGS = {
@@ -238,6 +260,7 @@ const FILES_BLOCK: PluginSettingsEntry = {
   gate: "enabled",
   autosave: true,
   below: DcfHarnessFilesExtrasComponent,
+  belowHeading: "harness.files.extras.title",
   load: async (api) => {
     if (!(await filesPluginOn(api))) return FILES_OFF_VALUES;
     const files = await FILES_SETTINGS.load(api);
@@ -257,25 +280,34 @@ const FILES_BLOCK: PluginSettingsEntry = {
   },
 };
 
-/**
- * Tabs of the core plugin; Workspace and Files are drawn under the general settings. The core and
- * workspaces plugins cannot be turned off, so their groups name no plugin and never show a switch.
- */
-const GENERAL_TABS: readonly PluginSettingsEntry[] = SETTINGS_TABS.map((tab) => ({
-  ...tab,
-  model: GeneralSettings as unknown as PluginSettingsModel,
-  autosave: true,
+/** A group of the core plugin, saved through the store of the application. */
+const generalGroup = (group: GeneralSettingsGroup): PluginSettingsEntry => ({
+  label: group.heading,
+  ...group,
+  model: group.model as unknown as PluginSettingsModel,
   save: (api, values, preferences, changed) =>
-    tab.save(
+    group.save(
       api,
       values,
       preferences ?? { saveGeneral: (patch) => api.saveGeneralSettings(patch) },
       changed
     ),
-  ...(tab.key === "general" && {
-    blocks: [WORKSPACE_BLOCK, FILES_BLOCK],
-  }),
-}));
+});
+
+/**
+ * The General section of the core plugin, with the Workspace and Files groups in its first tab. The core and
+ * workspaces plugins cannot be turned off, so their groups name no plugin and never show a switch.
+ */
+const GENERAL_ENTRY: PluginSettingsEntry = {
+  ...GENERAL_SECTION,
+  tabs: GENERAL_SECTION.tabs.map((tab) => ({
+    ...generalGroup(tab),
+    blocks: [
+      ...tab.blocks.map(generalGroup),
+      ...(tab.key === "general" ? [WORKSPACE_BLOCK, FILES_BLOCK] : []),
+    ],
+  })),
+};
 
 /** Tab of the General section that holds what an older section showed: its links still work. */
 export const SETTINGS_ALIASES: Readonly<Record<string, string>> = {
@@ -285,14 +317,9 @@ export const SETTINGS_ALIASES: Readonly<Record<string, string>> = {
   branding: "theme",
 };
 
-/** Sections of the settings menu: General first, then the others. */
+/** Static sections of the settings menu: General first, then the others. {@link settingsEntries} adds the published ones. */
 export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
-  {
-    key: "general",
-    label: "settings.menu.general",
-    icon: "ti-settings",
-    tabs: GENERAL_TABS,
-  },
+  GENERAL_ENTRY,
   {
     key: "hooks",
     plugin: "hooks",
@@ -331,19 +358,8 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
         skillPreferencesFromValues(values, await api.skillPreferences())
       ),
   },
-  {
-    key: "commands",
-    label: "settings.menu.commands",
-    component: DcfHarnessCommandsSettingsComponent,
-    load: async (api) => ({
-      transport: new CustomCommandsClient(
-        api.baseUrl,
-        resolveHarnessApiToken()
-      ),
-    }),
-  },
   // Layout sections come before the hand-written plugin sections, forms after them.
-  ...PLUGIN_ENTRIES.filter((entry) => entry.component),
+  ...LAYOUT_ENTRIES,
   {
     key: "browser",
     plugin: "browser",
@@ -389,7 +405,6 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     model: ModlensSettings as unknown as PluginSettingsModel,
   },
   GIT_ENTRY,
-  ...PLUGIN_ENTRIES.filter((entry) => entry.model),
   {
     key: "workflow",
     plugin: "workflow",
@@ -426,9 +441,21 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   },
 ];
 
-/** Finds the registry entry of a plugin key. */
+/**
+ * @description Every section of the settings menu
+ * @param {ReadonlyArray<HarnessSettingsSection>} sections - sections listed by the catalogue of the server.
+ * @returns {PluginSettingsEntry[]} the static sections, with the published ones after Git.
+ */
+export function settingsEntries(sections: readonly HarnessSettingsSection[]): PluginSettingsEntry[] {
+  const entries = [...PLUGIN_SETTINGS];
+  entries.splice(entries.indexOf(GIT_ENTRY) + 1, 0, ...publishedEntries(sections));
+  return entries;
+}
+
+/** Finds the entry of a section key, among the static ones by default. */
 export function findPluginSettings(
-  key: string | null
+  key: string | null,
+  entries: readonly PluginSettingsEntry[] = PLUGIN_SETTINGS
 ): PluginSettingsEntry | undefined {
-  return key ? PLUGIN_SETTINGS.find((entry) => entry.key === key) : undefined;
+  return key ? entries.find((entry) => entry.key === key) : undefined;
 }

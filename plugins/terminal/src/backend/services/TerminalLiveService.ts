@@ -8,7 +8,7 @@ import {
 } from "@decaf-ts/core";
 import { PtySessionService } from "@decaf-ts/integrations";
 import { TerminalEnvironment } from "../config";
-import { TERMINAL_LIVE_LIMITS } from "../../shared/live";
+import { TERMINAL_LIVE_LIMITS, isBottomTerminal } from "../../shared/live";
 import type {
   TerminalAttachRequest,
   TerminalInfo,
@@ -968,11 +968,11 @@ export class TerminalLiveService extends Service {
     this.assertStarting(start);
     // Counted and reserved with no await in between, so calls that arrive
     // together cannot pass the limit.
-    if (spec.kind === "user") {
+    if (spec.kind === "user" && !isBottomTerminal(spec.id)) {
       const key = this.sessionKey(spec.sessionId, spec.workspaceId);
       let active = 0;
       for (const record of this.terminals.values()) {
-        if (record.kind !== "user") continue;
+        if (record.kind !== "user" || isBottomTerminal(record.id)) continue;
         if (record.state === "exited" || record.state === "closed") continue;
         if (record.id === spec.id) continue;
         if (this.sessionKey(record.sessionId, record.workspaceId) !== key) {
@@ -1360,6 +1360,7 @@ export class TerminalLiveService extends Service {
 
   /**
    * @description Close every terminal of one archived session
+   * @summary The terminal of the bottom part belongs to the workspace and keeps running.
    * @param {string} sessionId - archived session id.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Promise<void>} resolves once closed.
@@ -1372,10 +1373,10 @@ export class TerminalLiveService extends Service {
       this.closeSessionTerminals
     );
     const starting = this.cancelStarts(
-      (start) => start.sessionId === sessionId
+      (start) => start.sessionId === sessionId && !isBottomTerminal(start.id)
     );
     const targets = [...this.terminals.values()].filter(
-      (record) => record.sessionId === sessionId
+      (record) => record.sessionId === sessionId && !isBottomTerminal(record.id)
     );
     for (const record of targets) {
       await this.killTerminal(record, "session archived");

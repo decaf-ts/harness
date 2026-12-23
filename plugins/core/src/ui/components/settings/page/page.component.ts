@@ -1,7 +1,7 @@
 /**
  * @module harness-core/ui/components/settings/page
- * @description Page of the settings: the card with its title and, when the section has them, its tabs.
- * @summary The application gives the content of the section, or of each tab, as one template.
+ * @description Page of the settings: the heading of the section and, when it has them, its tabs.
+ * @summary It draws no card: each group in it brings its own. The application gives the content of the section, or of each tab, as one template.
  */
 import { NgTemplateOutlet } from "@angular/common";
 import {
@@ -19,6 +19,7 @@ import {
 } from "@angular/core";
 import {
   AngularEngineKeys,
+  DcfCardTitleComponent,
   DcfContainerComponent,
   Dynamic,
   NgxMediaService,
@@ -26,7 +27,6 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsCardComponent } from "../card/card.component";
 import { DcfHarnessSettingsTabsComponent } from "../tabs/tabs.component";
 import type { IHarnessSettingsTab } from "../tabs/tabs.component";
 import type { IHarnessSettingsPageTheme } from "./theme";
@@ -42,8 +42,8 @@ import { harnessSettingsPageTheme } from "./theme";
   selector: "ngx-decaf-harness-settings-page",
   standalone: true,
   imports: [
+    DcfCardTitleComponent,
     DcfContainerComponent,
-    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsTabsComponent,
     NgTemplateOutlet,
   ],
@@ -62,15 +62,15 @@ export class DcfHarnessSettingsPageComponent implements IDecafComponent {
     mergeTheme<IHarnessSettingsPageTheme>(harnessSettingsPageTheme, this.theme())
   );
 
-  /** Title of the card, as text or translation key. */
+  /** Heading of the page, as text or translation key; with tabs only screen readers get it. */
   readonly title = input<string | undefined>();
   /** Name of the page, in its `dcf-page-<name>` class. */
   readonly page = input("settings");
   /** Tabs of the section; without them the template is drawn once. */
   readonly tabs = input<readonly IHarnessSettingsTab[] | undefined>();
   /**
-   * Whether the section brings its own card: the page then draws neither the card nor its title,
-   * only the container. Tabs need the card, so they are ignored with it.
+   * Whether the section brings its own heading and frame: the page then draws only the container,
+   * without heading or tabs.
    */
   readonly bare = input(false);
   /** Index of the open tab. */

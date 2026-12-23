@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PLUGIN_DIRS } from "./plugin-dirs.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
@@ -117,6 +118,7 @@ const { startHarnessServer } = await import(
 // proxy reports `length: 0`, so the option is the reliable channel.
 const server = await startHarnessServer({
   enabledPlugins: PLUGINS,
+  pluginDirs: PLUGIN_DIRS,
   pluginRoots: [join(ROOT, "node_modules")],
   persistence: { adapter: "ram", alias: "saa-3803-live-ui" },
 });

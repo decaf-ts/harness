@@ -4,9 +4,10 @@
 
 ## Boundaries
 
-- `src/shared/models/GeneralSettings.ts` is the only settings model: the stored row and the form of both
-  tabs. A new general or theme option is a field of it, its reader in `src/shared/settings.ts`, and its name
-  in the fields of a tab (`src/ui/helpers/settings-tabs.ts`).
+- `src/shared/models/GeneralSettings.ts` is the only settings model: the stored row and the form of every
+  group of the General section. A new general or theme option is a field of it, its default (`DEFAULT_GENERAL_SETTINGS`) and
+  its reader in `src/shared/settings.ts`, and its name in the fields of a group (`GENERAL_SECTION`, `src/ui/helpers/settings-tabs.ts`).
+  Allowed values and limits: `src/shared/constants/general.ts`.
 - `src/shared/` never imports `node:*`, Nest, Angular or `@decaf-ts/harness/shared` (the plugin build does
   not resolve it).
 - `src/backend/`: `GeneralSettingsService` (`harness-general-settings`) validates, merges and stores the row
@@ -16,8 +17,9 @@
   `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
 - `src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
-  (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` is the only file that hands panels
-  to the hosts of `@harness/ui`. Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
+  (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
+  to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`
+  (the Workspace page: `plugins/workspaces/src/ui/slots.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
 
 ## What stays outside
 

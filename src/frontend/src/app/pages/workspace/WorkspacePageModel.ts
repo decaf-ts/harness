@@ -9,7 +9,8 @@
  * cards and tabs. The git panels, declared with `@panel`, are listed here instead; those of the
  * plugins of `HARNESS_PLUGINS` come with `provideHarnessPlugins`.
  * The `top` slot mounts `HarnessWorkspaceTopbarHostComponent`, which projects the registered topbar
- * actions (the open-with split button) after the new-session button. The parts share state
+ * actions (the open-with split button) after the new-session button. The `footer` slot is the bottom part, hidden until
+ * its button in the top bar shows it; the terminal plugin fills it (slot `workspace.dock.bottom`). The parts share state
  * through `WorkspaceService` and the library `AgentChatService`.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
@@ -23,6 +24,7 @@ import "../../plugins/panel-stubs.registration";
 import { GIT_PANELS } from "@decaf-ts/harness-git/ui/shell";
 import { registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
 import {
+  DcfHarnessWorkspacesBottomComponent,
   HarnessWorkspaceChatComponent,
   HarnessRightPanelComponent,
   HarnessWorkspaceTopbarHostComponent,
@@ -49,6 +51,9 @@ export class WorkspacePageModel extends HarnessLayoutModel {
 
   @uislot(HarnessWorkspaceChatComponent)
   override main!: string;
+
+  @uislot(DcfHarnessWorkspacesBottomComponent)
+  override footer!: string;
 
   @uislot(HarnessRightPanelComponent, "right", undefined, {
     id: "workspace.right.panel",

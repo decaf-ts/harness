@@ -1,8 +1,8 @@
 /**
  * @module harness/tests/unit/structure/plugin-list.test
  * @summary The plugins of the application come from a generated list (`bin/plugin-list.mjs`): it holds every
- * plugin with `src/ui/plugin.ts`, and no other file of the application names one of them, the providers
- * contract apart.
+ * plugin with `src/ui/plugin.ts` but the ones marked `decaf.plugin.reference`, and no other file of the application names one of them, the providers
+ * contract, the client of the custom commands and the workspace settings apart.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,14 +18,24 @@ const LIST = `${APP}/plugins/plugins.generated.ts`;
 const PROVIDERS_CONTRACT =
   /^import \{ (provideHarnessProviders|ProvidersClient, providersApiOf) \} from ["']@decaf-ts\/harness-providers\/ui\/shell["'];$/gm;
 
+/** The chat expands a typed custom command with the client of the plugin, from outside its injector. */
+const COMMANDS_CONTRACT = /^import \{ CustomCommandsClient \} from ["']@decaf-ts\/harness-commands\/ui\/shell["'];$/gm;
+
+/** The workspace settings are a group of the general ones, which the application draws and stores by hand. */
+const WORKSPACES_CONTRACT =
+  /^import (type )?\{ (WORKSPACE_SECTION|workspaceSettingsValues|WorkspaceSettingsValues) \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
+
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
-const packages = readdirSync(join(ROOT, "plugins"))
+const manifests = readdirSync(join(ROOT, "plugins"))
   .filter((folder) => existsSync(join(ROOT, "plugins", folder, "src/ui/plugin.ts")))
-  .map((folder) => JSON.parse(read(`plugins/${folder}/package.json`)).name as string);
+  .map((folder) => JSON.parse(read(`plugins/${folder}/package.json`)));
+const packages = manifests.filter(({ decaf }) => !decaf.plugin.reference).map(({ name }) => name as string);
+const references = manifests.filter(({ decaf }) => decaf.plugin.reference).map(({ name }) => name as string);
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-providers", "@decaf-ts/harness-terminal"]);
+    expect(packages).toEqual(["@decaf-ts/harness-commands", "@decaf-ts/harness-providers", "@decaf-ts/harness-terminal", "@decaf-ts/harness-workspaces"]);
+    expect(references).toEqual(["@decaf-ts/harness-dummy"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);
   });
@@ -35,8 +45,19 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, ""))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, ""))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
+  });
+
+  it("no file of the application, its build or the catalogue names a reference plugin", () => {
+    const files = [
+      ...["src", "plugins/extensions-marketplace/src"].flatMap((folder) =>
+        readdirSync(join(ROOT, folder), { recursive: true, encoding: "utf8" }).map((file) => `${folder}/${file}`)
+      ),
+      "src/frontend/tsconfig.json",
+    ].filter((file) => /\.(ts|json|css|html)$/.test(file) && !/\.spec\.ts$|node_modules|\/dist\/|\.angular/.test(file));
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((file) => /harness-dummy|plugins\/dummy/.test(read(file)))).toEqual([]);
   });
 
   it("is written before the start, the builds and the front-end tests", () => {
@@ -47,19 +68,21 @@ describe("the list of plugins of the application", () => {
 
   it("gets a plugin added to the folder, in the order of the folders, and refuses one without its class", () => {
     const root = mkdtempSync(join(tmpdir(), "plugin-list-"));
-    const add = (folder: string, code: string) => {
+    const add = (folder: string, code: string, plugin = {}) => {
       mkdirSync(join(root, "plugins", folder, "src/ui"), { recursive: true });
-      writeFileSync(join(root, "plugins", folder, "package.json"), JSON.stringify({ name: `@x/${folder}` }));
+      writeFileSync(join(root, "plugins", folder, "package.json"), JSON.stringify({ name: `@x/${folder}`, decaf: { plugin } }));
       writeFileSync(join(root, "plugins", folder, "src/ui/plugin.ts"), code);
     };
     mkdirSync(join(root, APP, "plugins"), { recursive: true });
     mkdirSync(join(root, "plugins/server-only"), { recursive: true });
     add("b", "export class BPlugin extends HarnessPlugin {}\n");
     add("a", "export class APlugin extends HarnessPlugin {}\n");
+    add("example", "export class ExamplePlugin extends HarnessPlugin {}\n", { reference: true });
     execFileSync(process.execPath, [SCRIPT], { cwd: root });
     const list = readFileSync(join(root, LIST), "utf8");
     expect(list).toContain('import { APlugin } from "@x/a/ui/shell";\nimport { BPlugin } from "@x/b/ui/shell";\n');
     expect(list).toContain("[new APlugin(), new BPlugin()]");
+    expect(list).not.toContain("Example");
     add("c", "export const nothing = 1;\n");
     expect(spawnSync(process.execPath, [SCRIPT], { cwd: root }).status).toBe(1);
     expect(readFileSync(join(root, LIST), "utf8")).toBe(list);

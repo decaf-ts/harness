@@ -35,7 +35,7 @@ and `theme.ts` to see what it already does before saying that it does not serve.
 | Diff | `plugins/git/src/ui/components/artifact-diff` (inline, one hunk) |
 | Mermaid | `genui-mermaid` |
 | Code editor, terminal | `ngx-decaf-code-editor`, the library terminal emulator |
-| Tab in the right panel | `registerRightPanelEntry`; from outside, `requestRightPanelEntry` |
+| Tab in the right panel | `@panel` with `slot: "sidebar.right.pane.tab"` (skill `harness-plugin`, "Where each side registers"); to open it from outside, `requestRightPanelEntry` |
 
 ## The ladder
 

@@ -1,10 +1,11 @@
 /**
  * @module app/components/settings-menu
  * @description Settings menu of the harness client.
- * @summary Owns the logic of the settings menu shown on the settings page: maps the static
- * settings registry to the library menu item shape (`IDcfMenuItem`) and publishes it to the sidebar
- * through `MenuService` while the page route is active. Every registry entry is listed, enabled
- * or not. It is also the producer of the content rendered by `main`: on each settings navigation it
+ * @summary Owns the logic of the settings menu shown on the settings page: maps the settings
+ * sections, static ones and those of the server catalogue, to the library menu item shape
+ * (`IDcfMenuItem`) and publishes it to the sidebar through `MenuService` while the page route is
+ * active. Every section is listed, its plugin enabled or not. A change of the catalogue updates the
+ * menu and the switch of the open section, never its form. It is also the producer of the content rendered by `main`: on each settings navigation it
  * clears {@link PageService}, publishes the loading state, resolves the selected entry (default
  * `memory`) and publishes the model instance, the component-backed section, or the not-found or
  * error state with its retry closure. A section whose plugin is off reads nothing: it is published
@@ -14,7 +15,7 @@
  * is mounted by each settings page and only starts it.
  * @memberOf module:app/components/settings-menu
  */
-import { ChangeDetectionStrategy, Component, Injectable, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -22,10 +23,17 @@ import type { IDcfMenuItem } from '@decaf-ts/for-angular';
 import { Dynamic } from '@decaf-ts/for-angular';
 import type { Model } from '@decaf-ts/decorator-validation';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
+import { isPluginActive } from '@harness/ui';
 import { pluginIcon } from '@decaf-ts/harness/shared';
 import { SETTINGS_REQUEST_LIMIT_MS, withinLimit } from '@decaf-ts/harness-core/ui';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
-import { PLUGIN_SETTINGS, SETTINGS_ALIASES, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
+import {
+  PLUGIN_SETTINGS,
+  SETTINGS_ALIASES,
+  findPluginSettings,
+  settingsEntries,
+} from '../../pages/settings/plugin-settings.registry';
+import { DcfHarnessPluginActivity } from '../../plugins/plugin-activity.provider';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import type { HarnessPluginStatus } from '../../services/harness-api.client';
 import { MenuService } from '../../services/menu.service';
@@ -53,6 +61,7 @@ const MAIN_PROPS = [
   'switches',
   'autosave',
   'below',
+  'belowHeading',
   'tabs',
   'activeTab',
   'refreshed',
@@ -105,8 +114,9 @@ function pluginFromUrl(url: string): string | null | undefined {
   }
 }
 
-/** Humanized title published by the plugin's `@panel` metadata, falling back to the registry label. */
+/** Title from the catalogue, or from the `@panel` of the model, falling back to the registry label. */
 function pluginTitle(entry: PluginSettingsEntry): string {
+  if (entry.title) return entry.title;
   const panel = entry.model
     ? getPluginContributions(entry.model, 'panel')[0]
     : undefined;
@@ -131,15 +141,20 @@ export class SettingsMenuService {
   private readonly pageService = inject(PageService);
   private readonly api = inject(HarnessApiClient);
   private readonly router = inject(Router);
+  private readonly activity = inject(DcfHarnessPluginActivity);
   /** Route base of the settings page. */
   private readonly base = '/settings';
-  /** Menu items of the registered plugins. */
-  private readonly items: IDcfMenuItem[] = PLUGIN_SETTINGS.map((entry) => ({
-    label: entry.label,
-    title: entry.label,
-    url: `${this.base}/${encodeURIComponent(entry.key)}`,
-    icon: entry.icon ?? pluginIcon(entry.key),
-  }));
+  /** Every section: the static ones and those the server catalogue lists. */
+  private readonly entries = computed(() => settingsEntries(this.activity.settingsSections()));
+  /** Menu items of the sections. */
+  private readonly items = computed<IDcfMenuItem[]>(() =>
+    this.entries().map((entry) => ({
+      label: entry.label,
+      title: entry.description ?? entry.label,
+      url: `${this.base}/${encodeURIComponent(entry.key)}`,
+      icon: entry.icon ?? pluginIcon(entry.key),
+    }))
+  );
   /** Whether the sidebar currently shows the settings items. */
   private owns = false;
   /** Sequence guard for asynchronous plugin settings loads. */
@@ -156,6 +171,38 @@ export class SettingsMenuService {
       });
     this.syncMenu();
     this.syncMain();
+    // The catalogue may arrive, or change the sections, while the page is open.
+    effect(() => {
+      this.items();
+      untracked(() => this.syncMenu());
+    });
+    effect(() => {
+      for (const { pluginId } of this.activity.settingsSections()) isPluginActive(pluginId);
+      untracked(() => this.followPlugin());
+    });
+  }
+
+  /**
+   * Shows in the open section of the catalogue that its plugin was turned on or off elsewhere. A form
+   * on screen only moves its switch, so what was typed stays.
+   */
+  private followPlugin(): void {
+    const key = pluginFromUrl(this.router.url);
+    if (!this.activity.settingsSections().some(({ pluginId }) => pluginId === key)) return;
+    const entry = findPluginSettings(key ?? null, this.entries());
+    if (!entry?.plugin) return;
+    const enabled = isPluginActive(entry.plugin);
+    if (this.pageService.select<string>(PAGE, 'state')() === 'off') {
+      if (enabled) void this.loadSection(entry, PAGE, this.mainSeq);
+      return;
+    }
+    const model = this.pageService.select<Model>(PAGE, 'model')();
+    const plugin = this.pageService.select<HarnessPluginStatus>(PAGE, 'plugin')();
+    if (!model || !plugin || plugin.enabled === enabled) return;
+    this.pageService.set(PAGE, {
+      plugin: { ...plugin, enabled },
+      toggled: { model, enabled } satisfies SettingsToggle,
+    });
   }
 
   /** Pushes the plugin menu while on this page's route; releases it elsewhere. */
@@ -163,14 +210,15 @@ export class SettingsMenuService {
     const path = this.router.url.split(/[?#]/)[0];
     const mine = path === this.base || path.startsWith(`${this.base}/`);
     if (mine) {
-      const published = [{ label: 'settings.backToMenu', url: '/home', icon: 'ti-arrow-left' }, ...this.items];
-      this.menuService.set([...published]);
+      const publish = (): void =>
+        this.menuService.set([{ label: 'settings.backToMenu', url: '/home', icon: 'ti-arrow-left' }, ...this.items()]);
+      publish();
       this.owns = true;
       // The library menu may still be finishing its async route-driven build when the
       // page publishes explicit items; republish once after that build settles so the
       // explicit settings items win on a direct load.
       setTimeout(() => {
-        if (this.owns) this.menuService.set([...published]);
+        if (this.owns) publish();
       }, 0);
       return;
     }
@@ -211,7 +259,20 @@ export class SettingsMenuService {
   private async loadMain(key: string): Promise<void> {
     const seq = ++this.mainSeq;
     this.clearPages();
-    const entry = findPluginSettings(key);
+    let entry = findPluginSettings(key, this.entries());
+    if (!entry) {
+      // The catalogue may not have been read yet, or its last read failed.
+      this.pageService.set(PAGE, { state: 'loading' });
+      try {
+        await this.activity.readSettingsSections();
+      } catch (error) {
+        if (seq === this.mainSeq)
+          this.pageService.set(PAGE, { state: 'error', error: asError(error).message, retry: () => this.loadMain(key) });
+        return;
+      }
+      if (seq !== this.mainSeq) return;
+      entry = findPluginSettings(key, this.entries());
+    }
     if (!entry?.tabs) return this.loadSection(entry, PAGE, seq);
     const wanted = this.router.url.split('#')[1];
     const activeTab = Math.max(0, entry.tabs.findIndex((tab) => tab.key === wanted));
@@ -246,6 +307,8 @@ export class SettingsMenuService {
     // which may have read the settings or the plugin status before it landed.
     this.pageService.set(page, {
       section: entry.key,
+      title: pluginTitle(entry),
+      heading: entry.heading,
       save: entry.save,
       reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved, page),
     });
@@ -259,7 +322,6 @@ export class SettingsMenuService {
         this.pageService.set(page, {
           state: 'off',
           about: `settings.off.about.${id}`,
-          title: pluginTitle(entry),
           plugin,
         });
         return;
@@ -271,7 +333,6 @@ export class SettingsMenuService {
         this.pageService.set(page, {
           component: entry.component,
           componentInputs: values,
-          title: pluginTitle(entry),
           plugin,
         });
         return;
@@ -286,12 +347,11 @@ export class SettingsMenuService {
         model,
         above: entry.above,
         fields: entry.fields,
-        heading: entry.heading,
         gate: entry.gate,
         switches: !!entry.switches,
         autosave: entry.autosave === true,
         below: entry.below,
-        title: pluginTitle(entry),
+        belowHeading: entry.belowHeading,
         plugin,
       });
     } catch (error) {

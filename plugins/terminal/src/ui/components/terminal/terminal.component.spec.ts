@@ -186,7 +186,7 @@ describe("TerminalComponent", () => {
     expect(fake.livePark).toHaveBeenCalledOnce();
   });
 
-  async function shown(fake: ReturnType<typeof fakeTransport>, savedState?: unknown) {
+  async function shown(fake: ReturnType<typeof fakeTransport>, savedState?: unknown, takeFocus = true) {
     sized = true;
     const fixture = TestBed.createComponent(TerminalComponent);
     for (const [name, value] of Object.entries({
@@ -195,6 +195,7 @@ describe("TerminalComponent", () => {
       workspaceId: "w1",
       instanceKey: "t1",
       savedState,
+      takeFocus,
     })) {
       fixture.componentRef.setInput(name, value);
     }
@@ -244,6 +245,13 @@ describe("TerminalComponent", () => {
     await settle(restored.fixture, () => expect(restored.fixture.nativeElement.textContent).toContain("connected"));
     expect(focus).not.toHaveBeenCalled();
     restored.fixture.destroy();
+    resetTerminalConnections();
+    StubTerminal.instances = [];
+    // The host says nobody asked for it, for example after a reload.
+    const quiet = await shown(fakeTransport(), undefined, false);
+    await settle(quiet.fixture, () => expect(quiet.fixture.nativeElement.textContent).toContain("connected"));
+    expect(focus).not.toHaveBeenCalled();
+    quiet.fixture.destroy();
     resetTerminalConnections();
     StubTerminal.instances = [];
     const opened = await shown(fakeTransport());

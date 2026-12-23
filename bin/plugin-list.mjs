@@ -3,7 +3,8 @@
  * Generate `src/frontend/src/app/plugins/plugins.generated.ts`: the plugins of the application.
  *
  * A plugin is in the list when it has `plugins/<folder>/src/ui/plugin.ts` with a class that extends
- * `HarnessPlugin`, exported by the light entry of its package (`<package>/ui/shell`). `npm start`, the builds
+ * `HarnessPlugin`, exported by the light entry of its package (`<package>/ui/shell`). One marked
+ * `decaf.plugin.reference` in its package.json is an example to copy and stays out. `npm start`, the builds
  * and `npm run test:frontend` run this first; the tracked file lets `ng` and `tsc` run without it.
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -20,12 +21,14 @@ export function main(root = process.cwd()) {
   const plugins = (existsSync(folder) ? readdirSync(folder).sort() : []).flatMap((name) => {
     const file = join(folder, name, "src", "ui", "plugin.ts");
     if (!existsSync(file)) return [];
+    const manifest = JSON.parse(readFileSync(join(folder, name, "package.json"), "utf8"));
+    if (manifest.decaf?.plugin?.reference === true) return [];
     const type = /^export class (\w+) extends HarnessPlugin\b/m.exec(readFileSync(file, "utf8"))?.[1];
     if (!type) {
       console.error(`${file} exports no class that extends HarnessPlugin`);
       process.exit(1);
     }
-    return [{ type, from: `${JSON.parse(readFileSync(join(folder, name, "package.json"), "utf8")).name}/ui/shell` }];
+    return [{ type, from: `${manifest.name}/ui/shell` }];
   });
   const output = join(root, "src", "frontend", "src", "app", "plugins", "plugins.generated.ts");
   writeFileSync(

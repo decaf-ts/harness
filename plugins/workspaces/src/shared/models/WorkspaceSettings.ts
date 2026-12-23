@@ -9,24 +9,16 @@ import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { Model, model, type ModelArg, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
+import {
+  SIDEBAR_ACTIONS_MODES,
+  SIDEBAR_COLLAPSE_MODES,
+  type SidebarActionsMode,
+  type SidebarCollapseMode,
+} from "../constants/sidebar";
 import { WORKSPACE_SETTINGS_TABLE } from "../constants/tables";
-
-/** Collapsed sidebar presentation modes; the first is the default. */
-export const SIDEBAR_COLLAPSE_MODES = ["icons", "hidden"] as const;
-/** Collapsed sidebar presentation mode. */
-export type SidebarCollapseMode = (typeof SIDEBAR_COLLAPSE_MODES)[number];
-
-/** Sidebar header action display modes; the first is the default. */
-export const SIDEBAR_ACTIONS_MODES = ["icons", "list"] as const;
-/** Sidebar header action display mode. */
-export type SidebarActionsMode = (typeof SIDEBAR_ACTIONS_MODES)[number];
-
-/** Default work folder when the setting is absent or empty. */
-export const DEFAULT_WORK_FOLDER = "workdocs/ai";
-
-/** Default turn count the chat turn rail waits for. */
-export const DEFAULT_TURN_RAIL_THRESHOLD = 5;
+import { DEFAULT_WORKSPACE_SETTINGS } from "../settings";
 
 /** One provider/model select option. */
 export interface ProviderModelOption {
@@ -170,14 +162,15 @@ export class WorkspaceSettings extends Model {
 
   constructor(data?: ModelArg<WorkspaceSettings>) {
     super(data);
+    // `Model` ignores what `super` gets: after this constructor, `@model()` writes the given `data`
+    // over the defaults and skips what is `undefined`.
+    Object.assign(this, DEFAULT_WORKSPACE_SETTINGS);
   }
 
-  /** Fixed id of the only row. */
+  /** Fixed id of the only row; always the one of {@link DEFAULT_WORKSPACE_SETTINGS}. */
   @pk()
-  @uielement("ngx-decaf-crud-field", {
-    label: "settings.general.sections.workspace",
-    hidden: ["create", "update", "read", "delete"],
-  })
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "settings.general.sections.workspace" })
   id!: string;
 
   /**
@@ -185,78 +178,70 @@ export class WorkspaceSettings extends Model {
    * the providers (`/providers/default`); the row leaves it empty.
    */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.workspace.defaultModel.label",
     type: "select",
     helperText: "settings.workspace.defaultModel.description",
     translatable: false,
     options: () => getProviderModelOptions(),
   })
-  defaultModel: string = "";
+  defaultModel!: string;
 
   /** Server-discovered application id opened by the Workspace "Open with" button. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.workspace.defaultEditor.label",
     type: "select",
     helperText: "settings.workspace.defaultEditor.description",
     translatable: false,
     options: () => getEditorOptions(),
   })
-  defaultEditor: string = "";
+  defaultEditor!: string;
 
   /** How the sidebar renders while collapsed. */
   @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.workspace.sidebarCollapse.label",
     type: "select",
     helperText: "settings.workspace.sidebarCollapse.description",
-    required: true,
     startEmpty: false,
-    options: SIDEBAR_COLLAPSE_MODES.map((value) => ({
-      value,
-      text: `settings.workspace.sidebarCollapse.options.${value}`,
-    })),
+    options: parseSelectOptions(SIDEBAR_COLLAPSE_MODES, { label: "settings.workspace.sidebarCollapse.options" }),
   })
-  sidebarCollapse: SidebarCollapseMode = SIDEBAR_COLLAPSE_MODES[0];
+  sidebarCollapse!: SidebarCollapseMode;
 
   /** How the sidebar header actions render. */
   @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.workspace.sidebarActions.label",
     type: "select",
     helperText: "settings.workspace.sidebarActions.description",
-    required: true,
     startEmpty: false,
-    options: SIDEBAR_ACTIONS_MODES.map((value) => ({
-      value,
-      text: `settings.workspace.sidebarActions.options.${value}`,
-    })),
+    options: parseSelectOptions(SIDEBAR_ACTIONS_MODES, { label: "settings.workspace.sidebarActions.options" }),
   })
-  sidebarActions: SidebarActionsMode = SIDEBAR_ACTIONS_MODES[0];
+  sidebarActions!: SidebarActionsMode;
 
   /** Repository-relative folder that holds project documents, skills and specs. */
   @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.workspace.workFolder.label",
     type: "text",
     helperText: "settings.workspace.workFolder.description",
   })
-  workFolder: string = DEFAULT_WORK_FOLDER;
+  workFolder!: string;
 
   /** Turns a session must exceed before the chat turn rail shows. */
   @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.workspace.turnRailThreshold.label",
     type: "number",
     helperText: "settings.workspace.turnRailThreshold.description",
     min: 0,
   })
-  turnRailThreshold: number = DEFAULT_TURN_RAIL_THRESHOLD;
+  turnRailThreshold!: number;
 
   /** Millisecond timestamp of the last save. */
   @required()

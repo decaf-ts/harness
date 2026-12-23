@@ -11,8 +11,7 @@ import type { FilesExtraId, FilesExtraState } from "../../../shared/extras";
  * @description Class slots of the extras list.
  * @interface IDcfHarnessFilesExtrasTheme
  * @property {string} root - list column
- * @property {string} title - section title
- * @property {string} description - short explanation under the title
+ * @property {string} description - short explanation over the list
  * @property {string} list - rows of the extras
  * @property {string} item - one extra row
  * @property {string} head - name and state line
@@ -32,7 +31,6 @@ import type { FilesExtraId, FilesExtraState } from "../../../shared/extras";
 export interface IDcfHarnessFilesExtrasTheme {
   readonly root: string;
   readonly section: string;
-  readonly title: string;
   readonly description: string;
   readonly list: string;
   readonly item: string;
@@ -72,9 +70,8 @@ export interface IFilesExtraRow {
  * @memberOf module:harness-files/ui/components/harness-files-extras/theme
  */
 export const dcfHarnessFilesExtrasTheme = {
-  root: "flex flex-col gap-3 border-t border-[var(--dcf-harness-color-border)] pt-4 text-[var(--dcf-harness-fg)]",
-  section: "flex flex-col gap-3 px-6",
-  title: "text-sm font-semibold text-gray-900 dark:text-white",
+  root: "flex flex-col gap-3 pt-4 text-[var(--dcf-harness-fg)]",
+  section: "flex flex-col gap-3 px-6 last:pb-4",
   description: "text-xs leading-5 text-gray-600 dark:text-gray-300",
   list: "flex flex-col divide-y divide-[var(--dcf-harness-color-border)] border-t border-[var(--dcf-harness-color-border)]",
   item:

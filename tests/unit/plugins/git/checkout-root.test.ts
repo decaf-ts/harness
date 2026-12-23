@@ -1,6 +1,10 @@
 import "reflect-metadata";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
+import type { GitBranchService } from "../../../../plugins/git/src/backend/services/GitBranchService";
+import "../../../../plugins/git/src/backend/services/GitBranchService";
+import "../../../../plugins/git/src/backend/services/GitSettingsService";
 import {
   git,
   gitService,
@@ -121,6 +125,102 @@ describe("the checkout must contain the folder of the workspace", () => {
     ).rejects.toThrow();
     expect(await readFile(join(elsewhere, "top.txt"), "utf8")).toBe(
       "uncommitted\n"
+    );
+  });
+
+  describe("a submodule, whose main checkout git lists by its git directory", () => {
+    let module: string;
+    let linked: string;
+    let gitDir: string;
+
+    beforeEach(() => {
+      git(
+        repo,
+        ...["-c", "protocol.file.allow=always"],
+        ...["submodule", "add", "-q", elsewhere, "module"]
+      );
+      module = join(repo, "module");
+      linked = join(workspaces.root, "linked");
+      git(module, "worktree", "add", "-q", "-b", "side", linked);
+      gitDir = join(repo, ".git", "modules", "module");
+      expect(git(module, "worktree", "list", "--porcelain")).toContain(
+        `worktree ${gitDir}\n`
+      );
+    });
+
+    it.each(["main", "linked"])(
+      "lists the working folders when the workspace is the %s checkout",
+      async (kind) => {
+        const own = kind === "main" ? module : linked;
+        const workspaceId = await workspaces.create(own);
+        const { worktrees } = await gitService().worktrees(workspaceId);
+        expect(
+          worktrees.map(({ path, main, current }) => ({ path, main, current }))
+        ).toEqual(
+          [
+            { path: module, main: true, current: own === module },
+            { path: linked, main: false, current: own === linked },
+          ].sort((a, b) => Number(b.current) - Number(a.current))
+        );
+        for (const { path, branch } of worktrees) {
+          await writeFile(join(path, "top.txt"), `edit of ${path}\n`);
+          const status = await gitService().status(workspaceId, {
+            worktree: path,
+          });
+          expect(status.branch).toBe(branch);
+          expect(status.entries.map((entry) => entry.path)).toEqual(["top.txt"]);
+        }
+      }
+    );
+
+    it("creates and removes a managed worktree beside the working folder", async () => {
+      const branches = Service.get<GitBranchService>("harness-git-branch");
+      const workspaceId = await workspaces.create(module);
+      const added = await branches.addWorktree(workspaceId, "extra");
+      if (!added.ok) throw new Error(added.error.message);
+      expect(added.path.startsWith(gitDir)).toBe(false);
+      const { worktrees } = await gitService().worktrees(workspaceId);
+      expect(
+        worktrees.find(({ path }) => path === added.path)?.managed
+      ).toBe(true);
+      expect(
+        await branches.removeWorktree(workspaceId, module)
+      ).toMatchObject({ ok: false, error: { code: "worktree-is-main" } });
+      expect(
+        await branches.removeWorktree(workspaceId, added.path)
+      ).toMatchObject({ ok: true });
+    });
+
+    it.each(["another repository", "a plain folder", "a missing folder"])(
+      "refuses a core.worktree that names %s",
+      async (kind) => {
+        const target =
+          kind === "another repository"
+            ? elsewhere
+            : join(workspaces.root, "plain");
+        if (kind === "a plain folder") {
+          await mkdir(target);
+          await writeFile(join(target, "top.txt"), "uncommitted\n");
+        }
+        // The linked checkout stays valid, so its list is still answered.
+        const workspaceId = await workspaces.create(linked);
+        git(module, "config", "core.worktree", target);
+        const { worktrees } = await gitService().worktrees(workspaceId);
+        expect(worktrees.map(({ path }) => path)).toEqual([linked, gitDir]);
+        for (const worktree of [target, gitDir]) {
+          await expect(
+            gitService().status(workspaceId, { worktree })
+          ).rejects.toThrow();
+          await expect(
+            gitService().discard(workspaceId, "top.txt", { worktree })
+          ).rejects.toThrow();
+        }
+        if (kind !== "a missing folder") {
+          expect(await readFile(join(target, "top.txt"), "utf8")).toBe(
+            "uncommitted\n"
+          );
+        }
+      }
     );
   });
 });

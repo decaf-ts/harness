@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PLUGIN_DIRS } from "./plugin-dirs.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
@@ -82,7 +83,7 @@ const { startHarnessServer } = await import(
   pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
-const server = await startHarnessServer();
+const server = await startHarnessServer({ pluginDirs: PLUGIN_DIRS });
 const plugins = await (await fetch(`${BASE}/plugins`)).json();
 const enabled = plugins.filter((entry) => entry.enabled).length;
 console.log(`P9V_REAL_HARNESS_READY ${BASE} plugins=${plugins.length} enabled=${enabled}`);

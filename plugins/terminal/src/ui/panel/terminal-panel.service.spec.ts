@@ -10,6 +10,7 @@ import {
   HARNESS_UI_API_BASE,
   HarnessPreferencesService,
   HarnessRightPanelComponent,
+  WORKSPACE_BOTTOM_KEY,
   WorkspaceService,
   registerRightPanelEntry,
   setRightPanelGuests,
@@ -17,9 +18,10 @@ import {
 import { TerminalComponent } from "../components/terminal/terminal.component";
 import { resetTerminalConnections } from "../transport/terminal-live.connection";
 import { TERMINAL_PTY_TRANSPORT } from "../transport/terminal-pty.transport";
+import { isBottomTerminal } from "../../shared/live";
 import type { TerminalInfo, TerminalStreamOptions, TerminalWatchRequest } from "../../shared/live";
 import { DcfHarnessTerminalPanelService, TERMINAL_PANEL_HOOKS } from "./terminal-panel.service";
-import { TERMINAL_PANEL_ID, resetTerminalTabs } from "./terminal-tabs";
+import { TERMINAL_PANEL_ID, nameTerminalTab, resetTerminalTabs } from "./terminal-tabs";
 
 vi.mock("@xterm/xterm", async () => await import("../testing/xterm.stub"));
 vi.mock("@xterm/addon-fit", async () => await import("../testing/xterm.stub"));
@@ -236,6 +238,21 @@ describe("terminal tabs of the right panel", () => {
     expect(server.liveClose).toHaveBeenCalledTimes(2);
   });
 
+  it("names no tab and takes no number for the terminal of the bottom part", async () => {
+    nameTerminalTab({ id: "bottom.w1", kind: "user", shellName: "bash", sessionId: "s1" } as TerminalInfo);
+    await openTerminals(1);
+    expect(titles()).toEqual(["bash"]);
+  });
+
+  it("knows the terminal of the bottom part by the key the page gives it, and leaves its place to a tab", async () => {
+    expect(isBottomTerminal(`${WORKSPACE_BOTTOM_KEY}w1`)).toBe(true);
+    server.limit = 1;
+    server.add(`${WORKSPACE_BOTTOM_KEY}w1`);
+    server.emit();
+    await settle();
+    expect(card().getAttribute("aria-disabled")).toBeNull();
+  });
+
   it("C10 the card follows the server's limit", async () => {
     server.limit = 1;
     await openTerminals(1);
@@ -249,6 +266,8 @@ describe("terminal tabs of the right panel", () => {
     await menu("bash", "terminal-pin-global");
     expect(server.pin).toHaveBeenCalledWith(expect.any(String), id, "global");
 
+    // The one of the bottom part of the page is listed first and gets no tab and no number.
+    server.add("bottom.w1", { sessionId: "s2" });
     server.add("kept", { sessionId: "s2" });
     server.add("ended", { sessionId: "s2", state: "exited" });
     server.attach.mockClear();

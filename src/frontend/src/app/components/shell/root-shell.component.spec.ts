@@ -20,10 +20,12 @@ import {
   requestRightPanelEntry,
 } from '@harness/ui';
 import { RootShellComponent } from './root-shell.component';
+import { classSet } from './shell-spec-helpers';
 import { ShellSlotDirective } from './slot.directive';
 import { loadSidebarState, saveSidebarState } from './store/sidebar-state';
 import { SHELL_LAYOUT_PERSIST_NAME, defaultShellLayout, normalizeShellLayout } from './store/shell-layout.store';
 import { rootShellTheme } from './theme';
+import { SHELL_FOOTER_MIN_HEIGHT } from './types';
 
 @Component({
   standalone: true,
@@ -330,6 +332,44 @@ describe('RootShellComponent', () => {
     expect(shell.rightExpanded()).toBe(true);
     expect(shell.rightPosition()).toBe('top');
     expect(shell.footerVisibility()).toBe(true);
+  });
+
+  it('gives a usable height to a footer stored as a status bar and keeps one the user chose', () => {
+    const height = defaultShellLayout().footer.height;
+    expect(height).toBeGreaterThanOrEqual(SHELL_FOOTER_MIN_HEIGHT);
+    expect(normalizeShellLayout({ footer: { visibility: false, height: 36 } }).footer).toEqual({ visibility: false, height });
+    expect(normalizeShellLayout({ footer: { height: 300 } }).footer.height).toBe(300);
+  });
+
+  it('toggles the footer from the top region, before the right sidebar button, when there is no header', () => {
+    stubViewport(1400);
+    const { fixture, el, shell } = create();
+    shell.headerEnabled.set(false);
+    fixture.detectChanges();
+    const toggle = btn(el, 'root-shell-top-footer-toggle');
+    const right = btn(el, 'root-shell-top-right-toggle');
+    expect(q(el, 'p-top')!.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toggle.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(classSet(toggle.className)).toEqual(classSet(right.className));
+    expect(toggle.getAttribute('aria-label')).toBe(shell.footerToggleLabel());
+    expect(toggle.getAttribute('aria-controls')).toBe(q(el, 'root-shell-footer')!.id);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(grid(el).style.getPropertyValue('--rs-footer')).toBe('0px');
+    const content = q(el, 'p-footer');
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    // A track of the center column: main gives the height, nothing floats.
+    expect(grid(el).style.getPropertyValue('--rs-footer')).toBe(`${shell.footerHeight()}px`);
+    expect(q(el, 'root-shell-footer')!.getAttribute('aria-label')).toBe(shell.footerToggleLabel());
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(grid(el).style.getPropertyValue('--rs-footer')).toBe('0px');
+    // Hidden, not removed.
+    expect(q(el, 'p-footer')).toBe(content);
   });
 
   it('normalizes a partial snapshot over the defaults', () => {

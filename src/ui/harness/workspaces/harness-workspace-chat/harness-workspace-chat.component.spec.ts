@@ -264,6 +264,10 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
   const EN_JSON = JSON.parse(
     readFileSync(join(process.cwd(), 'src/assets/i18n/en.json'), 'utf8')
   ) as Record<string, any>;
+  // The texts of the custom commands are in their plugin; the application loads them with its own.
+  EN_JSON['settings'].commands = JSON.parse(
+    readFileSync(join(process.cwd(), '../../plugins/commands/src/ui/i18n/en.json'), 'utf8')
+  ).settings.commands;
 
   function lookup(key: string, params?: Record<string, unknown>): string {
     let value: any = EN_JSON;

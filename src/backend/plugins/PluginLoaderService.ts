@@ -43,6 +43,7 @@ import { Injectables } from "@decaf-ts/injectable-decorators";
 import { satisfies, validRange } from "semver";
 import type { Model, ModelConstructor } from "@decaf-ts/decorator-validation";
 import type {
+  PanelContribution,
   PluginContribution,
   PluginDefinition,
 } from "@decaf-ts/ui-decorators/plugin";
@@ -98,6 +99,7 @@ import {
   type PluginEffectSummary,
   type PluginLoadingMode,
   type PluginRuntimeState,
+  type PluginSettingsSection,
   type PluginStatus,
   type PluginUnwindFailure,
   type ResolvedBundle,
@@ -2340,6 +2342,45 @@ export class PluginLoaderService extends Service {
    */
   get contributionRegistry(): ContributionRegistry {
     return this.contributions;
+  }
+
+  /**
+   * @description Settings sections of the installed plugins, on or off
+   * @summary Only the plugins whose manifest declares `settings` are listed. The registered `@panel`
+   * gives the texts and the order of a plugin that is on; the manifest gives those of one that is
+   * off, whose code is never loaded for this.
+   * @return {PluginSettingsSection[]} the sections, by order and then by plugin id.
+   * @method
+   */
+  settingsSections(): PluginSettingsSection[] {
+    return [...this.installed.values()]
+      .flatMap(({ plugin }): PluginSettingsSection[] => {
+        const declared = plugin.manifest.settings;
+        if (!declared || this.isUninstalled(plugin.name)) return [];
+        const pluginId = plugin.manifest.id ?? plugin.name;
+        const live = this.contributions
+          .contributions(pluginId)
+          .find(({ kind, id }) => kind === "panel" && id === declared.id) as
+          | PanelContribution
+          | undefined;
+        const { title, description, order } = live ?? declared;
+        return [
+          {
+            pluginId,
+            id: declared.id,
+            title: title ?? declared.title,
+            ...(description !== undefined ? { description } : {}),
+            ...(order !== undefined ? { order } : {}),
+            enabled: live !== undefined,
+          },
+        ];
+      })
+      .sort(
+        (left, right) =>
+          (left.order ?? Number.MAX_SAFE_INTEGER) -
+            (right.order ?? Number.MAX_SAFE_INTEGER) ||
+          left.pluginId.localeCompare(right.pluginId)
+      );
   }
 
   /**
@@ -5643,7 +5684,7 @@ export class PluginLoaderService extends Service {
     const plugins: InstalledPlugin[] = [];
     for (const directory of [...new Set(directories)]) {
       const plugin = await this.readPackage(directory, loadingMode, log);
-      if (plugin) plugins.push(plugin);
+      if (plugin && !plugin.manifest.reference) plugins.push(plugin);
     }
     return plugins;
   }
@@ -5744,6 +5785,23 @@ export class PluginLoaderService extends Service {
     const localUserOnly =
       typeof pluginRecord.localUserOnly === "boolean"
         ? pluginRecord.localUserOnly
+        : undefined;
+    const rawSettings = pluginRecord.settings;
+    const settings =
+      typeof rawSettings?.id === "string" &&
+      rawSettings.id.trim().length &&
+      typeof rawSettings.title === "string" &&
+      rawSettings.title.trim().length
+        ? {
+            id: rawSettings.id.trim(),
+            title: rawSettings.title.trim(),
+            ...(typeof rawSettings.description === "string"
+              ? { description: rawSettings.description }
+              : {}),
+            ...(Number.isFinite(rawSettings.order)
+              ? { order: rawSettings.order as number }
+              : {}),
+          }
         : undefined;
     const rawConfig =
       pluginRecord.config &&
@@ -5856,7 +5914,9 @@ export class PluginLoaderService extends Service {
         ...(inject !== undefined ? { inject } : {}),
         ...(entry ? { entry } : {}),
         ...(localUserOnly !== undefined ? { localUserOnly } : {}),
+        ...(pluginRecord.reference === true ? { reference: true } : {}),
         ...(rawCompatibility ? { compatibility: rawCompatibility } : {}),
+        ...(settings ? { settings } : {}),
         ...(config ? { config } : {}),
       },
     };

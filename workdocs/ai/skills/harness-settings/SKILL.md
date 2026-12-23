@@ -13,7 +13,7 @@ A plugin chooses by how much the page must be customised.
 
 | The page | Give | Code of ours | Reference plugin | Read |
 |:--|:--|:--|:--|:--|
-| One form: fields, switches, selects | `settings`: the model | the model, no component | `terminal` (declaration), `browser` (the model class only: its registry entry is the old way) | [model](./references/model.md) |
+| One form: fields, switches, selects | `settings`: the model | the model, no component | `dummy` (the smallest whole one), `terminal` (declaration), `browser` (the model class only: its registry entry is the old way) | [model](./references/model.md) |
 | Parts that work together: a list and the form of the selected item, models, buttons, windows | `layout`: a loader of a layout model | layout, components, a service | `providers` | [layout](./references/layout.md) |
 
 Start with the model. A section is not obliged to be a layout.
@@ -25,12 +25,14 @@ One class per plugin, `plugins/<id>/src/ui/plugin.ts`, extends `HarnessPlugin` (
 | Member | Meaning |
 |:--|:--|
 | `id` | manifest id: key of the section (`/settings/<id>`), of its routes and of the on/off state |
-| `settings` | the model class, drawn as a form; `@panel` on the model gives `title` and `order` |
+| `settings` | the model class, drawn as a form; `@panel` on the model gives `title`, `description` and `order`, through the server catalogue |
 | `layout` | `() => Promise<new () => Model>`, imported when the section opens; `@panel` on the plugin class gives `title` and `order`. With both members, the layout is drawn |
 | `loadSettings(api)` | `GET /<id>/settings`; model sections only. Override to remember or convert |
 | `saveSettings(api, values)` | `PUT /<id>/settings` with the fields of the model only; model sections only. Answer a JSON object, or the call rejects even on 200 |
 | `texts` | `{ en, pt }` of the plugin, under the texts of the application. They stay while the plugin is off |
 | `providers`, `start()` | the injector of the plugin, which lives while it is on |
+
+The smallest whole example is `plugins/dummy`: `src/shared/models/DummySettings.ts`, `src/backend/settings.{service,controller}.ts`, `src/backend/bundle.ts`, `src/ui/plugin.ts` and `tests/unit/bundle.test.ts`. It is a reference, not installed: it does not show on the page.
 
 The model, from `plugins/terminal/src/ui/plugin.ts`:
 
@@ -53,7 +55,15 @@ export class ProvidersPlugin extends HarnessPlugin {
 }
 ```
 
-Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section from that list: write no entry by hand. Layout sections come after Commands, model sections after Git, each group by `order`. A new plugin also needs the `ui` and `ui/shell` paths of `harness-ui-components` (wiring table).
+Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section: write no entry by hand. Layout sections come after Skills, model sections after Git, each group by `order`.
+
+**A model section exists because the server lists it.** The page reads the `settings` list of `GET /plugins/ui-contributions` and matches each item with the `HarnessPlugin` of the same id, which gives the form, the load and the save. To be listed, on or off, the plugin declares in `package.json` a copy of the `@panel` of its model (the server never loads the code of a plugin that is off):
+
+```json
+"decaf": { "plugin": { "settings": { "id": "terminal.settings", "title": "Terminal", "description": "...", "order": 60 } } }
+```
+
+Without this block the section does not show. The server reads it when it starts. A layout section does not need it: it still comes from the generated list. A new plugin also needs the `ui` and `ui/shell` paths of `harness-ui-components` (wiring table).
 
 | With the plugin off | |
 |:--|:--|
@@ -62,7 +72,9 @@ Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.gener
 
 The injector: a service of a panel is a plain `@Injectable()` in `providers`, so it dies with the plugin. The settings section is drawn **outside** that injector, so a service the section injects is `@Injectable({ providedIn: "root" })` (`DcfHarnessProvidersService`): it cannot use `providers` of the plugin and must hold nothing that has to die with it. What the rest of the application asks a plugin (the chat asks providers) is a token provided in `app.config.ts` (`provideHarnessProviders()`).
 
-Old, do not copy: sections written by hand in the registry (`browser`, `webhooks`, `workflow`, `skills`, `commands`, `hooks`, `genui`, `memory`, `modlens`, `git`, the Files and Workspace groups; `genui`, `memory` and `modlens` do not even load or save). `above`, `below` and groups inside General exist only there: a plugin that needs them uses a layout.
+Old, do not copy: sections written by hand in the registry (`browser`, `webhooks`, `workflow`, `skills`, `hooks`, `genui`, `memory`, `modlens`, `git`, the Files group; `genui`, `memory` and `modlens` do not even load or save). `above`, `below`, tabs and groups exist only there: a plugin that needs them uses a layout. The General section is declared by its plugins (`GENERAL_SECTION` of `core`, `WORKSPACE_SECTION` of `workspaces`), because the contract has no tabs, no groups, no save on change and no group in the section of another plugin; the registry only puts them together.
+
+How the page is laid out (tabs outside, title above the card, one card per group): [components](./references/components.md).
 
 ## 3 to 6
 
@@ -76,14 +88,16 @@ Old, do not copy: sections written by hand in the registry (`browser`, `webhooks
 ## 7. Before reporting done
 
 - One `@table` settings model, registered with `ctx.registerModel(...)`; no `interface XSettings`, hand-made form or `POST /plugins/:id/config` for what the user edits.
-- `npm run plugin-list` run; no entry written by hand; `en` and `pt` texts for title, labels and `settings.off.about.<id>`.
+- `npm run plugin-list` run; no entry written by hand; `decaf.plugin.settings` in `package.json` for a model section; `en` and `pt` texts for title, labels and `settings.off.about.<id>`.
 - Tests, each proving one thing:
 
 | Proof | Example |
 |:--|:--|
 | Load and save through the section | `src/frontend/src/app/pages/settings/plugin-settings.registry.spec.ts`, `terminal settings section` |
-| The server refuses bad values | `tests/unit/plugins/terminal/terminal-settings-service.test.ts` |
+| The server refuses bad values | `plugins/dummy/tests/unit/bundle.test.ts`, `tests/unit/plugins/terminal/terminal-settings-service.test.ts` |
 | What was saved survives a restart | `tests/integration/plugins/model-settings.test.ts` |
+| The manifest repeats the `@panel` | `plugins/dummy/tests/unit/bundle.test.ts`, `tests/unit/structure/terminal-plugin-structure.test.ts` |
+| The catalogue changes with the form open: what was typed stays | `src/frontend/src/app/components/main/main.component.spec.ts`, `section of the server catalogue` |
 | Off: only the switch, nothing read | `src/frontend/src/app/components/main/main.component.spec.ts`, `providers settings` |
 
 - The page was looked at in the running application, or the report says it was not.

@@ -13,9 +13,114 @@ A plugin is an npm package under `plugins/<name>/` (workspace) with a
 `src/shared` (isomorphic models and contracts), `src/backend` (server side and
 registration) and `src/ui` (its Angular components, in `src/ui/components/<name>/`;
 folder rules, naming and wiring in skill `harness-ui-components`; component folder and file names never
-repeat `harness` or the plugin name: its section Folder and names). Reference model: `plugins/dummy` (smallest plugin:
-one `@panel` plus one Nest controller). Always copy its layout; do not invent
-a new one.
+repeat `harness` or the plugin name: its section Folder and names). Reference model: `plugins/dummy`, the smallest complete
+plugin: one tab of the right panel, one Nest route, one command and a settings page. Always copy its layout; do not invent a new one. It is
+only an example: `decaf.plugin.reference: true` in its `package.json` keeps it out of the server and of the application.
+
+## Where each side registers
+
+Two sides, and each registers in its own plugin. The page says which places it has; a plugin asks for one of them by name.
+
+| Side | Says | File | Real example |
+|:--|:--|:--|:--|
+| The plugin that owns the page | "this page has these places (slots)" | `plugins/<owner>/src/ui/slots.ts` and `plugin.ts` | `plugins/workspaces/src/ui/` |
+| The plugin that adds something | "put my panel in that place" | `plugins/<id>/src/ui/panels.ts` and `plugin.ts` | `plugins/terminal/src/ui/`; the smallest one is `plugins/dummy/src/ui/` |
+
+### The page side: declare the places
+
+Example: the bottom part of the Workspace page.
+
+1. The page model mounts an empty host in a region of the shell, `src/frontend/src/app/pages/workspace/WorkspacePageModel.ts`.
+   It says nothing about who fills it:
+
+```ts
+@uislot(DcfHarnessWorkspacesBottomComponent)
+override footer!: string;
+```
+
+2. The host and its registry, `src/ui/harness/workspaces/bottom/`: `bottom.registry.ts` keeps the entry
+   (`registerWorkspaceBottomEntry`, which returns how to take it back), `bottom.component.ts` draws it.
+3. The slot gets its name and its owner, `plugins/workspaces/src/ui/slots.ts` (shortened) and `plugin.ts`:
+
+```ts
+export const WORKSPACE_SLOTS: PanelSlots = {
+  "workspace.dock.bottom": (entry) => registerWorkspaceBottomEntry({ ...entryOf(entry), labelKey: entry.panel.title ?? entry.panel.id }),
+};
+
+export class WorkspacesPlugin extends HarnessPlugin {
+  readonly id = "workspaces";
+  override start(): void {
+    inject(DestroyRef).onDestroy(registerPanelSlots(WORKSPACE_SLOTS));
+  }
+}
+```
+
+### The plugin side: ask for a place
+
+Example: the terminal in that bottom part. `plugins/terminal/src/ui/panels.ts` (shortened), then the class in `plugin.ts` lists it:
+
+```ts
+@panel({
+  id: "terminal.bottom",
+  pluginId: "terminal",
+  slot: "workspace.dock.bottom",
+  title: "harness.workspace.rightPanel.terminal.label",
+  component: "TerminalComponent",
+  props: { settingsKey: "terminal", hostInputs: ["sessionId", "workspaceId"] },
+})
+export class TerminalBottomPanel {
+  static readonly components = {
+    TerminalComponent: () => import("./components/terminal/terminal.component").then((m) => m.TerminalComponent),
+  };
+}
+
+export class TerminalPlugin extends HarnessPlugin {
+  readonly id = "terminal";
+  override readonly panels = [TerminalPanel, TerminalBottomPanel];
+}
+```
+
+- `components` maps the name in `component` to its own `import()`: never a static import of a component.
+- `hostInputs` names the inputs the host gives to the component; each must exist in it.
+- Functions (one tab per item, limit, close, menu, badge, restore) go in one static `hooks` of the class: `TerminalPanel`, same file.
+
+### What joins them
+
+| File | Does |
+|:--|:--|
+| `plugins/<id>/src/ui/shell.ts` | exports the plugin class; it and all it reaches import no component |
+| `bin/plugin-list.mjs` (`npm run plugin-list`; also run by `npm start`, the builds and `test:frontend`) | writes `src/frontend/src/app/plugins/plugins.generated.ts`, the list of the plugins that have `src/ui/plugin.ts`, references left out. Never edited by hand |
+| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()` and the settings section |
+| `plugins/core/src/ui/plugin/provide.ts` | turns each plugin of the list on and off with the server; off, its injector is destroyed and its texts stay |
+| `plugins/core/src/ui/plugin/panels.ts` | gives each panel to the owner of its slot, in any order of arrival; a panel whose slot has no owner is ignored |
+
+The core knows no page and no slot: never add one there. The application names no plugin.
+
+### The slots that exist today
+
+All belong to the workspaces plugin (`plugins/workspaces/src/ui/slots.ts`).
+
+| Slot | Place | `props` | While the plugin of the panel is off |
+|:--|:--|:--|:--|
+| `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey` | the card stays, dimmed |
+| `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab | nothing |
+| `chat-region.footer.branch` | branch seat under the chat; one component | `hostInputs` | nothing |
+| `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
+
+In a place for one component the last panel registered wins. What a tab of the right panel can do is in
+`src/ui/harness/right-panel/harness-right-panel/README.md`; the bottom part, in `src/ui/harness/workspaces/bottom/README.md`.
+
+**A new page adds its own** in the plugin that owns it: a host component and its registry in that plugin's `src/ui` (copy `bottom/`;
+the ones of the Workspace page are in `src/ui/harness` because they came first), the host mounted by the page model with `@uislot`,
+and `"<page>.<place>"` declared with `registerPanelSlots` in `start()`. `entry.injector` is `null` while the plugin of the panel is off: the
+owner decides what stays. Then add the row to the table above. `tests/unit/structure/plugin-list.test.ts` stops the application from
+naming a plugin: the import of the host by the page model needs an exception there, as `WORKSPACES_CONTRACT` is.
+
+**Settings** register in another way, through the server catalogue and `decaf.plugin.settings` of `package.json`: skill
+`harness-settings`; the smallest example is `plugins/dummy`, a full one `plugins/terminal`.
+
+**Old, do not copy:** git (`registerPluginPanels(...)` in `WorkspacePageModel` and a `provide...()` in `app.config.ts`); files and browser
+(`src/frontend/src/app/plugins/*-panel.registration.ts`).
 
 ## What to create, and where to read how
 
@@ -38,51 +143,52 @@ Authoritative docs (read before non-trivial work):
 
 ## 1. Scaffold
 
-Preferred: the scaffolder shipped by `@decaf-ts/integrations`.
+Copy `plugins/dummy` to `plugins/<id>/` (the root workspaces already take `plugins/*`), without `dist`, `node_modules` and
+`.decaf-scaffold.json`. Then:
 
-```bash
-npx decaf-plugin my-plugin --description "..."            # id derived from name
-npx decaf-plugin @decaf-ts/notes --id notes --dir notes --offline
-```
+1. Remove `reference` from `decaf.plugin` in `package.json`: with it the copy is never installed.
+2. Rename the package, `decaf.plugin.id`, `decaf.plugin.settings`, the table and the identifiers. A plugin
+   with no settings also removes what section 2 marks with (s), and what `ping.controller.ts` reads from them.
+3. Add it to the list of the `build:plugins` script.
+4. Wire its `src/ui`: table of `harness-ui-components` (the dummy itself is not wired). Do this before the next step, which makes the application import it.
+5. Run `npm run plugin-list`.
 
-Options: `-d/--dir`, `--id`, `--template-source`, `--template-path`,
-`--template-ref`, `--offline`, `--dry-run`, `--cache-dir`. Use `--dry-run` first.
-`plugins/dummy/.decaf-scaffold.json` records an example run (template
-`plugin/v2`, `pluginApiVersion: 2`).
-
-Manual alternative: copy `plugins/dummy` and rename package, `decaf.plugin.id`
-and identifiers. Place the package in `plugins/<id>/` (the root workspaces already take
-`plugins/*`) and add it to the list of the `build:plugins` script.
+The scaffolder of `@decaf-ts/integrations` (`npx decaf-plugin`) still writes the previous structure, without `plugin.ts`,
+`shell.ts` and `panels.ts` in `src/ui`: do not use it for a plugin of this repository.
 
 ## 2. Layout (copy from dummy)
 
 ```
 plugins/<id>/
-  package.json        decaf.plugin manifest, exports, scripts
+  package.json        decaf.plugin manifest (its `settings` (s)), exports, scripts
   tsconfig.json  eslint.config.js  jest.config.cjs
   AGENTS.md           boundaries (copy dummy's, adjust names)
   src/
-    shared/           decorated models + pure types, imported by BOTH sides
-      models/<Name>.ts     decorated models: settings, @panel / @page / @flow metadata
-      constants/tables.ts  table names, prefixed with harness_
-      plugin.ts         defineBundle({ name, contributions, register })
+    shared/           what BOTH sides use: models, contracts, constants; no node:*, @nestjs/*, @angular/*
+      models/<Name>.ts     decorated models; <Plugin>Settings.ts (s) has the defaults too
+      constants/tables.ts  table names, prefixed with harness_ (s)
       index.ts
-    backend/          server only: services, controllers, tools, models
+    backend/          server only: services, controllers, tools
+      bundle.ts         defineBundle({ name, register })
+      <name>.controller.ts  settings.controller.ts (s)  settings.service.ts (s)
       index.ts
-      <name>.controller.ts
-    ui/               client entry (./ui): components/<name>/, transport/, helpers/; never imports backend/
-      public-api.ts     (or index.ts)
+    ui/               Angular only; never imports backend/
+      plugin.ts         the class that extends HarnessPlugin; `settings` and `saveSettings` (s)
+      panels.ts         one class with @panel per place it asks for
+      shell.ts          the light entry: exports the plugin class
+      public-api.ts     the ./ui entry: exports the components
+      components/<name>/  transport/  i18n/{en,pt}.json
     index.ts          re-exports shared + backend
   theme/<id>.css      CSS-only theming (optional)
   assets/             images, fonts, locale files
   skills/             skills shipped with the plugin
-  tests/unit/         *.test.ts only; Angular specs (*.spec.ts) stay beside their source in src/ui
+  tests/unit/         *.test.ts of the server side; Angular specs (*.spec.ts) stay beside their source in src/ui
 ```
 
-Rules from `plugins/dummy/AGENTS.md`:
+Rules:
 
-- Do not import host internals. Use `@decaf-ts/ui-decorators/plugin`,
-  `@decaf-ts/integrations/plugins`, `@decaf-ts/integrations/plugins/sdk`.
+- Do not import host internals. The backend uses `@decaf-ts/ui-decorators/plugin`,
+  `@decaf-ts/integrations/plugins`, `@decaf-ts/integrations/plugins/sdk`; the UI, `@decaf-ts/harness-core/ui/shell`.
 - Every registration must be disposable through the host context.
 - Theming is CSS-first; never generate a theme class or wrapper.
 - Failures are `BaseError` subclasses; never raw `Error`, never `console.*`.
@@ -119,7 +225,7 @@ Rules from `plugins/dummy/AGENTS.md`:
 "decaf": { "plugin": {
   "apiVersion": 2,
   "id": "<id>",
-  "capabilities": ["panels", "controllers"],
+  "capabilities": ["panels", "models", "controllers"],
   "entry": "./dist/index.js"
 }}
 ```
@@ -134,6 +240,8 @@ Rules from `plugins/dummy/AGENTS.md`:
   dependencies leave the plugin `pending` (`missingDependencies`), and cycles
   fail with the cycle path. The host also fails closed on duplicate ids and bad
   manifest/dependency metadata.
+- `reference: true` marks an example to copy: scanning a folder skips it, and only a directory given in `pluginDirs` loads it. Never in
+  a plugin of the product.
 - v1 `bundles` list is still supported as an escape hatch.
 - The package `exports` should expose `.`, `./shared`, `./backend`, `./ui`
   (see `plugins/terminal/package.json`) so each side imports only its part. With
@@ -169,20 +277,27 @@ Boot-time limit: models and controllers must be registered before the Nest
 module is built. Tools, skills, prompts, handlers, providers and UI
 contributions are reversible at runtime.
 
-Minimal bundle (dummy):
+Minimal bundle, `plugins/dummy/src/backend/bundle.ts` (shortened; `contributions` is only for metadata the server publishes):
 
 ```ts
 export const dummyBundle = defineBundle({
   name: "dummy",
-  contributions: [DummyPingPanel],
-  register(ctx) {
-    ctx.effect(ctx.registerController(DummyController));
+  register(context: PluginContext): void {
+    const ctx = context as ControllerCapableContext & ModelCapableContext & CommandCapableContext;
+    if (typeof ctx.registerModel === "function") {
+      ctx.effect(ctx.registerModel(DummySettings));
+    }
+    if (typeof ctx.registerController === "function") {
+      ctx.effect(ctx.registerController(DummyController));
+      ctx.effect(ctx.registerController(DummySettingsController));
+    }
+    // ... the `dummy.echo` command
   },
 });
 export default dummyBundle;
 ```
 
-Controller (dummy): plain Nest `@Controller("dummy") @Get("ping")`.
+Controller: plain Nest, `plugins/dummy/src/backend/ping.controller.ts` (`@Controller("dummy")`, `@Get("ping")`).
 
 Heavier backend example: `plugins/terminal/src/backend/` (services with
 `@service(...)`, tool, controller, SSE, persisted model, `bundle.ts`).
@@ -201,99 +316,23 @@ Heavier backend example: `plugins/terminal/src/backend/` (services with
 - **A child process never receives** the harness's own variables nor the keys of the model providers, declared names included.
   Example: `plugins/terminal/src/backend/pty/environment.ts`.
 
-## 5. Frontend side: how UI is attached
+## 5. Frontend side: the rest
 
-The merged client shell (`src/frontend`) does not host plugin apps or mount
-generic plugin panel/page outlets. Plugins contribute metadata; the server
-publishes it and the merged client consumes it through explicit registries.
+Slots and panels: "Where each side registers", at the top.
 
-Flow: decorators -> loader v2 scan -> server `ContributionRegistry` ->
-`GET /plugins/ui-contributions` (+ SSE `plugin.catalog`) -> client
-`ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`)
-and the Workspace right-panel registry
-(`src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`).
-
-### Host slots and plugin vocabulary
-
-The plugin v1 vocabulary published in the server catalog is `sidebar`, `dock`,
-`chat-region`, `pages`, `desktop.overlay`; dotted sub-slots (for example
-`sidebar.right.pane.tab`) resolve to their root. The merged client shell has no
-plugin panel/page/overlay outlet, so those catalog slots are not mounted
-generically. There is no `slot-vocabulary.ts` file in the merged tree.
-
-The merged host shell has its own framework-neutral slot registry in
-`src/ui/slots` (`@harness/slots`, kinds `single`, `keyed`, `list`, `chain`,
-`hoc`) with shell regions `shell.top`, `shell.main`, `shell.bottom`,
-`shell.footer`, `shell.right`, and `shell.absolute`. Page models fill them with
-`@uislot(Component, slot?, props?, options?)`
-(`src/ui/slots/layout-model.ts`) through `PageSlotsService`
-(`src/frontend/src/app/services/page-slots.service.ts`), rendered by
-`SlotOutletComponent`. This is not a plugin slot API.
-
-The Workspace right panel is a separate ordered, signal-reactive registry
-(`registerRightPanelEntry` in `src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`).
-**The plugin declares what it adds; the application names no plugin.**
-
-- One class per plugin, `plugins/<id>/src/ui/plugin.ts`, that extends `HarnessPlugin` (`@decaf-ts/harness-core/ui/shell`) and
-  is exported from the plugin's light `ui/shell` entry. It states `id`, `panels`, `texts`, `providers`, `start()` and its settings
-  section (`settings` or `layout`: skill `harness-settings`). References: `plugins/terminal/src/ui/plugin.ts`,
-  `plugins/providers/src/ui/plugin.ts`.
-- `npm run plugin-list` writes the list of the application (also run by `npm start`, the builds and `test:frontend`). On and off
-  follow the server: off, the screens leave and the injector of the plugin is destroyed; the texts and the dimmed card of the
-  right panel stay.
 - A service of a panel is a plain `@Injectable()` listed in `providers`: with `providedIn: "root"` it outlives the plugin. A
   service of the settings section is the exception (skill `harness-settings`, section 2).
-
-- One light class per panel, with `@panel` and a static `components` map from the component name to its own
-  `import()`, exported from the plugin's `ui/shell`. Never a static import of a component.
-- A slot without a host is ignored (`plugins/core/src/ui/plugin/panels.ts`).
-- Git still works the older way, with `registerPluginPanels(...)` in `WorkspacePageModel` and its own `provide...()` in
-  `app.config.ts`: do not copy that.
-
-| Slot | Host | `props` |
-|:--|:--|:--|
-| `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey` |
-| `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab |
-| `chat-region.footer.branch` | branch seat under the chat | `hostInputs` |
-
-A tab that needs functions (one tab per item, limit, close, menu, badge, restore) carries them in one static `hooks` of its
-class: `plugins/terminal/src/ui/panels.ts`.
-
-These classes live in `src/ui`, so the server never publishes them and they need no capability. Files and
-browser still register by hand in `src/frontend/src/app/plugins/*-panel.registration.ts`: do not copy that.
-
-What an entry of the right panel can do (several tabs, end of a tab, menu entries, unsaved mark, badge,
-`restore`) is in `src/ui/harness/right-panel/harness-right-panel/README.md`: read it before adding one.
-
-A plugin that is off registers no route.
-
-The plugin only chooses `slot: "..."` in `@panel`/`@page`. There is no `@slot`
-decorator and no plugin slot registry. A new root slot needs a server-side
-vocabulary change and a client outlet/consumer; in the merged shell that
-consumer must be wired explicitly.
-
-### Panel body: two options
-
-1. Decorated model, no Angular code: `@panel({...})` + `@uimodel(...)` + `@uielement(...)` on a `@model()` class. The settings
-   page of a plugin is this, or a layout (`layout` of `HarnessPlugin`) when one form is not enough (skill
-   `harness-settings`).
-
-2. Custom component: set `component: "<ComponentName>"` on the panel (dummy:
-   `slot: "dock"`, `component: "DummyPluginPanelComponent"`). Needed for browser
-   APIs (microphone, canvas, ...). The component lives in the plugin,
-   `plugins/<id>/src/ui/components/<name>/`, exported from the plugin `ui` entry
-   and imported by the client as `@decaf-ts/harness-<id>/ui` (see
-   `harness-ui-components`; reference: `plugins/terminal/src/ui`, imported as
-   `@decaf-ts/harness-terminal/ui`; `plugins/browser/src/ui` predates that layout). In
-   the merged shell there is no generic `PluginUiModuleLoader` or
-   `contribution-renderer`: the component is drawn only in the slots of the table above, through the loader
-   its class carries; a component drawn by name through `@Dynamic()` needs a static import, or tree-shaking
-   drops it.
-
-Ordering: `order` (server catalog sorts by `order`, then `id`) and client
-metadata fields (`weight`, `width`, `layer`, `z`, `position`, `pointerEvents`)
-that have no consumer in the merged shell until the pre-merge panel outlet is
-ported. Same-plugin key replaces; different plugins partition by `pluginId`.
+- A plugin that is off registers no route.
+- **Body of a panel:** a component of the plugin, in `plugins/<id>/src/ui/components/<name>/` (skill `harness-ui-components`). The
+  smallest is `plugins/dummy/src/ui/components/ping/`; a full one, `plugins/terminal/src/ui`, imported as
+  `@decaf-ts/harness-terminal/ui`. A decorated model with no component serves only the settings page (skill `harness-settings`).
+- **Same word, other thing.** `@uislot` and the regions `shell.top`, `shell.main`, `shell.bottom`, `shell.footer`, `shell.right` and
+  `shell.absolute` (`src/ui/slots`, filled by `src/frontend/src/app/services/page-slots.service.ts`) are how a page puts its own parts in the
+  shell. A plugin never asks for one of them.
+- **Catalogue of the server.** `@panel`, `@page`, `@flow`, `@theme` and `@locale` on classes the `entry` exports are published in
+  `GET /plugins/ui-contributions`, read by `src/frontend/src/app/plugins/plugin-activity.provider.ts`. Its slots start with `sidebar`, `dock`,
+  `chat-region`, `pages` or `desktop.overlay`, and the application draws none of them by itself: only the `settings` list is used, by the
+  settings page. The panels of `src/ui/panels.ts` never go there and need no capability.
 
 ### Themes, locales, assets
 
@@ -329,7 +368,8 @@ Activation is allowlist-only. Install does not activate. The plugins of
 - Discovery roots: `plugins.roots` (`PLUGINS__ROOTS__N`), `process.cwd()/node_modules`,
   `~/.decaf-harness/plugins`.
 - Verify: `GET /plugins` (status, `trustModel: "process"`) and
-  `GET /plugins/ui-contributions` (catalog revision includes the panel).
+  `GET /plugins/ui-contributions` (its `settings` list, when the plugin has a settings model). The panels of `src/ui` are not
+  there: look for them on their page.
 
 Trust: an enabled plugin runs in-process with the full service graph,
 environment (LLM credentials) and network. No sandbox. Enable/install are
@@ -345,28 +385,20 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 
 ## 8. Checklist for a new plugin
 
-1. Scaffold or copy `plugins/dummy`; set name, `id`, `capabilities`, `entry`.
+1. Copy `plugins/dummy` (section 1); remove `decaf.plugin.reference`; set name, `id`, `capabilities`, `entry`.
    Then write the list of what the plugin remembers: which items are fields of its settings model,
    which are a list of records, which are not kept. Put it in the plan or the report. "Nothing" is an
    answer to write down, not to assume.
 2. Put decorated models in `src/shared/`, server code in `src/backend/`, and
    UI components in the plugin's `src/ui/components/<name>/`; `src/ui` never
    imports `src/backend`.
-3. Pick the slot from the fixed plugin v1 vocabulary; add `component` only if
-   needed, and wire a custom component into the merged client explicitly (for
-   example the Workspace right-panel registry).
+3. Pick a slot of the table "The slots that exist today" and declare the panel in `src/ui/panels.ts`; list it in the class of
+   `src/ui/plugin.ts`, wire the `ui` and run `npm run plugin-list`.
 4. Register everything through `ctx.effect(...)`.
    State: each `@table` model registered with `ctx.registerModel(...)`; no second settings model;
    search your
    diff for `writeFile`, `.json`, `localStorage`, `ctx.config` and `interface .*Settings`
    before reporting done. Then prove it: save, restart the server, read it back.
 5. Add the package to `build:plugins`.
-6. Build, add to `plugins.enabled`, check `/plugins` and `/plugins/ui-contributions`.
+6. Build, add to `plugins.enabled`, check `GET /plugins` and look at the panel on its page, with the plugin on and off.
 7. Update `PARITY.md` (harness-change rule) and the plugin's `AGENTS.md`.
-
-## Not verified when this skill was written
-
-- Where exactly the pre-merge `chat-region` outlet sat inside the chat page
-  relative to the composer: the merged shell does not port the plugin panel
-  outlet; the workspace chat is composed in `WorkspacePageModel` with
-  `@harness/agent`.

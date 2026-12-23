@@ -5,13 +5,29 @@ In `plugins/core/src/ui/components/settings/`, imported from `@decaf-ts/harness-
 | Component | For | You use it |
 |:--|:--|:--|
 | `DcfHarnessSettingsItemComponent` (`ngx-decaf-harness-settings-item`) | one row: label and help left, control right | as the tag of every model field; in a template for a control of your own |
-| `DcfHarnessSettingsSectionComponent` (`ngx-decaf-harness-settings-section`) | the rows of one model, titled when nested; `gate` hides them behind a switch | as the tag of an `@uichild` model |
+| `DcfHarnessSettingsSectionComponent` (`ngx-decaf-harness-settings-section`) | the rows of one model, with a line between them; titled when nested; `gate` hides them behind a switch | as the tag of an `@uichild` model |
 | `DcfHarnessSettingsFormComponent` (`ngx-decaf-harness-settings-form`) | the settings form of a model | never: the application draws it |
-| `DcfHarnessSettingsCardComponent` (`ngx-decaf-harness-settings-card`) | the card of a settings page | never: the page renders it once |
-| `DcfHarnessSettingsPageComponent` (`ngx-decaf-harness-settings-page`) | container, card, title, tabs | never: the application renders it |
-| `DcfHarnessSettingsTabsComponent` (`ngx-decaf-harness-settings-tabs`) | tabs inside a card | when a layout needs tabs in a card |
+| `DcfHarnessSettingsCardComponent` (`ngx-decaf-harness-settings-card`) | the card of one group, its title above it | never: the application draws one per group |
+| `DcfHarnessSettingsPageComponent` (`ngx-decaf-harness-settings-page`) | container, heading, tabs | never: the application renders it |
+| `DcfHarnessSettingsTabsComponent` (`ngx-decaf-harness-settings-tabs`) | tabs over the cards | when a layout needs tabs |
 | `HarnessThemeSettingsComponent` | the Theme row | only in the Theme tab |
 | `HarnessBrandingAssetRowComponent` | a logo or favicon upload row | only for branding |
+
+## How a page is laid out
+
+| Part | Where |
+|:--|:--|
+| Tabs | at the top, outside every card |
+| Group of fields | one card each, a line between rows and none after the last |
+| Title of a group | above its card, small and muted; never inside, never the same text as the section title |
+| Section without groups | its title above, all its fields in one card |
+| Component under the form (`below`) | a card of its own, titled by `belowHeading`; the component draws neither card nor title |
+| Component over the form (`above`) | a row of the same card |
+| Plugin off, loading, error, not found | a card in the place of the content |
+| Failed save | in the card of its group, with Retry when it saves on change |
+
+The application draws this: a plugin gives fields, texts and components with no card and no outer line. A layout with its own
+frame (`static ownCard`) draws all of it itself: title above, frame below.
 
 A prop of a model field reaches the input only when the settings item declares it as an input: add the missing one in the item.
 

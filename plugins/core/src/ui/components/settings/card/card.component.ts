@@ -1,7 +1,7 @@
 /**
  * @module harness-core/ui/components/settings/card
- * @description Card of every settings page.
- * @summary Owns the card layout of the settings: the title inside the card inset and a content
+ * @description Card of one group of settings.
+ * @summary Owns the card layout of the settings: the title of the group above the card and a content
  * area without inset, so the rows and their dividers reach both card edges. Select panels and
  * menus open past the card. The rows are `ngx-decaf-harness-settings-item`.
  */
@@ -19,7 +19,7 @@ import {
 import {
   AngularEngineKeys,
   DcfCardComponent,
-  DcfCardTitleComponent,
+  DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
@@ -38,7 +38,7 @@ import { harnessSettingsCardTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-settings-card",
   standalone: true,
-  imports: [DcfCardComponent, DcfCardTitleComponent],
+  imports: [DcfCardComponent, DcfTranslatePipe],
   templateUrl: "./card.component.html",
   styleUrl: "./card.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,7 +56,7 @@ export class DcfHarnessSettingsCardComponent implements IDecafComponent {
   /** The library card without its own inset. */
   protected readonly cardTheme = { bodyWrap: (): string => "", bodyContent: "" };
 
-  /** Title text or translation key; no title is drawn while it is empty. */
+  /** Title of the group over the card, as text or translation key; none is drawn while it is empty. */
   readonly title = input<string | undefined>();
   /** Caller-provided classes joined to the card. */
   readonly className = input("");
@@ -68,6 +68,8 @@ export class DcfHarnessSettingsCardComponent implements IDecafComponent {
   readonly refreshing = model(false);
   /** Whether the component follows the dark palette of the media service. */
   readonly enableDarkMode = input(true);
+
+  protected readonly titleId = computed(() => `${this.uid()}-title`);
 
   constructor() {
     effect(() => {

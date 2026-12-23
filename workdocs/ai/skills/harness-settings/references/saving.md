@@ -22,7 +22,7 @@ queue.push("memory", values, (next) => api.save(next));
 
 ## Numbers
 
-The form gives text for every input; the server takes numbers as numbers. Convert in the plugin, by overriding `saveSettings`. From `plugins/terminal/src/ui/plugin.ts`, which also sends only what differs from what it loaded:
+The form gives text for every input; the server takes numbers as numbers. Convert in the plugin, by overriding `saveSettings`. The smallest is `plugins/dummy/src/ui/plugin.ts`. From `plugins/terminal/src/ui/plugin.ts`, which also sends only what differs from what it loaded:
 
 ```ts
 override async saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {

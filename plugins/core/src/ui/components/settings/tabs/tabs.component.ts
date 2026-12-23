@@ -1,7 +1,7 @@
 /**
  * @module harness-core/ui/components/settings/tabs
- * @description Tabs inside a settings card.
- * @summary The library tab with the card inset on its list only. The projected template is drawn
+ * @description Tabs of a settings page.
+ * @summary The library tab over the cards, with no inset of its own. The projected template is drawn
  * once per tab with the tab as its context. Every panel stays mounted, so what was typed in one tab is still
  * there after visiting another.
  */

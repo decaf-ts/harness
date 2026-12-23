@@ -105,8 +105,11 @@ const BACKEND_SURFACES = new Set([
   "llm-provider",
 ]);
 
-/** Enumerates every real workspace plugin package under `plugins/*`. */
-function realPlugins(): RealPlugin[] {
+/**
+ * Enumerates the workspace plugin packages under `plugins/*`: the live ones, or the examples marked
+ * `decaf.plugin.reference`, which no server discovers.
+ */
+function realPlugins(reference = false): RealPlugin[] {
   const root = join(process.cwd(), "plugins");
   const plugins: RealPlugin[] = [];
   for (const entry of readdirSync(root, { withFileTypes: true })) {
@@ -114,10 +117,11 @@ function realPlugins(): RealPlugin[] {
     const directory = join(root, entry.name);
     const pkg = JSON.parse(readFileSync(join(directory, "package.json"), "utf8")) as {
       name?: string;
-      decaf?: { plugin?: { id?: string } };
+      decaf?: { plugin?: { id?: string; reference?: boolean } };
     };
     const manifest = pkg.decaf?.plugin;
     if (!pkg.name || !manifest) continue;
+    if ((manifest.reference === true) !== reference) continue;
     plugins.push({ name: pkg.name, id: manifest.id ?? pkg.name, directory });
   }
   return plugins.sort((left, right) => left.name.localeCompare(right.name));
@@ -279,6 +283,12 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
       if (!status) throw new Error(`${plugin.name} must be discovered`);
       expect(status?.id).toBe(plugin.id);
     }
+
+    const references = realPlugins(true).map((plugin) => plugin.name);
+    expect(references.length).toBeGreaterThan(0);
+    expect(
+      statuses.body.map((entry) => entry.name).filter((name) => references.includes(name))
+    ).toEqual([]);
   });
 
   it("P6 encapsulation matrix covers exactly the live plugin inventory", () => {
@@ -289,8 +299,11 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
       join(process.cwd(), "tests/e2e/phase2-plugin-matrix.e2e.ts"),
       "utf8"
     );
+    // The matrix runs on a mocked server and may also hold a reference plugin.
+    const references = realPlugins(true).map((plugin) => plugin.name);
     const covered = [...spec.matchAll(/^ {4}name: "([^"]+)"/gm)]
       .map((match) => match[1])
+      .filter((name) => !references.includes(name))
       .sort();
     expect(covered).toEqual(live);
   });

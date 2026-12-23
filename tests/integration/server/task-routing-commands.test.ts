@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { request, serverUrl, type JsonResponse } from "./server-support";
+import { allPluginDirs, request, serverUrl, type JsonResponse } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { CommandError } from "../../../src/backend/plugins/commands/errors";
 import { removeDir } from "../../unit/core/tools/support";
@@ -134,6 +134,7 @@ describe("SAA-3628 task routing + plugin command dispatcher over the real harnes
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(process.cwd(), "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: [DUMMY_PLUGIN],
     });
     baseUrl = serverUrl(server);

@@ -210,19 +210,34 @@
       @if (hasSlot('top') && !minimal()) {
         <app-shell-top [layoutHidden]="expanded()" [(visibility)]="topVisibility">
           <ng-content select="[top]"></ng-content>
-          @if (showRightToggle() && !headerOn()) {
+          @if ((footerToggleOn() || showRightToggle()) && !headerOn()) {
             <div [class]="shellTheme.topToggle">
-              <ngx-decaf-button
-                [unstyled]="true"
-                [className]="shellTheme.topToggleButton"
-                [ariaLabel]="inspectorLabel()"
-                [ariaControls]="rightId()"
-                [aria-expanded]="toggleExpanded()"
-                data-testid="root-shell-top-right-toggle"
-                (clickEvent)="handleToggleRight()"
-              >
-                <ngx-decaf-icon name="layout-sidebar-right" size="small" aria-hidden="true" />
-              </ngx-decaf-button>
+              @if (footerToggleOn()) {
+                <ngx-decaf-button
+                  [unstyled]="true"
+                  [className]="shellTheme.topToggleButton"
+                  [ariaLabel]="footerToggleLabel()"
+                  [ariaControls]="footerId()"
+                  [aria-expanded]="footerOn()"
+                  data-testid="root-shell-top-footer-toggle"
+                  (clickEvent)="handleToggleFooter()"
+                >
+                  <ngx-decaf-icon name="layout-bottombar" size="small" aria-hidden="true" />
+                </ngx-decaf-button>
+              }
+              @if (showRightToggle()) {
+                <ngx-decaf-button
+                  [unstyled]="true"
+                  [className]="shellTheme.topToggleButton"
+                  [ariaLabel]="inspectorLabel()"
+                  [ariaControls]="rightId()"
+                  [aria-expanded]="toggleExpanded()"
+                  data-testid="root-shell-top-right-toggle"
+                  (clickEvent)="handleToggleRight()"
+                >
+                  <ngx-decaf-icon name="layout-sidebar-right" size="small" aria-hidden="true" />
+                </ngx-decaf-button>
+              }
             </div>
           }
         </app-shell-top>
@@ -245,6 +260,8 @@
         <app-shell-footer
           [regionId]="footerId()"
           [available]="showDock() && !narrow() && !expanded()"
+          [label]="footerToggleLabel()"
+          [minHeight]="minFooterHeight"
           [maxHeight]="maxFooterHeight()"
           [(visibility)]="footerVisibility"
           [(resizable)]="footerResizable"

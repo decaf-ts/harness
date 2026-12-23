@@ -2,13 +2,12 @@
  * @module harness-core/shared/settings
  * @description Rules of the values of {@link GeneralSettings}.
  */
+import type { Model } from "@decaf-ts/decorator-validation";
 import { oneOf } from "@decaf-ts/harness-plugin-sdk/utils";
 import { GeneralSettingsValidationError } from "./errors.js";
 import {
   BROWSER_LANGUAGE,
   BUSY_SEND_BEHAVIOURS,
-  DEFAULT_CONVERSATION_FONT_SIZE,
-  type GeneralSettings,
   HERO_HEADLINE_MAX_LENGTH,
   INTERFACE_LANGUAGES,
   type InterfaceLanguage,
@@ -18,7 +17,24 @@ import {
   SESSION_PERMISSION_MODES,
   type SessionPermissionMode,
   WORK_DETAILS,
-} from "./models/GeneralSettings.js";
+} from "./constants/general.js";
+import type { GeneralSettings } from "./models/GeneralSettings.js";
+
+/** Every default of the stored row, with the fixed id of the only one; the service stamps `updatedAt`. */
+export const DEFAULT_GENERAL_SETTINGS: Readonly<Omit<GeneralSettings, keyof Model | "updatedAt">> = {
+  id: "general",
+  sessionPermission: SERVER_SESSION_PERMISSION,
+  language: BROWSER_LANGUAGE,
+  workDetail: "standard",
+  busySend: "queue",
+  fontSize: 14,
+  heroHeadline: "",
+  heroBadge: "",
+  harnessName: "",
+  appTitle: "",
+  logo: "",
+  favicon: "",
+};
 
 /** Field of the settings the user edits; the id, the upload rows and the timestamp are not. */
 export type GeneralSettingsField =
@@ -56,8 +72,8 @@ const READERS: {
       : oneOf(value, SESSION_PERMISSION_MODES, "sessionPermission", "", refusal),
   language: (value) =>
     value === BROWSER_LANGUAGE ? "" : oneOf(value, INTERFACE_LANGUAGES, "language", "", refusal),
-  workDetail: (value) => oneOf(value, WORK_DETAILS, "workDetail", "standard", refusal),
-  busySend: (value) => oneOf(value, BUSY_SEND_BEHAVIOURS, "busySend", "queue", refusal),
+  workDetail: (value) => oneOf(value, WORK_DETAILS, "workDetail", DEFAULT_GENERAL_SETTINGS.workDetail, refusal),
+  busySend: (value) => oneOf(value, BUSY_SEND_BEHAVIOURS, "busySend", DEFAULT_GENERAL_SETTINGS.busySend, refusal),
   fontSize,
   heroHeadline,
   heroBadge: (value) => text(value, "Hero badge"),
@@ -75,7 +91,7 @@ function refusal(message: string): GeneralSettingsValidationError {
 function fontSize(value: unknown): number {
   const size =
     value === undefined || value === null || value === ""
-      ? DEFAULT_CONVERSATION_FONT_SIZE
+      ? DEFAULT_GENERAL_SETTINGS.fontSize
       : Number(value);
   if (
     !Number.isInteger(size) ||

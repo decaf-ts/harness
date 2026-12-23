@@ -63,7 +63,7 @@ const input = `min-h-9 w-full rounded-lg border border-gray-200 bg-white px-3 te
  * @category Harness UI
  */
 export const harnessSkillsSettingsTheme = {
-  root: "flex min-w-0 flex-col gap-3 border-t border-[var(--dcf-harness-color-border)] py-4 text-gray-900 dark:text-white",
+  root: "flex min-w-0 flex-col gap-3 py-4 text-gray-900 dark:text-white",
   section: "flex flex-col gap-3 px-6",
   headingRow: "flex flex-wrap items-center gap-3",
   heading: "m-0 text-base font-semibold",

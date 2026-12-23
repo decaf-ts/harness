@@ -9,6 +9,7 @@ import { WorkspaceSettingsService } from "../../../../plugins/workspaces/src/bac
 import { WorkspaceSettingsValidationError } from "../../../../plugins/workspaces/src/shared/errors";
 import { WorkspaceSettings } from "../../../../plugins/workspaces/src/shared/models/WorkspaceSettings";
 import {
+  DEFAULT_WORKSPACE_SETTINGS,
   normalizeWorkFolder,
   workspaceSettingsPatch,
   workspaceSettingsValues,
@@ -239,5 +240,18 @@ describe("WorkspaceSettingsService", () => {
 
   test("a patch holds only the fields it names", () => {
     expect(workspaceSettingsPatch({ sidebarCollapse: "hidden", id: "x" })).toEqual({ sidebarCollapse: "hidden" });
+  });
+});
+
+describe("WorkspaceSettings model", () => {
+  test("a new one holds every default, and what is given wins over them", () => {
+    expect(new WorkspaceSettings()).toMatchObject(DEFAULT_WORKSPACE_SETTINGS);
+    expect(new WorkspaceSettings({ turnRailThreshold: 0, workFolder: undefined })).toMatchObject({
+      ...DEFAULT_WORKSPACE_SETTINGS,
+      turnRailThreshold: 0,
+    });
+    const { defaultEditor, ...shared } = workspaceSettingsValues();
+    expect(DEFAULT_WORKSPACE_SETTINGS).toMatchObject(shared);
+    expect(defaultEditor).toBeNull();
   });
 });

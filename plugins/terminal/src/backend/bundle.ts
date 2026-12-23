@@ -19,10 +19,12 @@ import { TerminalApprovalService } from "./services/TerminalApprovalService";
 import { TerminalSurfaceService } from "./services/TerminalSurfaceService";
 import { AskUserQuestionTool } from "./tools/ask-user-question.tool";
 import { TerminalController } from "./http/TerminalController";
+import { TerminalSettingsController } from "./http/TerminalSettingsController";
 import { TerminalPtyService } from "./pty/TerminalPtyService";
 import { TerminalLiveService } from "./services/TerminalLiveService";
 import { TerminalSettingsService } from "./services/TerminalSettingsService";
 import { createTerminalTools } from "./tools/terminal.tools";
+import { BOTTOM_TERMINAL_PREFIX } from "../shared/live";
 
 void TerminalInteractionService;
 void TerminalQuestionsService;
@@ -42,7 +44,8 @@ const log = Logging.for("HarnessTerminalPlugin");
  * registers {@link AskUserQuestionTool} and claims the question-provider seat
  * when questions are enabled, installs the approval handler on the tool
  * registry (restoring the previous handler on disposal), and, when enabled,
- * contributes {@link TerminalController} and the SSE surface. Every
+ * contributes {@link TerminalController} and the SSE surface. `registerAlways`
+ * mounts {@link TerminalSettingsController}, which outlives a disable. Every
  * registration is pushed through `ctx.effect`, so disabling the plugin unwinds
  * the whole contribution in reverse order.
  * @const terminalBundle
@@ -58,6 +61,13 @@ const log = Logging.for("HarnessTerminalPlugin");
  */
 export const terminalBundle: TerminalHarnessBundle = {
   name: "terminal",
+  registerAlways(ctx: TerminalBundleContext): void {
+    if (ctx.registerController) {
+      ctx.effect(
+        ctx.registerController(TerminalSettingsController, { always: true })
+      );
+    }
+  },
   async register(ctx: TerminalBundleContext): Promise<void> {
     const settings = TerminalEnvironment.terminal;
     const interactions = Service.get<TerminalInteractionService>(
@@ -176,6 +186,18 @@ export const terminalBundle: TerminalHarnessBundle = {
           },
           ctx.context,
           { description: "Closes the live terminals of an archived session." }
+        )
+      );
+      ctx.effect(
+        ctx.bus.register(
+          "workspace/registry",
+          "emit",
+          (frame: { type?: unknown; workspaceId?: unknown }) => {
+            if (frame?.type !== "remove" || typeof frame.workspaceId !== "string") return;
+            void live.close("", `${BOTTOM_TERMINAL_PREFIX}${frame.workspaceId}`);
+          },
+          ctx.context,
+          { description: "Closes the bottom terminal of a removed workspace." }
         )
       );
     }

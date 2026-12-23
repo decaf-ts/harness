@@ -1,6 +1,7 @@
 export * from "./bundle";
 export * from "./config";
 export * from "./http/TerminalController";
+export * from "./http/TerminalSettingsController";
 export * from "./services/TerminalApprovalService";
 export * from "./services/TerminalInteractionService";
 export * from "./services/TerminalLiveService";

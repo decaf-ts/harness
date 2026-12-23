@@ -1,0 +1,6 @@
+<div [class]="resolvedTheme().root">
+  <ngx-decaf-button label="dummy.ping.click" (clickEvent)="handlePing()" />
+  <p role="status" [class]="resolvedTheme().reply" data-testid="dummy-ping-reply">
+    {{ failed() ? ('dummy.ping.failed' | translate) : reply() }}
+  </p>
+</div>
