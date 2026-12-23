@@ -364,7 +364,7 @@
           <span [class]="theme.footerLabel">{{ workspace.title }}</span>
         </span>
         @if (branchSeat(); as seat) {
-          <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="branchSeatInputs()" />
+          <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="branchSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
         } @else if (page.branch(); as branch) {
           <span
             [class]="theme.footerItem"

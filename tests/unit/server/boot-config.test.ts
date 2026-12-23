@@ -489,7 +489,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-open-with",
           "@decaf-ts/harness-files",
           "@decaf-ts/harness-git",
-          "@decaf-ts/harness-settings",
+          "@decaf-ts/harness-core",
           "@decaf-ts/harness-providers",
           "@decaf-ts/harness-workspaces",
           "cli-plugin",
@@ -547,7 +547,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-open-with",
             "@decaf-ts/harness-files",
             "@decaf-ts/harness-git",
-            "@decaf-ts/harness-settings",
+            "@decaf-ts/harness-core",
             "@decaf-ts/harness-providers",
             "@decaf-ts/harness-workspaces",
           ],
@@ -563,7 +563,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "DEFAULT_ENABLED_PLUGINS contains the open-with plugin"
         );
         report.assertToEqual(
-          ["@decaf-ts/harness-settings", "@decaf-ts/harness-workspaces"],
+          ["@decaf-ts/harness-core", "@decaf-ts/harness-workspaces"],
           [...configModule.LOCKED_PLUGINS],
           "LOCKED_PLUGINS holds the plugins the screens need"
         );
@@ -573,7 +573,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-open-with",
             "@decaf-ts/harness-files",
             "@decaf-ts/harness-git",
-            "@decaf-ts/harness-settings",
+            "@decaf-ts/harness-core",
             "@decaf-ts/harness-providers",
             "@decaf-ts/harness-workspaces",
           ],
@@ -589,7 +589,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-open-with",
             "@decaf-ts/harness-files",
             "@decaf-ts/harness-git",
-            "@decaf-ts/harness-settings",
+            "@decaf-ts/harness-core",
             "@decaf-ts/harness-providers",
             "@decaf-ts/harness-workspaces",
             "my-plugin",
@@ -606,7 +606,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-open-with",
             "@decaf-ts/harness-files",
             "@decaf-ts/harness-git",
-            "@decaf-ts/harness-settings",
+            "@decaf-ts/harness-core",
             "@decaf-ts/harness-providers",
             "@decaf-ts/harness-workspaces",
           ],
@@ -636,7 +636,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-open-with",
           "@decaf-ts/harness-files",
           "@decaf-ts/harness-git",
-          "@decaf-ts/harness-settings",
+          "@decaf-ts/harness-core",
           "@decaf-ts/harness-providers",
           "@decaf-ts/harness-workspaces",
         ],

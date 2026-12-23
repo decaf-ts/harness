@@ -1,0 +1,91 @@
+/**
+ * @module harness-core/ui/plugin/plugin
+ * @description What a plugin is in the browser: one class that says what it has.
+ */
+import type { EnvironmentProviders, Provider } from "@angular/core";
+import { Model } from "@decaf-ts/decorator-validation";
+import { HarnessError } from "@decaf-ts/harness/shared";
+import { failureReason, isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
+import type { TranslationObject } from "@ngx-translate/core";
+import type { PluginPanelClass } from "./panels";
+
+/** Where the requests of a plugin go. */
+export interface HarnessPluginApi {
+  readonly baseUrl: string;
+  /** Bearer token, when configured. */
+  readonly token?: string;
+}
+
+/** Values of a settings form, by field. */
+export type HarnessPluginSettings = Record<string, unknown>;
+
+/**
+ * @description Base of every plugin: a plugin states what it has and overrides only the exception
+ * @summary `provideHarnessPlugins` turns it on and off with the plugin of the same id on the server, and the
+ * settings page draws its section, on or off.
+ * @class HarnessPlugin
+ */
+export abstract class HarnessPlugin {
+  /** Id of the plugin manifest; also the key of its settings section and of its routes. */
+  abstract readonly id: string;
+  /** Decorated settings model; its `@panel` gives the title and the order of the section. */
+  readonly settings?: new (...args: never[]) => Model;
+  /** Classes with `@panel`; a slot the application does not have is ignored. */
+  readonly panels: readonly PluginPanelClass[] = [];
+  /** Texts by language, under those of the application. They stay while the plugin is off. */
+  readonly texts: Readonly<Record<string, TranslationObject>> = {};
+  /** Providers of the injector of the plugin, which lives while the plugin is on. */
+  readonly providers: readonly (Provider | EnvironmentProviders)[] = [];
+
+  /** Runs each time the plugin is turned on, inside its injector. */
+  start(): void {}
+
+  /**
+   * @description Reads the values of the settings form (`GET /<id>/settings`)
+   * @param {HarnessPluginApi} api - address and token of the application.
+   * @returns {Promise<HarnessPluginSettings>} the values given to the settings model.
+   */
+  loadSettings(api: HarnessPluginApi): Promise<HarnessPluginSettings> {
+    return this.request(api, "GET");
+  }
+
+  /**
+   * @description Saves the fields of the settings model (`PUT /<id>/settings`)
+   * @summary The values go as the form gives them, which is text for a number: a plugin with numbers converts
+   * them first.
+   * @param {HarnessPluginApi} api - address and token of the application.
+   * @param {HarnessPluginSettings} values - submitted form values.
+   * @returns {Promise<HarnessPluginSettings>} the answer of the server; rejects with its text when it refuses.
+   */
+  saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
+    const fields = this.settings ? Model.getAttributes(this.settings as never) : [];
+    return this.request(
+      api,
+      "PUT",
+      Object.fromEntries(Object.entries(values).filter(([field]) => fields.includes(field)))
+    );
+  }
+
+  private async request(
+    { baseUrl, token }: HarnessPluginApi,
+    method: "GET" | "PUT",
+    values?: HarnessPluginSettings
+  ): Promise<HarnessPluginSettings> {
+    const response = await fetch(`${baseUrl}/${this.id}/settings`, {
+      method,
+      headers: {
+        accept: "application/json",
+        ...(values && { "content-type": "application/json" }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      ...(values && { body: JSON.stringify(values) }),
+    });
+    const body: unknown = await response.json().catch(() => undefined);
+    if (response.ok && isPlainObject(body)) return body;
+    throw new HarnessError(
+      failureReason(body) ?? `The ${this.id} settings did not answer (${response.status})`,
+      "PluginSettingsError",
+      response.ok ? 500 : response.status
+    );
+  }
+}

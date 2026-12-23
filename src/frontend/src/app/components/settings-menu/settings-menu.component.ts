@@ -23,7 +23,7 @@ import { Dynamic } from '@decaf-ts/for-angular';
 import type { Model } from '@decaf-ts/decorator-validation';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
 import { pluginIcon } from '@decaf-ts/harness/shared';
-import { SETTINGS_REQUEST_LIMIT_MS, withinLimit } from '@decaf-ts/harness-settings/ui';
+import { SETTINGS_REQUEST_LIMIT_MS, withinLimit } from '@decaf-ts/harness-core/ui';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
 import { PLUGIN_SETTINGS, SETTINGS_ALIASES, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import { HarnessApiClient } from '../../services/harness-api.client';

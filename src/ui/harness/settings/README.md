@@ -2,8 +2,8 @@
 
 Consumer-side state and components for the settings pages.
 
-The card, item, form, section, tabs and page of the settings are in `plugins/settings/src/ui`
-(`@decaf-ts/harness-settings/ui`), and other plugins import them from there. The item is one row with
+The card, item, form, section, tabs and page of the settings are in `plugins/core/src/ui/components/settings`
+(`@decaf-ts/harness-core/ui`), and other plugins import them from there. The item is one row with
 label and helper left and control right. A settings row is never laid out in `global.scss`, nor with own
 classes on a page: use the item.
 
@@ -19,7 +19,7 @@ classes on a page: use the item.
   `general`, `workspace`, `branding`, `defaultProvider`, `logoVersion`, `faviconVersion`, `logoUrl`.
   Methods: `refresh`, `saveGeneral`, `saveWorkspace`, `saveDefaultProvider`,
   `uploadBrandingAsset`, `removeBrandingAsset`, `assetUrl`.
-  - `general` holds the values of the settings plugin the core screens read (`HarnessGeneralValues`), and
+  - `general` holds the values of the core plugin the core screens read (`HarnessGeneralValues`), and
     the `generalDefaults` of the API until it answers. `saveGeneral` sends only the given fields. The language is
     applied at once, and the language button of the sidebar writes the same preference; the browser
     keeps a copy only for the first paint of the next start.

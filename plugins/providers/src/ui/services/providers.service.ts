@@ -12,7 +12,7 @@ import type { Subscription } from "rxjs";
 import {
   DcfHarnessSettingsSaveQueueService,
   withinLimit,
-} from "@decaf-ts/harness-settings/ui";
+} from "@decaf-ts/harness-core/ui";
 import { TranslateService } from "@ngx-translate/core";
 import { providerAddress, providerHostChanged } from "../../shared/address";
 import type {

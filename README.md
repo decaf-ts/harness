@@ -126,7 +126,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 
 | Script | Purpose |
 |:--|:--|
-| `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` (`build:prod` also runs `build:plugins`; both run `patch-env` first) |
+| `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` (`build:prod` also runs `build:plugins`; both run `patch-env` and `plugin-list` first) |
 | `onboard` / `patch-env` | `bin/init-env.mjs` writes `.env.local` from `.env.template`; `bin/patch-env.mjs` regenerates `src/frontend/src/environments/environment.ts` from the selected env file |
 | `init` | Install, build plugins, build library, and run onboarding |
 | `start` / `start:web` | `node bin/ng-serve.mjs` starts API + Angular dev server together (port resolution, env patch, clears the Angular cache unless `--keep-cache`, opens browser); `start:web` patches env and serves only the client on port 4220 (`cd src/frontend && ng serve --port 4220`) |
@@ -215,7 +215,7 @@ These variables have no `HARNESS__` prefix. The server and the CLI refuse to sta
 | `plugins.sourceRoots` | `PLUGINS__SOURCE_ROOTS__0`, `PLUGINS__SOURCE_ROOTS__1`, ... | *(empty)* | Folders whose children are compiled plugin packages; used by `source`/`auto` |
 | `plugins.roots` | `PLUGINS__ROOTS__0`, `PLUGINS__ROOTS__1`, ... | *(empty)* | Extra npm-mode discovery roots; `process.cwd()/node_modules` and `~/.decaf-harness/plugins` are always included |
 | `plugins.enabled` | `PLUGINS__ENABLED__0`, `PLUGINS__ENABLED__1`, ... | *(empty)* | Allowlist of plugin package names that may activate at boot; a discovered plugin not listed here stays inactive until an operator enables it |
-| `plugins.disabled` | `PLUGINS__DISABLED__0`, `PLUGINS__DISABLED__1`, ... | *(empty)* | Kill-switch: plugin package names that never activate at boot, even when allowlisted. It does not reach the settings and workspaces plugins (`LOCKED_PLUGINS`), which can never be turned off |
+| `plugins.disabled` | `PLUGINS__DISABLED__0`, `PLUGINS__DISABLED__1`, ... | *(empty)* | Kill-switch: plugin package names that never activate at boot, even when allowlisted. It does not reach the core and workspaces plugins (`LOCKED_PLUGINS`), which can never be turned off |
 | `plugins.registries` | `PLUGINS__REGISTRIES__0`, `PLUGINS__REGISTRIES__1`, ... | *(empty)* | npm registry URLs tried in order when a `harness_plugins install`/`update` runs for a remote package spec |
 | `plugins.watch` | `PLUGINS__WATCH` (also `HARNESS__PLUGINS__WATCH`) | `false` | Opt-in source-plugin file watcher; off by default (D8) |
 | `plugins.watchDebounceMs` | `PLUGINS__WATCH_DEBOUNCE_MS` | `150` | Watcher debounce window in milliseconds |

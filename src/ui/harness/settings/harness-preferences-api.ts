@@ -16,7 +16,7 @@ export interface HarnessPreferencesDocument {
 }
 
 /**
- * General settings the core screens read. The settings plugin owns the model, the rules, the
+ * General settings the core screens read. The core plugin owns the model, the rules, the
  * defaults and the storage; the core does not import a plugin, so it names here only what it uses.
  */
 export interface HarnessGeneralValues {
@@ -84,9 +84,9 @@ export interface HarnessPreferencesApi {
   saveWorkspaceSettings(
     values: Partial<HarnessWorkspaceValues>
   ): Promise<HarnessWorkspaceValues>;
-  /** What applies until the settings plugin answers, and while it is off. */
+  /** What applies until the core plugin answers, and while it is off. */
   readonly generalDefaults: Readonly<HarnessGeneralValues>;
-  /** Read the general settings; rejects while the settings plugin is off. */
+  /** Read the general settings; rejects while the core plugin is off. */
   generalSettings(): Promise<HarnessGeneralValues>;
   /** Save some general settings; the others keep their value. */
   saveGeneralSettings(

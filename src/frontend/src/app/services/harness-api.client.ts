@@ -48,8 +48,8 @@ import type {
   SkillSourceView,
 } from "@decaf-ts/harness/shared";
 import type { AtFileSettings, AtFileSettingsUpdate } from "@decaf-ts/harness-files/ui";
-import { generalSettingsValues } from "@decaf-ts/harness-settings/ui";
-import type { GeneralSettingsValues } from "@decaf-ts/harness-settings/ui";
+import { generalSettingsValues } from "@decaf-ts/harness-core/ui";
+import type { GeneralSettingsValues } from "@decaf-ts/harness-core/ui";
 import { workspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui";
 import type { WorkspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui";
 import { asError } from "../utils/errors";
@@ -1152,7 +1152,7 @@ export class HarnessApiClient {
   private readonly log = Logging.for("HarnessApiClient");
   private pluginStatusesPromise: Promise<HarnessPluginStatus[]> | null = null;
   readonly baseUrl = resolveHarnessApiBase();
-  /** Defaults of the settings plugin, for the core screens (`HarnessPreferencesApi`). */
+  /** Defaults of the core plugin, for the core screens (`HarnessPreferencesApi`). */
   readonly generalDefaults: HarnessGeneralValues = generalSettingsValues();
   /** Defaults of the workspaces plugin, for the core screens. */
   readonly workspaceDefaults: HarnessWorkspaceValues = workspaceSettingsValues();
@@ -1854,7 +1854,7 @@ export class HarnessApiClient {
     return this.request<HarnessSettingsDocument>("PUT", "/settings", { values });
   }
 
-  /** Read the general settings; rejects with `404` while the settings plugin is off. */
+  /** Read the general settings; rejects with `404` while the core plugin is off. */
   async generalSettings(): Promise<GeneralSettingsValues> {
     return this.request<GeneralSettingsValues>("GET", "/general-settings", undefined, { quiet: true });
   }

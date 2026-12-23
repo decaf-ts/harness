@@ -14,7 +14,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { getNgxToast } from '@decaf-ts/for-angular';
 import { HarnessPreferencesService } from '@harness/ui';
 import type { HarnessGeneralValues } from '@harness/ui';
-import { HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-settings/ui';
+import { HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
@@ -920,9 +920,9 @@ describe('settings form save', () => {
       expect(input.value).toBe('typed');
     });
 
-    it('shows no switch for the settings and workspaces plugins, whatever their status says', async () => {
+    it('shows no switch for the core and workspaces plugins, whatever their status says', async () => {
       api['pluginStatuses'].mockResolvedValue([
-        { name: '@decaf-ts/harness-settings', id: 'settings', enabled: false },
+        { name: '@decaf-ts/harness-core', id: 'core', enabled: false },
         { name: '@decaf-ts/harness-workspaces', id: 'workspaces', enabled: false },
         { ...FILES, enabled: true },
       ]);

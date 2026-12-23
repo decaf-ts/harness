@@ -26,7 +26,8 @@ import { FILES_TABS } from './plugins/files-tabs.provider';
 import { DcfHarnessFilesChatService } from './plugins/files-chat.provider';
 import { provideHarnessProviders } from '@decaf-ts/harness-providers/ui/shell';
 import { BROWSER_PICK_CHAT } from '@decaf-ts/harness-browser/ui/shell';
-import { provideHarnessTerminal } from '@decaf-ts/harness-terminal/ui/shell';
+import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
+import { HARNESS_PLUGINS } from './plugins/plugins.generated';
 import { DcfHarnessPluginActivity } from './plugins/plugin-activity.provider';
 import { provideHarnessGit } from '@decaf-ts/harness-git/ui/shell';
 import { GENUI_ENGINE_SOURCE, provideGenui } from '@harness/gen-ui';
@@ -112,7 +113,7 @@ export const appConfig: ApplicationConfig = {
     { provide: WORKSPACE_FILES_TABS, useValue: FILES_TABS },
     { provide: BROWSER_PICK_CHAT, useExisting: DcfHarnessComposerInsertService },
     provideHarnessGit({ fileOpener: () => (isPluginActive('files') ? FILES_TABS.openFile : undefined) }),
-    provideHarnessTerminal(),
+    provideHarnessPlugins(HARNESS_PLUGINS),
     {
       provide: AGENT_SKILL_PREVIEW_OPENER,
       useValue: (name: string) => requestRightPanelEntry('skill.source', { name }),

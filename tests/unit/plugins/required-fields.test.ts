@@ -12,8 +12,8 @@ import { ProviderDefault } from "../../../plugins/providers/src/shared/models/Pr
 import { HooksSettingsRecord } from "../../../plugins/hooks/src/backend/models/HooksSettingsRecord";
 import { UserHookRecord } from "../../../plugins/hooks/src/backend/models/UserHookRecord";
 import { DEFAULT_HOOKS_SETTINGS } from "../../../plugins/hooks/src/shared/settings";
-import { GeneralSettingsService } from "../../../plugins/settings/src/backend/services/GeneralSettingsService";
-import { GeneralSettings } from "../../../plugins/settings/src/shared/models/GeneralSettings";
+import { GeneralSettingsService } from "../../../plugins/core/src/backend/services/GeneralSettingsService";
+import { GeneralSettings } from "../../../plugins/core/src/shared/models/GeneralSettings";
 import { TerminalSettingsService } from "../../../plugins/terminal/src/backend/services/TerminalSettingsService";
 import { TerminalSettings } from "../../../plugins/terminal/src/shared/models/TerminalSettings";
 import { DEFAULT_TERMINAL_SETTINGS } from "../../../plugins/terminal/src/shared/settings";

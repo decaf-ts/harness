@@ -2,8 +2,9 @@ import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Model } from "@decaf-ts/decorator-validation";
 import { provideHarnessGit } from "@decaf-ts/harness-git/ui/shell";
+import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { ProvidersSettingsPanel, provideHarnessProviders } from "@decaf-ts/harness-providers/ui/shell";
-import { TerminalSettingsPanel, provideHarnessTerminal } from "@decaf-ts/harness-terminal/ui/shell";
+import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import { HARNESS_UI_API_BASE, HarnessUiApi, WorkspaceService } from "@harness/ui";
 import {
   TranslateLoader,
@@ -54,7 +55,7 @@ describe("texts of the plugins", () => {
           useValue: { workspaces: signal([]), activeSessionId: signal(null), activeWorkspaceId: signal(null) },
         },
         provideHarnessGit(),
-        provideHarnessTerminal(),
+        provideHarnessPlugins([new TerminalPlugin()]),
         provideHarnessProviders(),
       ],
     });
@@ -97,7 +98,7 @@ describe("texts of the plugins", () => {
 
   it("every label of the terminal settings is one of its texts", () => {
     const texts = new Set(leaves(terminalEn).map(([key]) => key));
-    const model = new TerminalSettingsPanel.model();
+    const model = new (new TerminalPlugin().settings)();
     const ui = Model as unknown as { uiElementOf(model: unknown, field: string): { props?: { label?: string } } | undefined };
     const labels = Object.keys(model)
       .filter((field) => field !== "id")

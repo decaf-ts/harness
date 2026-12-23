@@ -82,7 +82,7 @@ No page class and no page file in `src/frontend`: a section of the settings is o
 - **A form without a save button** hides the buttons with the globals `theme: { buttonsGrid: "hidden" }` and
   `buttons: { clear: false }`, and saves on the native `change` of its element and on submit (Enter). See
   `handlers/form.handler.ts`, `attach` and `commitForm` of the service.
-- **Saving** goes through `DcfHarnessSettingsSaveQueueService` of `@decaf-ts/harness-settings/ui`: one request
+- **Saving** goes through `DcfHarnessSettingsSaveQueueService` of `@decaf-ts/harness-core/ui`: one request
   at a time per key, the newest values last. Never a second queue.
 - **A window with a form** is the harness modal with another model given to the renderer
   (`CustomProviderModel`); never a form inside the form. Row titles of `@uilayout` give it its headings.

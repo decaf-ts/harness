@@ -94,7 +94,7 @@ describe("HarnessPreferencesService general preferences", () => {
     expect((await start({})).workspace()).toEqual(WORKSPACE_VALUES);
   });
 
-  it("keeps the defaults and the logo while the settings plugin is off", async () => {
+  it("keeps the defaults and the logo while the core plugin is off", async () => {
     generalSettings.mockRejectedValueOnce(new Error("404"));
     const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["pt"]);
     const service = await start({ fontSize: 18 });

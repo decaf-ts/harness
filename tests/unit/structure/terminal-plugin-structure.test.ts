@@ -63,7 +63,6 @@ const TREE = [
   "ui/components/terminal/theme.ts",
   "ui/helpers/emulator-access.spec.ts",
   "ui/helpers/emulator-access.ts",
-  "ui/helpers/settings-section.ts",
   "ui/helpers/terminal-colors.spec.ts",
   "ui/helpers/terminal-colors.ts",
   "ui/helpers/terminal-font.spec.ts",
@@ -79,7 +78,8 @@ const TREE = [
   "ui/panel/terminal-panel.service.ts",
   "ui/panel/terminal-tabs.ts",
   "ui/panels.ts",
-  "ui/provide.ts",
+  "ui/plugin.spec.ts",
+  "ui/plugin.ts",
   "ui/public-api.spec.ts",
   "ui/public-api.ts",
   "ui/shell.ts",
@@ -381,7 +381,7 @@ describe("terminal plugin structure", () => {
     expect(dependencies["@xterm/addon-fit"]).toBe("^0.11.0");
   });
 
-  it("the light entry reaches no component, and the application imports only that entry", () => {
+  it("the light entry reaches no component", () => {
     const static_ = (file: string) =>
       [...readFileSync(join(SRC, file), "utf8").matchAll(/^(?:import|export|\})[^;(]*?from "(\.[^"]+)";/gm)].map(([, path]) => {
         const target = relative(SRC, resolve(SRC, dirname(file), path));
@@ -396,17 +396,9 @@ describe("terminal plugin structure", () => {
     };
     visit("ui/shell.ts");
     expect([...light]).toEqual(
-      expect.arrayContaining(["ui/panels.ts", "ui/panel/terminal-panel.service.ts", "ui/i18n/en.json", "shared/settings.ts"])
+      expect.arrayContaining(["ui/plugin.ts", "ui/panels.ts", "ui/panel/terminal-panel.service.ts", "ui/i18n/en.json", "shared/settings.ts"])
     );
     expect([...light].filter((file) => file.startsWith("ui/components/"))).toEqual([]);
-
-    const app = join(FRONTEND, "src/app");
-    const files = readdirSync(app, { recursive: true, encoding: "utf8" }).filter(
-      (file) => file.endsWith(".ts") && !file.endsWith(".spec.ts")
-    );
-    const read = (file: string) => readFileSync(join(app, file), "utf8");
-    expect(files.filter((file) => /@decaf-ts\/harness-terminal\/ui["']/.test(read(file)))).toEqual([]);
-    expect(read("app.config.ts").match(/provideHarnessTerminal\(/g)).toHaveLength(1);
   });
 
   it("the documents describe the plugin-owned terminal ui", () => {

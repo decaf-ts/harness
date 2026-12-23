@@ -16,7 +16,8 @@
  *    terminated and reused; a foreign holder moves the service to the next
  *    free port within 20. Every decision is logged, and no free port exits 3.
  * 3. Apply the frontend environment patch from the selected file, with the
- *    resolved API port (skipped with `--no-patch`).
+ *    resolved API port (skipped with `--no-patch`), and write the list of the
+ *    client plugins (`bin/plugin-list.mjs`).
  * 4. Remove the Angular build cache (`src/frontend/.angular`, and a root
  *    `.angular` when present) so a library re-synced under an unchanged
  *    version is never served from a stale cache; skipped with `--keep-cache`.
@@ -44,6 +45,7 @@ import { createServer } from "node:net";
 import { delimiter, isAbsolute, join, resolve, sep } from "node:path";
 
 import { main as patchEnv, parseEnvFile } from "./patch-env.mjs";
+import { main as writePluginList } from "./plugin-list.mjs";
 
 const root = process.cwd();
 const args = process.argv.slice(2);
@@ -458,6 +460,7 @@ async function main() {
   if (!skipPatch) {
     patchEnv(envFile, { HARNESS__PORT: String(apiPort) });
   }
+  writePluginList();
 
   if (!keepCache) {
     clearAngularCache([

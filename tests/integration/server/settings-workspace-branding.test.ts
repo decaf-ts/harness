@@ -47,7 +47,7 @@ describe("general settings row", () => {
     rmSync(harnessHome, { recursive: true, force: true });
   });
 
-  test("the groups of the settings and workspaces plugins are never taken from a patch", async () => {
+  test("the groups of the core and workspaces plugins are never taken from a patch", async () => {
     const updated = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
       values: { preferences: { fontSize: 18 }, branding: { heroHeadline: "x", logoVersion: 9 }, workspace: { workFolder: "x" } },
     });

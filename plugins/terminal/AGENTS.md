@@ -27,12 +27,12 @@ SAA-2194): nothing here imports or reads it at runtime.
   `@decaf-ts/harness-terminal/ui`: `components/terminal/` (`TerminalComponent`,
   `ngx-decaf-terminal`), `transport/` (`TERMINAL_PTY_TRANSPORT`,
   `provideTerminalPtyTransport`, the default `TerminalPtyClient` and the page's one
-  `TerminalLiveConnection`), `helpers/` (colours, font, keys, links, the emulator access and the load and save of the settings section) and `testing/` (xterm stub). It also re-exports the shared
+  `TerminalLiveConnection`), `helpers/` (colours, font, keys, links, the emulator access) and `testing/` (xterm stub). It also re-exports the shared
   decorated models. What the application uses at start is the light `shell.ts` (`@decaf-ts/harness-terminal/ui/shell`):
-  `panels.ts` declares the right panel entry, with its `hooks`, and the settings section with `@panel`; `provide.ts`
-  (`provideHarnessTerminal()`) starts the service of the tabs and adds the texts of `i18n/{en,pt}.json`. Nothing it reaches
-  imports a component. The folder imports `../shared`, `@decaf-ts/harness/shared`, the core
-  `@harness/*` entries, `@decaf-ts/ui-decorators/plugin`, `@decaf-ts/harness-plugin-sdk/sse`, Angular, `@ngx-translate/core` and
+  `plugin.ts` is the plugin, `TerminalPlugin extends HarnessPlugin`: settings, panel, the texts of `i18n/{en,pt}.json` and the
+  service of the tabs, which lives while the plugin is on. `panels.ts` declares the right panel entry with `@panel`, with its
+  `hooks`. Nothing the light entry reaches imports a component. The folder imports `../shared`, `@decaf-ts/harness/shared`, the core
+  `@harness/*` entries, `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/ui-decorators/plugin`, `@decaf-ts/harness-plugin-sdk/sse`, Angular, `@ngx-translate/core` and
   `@decaf-ts/for-angular`; never `../backend` or `src/frontend`.
 - `src/index.ts` is the only root file. There are no re-export shims: import from
   `shared/` or `backend/`, or from the package subpaths.
@@ -51,9 +51,9 @@ SAA-2194): nothing here imports or reads it at runtime.
 - v2 manifest: `apiVersion: 2`, `id: "terminal"`, `entry: "./lib/esm/index.js"`,
   capabilities `panels`, `models`, `tools`, `services`, `controllers`, `events`.
 - The `@panel({ id: "terminal.settings", slot: "sidebar", … })` decorator on
-  `TerminalSettings` is what the loader v2 entry scan publishes to the server catalog; no screen
-  reads it. The settings page and the right panel read the classes of `src/ui/panels.ts`, which the
-  server never sees.
+  `TerminalSettings` is what the loader v2 entry scan publishes to the server catalog, and gives
+  the settings page the title and the order of the section. The right panel reads `src/ui/panels.ts`, which
+  the server never sees.
 - The `TERMINAL__*` values of questions, approval and surface fill the first settings row; after
   that the row wins. `TERMINAL__SURFACE__ENABLED` also decides, at each start, whether the routes
   exist. An older row without a field reads the value of `DEFAULT_TERMINAL_SETTINGS`.

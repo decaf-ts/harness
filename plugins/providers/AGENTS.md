@@ -13,9 +13,10 @@
   `components/` (list: the providers as tabs; pane: header and notices of the selected one; models: the models
   and their window), `services/`, `transport/`. It never imports `../backend`.
 - The requests about providers live once, in `src/ui/transport`. `src/ui/shell.ts`
-  (`@decaf-ts/harness-providers/ui/shell`) is what the application loads at start: no component in it. The
-  application answers the core contract `HARNESS_PROVIDERS_API` with it
-  (`src/frontend/src/app/plugins/providers-chat.provider.ts`); `src/ui` never imports this plugin.
+  (`@decaf-ts/harness-providers/ui/shell`) is what the application loads at start: no component in it.
+  `ProvidersSettingsPanel` (`@panel`) declares the settings section and `provideHarnessProviders()` answers the
+  core contract `HARNESS_PROVIDERS_API` and adds the texts of `src/ui/i18n`; the core `src/ui` never imports
+  this plugin.
 - No vendor code: no address, model, key name or adapter of a vendor. One adapter by protocol.
 
 ## Rules
@@ -26,7 +27,7 @@
 - A save calls the provider only when the address, protocol or key changes.
 - Forms are models drawn by the library `ngx-decaf-crud-form`; a `theme.ts` holds only what no component gives. Default values are `DEFAULT_CUSTOM_PROVIDER`.
 - There is no save button: every change is a patch of `DcfHarnessProvidersService`, sent through the one save
-  queue of the settings (`DcfHarnessSettingsSaveQueueService`).
+  queue of the settings (`DcfHarnessSettingsSaveQueueService` of the core plugin).
 - The base URL goes through `providerAddress` (`src/shared/address.ts`) in the form and in the server.
 - A key goes to the secret store; the row holds the reference and no view carries the key. The stored key
   is sent only to the stored address.

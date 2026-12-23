@@ -13,7 +13,7 @@
  * serves it once; a panel mounted later serves a still-pending request, while a remounted panel
  * never serves a request the previous instance already served.
  */
-import { signal, type Type } from '@angular/core';
+import { signal, type EnvironmentInjector, type Type } from '@angular/core';
 import type { ComponentLoader } from './lazy-component';
 
 /** One panel plugin registered for the Workspace right panel. */
@@ -35,6 +35,8 @@ export interface RightPanelEntry {
    * of the first load. The hooks of the entry work before that, so they must not need it.
    */
   readonly loadComponent?: ComponentLoader;
+  /** Injector that creates the components of the entry; the one of the application when absent. */
+  readonly injector?: EnvironmentInjector;
   /** Originating plugin or module name for diagnostics. */
   readonly registrant?: string;
   /** Optional static inputs forwarded to the component when it is mounted. */

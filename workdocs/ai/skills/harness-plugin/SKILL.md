@@ -239,25 +239,33 @@ The merged host shell has its own framework-neutral slot registry in
 
 The Workspace right panel is a separate ordered, signal-reactive registry
 (`registerRightPanelEntry` in `src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`).
-**The plugin declares what it adds; the application only lists it.** Reference: `plugins/git/src/ui/panels.ts`.
+**The plugin declares what it adds; the application names no plugin.**
+
+- One class per plugin, `plugins/<id>/src/ui/plugin.ts`, that extends `HarnessPlugin` (`@decaf-ts/harness-core/ui/shell`) and
+  is exported from the plugin's light `ui/shell` entry. It states `id`, `settings`, `panels`, `texts`, `providers` and `start()`,
+  and overrides `loadSettings`/`saveSettings` only when `GET`/`PUT /<id>/settings` does not serve. Reference:
+  `plugins/terminal/src/ui/plugin.ts`.
+- `npm run plugin-list` writes the list of the application (also run by `npm start`, the builds and `test:frontend`). On and off
+  follow the server: off, the screens leave and the injector of the plugin is destroyed; the texts and the dimmed card of the
+  right panel stay.
+- A service of the plugin is a plain `@Injectable()` listed in `providers`: with `providedIn: "root"` it outlives the plugin.
 
 - One light class per panel, with `@panel` and a static `components` map from the component name to its own
   `import()`, exported from the plugin's `ui/shell`. Never a static import of a component.
-- `WorkspacePageModel` lists the classes with `registerPluginPanels(...)`
-  (`src/frontend/src/app/plugins/plugin-panels.registration.ts`). A slot it does not know is ignored.
-- What the plugin needs at start (host, texts, listeners) goes in one `provide...()` of the plugin, one line in
-  `app.config.ts`. What only the application knows is an option of it. Reference: `plugins/git/src/ui/provide.ts`.
+- A slot without a host is ignored (`plugins/core/src/ui/plugin/panels.ts`).
+- Git still works the older way, with `registerPluginPanels(...)` in `WorkspacePageModel` and its own `provide...()` in
+  `app.config.ts`: do not copy that.
 
 | Slot | Host | `props` |
 |:--|:--|:--|
 | `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey` |
 | `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab |
 | `chat-region.footer.branch` | branch seat under the chat | `hostInputs` |
-| `sidebar.settings` | section of the settings page, read by `plugin-settings.registry.ts` | none |
+
+The settings section needs no panel class: it is `settings` of the plugin, and the `@panel` of the model gives title and order.
 
 A tab that needs functions (one tab per item, limit, close, menu, badge, restore) carries them in one static `hooks` of its
-class: `plugins/terminal/src/ui/panels.ts`. The texts of the plugin are added with `addPluginTexts` (`@harness/ui`):
-`plugins/terminal/src/ui/provide.ts`.
+class: `plugins/terminal/src/ui/panels.ts`.
 
 These classes live in `src/ui`, so the server never publishes them and they need no capability. Files and
 browser still register by hand in `src/frontend/src/app/plugins/*-panel.registration.ts`: do not copy that.

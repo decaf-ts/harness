@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
-import { SETTINGS_REQUEST_LIMIT_MS } from '@decaf-ts/harness-settings/ui';
+import { SETTINGS_REQUEST_LIMIT_MS } from '@decaf-ts/harness-core/ui';
 import { PROVIDERS_TRANSPORT } from '../transport/providers.transport';
 import { DRAFT_PROVIDER, DcfHarnessProvidersService } from './providers.service';
 
