@@ -8,13 +8,13 @@ Closing pass of `usage-accounts` and `claude-cli-provider`, from the ai-memory p
 
 | Commit | Files | Change |
 | --- | --- | --- |
-| `093efb4b` | `AGENTS.md`, `tests/unit/structure/agents-module-map.test.ts` | Module map: the `cost/` line became the `usage/` line (text of REPORT-D), the `providers/` line gained "the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs)" (E/J), `@decaf-ts/harness-usage` joined the default plugins (D). The `voice/` line was already in (voice track). The module-map test now expects 34 plugin folders — the count was 33 since `plugins/voice` appeared, exactly the failure REPORT-A handed forward; the test passes. Binding decisions: no sentence became false, none touched. |
-| `ec03a591` | `PARITY.md` | Four rows joined into the §4 "Added by the port" table: the CLI providers (E+G+I text with the gate sentence replaced by what track K says), the saved cost rows (`harness_cost_rows`, `GET /ai/cost/days`, cached tokens out of the input — B's exact row), the provider account answers (`account-answers.ts`, routing left out — C), and the usage plugin with the account readers (D, MiniMax/New API/Sub2API/general reader/subscription profiles not ported). |
-| `ce814fd5` | `README.md`, `workdocs/5-HowToUse.md`, `workdocs/plugin-catalog.md`, `workdocs/user-guide/user-guide.md` | Cost: the two `curl` lines of B (`?from=&to=`, `/ai/cost/days`) and the "saved in `harness_cost_rows`, survives a restart, a day is a local day" note; in-process reads now name `saved()`/`days()`. Usage: a "What is left at a provider" paragraph on `GET /usage/accounts` (one reader by host; `unsupported` never contacted; `unreadable`, not 0). CLIs: a "The CLIs installed on this computer" paragraph in the Providers area of both README and HowToUse, a CLIs note in user-guide Chapter 7, and the CLIs tab in the catalog's providers row. Old names: README's "composable `providers`, `runners`, and `cost` plugins" → `usage`, and "Disabling `cost` (plugin or …)" → "Disabling cost collection (`HARNESS__AI__COST=false`)"; README line 42's "AI screens (`providers`, `runners`, `cost`)" → `usage`. User-guide Chapter 8 note now says only `/routing` was not ported and names the usage pages plus `GET /usage/accounts`; its "Provider limits" bullet mentions the account readers. |
-| `7bd47ca4` | `guide.md` (CLI spec) | "The gate" and "Live process" each open with one line saying the section describes the first version (track G) and pointing to `REPORT-K.md` for the decision by mode. |
-| `202c759c` | `plugins/usage/src/shared/accounts.ts` | `UsageWindow` declares `model?: string` (name of the model, for a window of one model), mirroring `CliUsageWindow`. |
-| `8d5a3131` | `plugins/providers/tests/unit/cli/gate.test.ts` | The C22 mode-table test pins the combination of REVIEW-K note 3: `cliPermission({sandbox: "workspace-write", approval: "ask", allow: "all"}, false, true)` → `auto`. Gate suite: 9/9 green. |
-| — | `plugins/providers/src/cli/backend/services/CliQuota.ts` | Nothing to change: the SDK failure already leaves its reason in the log. Track I (`e3995adc`) had already replaced the swallowing `.catch(() => this.stale(key))` with one that calls `this.host.journal.warn("The quota of the CLI was not read", { cli, reason: error.message })`; the SDK-level `ProvidersError("Claude Code gave no quota")` of `claude/usage.ts` reaches that same catch. Verified at the head, no edit. |
+| `b4f27f6d` | `AGENTS.md`, `tests/unit/structure/agents-module-map.test.ts` | Module map: the `cost/` line became the `usage/` line (text of REPORT-D), the `providers/` line gained "the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs)" (E/J), `@decaf-ts/harness-usage` joined the default plugins (D). The `voice/` line was already in (voice track). The module-map test now expects 34 plugin folders — the count was 33 since `plugins/voice` appeared, exactly the failure REPORT-A handed forward; the test passes. Binding decisions: no sentence became false, none touched. |
+| `f1ab60dd` | `PARITY.md` | Four rows joined into the §4 "Added by the port" table: the CLI providers (E+G+I text with the gate sentence replaced by what track K says), the saved cost rows (`harness_cost_rows`, `GET /ai/cost/days`, cached tokens out of the input — B's exact row), the provider account answers (`account-answers.ts`, routing left out — C), and the usage plugin with the account readers (D, MiniMax/New API/Sub2API/general reader/subscription profiles not ported). |
+| `e1446292` | `README.md`, `workdocs/5-HowToUse.md`, `workdocs/plugin-catalog.md`, `workdocs/user-guide/user-guide.md` | Cost: the two `curl` lines of B (`?from=&to=`, `/ai/cost/days`) and the "saved in `harness_cost_rows`, survives a restart, a day is a local day" note; in-process reads now name `saved()`/`days()`. Usage: a "What is left at a provider" paragraph on `GET /usage/accounts` (one reader by host; `unsupported` never contacted; `unreadable`, not 0). CLIs: a "The CLIs installed on this computer" paragraph in the Providers area of both README and HowToUse, a CLIs note in user-guide Chapter 7, and the CLIs tab in the catalog's providers row. Old names: README's "composable `providers`, `runners`, and `cost` plugins" → `usage`, and "Disabling `cost` (plugin or …)" → "Disabling cost collection (`HARNESS__AI__COST=false`)"; README line 42's "AI screens (`providers`, `runners`, `cost`)" → `usage`. User-guide Chapter 8 note now says only `/routing` was not ported and names the usage pages plus `GET /usage/accounts`; its "Provider limits" bullet mentions the account readers. |
+| `99a16689` | `guide.md` (CLI spec) | "The gate" and "Live process" each open with one line saying the section describes the first version (track G) and pointing to `REPORT-K.md` for the decision by mode. |
+| `5f92bb51` | `plugins/usage/src/shared/accounts.ts` | `UsageWindow` declares `model?: string` (name of the model, for a window of one model), mirroring `CliUsageWindow`. |
+| `027b4bda` | `plugins/providers/tests/unit/cli/gate.test.ts` | The C22 mode-table test pins the combination of REVIEW-K note 3: `cliPermission({sandbox: "workspace-write", approval: "ask", allow: "all"}, false, true)` → `auto`. Gate suite: 9/9 green. |
+| — | `plugins/providers/src/cli/backend/services/CliQuota.ts` | Nothing to change: the SDK failure already leaves its reason in the log. Track I (`59b3ca62`) had already replaced the swallowing `.catch(() => this.stale(key))` with one that calls `this.host.journal.warn("The quota of the CLI was not read", { cli, reason: error.message })`; the SDK-level `ProvidersError("Claude Code gave no quota")` of `claude/usage.ts` reaches that same catch. Verified at the head, no edit. |
 | — | `workdocs/plugin-development.md` | Nothing stale about cost, usage, `/ai/cost`, `/usage/accounts` or the CLIs was found in it (it already lists `usage` everywhere it lists plugins), so it is untouched. |
 
 ## The spec-lean scripts
@@ -28,7 +28,7 @@ environment, one Run line at a time.
 ```
 validate_plan:   0 error(s), 8 warning(s)   (shape-diagram node names not marked as existing/Landing door)
 validate_checks: 0 error(s), 0 warning(s)
-check_proofs:    75 pass, 0 fail            (HEAD c974ad51)
+check_proofs:    75 pass, 0 fail            (HEAD ff037bf1)
 ```
 
 ### usage-accounts
@@ -36,7 +36,7 @@ check_proofs:    75 pass, 0 fail            (HEAD c974ad51)
 ```
 validate_plan:   0 error(s), 2 warning(s)   (open questions do not read as resolved)
 validate_checks: 0 error(s), 0 warning(s)
-check_proofs:    52 pass, 4 fail            (HEAD c974ad51)
+check_proofs:    52 pass, 4 fail            (HEAD ff037bf1)
 ```
 
 ### checks.md correction (the only edit the page allows here)

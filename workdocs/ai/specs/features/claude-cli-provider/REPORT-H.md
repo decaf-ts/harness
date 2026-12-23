@@ -11,7 +11,7 @@ still passes. Nothing is half done in the files of this track.
 - `plugins/providers/tests/unit/cli/profiles.test.ts` and `tests/integration/server/cli-provider.profiles.test.ts`: new.
 - Not changed: the controller (it already passed what is needed), `CliService.ts`, the models and the fake program.
 
-Commits: `afce0c18` (service and unit tests), `31160225` (server tests), and the one of this report.
+Commits: `7656859b` (service and unit tests), `f70adbd5` (server tests), and the one of this report.
 
 ## Baseline (before any change)
 
@@ -48,7 +48,7 @@ Run server (`npm run build`, the two plugin builds, `npx jest tests/integration/
 Tests:       7 passed, 7 total
 ```
 
-| Gate (at `31160225`, with what tracks F and G had in the folder) | Result |
+| Gate (at `f70adbd5`, with what tracks F and G had in the folder) | Result |
 | --- | --- |
 | `tests/unit/cli`, whole | `Test Suites: 6 passed`, `Tests: 65 passed, 65 total` |
 | `cli-provider.base`, without `CLAUDE_CONFIG_DIR` | `Tests: 9 passed, 9 total` |

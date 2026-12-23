@@ -18,7 +18,7 @@ was never started: see `## Not proven`.
 - Fake program: answers a message of the user (`state.turn`).
 - `workdocs/ai/artifacts/BUG-23-12-2026-15-...`: a dangling link passes the write guard of core (older than this work).
 
-Commits: `9273f631` (core), `fc02b459` (turn and gate), `e5af7b4a` (server test).
+Commits: `d6835c97` (core), `3fa8cc3d` (turn and gate), `0aa0b831` (server test).
 
 ## Baseline
 

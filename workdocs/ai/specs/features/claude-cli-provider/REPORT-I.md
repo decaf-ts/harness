@@ -3,7 +3,7 @@
 Closed: C33, C34, C35, C37, C38, C39, C40, the live half of C66, and through a real turn C46, C47, C48, C49 (`DELETE` while a
 message is answered), C50 and C72. The three notes of REVIEW-F. C41 is not run: the owner walks it. Nothing is half done.
 
-Commits: `e3995adc` (code and the tests it changed), `903bcf21` (tests of the live conversation), `7acd3204` (plugin texts), and
+Commits: `59b3ca62` (code and the tests it changed), `a7a173b1` (tests of the live conversation), `e68d263f` (plugin texts), and
 the one of this report.
 
 ## Baseline (before any change)

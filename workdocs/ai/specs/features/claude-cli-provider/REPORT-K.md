@@ -3,7 +3,7 @@
 Closed: the table of the prompt, criteria 20 to 22, 24, 53 and 54, checks C22, C23, C25, C28 and C70. Nothing is half done.
 The real `claude` was never started and no browser was opened: see `## Not proven`.
 
-Commits: `57da4aeb` (code and tests), `96e3737c` (spec, help texts, README, AGENTS of the plugin), and the one of this report.
+Commits: `78af3e67` (code and tests), `7062de62` (spec, help texts, README, AGENTS of the plugin), and the one of this report.
 
 ## What changed
 
@@ -40,7 +40,7 @@ Commits: `57da4aeb` (code and tests), `96e3737c` (spec, help texts, README, AGEN
   that does not support it, an organisation that turned it off, or the server turning it off.
 - Not run with the real program.
 
-## Baseline (before any change, `66543315`)
+## Baseline (before any change, `c69b322f`)
 
 `plugins/providers`, `tests/unit/cli`: `Test Suites: 9 passed, 9 total`, `Tests: 103 passed, 103 total`. The server group was not
 run before the change; track I left it at 30 of 30.

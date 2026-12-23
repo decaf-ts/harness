@@ -6,9 +6,9 @@ Closed: C21 to C25 and C27 to C32, and the `usageTotal` fix left by track B. Not
 
 | Commit | Subject |
 | --- | --- |
-| `6997000d` | `test(agentic)`: the failing test of `usageTotal` |
-| `d4cce638` | `fix(agentic)`: the fallback counts the cached tokens |
-| `235b833d` | `feat(usage)`: the accounts in the API |
+| `ac190a1c` | `test(agentic)`: the failing test of `usageTotal` |
+| `79d9a12a` | `fix(agentic)`: the fallback counts the cached tokens |
+| `3c7aa1c3` | `feat(usage)`: the accounts in the API |
 
 ## What changed
 

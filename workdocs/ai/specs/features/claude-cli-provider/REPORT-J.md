@@ -5,7 +5,7 @@ Closed: C51, C52, C53, C54, C55, C56, C57, C59. C58: `not run: the owner walks i
 ## What changed
 
 - **Token.** `list`, `pane` and `models` read their state through `PROVIDERS_STATE` (`ui/services/state.ts`), whose
-  default is `DcfHarnessProvidersService` (`67393601`, its own commit, present specs green).
+  default is `DcfHarnessProvidersService` (`e0834109`, its own commit, present specs green).
 - **A list of programs.** The state may have `program` (`ProvidersViewProgram`): the pane then shows what is known of
   the program, the command with a copy button and the switch in a settings row; no test, no menu; the models are only
   fetched, ordered and switched, and show their reasoning levels. The keys screen is unchanged.
@@ -20,7 +20,7 @@ Closed: C51, C52, C53, C54, C55, C56, C57, C59. C58: `not run: the owner walks i
 - **Usage accounts**: `GET /usage/accounts` and `/:id` list a CLI that is on as `<cli>-cli`, `kind: "cli"`.
 - One request helper for the two clients (`ui/transport/request.ts`), a copy helper (`ui/helpers/clipboard.ts`).
 
-Commits: `67393601`, `436ca0d8`, `4581b1fd`, `2795cbe5`.
+Commits: `e0834109`, `5c28b15d`, `9fa40edf`, `22f04ded`.
 
 ## Baseline (before any change)
 
