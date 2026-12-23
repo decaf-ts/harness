@@ -337,21 +337,16 @@ function coerceModel(entry: unknown): CustomProviderModel | undefined {
   });
 }
 
+/** The records of a submitted list; an empty one is a provider that offers nothing yet. */
 function coerceModels(value: unknown): CustomProviderModel[] {
-  const entries = Array.isArray(value)
-    ? value
-    : typeof value === "string"
-      ? value.split(/[\n,]/)
-      : [];
+  if (value !== undefined && !Array.isArray(value) && typeof value !== "string") {
+    throw new ProviderValidationError("The provider models must be a list");
+  }
+  const entries = typeof value === "string" ? value.split(/[\n,]/) : (value ?? []);
   const models = new Map<string, CustomProviderModel>();
   for (const entry of entries) {
     const model = coerceModel(entry);
     if (model && !models.has(model.id)) models.set(model.id, model);
-  }
-  if (!models.size) {
-    throw new ProviderValidationError(
-      "A provider requires at least one model"
-    );
   }
   return [...models.values()];
 }
@@ -383,8 +378,8 @@ function enabledModels(models: CustomProviderModel[]): CustomProviderModel[] {
   return models.filter((model) => model.enabled !== false);
 }
 
-/** The first enabled model; with all off, the first one, as the row requires a value. */
-function preferredModel(models: CustomProviderModel[]): string {
+/** The first enabled model; with all off, the first one; none for a provider without models. */
+function preferredModel(models: CustomProviderModel[]): string | undefined {
   return (enabledModels(models)[0] ?? models[0])?.id;
 }
 
@@ -1453,7 +1448,7 @@ export class ProvidersService extends Service {
   private normalizeDefaultModel(
     value: unknown,
     models: CustomProviderModel[]
-  ): string {
+  ): string | undefined {
     const model = typeof value === "string" ? value.trim() : "";
     if (model && !models.some((entry) => entry.id === model)) {
       throw new ProviderValidationError(
@@ -1508,7 +1503,7 @@ export class ProvidersService extends Service {
     row.models = providerModelRecords(row.models).map(
       (record) => new CustomProviderModel(record)
     );
-    row.defaultModel = preferredModel(row.models) ?? row.defaultModel;
+    row.defaultModel = preferredModel(row.models);
     row.protocol ??= DEFAULT_PROVIDER_PROTOCOL;
     // As read before the field was required: a row without it was never registered.
     row.enabled ??= false;

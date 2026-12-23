@@ -213,12 +213,14 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     );
   });
 
-  it("requires at least one unique model and rejects empty lists", async () => {
-    await expect(service.create(request({ models: [] }))).rejects.toBeInstanceOf(
-      ProviderValidationError
+  it("accepts a provider without models and keeps each model once", async () => {
+    const none = await service.create(
+      request({ id: "bare", models: ["  ", ""], defaultModel: undefined })
     );
+    expect(none.models).toEqual([]);
+    expect(none.defaultModel).toBeUndefined();
     await expect(
-      service.create(request({ models: ["  ", ""] }))
+      service.create(request({ models: 5 as unknown as string[] }))
     ).rejects.toBeInstanceOf(ProviderValidationError);
 
     const created = await service.create(

@@ -59,7 +59,7 @@ const cases: [string, any, string[]][] = [
       createdAt: 1,
       updatedAt: 1,
     }),
-    ["id", "label", "protocol", "baseUrl", "models", "defaultModel", "enabled", "createdAt", "updatedAt"],
+    ["id", "label", "protocol", "baseUrl", "models", "enabled", "createdAt", "updatedAt"],
   ],
   ["CustomProviderModel", new CustomProviderModel({ id: "alpha" }), ["id", "enabled"]],
   [

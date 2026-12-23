@@ -132,9 +132,9 @@ export class CustomProvider extends Model {
   @list(() => CustomProviderModel)
   models!: CustomProviderModel[];
 
-  /** Default model id; always the id of one of {@link models}. */
-  @required()
-  defaultModel!: string;
+  /** Default model id, the id of one of {@link models}; absent while the provider has none. */
+  @prop()
+  defaultModel?: string;
 
   /** Whether the provider is registered with the selector. */
   @required()

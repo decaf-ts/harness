@@ -277,6 +277,32 @@ describe("model records, protocol and listing of a provider", () => {
     expect(llm.hasProvider("acme")).toBe(false);
   });
 
+  it("stores a provider without models and offers it only with an enabled one", async () => {
+    const created = await service.create(request({ models: [] }));
+    expect(created).toMatchObject({ models: [], enabled: true });
+    expect(created.defaultModel).toBeUndefined();
+    expect(llm.hasProvider("acme")).toBe(false);
+
+    answer = async () => Response.json({ data: [{ id: "alpha" }] });
+    await restart();
+    expect(llm.hasProvider("acme")).toBe(false);
+    expect(await service.test("acme")).toMatchObject({ ok: true });
+    expect((await list({ id: "acme" })).models).toEqual([{ id: "alpha" }]);
+
+    // The first enabled model registers it, with the switch untouched.
+    await service.update("acme", { models: ["alpha"] });
+    expect(llm.hasProvider("acme")).toBe(true);
+    await service.setDefault("acme", "alpha");
+
+    const emptied = await service.update("acme", { models: [] });
+    expect(emptied.models).toEqual([]);
+    expect(emptied.defaultModel).toBeUndefined();
+    expect(llm.hasProvider("acme")).toBe(false);
+    expect(await service.getDefault()).toBeUndefined();
+    await restart();
+    expect((await service.get("acme")).models).toEqual([]);
+  });
+
   it("moves the chat off a default model that is turned off", async () => {
     await service.create(request({ models: ["alpha", "beta"] }));
     await service.setDefault("acme", "alpha");
