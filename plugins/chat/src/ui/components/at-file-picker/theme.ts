@@ -57,7 +57,7 @@ export interface IHarnessAtFilePickerTheme {
  * @memberOf module:harness-chat/ui/components/at-file-picker/theme
  */
 export const harnessAtFilePickerTheme = {
-  root: 'origin-bottom flex max-h-64 w-full flex-col overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-lg',
+  root: 'origin-bottom flex max-h-64 w-full flex-col overflow-hidden rounded-[var(--dcf-harness-radius)] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-lg',
   header: 'flex items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-1.5',
   title: 'text-[length:calc(var(--dcf-font-size)*11/14)] font-[650] tracking-[0.02em] text-[var(--dcf-harness-fg-muted)]',
   list: 'm-0 flex list-none flex-col overflow-y-auto p-1',

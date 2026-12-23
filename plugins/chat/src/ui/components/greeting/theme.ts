@@ -52,12 +52,12 @@ export const chatGreetingTheme = {
   titleInfo:
     'm-0 text-base font-semibold text-[var(--dcf-harness-fg)]',
   badge:
-    'inline-flex items-center whitespace-nowrap rounded-full border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] px-2 py-0.5 text-xs font-medium text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
+    'inline-flex items-center whitespace-nowrap rounded-lg border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] px-2 py-0.5 text-xs font-medium text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
   message: 'm-0 max-w-xl text-sm leading-[calc(var(--dcf-font-size)*24/14)] text-[var(--dcf-harness-fg-muted)]',
   content: {
     greeting: 'flex min-w-0 flex-col items-center gap-2',
     info: 'flex min-w-0 flex-col items-start gap-2',
   },
-  link: 'dcf-touch-target inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded px-2 text-sm font-medium text-[var(--dcf-harness-fg)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
+  link: 'dcf-touch-target inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded-sm px-2 text-sm font-medium text-[var(--dcf-harness-fg)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
   linkIcon: 'h-4 w-4 -rotate-90',
 } as const satisfies IChatGreetingTheme;

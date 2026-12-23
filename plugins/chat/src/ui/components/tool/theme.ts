@@ -64,7 +64,7 @@ export const chatToolTheme = {
   heading: 'min-w-0 flex-1',
   name: 'text-sm font-semibold text-[var(--dcf-harness-fg)]',
   toolName: 'ml-2 font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
-  status: 'inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs',
+  status: 'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs',
   trigger:
     'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-2 text-sm text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
   error: 'mt-2 text-sm text-[var(--dcf-harness-color-text-danger)]',

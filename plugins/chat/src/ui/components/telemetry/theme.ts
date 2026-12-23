@@ -60,7 +60,7 @@ export const chatTelemetryTheme = {
   trigger:
     'dcf-touch-target flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] text-[var(--dcf-harness-fg-muted)]',
   title: 'flex-1 font-semibold',
-  count: 'rounded-full bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs',
+  count: 'rounded-lg bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs',
   content: 'border-t border-[var(--dcf-harness-color-border)] p-3',
   rows: 'm-0 list-none space-y-3 p-0',
   row: 'min-w-0 border-b border-[var(--dcf-harness-color-border)] pb-3 last:border-0',
@@ -69,7 +69,7 @@ export const chatTelemetryTheme = {
   duration: 'text-[var(--dcf-harness-fg-muted)]',
   status: 'text-[var(--dcf-harness-fg-muted)]',
   replayed:
-    'rounded-full bg-[var(--dcf-harness-interactive-active)] px-2 py-0.5 text-[var(--dcf-harness-fg)]',
+    'rounded-lg bg-[var(--dcf-harness-interactive-active)] px-2 py-0.5 text-[var(--dcf-harness-fg)]',
   nodes: 'text-[var(--dcf-harness-fg-muted)]',
   tokens: 'text-[var(--dcf-harness-fg-muted)]',
   error: 'mt-2 text-sm text-[var(--dcf-harness-color-text-danger)]',

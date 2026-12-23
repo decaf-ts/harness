@@ -30,8 +30,8 @@ const detail = 'col-start-2 truncate font-mono text-[length:calc(var(--dcf-font-
  */
 export const harnessComposerReferenceChipTheme = {
   root: 'relative inline-flex max-w-full self-start',
-  pill: 'inline-flex min-h-7 max-w-full items-center gap-1 rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] text-xs text-[var(--dcf-harness-fg)]',
-  chip: `inline-flex min-h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent px-2.5 py-0.5 text-xs text-[var(--dcf-harness-fg)] ${focus}`,
+  pill: 'inline-flex min-h-7 max-w-full items-center gap-1 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] text-xs text-[var(--dcf-harness-fg)]',
+  chip: `inline-flex min-h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 py-0.5 text-xs text-[var(--dcf-harness-fg)] ${focus}`,
   drop: 'absolute bottom-full left-0 z-[5] w-max min-w-40 max-w-[min(360px,80vw)] pb-2',
   list: 'm-0 max-h-[300px] list-none overflow-y-auto rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] p-1 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*17.6/14)] text-[var(--dcf-harness-fg)] shadow-lg',
   row: 'grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 rounded-lg py-2 pl-2.5 pr-1.5 hover:bg-[var(--dcf-harness-interactive-hover)]',

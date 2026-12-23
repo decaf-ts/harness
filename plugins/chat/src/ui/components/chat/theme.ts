@@ -78,25 +78,25 @@ export const harnessWorkspaceChatTheme = {
   timestampAssistant:
     'px-1 text-[length:calc(var(--dcf-font-size)*11/14)] leading-[calc(var(--dcf-font-size)*16.5/14)] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0! whitespace-nowrap',
   queuedBubble:
-    'w-fit max-w-[min(78%,560px)] self-end rounded-[10px] border border-dashed border-[var(--dcf-harness-color-border)] bg-transparent px-3 py-2.5 text-sm leading-[1.55] text-[var(--dcf-harness-fg-muted)]',
+    'w-fit max-w-[min(78%,560px)] self-end rounded-[var(--dcf-harness-radius)] border border-dashed border-[var(--dcf-harness-color-border)] bg-transparent px-3 py-2.5 text-sm leading-[1.55] text-[var(--dcf-harness-fg-muted)]',
   approvalDock:
-    'mx-auto w-full min-w-0 max-w-[calc(var(--dcf-chat-width,768px)-24px)] rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
+    'mx-auto w-full min-w-0 max-w-[calc(var(--dcf-chat-width,768px)-24px)] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
   approvalCard: 'border-0!',
   approvalWarning:
     'flex flex-col gap-1 break-words px-3 py-2 text-sm text-[var(--dcf-harness-color-danger)]',
   secretForm:
-    'mx-auto flex w-full min-w-0 max-w-[calc(var(--dcf-chat-width,768px)-24px)] flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-200',
+    'mx-auto flex w-full min-w-0 max-w-[calc(var(--dcf-chat-width,768px)-24px)] flex-wrap items-center gap-2 text-sm text-[var(--dcf-harness-fg)]',
   secretInput:
-    'min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-gray-900 focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100',
+    'min-w-0 flex-1 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-2 py-1 text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
   errorBlock: 'mt-[-6px] flex w-full min-w-0 flex-col items-start gap-1.5',
   errorTitleRow: 'inline-flex items-center gap-1.5 text-[var(--dcf-harness-color-danger)]',
   errorTitle: 'text-xs font-medium leading-[calc(var(--dcf-font-size)*16/14)]',
   errorMessage:
-    'm-0 w-full whitespace-pre-wrap break-words rounded-[8px] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
+    'm-0 w-full whitespace-pre-wrap break-words rounded-md bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
   errorRetry:
     'inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs leading-none text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] forced-colors:border-[ButtonText]',
   commandRow:
-    'flex w-full min-w-0 flex-col gap-1 rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-2',
+    'flex w-full min-w-0 flex-col gap-1 rounded-[var(--dcf-harness-radius)] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-2',
   commandHeader: 'flex min-w-0 flex-wrap items-center gap-2 text-xs leading-[calc(var(--dcf-font-size)*16/14)]',
   commandName: 'shrink-0 whitespace-nowrap font-mono text-xs font-semibold text-[var(--dcf-harness-fg)]',
   commandInput: 'min-w-0 flex-1 truncate font-mono text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]',
@@ -115,7 +115,7 @@ export const harnessWorkspaceChatTheme = {
   // In flow below the footer, so it never covers it; the empty live region cancels the column gap.
   mockNotice: 'flex w-full justify-end empty:-mt-2',
   noProvider:
-    'flex w-full flex-wrap items-center justify-end gap-2 text-sm text-gray-600 empty:-mt-2 dark:text-gray-300',
+    'flex w-full flex-wrap items-center justify-end gap-2 text-sm text-[var(--dcf-harness-fg)] empty:-mt-2',
 } as const satisfies IHarnessWorkspaceChatTheme;
 
 /**
@@ -179,7 +179,7 @@ export const harnessWorkspaceGreetingTheme: Partial<IChatGreetingTheme> = {
   title:
     'm-0 text-[length:calc(var(--dcf-font-size)*28/14)] font-medium leading-tight text-[var(--dcf-harness-fg)]',
   badge:
-    'inline-flex items-center whitespace-nowrap rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs font-medium text-[var(--dcf-harness-fg-muted)]',
+    'inline-flex items-center whitespace-nowrap rounded-lg border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs font-medium text-[var(--dcf-harness-fg-muted)]',
 };
 
 /** Thinking theme override: the compact muted status row shown while no text streamed yet. */
@@ -205,7 +205,7 @@ export const harnessWorkspaceMessageTheme: Partial<IChatMessageTheme> = {
   },
   bodyState: {
     user:
-      'flex w-fit min-w-0 max-w-[min(78%,560px)] flex-col rounded-[10px] bg-[var(--dcf-harness-bg-2)] px-3 py-2.5 text-[var(--dcf-harness-fg)]',
+      'flex w-fit min-w-0 max-w-[min(78%,560px)] flex-col rounded-[var(--dcf-harness-radius)] bg-[var(--dcf-harness-bg-2)] px-3 py-2.5 text-[var(--dcf-harness-fg)]',
     system: 'flex w-full min-w-0 flex-col text-[var(--dcf-harness-fg)]',
     error: 'flex w-full min-w-0 flex-col text-[var(--dcf-harness-fg)]',
     pending: '',
@@ -215,7 +215,7 @@ export const harnessWorkspaceMessageTheme: Partial<IChatMessageTheme> = {
   textUser: 'm-0 whitespace-pre-wrap break-words text-[length:var(--text-sm)] leading-[1.55] text-[var(--dcf-harness-fg)]',
   toolGroup: 'group/toolgroup flex min-w-0 flex-col',
   toolGroupButton:
-    'flex h-5 w-full min-w-0 items-center gap-2 rounded-[6px] border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
+    'flex h-5 w-full min-w-0 items-center gap-2 rounded-sm border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
   toolGroupLabel: 'shrink-0 whitespace-nowrap text-sm leading-[calc(var(--dcf-font-size)*16/14)]',
   toolGroupChevron:
     'inline-flex size-4 shrink-0 items-center justify-center opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/toolgroup:opacity-100 group-focus-within/toolgroup:opacity-100 motion-reduce:transition-none',
@@ -227,9 +227,9 @@ export const harnessWorkspaceMessageTheme: Partial<IChatMessageTheme> = {
 export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsTheme> = {
   root: 'dcf-chat-message-actions flex items-center gap-2',
   action:
-    'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] transition-colors motion-reduce:duration-0! hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+    'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-md border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] transition-colors motion-reduce:duration-0! hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
   actionLabeled:
-    'inline-flex h-7 min-h-0 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] border-0 bg-transparent px-2 text-[length:calc(var(--dcf-font-size)*12/14)] leading-none text-[var(--dcf-harness-fg-muted)] transition-colors motion-reduce:duration-0! hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+    'inline-flex h-7 min-h-0 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border-0 bg-transparent px-2 text-[length:calc(var(--dcf-font-size)*12/14)] leading-none text-[var(--dcf-harness-fg-muted)] transition-colors motion-reduce:duration-0! hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
   state: {
     active: 'text-[var(--dcf-harness-color-text-success)]',
   },
@@ -258,7 +258,7 @@ export const harnessWorkspaceMarkdownTheme: Partial<IChatMarkdownTheme> = {
   listItem: 'break-words',
   nestedList: 'mt-1',
   tableWrap:
-    'my-2 max-w-full overflow-x-auto rounded-[8px] border border-[var(--dcf-harness-color-border)]',
+    'my-2 max-w-full overflow-x-auto rounded-md border border-[var(--dcf-harness-color-border)]',
   table: 'w-full border-collapse text-[0.857em] leading-[1.34]',
   tableRow: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
   tableHead:
@@ -266,7 +266,7 @@ export const harnessWorkspaceMarkdownTheme: Partial<IChatMarkdownTheme> = {
   tableCell:
     'px-2.5 py-1.5 align-top whitespace-nowrap text-[var(--dcf-harness-fg)]',
   inlineCode:
-    'rounded-[4px] bg-[var(--dcf-harness-bg-1)] px-[5px] py-[2px] font-mono text-[0.857em] leading-[1.34] text-[var(--dcf-harness-color-brand-tertiary)]',
+    'rounded-sm bg-[var(--dcf-harness-bg-1)] px-[5px] py-[2px] font-mono text-[0.857em] leading-[1.34] text-[var(--dcf-harness-color-brand-tertiary)]',
   strong: 'font-semibold',
   em: 'italic',
   link: 'cursor-pointer text-[var(--dcf-harness-color-brand-tertiary)] underline underline-offset-2 hover:text-[var(--dcf-harness-color-text-markdown-link-hover)]',
@@ -277,14 +277,14 @@ export const harnessWorkspaceMarkdownTheme: Partial<IChatMarkdownTheme> = {
 
 /** Code-block theme override matching the reference card, header controls and token colours. */
 export const harnessWorkspaceCodeBlockTheme: Partial<IChatCodeBlockTheme> = {
-  root: 'dcf-chat-code-block group/code m-0 my-[10px] min-w-0 overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] text-[var(--dcf-harness-fg)]',
+  root: 'dcf-chat-code-block group/code m-0 my-[10px] min-w-0 overflow-hidden rounded-[var(--dcf-harness-radius)] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] text-[var(--dcf-harness-fg)]',
   header: 'flex min-h-[38px] items-center gap-2 px-3 py-1.5',
   title:
     'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
   actions:
     'ml-auto flex items-center gap-0.5 opacity-0 transition-opacity duration-150 ease-out group-hover/code:opacity-100 group-focus-within/code:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
-  copy: 'inline-flex h-7 min-h-0 min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-0 bg-transparent px-2.5 text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] transition-colors motion-reduce:transition-none motion-reduce:duration-0! forced-colors:border-[ButtonText]',
-  wrap: 'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] transition-colors motion-reduce:transition-none motion-reduce:duration-0! forced-colors:border-[ButtonText]',
+  copy: 'inline-flex h-7 min-h-0 min-w-0 items-center justify-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] transition-colors motion-reduce:transition-none motion-reduce:duration-0! forced-colors:border-[ButtonText]',
+  wrap: 'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-md border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] transition-colors motion-reduce:transition-none motion-reduce:duration-0! forced-colors:border-[ButtonText]',
   wrapActive: 'bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
   pre: 'm-0 max-h-96 overflow-auto px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
   preWrap: 'whitespace-pre-wrap break-words',

@@ -145,12 +145,12 @@ export const chatMessageTheme = {
   toolJson:
     'my-1 overflow-auto rounded-md bg-[var(--dcf-harness-alias-code-bg)] p-2 font-mono text-xs text-[var(--dcf-harness-alias-code-text)]',
   attachment:
-    'inline-flex items-center gap-1 rounded-full border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs text-[var(--dcf-harness-color-warning)]',
+    'inline-flex items-center gap-1 rounded-lg border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs text-[var(--dcf-harness-color-warning)]',
   attachmentMeta: 'text-[length:calc(var(--dcf-font-size)*10.4/14)] text-[var(--dcf-harness-fg-muted)]',
   attachments: 'm-0 flex list-none flex-wrap gap-1 p-0',
   actions: 'm-0 flex list-none flex-wrap gap-1 p-0',
   actionChip:
-    'rounded-full border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs text-[var(--dcf-harness-color-warning)]',
+    'rounded-lg border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs text-[var(--dcf-harness-color-warning)]',
   rolePending:
     'text-[length:calc(var(--dcf-font-size)*10.88/14)] uppercase tracking-widest text-[var(--dcf-harness-fg)]',
   metaUser: 'justify-end',

@@ -23,7 +23,7 @@ export interface IChatComposerTheme {
 }
 
 export const chatComposerTheme = {
-  root: 'dcf-chat-composer flex w-full flex-col gap-4 rounded-2xl border border-[var(--dcf-harness-color-border)] p-4 shadow-theme-xs transition-colors focus-within:border-[var(--dcf-harness-alias-border-focus)] focus-within:ring-3 focus-within:ring-[var(--dcf-harness-alias-border-focus)] motion-reduce:transition-none',
+  root: 'dcf-chat-composer flex w-full flex-col gap-4 rounded-[var(--dcf-harness-radius-chat-composer)] border border-[var(--dcf-harness-color-border)] p-4 shadow-theme-xs transition-colors focus-within:border-[var(--dcf-harness-alias-border-focus)] focus-within:ring-3 focus-within:ring-[var(--dcf-harness-alias-border-focus)] motion-reduce:transition-none',
   label: 'sr-only',
   input:
     'min-h-20 max-h-36 w-full resize-none border-0! rounded-none! bg-transparent! p-0! text-sm leading-relaxed text-[var(--dcf-harness-fg)] shadow-none! ring-0! outline-none! focus:border-0! focus:shadow-none! focus:ring-0! focus:outline-none! focus-visible:border-0! focus-visible:shadow-none! focus-visible:ring-0! focus-visible:outline-none! disabled:border-0! disabled:shadow-none! disabled:ring-0! disabled:outline-none! disabled:cursor-not-allowed',
@@ -38,16 +38,16 @@ export const chatComposerTheme = {
     transparent: 'bg-transparent',
     default: 'bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',
     primary: 'bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)]',
-    secondary: 'bg-secondary-light-500 text-white',
+    secondary: 'bg-[var(--dcf-harness-color-secondary)] text-[var(--dcf-harness-alias-text-on-danger)]',
     tertiary: 'bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)]',
     success:
       'bg-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-text-on-success)]',
-    warning: 'bg-[var(--dcf-harness-color-warning)] text-white',
-    info: 'bg-secondary-light-500 text-white',
+    warning: 'bg-[var(--dcf-harness-color-warning)] text-[var(--dcf-harness-alias-text-on-danger)]',
+    info: 'bg-[var(--dcf-harness-color-info)] text-[var(--dcf-harness-alias-text-on-danger)]',
     danger: 'bg-[var(--dcf-harness-color-danger)] text-[var(--dcf-harness-alias-text-on-danger)]',
     error: 'bg-[var(--dcf-harness-color-danger)] text-[var(--dcf-harness-alias-text-on-danger)]',
     light: 'border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)]',
-    medium: 'bg-[var(--dcf-harness-fg-muted)] text-white',
+    medium: 'bg-[var(--dcf-harness-fg-muted)] text-[var(--dcf-harness-bg)]',
     dark: 'bg-[var(--dcf-harness-fg)] text-[var(--dcf-harness-bg)]',
   },
   sendGlyph: '',

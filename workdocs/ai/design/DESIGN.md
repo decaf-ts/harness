@@ -307,8 +307,9 @@ Elevation is token-driven and restrained:
 
 ## Shapes
 
-- Core radius `0.625rem` (10px); `sm` `calc(0.625rem * 0.6)` (`6px`), `md` `calc(0.625rem * 0.8)` (`8px`), `lg`/`xl` `calc(0.625rem * 1.4)` (`14px`), full `999px`. A checkbox box keeps the `6px` of the library: `8px` rounds its `20px` box too much (`global.scss`).
+- Core radius `0.625rem` (10px); `sm` `calc(0.625rem * 0.6)` (`6px`), `md`/`lg` `calc(0.625rem * 0.8)` (`8px`), `xl` `calc(0.625rem * 1.4)` (`14px`), full `999px`. A checkbox box keeps the `6px` of the library: `8px` rounds its `20px` box too much (`global.scss`).
 - Component radii: cards/dialogs/panels `0.875rem` (`rounded-[0.875rem]`) or `0.625rem` for workspace regions; buttons/inputs/menu items `0.625rem`; command-item/menu rows `6px`; user chat bubbles `10px`; code blocks `10px`; settings rows/actions `16px`; settings dialog `24px`; window `18px`; chat composer `20px`; topbar control `7px`.
+- In the chat every radius is a token (`rounded-sm|md|lg|xl`, `--dcf-harness-radius`, `--dcf-harness-radius-chat-composer`). Chips, tags, counters and status labels that hold text take `lg`; `full` is only for circles and bars (round icon buttons, avatars, rings, switches, rail marks).
 
 ## Motion
 

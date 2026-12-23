@@ -100,7 +100,7 @@ export const chatModelSelectorTheme = {
   panelTriggerName: 'min-w-0 max-w-[28ch] truncate whitespace-nowrap text-[var(--dcf-harness-fg)]',
   panelTriggerEffort: 'shrink-0 whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
   panelPopover:
-    'absolute bottom-full left-0 z-40 mb-1 flex w-64 flex-col gap-1 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
+    'absolute bottom-full left-0 z-40 mb-1 flex w-64 flex-col gap-1 rounded-[var(--dcf-harness-radius)] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
   panelSearchWrap: 'relative flex w-full items-center',
   panelSearchField:
     'h-9! w-full! rounded-lg! border-0! bg-[var(--dcf-harness-interactive-hover)]! pl-8! pr-3! text-[length:calc(var(--dcf-font-size)*13/14)]! text-[var(--dcf-harness-fg)]! placeholder:text-[var(--dcf-harness-fg-muted)]! shadow-none! focus:ring-2! focus:ring-[var(--dcf-harness-color-brand-primary)]/20! focus:border-0! focus:outline-hidden! dark:bg-[var(--dcf-harness-interactive-hover)]! dark:text-[var(--dcf-harness-fg)]! dark:placeholder:text-[var(--dcf-harness-fg-muted)]! dark:border-0! dark:focus:ring-[var(--dcf-harness-color-brand-primary)]/20!',
@@ -124,9 +124,9 @@ export const chatModelSelectorTheme = {
   panelRowName: 'min-w-0 truncate',
   panelRowTag: 'ml-1 shrink-0 text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]',
   panelStarButton:
-    'ml-auto inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded bg-transparent text-[var(--dcf-harness-fg-muted)] opacity-0 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] hover:bg-[var(--dcf-harness-interactive-active)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30 group-hover/row:opacity-100 group-focus-within/row:opacity-100',
+    'ml-auto inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm bg-transparent text-[var(--dcf-harness-fg-muted)] opacity-0 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] hover:bg-[var(--dcf-harness-interactive-active)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30 group-hover/row:opacity-100 group-focus-within/row:opacity-100',
   panelStarButtonFilled:
-    'ml-auto inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded bg-transparent text-[var(--dcf-harness-color-status-in-review)] opacity-100 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] hover:bg-[var(--dcf-harness-interactive-active)] focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30',
+    'ml-auto inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm bg-transparent text-[var(--dcf-harness-color-status-in-review)] opacity-100 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] hover:bg-[var(--dcf-harness-interactive-active)] focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30',
   panelStarGlyph:
     'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/star.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
   panelStarGlyphFilled:
@@ -147,7 +147,7 @@ export const chatModelSelectorTheme = {
   panelAutoCompactLabel: 'shrink-0 whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
   panelSegments: 'ml-auto flex shrink-0 rounded-md bg-[var(--dcf-harness-interactive-active)] p-0.5',
   panelSegment:
-    'inline-flex h-6 cursor-pointer items-center rounded bg-transparent px-2 text-xs text-[var(--dcf-harness-fg-muted)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] hover:text-[var(--dcf-harness-fg)] focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30 disabled:cursor-default',
+    'inline-flex h-6 cursor-pointer items-center rounded-sm bg-transparent px-2 text-xs text-[var(--dcf-harness-fg-muted)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] hover:text-[var(--dcf-harness-fg)] focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30 disabled:cursor-default',
   panelSegmentActive:
-    'inline-flex h-6 cursor-default items-center rounded bg-[var(--dcf-harness-color-bg-settings-menu)] px-2 text-xs text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30 disabled:cursor-default',
+    'inline-flex h-6 cursor-default items-center rounded-sm bg-[var(--dcf-harness-color-bg-settings-menu)] px-2 text-xs text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30 disabled:cursor-default',
 } as const satisfies IChatModelSelectorTheme;

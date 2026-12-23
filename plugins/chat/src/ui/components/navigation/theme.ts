@@ -40,7 +40,7 @@ export const chatNavigationTheme = {
   markInactive: 'scale-x-[0.6] bg-[var(--dcf-harness-fg-muted)]',
   markActive: 'scale-x-100 bg-[var(--dcf-harness-fg)]',
   preview:
-    'pointer-events-none absolute right-[calc(100%+8px)] top-1/2 z-30 max-h-[100px] w-[300px] -translate-y-1/2 overflow-hidden rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-[10px] shadow-[var(--dcf-harness-shadow-chat-composer)]',
+    'pointer-events-none absolute right-[calc(100%+8px)] top-1/2 z-30 max-h-[100px] w-[300px] -translate-y-1/2 overflow-hidden rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-[10px] shadow-[var(--dcf-harness-shadow-chat-composer)]',
   previewTitle:
     'truncate whitespace-nowrap text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] font-medium text-[var(--dcf-harness-fg)]',
   previewText: 'mt-1 line-clamp-3 text-[length:calc(var(--dcf-font-size)*12/14)] leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',

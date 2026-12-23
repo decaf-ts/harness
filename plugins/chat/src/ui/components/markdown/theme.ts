@@ -80,14 +80,14 @@ export const chatMarkdownTheme = {
   listUnordered: 'list-disc pl-4',
   listItem: 'break-words',
   nestedList: 'mt-1',
-  tableWrap: 'my-2 max-w-full overflow-x-auto rounded-[8px] border border-[var(--dcf-harness-color-border)]',
+  tableWrap: 'my-2 max-w-full overflow-x-auto rounded-md border border-[var(--dcf-harness-color-border)]',
   table: 'w-full border-collapse text-xs leading-[calc(var(--dcf-font-size)*16/14)]',
   tableRow: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
   tableHead:
     'px-2.5 py-1.5 text-left font-medium whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
   tableCell: 'px-2.5 py-1.5 align-top whitespace-nowrap text-[var(--dcf-harness-fg)]',
   inlineCode:
-    'rounded-[4px] bg-[var(--dcf-harness-bg-2)] px-[5px] py-[2px] font-mono text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg)]',
+    'rounded-sm bg-[var(--dcf-harness-bg-2)] px-[5px] py-[2px] font-mono text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg)]',
   strong: 'font-semibold',
   em: 'italic',
   link: 'cursor-pointer text-[var(--dcf-harness-fg)] underline underline-offset-2 hover:text-[var(--dcf-harness-fg)]',
