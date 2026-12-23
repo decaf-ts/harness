@@ -8,7 +8,13 @@ Each folder leaves with all it holds (component, template, styles, theme, spec a
 `src/ui/agent/index.ts`: each step also removes the export lines of what it deletes. In the standards tests
 (`b7` to `b16`), remove the folder from the list at the top and the assertions that read it; a test left with no
 folder is deleted. Remove each i18n key from `src/frontend/src/assets/i18n/en.json` and `pt.json`. Each step also
-removes its entries from this file, or C36 fails.
+removes its entries from this file, or C36 fails. `src/ui/harness/styles/INVENTORY.md` names theme files of these
+parts in its "used by" column: each step also removes them there.
+
+The seven steps were rehearsed all at once in a clone, not one commit per step (`REVIEW-E.md`). After the deletion and
+the listed edits the three `tsc` passed; the frontend suite had only the 3 `path-input` baseline failures; jest failed
+on the baseline `C48`, on the missing `decaf-naming` entry (now listed above) and on 7 assertions of `b14`, `b15` and
+`b16` that read deleted files: remove them with their folders.
 
 No `tests/e2e`, `tests/parity` or `tests/fixtures` file leaves: none names these parts.
 
@@ -201,7 +207,7 @@ No `tests/e2e`, `tests/parity` or `tests/fixtures` file leaves: none names these
 - `src/ui/agent/README.md`
   - For: README of the old entry.
   - Imported by: nothing.
-  - Leaves with it: the `README.md` assertion of `tests/unit/frontend/harness-ui/b11-standards.test.ts`.
+  - Leaves with it: the `README.md` assertion of `tests/unit/frontend/harness-ui/b11-standards.test.ts`; its path in `DOCUMENTATION_FILES` of `tests/unit/plugins/gen-ui/decaf-naming.test.ts`.
 - `src/ui/agent/UNUSED.md`
   - For: This list.
   - Imported by: nothing.
@@ -230,6 +236,6 @@ Run from the repository root, after the step and before its commit:
 ./node_modules/.bin/tsc -p src/frontend/tsconfig.spec.json --noEmit
 ./node_modules/.bin/eslint src tests/unit/structure tests/unit/frontend plugins/chat
 npm run test:frontend
-NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest --testPathPatterns="tests/unit/(structure|frontend|ui)/"
+NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest --testPathPatterns="tests/unit/(structure|frontend|ui|plugins/gen-ui)/"
 git grep -n '<folder or symbol deleted>' -- src plugins tests   # only comments and history may answer
 ```

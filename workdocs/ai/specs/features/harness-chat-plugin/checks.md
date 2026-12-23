@@ -4,7 +4,7 @@ Build: `npx tsc -p tsconfig.json --noEmit`; `npx tsc -p src/frontend/tsconfig.ap
 Run fe: `npm run test:frontend`
 Run jest: `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest --testPathPatterns="tests/unit/(structure|frontend|ui)/" --verbose`
 Run live: `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/integration/server/chat-plugin.test.ts --verbose`
-Plan: `.specs/features/harness-chat-plugin/plan.md`
+Plan: `workdocs/ai/specs/features/harness-chat-plugin/plan.md`
 
 Base commit: `4c8f1a73` (`refactoring`), worktree `.claude/worktrees/harness-chat-plugin`, branch `spec/harness-chat-plugin`.
 
