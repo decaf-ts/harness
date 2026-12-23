@@ -79,13 +79,14 @@ type Kept = Pick<CliSession, "profile" | "nativeId" | "answerHash">;
 /**
  * @description The conversations with the CLIs
  * @summary A conversation runs in the folder of its workspace, on the profile it started with,
- * resumes the session the CLI keeps for it and has its tools decided by {@link createCliGate}. When
+ * resumes the session the CLI keeps for it, runs in the permission mode of the chat and has its tools
+ * decided by {@link createCliGate}. When
  * another provider answered in between, or the conversation was compacted, the CLI gets a new
  * session with the earlier conversation as fenced text. Unless the settings say `turn`, one process
  * stays open for each conversation: it ends after 10 idle minutes, when the conversation is
  * archived, when the CLI, the plugin or the server stops and when its profile is removed, and no
- * more than 5 are open. A new model, level, profile or setting takes a new process, which resumes
- * the session. A request without a conversation has no workspace, no tool and no session, and a
+ * more than 5 are open. A new model, level, approval mode, profile or setting takes a new process,
+ * which resumes the session. A request without a conversation has no workspace, no tool and no session, and a
  * process of its own.
  * @class CliConversations
  * @category Providers
@@ -164,7 +165,7 @@ export class CliConversations {
       // Resumed only when the CLI gave the last answer the conversation has.
       const resume =
         use.session && (use.session.answerHash ?? "") === mark ? use.session.nativeId : undefined;
-      const { gate, forbids } = createCliGate({
+      const { gate, forbids, permission } = createCliGate({
         sessionId,
         cwd,
         core: this.host.deps.llmCore,
@@ -182,9 +183,13 @@ export class CliConversations {
           ...args
         );
       };
+      // Nobody can tell the mode: the CLI asks, and the gate refuses what it cannot decide.
+      const allowed = await permission().catch(() => "ask" as const);
       const asked: CliRequest = {
         ...message,
         conversation: sessionId,
+        permission: allowed,
+        currentPermission: permission,
         ...(resume ? { resume } : {}),
         gate: (call) => {
           shown = true;
@@ -215,6 +220,9 @@ export class CliConversations {
                 cwd,
                 message.model,
                 message.effort,
+                // The permission mode of the program, and its right to skip every question, are of
+                // its start.
+                allowed,
               ]),
               mark,
               auto: way === "auto",

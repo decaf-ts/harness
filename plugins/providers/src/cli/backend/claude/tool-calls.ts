@@ -25,9 +25,6 @@ const WRITE_TOOLS: ReadonlyMap<string, string> = new Map([
 /** The tools that run a command of the shell. */
 const COMMAND_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell", "Monitor"]);
 
-/** Names of a workspace that configure what `claude` may run: hooks, rules and servers. */
-const CONFIGURATION_NAMES = [".claude", ".mcp.json"] as const;
-
 /**
  * @description A tool of `claude` as the gate judges it
  * @param {string} name - name of the tool.
@@ -49,12 +46,7 @@ export function claudeToolCall(
   const key = WRITE_TOOLS.get(name);
   if (key) {
     const path = values[key];
-    return {
-      ...call,
-      access: "write",
-      guarded: CONFIGURATION_NAMES,
-      ...(typeof path === "string" ? { path } : {}),
-    };
+    return { ...call, access: "write", ...(typeof path === "string" ? { path } : {}) };
   }
   if (READ_TOOLS.has(name)) return { ...call, access: "read" };
   return COMMAND_TOOLS.has(name) ? { ...call, access: "command" } : call;

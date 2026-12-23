@@ -4,6 +4,7 @@ import type {
   CanUseTool,
   HookCallback,
   Options,
+  PermissionMode,
   Query,
   SDKMessage,
   SDKUserMessage,
@@ -13,6 +14,7 @@ import type {
 import { ProvidersError } from "../../../shared/errors";
 import type { CliUsage } from "../../shared/contracts";
 import type { CliChunk, CliConfig, CliConversation, CliRequest } from "../CliDriver";
+import { isNarrower, type CliPermission } from "../permission";
 import { computerSettings } from "./computer";
 import { claudeSdk } from "./control";
 import { claudeEnvironment } from "./environment";
@@ -71,6 +73,16 @@ export async function claudeQuery(sdk: ClaudeSdkLoader): Promise<ClaudeQuery> {
   }
 }
 
+/** The permission mode of the program for each mode of the chat. */
+const PROGRAM_MODE: Record<CliPermission, PermissionMode> = {
+  "read-only": "default",
+  ask: "default",
+  edits: "acceptEdits",
+  // Where the account or the model has no `auto`, the program starts in `default`: it asks.
+  auto: "auto",
+  full: "bypassPermissions",
+};
+
 /** The options that keep everything of Claude Code out of a run. */
 const BARE: Options = {
   settingSources: [],
@@ -106,8 +118,11 @@ async function sources(request: CliRequest): Promise<Options> {
     };
   }
   const append = config.isolated ? readProjectInstructions(cwd) : undefined;
+  const permission = request.permission ?? "ask";
   const shared: Options = {
-    permissionMode: "default",
+    // Always given: a `defaultMode` of the settings of the computer never wins over the chat.
+    permissionMode: PROGRAM_MODE[permission],
+    ...(permission === "full" ? { allowDangerouslySkipPermissions: true } : {}),
     systemPrompt: { type: "preset", preset: "claude_code", ...(append ? { append } : {}) },
   };
   if (config.isolated) return { ...shared, ...BARE, mcpServers: mcpServers(config) };
@@ -169,9 +184,11 @@ async function leave(config: CliConfig, child: ChildProcess, reason: string): Pr
  * @description One `claude` process and the messages it answers
  * @summary Drives the installed program through the Agent SDK, never the program the SDK ships. The
  * first message starts it, with the options of its request: the folder, the login, the model, the
- * level and the session to resume are fixed from then on. The `gate`, the `forbids` and the signal
- * are the ones of the message being answered; a tool asked after it ended is decided as for it. A
- * stop or the time limit of a message ends the process.
+ * level, the permission mode and the session to resume are fixed from then on. The `gate`, the
+ * `forbids` and the signal are the ones of the message being answered; a tool asked after it ended is
+ * decided as for it. When the mode of the chat gets narrower while a message is answered, the program
+ * is put in the narrower one and the process ends after the answer. A stop or the time limit of a
+ * message ends the process.
  * @class ClaudeProcess
  * @category Providers
  */
@@ -184,6 +201,8 @@ export class ClaudeProcess implements CliConversation {
   private current?: Answering;
   private summary?: ReturnType<typeof toolSummaries>;
   private stderr = "";
+  /** Whether it was put in another permission mode than the one it started with. */
+  private moved = false;
   /** Why the process is over, once it is. */
   private over?: string;
 
@@ -213,7 +232,11 @@ export class ClaudeProcess implements CliConversation {
    */
   async *send(request: CliRequest): AsyncGenerator<CliChunk> {
     const failure = yield* this.answer(request, false);
-    if (!failure) return;
+    if (!failure) {
+      // What it was started with is no longer what it runs with: the next message takes another.
+      if (this.moved) await this.close("the approval mode changed");
+      return;
+    }
     await this.close("the message failed");
     throw Object.assign(failure.error, failure.stopped ? { stopped: true } : {});
   }
@@ -380,10 +403,12 @@ export class ClaudeProcess implements CliConversation {
   };
 
   // Runs for every tool, also one a rule or the mode of the program would allow without
-  // `canUseTool`: an isolated program asks the harness about each one.
+  // `canUseTool`: it refuses what no mode writes, and where the harness decides it asks about each.
   private readonly beforeTool: HookCallback = async (input) => {
     if (input.hook_event_name !== "PreToolUse") return {};
     const answering = this.current;
+    const started = this.first.permission ?? "ask";
+    let now = started;
     let refused: string | undefined;
     try {
       if (!answering) throw new Error("no message is being answered");
@@ -391,10 +416,18 @@ export class ClaudeProcess implements CliConversation {
       refused = await answering.request.forbids?.(
         claudeToolCall(input.tool_name, input.tool_input, input.tool_use_id)
       );
+      now = (await answering.request.currentPermission?.()) ?? started;
     } catch {
       refused = `${input.tool_name} was refused: nobody could decide it`;
     }
-    if (!refused && !this.first.config.isolated) return {};
+    const narrowed = isNarrower(now, started);
+    if (!refused && narrowed) {
+      this.moved = true;
+      // Written before the answer of this hook, so the program reads it first. Were it not taken,
+      // this tool and the next ones still ask.
+      void this.asked?.setPermissionMode(PROGRAM_MODE[now]).catch(() => undefined);
+    }
+    if (!refused && !narrowed && now !== "ask" && now !== "read-only") return {};
     return {
       hookSpecificOutput: {
         hookEventName: "PreToolUse",

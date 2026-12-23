@@ -4,13 +4,14 @@ import { join } from "node:path";
 import { ModelService } from "@decaf-ts/core";
 import type { LlmCore, LlmRequest } from "@decaf-ts/harness/llm";
 import * as core from "../../../../../src/backend/core/llm/public";
+import { DEFAULT_PERMISSION_PRESETS } from "../../../../../src/backend/core/interaction/PermissionPresetService";
 import { ClaudeDriver } from "../../../src/cli/backend/claude/ClaudeDriver";
 import type { ClaudeSdkLoader } from "../../../src/cli/backend/claude/turn";
 import type { CliChunk } from "../../../src/cli/backend/CliDriver";
 import { createCliLlmService } from "../../../src/cli/backend/CliLlmService";
 import { CliSession } from "../../../src/cli/shared/models/CliSession";
 import { FAKE_LOGIN, type FakeClaude } from "../../../../../tests/integration/server/fixtures/fake-claude";
-import { openBench, type CliBench } from "./support";
+import { fakePermissions, openBench, type CliBench } from "./support";
 
 /** One `query` the driver made. */
 interface Started {
@@ -59,6 +60,8 @@ describe("a message to Claude Code", () => {
   let cwd: string;
   let started: Started[];
   let scripts: Script[];
+  let preset: string;
+  let chosen: boolean;
   let workspaceId: string | undefined;
 
   /** A fake `query`: it keeps each start and answers with the next script. */
@@ -91,8 +94,17 @@ describe("a message to Claude Code", () => {
       ({
         "harness-sessions": { getSession: async () => ({ workspaceId }) },
         "harness-workspace-registry": { requireRoot: async () => cwd },
-        "harness-permissions": { apply: async () => "edits" },
-        "harness-sandbox-policy": { resolve: () => ({ mode: "workspace-write", workspaceRoot: cwd }) },
+        "harness-permissions": fakePermissions(
+          () => preset,
+          () => chosen
+        ),
+        "harness-sandbox-policy": {
+          resolve: () => ({
+            mode: DEFAULT_PERMISSION_PRESETS[preset].sandbox,
+            workspaceRoot: cwd,
+            protectedRoots: [join(cwd, "data")],
+          }),
+        },
         "harness-approval-broker": { request: async () => false },
       })[name];
     return bench.service;
@@ -111,6 +123,8 @@ describe("a message to Claude Code", () => {
     started = [];
     scripts = [];
     workspaceId = "w-1";
+    preset = "workspace-write";
+    chosen = true;
   });
   afterEach(async () => {
     await bench?.close();
@@ -197,6 +211,7 @@ describe("a message to Claude Code", () => {
   });
 
   it("C27 isolated takes nothing from Claude Code", async () => {
+    preset = "ask";
     const service = await open();
     await service.update("claude", {
       mcpServers: [
@@ -235,6 +250,7 @@ describe("a message to Claude Code", () => {
   });
 
   it("C28 not isolated uses the settings of Claude Code", async () => {
+    preset = "ask";
     const service = await open();
     await service.update("claude", { isolated: false });
     writeFileSync(join(cwd, "CLAUDE.md"), "the program reads this by itself");
@@ -245,11 +261,53 @@ describe("a message to Claude Code", () => {
     expect(options).not.toHaveProperty("settings");
     expect(options).not.toHaveProperty("mcpServers");
     expect(options.systemPrompt).toEqual({ type: "preset", preset: "claude_code" });
-    // Its rules decide before the harness is asked.
+    // With "ask", its allow rules do not count: every tool is asked about.
     const hook = options.hooks.PreToolUse[0].hooks[0];
     expect(
       await hook({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {}, tool_use_id: "t" })
-    ).toEqual({});
+    ).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
+  });
+
+  it("C28 not isolated uses the settings of Claude Code: the program mode of each mode of the chat", async () => {
+    const service = await open();
+    const data = join(cwd, "data", "file");
+    const rows = [
+      ["ask", "default", "ask"],
+      ["workspace-write", "acceptEdits", undefined],
+      ["auto", "auto", undefined],
+      ["danger-full-access", "bypassPermissions", undefined],
+      ["read-only", "default", "ask"],
+      // Chosen by nobody: full access as a default of the deployment skips nothing.
+      ["danger-full-access", "default", "ask", false],
+    ] as const;
+    for (const isolated of [true, false]) {
+      await service.update("claude", { isolated });
+      for (const [name, program, decision, selected = true] of rows) {
+        preset = name;
+        chosen = selected;
+        await send(first);
+        const { options } = last();
+        const hook = options.hooks.PreToolUse[0].hooks[0];
+        const use = async (tool_name: string, tool_input: object) =>
+          (await hook({ hook_event_name: "PreToolUse", tool_name, tool_input, tool_use_id: "t" }))
+            .hookSpecificOutput?.permissionDecision;
+        expect([
+          name,
+          isolated,
+          options.permissionMode,
+          options.allowDangerouslySkipPermissions,
+          await use("Bash", { command: "ls" }),
+          await use("Write", { file_path: data }),
+        ]).toEqual([
+          name,
+          isolated,
+          program,
+          program === "bypassPermissions" ? true : undefined,
+          decision,
+          "deny",
+        ]);
+      }
+    }
   });
 
   it("C71 shares the settings of the computer without its login", async () => {

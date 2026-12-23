@@ -4,6 +4,7 @@ import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ModelService } from "@decaf-ts/core";
 import type { LlmRequest } from "@decaf-ts/harness/llm";
+import { DEFAULT_PERMISSION_PRESETS } from "../../../../../src/backend/core/interaction/PermissionPresetService";
 import { ClaudeDriver } from "../../../src/cli/backend/claude/ClaudeDriver";
 import type { ClaudeSdkLoader } from "../../../src/cli/backend/claude/live";
 import type { CliChunk } from "../../../src/cli/backend/CliDriver";
@@ -14,13 +15,15 @@ import {
   isRunning,
 } from "../../../../../tests/integration/server/fixtures/fake-claude";
 import { expireLogin } from "./fake-query";
-import { openBench, type CliBench } from "./support";
+import { fakePermissions, openBench, type CliBench } from "./support";
 
 /** One `query` the driver made, with the messages its process received. */
 interface Started {
   options: Record<string, any>;
   contents: string[];
   child: ChildProcess;
+  /** Permission modes it was told to take while it ran. */
+  modes: string[];
 }
 /** The messages one message of the user is answered with. */
 type Script = (started: Started, content: string) => unknown[] | AsyncIterable<unknown>;
@@ -61,14 +64,16 @@ describe("a conversation kept open", () => {
   let started: Started[];
   /** The next answers, in order; then {@link answers}. */
   let scripts: Script[];
-  let mode: string;
+  let preset: string;
+  /** Tools a person was asked about. */
+  let asked: string[];
 
   /** A fake `query` that reads its input one message at a time, over a process that ends with it. */
   const sdk: ClaudeSdkLoader = async () => ({
     query: (({ prompt, options }: any) => {
       // `cat` leaves when its input ends, as the program does.
       const child = options.spawnClaudeCodeProcess({ command: "/bin/cat", args: [], env: options.env });
-      const call: Started = { options, contents: [], child };
+      const call: Started = { options, contents: [], child, modes: [] };
       started.push(call);
       return Object.assign(
         (async function* () {
@@ -80,6 +85,7 @@ describe("a conversation kept open", () => {
         })(),
         {
           close: () => child.stdin.end(),
+          setPermissionMode: async (mode: string) => void call.modes.push(mode),
           usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => ({
             ...FAKE_USAGE,
             subscription_type: "from-the-conversation",
@@ -99,9 +105,16 @@ describe("a conversation kept open", () => {
       ({
         "harness-sessions": { getSession: async () => ({ workspaceId: "w-1" }) },
         "harness-workspace-registry": { requireRoot: async () => cwd },
-        "harness-permissions": { apply: async () => mode },
-        "harness-sandbox-policy": { resolve: () => ({ mode, workspaceRoot: cwd }) },
-        "harness-approval-broker": { request: async () => false },
+        "harness-permissions": fakePermissions(() => preset),
+        "harness-sandbox-policy": {
+          resolve: () => ({ mode: DEFAULT_PERMISSION_PRESETS[preset].sandbox, workspaceRoot: cwd }),
+        },
+        "harness-approval-broker": {
+          request: async ({ call }: { call: { name: string } }) => {
+            asked.push(call.name);
+            return false;
+          },
+        },
       })[name];
     return bench.service;
   };
@@ -130,7 +143,8 @@ describe("a conversation kept open", () => {
   beforeEach(() => {
     started = [];
     scripts = [];
-    mode = "workspace-write";
+    preset = "workspace-write";
+    asked = [];
   });
   afterEach(async () => {
     jest.useRealTimers();
@@ -214,7 +228,7 @@ describe("a conversation kept open", () => {
     expect(started[2].options).toMatchObject({ effort: "high", resume: "n-1" });
     expect(running()).toEqual([started[2]]);
 
-    // The approval mode needs no new process: it is read at each tool.
+    // Another approval mode: a new process, which resumes and asks by the new one.
     const verdicts: unknown[] = [];
     const tool: Script = async function* (call) {
       const signal = new AbortController().signal;
@@ -223,10 +237,79 @@ describe("a conversation kept open", () => {
     };
     scripts = [tool, tool];
     await send({ ...second("s-1", "haiku"), reasoning: { effort: "high" } });
-    mode = "danger-full-access";
+    preset = "danger-full-access";
     await send({ ...second("s-1", "haiku"), reasoning: { effort: "high" } });
     expect(verdicts).toMatchObject([{ behavior: "deny" }, { behavior: "allow" }]);
-    expect(started).toHaveLength(3);
+    expect(started).toHaveLength(4);
+    expect(started[3].options).toMatchObject({ permissionMode: "bypassPermissions", resume: "n-1" });
+    expect(running()).toEqual([started[3]]);
+  });
+
+  it("C39 uses the new choice in the next message: the program mode of each mode, kept", async () => {
+    await open();
+    const rows = [
+      ["ask", "default", "ask"],
+      ["workspace-write", "acceptEdits", undefined],
+      ["auto", "auto", undefined],
+      ["danger-full-access", "bypassPermissions", undefined],
+      ["read-only", "default", "ask"],
+    ] as const;
+    for (const isolated of [true, false]) {
+      await bench!.service.update("claude", { isolated });
+      for (const [name, program, decision] of rows) {
+        preset = name;
+        await send(second());
+        await send(second());
+        const { options, contents } = started.at(-1)!;
+        const output = await options.hooks.PreToolUse[0].hooks[0]({
+          hook_event_name: "PreToolUse",
+          tool_name: "Bash",
+          tool_input: { command: "ls" },
+          tool_use_id: "t",
+        });
+        expect([name, isolated, options.permissionMode, output.hookSpecificOutput?.permissionDecision]).toEqual(
+          [name, isolated, program, decision]
+        );
+        expect(options.allowDangerouslySkipPermissions).toBe(program === "bypassPermissions" || undefined);
+        expect(contents).toHaveLength(2);
+      }
+    }
+    expect(started).toHaveLength(10);
+  });
+
+  it("C39 uses the new choice in the next message: a mode that gets narrower while answering", async () => {
+    await open();
+    preset = "danger-full-access";
+    const decisions: unknown[] = [];
+    const narrowing: Script = async function* (call) {
+      const hook = call.options.hooks.PreToolUse[0].hooks[0];
+      const use = async () =>
+        (
+          await hook({
+            hook_event_name: "PreToolUse",
+            tool_name: "Bash",
+            tool_input: { command: "ls" },
+            tool_use_id: "t",
+          })
+        ).hookSpecificOutput?.permissionDecision;
+      decisions.push(await use());
+      preset = "ask";
+      decisions.push(await use());
+      const signal = new AbortController().signal;
+      decisions.push((await call.options.canUseTool("Bash", {}, { signal, toolUseID: "t" })).behavior);
+      // Widened again: the program stays where it was put.
+      preset = "danger-full-access";
+      yield* [init("n-1"), text("one"), done];
+    };
+    scripts = [narrowing];
+    await send(first());
+    expect(decisions).toEqual([undefined, "ask", "deny"]);
+    expect(asked).toEqual(["Bash"]);
+    expect(started[0].modes).toEqual(["default"]);
+    // Its mode is no longer the one it was started with: the next message takes another.
+    await send(second());
+    expect(started).toHaveLength(2);
+    expect(started[1].options).toMatchObject({ permissionMode: "bypassPermissions", resume: "n-1" });
   });
 
   it("C40 keeps five processes at most", async () => {

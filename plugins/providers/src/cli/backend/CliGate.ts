@@ -1,7 +1,8 @@
 import { readlink, realpath } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { LlmCore } from "@decaf-ts/harness/llm";
 import type { CliToolCall, CliVerdict } from "./CliDriver";
+import { cliPermission, type CliPermission, type CliPresetRule } from "./permission";
 
 /** Longest command shown in the reason of an approval. */
 const MAX_SHOWN = 200;
@@ -12,7 +13,12 @@ type SandboxPolicy = Parameters<LlmCore["isSandboxData"]>[0] & { mode: string };
 
 /** The services of the harness the gate asks. */
 interface GateServices {
-  "harness-permissions": { apply(sessionId: string): Promise<unknown> };
+  "harness-permissions": {
+    readonly humanWidening?: boolean;
+    apply(sessionId: string): Promise<unknown>;
+    effective(sessionId: string): Promise<{ preset: string; selected: boolean }>;
+    resolve(name: string): CliPresetRule;
+  };
   "harness-sandbox-policy": {
     resolve(request: { sessionId: string; workspaceRoot: string }): SandboxPolicy;
   };
@@ -32,18 +38,20 @@ export interface CliGateOptions {
   /** Folder of its workspace. */
   cwd: string;
   /** The host's `@decaf-ts/harness/llm` module, which holds the decision about a write. */
-  core?: Pick<LlmCore, "assertSandboxWrite" | "isSandboxData">;
+  core?: Pick<LlmCore, "isSandboxData">;
   /** Reads a service of the harness by name. */
   lookup(name: string): unknown;
 }
 
 /**
- * @description The two questions a CLI asks before it runs a tool
+ * @description The questions a CLI asks before it runs a tool
  * @interface CliGate
  * @category Providers
  */
 export interface CliGate {
-  /** Decides one tool, and asks the person when the sandbox mode does not. */
+  /** What the mode of the conversation lets the CLI do, read now. */
+  permission(): Promise<CliPermission>;
+  /** Decides one tool, and asks the person when the mode does not. */
   gate(call: CliToolCall): Promise<CliVerdict>;
   /** Why a tool may not run whatever the rules of the CLI say; `undefined` when they may decide. */
   forbids(call: CliToolCall): Promise<string | undefined>;
@@ -77,12 +85,11 @@ function untilStopped<T>(answer: Promise<T>, signal?: AbortSignal): Promise<T> {
 
 /**
  * @description Decide the tools of a CLI for one conversation
- * @summary Each call reads the sandbox mode of the conversation again. `danger-full-access` allows
- * everything. In the other modes a tool that only reads passes; a write to the data of the server is
- * denied without asking; in `workspace-write` a write inside the workspace passes, by the same rule
- * as the tools of the harness; every command, every other write and every tool whose driver does not
- * say what it does is asked to the person. A doubt denies or asks, never allows: a service that does
- * not answer denies.
+ * @summary Each call reads the mode of the conversation again, by {@link cliPermission}. A write to
+ * the data of the server, or to a path that may land elsewhere than it reads, is denied in every
+ * mode, without asking. Full access allows the rest. In the other modes a tool that only reads passes
+ * and every other one that reaches the gate is asked to the person: which ones reach it is the mode of
+ * the program. A doubt denies or asks, never allows: a service that does not answer denies.
  * @param {CliGateOptions} options - the conversation.
  * @return {CliGate} the gate.
  * @function createCliGate
@@ -93,15 +100,32 @@ export function createCliGate(options: CliGateOptions): CliGate {
   const service = <N extends keyof GateServices>(name: N) => options.lookup(name) as GateServices[N];
   const deny = (message: string): CliVerdict => ({ allowed: false, message });
 
-  const policyOf = async (): Promise<SandboxPolicy> => {
+  const sandbox = (): SandboxPolicy =>
+    service("harness-sandbox-policy").resolve({ sessionId, workspaceRoot: cwd });
+
+  const permission = async (): Promise<CliPermission> => {
+    const presets = service("harness-permissions");
     // The mode of the conversation lives in memory and the CLI does not know about it.
-    await service("harness-permissions").apply(sessionId);
-    return service("harness-sandbox-policy").resolve({ sessionId, workspaceRoot: cwd });
+    await presets.apply(sessionId);
+    const { preset, selected } = await presets.effective(sessionId);
+    return cliPermission(presets.resolve(preset), selected, presets.humanWidening === true);
   };
 
-  const isData = async (policy: SandboxPolicy, path: string): Promise<boolean> => {
+  /** Why a write may not happen in any mode. */
+  const unwritable = async (call: CliToolCall): Promise<string | undefined> => {
+    const { path } = call;
+    // `..` after a link, `~` and a relative path may land elsewhere than they read.
+    if (!path || !isAbsolute(path) || path.split(/[\\/]/).includes("..")) {
+      return `${call.name} was refused: give an absolute file path without ".."`;
+    }
     if (!core) throw new Error("the sandbox rules are not available");
-    return core.isSandboxData(policy, path);
+    const policy = sandbox();
+    const data =
+      (await core.isSandboxData(policy, await landing(path))) ||
+      (await core.isSandboxData(policy, path));
+    return data
+      ? `${call.name} was refused: ${path} is data of the harness and is not writable`
+      : undefined;
   };
 
   const ask = async (call: CliToolCall, reason: string): Promise<CliVerdict> => {
@@ -119,58 +143,29 @@ export function createCliGate(options: CliGateOptions): CliGate {
     return approved ? { allowed: true } : deny(`${call.name} was not approved`);
   };
 
-  /** Whether a write inside the workspace passes by the rule of the tools of the harness. */
-  const inside = async (policy: SandboxPolicy, path: string): Promise<boolean> => {
-    try {
-      await core!.assertSandboxWrite(
-        { resolve: () => policy as never },
-        { sessionId, workspaceRoot: cwd },
-        [{ path, subject: `"${path}"` }]
-      );
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
-  const write = async (policy: SandboxPolicy, call: CliToolCall): Promise<CliVerdict> => {
-    const { path, guarded = [] } = call;
-    // `..` after a link, `~` and a relative path may land elsewhere than they read.
-    if (!path || !isAbsolute(path) || path.split(/[\\/]/).includes("..")) {
-      return deny(`${call.name} was refused: give an absolute file path without ".."`);
-    }
-    const target = await landing(path);
-    if ((await isData(policy, target)) || (await isData(policy, path))) {
-      return deny(`${call.name} was refused: ${path} is data of the harness and is not writable`);
-    }
-    if (policy.mode !== "workspace-write") {
-      return ask(call, `Write while the sandbox mode is "${policy.mode}": ${path}`);
-    }
-    const configures = [path, target].some((entry) =>
-      relative(cwd, entry)
-        .split(/[\\/]/)
-        .some((part) => guarded.includes(part.toLowerCase()))
-    );
-    if (configures) return ask(call, `Write to a file that configures the program: ${path}`);
-    if (await inside(policy, target)) return { allowed: true };
-    return ask(call, `Write outside the session workspace: ${path}`);
-  };
-
   return {
+    permission,
+
     async gate(call) {
       try {
-        const policy = await policyOf();
-        if (policy.mode === "danger-full-access" || call.access === "read") {
-          return { allowed: true };
+        if (call.access === "write") {
+          const why = await unwritable(call);
+          if (why) return deny(why);
         }
-        if (call.access === "write") return await write(policy, call);
+        // Read last: nothing that takes time comes between the mode and what it decides.
+        const allowed = await permission();
+        if (allowed === "full" || call.access === "read") return { allowed: true };
+        const { mode } = sandbox();
+        if (call.access === "write") {
+          return await ask(call, `Write while the sandbox mode is "${mode}": ${call.path}`);
+        }
         if (call.access !== "command") {
-          return await ask(call, `Use the tool "${call.name}" while the sandbox mode is "${policy.mode}"`);
+          return await ask(call, `Use the tool "${call.name}" while the sandbox mode is "${mode}"`);
         }
         const command = typeof call.input["command"] === "string" ? call.input["command"] : "";
         return await ask(
           call,
-          `Run a command without isolation while the sandbox mode is "${policy.mode}"` +
+          `Run a command without isolation while the sandbox mode is "${mode}"` +
             (command ? `: ${command.slice(0, MAX_SHOWN)}` : "")
         );
       } catch {
@@ -181,13 +176,7 @@ export function createCliGate(options: CliGateOptions): CliGate {
     async forbids(call) {
       if (call.access !== "write") return undefined;
       try {
-        const policy = await policyOf();
-        if (policy.mode === "danger-full-access" || !call.path) return undefined;
-        const path = resolve(cwd, call.path);
-        if ((await isData(policy, await landing(path))) || (await isData(policy, path))) {
-          return `${call.name} was refused: ${call.path} is data of the harness and is not writable`;
-        }
-        return undefined;
+        return await unwritable(call);
       } catch {
         return `${call.name} was refused: nobody could decide it`;
       }

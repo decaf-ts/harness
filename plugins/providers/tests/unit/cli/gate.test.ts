@@ -5,15 +5,21 @@ import { join } from "node:path";
 import * as core from "../../../../../src/backend/core/llm/public";
 import { claudeToolCall, READ_TOOLS } from "../../../src/cli/backend/claude/tool-calls";
 import { createCliGate } from "../../../src/cli/backend/CliGate";
+import { cliPermission } from "../../../src/cli/backend/permission";
+import { DEFAULT_PERMISSION_PRESETS } from "../../../../../src/backend/core/interaction/PermissionPresetService";
+import { fakePermissions } from "./support";
 
-const CONFINED = ["read-only", "workspace-write"] as const;
+/** The presets whose conversation the program does not run by itself. */
+const CONFINED = ["read-only", "ask", "workspace-write", "auto"] as const;
+const sandboxOf = (preset: string) => DEFAULT_PERMISSION_PRESETS[preset].sandbox;
 
 describe("the gate of a CLI", () => {
   let root: string;
   let cwd: string;
   let outside: string;
   let data: string;
-  let mode: string;
+  let preset: string;
+  let chosen: boolean;
   let answer: () => Promise<boolean | { approved: boolean }>;
   let asked: Array<{ name: string; reason: string }>;
   let services: Record<string, unknown>;
@@ -33,14 +39,18 @@ describe("the gate of a CLI", () => {
   });
   afterAll(() => rmSync(root, { recursive: true, force: true }));
   beforeEach(() => {
-    mode = "workspace-write";
+    preset = "workspace-write";
+    chosen = true;
     asked = [];
     answer = async () => true;
     services = {
-      "harness-permissions": { apply: async () => "edits" },
+      "harness-permissions": fakePermissions(
+        () => preset,
+        () => chosen
+      ),
       "harness-sandbox-policy": {
         resolve: ({ workspaceRoot }: { workspaceRoot: string }) => ({
-          mode,
+          mode: sandboxOf(preset),
           workspaceRoot,
           protectedRoots: [data],
         }),
@@ -54,7 +64,8 @@ describe("the gate of a CLI", () => {
     };
   });
 
-  const guard = () => createCliGate({ sessionId: "s-1", cwd, core, lookup: (name) => services[name] });
+  const guard = (rules: typeof core = core) =>
+    createCliGate({ sessionId: "s-1", cwd, core: rules, lookup: (name) => services[name] });
   const run = (name: string, input: Record<string, unknown> = {}, signal?: AbortSignal) =>
     guard().gate(claudeToolCall(name, input, "t-1", signal));
   const write = (path: string, tool = "Write") =>
@@ -68,35 +79,60 @@ describe("the gate of a CLI", () => {
   };
 
   it("C22 asks for a write outside the workspace", async () => {
-    for (const tool of ["Write", "Edit", "MultiEdit", "NotebookEdit"]) {
-      expect([tool, await did(() => write(join(cwd, "new", "file"), tool))]).toEqual([tool, "allow"]);
-      expect([tool, await did(() => write(join(outside, "file"), tool))]).toEqual([tool, "ask"]);
-    }
-    expect(asked.at(-1)!.reason).toBe(`Write outside the session workspace: ${join(outside, "file")}`);
-    for (const link of ["to-outside/file", "to-outside/new", "file-outside", "dangling-outside"]) {
-      expect([link, await did(() => write(join(cwd, link)))]).toEqual([link, "ask"]);
+    // Whatever reaches the gate goes to the person: with "ask" every write, with the two modes in
+    // which the program accepts by itself what the program still asks.
+    for (preset of ["ask", "workspace-write", "auto"]) {
+      for (const tool of ["Write", "Edit", "MultiEdit", "NotebookEdit"]) {
+        for (const path of [join(cwd, "new", "file"), join(outside, "file")]) {
+          expect([preset, tool, path, await did(() => write(path, tool))]).toEqual([preset, tool, path, "ask"]);
+        }
+      }
+      expect(asked.at(-1)!.reason).toBe(
+        `Write while the sandbox mode is "workspace-write": ${join(outside, "file")}`
+      );
+      for (const link of ["to-outside/file", "to-outside/new", "file-outside", "dangling-outside"]) {
+        expect([link, await did(() => write(join(cwd, link)))]).toEqual([link, "ask"]);
+      }
     }
     // A path that may land elsewhere than it reads is not asked about: the program gives another.
-    for (const path of ["file", "~/file", `${cwd}/to-outside/../file`, ""]) {
-      expect([path, await did(() => write(path))]).toEqual([path, "deny"]);
-    }
-    expect(await did(() => run("Write"))).toBe("deny");
-    // What configures the program is asked about also inside the workspace.
-    for (const path of [".claude/settings.json", ".mcp.json", "sub/.claude/hooks.json"]) {
-      expect([path, await did(() => write(join(cwd, path)))]).toEqual([path, "ask"]);
+    for (preset of ["ask", "workspace-write", "danger-full-access"]) {
+      for (const path of ["file", "~/file", `${cwd}/to-outside/../file`, ""]) {
+        expect([preset, path, await did(() => write(path))]).toEqual([preset, path, "deny"]);
+      }
+      expect(await did(() => run("Write"))).toBe("deny");
     }
   });
 
+  it("C22 asks for a write outside the workspace: the mode of each preset", () => {
+    const of = (name: string, selected = true, humanWidening = true) =>
+      cliPermission(DEFAULT_PERMISSION_PRESETS[name], selected, humanWidening);
+    expect(Object.keys(DEFAULT_PERMISSION_PRESETS).map((name) => [name, of(name)])).toEqual([
+      ["read-only", "read-only"],
+      ["ask", "ask"],
+      ["workspace-write", "edits"],
+      ["auto", "auto"],
+      ["danger-full-access", "full"],
+    ]);
+    // A default of the deployment nobody chose never skips a question; the web one keeps its edits.
+    expect(of("danger-full-access", false)).toBe("ask");
+    expect(of("workspace-write", false)).toBe("edits");
+    expect(of("workspace-write", false, false)).toBe("ask");
+    expect(of("read-only", false, false)).toBe("read-only");
+    // A preset of a deployment that is none of the five takes the narrowest mode that fits it.
+    expect(cliPermission({ sandbox: "danger-full-access", approval: "ask" }, true, true)).toBe("ask");
+    expect(cliPermission({ sandbox: "workspace-write", approval: "never" }, true, true)).toBe("ask");
+  });
+
   it("C23 asks for every command", async () => {
-    for (mode of CONFINED) {
+    for (preset of CONFINED) {
       for (const tool of ["Bash", "PowerShell", "Monitor"]) {
-        expect(await did(() => run(tool, { command: "ls" }))).toBe("ask");
+        expect([preset, await did(() => run(tool, { command: "ls" }))]).toEqual([preset, "ask"]);
         expect(asked.at(-1)!.reason).toBe(
-          `Run a command without isolation while the sandbox mode is "${mode}": ls`
+          `Run a command without isolation while the sandbox mode is "${sandboxOf(preset)}": ls`
         );
       }
     }
-    mode = "danger-full-access";
+    preset = "danger-full-access";
     expect(await did(() => run("Bash", { command: "ls" }))).toBe("allow");
   });
 
@@ -115,14 +151,14 @@ describe("the gate of a CLI", () => {
     const fail = () => Promise.reject(new Error("no answer"));
     for (const name of ["harness-permissions", "harness-sandbox-policy", "harness-approval-broker"]) {
       const kept = services[name];
-      services[name] = { apply: fail, request: fail, resolve: () => fail().then() };
-      if (name === "harness-sandbox-policy") {
-        services[name] = {
-          resolve: () => {
-            throw new Error("no policy");
-          },
-        };
-      }
+      services[name] = {
+        apply: fail,
+        effective: fail,
+        request: fail,
+        resolve: () => {
+          throw new Error("no policy");
+        },
+      };
       for (const call of [bash, () => write(join(cwd, "file"))]) {
         if (name === "harness-approval-broker" && call !== bash) continue;
         expect([name, (await call()).allowed]).toEqual([name, false]);
@@ -140,7 +176,7 @@ describe("the gate of a CLI", () => {
   });
 
   it("C25 asks for a tool that is not known to only read", async () => {
-    for (mode of CONFINED) {
+    for (preset of CONFINED) {
       for (const tool of ["mcp__x__y", "Agent", "Skill", "SomethingNew"]) {
         expect([tool, await did(() => run(tool))]).toEqual([tool, "ask"]);
       }
@@ -154,14 +190,17 @@ describe("the gate of a CLI", () => {
   });
 
   it("C26 never writes the data of the harness", async () => {
-    for (mode of CONFINED) {
+    for (preset of [...CONFINED, "danger-full-access"]) {
       for (const path of ["data/file", "to-data/file", "dangling-data"]) {
         const target = join(cwd, path);
-        expect([path, await did(() => write(target))]).toEqual([path, "deny"]);
+        expect([preset, path, await did(() => write(target))]).toEqual([preset, path, "deny"]);
         const call = claudeToolCall("Write", { file_path: target }, "t-1");
         expect(await guard().forbids(call)).toContain("is data of the harness");
       }
     }
+    // A path that may land elsewhere than it reads is refused before the rules of the program.
+    const climbing = claudeToolCall("Write", { file_path: `${cwd}/to-outside/../file` }, "t-1");
+    expect(await guard().forbids(climbing)).toContain("absolute file path");
     // The rule of the tools of the harness, which this change moved into `isSandboxData`.
     await expect(
       core.assertSandboxWrite(
@@ -175,7 +214,7 @@ describe("the gate of a CLI", () => {
   });
 
   it("C68 asks for every write in read-only", async () => {
-    mode = "read-only";
+    preset = "read-only";
     expect(await did(() => write(join(cwd, "file")))).toBe("ask");
     expect(asked.at(-1)!.reason).toBe(
       `Write while the sandbox mode is "read-only": ${join(cwd, "file")}`
@@ -183,14 +222,29 @@ describe("the gate of a CLI", () => {
   });
 
   it("C70 full access never asks", async () => {
-    mode = "danger-full-access";
+    preset = "danger-full-access";
     for (const call of [
       () => write(join(outside, "file")),
-      () => write(join(data, "file")),
+      () => write(join(cwd, ".claude", "settings.json")),
       () => run("Bash", { command: "ls" }),
       () => run("SomethingNew"),
     ]) {
       expect(await did(call)).toBe("allow");
     }
+    // Except for the data of the harness, which is refused without a question.
+    expect(await did(() => write(join(data, "file")))).toBe("deny");
+  });
+
+  it("C70 full access never asks: narrowed while a write is being checked", async () => {
+    preset = "danger-full-access";
+    const narrowing = {
+      ...core,
+      isSandboxData: async (...args: Parameters<typeof core.isSandboxData>) => {
+        preset = "ask";
+        return core.isSandboxData(...args);
+      },
+    };
+    const call = claudeToolCall("Write", { file_path: join(outside, "file") }, "t-1");
+    expect(await did(() => guard(narrowing).gate(call))).toBe("ask");
   });
 });

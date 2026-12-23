@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import type { LlmCore } from "@decaf-ts/harness/llm";
+import { DEFAULT_PERMISSION_PRESETS } from "../../../../../src/backend/core/interaction/PermissionPresetService";
 import * as llmCore from "../../../../../src/backend/core/llm/public";
 import { CliService, type CliDependencies } from "../../../src/cli/backend/CliService";
 import type { CliDriver } from "../../../src/cli/backend/CliDriver";
@@ -133,5 +134,18 @@ export function otherDriver(more: Partial<CliDriver> = {}): CliDriver {
       yield { type: "usage", inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0 };
     },
     ...more,
+  };
+}
+
+/**
+ * A `harness-permissions` over the real presets: the conversation is on `preset()`, which the
+ * person chose unless `chosen` says otherwise.
+ */
+export function fakePermissions(preset: () => string, chosen: () => boolean = () => true) {
+  return {
+    humanWidening: true,
+    apply: async () => preset(),
+    effective: async () => ({ preset: preset(), selected: chosen() }),
+    resolve: (name: string) => DEFAULT_PERMISSION_PRESETS[name],
   };
 }

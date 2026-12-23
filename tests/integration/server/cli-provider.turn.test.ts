@@ -36,8 +36,8 @@ describe("a conversation with a CLI, in the built server", () => {
    * Starts the server with the CLI on, a process for each message, and gives a conversation in a
    * workspace. `cli-provider.live.test.ts` has the process that stays open.
    */
-  const conversation = async (): Promise<string> => {
-    server = await startServer(root, { PATH: fake.searchPath, HOME: join(root, "home") });
+  const conversation = async (variables: Record<string, string> = {}): Promise<string> => {
+    server = await startServer(root, { PATH: fake.searchPath, HOME: join(root, "home"), ...variables });
     expect((await putJson(`${server.url}/cli/claude`, { on: true, way: "turn" })).status).toBe(200);
     const made = await postJson<{ workspace: { workspaceId: string } }>(`${server.url}/workspaces`, {
       path: realpathSync(join(root, "project")),
@@ -79,6 +79,27 @@ describe("a conversation with a CLI, in the built server", () => {
       expect(cwd).toBe(realpathSync(join(root, "project")));
       expect(Object.keys(env).filter((name) => /^HARNESS_|^[A-Z0-9]+__/.test(name))).toEqual([]);
     }
+  });
+
+  it("C28 not isolated uses the settings of Claude Code: the mode of the chat reaches the program", async () => {
+    // A default of the deployment that nobody chose skips no question of the program.
+    const session = await conversation({ HARNESS__SANDBOX__MODE: "danger-full-access" });
+    fake.set({ turn: { session: "native-1", text: "one" } });
+    await send(session, "hello");
+    await ended(session, 1);
+    // Both are narrower than the default, so neither needs the approval of a person.
+    for (const [turns, mode] of [[2, "edits"], [3, "agent"]] as const) {
+      expect((await postJson(`${session}/permission`, { mode })).status).toBe(200);
+      await send(session, mode);
+      await ended(session, turns);
+    }
+    const flags = conversations().map(({ args }) => args.join(" "));
+    expect(flags.map((line) => line.match(/--permission-mode[= ](\w+)/)?.[1])).toEqual([
+      "default",
+      "acceptEdits",
+      "default",
+    ]);
+    expect(flags.filter((line) => line.includes("dangerously-skip-permissions"))).toEqual([]);
   });
 
   it("C32 a stop ends the whole process group", async () => {

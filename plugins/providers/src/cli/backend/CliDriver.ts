@@ -1,6 +1,7 @@
 import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
 import type { CliStatus, CliUsage } from "../shared/contracts";
 import type { CliMcpServerRecord } from "../shared/models/CliMcpServer";
+import type { CliPermission } from "./permission";
 import type { CliProcesses } from "./processes";
 
 /**
@@ -43,14 +44,12 @@ export interface CliToolCall {
   name: string;
   input: Record<string, unknown>;
   /**
-   * What the tool does, as its driver knows it: a `read` passes, a `write` is judged by its
-   * `path`, a `command` asks. Absent for any other tool, which asks.
+   * What the tool does, as its driver knows it: a `read` passes, a `write` is refused on some
+   * `path`s, a `command` runs a shell. Absent for any other tool.
    */
   access?: "read" | "write" | "command";
   /** File a `write` changes. */
   path?: string;
-  /** Folder and file names of the workspace where a `write` asks: they configure the CLI. */
-  guarded?: readonly string[];
   /** Aborts when the CLI no longer waits for the answer. */
   signal?: AbortSignal;
 }
@@ -77,6 +76,13 @@ export interface CliRequest {
   conversation?: string;
   /** Instructions of a request without a conversation. */
   instructions?: string;
+  /** What the mode of the chat lets the CLI do by itself; `ask` when absent. */
+  permission?: CliPermission;
+  /**
+   * The same, read again. A driver asks it before each tool, so that a mode narrowed while a message
+   * is answered holds for what is still to run.
+   */
+  currentPermission?: () => Promise<CliPermission>;
   /** Decides each tool; a driver without it allows none. */
   gate?: (call: CliToolCall) => Promise<CliVerdict>;
   /**
