@@ -75,13 +75,15 @@ export const USAGE_WIDGET_CONTRIBUTIONS: PluginContributionLike[] = [
  * @description Plugin bundle that contributes the usage and cost page
  * @summary Registers a `page` contribution (`id: "usage"`, path `/usage`)
  * drawn by `DcfHarnessUsageScreensComponent` plus the `usageWidget`
- * registry entries the same screen renders.
+ * registry entries the same screen renders. On a server it also mounts
+ * `/usage/accounts`; that code is imported only then, so that a host without a
+ * server never loads Nest.
  * @const usageBundle
  * @category Usage
  */
 export const usageBundle: HarnessBundle = {
   name: "usage",
-  register(ctx: HarnessBundleContext): void {
+  register(ctx: HarnessBundleContext): void | Promise<void> {
     contribute(ctx, {
       kind: "page",
       id: USAGE_PAGE_ID,
@@ -94,6 +96,10 @@ export const usageBundle: HarnessBundle = {
     for (const widget of USAGE_WIDGET_CONTRIBUTIONS) {
       contribute(ctx, widget);
     }
+    if (typeof ctx.registerController !== "function") return;
+    return import("./UsageAccountsController").then(({ UsageAccountsController }) => {
+      ctx.effect(ctx.registerController!(UsageAccountsController));
+    });
   },
 };
 

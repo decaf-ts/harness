@@ -11,6 +11,27 @@ the screen and the widget registry entries; token metering, persistence, and
 budget configuration live in harness core, so usage data stays queryable when
 the plugin is disabled.
 
+## Accounts
+
+`GET /usage/accounts` lists what is left at every provider that is on, and `GET /usage/accounts/:id` one of
+them (`404` for an unknown id). `?refresh=1` asks the providers again. Both use the same token as `/providers`,
+and no answer carries a key: the providers plugin makes the request and keeps each answer for five minutes.
+
+```json
+{ "accounts": [{ "id": "zai", "label": "Z.ai", "kind": "key", "status": "ok", "plan": "pro",
+  "windows": [{ "kind": "5h", "usedPercent": 40, "remainingPercent": 60, "resetsAt": null }],
+  "alert": "normal", "fetchedAt": 1766448000000, "stale": false }] }
+```
+
+| Host of the provider | What is read |
+| --- | --- |
+| `api.z.ai`, `open.bigmodel.cn`, `api.kimi.com`, `opencode.ai`, `ollama.com` | quota windows and plan |
+| `api.deepseek.com`, `openrouter.ai`, `api.moonshot.cn`, `api.moonshot.ai`, `api.orcarouter.ai` | balance |
+
+Any other host is `unsupported` and receives no request. `alert` is `critical` with 5% left or less and `warning`
+with 20% or less; for a balance, 5 and 20 CNY, or 1 and 5 in another currency. While the providers plugin is off
+the list is empty.
+
 ## What it contributes
 
 - **Usage & Cost page** at `/usage` — token usage and spend across models and
@@ -50,7 +71,7 @@ PLUGINS__ENABLED__0=@decaf-ts/harness-usage node bin/harness.cjs web
 The default `PLUGINS__MODE=auto` resolves to `source`, so the built package is
 read from `plugins/usage` in place and needs no npm-workspace symlink.
 `PLUGINS__MODE=npm` loads npm-installed modules instead. Disabling the plugin
-removes the page and its widgets; metered usage stays in core. See
+removes the page, its widgets and `/usage/accounts`; metered usage stays in core. See
 [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
 [plugin catalog](../../workdocs/plugin-catalog.md).
 

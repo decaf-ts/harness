@@ -28,7 +28,8 @@ export interface ContributionRegistryLike {
 /**
  * @description Bundle context passed to a plugin's `register` hook
  * @summary Provides the owning `pluginId`, contribution registration (either a
- * direct `registerContribution` or a shared `contributions` registry), and
+ * direct `registerContribution` or a shared `contributions` registry),
+ * `registerController` when there is a server, and
  * `effect`, which records a disposer to run when the bundle is unwound.
  * @interface HarnessBundleContext
  * @category Usage
@@ -38,6 +39,7 @@ export interface HarnessBundleContext {
   readonly contributions?: ContributionRegistryLike;
   registerContribution?(contribution: PluginContributionLike): () => void;
   registerPage?(contribution: PluginContributionLike): () => void;
+  registerController?(controller: unknown): () => void;
   effect(disposer: () => void): void;
 }
 

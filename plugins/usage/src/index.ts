@@ -7,5 +7,6 @@
 import "reflect-metadata";
 
 export * from "./shared/index";
-export * from "./backend/index";
+// Only the bundle: the rest of the server side is imported by it, on a server.
+export * from "./backend/bundle";
 export { usageBundle as default } from "./backend/bundle";
