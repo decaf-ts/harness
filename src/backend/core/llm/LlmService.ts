@@ -283,6 +283,13 @@ export interface LlmServiceConfig {
    */
   noEnvironmentKey?: boolean;
   /**
+   * @description Whether the key may still go to `baseUrl`
+   * @summary Set by the selector for a saved provider. A request takes its address when the
+   * service is made and its key when it is sent; a save in between answers `false` here and the
+   * request is refused, so a key written for another host does not reach this one.
+   */
+  addressCurrent?: () => boolean;
+  /**
    * @description What the provider declares for its models, by model id
    * @summary Set by the selector from the provider contribution; {@link buildOpenAiRequestBody}
    * reads the entry of the requested model.
@@ -578,6 +585,7 @@ export function resolveLlmConfig(
     baseUrl,
     apiKey: envString(explicit?.apiKey) ?? environmentKey,
     ...(explicit?.noEnvironmentKey ? { noEnvironmentKey: true } : {}),
+    ...(explicit?.addressCurrent ? { addressCurrent: explicit.addressCurrent } : {}),
     ...(explicit?.modelSettings ? { modelSettings: explicit.modelSettings } : {}),
     model:
       envString(explicit?.model) ??
@@ -1922,6 +1930,12 @@ export abstract class BaseLlmService extends ClientBasedService<
       const requestApiKey = await this.resolveRequestApiKey(
         request.credentialScope
       );
+      // after the key was read: a key written for a new address is seen with that address
+      if (this.config.addressCurrent?.() === false) {
+        throw new LlmServiceError(
+          `The address of "${this.config.provider}" changed as the request was starting; send it again`
+        );
+      }
       for await (const frame of this.client.stream(body, {
         path,
         signal: request.signal,

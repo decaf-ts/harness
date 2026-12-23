@@ -48,6 +48,8 @@
   `PROVIDER_PROTOCOLS`.
 - The AI SDK packages read keys and addresses from the environment when given none: always give both. A
   call without the key of the row is refused before the package is loaded. A redirect is refused.
+- A request made for a row reads its key through `keyOfRow`: a save that moved the row or changed its key
+  reference in between refuses it.
 - A request changes the stored address only through `providerApiBase` (`src/shared/address.ts`).
 - Signed reasoning goes back only to the same provider, protocol and model, and for Anthropic only while the
   request before it is what it was (`backend/llm/prompt.ts`). It never goes to a screen, export or log line.

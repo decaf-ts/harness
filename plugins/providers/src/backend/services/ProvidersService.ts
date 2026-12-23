@@ -40,6 +40,7 @@ import {
   ProviderNotFoundError,
   ProviderValidationError,
   ProvidersError,
+  ProviderEgressError,
 } from "../../shared/errors";
 import {
   CustomProvider,
@@ -895,10 +896,13 @@ export class ProvidersService extends Service {
       await this.deleteProviderCredential(current, updated);
     }
     this.noteAddress(updated.id, updated.baseUrl);
+    // The service the selector holds keeps the old address and protocol: bind it again.
     const rebind =
       !!this.deps.llm?.ready &&
       this.deps.llm.provider === updated.id &&
-      (current.protocol ?? DEFAULT_PROVIDER_PROTOCOL) !== (updated.protocol ?? DEFAULT_PROVIDER_PROTOCOL);
+      (current.baseUrl !== updated.baseUrl ||
+        (current.protocol ?? DEFAULT_PROVIDER_PROTOCOL) !==
+          (updated.protocol ?? DEFAULT_PROVIDER_PROTOCOL));
     this.unregister(updated.id);
     if (updated.enabled) this.register(updated);
     else this.dropAdapter(updated.id);
@@ -1145,7 +1149,7 @@ export class ProvidersService extends Service {
       protocol: row.protocol,
       credentialRef: row.credentialRef,
       resolveCredential: async (reference) =>
-        (used = await this.resolveCredential(reference, row.id, row.credentialBindingId)),
+        (used = await this.keyOfRow(row, reference, row.credentialBindingId, ...args)),
     });
     if (result.ok && Array.isArray(result.fastModels)) {
       const found = result.fastModels;
@@ -1236,7 +1240,7 @@ export class ProvidersService extends Service {
       protocol: row.protocol,
       credentialRef: row.credentialRef,
       resolveCredential: (reference) =>
-        this.resolveCredential(reference, row.id, row.credentialBindingId),
+        this.keyOfRow(row, reference, row.credentialBindingId, ...args),
     });
     log.info(`Tested a model of LLM provider "${row.id}"`, {
       ok: result.ok,
@@ -1304,11 +1308,13 @@ export class ProvidersService extends Service {
       protocol: request.protocol === undefined ? saved?.protocol : asked,
       ...(typed && !token ? { apiKey: typed } : {}),
       ...(credentialRef ? { credentialRef } : {}),
+      // a reference is used only with the saved row it was checked against
       resolveCredential: (value) =>
-        this.resolveCredential(
+        this.keyOfRow(
+          saved as CustomProvider,
           value,
-          id,
-          reference ? undefined : saved?.credentialBindingId
+          reference ? undefined : saved?.credentialBindingId,
+          ...args
         ),
     });
     log.info("Listed the models of an LLM provider", {
@@ -1768,6 +1774,25 @@ export class ProvidersService extends Service {
       );
     }
     return resolved;
+  }
+
+  /**
+   * The key of a request made for a row as it was read. A save that moved the row or changed
+   * its key since then refuses it: the key just read may have been typed for another host. A
+   * save drops the reference before it writes a key for a new host, so it is seen here.
+   */
+  private async keyOfRow(
+    row: CustomProvider,
+    reference: string,
+    bindingId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    const key = await this.resolveCredential(reference, row.id, bindingId);
+    const now = (await this.listRows(...args)).find((entry) => entry.id === row.id);
+    if (!now || now.credentialRef !== row.credentialRef || providerHostChanged(now.baseUrl, row.baseUrl)) {
+      throw new ProviderEgressError("The provider changed while the request was starting; try again");
+    }
+    return key;
   }
 
   private credentialStore(): CredentialReferenceStore {

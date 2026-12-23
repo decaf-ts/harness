@@ -27,6 +27,7 @@ const ENV_CREDENTIAL_ALLOWLIST_ENV = "HARNESS__PROVIDERS__ENV_CREDENTIALS";
 const MIN_MASTER_KEY_LENGTH = 16;
 
 import type { ProviderSecretStoreLike } from "./types";
+import { noteSecretWrite } from "./secretWrites";
 
 export type { ProviderSecretStoreLike } from "./types";
 
@@ -366,11 +367,13 @@ export class HarnessSecretStore
         400
       );
     }
-    if (await service.exists(name)) {
-      await service.rotate(name, trimmed);
-      return;
+    try {
+      if (await service.exists(name)) await service.rotate(name, trimmed);
+      else await service.store(name, trimmed as SecretPayload);
+    } finally {
+      // also after a failure, which may have written
+      noteSecretWrite();
     }
-    await service.store(name, trimmed as SecretPayload);
   }
 
   /**
@@ -402,7 +405,11 @@ export class HarnessSecretStore
    */
   async delete(name: string): Promise<void> {
     const service = await this.service();
-    await service.delete(name, { force: true });
+    try {
+      await service.delete(name, { force: true });
+    } finally {
+      noteSecretWrite();
+    }
   }
 }
 

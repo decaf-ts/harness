@@ -136,6 +136,14 @@ values only.
   exists, and only then dispatches `session/event`. A drive failure is logged and
   does not prevent the broadcast or lose the durable event.
 
+## Credential invariants
+
+- A rotated key keeps its secret name. `HarnessSecretStore.store` and `delete` count each write
+  (`credentials/secretWrites.ts`), and the resolvers of `ScopedCredentialResolver.ts` drop their
+  cache after one. A new way to write a secret must count it.
+- A request of a saved provider whose host moved, or whose key reference is being replaced, since
+  its service was made is refused (`LlmServiceConfig.addressCurrent`).
+
 ## Tool pipeline invariants
 
 - `tools/pre-execute` is a `bail` channel; the guard listener is the first
