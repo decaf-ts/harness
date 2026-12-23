@@ -38,7 +38,8 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { HarnessInnerAriaDirective } from "@harness/ui";
 import { followTheme } from "../../helpers/theme";
 import { textOf } from "../../helpers/values";
-import { DRAFT_PROVIDER, PANEL_ID, DcfHarnessProvidersService } from "../../services/providers.service";
+import { DRAFT_PROVIDER } from "../../services/providers.service";
+import { PROVIDERS_STATE } from "../../services/state";
 import { harnessProvidersPaneTheme, type IHarnessProvidersPaneTheme } from "./theme";
 
 /**
@@ -84,7 +85,7 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
   /** Whether the component follows the dark palette of the media service. */
   readonly enableDarkMode = input(true);
 
-  protected readonly state = inject(DcfHarnessProvidersService);
+  protected readonly state = inject(PROVIDERS_STATE);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(EnvironmentInjector);
   private readonly translate = inject(TranslateService);
@@ -102,7 +103,7 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
       if (this.part() !== "header") return;
       const panel = this.host.nativeElement.closest("ngx-decaf-section");
       if (!panel) return;
-      panel.id = PANEL_ID;
+      panel.id = this.state.panelId;
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-label", label ?? "");
     });

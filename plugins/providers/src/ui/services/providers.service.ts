@@ -26,6 +26,7 @@ import { DEFAULT_CUSTOM_PROVIDER } from "../../shared/models/CustomProvider";
 import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
 import { reasonOf, textOf } from "../helpers/values";
 import { PROVIDERS_TRANSPORT } from "../transport/providers.transport";
+import type { ProvidersViewRow, ProvidersViewState } from "./state";
 
 /** The form on screen, given by its handler when the renderer draws it. */
 export interface ProviderFormRef {
@@ -106,7 +107,8 @@ const sameModel = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSO
  * @category Harness UI
  */
 @Injectable({ providedIn: "root" })
-export class DcfHarnessProvidersService {
+export class DcfHarnessProvidersService implements ProvidersViewState {
+  readonly panelId = PANEL_ID;
   private readonly transport = inject(PROVIDERS_TRANSPORT);
   private readonly translate = inject(TranslateService);
   private readonly queue = inject(DcfHarnessSettingsSaveQueueService);
@@ -644,7 +646,7 @@ export class DcfHarnessProvidersService {
   }
 
   /** How a provider stands: off, lacking something, or ready. */
-  status(provider: ProviderSettingsView): ProviderStatus {
+  status(provider: ProvidersViewRow): ProviderStatus {
     if (!provider.enabled) return "off";
     const refused = [401, 403].includes(this.tests()[provider.id]?.status ?? 0);
     const lacks =

@@ -55,9 +55,9 @@ import { followTheme } from "../../helpers/theme";
 import { reasonOf, textOf } from "../../helpers/values";
 import {
   DRAFT_PROVIDER,
-  DcfHarnessProvidersService,
   refuseField,
 } from "../../services/providers.service";
+import { PROVIDERS_STATE } from "../../services/state";
 import { PROVIDERS_TRANSPORT } from "../../transport/providers.transport";
 import { harnessProvidersModelsTheme, type IHarnessProvidersModelsTheme } from "./theme";
 
@@ -119,7 +119,7 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   readonly refreshing = model(false);
   /** Whether the component follows the dark palette of the media service. */
   readonly enableDarkMode = input(true);
-  protected readonly state = inject(DcfHarnessProvidersService);
+  protected readonly state = inject(PROVIDERS_STATE);
   private readonly transport = inject(PROVIDERS_TRANSPORT);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);

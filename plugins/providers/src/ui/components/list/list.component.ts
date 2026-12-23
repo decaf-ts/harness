@@ -34,10 +34,10 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { resolveProviderMark } from "@harness/agent";
 import { HarnessInnerAriaDirective } from "@harness/ui";
-import type { ProviderSettingsView } from "../../../shared/contracts";
 import { ProvidersHeadingHandler } from "../../handlers/heading.handler";
 import { followTheme } from "../../helpers/theme";
-import { PANEL_ID, DcfHarnessProvidersService } from "../../services/providers.service";
+import { DcfHarnessProvidersService } from "../../services/providers.service";
+import { PROVIDERS_STATE, type ProvidersViewRow } from "../../services/state";
 import { harnessProvidersListTheme, type IHarnessProvidersListTheme } from "./theme";
 
 /**
@@ -80,13 +80,13 @@ export class DcfHarnessProvidersListComponent implements IDecafComponent, OnInit
   /** Whether the component follows the dark palette of the media service. */
   readonly enableDarkMode = input(true);
 
-  protected readonly state = inject(DcfHarnessProvidersService);
-  protected readonly panelId = PANEL_ID;
+  protected readonly state = inject(PROVIDERS_STATE);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
     followTheme(this.enableDarkMode);
-    ProvidersHeadingHandler.state = this.state;
+    // The buttons over the frame belong to the providers by key: another state has its own heading.
+    if (this.state instanceof DcfHarnessProvidersService) ProvidersHeadingHandler.state = this.state;
     // The refresh button over the frame is the library icon, which translates no label and takes
     // none from the model: it is named here, in the language of the moment.
     const label = toSignal<string>(inject(TranslateService).stream("harness.ai.providers.refresh"));
@@ -110,7 +110,7 @@ export class DcfHarnessProvidersListComponent implements IDecafComponent, OnInit
   }
 
   /** The mark the chat shows for the same provider. */
-  protected markOf(provider: ProviderSettingsView): ReturnType<typeof resolveProviderMark> {
+  protected markOf(provider: ProvidersViewRow): ReturnType<typeof resolveProviderMark> {
     return resolveProviderMark(provider.id, provider.baseUrl);
   }
 

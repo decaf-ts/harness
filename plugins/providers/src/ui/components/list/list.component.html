@@ -45,7 +45,7 @@
         [unstyled]="true"
         [className]="selected ? resolvedTheme().tab + ' ' + resolvedTheme().selected : resolvedTheme().tab"
         [tabIndex]="selected ? 0 : -1"
-        [harnessInnerAria]="{ role: 'tab', 'aria-selected': selected, 'aria-controls': panelId }"
+        [harnessInnerAria]="{ role: 'tab', 'aria-selected': selected, 'aria-controls': state.panelId }"
         [attr.data-testid]="'provider-tab-' + provider.id"
         (clickEvent)="state.select(provider.id)"
         (keydown)="handleKey($event, index)"
