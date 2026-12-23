@@ -1,45 +1,42 @@
 /**
  * @module harness-providers/ui/layout/ProvidersLayoutModel
  * @description Layout of the providers section of the settings.
- * @summary Two positions of the body: the form, which is the model
- * `CustomProvider` with its handler, and the registered providers under it.
+ * @summary One position of the body, the providers screen: the list on the left and, for the
+ * selected provider, its header, the model `CustomProvider` as a form and its models. The section
+ * brings its own card, so the settings page draws none.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import {
   DcfCrudFieldComponent,
-  DcfRendererComponent,
+  DcfPasswordFieldComponent,
   DcfSectionComponent,
 } from "@decaf-ts/for-angular";
-import {
-  DcfHarnessSettingsFormComponent,
-  DcfHarnessSettingsItemComponent,
-} from "@decaf-ts/harness-settings/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessProvidersListComponent } from "../components/list/list.component";
-import { DcfHarnessProvidersModelsComponent } from "../components/models/models.component";
-import { PROVIDER_FORM } from "../handlers/form.handler";
 
+/**
+ * @description Providers section
+ * @class ProvidersLayoutModel
+ * @extends HarnessLayoutModel
+ */
 @uilayout("ngx-decaf-section", true, 1, { body: "blank" })
 @model()
 export class ProvidersLayoutModel extends HarnessLayoutModel {
+  /** Read by the settings page: the section draws its own title and card. */
+  static readonly ownCard = true;
+  // Components drawn by name: listed here, the build keeps them.
   static ngxProviders = [
     DcfSectionComponent,
     DcfCrudFieldComponent,
-    DcfHarnessSettingsFormComponent,
-    DcfHarnessSettingsItemComponent,
+    DcfPasswordFieldComponent,
     DcfHarnessProvidersListComponent,
-    DcfHarnessProvidersModelsComponent,
   ];
 
   constructor(args: ModelArg<ProvidersLayoutModel> = {}) {
     super(args);
   }
 
-  @uislot(DcfRendererComponent, "main", PROVIDER_FORM)
-  override main!: string;
-
-  // Declared as body: the slot `bottom` is the bottom region of the shell, outside the settings.
   @uislot(DcfHarnessProvidersListComponent, "main")
-  override bottom!: string;
+  override main!: string;
 }

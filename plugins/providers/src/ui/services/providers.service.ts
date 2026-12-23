@@ -1,28 +1,74 @@
 /**
  * @module harness-providers/ui/services/providers.service
- * @description State and requests shared by the form and the list of the providers settings.
- * @summary The two parts of the layout do not know each other: the list asks to edit a provider and
- * the form shows it; the form saves and the list shows the result.
+ * @description State, saves and requests of the providers settings.
+ * @summary The screen shows one provider at a time, saved or still a draft. Every change is a patch:
+ * it shows at once and is sent on its own, one request per provider at a time, the newest values
+ * last. The service outlives the screen, so leaving the section does not lose a save. A draft is
+ * created by itself once it has an address and a model.
  */
-import { DOCUMENT, Injectable, inject, signal } from "@angular/core";
+import { Injectable, computed, inject, signal } from "@angular/core";
 import type { FormGroup } from "@angular/forms";
+import { TranslateService } from "@ngx-translate/core";
+import { providerAddress, providerHostChanged } from "../../shared/address";
 import type {
   ProviderConnectionTestResult,
-  ProviderDefaultView,
+  ProviderModelTestResult,
   ProviderPinnedSession,
   ProviderSettingsView,
-  ProviderWriteRequest,
+  ProviderUpdateRequest,
 } from "../../shared/contracts";
 import { DEFAULT_CUSTOM_PROVIDER } from "../../shared/models/CustomProvider";
-import { reasonOf } from "../helpers/values";
+import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
+import { reasonOf, textOf } from "../helpers/values";
 import { PROVIDERS_TRANSPORT } from "../transport/providers.transport";
 
 /** The form on screen, given by its handler when the renderer draws it. */
 export interface ProviderFormRef {
   /** Group of the form; its fields register after the form itself. */
   readonly formGroup?: FormGroup;
-  /** Name every id of the form starts with. */
-  readonly uid: () => string;
+}
+
+/** Id of the draft: no stored provider can have it. */
+export const DRAFT_PROVIDER = "+";
+
+/** How a provider stands, shown by its dot. */
+export type ProviderStatus = "ready" | "missing" | "off";
+
+/** Outcome of the last save of a provider. */
+export interface ProviderSaveState {
+  readonly saving: boolean;
+  /** Why the last save failed; empty after one that worked. */
+  readonly error: string;
+  /** Whether the last save worked. */
+  readonly saved: boolean;
+}
+
+/** What is edited: the server view, and for a draft the key typed. */
+type Row = ProviderSettingsView & { apiKey?: string };
+
+const IDLE: ProviderSaveState = { saving: false, error: "", saved: false };
+
+/** A patch without the key, which no row on screen holds. */
+function shown(patch: ProviderUpdateRequest): Partial<Row> {
+  const rest = { ...patch };
+  delete rest.apiKey;
+  return rest as Partial<Row>;
+}
+
+/**
+ * @description Show a problem on a field until the user changes it
+ * @param {import("@angular/forms").AbstractControl | null | undefined} control - the control.
+ * @param {string} message - the text, already translated.
+ * @return {void}
+ * @function refuseField
+ */
+export function refuseField(
+  control: ReturnType<FormGroup["get"]> | undefined,
+  message: string
+): void {
+  // The field shows an error only once it is touched, and looks when the errors change.
+  control?.markAsTouched();
+  control?.setErrors({ ...control.errors, server: message });
 }
 
 /**
@@ -33,38 +79,69 @@ export interface ProviderFormRef {
 @Injectable({ providedIn: "root" })
 export class DcfHarnessProvidersService {
   private readonly transport = inject(PROVIDERS_TRANSPORT);
-  private readonly document = inject(DOCUMENT);
+  private readonly translate = inject(TranslateService);
   private form?: ProviderFormRef;
+  /** Provider the form on screen was filled with. */
+  private formOwner = "";
+  /** Key already sent from the form, so Enter and leaving the field send it once. */
+  private sentKey = "";
+  /** The rows as the server last answered. */
+  private readonly server = new Map<string, ProviderSettingsView>();
+  /** Changes not sent yet. */
+  private readonly pending = new Map<string, ProviderUpdateRequest>();
+  /** Changes the server refused: sent again with the next one, or on retry. */
+  private readonly failed = new Map<string, ProviderUpdateRequest>();
+  private readonly running = new Set<string>();
+  private creating = false;
 
-  /** The saved providers. */
+  /** The saved providers, with the changes on the way. */
   readonly providers = signal<readonly ProviderSettingsView[]>([]);
-  /** The default provider and model. */
-  readonly selected = signal<ProviderDefaultView | undefined>(undefined);
-  /** Results of the connection tests, by provider id. */
-  readonly tests = signal<Readonly<Record<string, ProviderConnectionTestResult>>>({});
+  /** The provider the server cannot take yet. */
+  readonly draft = signal<Row | null>(null);
+  readonly selectedId = signal("");
+  /** Changes when the form has to be filled again. */
+  readonly formKey = signal(0);
   readonly loading = signal(false);
   /** Why the providers could not be read. */
   readonly loadError = signal("");
-  /** Why the last action of a row failed. */
+  /** Why the last action other than a save failed. */
   readonly failure = signal("");
-  /** Id of the provider with a request in flight. */
-  readonly busy = signal("");
-  /** The provider in the form; `null` while it adds one. */
-  readonly editing = signal<ProviderSettingsView | null>(null);
+  /** Save state by provider id. */
+  readonly saves = signal<Readonly<Record<string, ProviderSaveState>>>({});
+  /** Connection test results by provider id; `null` while one runs. */
+  readonly tests = signal<Readonly<Record<string, ProviderConnectionTestResult | null>>>({});
+  /** Model test results by provider and model; `null` while one runs. */
+  readonly modelTests = signal<Readonly<Record<string, ProviderModelTestResult | null>>>({});
   /** A removal waiting for its confirmation. */
   readonly removal = signal<{
     provider: ProviderSettingsView;
     sessions: readonly ProviderPinnedSession[];
   } | null>(null);
+  /** The model in the window: its position, or -1 for a new one. */
+  readonly editingModel = signal<{ index: number } | null>(null);
 
-  /** Takes the form just drawn: it is empty, so nothing is being edited. */
+  /** The provider on screen. */
+  readonly current = computed<Row | undefined>(() => {
+    const id = this.selectedId();
+    if (id === DRAFT_PROVIDER) return this.draft() ?? undefined;
+    return this.providers().find((provider) => provider.id === id);
+  });
+  /** Every provider of the list, the draft last. */
+  readonly entries = computed<readonly Row[]>(() => {
+    const draft = this.draft();
+    return draft ? [...this.providers(), draft] : this.providers();
+  });
+  /** Save state of the provider on screen. */
+  readonly save = computed(() => this.saves()[this.selectedId()] ?? IDLE);
+
+  /** Takes the form just drawn. */
   attach(form: ProviderFormRef): void {
     this.form = form;
-    this.editing.set(null);
   }
 
   /**
-   * @description Read the providers and the default one
+   * @description Read the providers
+   * @summary The changes not saved yet stay over what the server answers.
    * @return {Promise<void>} resolves once they are read, or the error is kept.
    * @method
    */
@@ -72,12 +149,11 @@ export class DcfHarnessProvidersService {
     this.loading.set(true);
     this.loadError.set("");
     try {
-      const [providers, selected] = await Promise.all([
-        this.transport.list(),
-        this.transport.getDefault(),
-      ]);
-      this.providers.set(providers);
-      this.selected.set(selected);
+      const rows = await this.transport.list();
+      this.server.clear();
+      rows.forEach((row) => this.server.set(row.id, row));
+      this.providers.set(rows.map((row) => this.overlay(row)));
+      if (!this.current()) this.open(this.entries()[0]?.id ?? "");
     } catch (error) {
       this.loadError.set(reasonOf(error));
     } finally {
@@ -85,69 +161,165 @@ export class DcfHarnessProvidersService {
     }
   }
 
+  /** Shows another provider; what the form holds is committed first. */
+  select(id: string): void {
+    if (id === this.selectedId()) return;
+    this.commitForm();
+    this.open(id);
+  }
+
+  /** Starts a new provider, or goes back to the one started. */
+  add(): void {
+    if (!this.draft()) {
+      this.draft.set({
+        id: DRAFT_PROVIDER,
+        label: this.translate.instant("harness.ai.providers.newProvider"),
+        protocol: DEFAULT_CUSTOM_PROVIDER.protocol,
+        baseUrl: "",
+        models: [],
+        defaultModel: "",
+        enabled: DEFAULT_CUSTOM_PROVIDER.enabled,
+        hasCredential: false,
+        createdAt: 0,
+        updatedAt: 0,
+      });
+    }
+    this.select(DRAFT_PROVIDER);
+  }
+
+  /** Forgets a draft the server never took. */
+  discardDraft(): void {
+    if (this.creating || !this.draft()) return;
+    this.draft.set(null);
+    this.forget(DRAFT_PROVIDER);
+    if (this.selectedId() === DRAFT_PROVIDER) this.open(this.providers()[0]?.id ?? "");
+  }
+
   /**
-   * @description Put a provider in the form, or empty it to add one
-   * @summary The key never comes back from the server: its field starts empty.
-   * @param {ProviderSettingsView | null} provider - the provider to edit.
-   * @param {boolean} [focus] - whether the first field to fill takes the focus.
+   * @description Save what the form holds and differs from the provider
+   * @summary The address is settled with the rule the server uses too; a problem shows on its field
+   * and holds back that field only. A stored key does not follow the address to another host: the
+   * address waits until the key is typed, and both are sent together.
    * @return {void}
    * @method
    */
-  fill(provider: ProviderSettingsView | null, focus = true): void {
-    this.editing.set(provider);
+  commitForm(): void {
     const group = this.form?.formGroup;
-    if (!group) return;
-    group.reset({
-      id: provider?.id ?? "",
-      label: provider?.label ?? "",
-      protocol: provider?.protocol ?? DEFAULT_CUSTOM_PROVIDER.protocol,
-      baseUrl: provider?.baseUrl ?? "",
-      apiKey: "",
-      models: provider?.models ?? [],
-    });
-    // The id is the key of the row: it does not change once saved.
-    if (provider) group.get("id")?.disable();
-    else group.get("id")?.enable();
-    if (!focus) return;
-    const field = `#container-${this.form?.uid()} input[name="${provider ? "label" : "id"}"]`;
-    setTimeout(() => this.document.querySelector<HTMLElement>(field)?.focus());
+    const row = this.entries().find(({ id }) => id === this.formOwner);
+    if (!group || !row) return;
+    const patch: ProviderUpdateRequest = {};
+    const protocol = textOf(group.get("protocol")?.value);
+    if (protocol && protocol !== row.protocol) patch.protocol = protocol;
+
+    const key = group.get("apiKey");
+    const apiKey = textOf(key?.value).trim();
+    const control = group.get("baseUrl");
+    const typed = textOf(control?.value).trim();
+    const draft = row.id === DRAFT_PROVIDER;
+    const { address, problem } = typed || !draft ? providerAddress(typed) : { address: "", problem: undefined };
+    if (problem) {
+      refuseField(control, this.translate.instant(`harness.ai.providers.address.${problem}`));
+    } else {
+      if (address !== typed) control?.setValue(address);
+      const stored = this.server.get(row.id);
+      if (!apiKey && stored?.hasCredential && providerHostChanged(stored.baseUrl, address!)) {
+        refuseField(key, this.translate.instant("harness.ai.providers.keyForNewHost"));
+      } else {
+        // Back on the saved host, the key field has nothing to ask.
+        if (key?.errors?.["server"]) key.updateValueAndValidity();
+        if (address !== row.baseUrl) patch.baseUrl = address;
+      }
+    }
+    // A key goes with the address it is for, never on its own to the one before.
+    const moved = !problem && address !== row.baseUrl;
+    if (apiKey && !problem && (apiKey !== this.sentKey || moved)) {
+      this.sentKey = apiKey;
+      patch.apiKey = apiKey;
+    }
+    if (Object.keys(patch).length) this.patch(patch, row.id);
   }
 
   /**
-   * @description Save the form and read the list again
-   * @param {string} id - id typed in the form; an edit keeps the one of the row.
-   * @param {Omit<ProviderWriteRequest, "id">} values - without `apiKey` the stored key stays.
-   * @return {Promise<ProviderSettingsView>} the provider as saved.
-   * @throws {HarnessError} with the reason of the server when it refuses.
+   * @description Change a provider and save it
+   * @param {ProviderUpdateRequest} change - the fields that change.
+   * @param {string} [id] - the provider; the one on screen by default.
+   * @return {void}
    * @method
    */
-  async save(
-    id: string,
-    values: Omit<ProviderWriteRequest, "id">
-  ): Promise<ProviderSettingsView> {
-    const editing = this.editing();
-    const saved = await (editing
-      ? this.transport.update(editing.id, values)
-      : this.transport.create({ id, ...values }));
-    this.fill(null, false);
-    await this.load();
-    return saved;
+  patch(change: ProviderUpdateRequest, id = this.selectedId()): void {
+    if (id === DRAFT_PROVIDER) {
+      this.draft.update((draft) => draft && ({ ...draft, ...change } as Row));
+      void this.create();
+      return;
+    }
+    if (!this.server.has(id)) return;
+    this.replace(id, shown(change));
+    this.pending.set(id, { ...this.failed.get(id), ...this.pending.get(id), ...change });
+    this.failed.delete(id);
+    void this.run(id);
   }
 
-  /** Asks the provider for its models with its stored key. */
-  test({ id }: ProviderSettingsView): Promise<void> {
-    return this.act(id, async () => {
-      const result = await this.transport.test(id);
-      this.tests.update((tests) => ({ ...tests, [id]: result }));
-    });
+  /** Sends again what the server refused. */
+  retry(): void {
+    const id = this.selectedId();
+    if (id === DRAFT_PROVIDER) void this.create();
+    else this.patch({}, id);
+  }
+
+  /** Asks the provider on screen for its models with its stored key. */
+  async test(): Promise<void> {
+    const id = this.selectedId();
+    if (id === DRAFT_PROVIDER || this.tests()[id] === null) return;
+    this.tests.update((tests) => ({ ...tests, [id]: null }));
+    const result = await this.transport.test(id).catch((error: unknown) => ({
+      ok: false,
+      providerId: id,
+      url: "",
+      latencyMs: 0,
+      reason: reasonOf(error),
+    }));
+    this.tests.update((tests) => ({ ...tests, [id]: result }));
+  }
+
+  /** Sends one minimal message to a model of the provider on screen. */
+  async testModel(model: string): Promise<void> {
+    const id = this.selectedId();
+    const key = `${id} ${model}`;
+    if (id === DRAFT_PROVIDER || this.modelTests()[key] === null) return;
+    this.modelTests.update((tests) => ({ ...tests, [key]: null }));
+    const result = await this.transport.testModel(id, model).catch((error: unknown) => ({
+      ok: false,
+      providerId: id,
+      model,
+      latencyMs: 0,
+      reason: reasonOf(error),
+    }));
+    this.modelTests.update((tests) => ({ ...tests, [key]: result }));
+  }
+
+  /** How a provider stands: off, lacking something, or ready. */
+  status(provider: ProviderSettingsView): ProviderStatus {
+    if (!provider.enabled) return "off";
+    const refused = [401, 403].includes(this.tests()[provider.id]?.status ?? 0);
+    const lacks =
+      !provider.baseUrl ||
+      (refused && !provider.hasCredential) ||
+      !provider.models.some((model: ProviderModelRecord) => model.enabled !== false);
+    return lacks ? "missing" : "ready";
   }
 
   /** Reads the sessions that run on the provider and waits for the confirmation. */
-  askRemoval(provider: ProviderSettingsView): Promise<void> {
-    return this.act(provider.id, async () => {
+  async askRemoval(): Promise<void> {
+    const provider = this.current();
+    if (!provider) return;
+    if (provider.id === DRAFT_PROVIDER) return this.discardDraft();
+    this.failure.set("");
+    try {
       const sessions = await this.transport.pinnedSessions(provider);
       this.removal.set({ provider, sessions });
-    });
+    } catch (error) {
+      this.failure.set(reasonOf(error));
+    }
   }
 
   /** Removes the provider that waits for the confirmation. */
@@ -155,31 +327,132 @@ export class DcfHarnessProvidersService {
     const id = this.removal()?.provider.id;
     this.removal.set(null);
     if (!id) return;
-    await this.act(id, async () => {
-      await this.transport.remove(id);
-      if (this.editing()?.id === id) this.fill(null, false);
-      await this.load();
-    });
-  }
-
-  /** Makes a provider and one of its models the default. */
-  setDefault({ id }: ProviderSettingsView, model: string): Promise<void> {
-    return this.act(id, async () => {
-      this.selected.set(await this.transport.setDefault(id, model));
-    });
-  }
-
-  /** Runs one request of a row at a time and keeps the reason of a failure. */
-  private async act(id: string, request: () => Promise<void>): Promise<void> {
-    if (this.busy()) return;
-    this.busy.set(id);
     this.failure.set("");
     try {
-      await request();
+      await this.transport.remove(id);
+      this.forget(id);
+      this.server.delete(id);
+      const index = this.providers().findIndex((provider) => provider.id === id);
+      this.providers.update((rows) => rows.filter((row) => row.id !== id));
+      if (this.selectedId() === id)
+        this.open(this.entries()[Math.max(0, index - 1)]?.id ?? "");
     } catch (error) {
       this.failure.set(reasonOf(error));
-    } finally {
-      this.busy.set("");
     }
+  }
+
+  private open(id: string): void {
+    this.selectedId.set(id);
+    this.formOwner = id;
+    this.sentKey = "";
+    this.editingModel.set(null);
+    this.failure.set("");
+    this.formKey.update((key) => key + 1);
+  }
+
+  private forget(id: string): void {
+    this.pending.delete(id);
+    this.failed.delete(id);
+    this.saves.update((saves) =>
+      Object.fromEntries(Object.entries(saves).filter(([key]) => key !== id))
+    );
+  }
+
+  private overlay(row: ProviderSettingsView): ProviderSettingsView {
+    return {
+      ...row,
+      ...shown({ ...this.failed.get(row.id), ...this.pending.get(row.id) }),
+    };
+  }
+
+  private replace(id: string, change: Partial<ProviderSettingsView>): void {
+    this.providers.update((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, ...change } : row))
+    );
+  }
+
+  private setSave(id: string, state: Partial<ProviderSaveState>): void {
+    this.saves.update((saves) => ({ ...saves, [id]: { ...IDLE, ...state } }));
+  }
+
+  /** Sends the waiting changes of one provider, one request at a time. */
+  private async run(id: string): Promise<void> {
+    if (this.running.has(id)) return;
+    this.running.add(id);
+    let error = "";
+    this.setSave(id, { saving: true });
+    for (let patch = this.pending.get(id); patch; patch = this.pending.get(id)) {
+      this.pending.delete(id);
+      try {
+        const saved = await this.transport.update(id, patch);
+        error = "";
+        if (!this.server.has(id)) break;
+        this.server.set(id, saved);
+        this.replace(id, this.overlay(saved));
+        if (patch.apiKey) this.clearKey(id, patch.apiKey);
+      } catch (failure) {
+        error = reasonOf(failure);
+        const kept = { ...patch, ...this.pending.get(id) };
+        // A newer change is waiting: it takes the refused one with it.
+        if (this.pending.has(id)) this.pending.set(id, kept);
+        else this.failed.set(id, kept);
+      }
+    }
+    this.running.delete(id);
+    if (this.server.has(id)) this.setSave(id, { error, saved: !error });
+  }
+
+  /** Creates the draft once it has an address and a model. */
+  private async create(): Promise<void> {
+    const sent = this.draft();
+    if (!sent || this.creating || !sent.baseUrl || !sent.models.length) return;
+    this.creating = true;
+    this.setSave(DRAFT_PROVIDER, { saving: true });
+    const { label, protocol, baseUrl, models, enabled, apiKey } = sent;
+    try {
+      const saved = await this.transport.create({
+        label,
+        protocol,
+        baseUrl,
+        models,
+        enabled,
+        ...(apiKey ? { apiKey } : {}),
+      });
+      const now = this.draft();
+      this.server.set(saved.id, saved);
+      this.providers.update((rows) => [...rows, saved]);
+      this.draft.set(null);
+      this.forget(DRAFT_PROVIDER);
+      this.setSave(saved.id, { saved: true });
+      if (this.selectedId() === DRAFT_PROVIDER) {
+        this.selectedId.set(saved.id);
+        this.formOwner = saved.id;
+        if (apiKey) this.clearKey(saved.id, apiKey);
+      }
+      // What changed while the request ran is an edit of the new provider.
+      const later: Record<string, unknown> = {};
+      for (const field of ["label", "protocol", "baseUrl", "models", "enabled", "apiKey"] as const) {
+        if (now && now[field] !== sent[field]) later[field] = now[field];
+      }
+      if (Object.keys(later).length) this.patch(later as ProviderUpdateRequest, saved.id);
+      this.creating = false;
+    } catch (error) {
+      this.creating = false;
+      this.setSave(DRAFT_PROVIDER, { error: reasonOf(error) });
+      // Changed meanwhile: the newer values may be accepted.
+      if (this.draft() && this.draft() !== sent) void this.create();
+    }
+  }
+
+  private clearKey(id: string, key: string): void {
+    this.replace(id, { hasCredential: true });
+    if (this.formOwner !== id) return;
+    const control = this.form?.formGroup?.get("apiKey");
+    // The library input binds the typed text on the next render: clearing before it would be undone.
+    setTimeout(() => {
+      if (textOf(control?.value).trim() !== key) return;
+      control?.setValue("");
+      this.sentKey = "";
+    });
   }
 }

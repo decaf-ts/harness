@@ -49,7 +49,6 @@ describe("no vendor code is left", () => {
     const layout = text(join(ui, "layout/ProvidersLayoutModel.ts"));
     expect(layout).toContain("class ProvidersLayoutModel extends HarnessLayoutModel");
     expect(layout.match(/@uislot\([^)]*\)/g)).toEqual([
-      '@uislot(DcfRendererComponent, "main", PROVIDER_FORM)',
       '@uislot(DcfHarnessProvidersListComponent, "main")',
     ]);
     const files = sources(ui).map((path) => path.slice(ui.length + 1));

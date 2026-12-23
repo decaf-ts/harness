@@ -85,17 +85,10 @@ export class CustomProvider extends Model {
   @readonly()
   @required()
   @pattern(PROVIDER_ID_PATTERN.source)
-  @uielement("ngx-decaf-harness-settings-item", {
-    label: "harness.ai.providers.idLabel",
-    helperText: "harness.ai.providers.idHint",
-    placeholder: "acme-gateway",
-    type: "text",
-  })
   id!: string;
 
   /** Human-readable provider label. */
   @required()
-  @uielement("ngx-decaf-harness-settings-item", { label: "harness.ai.providers.labelLabel", type: "text" })
   label!: string;
 
   /**
@@ -103,7 +96,7 @@ export class CustomProvider extends Model {
    * none; the service reads it as the default one.
    */
   @required()
-  @uielement("ngx-decaf-harness-settings-item", {
+  @uielement("ngx-decaf-crud-field", {
     label: "harness.ai.providers.protocolLabel",
     type: "select",
     options: PROVIDER_PROTOCOLS,
@@ -114,9 +107,8 @@ export class CustomProvider extends Model {
 
   /** HTTPS base URL used for completions and the connection test. */
   @required()
-  @uielement("ngx-decaf-harness-settings-item", {
+  @uielement("ngx-decaf-crud-field", {
     label: "harness.ai.providers.baseUrlLabel",
-    helperText: "harness.ai.providers.baseUrlHint",
     placeholder: "https://api.example.com/v1",
     type: "text",
   })
@@ -130,7 +122,6 @@ export class CustomProvider extends Model {
   // Not a `crud-field` of type password: the library asks a strong password of that one.
   @uielement("ngx-decaf-password-field", {
     label: "harness.ai.providers.apiKeyLabel",
-    helperText: "harness.ai.providers.apiKeyHint",
     placeholder: "harness.ai.providers.apiKeyPlaceholder",
     autocomplete: "new-password",
   })
@@ -139,8 +130,6 @@ export class CustomProvider extends Model {
   /** Models offered by the provider. An older row holds plain ids here. */
   @required()
   @list(() => CustomProviderModel)
-  // An editable list does not fit the control column of a settings row.
-  @uielement("ngx-decaf-harness-providers-models", { label: "harness.ai.providers.models", fullWidth: true })
   models!: CustomProviderModel[];
 
   /** Default model id; always the id of one of {@link models}. */

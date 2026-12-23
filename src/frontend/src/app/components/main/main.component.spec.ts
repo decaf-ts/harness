@@ -1021,21 +1021,23 @@ describe('settings form save', () => {
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(root().querySelector('[data-testid="settings-off"]')).not.toBeNull());
       expect(root().querySelector('[data-testid="settings-off"] [role="switch"], [data-testid="settings-off"] input')).not.toBeNull();
-      expect(root().querySelector('[data-testid="provider-list"]')).toBeNull();
+      expect(root().querySelector('[data-testid="provider-add"]')).toBeNull();
+      // The states of a section keep the card of the page.
+      expect(root().querySelector('[data-testid="settings-card-title"]')).not.toBeNull();
       expect(list).not.toHaveBeenCalled();
     });
 
-    it('draws the layout with one form, outside the form of the settings models', async () => {
+    it('draws the screen with its own title, outside the card of the page', async () => {
       const list = vi.fn().mockResolvedValue([]);
-      TestBed.overrideProvider(PROVIDERS_TRANSPORT, { useValue: { list, getDefault: async () => undefined } });
+      TestBed.overrideProvider(PROVIDERS_TRANSPORT, { useValue: { list } });
       api['pluginStatuses'].mockResolvedValue([
         { id: 'providers', name: '@decaf-ts/harness-providers', enabled: true },
       ]);
       await TestBed.inject(Router).navigateByUrl('/settings/providers');
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(root().querySelector('[data-testid="provider-empty"]')).not.toBeNull());
-      expect(root().querySelectorAll('form')).toHaveLength(1);
-      expect(root().querySelector('form input[name="baseUrl"]')).not.toBeNull();
+      expect(root().querySelector('[data-testid="provider-add"]')).not.toBeNull();
+      expect(root().querySelector('[data-testid="settings-card-title"]')).toBeNull();
     });
   });
 

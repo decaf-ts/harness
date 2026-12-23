@@ -7,7 +7,8 @@ import {
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement } from "@decaf-ts/ui-decorators";
+import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
+import { ProviderValidationError } from "../errors";
 
 /**
  * @description Values of a model nobody has filled
@@ -29,6 +30,7 @@ export const DEFAULT_CUSTOM_PROVIDER_MODEL = { enabled: true } as const;
  * @extends Model
  * @category Providers
  */
+@uilayout("ngx-decaf-crud-form", 1, ["", "harness.ai.providers.advancedSettings"])
 @model()
 export class CustomProviderModel extends Model {
   constructor(data?: ModelArg<CustomProviderModel>) {
@@ -43,6 +45,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelId",
     type: "text",
   })
+  @uilayoutprop(1, 1)
   id!: string;
 
   /** Name shown to people. */
@@ -51,6 +54,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelName",
     type: "text",
   })
+  @uilayoutprop(1, 1)
   name?: string;
 
   /** Size of the context window, in tokens. */
@@ -59,6 +63,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelContextWindow",
     type: "number",
   })
+  @uilayoutprop(1, 1)
   contextWindow?: number;
 
   /** Longest answer, in tokens. */
@@ -67,6 +72,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelMaxTokens",
     type: "number",
   })
+  @uilayoutprop(1, 1)
   maxTokens?: number;
 
   /** Whether the model is offered. */
@@ -80,6 +86,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelVision",
     type: "checkbox",
   })
+  @uilayoutprop(1, 2)
   vision?: boolean;
 
   /** Reasoning levels of the model, free text, low to high. */
@@ -89,6 +96,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelReasoningEfforts",
     type: "textarea",
   })
+  @uilayoutprop(1, 2)
   reasoningEfforts?: string[];
 
   /** Body parameters a level sends instead of `reasoning_effort`, by level. */
@@ -97,6 +105,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelReasoningParameters",
     type: "textarea",
   })
+  @uilayoutprop(1, 2)
   reasoningParameters?: Record<string, Record<string, unknown>>;
 }
 
@@ -157,4 +166,56 @@ export function providerModelRecords(value: unknown): ProviderModelRecord[] {
       },
     ];
   });
+}
+
+/**
+ * @description Reasoning levels typed as text
+ * @summary One level per line or separated by commas, low to high.
+ * @param {string} text - the typed text.
+ * @return {string[] | undefined} the levels; `undefined` for a blank text.
+ * @throws {ProviderValidationError} when a level repeats.
+ * @function reasoningEffortsFromText
+ * @category Providers
+ */
+export function reasoningEffortsFromText(text: unknown): string[] | undefined {
+  const levels = String(text ?? "")
+    .split(/[\n,]/)
+    .map((level) => level.trim())
+    .filter(Boolean);
+  if (new Set(levels).size !== levels.length) {
+    throw new ProviderValidationError("Each reasoning level can be listed only once");
+  }
+  return levels.length ? levels : undefined;
+}
+
+/**
+ * @description Reasoning parameter mapping typed as text
+ * @summary A JSON object with one object of body parameters per level.
+ * @param {string} text - the typed text.
+ * @return {Record<string, Record<string, unknown>> | undefined} the mapping; `undefined` for a blank text.
+ * @throws {ProviderValidationError} when the text is not such an object.
+ * @example
+ * reasoningParametersFromText('{"high": {"thinking": true}}');
+ * @function reasoningParametersFromText
+ * @category Providers
+ */
+export function reasoningParametersFromText(
+  text: unknown
+): Record<string, Record<string, unknown>> | undefined {
+  const typed = String(text ?? "").trim();
+  if (!typed) return undefined;
+  const plain = (value: unknown): boolean =>
+    !!value && typeof value === "object" && !Array.isArray(value);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(typed);
+  } catch {
+    parsed = undefined;
+  }
+  if (!plain(parsed) || !Object.values(parsed as object).every(plain)) {
+    throw new ProviderValidationError(
+      'Write a JSON object with the parameters of each level, such as {"high": {"thinking": true}}'
+    );
+  }
+  return parsed as Record<string, Record<string, unknown>>;
 }

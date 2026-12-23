@@ -1,12 +1,15 @@
 # models
 
-`DcfHarnessProvidersModelsComponent` (`ngx-decaf-harness-providers-models`): the `models` field of the
-model `CustomProvider`, drawn by the renderer. The library has no control that edits a list of records
-in place. Its `@uielement` has `fullWidth: true`, so the settings form gives it the whole width: it is its
-own `ngx-decaf-harness-settings-section`, titled by `label`.
+`DcfHarnessProvidersModelsComponent` (`ngx-decaf-harness-providers-models`): the models of the provider on
+screen. It has no inputs and works on `DcfHarnessProvidersService`.
 
-- One row per `CustomProviderModel`; the labels come from its metadata. The list is the value of the form
-  control it receives, and its validator replaces the ones of the library.
-- "Fetch available models" sends what the form holds, saved or not, and opens `picker`.
+- "Fetch available models" adds the unknown ones at the end, turned off; it changes and removes nothing.
+- "Add model" and the pencil open the harness modal with `CustomProviderModel` drawn by the renderer; Delete is
+  in the window, with confirmation.
+- A row has a drag handle (`ion-reorder`; arrows on the keyboard), name, context window and vision tags, test,
+  edit and switch. With more than 8 models there is a search, and the order is fixed while it filters.
+
+It exists because no library control edits a list of records with these actions: `ngx-decaf-fieldset` rows
+hold only a title, a description and a popover.
 
 Proof: `layout/ProvidersLayoutModel.spec.ts`.

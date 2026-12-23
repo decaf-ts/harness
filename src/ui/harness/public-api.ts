@@ -521,3 +521,4 @@ export type {
   IShellResizeHandleTheme,
   ShellResizeEdge,
 } from "./shell/harness-resize-handle/theme";
+export { HarnessInnerAriaDirective } from './shell/harness-rail/harness-inner-aria.directive';

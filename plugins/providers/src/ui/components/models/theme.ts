@@ -1,23 +1,33 @@
-/** Class slots of the Models section of the provider form: a list edited in place. */
+/** Class slots of the models of a provider. */
 export interface IHarnessProvidersModelsTheme {
   readonly root: string;
-  readonly body: string;
+  readonly bar: string;
+  readonly label: string;
   readonly actions: string;
   readonly list: string;
   readonly row: string;
-  readonly field: string;
-  readonly notice: string;
+  readonly line: string;
+  readonly id: string;
+  readonly handle: string;
+  readonly empty: string;
+  readonly success: string;
   readonly error: string;
+  readonly footer: string;
 }
 
-/** Tailwind classes of the Models section. */
+/** Tailwind classes of the models of a provider. */
 export const harnessProvidersModelsTheme = {
-  root: "block border-b border-[var(--dcf-harness-color-border)]",
-  body: "flex min-w-0 flex-col gap-3 px-6 py-4",
-  actions: "flex flex-wrap items-center justify-between gap-2",
-  list: "m-0 flex list-none flex-col gap-3 p-0",
-  row: "grid grid-cols-1 items-end gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] p-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]",
-  field: "flex min-w-0 flex-col gap-1",
-  notice: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
-  error: "m-0 text-xs text-[var(--dcf-harness-color-text-danger)]",
+  root: "flex min-w-0 flex-col gap-2",
+  bar: "flex flex-wrap items-center justify-between gap-2",
+  label: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
+  actions: "flex flex-wrap items-center gap-2",
+  list: "m-0 flex list-none flex-col rounded-lg border border-[var(--dcf-harness-color-border)] p-0",
+  row: "border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-1 last:border-b-0",
+  line: "flex min-w-0 flex-wrap items-center gap-2",
+  id: "min-w-0 flex-1 truncate font-mono text-[13px]",
+  handle: "inline-flex cursor-grab items-center rounded-sm bg-transparent p-1 text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50",
+  empty: "m-0 flex items-center gap-2 rounded-lg border border-dashed border-[var(--dcf-harness-color-border)] p-3 text-[var(--dcf-harness-fg-muted)]",
+  success: "m-0 pb-1 text-xs text-[var(--dcf-harness-color-text-success)]",
+  error: "m-0 pb-1 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
+  footer: "flex w-full flex-wrap items-center gap-2",
 } as const satisfies IHarnessProvidersModelsTheme;

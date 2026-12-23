@@ -1,43 +1,45 @@
 /**
  * @module harness-providers/ui/components/list
- * @description The registered providers: edit, test, remove and set default.
- * @summary A settings section with one row per provider and, for an enabled one, the row of its
- * default model. Shows the state of `DcfHarnessProvidersService`, which does the requests and puts the
- * provider to edit in the form. A removal is confirmed in a dialog that names the sessions that run
- * on the provider.
+ * @description The providers screen: the providers as tabs and the selected one.
+ * @summary Title and buttons, then one card with the providers on the left and, on the right, the
+ * header of the selected one (name, switch, connection test, rename and delete), the model
+ * `CustomProvider` drawn by the renderer and the models. It holds what no model gives: the tabs with
+ * their status, the actions of a provider and the confirmation of a removal.
  */
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  OnDestroy,
   OnInit,
+  computed,
   inject,
   signal,
+  untracked,
 } from "@angular/core";
 import {
   DcfButtonComponent,
-  DcfSelectComponent,
+  DcfCardComponent,
+  DcfCheckboxComponent,
+  DcfDropdownComponent,
+  DcfIconComponent,
+  DcfInputFieldComponent,
+  DcfRendererComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import {
-  DcfHarnessSettingsItemComponent,
-  DcfHarnessSettingsSectionComponent,
-} from "@decaf-ts/harness-settings/ui";
-import { DcfHarnessModalComponent } from "@harness/ui";
-import type { ProviderSettingsView } from "../../../shared/contracts";
-import { PROVIDER_PROTOCOLS } from "../../../shared/models/CustomProvider";
+import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@harness/ui";
+import { CustomProvider } from "../../../shared/models/CustomProvider";
+import { PROVIDER_FORM } from "../../handlers/form.handler";
 import { textOf } from "../../helpers/values";
-import { DcfHarnessProvidersService } from "../../services/providers.service";
-import {
-  harnessProvidersListTheme,
-  type IHarnessProvidersListTheme,
-} from "./theme";
+import { DRAFT_PROVIDER, DcfHarnessProvidersService } from "../../services/providers.service";
+import { DcfHarnessProvidersModelsComponent } from "../models/models.component";
+import { harnessProvidersListTheme, type IHarnessProvidersListTheme } from "./theme";
 
 /**
- * @description Provider list (`ngx-decaf-harness-providers-list`)
+ * @description Providers screen (`ngx-decaf-harness-providers-list`)
  * @class DcfHarnessProvidersListComponent
  * @category Harness UI
  */
@@ -47,10 +49,15 @@ import {
   standalone: true,
   imports: [
     DcfButtonComponent,
+    DcfCardComponent,
+    DcfCheckboxComponent,
+    DcfDropdownComponent,
     DcfHarnessModalComponent,
-    DcfHarnessSettingsItemComponent,
-    DcfHarnessSettingsSectionComponent,
-    DcfSelectComponent,
+    HarnessInnerAriaDirective,
+    DcfHarnessProvidersModelsComponent,
+    DcfIconComponent,
+    DcfInputFieldComponent,
+    DcfRendererComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
   ],
@@ -58,51 +65,115 @@ import {
   styleUrl: "./list.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessProvidersListComponent implements OnInit {
-  /** Theme slots of the list. */
+export class DcfHarnessProvidersListComponent implements OnInit, OnDestroy {
+  /** Theme slots of the screen. */
   readonly theme: IHarnessProvidersListTheme = harnessProvidersListTheme;
   protected readonly state = inject(DcfHarnessProvidersService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly uid = `dcf-harness-providers-list-${generateRandomValue()}`;
+  protected readonly uid = `dcf-harness-providers-${generateRandomValue()}`;
+  protected readonly draftId = DRAFT_PROVIDER;
+  protected readonly formGlobals = PROVIDER_FORM.globals;
+  /** The renderer types them as functions; a handler class is resolved by the engine. */
+  protected readonly formHandlers = PROVIDER_FORM.handlers as unknown as Record<string, () => void>;
+  protected readonly menuOpen = signal(false);
+  /** The name being typed; `null` while the title is not an input. */
+  protected readonly renaming = signal<string | null>(null);
 
-  /** Model picked in a row for the default, by provider id. */
-  private readonly picked = signal<Readonly<Record<string, string>>>({});
+  /** Model of the form, made again only when another provider is selected. */
+  protected readonly formModel = computed(() => {
+    this.state.formKey();
+    const provider = untracked(this.state.current);
+    return new CustomProvider(
+      (provider
+        ? { protocol: provider.protocol, baseUrl: provider.baseUrl }
+        : {}) as Partial<CustomProvider>
+    );
+  });
 
   /** Reads the providers. */
   ngOnInit(): void {
     void this.state.load();
   }
 
-  protected pick(provider: ProviderSettingsView, event: unknown): void {
-    this.picked.update((picked) => ({ ...picked, [provider.id]: textOf(event) }));
+  /** Leaving the section saves what was typed and forgets a draft the server cannot take. */
+  ngOnDestroy(): void {
+    this.state.commitForm();
+    this.state.discardDraft();
   }
 
-  /** Model a row makes the default: the picked one, the current default, or the provider's own. */
-  protected modelOf(provider: ProviderSettingsView): string {
-    const selected = this.state.selected();
-    return (
-      this.picked()[provider.id] ||
-      (selected?.provider === provider.id ? selected.model : provider.defaultModel)
-    );
+  /** A field was left, or a select changed. */
+  protected commit(): void {
+    this.state.commitForm();
   }
 
-  protected modelOptions(
-    provider: ProviderSettingsView
-  ): Array<{ value: string; text: string }> {
-    return provider.models.map(({ id }) => ({ value: id, text: id }));
+  protected handleFormEvent(event: unknown): void {
+    if ((event as { name?: unknown } | null)?.name === "changeEvent") this.commit();
   }
 
-  protected protocolName(provider: ProviderSettingsView): string {
-    return (
-      PROVIDER_PROTOCOLS.find(({ value }) => value === provider.protocol)?.text ?? ""
-    );
+  /** Arrows, Home and End move through the providers, as tabs do. */
+  protected handleTabKey(event: KeyboardEvent, index: number): void {
+    const count = this.state.entries().length;
+    const target = {
+      ArrowDown: (index + 1) % count,
+      ArrowRight: (index + 1) % count,
+      ArrowUp: (index - 1 + count) % count,
+      ArrowLeft: (index - 1 + count) % count,
+      Home: 0,
+      End: count - 1,
+    }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    this.state.select(this.state.entries()[target].id);
+    this.focusTab();
   }
 
-  /** Removes the confirmed provider; its row is gone, so the title takes the focus. */
+  protected toggle(checked: unknown): void {
+    const enabled = textOf(checked) === "true";
+    const provider = this.state.current();
+    if (provider && enabled !== provider.enabled) this.state.patch({ enabled });
+  }
+
+  protected startRename(): void {
+    this.menuOpen.set(false);
+    this.renaming.set(this.state.current()?.label ?? "");
+    this.focus("[data-rename] input", true);
+  }
+
+  protected typeName(event: unknown): void {
+    if (this.renaming() !== null) this.renaming.set(textOf(event));
+  }
+
+  /** Takes the typed name; a blank one keeps the old name. */
+  protected endRename(save: boolean): void {
+    const typed = this.renaming()?.trim();
+    if (this.renaming() === null) return;
+    this.renaming.set(null);
+    if (save && typed && typed !== this.state.current()?.label)
+      this.state.patch({ label: typed });
+  }
+
+  protected askRemoval(): void {
+    this.menuOpen.set(false);
+    void this.state.askRemoval().then(() => {
+      if (!this.state.removal()) this.focusTab();
+    });
+  }
+
+  /** Removes the confirmed provider; its tab is gone, so the selected one takes the focus. */
   protected async remove(): Promise<void> {
     await this.state.remove();
-    setTimeout(() =>
-      this.host.nativeElement.querySelector<HTMLElement>(`#${this.uid}-title`)?.focus()
-    );
+    this.focusTab();
+  }
+
+  private focusTab(): void {
+    this.focus('[role="tab"][aria-selected="true"]');
+  }
+
+  private focus(selector: string, select = false): void {
+    setTimeout(() => {
+      const element = this.host.nativeElement.querySelector<HTMLInputElement>(selector);
+      element?.focus();
+      if (select) element?.select();
+    });
   }
 }

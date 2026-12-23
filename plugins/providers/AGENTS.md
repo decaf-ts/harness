@@ -9,8 +9,8 @@
 - `src/backend/` holds `ProvidersService`, `ProvidersController`, the connection test with the model
   listing, and the adapter. Core arrives as `BundleContext.llmCore`; `@decaf-ts/harness/llm` is imported with
   `import type` only, because a value import does not resolve from the built plugin.
-- `src/ui/` holds the settings layout: `layout/` (the model with its two parts), `handlers/` (the form),
-  `components/` (list, models, picker), `services/`, `transport/`. It never imports `../backend`.
+- `src/ui/` holds the settings layout: `layout/` (the model of the screen), `handlers/` (the form),
+  `components/` (list: the screen with its tabs and header; models: the models and their window), `services/`, `transport/`. It never imports `../backend`.
 - The requests about providers live once, in `src/ui/transport`. `src/ui/shell.ts`
   (`@decaf-ts/harness-providers/ui/shell`) is what the application loads at start: no component in it. The
   application answers the core contract `HARNESS_PROVIDERS_API` with it
@@ -22,8 +22,8 @@
 - A provider is listed because it has an enabled row with an enabled model. An adapter lists nothing.
 - The order of `models` is the preference: the server sets `defaultModel` to the first enabled one.
 - A save calls the provider only when the address, protocol or key changes.
-- Screen parts are built with the settings components (`@decaf-ts/harness-settings/ui`) and library buttons
-  and inputs; a `theme.ts` holds only what no component gives. Default values are `DEFAULT_CUSTOM_PROVIDER`.
+- Forms are models drawn by the library `ngx-decaf-crud-form`; a `theme.ts` holds only what no component gives. Default values are `DEFAULT_CUSTOM_PROVIDER`.
+- There is no save button: every change is a patch of `DcfHarnessProvidersService`.
 - The base URL goes through `providerAddress` (`src/shared/address.ts`) in the form and in the server.
 - A key goes to the secret store; the row holds the reference and no view carries the key. The stored key
   is sent only to the stored address.

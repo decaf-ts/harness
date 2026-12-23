@@ -73,14 +73,21 @@ While enabled the plugin contributes the `providers` capabilities (`models`,
 
 ### Settings screen (`./ui`)
 
-`ProvidersLayoutModel` (`src/ui/layout`) has two parts:
+`ProvidersLayoutModel` (`src/ui/layout`) has one position: `DcfHarnessProvidersListComponent`, the whole
+screen. It draws its own title and card (`static ownCard`, read by the settings page):
 
 | Part | What it is |
 |:--|:--|
-| `main` | the model `CustomProvider` drawn by the renderer with the settings form (`ngx-decaf-harness-settings-form`, one row per field) and `ProvidersFormHandler`; its `models` field is `DcfHarnessProvidersModelsComponent`, at full width, which opens the picker |
-| `bottom` | `DcfHarnessProvidersListComponent`: test, edit, remove, set default |
+| Title, text, refresh, "Add provider" | outside the card |
+| Left side | the providers as tabs, each with a dot: ready, needs setup or turned off |
+| Header | name (renamed in place), switch, "Test connection", menu with Rename and Delete |
+| Form | the model `CustomProvider` (base URL, API format, key) drawn by the library `ngx-decaf-crud-form`, with `ProvidersFormHandler` |
+| Models | `DcfHarnessProvidersModelsComponent`; its window is the model `CustomProviderModel` |
 
-They share `DcfHarnessProvidersService`, over the token `PROVIDERS_TRANSPORT`.
+There is no save button: a field saves when it is left or on Enter, a switch, a select, the order and a model
+at once, one request per provider at a time (`DcfHarnessProvidersService`). A new provider is a draft until it
+has an address and a model, then it is created by itself; leaving before that discards it. A stored key does
+not follow the address to another host: the address waits until the key is typed.
 
 ### What the application uses (`./ui/shell`)
 
