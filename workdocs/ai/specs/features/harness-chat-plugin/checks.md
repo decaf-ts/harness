@@ -182,6 +182,6 @@ Proof: run fe | Test Files
 ## Handoff
 
 - **Settled mid-build:** nothing is deleted; the unused parts are listed in `src/ui/agent/UNUSED.md` - user, 2026-12-23: "Não, não. Mas você deixa uma lista lá da raiz dele, ou uma análise com os componentes que a gente pode deletar e depois deleta"
-- **Dispatched:** batch B
-- **Boundary:** batch B done (S3; C10-C17). Batch C starts with S4. Notes: the chat is in `plugins/chat/src/{shared,ui}`, the screen in `plugins/workspaces/src/ui/components/chat/`; `provideHarnessChat` is already wired; the `skill.source` panel is in `plugins/chat/src/ui/panels.ts`; C9 now asserts a theme in each plugin folder.
+- **Dispatched:** batch C
+- **Boundary:** batch C done (S4; C18-C24). Batch D starts with S5. Notes: the rows use `plugins/chat/src/ui/theme/line.ts`; `harnessWorkspaceToolTheme` holds only the two diff slots; `tests/unit/structure/chat-tool-rows.test.ts` reads it from `plugins/workspaces/src/ui/components/chat/theme.ts`.
 - **Abandoned:** nothing

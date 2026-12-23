@@ -24,6 +24,7 @@ Decouple first, then one mechanical move, then the visual change, then the split
 
 - implementer (batch A): not available
 - implementer (batch B): not available
+- implementer (batch C): not available
 
 ## Execution
 
@@ -195,3 +196,63 @@ STATUS A: DONE
 **Tokens:** not available.
 
 STATUS B: DONE
+
+### Batch C
+
+**Commits**
+
+- `2fa9c6c6` fix: the first note of `REVIEW-B.md`. The rules catch a relative path into `plugins/chat/src/(ui|backend)`, `import()` (`no-restricted-syntax`, as `no-restricted-imports` does not see it) and `@decaf-ts/harness*/backend` from the chat `ui`. C12 tries the three.
+- `064d7ce7` feat: tool and skill rows (S4), tests in the same commit.
+- the report commit.
+
+**What changed and why**
+
+- `plugins/chat/src/ui/theme/line.ts`: the line and the text block, used by `skill-row`, `tool` and `telemetry`.
+- Skill row: the hand-made card and chip are `ngx-decaf-card` and `ngx-decaf-badge`.
+- Tool row (`variant="row"` only): the borderless line, the chevron after the text, one library card for every kind, with the title on top. The card variant is untouched.
+- `harnessWorkspaceToolTheme`: only `diffAdd` and `diffRemove` remain, so the diff lines keep the tint of the screen.
+- Fixed on the way: every tool row built its content id from the last value of a global counter, so rows could share one id.
+- The group "Ran N tool calls" was not changed: nothing in the specs showed it broken (spacing not seen in a browser).
+
+**Checks closed**
+
+- C18, C19, C22, C23: run fe, `tool.component.spec.ts`, 4 `✓` (titles as in `checks.md`).
+- C20: run fe, `skill-row.component.spec.ts`, `✓ C20 the skill card and its chip are library components`.
+- C21, C24: run jest, `tests/unit/structure/chat-tool-rows.test.ts`, 2 `✓`.
+- Contrast: `tests/unit/frontend/harness-ui/chat-rows-contrast.test.ts` `✓`: `fg`, `fg-muted`, danger and success on `bg-1`, `fg` on `bg-2` and on both diff tints, 4.5:1 or better in both palettes. Computed from the tokens; the badge colours come from the library and the global stylesheet and are not in it.
+- Before the change, the two new jest files: `Tests:       2 failed, 1 passed, 3 total`.
+
+**Gates at the end**
+
+- `tsc` x3 exit 0; `eslint` of the `Build:` line with `plugins/chat`: 0 errors after one fix in the new test, the 1 old warning of `src/ui/gen-ui/schedule-data.ts`.
+- `Run fe`: `Test Files  2 failed | 297 passed (299)`, `Tests  4 failed | 3927 passed (3931)`: the 4 of the baseline.
+- `Run jest`: `Tests:       1 failed, 500 passed, 501 total`: the baseline `usage plugin structure > C48`. C12 needs the `NODE_OPTIONS` of the `Run jest` line (dynamic import of the ESLint config).
+- `ng build` of the client, to the job temporary folder: exit 0.
+
+**Decisions**
+
+- DECISION FLAGGED FOR REVIEW: `line.ts` also holds the two card class strings (`chatCardHost`, `chatCard`) vs the line and block only - the three rows use the same card surface.
+- DECISION FLAGGED FOR REVIEW: the badge paints the chip (`color="light"`, `shape="rounded"`) vs overriding its theme to copy the old chip - C20 forbids an own chip surface. The background stays `bg-2` through the gray rule of `global.scss`; corner and vertical padding are those of the badge.
+- DECISION FLAGGED FOR REVIEW: tool text blocks are now `max-h-52` and `text-sm` (were `max-h-80`, `text-xs`) vs keeping the old sizes - AC 20 asks for one block with the skill row.
+- DECISION FLAGGED FOR REVIEW: the subagent row loses its warning-coloured icon, its 22 px height and the status pushed to the right vs keeping them - they repaint the shared line.
+- DECISION FLAGGED FOR REVIEW: the chevron of a tool row is always visible (was on hover) and label, icon and target take the muted colour of the line, the target in monospace - the look of the skill row.
+- DECISION FLAGGED FOR REVIEW: the error of a failed call has its own block at the bottom of the card (`data-slot="error"`) and `resultText` no longer falls back to it vs showing it in the output or result pane - AC 22 for every kind, without printing it twice.
+
+**Deviations (files outside the plan, assertions changed)**
+
+- `skill-row.component.spec.ts`: the theme slot table gained `cardHost`, `cardContent` and `chipText`; nothing removed.
+- The 22 px subagent height and the old body classes had no assertion.
+- New tests: `chat-rows-contrast.test.ts`, `chat-tool-rows.test.ts`.
+- `workdocs/ai/artifacts/BUG-23-12-2026-22`: the class of the telemetry count badge does not reach the badge (not fixed, the telemetry keeps its look).
+
+**Not done or not verified**
+
+- Nothing was opened in a browser: the look, the spacing inside the tool group and both palettes are for the owner.
+- The skill row README still has the old test command and place (batch E).
+
+**Documented symbols:** `chatLine`, `chatBlock`, `chatCardHost`, `chatCard`, `IHarnessChatSkillRowTheme` (new slots), `DcfHarnessChatSkillRowComponent`, `DcfHarnessChatToolComponent`, `resultText`, `harnessWorkspaceToolTheme`, `dynamicImportRule`, the headers of the two new tests.
+
+**Tokens:** not available.
+
+STATUS C: DONE
+
