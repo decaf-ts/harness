@@ -6,7 +6,8 @@ import { Model, max, model, required, type ModelArg } from "@decaf-ts/decorator-
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DcfHarnessSettingsSaveQueueService } from "../../../services/save-queue.service";
+import { HarnessSettingsHandler } from "../../../handlers/settings.handler";
+import { DcfHarnessSettingsStateService } from "../../../services/settings-state.service";
 import { DcfHarnessSettingsGroupComponent } from "./group.component";
 
 const DEFAULTS = { id: "x", reply: "hello", repeat: 1, letters: "asTyped", lines: false };
@@ -46,12 +47,16 @@ function open(fields = ["reply", "repeat", "letters", "lines"], stored = { ...DE
     save: vi.fn<(api: object, values: object) => Promise<Record<string, unknown>>>(async (_api, values) => ({ ...Object.assign(stored, values) })),
   };
   TestBed.configureTestingModule({
-    providers: [provideTranslateService(), { provide: HARNESS_UI_API_BASE, useValue: API.baseUrl }, { provide: HARNESS_UI_API_TOKEN, useValue: () => API.token }],
+    providers: [provideTranslateService(), { provide: HARNESS_UI_API_BASE, useValue: API.baseUrl }, { provide: HARNESS_UI_API_TOKEN, useValue: () => API.token }, DcfHarnessSettingsStateService],
   });
   NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
   fixture = TestBed.createComponent(DcfHarnessSettingsGroupComponent);
   fixture.componentRef.setInput("title", "Answer");
-  for (const [name, value] of Object.entries({ settings: GroupSpecSettings, fields, ...transport })) fixture.componentRef.setInput(name, value);
+  class GroupSpecHandler extends HarnessSettingsHandler {
+    load = transport.load;
+    save = transport.save;
+  }
+  for (const [name, value] of Object.entries({ settings: GroupSpecSettings, fields, handler: GroupSpecHandler })) fixture.componentRef.setInput(name, value);
   document.body.appendChild(fixture.nativeElement);
   return transport;
 }
@@ -111,9 +116,9 @@ describe("DcfHarnessSettingsGroupComponent", () => {
   it("says that a save failed, keeps what was typed and sends it again with Retry", async () => {
     const { save } = open();
     await until(() => expect(input("reply")).not.toBeNull());
-    save.mockRejectedValueOnce(new Error("reply must be shorter"));
+    save.mockRejectedValueOnce(new Error("no answer"));
     type("reply", "hi");
-    await until(() => expect(find('[data-testid="settings-card-error"]')?.textContent).toContain("reply must be shorter"));
+    await until(() => expect(find('[data-testid="settings-card-error"]')?.textContent).toContain("no answer"));
     expect(find('[data-testid="settings-card-error"] [role="alert"]')).not.toBeNull();
     expect(input("reply").value).toBe("hi");
     find('[data-testid="settings-card-retry"] button')!.click();
@@ -121,34 +126,26 @@ describe("DcfHarnessSettingsGroupComponent", () => {
     expect(save.mock.calls).toEqual([[API, { reply: "hi" }], [API, { reply: "hi" }]]);
   });
 
-  it("sends a value put back while another change waits", async () => {
-    const { save } = open();
-    await until(() => expect(input("reply")).not.toBeNull());
-    let answer!: (values: Record<string, unknown>) => void;
-    save.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+  it("draws the defaults disabled while the plugin is off, asks nothing, and reads them once it is on", async () => {
+    const { load, save } = open(undefined, { ...DEFAULTS, reply: "stored" });
+    const { on } = TestBed.inject(DcfHarnessSettingsStateService);
+    on.set(false);
+    await until(() => expect(input("reply")?.disabled).toBe(true));
+    expect(input("reply").value).toBe(DEFAULTS.reply);
+    expect([input("repeat").disabled, find<HTMLInputElement>('[role="switch"]')!.disabled]).toEqual([true, true]);
+    expect(find('[role="combobox"]')!.getAttribute("aria-disabled")).toBe("true");
+    type("reply", "hi");
+    expect([load.mock.calls, save.mock.calls]).toEqual([[], []]);
+    on.set(true);
+    await until(() => expect(input("reply")?.value).toBe("stored"));
+    await until(() => expect(input("reply").disabled).toBe(false));
     type("reply", "hi");
     await until(() => expect(save).toHaveBeenCalledExactlyOnceWith(API, { reply: "hi" }));
-    type("repeat", "3");
-    type("reply", DEFAULTS.reply);
-    answer({ ...DEFAULTS, reply: "hi" });
-    await until(() => expect(save).toHaveBeenCalledTimes(2));
-    expect(save.mock.lastCall![1]).toMatchObject({ reply: DEFAULTS.reply });
-  });
-
-  it("reads the settings only after a save still on its way", async () => {
-    const { load } = open();
-    let sent = (): void => undefined;
-    const saving = TestBed.inject(DcfHarnessSettingsSaveQueueService).push(
-      `settings.${GroupSpecSettings.name}.reply,repeat,letters,lines`,
-      {},
-      () => new Promise<void>((resolve) => (sent = resolve))
-    );
-    fixture.detectChanges();
-    await new Promise((resolve) => setTimeout(resolve));
-    expect(load).not.toHaveBeenCalled();
-    sent();
-    await saving;
-    await until(() => expect(input("reply")).not.toBeNull());
+    // Turned off again, the form stays where it is, with what was typed.
+    const kept = input("reply");
+    on.set(false);
+    await until(() => expect(kept.disabled).toBe(true));
+    expect([input("reply") === kept, kept.value]).toEqual([true, "hi"]);
   });
 
   it("shows the wait, then a failed load with Retry", async () => {

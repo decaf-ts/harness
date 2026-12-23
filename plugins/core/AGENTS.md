@@ -13,9 +13,15 @@
 - `src/backend/`: `GeneralSettingsService` (`harness-general-settings`) validates, merges and stores the row
   and copies the old groups of `harness-settings` once; a failed read of them throws and stores nothing.
   `GeneralSettingsController` serves `/general-settings`. The bundle closes the generated routes.
-- `src/ui/components/settings/`: the page, its card, item, rows, empty state, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`src/ui/services/save-queue.service.ts`). It imports only `../shared`,
+- `src/ui/components/settings/`: the page, its card, group, item, rows, empty state, delete question, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`src/ui/services/save-queue.service.ts`). It imports only `../shared`,
   `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
+- `src/ui/handlers/settings.handler.ts`: `HarnessSettingsHandler`, the one behaviour of a settings screen: read, save of what changed,
+  queue, time limit, refusal, notice (`notify`, the only place that knows the toast) and the stop while the plugin is off. A plugin
+  writes `load` and `save`. `MainComponent` saves through it too (`section.handler.ts` of the application). The library's
+  `NgxTransactionHandler` persists whole records through a repository of the browser, which a plugin does not have.
+- `src/ui/services/settings-state.service.ts`: whether the plugin of the page is on, and the row that switches it. The application
+  provides one for each section; the first card of the page draws the row, and the settings items turn their controls off.
 - `src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
   (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
   to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`

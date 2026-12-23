@@ -5,11 +5,7 @@ layout. The plugin writes no component: it places this one, once for each group.
 
 ```ts
 @uislot(DcfHarnessSettingsGroupComponent, {
-  title: "x.groups.answer",
-  settings: XSettings,
-  fields: ["reply", "repeat"],
-  load: (api) => plugin.loadSettings(api),
-  save: (api, values) => plugin.saveSettings(api, values),
+  title: "x.groups.answer", settings: XSettings, fields: ["reply", "repeat"], handler: XSettingsHandler,
 })
 ```
 
@@ -18,14 +14,13 @@ layout. The plugin writes no component: it places this one, once for each group.
 | `title` | title over the card |
 | `settings` | class of the model; its fields are declared there |
 | `fields` | names of the fields of this card; all when absent |
-| `load(api)`, `save(api, values)` | read, and save of the changed fields; both answer the settings. Those of the `HarnessPlugin` class serve |
+| `handler` | class that extends `HarnessSettingsHandler`: `load` and `save` |
 | `className` | classes on the card |
 
-- Each change is saved on its own, only what changed, through the save queue. A field that is not valid shows its error and holds
-  nothing else back.
-- The wait, the failure and Retry are those of `../card`. After a failed save, what was typed stays.
-- **Do not regress:** a select has no native change event; `handleEvent` also takes the `changeEvent` of the library.
+- Reading, saving, refusals and Retry are of the handler (`../../../handlers/settings.handler.ts`); the wait and the failure are drawn
+  by `../card`.
+- While the plugin is off it draws the defaults of the model, disabled, and reads the values once it is on.
+- **Do not regress:** the form is drawn from what was read, never again after a save: what is being typed would be lost.
 - **Do not regress:** the form group is given to the renderer (`parentForm`); no private member of the library is read.
-- `MainComponent` and the skills preferences still have their own copy of this (they came first).
 
-Spec: `group.component.spec.ts`.
+Spec: `group.component.spec.ts`; the behaviour of a save, `../../../handlers/settings.handler.spec.ts`.

@@ -1,18 +1,18 @@
 <ngx-decaf-harness-settings-card
   [title]="title()"
   [className]="className()"
-  [loading]="!values() && !error()"
-  [error]="error()"
-  [errorTitle]="values() ? 'main.settingsSaveError' : 'settings.card.loadFailed'"
-  (retryEvent)="handleRetry()"
+  [loading]="!view() && !state().error()"
+  [error]="state().error()"
+  [errorTitle]="view() ? 'main.settingsSaveError' : 'settings.card.loadFailed'"
+  (retryEvent)="state().retry()"
 >
-  @if (values(); as current) {
+  @if (view(); as current) {
     <ngx-decaf-renderer
       [tag]="formTag"
-      [model]="current"
-      [parentForm]="form"
+      [model]="current.model"
+      [parentForm]="current.form"
       [globals]="globals()"
-      (listenEvent)="handleEvent($event)"
+      (listenEvent)="state().handle($event)"
     />
   }
 </ngx-decaf-harness-settings-card>

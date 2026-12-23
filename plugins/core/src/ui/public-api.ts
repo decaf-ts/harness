@@ -6,6 +6,8 @@ export { GeneralSettings } from "../shared/models/GeneralSettings";
 export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
 export * from "./shell";
+export { HarnessSettingsHandler } from "./handlers/settings.handler";
+export type { HarnessSettingsNotice } from "./handlers/settings.handler";
 export { focusAfterDelete } from "./helpers/row-focus";
 export {
   bindSettingsFilter,
@@ -45,6 +47,8 @@ export type { IHarnessSettingsSectionTheme } from "./components/settings/section
 export { DcfHarnessSettingsTabsComponent } from "./components/settings/tabs/tabs.component";
 export type { IHarnessSettingsTab } from "./components/settings/tabs/tabs.component";
 export type { IHarnessSettingsTabsTheme } from "./components/settings/tabs/theme";
+export { DcfHarnessSettingsStateService } from "./services/settings-state.service";
+export type { HarnessSettingsSwitch } from "./services/settings-state.service";
 export {
   DcfHarnessSettingsSaveQueueService,
   SETTINGS_REQUEST_LIMIT_MS,
