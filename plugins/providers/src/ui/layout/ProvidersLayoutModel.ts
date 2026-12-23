@@ -81,8 +81,7 @@ export class ProvidersHeadingModel extends Model {
   bottom!: string;
 }
 
-// The inner models extend `Model`, not the layout base: a slot declared on a subclass of the
-// base also shows in every other subclass of it.
+// The inner models extend `Model`: the layout base is only for the section the plugin gives.
 /**
  * @description The form of the selected provider
  * @summary Alone in its own section: a renderer that draws a model makes the engine draw the parts

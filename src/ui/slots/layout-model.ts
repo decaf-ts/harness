@@ -68,7 +68,8 @@ const DEFAULT_SLOT_PROPS = { order: 0};
  * So a `@uilayoutprop` stacked on the same property has no effect on a component: use `options.layout`.
  * @param {unknown} component - Standalone Angular component class, or a model class decorated with `@uilayout`.
  * @param {string} [slot] - Slot name; defaults to the decorated property name. Read only by a routed page,
- * where a name other than `main` is a region of the application. Omit it, `props` may take its place.
+ * where a name other than `main` is a region of the application. Omit it, `props` may take its place: with
+ * `options` and no `props` write `{}`, since an `undefined` second argument is this slot name.
  * @param {Record<string, unknown>} [props] - Inputs of the component, or props over those of the model's `@uilayout`.
  * @param {UiSlotOptions} [options] - Width (`layout`); for a region, the registry entry id, order, label and registrant.
  * @returns {PropertyDecorator} The property decorator.

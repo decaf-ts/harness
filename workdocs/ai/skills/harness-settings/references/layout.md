@@ -34,6 +34,7 @@ A layout overrides the positions it fills. A position that holds parts is one mo
 same six names. No model that only holds one child, except around a renderer (traps).
 
 **`@uislot` fills a position, whatever it holds.** `@uislot(X, props?, options?)`; the name of the property says where it goes.
+With a width and no props write `@uislot(X, {}, { layout: 1 })`: after an `undefined` second argument, `{ layout: 1 }` is read as the props.
 
 | Declaration | What the engine draws, in the place of the property |
 |:--|:--|
