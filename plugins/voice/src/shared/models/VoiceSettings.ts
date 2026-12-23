@@ -18,12 +18,12 @@ export type VoiceLanguage = "auto" | "en" | "de" | "fr" | "es" | "it" | "nl" | "
 /** Fixed singleton id of the settings row. */
 export const VOICE_SETTINGS_ID = "voice";
 
-/** Upper bound of a recording, in seconds. */
+/** Longest recording, in seconds: the recorder ends it and the server takes no more. */
 export const VOICE_MAX_SECONDS_LIMIT = 600;
-/** Longest recording `@decaf-ts/for-os` takes, in seconds. */
-export const VOICE_FOR_OS_MAX_SECONDS = 29;
-/** Lower bound of a recording, in seconds. */
-export const VOICE_MIN_SECONDS_LIMIT = 2;
+/** The same in bytes of 16 kHz mono PCM16: the limit of the body of a transcription. */
+export const VOICE_MAX_RECORDING_BYTES = VOICE_MAX_SECONDS_LIMIT * 16_000 * 2;
+/** Longest piece `@decaf-ts/for-os` takes, in seconds: its limit of 30, minus 1. */
+export const VOICE_FOR_OS_MAX_SECONDS = 30 - 1;
 
 /** Keyboard key that starts and ends a recording, as a `KeyboardEvent.code` name. */
 export type VoiceShortcutCode = string;
@@ -43,7 +43,6 @@ export const DEFAULT_VOICE_SETTINGS = {
   credential: "",
   device: "",
   keywords: "",
-  maxRecordingSeconds: 120,
   whisperModel: "" as "" | WhisperModelId,
   silenceSeconds: 1.5,
   noiseGate: 0.01,
@@ -161,15 +160,6 @@ export class VoiceSettings extends Model {
   })
   keywords!: string;
 
-  /** Recording cap in seconds, 2 to 600. */
-  @required()
-  @prop()
-  @uielement("ngx-decaf-harness-settings-item", {
-    label: "voice.settings.maxRecordingSeconds",
-    type: "number",
-  })
-  maxRecordingSeconds!: number;
-
   /** Keyboard key that starts and ends a recording (F1-F24, a letter, a digit, Space, Enter or Tab). */
   @required()
   @prop()
@@ -269,6 +259,15 @@ export function voiceLanguageOptions(): { value: VoiceLanguage; text: string }[]
 /** An engine that can turn speech into text; `browser` never sends the audio to the server. */
 export type VoiceEngineId = Exclude<VoiceBackend, "auto">;
 
+/**
+ * Longest piece, in seconds, of each engine that cannot take a whole recording; the server cuts a
+ * recording for these. An engine that is not here receives it whole.
+ */
+export const VOICE_PIECE_SECONDS: Readonly<Partial<Record<VoiceEngineId, number>>> = {
+  native: VOICE_FOR_OS_MAX_SECONDS,
+  parakeet: 20,
+};
+
 /** Whether one engine can be used now, and why not. */
 export interface VoiceEngineState {
   readonly id: VoiceEngineId;
@@ -289,7 +288,6 @@ export interface VoiceStatusView {
   readonly engines: readonly VoiceEngineState[];
   /** Limits of one recording. */
   readonly limits: {
-    readonly maxRecordingSeconds: number;
     readonly silenceSeconds: number;
     readonly noiseGate: number;
   };

@@ -28,13 +28,12 @@ const FIELDS = [
   "model",
   "language",
   "keywords",
-  "maxRecordingSeconds",
   "silenceSeconds",
   "noiseGate",
 ] as const;
 
 type TextField = "endpoint" | "credential" | "model" | "keywords";
-type NumberField = "maxRecordingSeconds" | "silenceSeconds" | "noiseGate";
+type NumberField = "silenceSeconds" | "noiseGate";
 
 /** Engine, language, remote server and the limits of a recording. */
 @Dynamic()
@@ -64,7 +63,6 @@ export class DcfHarnessVoiceRecognitionComponent {
     { field: "model", label: "voice.settings.model" },
   ];
   protected readonly limits: readonly { field: NumberField; label: string; help: string; step: number }[] = [
-    { field: "maxRecordingSeconds", label: "voice.settings.maxRecordingSeconds", help: "voice.settings.maxRecordingSecondsHelp", step: 1 },
     { field: "silenceSeconds", label: "voice.settings.silenceSeconds", help: "voice.settings.silenceSecondsHelp", step: 0.5 },
     { field: "noiseGate", label: "voice.settings.noiseGate", help: "voice.settings.noiseGateHelp", step: 0.005 },
   ];

@@ -85,8 +85,6 @@ export interface SpeechWorkerInput {
   readonly env: NodeJS.ProcessEnv;
   /** Time with no piece after which the child ends. */
   readonly idleMs?: number;
-  /** Time a piece may take. */
-  readonly timeoutMs?: number;
 }
 
 /** The first line of what the child said, short enough for an answer. */
@@ -148,10 +146,11 @@ export class SpeechWorker {
    * @param {Buffer} pcm - 16 kHz mono PCM16LE.
    * @param {string} language - language of Whisper; Parakeet finds it by itself.
    * @param {AbortSignal} signal - the caller going away; it ends the child.
+   * @param {number} timeoutMs - time this piece may take.
    * @return {Promise<string>} the text.
    * @throws {VoiceTranscriptionError} 503 the engine fails; 504 no answer in time.
    */
-  async transcribe(pcm: Buffer, language: string, signal: AbortSignal): Promise<string> {
+  async transcribe(pcm: Buffer, language: string, signal: AbortSignal, timeoutMs: number): Promise<string> {
     clearTimeout(this.idle);
     const id = ++this.pieces;
     const file = join(this.folder, `${id}.wav`);
@@ -166,7 +165,7 @@ export class SpeechWorker {
         this.waiting = { id, resolve, reject };
         limit = setTimeout(
           () => void this.kill(new VoiceTranscriptionError("The engine gave no answer in time", 504)),
-          this.input.timeoutMs ?? 120_000
+          timeoutMs
         );
         this.child.stdin?.write(`${JSON.stringify({ id, file, language })}\n`);
       });

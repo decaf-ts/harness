@@ -13,7 +13,6 @@
       "model": "Modelo remoto",
       "credential": "Referência da credencial",
       "keywords": "Palavras-chave",
-      "maxRecordingSeconds": "Duração máxima da gravação (segundos)",
       "shortcut": "Atalho",
       "shortcutHelp": "Atalho de teclado para iniciar e parar o ditado.",
       "backendAuto": "Automático",
@@ -23,7 +22,6 @@
       "backendHelp": "Mecanismo que transforma fala em texto. O do navegador não baixa nada; o Whisper local mantém o áudio nesta máquina; o compatível com OpenAI envia a um servidor.",
       "endpointHelp": "Servidor que recebe o áudio para transcrever (compatível com a API de áudio da OpenAI).",
       "credentialHelp": "Nome da credencial salva usada para autenticar no endpoint.",
-      "maxRecordingSecondsHelp": "Limite máximo antes de a gravação parar sozinha.",
       "silenceSeconds": "Parar após silêncio (segundos)",
       "silenceSecondsHelp": "Para a gravação automaticamente depois de tantos segundos sem voz. 0 deixa gravar até você clicar de novo.",
       "noiseGate": "Limiar de ruído (nível do microfone)",
@@ -42,7 +40,6 @@
       "wave": "Volume da voz",
       "insertHere": "Inserir aqui",
       "kept": "O texto foi guardado: outra conversa está aberta",
-      "missed": "Trechos não transcritos: {count}",
       "engine": "transcrito por {engine}"
     },
     "engine": {
@@ -174,8 +171,7 @@
       "engine": "Mecanismo",
       "live": "Ouvindo agora",
       "result": "Transcrição",
-      "level": "Nível de entrada",
-      "missed": "Partes não transcritas: {count}."
+      "level": "Nível de entrada"
     },
     "capture": {
       "denied": "O acesso ao microfone foi negado. Permita o microfone nas configurações do site no navegador.",

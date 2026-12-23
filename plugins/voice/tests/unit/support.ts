@@ -133,7 +133,7 @@ export class FakeInstaller {
 export interface FakeEngineCall {
   pid: number;
   load?: { engine: string; options: unknown; variant: string | null };
-  piece?: { file: string; language: string | null; text: string };
+  piece?: { file: string; language: string | null; text: string; seconds: number };
 }
 
 /** How the fake engines behave; written beside them, as the child gets no variable of the test. */
@@ -154,12 +154,12 @@ const root = __dirname.slice(0, __dirname.indexOf('voice' + path.sep + 'runtime'
 const control = () => { try { return JSON.parse(fs.readFileSync(path.join(root, 'control.json'))); } catch { return {}; } };
 const log = (entry) => fs.appendFileSync(path.join(root, 'log'), JSON.stringify({ pid: process.pid, ...entry }) + '\\n');
 let count = 0;
-function answer(file, language) {
+function answer(file, language, samples = (fs.statSync(file).size - 44) / 2) {
   const { text = 'piece', crash } = control();
   if (crash) process.exit(3);
   const said = Array.isArray(text) ? text[count] : text;
   count++;
-  log({ piece: { file, language, text: said } });
+  log({ piece: { file, language, text: said, seconds: samples / 16000 } });
   return said;
 }
 exports.initWhisper = async (options, variant) => {
@@ -177,9 +177,9 @@ exports.OfflineRecognizer = class {
     if (control().failLoad) throw new Error(control().failLoad);
     log({ load: { engine: 'parakeet', options, variant: null } });
   }
-  createStream() { return { acceptWaveform() {} }; }
+  createStream() { return { acceptWaveform: ({ samples }) => { this.samples = samples.length; } }; }
   decode() { if (control().failDecode) throw new Error('decode failed'); }
-  getResult() { return { text: answer('', null) }; }
+  getResult() { return { text: answer('', null, this.samples) }; }
 };
 `;
 
@@ -219,9 +219,9 @@ export async function gone(pid: number): Promise<boolean> {
   return false;
 }
 
-/** Base64 of a piece of silence of the given seconds. */
-export function piece(seconds = 0.1): string {
-  return Buffer.alloc(Math.round(seconds * 16_000) * 2).toString("base64");
+/** A recording of silence of the given seconds: 16 kHz mono PCM16. */
+export function piece(seconds = 0.1): Buffer {
+  return Buffer.alloc(Math.round(seconds * 16_000) * 2);
 }
 
 /** Every voice service over one fake installer, as the bundle wires them. */

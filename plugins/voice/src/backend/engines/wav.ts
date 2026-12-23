@@ -15,3 +15,12 @@ export function toWav(pcm: Buffer): Buffer {
   header.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([header, pcm]);
 }
+
+/**
+ * How long an engine may take: two times the length of the audio it was given, and never less
+ * than `minimum` (120 s).
+ */
+export function engineTimeoutMs(pcm: Buffer, minimum = 120_000): number {
+  // 32 bytes are one millisecond of 16 kHz mono PCM16.
+  return Math.max(minimum, (pcm.length / 32) * 2);
+}

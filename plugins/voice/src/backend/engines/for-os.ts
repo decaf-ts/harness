@@ -30,8 +30,6 @@ export interface VoiceEngineInput {
   readonly device: string;
   /** Recognition vocabulary hints. */
   readonly keywords: readonly string[];
-  /** Recording cap in seconds; for-os gets 29 at most. */
-  readonly maxRecordingSeconds: number;
   /** Transcription endpoint of the `remote` backend; ignored by `native`. */
   readonly endpoint: string;
   /** Transcription model of the `remote` backend. */
@@ -110,7 +108,7 @@ export function buildForOsConfig(input: VoiceEngineInput): Config {
     keywords: [...input.keywords],
     backend:
       process.platform === "darwin" ? "avfoundation" : process.platform === "win32" ? "dshow" : "pulse",
-    maxSeconds: Math.min(input.maxRecordingSeconds, VOICE_FOR_OS_MAX_SECONDS),
+    maxSeconds: VOICE_FOR_OS_MAX_SECONDS,
     targetLock: false,
   };
   // for-os refuses Portuguese: there the model detects the language.
@@ -132,14 +130,16 @@ export function buildForOsConfig(input: VoiceEngineInput): Config {
  * @param {Buffer} pcm - 16 kHz mono PCM16LE.
  * @param {AbortSignal} signal - the caller going away.
  * @param {() => Promise<ForOsVoiceModule | null>} [loader] - seam of the module resolution.
+ * @param {number} [timeoutMs] - time the model may take.
  * @return {Promise<string>} the text.
- * @throws {VoiceTranscriptionError} 503 the package is absent or its model fails.
+ * @throws {VoiceTranscriptionError} 503 the package is absent or its model fails; 504 no answer in time.
  */
 export async function transcribeWithForOs(
   input: VoiceEngineInput,
   pcm: Buffer,
   signal: AbortSignal,
-  loader: () => Promise<ForOsVoiceModule | null> = loadVoiceModule
+  loader: () => Promise<ForOsVoiceModule | null> = loadVoiceModule,
+  timeoutMs = 120_000
 ): Promise<string> {
   const module = await loader();
   if (!module) throw new VoiceTranscriptionError("The package @decaf-ts/for-os is not installed", 503);
@@ -148,6 +148,7 @@ export async function transcribeWithForOs(
   const environment = captureEnvironment();
   const face = module.createEngine("native");
   let abort: (() => void) | undefined;
+  let limit: ReturnType<typeof setTimeout> | undefined;
   try {
     const file = join(directory, "recording.wav");
     await writeFile(file, toWav(pcm), { mode: 0o600 });
@@ -166,6 +167,10 @@ export async function transcribeWithForOs(
     const cancelled = new Promise<never>((_resolve, reject) => {
       abort = () => reject(new VoiceError("Transcription cancelled", "VoiceCancelledError", 499));
       signal.addEventListener("abort", abort, { once: true });
+      limit = setTimeout(
+        () => reject(new VoiceTranscriptionError("The light model gave no answer in time", 504)),
+        timeoutMs
+      );
     });
     return await Promise.race([run(), cancelled]);
   } catch (error: unknown) {
@@ -174,6 +179,7 @@ export async function transcribeWithForOs(
     const reason = error instanceof Error ? error.message : String(error);
     throw new VoiceTranscriptionError(`The light model failed: ${reason.slice(0, 200)}`, 503);
   } finally {
+    clearTimeout(limit);
     if (abort) signal.removeEventListener("abort", abort);
     await rm(directory, { recursive: true, force: true });
     await face.dispose().catch(() => undefined);

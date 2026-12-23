@@ -37,9 +37,6 @@
           {{ "voice.test.result" | translate }}
           <textarea [class]="theme.area" rows="3" readonly data-testid="voice-test-result" [value]="text.text"></textarea>
         </label>
-        @if (text.missed) {
-          <p [class]="theme.error" role="alert">{{ "voice.test.missed" | translate: { count: text.missed } }}</p>
-        }
       }
       @if (failure(); as problem) {
         <p [class]="theme.error" role="alert" data-testid="voice-test-error">

@@ -1,25 +1,31 @@
 /**
  * @module harness-voice/backend/services/VoiceTranscriptionService
- * @description Turns one piece of audio into text with the engine of the settings
+ * @description Turns one recording into text with the engine of the settings
  */
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { PARAKEET_MODEL_ID } from "../../shared/catalog.js";
+import { cutAtPauses } from "../../shared/audio/cut.js";
+import { joinPieces } from "../../shared/audio/join.js";
 import { dropSilenceArtifact } from "../../shared/audio/silence.js";
 import { VoiceError, VoiceTranscriptionError } from "../../shared/errors.js";
-import type { VoiceEngineId, VoiceEngineState, VoiceSettings } from "../../shared/models/VoiceSettings.js";
+import {
+  VOICE_MAX_RECORDING_BYTES,
+  VOICE_PIECE_SECONDS,
+  type VoiceEngineId,
+  type VoiceEngineState,
+  type VoiceSettings,
+} from "../../shared/models/VoiceSettings.js";
 import { captureEnvironment, loadVoiceModule, transcribeWithForOs } from "../engines/for-os.js";
 import { transcribeRemote } from "../engines/remote.js";
 import { EngineResolver } from "../engines/resolver.js";
+import { engineTimeoutMs } from "../engines/wav.js";
 import { SpeechWorker, type SpeechWorkerInput } from "../engines/worker.js";
 import type { VoiceGpuService } from "./VoiceGpuService.js";
 import type { VoiceModelsService } from "./VoiceModelsService.js";
 import type { VoiceSettingsService } from "./VoiceSettingsService.js";
 
-/** Longest piece: 30 seconds of 16 kHz mono PCM16. */
-const MAX_PIECE_BYTES = 30 * 16_000 * 2;
-
-/** Text of one piece, who made it and on what. */
+/** Text of one recording, who made it and on what. */
 export interface VoiceTranscription {
   text: string;
   engine: VoiceEngineId;
@@ -29,26 +35,53 @@ export interface VoiceTranscription {
 /** Seams of the engines; tests replace them. */
 export interface VoiceTranscriptionOptions {
   readonly idleMs?: number;
+  /** Least time an engine has; a long recording has two times its length. Default 120 s. */
   readonly timeoutMs?: number;
   /** Loads the light model package. */
   readonly load?: typeof loadVoiceModule;
 }
 
-/** The samples of a request body. */
-export function readPiece(pcm: unknown): Buffer {
-  if (typeof pcm !== "string" || !pcm || pcm.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(pcm)) {
-    throw new VoiceTranscriptionError("pcm must be base64 of 16 kHz mono PCM16", 400);
+/**
+ * @description Checks the body of a transcription
+ * @param {Buffer} audio - 16 kHz mono PCM16LE of one whole recording.
+ * @return {void}
+ * @throws {VoiceTranscriptionError} 400 empty or with half a sample; 413 over 600 seconds.
+ */
+function assertRecording(audio: Buffer): void {
+  if (audio.length > VOICE_MAX_RECORDING_BYTES) {
+    throw new VoiceTranscriptionError("A recording has at most 600 seconds", 413);
   }
-  const bytes = (pcm.length / 4) * 3 - (pcm.endsWith("==") ? 2 : pcm.endsWith("=") ? 1 : 0);
-  if (bytes > MAX_PIECE_BYTES) throw new VoiceTranscriptionError("A piece has at most 30 seconds", 413);
-  if (bytes % 2) throw new VoiceTranscriptionError("pcm must have whole samples", 400);
-  return Buffer.from(pcm, "base64");
+  if (!audio.length || audio.length % 2) {
+    throw new VoiceTranscriptionError("The body must be 16 kHz mono PCM16 samples", 400);
+  }
 }
 
+/** One piece as an engine takes it. */
+interface Piece {
+  readonly pcm: Buffer;
+  readonly overlapMs: number;
+}
+
+/** The recording as this engine takes it: whole, or cut at pauses in pieces it can take. */
+function piecesFor(engine: VoiceEngineId, audio: Buffer, noiseGate: number): Piece[] {
+  const maxSeconds = VOICE_PIECE_SECONDS[engine];
+  if (!maxSeconds) return [{ pcm: audio, overlapMs: 0 }];
+  // Copied: the body may begin at an odd byte, which the samples cannot.
+  const samples = new Int16Array(audio.length / 2);
+  Buffer.from(samples.buffer).set(audio);
+  return cutAtPauses(samples, { noiseThreshold: noiseGate, maxSeconds }).map(({ samples: part, overlapMs }) => ({
+    pcm: Buffer.from(part.buffer, part.byteOffset, part.byteLength),
+    overlapMs,
+  }));
+}
+
+const cancelled = (): VoiceError => new VoiceError("Transcription cancelled", "VoiceCancelledError", 499);
+
 /**
- * @description The transcription of pieces
- * @summary Registered as `harness-voice-transcription`. The pieces of the local engines run one
- * at a time, in the order of arrival, in one warm child process. The text, the audio and the key
+ * @description The transcription of recordings
+ * @summary Registered as `harness-voice-transcription`. A recording is cut here, for the engines of
+ * `VOICE_PIECE_SECONDS`, by the engine that really runs. The recordings of the local engines run one
+ * at a time, in the order of arrival, all pieces of one together. The text, the audio and the key
  * are never logged.
  * @class VoiceTranscriptionService
  * @extends Service
@@ -117,20 +150,20 @@ export class VoiceTranscriptionService extends Service {
   }
 
   /**
-   * @description Turns one piece into text
-   * @param {unknown} pcm - base64 of 16 kHz mono PCM16LE, at most 30 seconds.
+   * @description Turns one recording into text
+   * @param {Buffer} audio - 16 kHz mono PCM16LE, at most 600 seconds.
    * @param {AbortSignal} caller - the caller going away.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @return {Promise<VoiceTranscription>} the text, empty for silence.
+   * @return {Promise<VoiceTranscription>} the text, empty for silence; never a part of it.
    * @throws {VoiceError} 400, 409, 413, 422, 502, 503 or 504 as {@link VoiceTranscriptionError} says.
    */
   async transcribe(
-    pcm: unknown,
+    audio: Buffer,
     caller: AbortSignal,
     ...args: MaybeContextualArg<any>
   ): Promise<VoiceTranscription> {
     const { log, ctxArgs } = (await this.logCtx(args, "transcribe", true)).for(this.transcribe);
-    const audio = readPiece(pcm);
+    assertRecording(audio);
     const { settings: service, resolver } = this.required();
     const signal = AbortSignal.any([caller, this.off.signal]);
     const settings = await service.get(...ctxArgs);
@@ -149,7 +182,7 @@ export class VoiceTranscriptionService extends Service {
       try {
         const result = await this.run(resolved, settings, audio, signal);
         log.info("Transcribed a piece", { engine: resolved, device: result.device, characters: result.text.length });
-        return { ...result, text: dropSilenceArtifact(result.text), engine: resolved };
+        return { ...result, engine: resolved };
       } catch (error: unknown) {
         const failed = error instanceof VoiceError && error.code === 503;
         if (!failed || settings.backend !== "auto" || signal.aborted) throw error;
@@ -162,19 +195,24 @@ export class VoiceTranscriptionService extends Service {
   private async run(
     engine: VoiceEngineId,
     settings: VoiceSettings,
-    pcm: Buffer,
+    audio: Buffer,
     signal: AbortSignal
   ): Promise<{ text: string; device: VoiceTranscription["device"] }> {
+    const pieces = piecesFor(engine, audio, settings.noiseGate);
+    const budget = engineTimeoutMs(audio, this.options.timeoutMs);
     if (engine === "remote") {
-      const text = await transcribeRemote({
-        endpoint: settings.endpoint.trim(),
-        model: settings.model,
-        language: settings.language,
-        key: await this.settings?.resolveKey(settings),
-        pcm,
-        signal,
-        timeoutMs: this.options.timeoutMs,
-      });
+      const key = await this.settings?.resolveKey(settings);
+      const text = await this.each(pieces, budget, signal, (pcm, timeoutMs) =>
+        transcribeRemote({
+          endpoint: settings.endpoint.trim(),
+          model: settings.model,
+          language: settings.language,
+          key,
+          pcm,
+          signal,
+          timeoutMs,
+        })
+      );
       return { text, device: null };
     }
     if (engine === "native") {
@@ -183,43 +221,69 @@ export class VoiceTranscriptionService extends Service {
         language: settings.language,
         device: "",
         keywords: settings.keywords.split(",").map((word) => word.trim()).filter(Boolean),
-        maxRecordingSeconds: settings.maxRecordingSeconds,
         endpoint: "",
         model: settings.model,
       };
-      return { text: await transcribeWithForOs(input, pcm, signal, this.options.load), device: null };
+      return this.enqueue(async () => ({
+        text: await this.each(pieces, budget, signal, (pcm, timeoutMs) =>
+          transcribeWithForOs(input, pcm, signal, this.options.load, timeoutMs)
+        ),
+        device: null,
+      }));
     }
     const local = engine === "whisper" ? "whisper" : "parakeet";
     const model = local === "whisper" ? settings.whisperModel : PARAKEET_MODEL_ID;
     const release = this.models!.use(model);
     try {
       return await this.enqueue(async () => {
-        if (signal.aborted) throw new VoiceError("Transcription cancelled", "VoiceCancelledError", 499);
+        if (signal.aborted) throw cancelled();
         const input: SpeechWorkerInput = {
           engine: local,
           wrapper: this.models!.wrapperPath(local),
           files: this.models!.filePaths(model),
           env: captureEnvironment(),
           idleMs: this.options.idleMs,
-          timeoutMs: this.options.timeoutMs,
         };
         const language = local === "whisper" ? settings.language : "";
         const card = local === "whisper" && !this.gpuBroken ? await this.gpu?.active() : undefined;
-        if (card) {
-          try {
-            const text = await this.workerFor({ ...input, ...card }).transcribe(pcm, language, signal);
-            return { text, device: card.variant };
-          } catch (error: unknown) {
-            if (!(error instanceof VoiceError) || error.code !== 503 || signal.aborted) throw error;
-            this.gpuBroken = true;
+        let device: VoiceTranscription["device"] = "cpu";
+        const text = await this.each(pieces, budget, signal, async (pcm, timeoutMs) => {
+          if (card && !this.gpuBroken) {
+            try {
+              const said = await this.workerFor({ ...input, ...card }).transcribe(pcm, language, signal, timeoutMs);
+              device = card.variant;
+              return said;
+            } catch (error: unknown) {
+              if (!(error instanceof VoiceError) || error.code !== 503 || signal.aborted) throw error;
+              this.gpuBroken = true;
+            }
           }
-        }
-        const text = await this.workerFor(input).transcribe(pcm, language, signal);
-        return { text, device: "cpu" as const };
+          device = "cpu";
+          return this.workerFor(input).transcribe(pcm, language, signal, timeoutMs);
+        });
+        return { text, device };
       });
     } finally {
       release();
     }
+  }
+
+  /** The pieces in order, within one time for all, and their texts joined; a cancel stops before the next. */
+  private async each(
+    pieces: readonly Piece[],
+    budget: number,
+    signal: AbortSignal,
+    take: (pcm: Buffer, timeoutMs: number) => Promise<string>
+  ): Promise<string> {
+    const deadline = Date.now() + budget;
+    const texts: { text: string; overlapMs: number }[] = [];
+    for (const { pcm, overlapMs } of pieces) {
+      if (signal.aborted) throw cancelled();
+      const left = deadline - Date.now();
+      if (left <= 0) throw new VoiceTranscriptionError("The engine gave no answer in time", 504);
+      texts.push({ text: dropSilenceArtifact(await take(pcm, left)), overlapMs });
+    }
+    return joinPieces(texts);
   }
 
   private enqueue<T>(job: () => Promise<T>): Promise<T> {
@@ -240,7 +304,7 @@ export class VoiceTranscriptionService extends Service {
   private async dropWorker(): Promise<void> {
     const worker = this.worker;
     this.worker = undefined;
-    await worker?.process.kill(new VoiceError("Transcription cancelled", "VoiceCancelledError", 499));
+    await worker?.process.kill(cancelled());
   }
 
   private required(): { settings: VoiceSettingsService; resolver: EngineResolver } {

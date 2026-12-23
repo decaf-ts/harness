@@ -818,11 +818,11 @@ export function createHostGuard(
 }
 
 /**
- * @description The two routes of the files plugin that read a raw body
- * @summary `PUT /workspaces/<id>/files/content` and
- * `POST /workspaces/<id>/files/upload` with `application/octet-stream`. The Host
- * and Origin checks ran before; the plugin reads the stream and enforces its own
- * limit. The raw path is matched, without collapsing dot segments, so nothing
+ * @description The routes of plugins that read a raw body
+ * @summary `PUT /workspaces/<id>/files/content`,
+ * `POST /workspaces/<id>/files/upload` and `POST /voice/transcriptions` with
+ * `application/octet-stream`. The Host and Origin checks ran before; the plugin
+ * reads the stream and enforces its own limit. The raw path is matched, without collapsing dot segments, so nothing
  * that routes elsewhere passes.
  */
 function isRawBodyRequest(method: string, rawUrl: string | undefined, contentType: string): boolean {
@@ -830,6 +830,7 @@ function isRawBodyRequest(method: string, rawUrl: string | undefined, contentTyp
     return false;
   }
   const path = (rawUrl ?? "").split("?", 1)[0];
+  if (/^\/voice\/transcriptions\/?$/i.test(path)) return method === "POST";
   const route = /^\/workspaces\/[^/]+\/files\/(content|upload)\/?$/i.exec(path)?.[1].toLowerCase();
   return route !== undefined && method === (route === "upload" ? "POST" : "PUT");
 }

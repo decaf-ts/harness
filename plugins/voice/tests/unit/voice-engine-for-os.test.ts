@@ -7,7 +7,6 @@ const input: VoiceEngineInput = {
   language: "auto",
   device: "",
   keywords: ["Claude"],
-  maxRecordingSeconds: 29,
   endpoint: "",
   model: "whisper-1",
 };
@@ -69,7 +68,6 @@ describe("for-os and Portuguese", () => {
       language: "pt",
       device: "",
       keywords: [],
-      maxRecordingSeconds: 600,
       endpoint: "",
       model: "whisper-1",
     });

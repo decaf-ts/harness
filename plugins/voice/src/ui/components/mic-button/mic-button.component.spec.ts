@@ -19,7 +19,7 @@ class FakeTransport implements VoiceTransport {
     backend: "auto",
     resolved: "parakeet",
     engines: [{ id: "parakeet", usable: true }],
-    limits: { maxRecordingSeconds: 120, silenceSeconds: 0, noiseGate: 0.01 },
+    limits: { silenceSeconds: 0, noiseGate: 0.01 },
     shortcut: "F8",
     shortcutMode: "toggle",
   };
@@ -27,12 +27,12 @@ class FakeTransport implements VoiceTransport {
   answer: { text: string; engine: string } | Error = { text: "spoken words", engine: "parakeet" };
   /** Holds the answer of a piece until it is called. */
   hold?: Promise<void>;
-  readonly pieces: string[] = [];
+  readonly pieces: Int16Array[] = [];
 
   status = async () => this.statusView;
   settings = async () => ({ ...DEFAULT_VOICE_SETTINGS, ...this.values }) as VoiceSettings;
-  transcribe = async (pcm: string) => {
-    this.pieces.push(pcm);
+  transcribe = async (samples: Int16Array) => {
+    this.pieces.push(samples);
     await this.hold;
     if (this.answer instanceof Error) throw this.answer;
     return this.answer;
@@ -150,11 +150,12 @@ describe("the voice mic button", () => {
       resolved: "whisper",
       engines: [{ id: "whisper", usable: true }],
     };
-    transport.values = { silenceSeconds: 0, maxRecordingSeconds: 3, gain: 2 };
+    transport.values = { silenceSeconds: 3, gain: 2 };
+    browser.level = 0;
     await record();
     expect(browser.gains[0].value).toBe(2);
     expect(bar()).not.toBeNull();
-    await tick(3000);
+    await tick(3100);
     expect(bar()).toBeNull();
     expect(transport.pieces).toHaveLength(1);
   });
@@ -239,23 +240,6 @@ describe("the voice mic button", () => {
     await stop();
     expect(tooltip()).toContain("voice.capture.refused");
     expect(mic().hasAttribute("aria-disabled")).toBe(false);
-
-    // Two parts of three fail, the third comes.
-    const spy = vi.spyOn(insert, "insert");
-    const translate = TestBed.inject(TranslateService);
-    translate.setTranslation("pt", { voice: { mic: { missed: "faltaram {{count}}" } } });
-    translate.use("pt");
-    browser.seconds = 70;
-    let calls = 0;
-    transport.transcribe = async () => {
-      calls += 1;
-      if (calls <= 4) throw new HarnessError("no", "VoiceClientError", 503);
-      return { text: "rest", engine: "parakeet" };
-    };
-    await record();
-    await stop();
-    expect(spy).toHaveBeenCalledWith("rest", undefined);
-    expect(tooltip()).toContain("faltaram 2");
   });
 
   it("C14 says which engine answered", async () => {
@@ -386,7 +370,7 @@ describe("the voice mic button", () => {
       ],
       [{}, () => press()],
       [{ silenceSeconds: 1 }, () => tick(1100)],
-      [{ maxRecordingSeconds: 2 }, () => tick(2000)],
+      [{}, () => tick(600_000)],
     ];
     await mount();
     for (const [values, end] of ways) {
@@ -572,7 +556,7 @@ describe("the voice mic button", () => {
         window.dispatchEvent(new Event("blur"));
         await tick();
       },
-      () => tick(2000),
+      () => tick(600_000),
       async () => {
         browser.tracks.at(-1)!.end();
         await tick();
@@ -581,7 +565,7 @@ describe("the voice mic button", () => {
     ];
     for (const engine of ["parakeet", "browser"] as const) {
       if (engine === "browser") browserEngine();
-      transport.values = { silenceSeconds: 0, maxRecordingSeconds: 2, device: "USB mic" };
+      transport.values = { silenceSeconds: 0, device: "USB mic" };
       for (const way of ways) {
         await mount();
         const before = browser.tracks.length;

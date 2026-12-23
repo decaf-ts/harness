@@ -13,7 +13,6 @@
       "model": "Remote model",
       "credential": "Credential reference",
       "keywords": "Keywords",
-      "maxRecordingSeconds": "Longest recording (seconds)",
       "shortcut": "Shortcut",
       "shortcutHelp": "Keyboard shortcut to start and stop dictation.",
       "backendAuto": "Automatic",
@@ -23,7 +22,6 @@
       "backendHelp": "What turns speech into text. The browser one downloads nothing; local Whisper keeps the audio on this machine; OpenAI compatible sends it to a server.",
       "endpointHelp": "Server that receives the audio to transcribe (compatible with the OpenAI audio API).",
       "credentialHelp": "Name of the saved credential used to authenticate at the endpoint.",
-      "maxRecordingSecondsHelp": "Limit before the recording stops by itself.",
       "silenceSeconds": "Stop after silence (seconds)",
       "silenceSecondsHelp": "Stops the recording after so many seconds without voice. 0 records until you click again.",
       "noiseGate": "Noise threshold (microphone level)",
@@ -42,7 +40,6 @@
       "wave": "Level of the voice",
       "insertHere": "Insert here",
       "kept": "The text was kept: another conversation is open",
-      "missed": "Parts not transcribed: {count}",
       "engine": "transcribed by {engine}"
     },
     "engine": {
@@ -174,8 +171,7 @@
       "engine": "Engine",
       "live": "Hearing now",
       "result": "Transcript",
-      "level": "Input level",
-      "missed": "Parts not transcribed: {count}."
+      "level": "Input level"
     },
     "capture": {
       "denied": "Access to the microphone was denied. Allow the microphone in the site settings of the browser.",

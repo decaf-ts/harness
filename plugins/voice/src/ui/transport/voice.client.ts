@@ -1,7 +1,7 @@
 /**
  * @module harness-voice/ui/transport/voice.client
  * @description HTTP client of the voice plugin UI.
- * @summary The mic button asks `GET /voice/status` and the settings, and sends the pieces to
+ * @summary The mic button asks `GET /voice/status` and the settings, and sends each recording to
  * `POST /voice/transcriptions`. The transcript goes straight into the composer: it is never kept
  * in a store.
  */
@@ -21,8 +21,8 @@ import type { VoiceSettings, VoiceStatusView } from "../../shared/models/VoiceSe
 export interface VoiceTransport {
   status(): Promise<VoiceStatusView>;
   settings(): Promise<VoiceSettings>;
-  /** The text of one piece: base64 of 16 kHz mono PCM16. */
-  transcribe(pcm: string, signal?: AbortSignal): Promise<{ text: string; engine: string }>;
+  /** The text of one recording: 16 kHz mono PCM16. */
+  transcribe(samples: Int16Array, signal?: AbortSignal): Promise<{ text: string; engine: string }>;
 }
 
 /** Overrides the transport of the mic button; optional, so the seat inputs build the default. */
@@ -46,8 +46,8 @@ export interface VoiceSettingsTransport {
   health(): Promise<VoiceHealthView>;
   fix(id: string): Promise<VoiceInstallState>;
   cancelFix(id: string): Promise<VoiceInstallState>;
-  /** The text of one piece: base64 of 16 kHz mono PCM16. */
-  transcribe(pcm: string, signal?: AbortSignal): Promise<{ text: string; engine: string }>;
+  /** The text of one recording: 16 kHz mono PCM16. */
+  transcribe(samples: Int16Array, signal?: AbortSignal): Promise<{ text: string; engine: string }>;
 }
 
 /** The transport of the settings section: a client on the address and token of the application. */
@@ -142,8 +142,10 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
     return this.call("POST", `health/${encodeURIComponent(id)}/cancel`);
   }
 
-  transcribe(pcm: string, signal?: AbortSignal): Promise<{ text: string; engine: string }> {
-    return this.call("POST", "transcriptions", { pcm }, signal);
+  transcribe(samples: Int16Array, signal?: AbortSignal): Promise<{ text: string; engine: string }> {
+    // The samples as they are in memory: little endian on every machine that runs this.
+    const bytes = new Uint8Array(samples.buffer as ArrayBuffer, samples.byteOffset, samples.byteLength);
+    return this.call("POST", "transcriptions", bytes, signal);
   }
 
   private async call<T>(
@@ -153,15 +155,16 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
     signal?: AbortSignal
   ): Promise<T> {
     let response: Response;
+    const raw = body instanceof Uint8Array;
     try {
       response = await this.fetchImpl(`${this.baseUrl}/voice/${route}`, {
         method,
         headers: {
           accept: "application/json",
-          ...(body !== undefined && { "content-type": "application/json" }),
+          ...(body !== undefined && { "content-type": raw ? "application/octet-stream" : "application/json" }),
           ...(this.token && { Authorization: `Bearer ${this.token}` }),
         },
-        ...(body !== undefined && { body: JSON.stringify(body) }),
+        ...(body !== undefined && { body: raw ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body) }),
         ...(signal && { signal }),
       });
     } catch (error: unknown) {

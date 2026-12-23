@@ -85,7 +85,7 @@ function server() {
     health: vi.fn(async () => ({ os: "linux", items: api.rows })),
     fix: vi.fn<(id: string) => Promise<object>>(async () => ({})),
     cancelFix: vi.fn<(id: string) => Promise<object>>(async () => ({})),
-    transcribe: vi.fn<(pcm: string, signal?: AbortSignal) => Promise<{ text: string; engine: string }>>(async () => ({
+    transcribe: vi.fn<(samples: Int16Array, signal?: AbortSignal) => Promise<{ text: string; engine: string }>>(async () => ({
       text: "olá mundo",
       engine: "whisper",
     })),
@@ -227,7 +227,6 @@ describe("voice section of the settings", () => {
       await restart(api, { backend });
       expect(labels("voice-recognition")).toEqual(
         expect.arrayContaining([
-          "Duração máxima da gravação (segundos)",
           "Parar após silêncio (segundos)",
           "Limiar de ruído (nível do microfone)",
         ])
@@ -282,7 +281,6 @@ describe("voice section of the settings", () => {
       model: "whisper-1",
       language: "auto",
       keywords: "",
-      maxRecordingSeconds: 120,
       silenceSeconds: 1.5,
       noiseGate: 0.01,
     });
@@ -347,7 +345,6 @@ describe("voice section of the settings", () => {
       "Mecanismo de reconhecimento",
       "Endpoint compatível com OpenAI",
       "Referência da credencial",
-      "Duração máxima da gravação (segundos)",
       "Parar após silêncio (segundos)",
       "Limiar de ruído (nível do microfone)",
       "Restaurar padrões",

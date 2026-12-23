@@ -16,8 +16,10 @@ describe("voice settings service", () => {
   let service: VoiceSettingsService;
   let secrets: FakeSecrets;
 
+  let adapter: RamAdapter;
+
   beforeAll(async () => {
-    await new RamAdapter({}, "voice-settings");
+    adapter = await new RamAdapter({}, "voice-settings");
   });
 
   beforeEach(() => {
@@ -38,7 +40,6 @@ describe("voice settings service", () => {
       credential: "",
       device: "",
       keywords: "",
-      maxRecordingSeconds: 120,
       shortcut: "F8",
       shortcutMode: "toggle",
       whisperModel: "",
@@ -57,11 +58,11 @@ describe("voice settings service", () => {
       backend: "remote",
       language: "en",
       endpoint: "http://localhost:8080",
-      maxRecordingSeconds: "12",
+      silenceSeconds: "3",
     });
     expect(saved.enabled).toBe(true);
     expect(saved.backend).toBe("remote");
-    expect(saved.maxRecordingSeconds).toBe(12);
+    expect(saved.silenceSeconds).toBe(3);
   });
 
   it("survive a restart: a fresh service reads the stored row", async () => {
@@ -81,9 +82,6 @@ describe("voice settings service", () => {
     [{ backend: "remote", endpoint: "" }],
     [{ endpoint: "notaurl" }],
     [{ endpoint: "ftp://x" }],
-    [{ maxRecordingSeconds: 1 }],
-    [{ maxRecordingSeconds: 601 }],
-    [{ maxRecordingSeconds: "2.5" }],
     [{ shortcut: "Escape" }],
     [{ shortcut: "Ctrl+F8" }],
     [{ shortcut: "KeyA" }],
@@ -203,25 +201,23 @@ describe("voice settings service", () => {
     expect((await service.get()).backend).toBeDefined();
     const repo = (service as any).repo();
     // A row as the earlier version stored it: none of the new fields.
-    const old = new VoiceSettings({ backend: "native", maxRecordingSeconds: 29 });
+    const old = new VoiceSettings({ backend: "native" });
     for (const field of ["silenceSeconds", "noiseGate"] as const) delete (old as any)[field];
     await repo.update(old);
     const read = await service.get();
-    expect([read.backend, read.maxRecordingSeconds, read.silenceSeconds, read.noiseGate]).toEqual([
+    expect([read.backend, read.silenceSeconds, read.noiseGate]).toEqual([
       "native",
-      29,
       1.5,
       0.01,
     ]);
     const fresh = new VoiceSettings();
-    expect([fresh.backend, fresh.maxRecordingSeconds]).toEqual(["auto", 120]);
+    expect(fresh.backend).toBe("auto");
   });
 
   it("C2 refuses a value outside the limits", async () => {
     const wrong: Record<string, unknown> = {
       backend: "voxtype",
       whisperModel: "huge",
-      maxRecordingSeconds: 601,
       silenceSeconds: 1.2,
       noiseGate: 0.6,
       gpuEnabled: "yes",
@@ -238,7 +234,30 @@ describe("voice settings service", () => {
         message: expect.stringContaining(field),
       });
     }
-    const saved = await service.update({ maxRecordingSeconds: 600, silenceSeconds: 0, language: "pt" });
-    expect([saved.maxRecordingSeconds, saved.silenceSeconds, saved.language]).toEqual([600, 0, "pt"]);
+    const saved = await service.update({ silenceSeconds: 0, language: "pt" });
+    expect([saved.silenceSeconds, saved.language]).toEqual([0, "pt"]);
+  });
+
+  it("N8 has no longest recording to choose", async () => {
+    await service.get();
+    await expect(service.update({ maxRecordingSeconds: 60 })).rejects.toMatchObject({
+      code: 400,
+      message: expect.stringContaining("maxRecordingSeconds"),
+    });
+    const voice = new VoiceService();
+    voice.attach(service);
+    expect(Object.keys((await voice.status()).limits).sort()).toEqual(["noiseGate", "silenceSeconds"]);
+    // A row as the earlier version stored it, written past the model.
+    const stored = () => [...(adapter as any).client.values()].flatMap((table: Map<string, any>) => [...table.values()]);
+    const row = stored().find((record) => record.backend !== undefined && record.shortcut !== undefined);
+    row.maxRecordingSeconds = 120;
+    row.keywords = "stored";
+    const read = await service.get();
+    expect(read.keywords).toBe("stored");
+    expect(read).not.toHaveProperty("maxRecordingSeconds");
+    const saved = await service.update({ keywords: "again" });
+    expect(saved).not.toHaveProperty("maxRecordingSeconds");
+    expect(saved.keywords).toBe("again");
+    expect(JSON.stringify(await service.get())).not.toContain("maxRecordingSeconds");
   });
 });

@@ -6,6 +6,8 @@ import type { AddressInfo } from "node:net";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { Logging, LogLevel } from "@decaf-ts/logging";
 import { AUTO_ORDER } from "../../src/backend/engines/resolver.js";
+import { engineTimeoutMs } from "../../src/backend/engines/wav.js";
+import { VOICE_FOR_OS_MAX_SECONDS, VOICE_PIECE_SECONDS } from "../../src/shared/models/VoiceSettings.js";
 import { PARAKEET_MODEL_ID } from "../../src/shared/catalog.js";
 import { piece, until, voiceStack } from "./support.js";
 
@@ -292,5 +294,96 @@ describe("voice choice of the engine", () => {
     expect(await stack.settings.resolveKey(await stack.settings.get())).toBeUndefined();
     await ask();
     expect(requests.at(-1)!.key).toBeUndefined();
+  });
+
+  /** for-os that notes the seconds of each file it gets. */
+  function lightModel(heard: number[]) {
+    const { readFileSync } = jest.requireActual<typeof import("node:fs")>("node:fs");
+    return {
+      createEngine: () => ({
+        prepare: async () => undefined,
+        dispose: async () => undefined,
+        transcript: async (_context: unknown, session: { file: string }) => {
+          heard.push((readFileSync(session.file).length - 44) / 32_000);
+          return { text: `light ${heard.length}` };
+        },
+      }),
+      createEngineContext: () => ({}),
+      createRuntime: () => ({}),
+    };
+  }
+
+  const inPieces = async (heard: number[]) => {
+    await stack.close();
+    stack = await voiceStack({ transcription: { load: async () => lightModel(heard) as never } });
+    stack.installer.ready(...PARAKEET, ...WHISPER);
+  };
+
+  it("N3 gives each engine the recording it takes", async () => {
+    const forOs: number[] = [];
+    await inPieces(forOs);
+    const pieces = () => stack.engines.calls().flatMap((call) => (call.piece ? [call.piece.seconds] : []));
+    const transcribe = () => stack.transcription.transcribe(piece(65), signal());
+
+    await stack.settings.update({ backend: "whisper", whisperModel: "turbo" });
+    stack.engines.control({ text: ["all of it"] });
+    expect((await transcribe()).text).toBe("all of it");
+    expect(pieces()).toEqual([65]);
+
+    await stack.settings.update({ backend: "remote", endpoint: base });
+    await transcribe();
+    expect(requests).toHaveLength(1);
+    // The multipart body holds the whole WAV.
+    expect(requests[0].body.length).toBeGreaterThan(65 * 32_000);
+
+    await stack.settings.update({ backend: "native" });
+    expect((await transcribe()).text).toBe("light 1 light 2 light 3");
+    expect(forOs).toHaveLength(3);
+    for (const seconds of forOs) expect(seconds).toBeLessThanOrEqual(29);
+    expect(forOs.reduce((sum, seconds) => sum + seconds)).toBeCloseTo(65);
+
+    await stack.settings.update({ backend: "parakeet" });
+    stack.engines.control({ text: ["um dois", "três", "quatro", "cinco"] });
+    const before = pieces().length;
+    expect((await transcribe()).text).toBe("um dois três quatro cinco");
+    const parakeet = pieces().slice(before);
+    expect(parakeet).toHaveLength(4);
+    for (const seconds of parakeet) expect(seconds).toBeLessThanOrEqual(20);
+  });
+
+  it("N4 cuts for-os at 30 minus 1", async () => {
+    expect(VOICE_PIECE_SECONDS).toEqual({ native: 30 - 1, parakeet: 20 });
+    expect(VOICE_FOR_OS_MAX_SECONDS).toBe(30 - 1);
+    const heard: number[] = [];
+    await inPieces(heard);
+    await stack.settings.update({ backend: "native" });
+    await stack.transcription.transcribe(piece(29), signal());
+    expect(heard).toEqual([29]);
+    heard.length = 0;
+    await stack.transcription.transcribe(piece(30), signal());
+    expect(heard).toHaveLength(2);
+  });
+
+  it("N7 gives a long recording more time", async () => {
+    expect(engineTimeoutMs(piece(1))).toBe(120_000);
+    expect(engineTimeoutMs(piece(600))).toBe(1_200_000);
+    // The same with a shorter least time, against an endpoint that takes 400 ms.
+    await stack.close();
+    stack = await voiceStack({ transcription: { timeoutMs: 100 } });
+    const slow = createServer((request, response) => {
+      request.resume();
+      request.on("end", () => setTimeout(() => response.end(JSON.stringify({ text: "late" })), 400));
+    });
+    await new Promise<void>((resolve) => slow.listen(0, "127.0.0.1", resolve));
+    try {
+      await stack.settings.update({
+        backend: "remote",
+        endpoint: `http://127.0.0.1:${(slow.address() as AddressInfo).port}`,
+      });
+      await expect(stack.transcription.transcribe(piece(0.1), signal())).rejects.toMatchObject({ code: 504 });
+      expect((await stack.transcription.transcribe(piece(1), signal())).text).toBe("late");
+    } finally {
+      await new Promise((resolve) => slow.close(resolve));
+    }
   });
 });

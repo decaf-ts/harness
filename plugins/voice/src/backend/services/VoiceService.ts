@@ -66,7 +66,6 @@ export class VoiceService extends Service {
       resolved: described?.resolved ?? (settings.backend === "auto" ? "browser" : settings.backend),
       engines: described?.engines ?? [],
       limits: {
-        maxRecordingSeconds: settings.maxRecordingSeconds,
         silenceSeconds: settings.silenceSeconds,
         noiseGate: settings.noiseGate,
       },

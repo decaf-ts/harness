@@ -9,8 +9,6 @@ import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import {
   DEFAULT_VOICE_SETTINGS,
   VOICE_SETTINGS_ID,
-  VOICE_MAX_SECONDS_LIMIT,
-  VOICE_MIN_SECONDS_LIMIT,
   VoiceSettings,
   type VoiceBackend,
   type VoiceLanguage,
@@ -327,20 +325,6 @@ export class VoiceSettingsService extends Service {
       }
       if (field === "keywords") {
         out.keywords = acceptsText(value, "keywords");
-        continue;
-      }
-      if (field === "maxRecordingSeconds") {
-        const seconds = typeof value === "number" ? value : Number(String(value).trim());
-        if (
-          !Number.isInteger(seconds) ||
-          seconds < VOICE_MIN_SECONDS_LIMIT ||
-          seconds > VOICE_MAX_SECONDS_LIMIT
-        ) {
-          throw invalid(
-            `maxRecordingSeconds must be a whole number from ${VOICE_MIN_SECONDS_LIMIT} to ${VOICE_MAX_SECONDS_LIMIT}`
-          );
-        }
-        out.maxRecordingSeconds = seconds;
         continue;
       }
       if (field === "shortcut") {

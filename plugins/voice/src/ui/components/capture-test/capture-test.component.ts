@@ -87,7 +87,7 @@ export class DcfHarnessVoiceCaptureTestComponent {
         engine: resolved,
         locale: this.translate.currentLang,
         settings: values,
-        transcribe: (pcm, signal) => this.transport.transcribe(pcm, signal),
+        transcribe: (samples, signal) => this.transport.transcribe(samples, signal),
         onEnd: (failure) => (failure ? this.fail(failure) : void this.stop()),
       });
       if (resolved !== "browser") this.meter = setInterval(() => this.level.set(Math.min(100, Math.round(this.run.level() * 800))), BAR_MS);

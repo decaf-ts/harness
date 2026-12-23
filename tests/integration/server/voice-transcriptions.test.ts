@@ -34,7 +34,12 @@ describe("harness server integration: voice pieces, models and card", () => {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
   const save = async (patch: object) => expect((await call("PUT", "/settings", patch)).status).toBe(200);
-  const pcm = (bytes: number) => Buffer.alloc(bytes).toString("base64");
+  const send = (bytes: number) =>
+    request<Record<string, any>>(`${baseUrl}/voice/transcriptions`, {
+      method: "POST",
+      headers: { ...bearer, "content-type": "application/octet-stream" },
+      body: Buffer.alloc(bytes),
+    });
 
   beforeAll(async () => {
     endpoint = createServer((incoming, response) => {
@@ -89,28 +94,25 @@ describe("harness server integration: voice pieces, models and card", () => {
 
   it("C26 the browser engine takes no audio here", async () => {
     await save({ backend: "browser" });
-    expect((await call("POST", "/transcriptions", { pcm: pcm(3200) })).status).toBe(409);
-    await save({ backend: "auto" });
-    expect((await call("POST", "/transcriptions", { pcm: pcm(3200) })).status).toBe(409);
+    expect((await send(3200)).status).toBe(409);
   });
 
   it("C29 says which engine a dictation uses", async () => {
+    await save({ backend: "auto" });
     const answer = await call("GET", "/status");
     expect(answer.status).toBe(200);
-    expect(answer.body.resolved).toBe("browser");
-    expect(answer.body.limits).toEqual({ maxRecordingSeconds: 120, silenceSeconds: 1.5, noiseGate: 0.01 });
+    expect(answer.body.limits).toEqual({ silenceSeconds: 1.5, noiseGate: 0.01 });
     const engines = answer.body.engines as { id: string; usable: boolean; reason?: string }[];
+    // `auto` takes for-os first when its package, an optional peer, is there.
+    expect(answer.body.resolved).toBe(engines.find((engine) => engine.id === "native")!.usable ? "native" : "browser");
     expect(engines.map((engine) => engine.id)).toEqual(["parakeet", "whisper", "native", "remote", "browser"]);
     for (const engine of engines) expect(Boolean(engine.reason)).toBe(!engine.usable);
   });
 
-  it("C30 checks the piece it receives", async () => {
+  it("C30 checks the recording it receives", async () => {
     await save({ backend: "remote", endpoint: endpointUrl });
-    const send = async (value: string) => (await call("POST", "/transcriptions", { pcm: value })).status;
-    expect(await send("not base64!!")).toBe(400);
-    expect(await send(pcm(3201))).toBe(400);
-    expect(await send(pcm(30.1 * 32_000))).toBe(413);
-    const good = await call("POST", "/transcriptions", { pcm: pcm(30 * 32_000) });
+    expect((await send(3201)).status).toBe(400);
+    const good = await send(40 * 32_000);
     expect([good.status, good.body]).toEqual([200, { text: "from the endpoint", engine: "remote", device: null }]);
   });
 

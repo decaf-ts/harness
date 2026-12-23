@@ -1802,7 +1802,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
           backend: 'auto',
           resolved: 'parakeet',
           engines: [{ id: 'parakeet', usable: true }],
-          limits: { maxRecordingSeconds: 120, silenceSeconds: 0, noiseGate: 0.01 },
+          limits: { silenceSeconds: 0, noiseGate: 0.01 },
           shortcut: 'F8',
           shortcutMode: 'toggle',
         }),

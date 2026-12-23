@@ -1,8 +1,9 @@
 /**
  * @module harness-voice/ui/helpers/dictation.spec
- * @summary The capture on fake browser objects (checks C18, C22, C24, C25).
+ * @summary The capture on fake browser objects (checks C18, C22, C25 of voice; N5, N8 of voice 5b).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VoiceClient } from "../transport/voice.client";
 import { DictationRun, type DictationOptions, type DictationSettings } from "./dictation";
 import { fakeBrowser, type FakeBrowser } from "./fakes";
 
@@ -14,7 +15,6 @@ const settings: DictationSettings = {
   autoGainControl: true,
   normalize: true,
   language: "auto",
-  maxRecordingSeconds: 120,
   silenceSeconds: 1.5,
   noiseGate: 0.01,
 };
@@ -61,7 +61,7 @@ describe("DictationRun", () => {
     expect(browser.getUserMedia).toHaveBeenCalledOnce();
   });
 
-  it("C22 ends in silence or at the limit", async () => {
+  it("C22 ends in silence", async () => {
     const onEnd = vi.fn();
     browser.level = 0.02;
     await run.start(options({}, { onEnd }));
@@ -72,13 +72,23 @@ describe("DictationRun", () => {
     expect(onEnd).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
     expect(onEnd).toHaveBeenCalledOnce();
+  });
 
-    onEnd.mockClear();
-    await run.start(options({ silenceSeconds: 0, maxRecordingSeconds: 30 }, { onEnd }));
-    await vi.advanceTimersByTimeAsync(29_900);
-    expect(onEnd).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(100);
-    expect(onEnd).toHaveBeenCalledOnce();
+  it("N8 ends a forgotten recording at 600 seconds", async () => {
+    const transcribe = vi.fn(async (_samples: Int16Array) => ({ text: "text", engine: "whisper" }));
+    for (const engine of ["whisper", "browser"] as const) {
+      const onEnd = vi.fn();
+      await run.start(options({ silenceSeconds: 0 }, { engine, onEnd, transcribe }));
+      await vi.advanceTimersByTimeAsync(599_900);
+      expect(onEnd).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(onEnd).toHaveBeenCalledOnce();
+      run.cancel();
+    }
+    browser.seconds = 700;
+    await run.start(options({ silenceSeconds: 0 }, { transcribe }));
+    await run.stop();
+    expect(transcribe.mock.calls[0][0]).toHaveLength(600 * 16_000);
   });
 
   it("C22 counts the silence of the browser only once it listens, and speech as voice", async () => {
@@ -142,32 +152,44 @@ describe("DictationRun", () => {
     expect(onEnd).toHaveBeenCalledOnce();
   });
 
-  it("C24 loses only the piece that failed", async () => {
-    browser.seconds = 50;
-    let call = 0;
-    const flaky = vi.fn(async () => {
-      call += 1;
-      if (call === 2) throw new Error("once");
-      return { text: `p${call}`, engine: "whisper" };
+  it("N5 sends the whole recording once", async () => {
+    browser.seconds = 65;
+    for (const engine of ["native", "whisper", "parakeet", "remote"] as const) {
+      const transcribe = vi.fn(async (_samples: Int16Array) => ({ text: "tudo", engine }));
+      await run.start(options({}, { engine, transcribe }));
+      expect(await run.stop()).toEqual({ text: "tudo", engine });
+      expect(transcribe).toHaveBeenCalledOnce();
+      expect(transcribe.mock.calls[0][0]).toHaveLength(65 * 16_000);
+    }
+
+    let calls = 0;
+    const flaky = vi.fn(async (_samples: Int16Array) => {
+      if (++calls === 1) throw new Error("once");
+      return { text: "again", engine: "whisper" };
     });
     await run.start(options({}, { transcribe: flaky }));
-    const whole = await run.stop();
-    expect(whole).toEqual({ text: expect.stringMatching(/^p1 p3 p4/), engine: "whisper", missed: 0 });
-
-    call = 0;
-    const broken = vi.fn(async () => {
-      call += 1;
-      if (call === 2 || call === 3) throw new Error("twice");
-      return { text: `p${call}`, engine: "whisper" };
-    });
-    await run.start(options({}, { transcribe: broken }));
-    expect(await run.stop()).toEqual({ text: expect.stringMatching(/^p1 p4/), engine: "whisper", missed: 1 });
+    expect((await run.stop()).text).toBe("again");
+    expect(flaky).toHaveBeenCalledTimes(2);
+    expect(flaky.mock.calls[1][0]).toBe(flaky.mock.calls[0][0]);
 
     const down = vi.fn(async () => Promise.reject(new Error("down")));
-    browser.seconds = 1;
     await run.start(options({}, { transcribe: down }));
     await expect(run.stop()).rejects.toMatchObject({ kind: "refused", message: expect.stringContaining("down") });
     expect(down).toHaveBeenCalledTimes(2);
+
+    const unused = vi.fn(async () => ({ text: "", engine: "browser" }));
+    await run.start(options({}, { engine: "browser", transcribe: unused }));
+    await run.stop();
+    expect(unused).not.toHaveBeenCalled();
+
+    // On the wire: the samples as they are, with the token of the other calls.
+    const fetchImpl = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response('{"text":"a","engine":"whisper"}'));
+    const client = new VoiceClient({ baseUrl: "http://h", token: "t", fetchImpl });
+    await client.transcribe(Int16Array.from([1, -2]));
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe("http://h/voice/transcriptions");
+    expect(init!.headers).toMatchObject({ "content-type": "application/octet-stream", Authorization: "Bearer t" });
+    expect([...(init!.body as Uint8Array)]).toEqual([1, 0, 254, 255]);
   });
 
   it("C25 releases the microphone", async () => {
@@ -179,7 +201,7 @@ describe("DictationRun", () => {
     // With a piece waiting: its answer gives no text.
     let answer: (value: { text: string; engine: string }) => void = () => undefined;
     let aborted: AbortSignal | undefined;
-    const slow = vi.fn((_pcm: string, signal: AbortSignal) => {
+    const slow = vi.fn((_samples: Int16Array, signal: AbortSignal) => {
       aborted = signal;
       return new Promise<{ text: string; engine: string }>((resolve) => (answer = resolve));
     });

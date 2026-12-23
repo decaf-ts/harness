@@ -100,7 +100,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     ...this.theme(),
   }));
   private readonly status = signal<VoiceStatusView | null>(null);
-  /** Text of the last failure, or what was missed or by whom it was transcribed. */
+  /** Text of the last failure, or by whom the text was transcribed. */
   private readonly notice = signal<{ error?: string; info?: string }>({});
   /** A text whose conversation was not the open one when it arrived. */
   protected readonly held = signal<string | null>(null);
@@ -239,7 +239,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
         engine: status.resolved,
         locale: this.translate.currentLang,
         settings,
-        transcribe: (pcm, signal) => transport.transcribe(pcm, signal),
+        transcribe: (samples, signal) => transport.transcribe(samples, signal),
         onEnd: (failure) => {
           if (!failure) return void this.stop();
           this.cancel();
@@ -265,17 +265,16 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       const result = this.run.stop();
       // The row is gone at once; the busy button takes the keyboard while the text is produced.
       keepFocus(this.host.nativeElement);
-      const { text, engine, missed } = await result;
+      const { text, engine } = await result;
       if (generation !== this.generation) return;
-      const notes: string[] = [];
-      if (missed) notes.push(this.translate.instant("voice.mic.missed", { count: missed }));
+      let info = "";
       if (this.auto && engine !== this.expected) {
         const name = this.translate.instant(
           `voice.settings.backend${engine.charAt(0).toUpperCase()}${engine.slice(1)}`
         );
-        notes.push(this.translate.instant("voice.mic.engine", { engine: name }));
+        info = this.translate.instant("voice.mic.engine", { engine: name });
       }
-      this.notice.set(notes.length ? { info: notes.join(" · ") } : {});
+      this.notice.set(info ? { info } : {});
       this.transcriptEvent.emit(text);
       if (text.trim() && !this.insert.insert(text, this.at ?? undefined)) this.held.set(text);
     } catch (error: unknown) {
