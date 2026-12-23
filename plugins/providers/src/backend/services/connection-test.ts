@@ -555,7 +555,7 @@ export interface AccountRequestResult {
 /**
  * The URL of a path in the origin of a provider, or nothing for a path that leaves it. The
  * origins are compared after the URL is composed: the parser reads `/\\host` as another host, and
- * drops tabs and line breaks.
+ * a tab or a line break inside the path can compose another origin too.
  */
 function accountUrl(baseUrl: string, path: unknown): string | undefined {
   if (typeof path !== "string" || !/^\/(?![/\\])/.test(path)) return undefined;
