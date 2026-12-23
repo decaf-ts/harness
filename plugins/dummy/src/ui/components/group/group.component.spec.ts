@@ -37,12 +37,7 @@ function type(name: string, value: string): void {
   fixture.detectChanges();
 }
 
-afterEach(async () => {
-  // The parts the renderer still draws finish first, so none is drawn after the card is destroyed.
-  for (let turn = 0; turn < 8; turn += 1) {
-    fixture.detectChanges();
-    await new Promise((resolve) => setTimeout(resolve));
-  }
+afterEach(() => {
   fixture.destroy();
   document.body.replaceChildren();
 });
