@@ -19,6 +19,7 @@ import {
 } from "../credentials";
 import { redactUrl } from "./redaction";
 import { REASONING_EFFORTS } from "../../../shared/llm/models";
+import type { LlmModelSettings } from "../../../shared/llm/decorators";
 
 /**
  * @description Supported LLM provider identifiers
@@ -123,14 +124,15 @@ export interface LlmFimRequest {
 
 /**
  * @description Reasoning-effort hint for providers that support it
- * @summary Only providers that take an effort receive `effort` (and only when it
- * is not `off`) as `reasoning_effort`; `enabled` is accepted in the vocabulary but is
- * not translated by the request builder in this module.
+ * @summary `effort` is one of the levels of the model (free text) or of the provider. It goes
+ * as `reasoning_effort` (not when it is `off`), or as the parameters the model maps the level to;
+ * a model or provider that takes no such level sends nothing. `enabled` is accepted in the
+ * vocabulary but is not translated by the request builder in this module.
  * @interface LlmReasoningRequest
  * @category Llm
  */
 export interface LlmReasoningRequest {
-  effort?: "off" | "minimal" | "low" | "medium" | "high" | "max";
+  effort?: string;
   enabled?: boolean;
 }
 
@@ -276,6 +278,13 @@ export interface LlmServiceConfig {
    * @type {boolean}
    */
   noEnvironmentKey?: boolean;
+  /**
+   * @description What the provider declares for its models, by model id
+   * @summary Set by the selector from the provider contribution; {@link buildOpenAiRequestBody}
+   * reads the entry of the requested model.
+   * @type {Record<string, LlmModelSettings>}
+   */
+  modelSettings?: Record<string, LlmModelSettings>;
 }
 
 /**
@@ -559,6 +568,7 @@ export function resolveLlmConfig(
     baseUrl,
     apiKey: envString(explicit?.apiKey) ?? environmentKey,
     ...(explicit?.noEnvironmentKey ? { noEnvironmentKey: true } : {}),
+    ...(explicit?.modelSettings ? { modelSettings: explicit.modelSettings } : {}),
     model:
       envString(explicit?.model) ??
       (named ? envString(harness?.model) : undefined) ??
@@ -589,6 +599,16 @@ export function resolveLlmConfig(
  */
 export function resolveConfiguredLlmProvider(): LlmProvider {
   return envProvider(LlmEnvironment.harness?.llm?.provider) ?? "custom";
+}
+
+/** A value under an own key: level and model names are free text, so `constructor` finds nothing. */
+function ownEntry<T>(
+  map: Record<string, T> | undefined,
+  key: string
+): T | undefined {
+  return map && Object.prototype.hasOwnProperty.call(map, key)
+    ? map[key]
+    : undefined;
 }
 
 function compact(
@@ -703,9 +723,13 @@ function serializeMessage(
  * `tool_call_id`; assistant messages keep tool calls and, when requested,
  * `reasoning_content`; `prefix` is forwarded for every non-tool role),
  * maps `tools`/`toolChoice`, and forwards sampling, stop, and logprob options.
- * `reasoning_effort` is emitted only for the providers of {@link REASONING_EFFORTS} and
- * only when `effort` is set and not `"off"`. `extra` is spread last and can override any
- * generated field. Undefined fields are dropped from the returned object.
+ * When the provider's models declare their own levels (`config.modelSettings`), `effort` is
+ * sent only if the requested model has that level: as the parameters the level maps to, or
+ * else as `reasoning_effort`. A provider without such levels sends `reasoning_effort` only
+ * when it is in {@link REASONING_EFFORTS}. `"off"` is never sent as `reasoning_effort`.
+ * `max_tokens` is the model's declared maximum, or the caller's value when it is smaller or
+ * the model declares none. `extra` is spread last and can override any generated field.
+ * Undefined fields are dropped from the returned object.
  * @param {LlmServiceConfig} config - the resolved provider configuration.
  * @param {LlmRequest} request - the caller request.
  * @returns {Record<string, unknown>} the JSON-serializable wire body; no
@@ -718,13 +742,18 @@ export function buildOpenAiRequestBody(
   request: LlmRequest
 ): Record<string, unknown> {
   const model = request.model ?? config.model;
+  const settings = ownEntry(config.modelSettings, model);
+  const limit = (asked: number | undefined): number | undefined =>
+    asked !== undefined && settings?.maxTokens !== undefined
+      ? Math.min(asked, settings.maxTokens)
+      : asked ?? settings?.maxTokens;
 
   if (request.fim) {
     return compact({
       model,
       prompt: request.fim.prompt,
       suffix: request.fim.suffix,
-      max_tokens: request.fim.maxTokens ?? request.maxTokens,
+      max_tokens: limit(request.fim.maxTokens ?? request.maxTokens),
       stream: true,
       stream_options: { include_usage: true },
       temperature: request.temperature,
@@ -743,6 +772,17 @@ export function buildOpenAiRequestBody(
   }
 
   const effort = request.reasoning?.effort;
+  const ownLevels = Object.values(config.modelSettings ?? {}).some(
+    (entry) => entry.efforts?.length
+  );
+  const takes =
+    !!effort &&
+    (ownLevels
+      ? !!settings?.efforts?.includes(effort)
+      : !!REASONING_EFFORTS[config.provider]);
+  const parameters = takes
+    ? ownEntry(settings?.reasoningParameters, effort)
+    : undefined;
   return compact({
     model,
     messages,
@@ -759,17 +799,14 @@ export function buildOpenAiRequestBody(
     tool_choice: request.toolChoice,
     temperature: request.temperature,
     top_p: request.topP,
-    max_tokens: request.maxTokens,
+    max_tokens: limit(request.maxTokens),
     stop: request.stop,
     logprobs: request.logprobs,
     top_logprobs: request.logprobs ? request.topLogprobs : undefined,
     prefix: request.prefix === true ? true : undefined,
     reasoning_effort:
-      REASONING_EFFORTS[config.provider] &&
-      effort &&
-      effort !== "off"
-        ? effort
-        : undefined,
+      takes && !parameters && effort !== "off" ? effort : undefined,
+    ...(parameters ?? {}),
     ...(request.extra ?? {}),
   });
 }

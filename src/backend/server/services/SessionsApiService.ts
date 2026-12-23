@@ -730,7 +730,7 @@ export class SessionsApiService extends Service {
         : { provider: resolved.provider, model },
       !!picked?.provider
     );
-    const reasoningEffort = this.effortOf(picked, session, selection.provider);
+    const reasoningEffort = this.effortOf(picked, session, selection);
     if (
       selection.provider !== session.provider ||
       selection.model !== session.model ||
@@ -782,12 +782,12 @@ export class SessionsApiService extends Service {
    * @description The reasoning effort of a message
    * @summary A message that picks a provider, model or effort states the effort
    * of the turn (none is the provider's default). One that picks nothing keeps
-   * the session's, while its provider still offers it.
+   * the session's, while its model still offers it.
    * @param {Object | undefined} picked - the choices of the message.
    * @param {Session} session - the session the message goes to.
-   * @param {string} provider - the provider of the turn.
+   * @param {Object} selection - the `{ provider, model }` of the turn.
    * @return {string | undefined} the effort, or undefined for the default.
-   * @throws {HarnessError} `400` for an effort the provider does not offer.
+   * @throws {HarnessError} `400` for an effort the model does not offer.
    * @private
    */
   private effortOf(
@@ -795,9 +795,9 @@ export class SessionsApiService extends Service {
       | { provider?: string; model?: string; reasoningEffort?: string }
       | undefined,
     session: Session,
-    provider: string
+    { provider, model }: { provider: string; model: string }
   ): string | undefined {
-    const offered = this.llm.providerDescriptor(provider)?.efforts ?? [];
+    const offered = this.llm.effortsOf(provider, model);
     const named = picked?.reasoningEffort;
     if (named && !offered.includes(named)) {
       throw new HarnessError(

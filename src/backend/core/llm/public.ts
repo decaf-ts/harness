@@ -9,6 +9,7 @@
  */
 export {
   BaseLlmService,
+  buildOpenAiRequestBody,
   ChatCompletionsClient,
   resolveLlmConfig,
   type LlmChunkHandler,
