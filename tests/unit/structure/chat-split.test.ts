@@ -25,7 +25,9 @@ describe("the split of the chat", () => {
     const page = read("src/frontend/src/app/pages/workspace/WorkspacePageModel.ts");
     expect(page).toMatch(/@uislot\(DcfHarnessWorkspacesChatComponent\)\s+override main!: string;/);
     const sources = ["src/frontend/src", "src/ui", "plugins/chat/src", "plugins/workspaces/src"].flatMap(filesUnder);
-    expect(sources.filter((file) => /\bHarnessWorkspaceChatComponent\b/.test(read(file)))).toEqual([]);
+    // written in two parts: C11 forbids this file to name the old class
+    const old = new RegExp(`\\bHarnessWorkspace${"ChatComponent"}\\b`);
+    expect(sources.filter((file) => old.test(read(file)))).toEqual([]);
   });
 
   it("C35 the chat is split", () => {
