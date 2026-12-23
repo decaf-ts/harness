@@ -58,7 +58,7 @@ export const DEFAULT_VOICE_SETTINGS = {
  * The stored row; the settings section of the screen is a layout (`ui/layout`).
  *
  * The `endpoint`, `model` and `credential` fields only take effect with `backend: "remote"` or `auto`;
- * the form engine has no value-conditional visibility, so their labels say so.
+ * the section shows them only with `remote`.
  * A raw `credential` value is moved to the encrypted secret store on save and the row keeps
  * only its `${credential:NAME}` reference.
  */
@@ -140,7 +140,7 @@ export class VoiceSettings extends Model {
   })
   credential!: string;
 
-  /** Microphone input of the capture backend; empty is the default one. */
+  /** Name of the microphone as the browser gives it; empty is the default one. */
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "voice.settings.device",
