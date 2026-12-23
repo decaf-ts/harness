@@ -33,7 +33,7 @@
           "required": "Enter the base URL.",
           "invalid": "Enter a valid http:// or https:// address, with no user, query or fragment."
         },
-        "heading": "Model settings",
+        "heading": "Providers",
         "intro": "Manage your own model providers. Once set up, they can be picked in the chat.",
         "refresh": "Refresh providers",
         "newProvider": "New provider",
