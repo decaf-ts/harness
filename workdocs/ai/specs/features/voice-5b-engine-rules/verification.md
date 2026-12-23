@@ -16,7 +16,7 @@
 | C4 | `voice-transcription.test.ts` `N4 cuts for-os at 30 minus 1` | yes - broken by hand (30 in place of 29) |
 | C5 | `dictation.spec.ts` `N5 sends the whole recording once` | yes - broken by hand (no second try) |
 | C6 | `voice-raw-body.test.ts` `N6 takes the raw recording` | yes - read, and 18 more requests sent to the same host |
-| C7 | `voice-transcription.test.ts` `N7 gives a long recording more time` | yes - broken by hand (one time the length) |
+| C7 | `voice-transcription.test.ts` `N7 gives a long recording more time` | no - only round lengths: with the remote engine most recordings over 60 s fail before they are sent |
 | C8 | `voice-settings.test.ts` `N8 has no longest recording to choose` | yes - broken by hand (field back in `limits`) |
 | C8 | `dictation.spec.ts` `N8 ends a forgotten recording at 600 seconds` | yes - 599.9 s goes on, 600 s ends, samples cut at 600 s |
 | C9 | `VoiceLayoutModel.spec.ts` `N9 tests the capture under the language` | yes - exact order of the three rows |
@@ -28,9 +28,11 @@
 
 | Finding | Evidence | Fix | Closed |
 | --- | --- | --- | --- |
+| Blocker: with the remote engine, about 7 of 8 recordings over 60 s fail and are never sent. The time is a fraction of a millisecond unless the number of samples is a multiple of 8, and `AbortSignal.timeout` refuses a fraction. The base used a fixed 120000 | `wav.ts` `engineTimeoutMs`, `remote.ts` `AbortSignal.timeout(input.timeoutMs)`, outside the `try`. Temporary test: 65 s `hi`; 65 s and one sample more `RangeError ERR_OUT_OF_RANGE ... Received 130000.125`, 0 requests | `Math.ceil` in `engineTimeoutMs`; a length that is not round in N7, through the remote engine | |
 | Major: under "Automatic" a for-os that gives no answer (its first use downloads about 17 MB inside the limit) ends the dictation, though Whisper is ready, and for-os is tried first again each time. C2 asks for the next engine when for-os fails to load | `VoiceTranscriptionService.ts` `transcribe`, `error.code === 503`. Temporary test, for-os `prepare()` that never ends, Whisper ready, three dictations: `504`, `504`, `504`; for-os tried 3 times, Whisper 0 | under `auto`, a `504` of for-os also goes to the next engine and leaves for-os out; keep `504` for an explicit choice; add the case to N2 | |
 | Minor: a for-os call that times out (or is cancelled) while it prepares opens its model after `dispose()`, and nobody closes it; the next call downloads at the same time | `for-os.ts` `transcribeWithForOs`, `run` and `finally`. Temporary test, `prepare()` slower than the limit, two calls: 2 models left open, 2 preparations at once. The cancel did this before; the time limit is a new way to it | when `prepare()` ends after the call was given up, dispose again and do not transcribe | |
-| Minor: two rules of the service have no test: the overlap given to `joinPieces`, and the stop before the next piece on a cancel | with `overlapMs: 0`, and then without the `signal.aborted` check of `each`, all 89 tests pass. The behaviour is right at HEAD: a cancel in piece 1 of 3 gave `499` after 1 piece | a loud recording with a repeated word in N3; a cancel between pieces | |
+| Minor: under "Automatic" with for-os there but failing (for example without `cactus-needle`) and only the browser left, the recording is lost; the next one uses the browser. It comes back after a restart or a change of the settings. for-os first makes it reachable on the default settings | temporary test: `409 The browser is the engine: no audio comes to the server` | say in the message that for-os failed and to dictate again, or do not name for-os usable without its model package | |
+| Minor: the overlap given to `joinPieces` has no test in the service | with `overlapMs: 0` all 89 tests pass; the behaviour is right at HEAD | a loud recording with a repeated word in N3 | |
 
 ## Own examples
 
