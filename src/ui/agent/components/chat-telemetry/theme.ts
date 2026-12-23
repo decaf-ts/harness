@@ -22,6 +22,7 @@ export interface IChatTelemetryTheme {
   readonly contextTitle: string;
   readonly json: string;
   readonly empty: string;
+  readonly emptyState: string;
   readonly statusTone: Readonly<Record<'queued' | 'running' | 'succeeded' | 'failed', string>>;
   readonly turnRoot: string;
   readonly turnHeader: string;
@@ -77,6 +78,7 @@ export const chatTelemetryTheme = {
   contextTitle: 'text-xs font-semibold',
   json: 'mt-1 max-h-48 overflow-auto rounded-lg bg-[var(--dcf-harness-bg)] p-2 font-mono text-xs focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2',
   empty: 'py-2',
+  emptyState: 'border-0! bg-transparent! shadow-none!',
   statusTone: {
     queued: 'text-[var(--dcf-harness-fg-muted)]',
     running: 'text-[var(--dcf-harness-fg)]',

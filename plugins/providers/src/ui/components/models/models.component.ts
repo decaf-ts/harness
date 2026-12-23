@@ -25,7 +25,6 @@ import {
 } from "@angular/core";
 import type { FormGroup } from "@angular/forms";
 import {
-  DcfAlertComponent,
   DcfBadgeComponent,
   DcfButtonComponent,
   DcfCardComponent,
@@ -43,7 +42,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
-import { DcfHarnessSettingsRowsComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsRowsComponent } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@harness/ui";
 import { TranslateService } from "@ngx-translate/core";
 import { providerAddress } from "../../../shared/address";
@@ -88,7 +87,7 @@ function sizeOf(tokens: number): string {
   selector: "ngx-decaf-harness-providers-models",
   standalone: true,
   imports: [
-    DcfAlertComponent,
+    DcfHarnessSettingsEmptyComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
     DcfCardComponent,

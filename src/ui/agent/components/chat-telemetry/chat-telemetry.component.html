@@ -207,7 +207,7 @@
           }
         </ul>
       } @else {
-        <div [ngClass]="t.empty" data-slot="empty"><ngx-decaf-empty-state [title]="'component.agent.chat_telemetry.empty' | translate" [showIcon]="false" [translatable]="false" /></div>
+        <div [ngClass]="t.empty" data-slot="empty"><ngx-decaf-empty-state [className]="t.emptyState" [title]="'component.agent.chat_telemetry.empty' | translate" [showIcon]="false" [translatable]="false" /></div>
       }
     </div>
   }

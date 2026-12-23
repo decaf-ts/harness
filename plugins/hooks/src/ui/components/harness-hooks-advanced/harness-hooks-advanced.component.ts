@@ -29,7 +29,6 @@ import {
   AngularEngineKeys,
   DcfButtonComponent,
   DcfCheckboxComponent,
-  DcfEmptyStateComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
@@ -40,7 +39,7 @@ import {
   NgxMediaService,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
-import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, harnessSettingsRowsClass } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, harnessSettingsRowsClass } from "@decaf-ts/harness-core/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
   HookDialect,
@@ -85,10 +84,10 @@ function errorMessageOf(error: unknown): string {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfHarnessSettingsEmptyComponent,
     CommonModule,
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfEmptyStateComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,

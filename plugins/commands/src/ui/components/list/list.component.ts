@@ -23,12 +23,12 @@ import {
   DcfBadgeComponent,
   DcfButtonComponent,
   DcfCheckboxComponent,
-  DcfEmptyStateComponent,
   DcfIconComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
 import {
+  DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPreviewComponent,
@@ -56,10 +56,10 @@ import { harnessCommandsListTheme, type IHarnessCommandsListTheme } from "./them
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfHarnessSettingsEmptyComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfEmptyStateComponent,
     DcfHarnessCommandsFormComponent,
     DcfHarnessCommandsImportComponent,
     DcfHarnessSettingsCardComponent,

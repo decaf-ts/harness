@@ -14,7 +14,7 @@
     @if (hasPayload()) {
       <pre [ngClass]="theme.json" data-slot="json" tabindex="0" [attr.aria-label]="'component.agent.chat_approval.payload' | translate">{{ stringify(payload()) }}</pre>
     } @else {
-      <div [ngClass]="theme.emptyPayload" data-slot="empty-payload"><ngx-decaf-empty-state [title]="'component.agent.chat_approval.empty_payload' | translate" [showIcon]="false" [translatable]="false" /></div>
+      <div [ngClass]="theme.emptyPayload" data-slot="empty-payload"><ngx-decaf-empty-state [className]="theme.emptyState" [title]="'component.agent.chat_approval.empty_payload' | translate" [showIcon]="false" [translatable]="false" /></div>
     }
   </div>
   <div [ngClass]="theme.actions" data-slot="actions" role="group" [attr.aria-label]="'component.agent.chat_approval.actions' | translate">

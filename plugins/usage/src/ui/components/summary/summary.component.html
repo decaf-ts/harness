@@ -121,8 +121,8 @@
     </ngx-decaf-card>
   } @else if (!loading() && !error()) {
     <!-- `subtitle`, not `title`: the library draws its title as a heading of level one. -->
-    <div role="status" data-slot="empty">
-      <ngx-decaf-empty-state subtitle="harness.ai.usage.empty" [showIcon]="false" />
-    </div>
+    <ngx-decaf-card size="small" role="status" data-slot="empty">
+      <ngx-decaf-harness-settings-empty subtitle="harness.ai.usage.empty" [showIcon]="false" />
+    </ngx-decaf-card>
   }
 </div>

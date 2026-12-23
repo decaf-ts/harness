@@ -15,6 +15,7 @@ export interface IChatApprovalTheme {
   readonly payloadTitle: string;
   readonly json: string;
   readonly emptyPayload: string;
+  readonly emptyState: string;
   readonly actions: string;
   readonly approve: string;
   readonly reject: string;
@@ -37,6 +38,7 @@ export const chatApprovalTheme = {
   payloadTitle: 'mb-1 mt-0 text-sm font-semibold text-[var(--dcf-harness-fg)]',
   json: 'max-h-64 min-h-6 overflow-auto rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] p-2 text-xs focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2',
   emptyPayload: 'min-w-0',
+  emptyState: 'border-0! bg-transparent! shadow-none!',
   actions: 'mt-3 flex flex-wrap gap-2',
   approve:
     'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--dcf-harness-color-primary)] px-3 py-2 text-sm font-semibold text-[var(--dcf-harness-color-primary-contrast)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',

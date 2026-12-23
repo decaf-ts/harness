@@ -155,15 +155,10 @@
     </ngx-decaf-harness-settings-rows>
     </ngx-decaf-card>
   } @else if (!models().length) {
-    <ngx-decaf-alert
+    <ngx-decaf-harness-settings-empty
       data-testid="provider-models-empty"
-      color="light"
-      icon="info-circle"
-      [borders]="true"
-      [closable]="false"
-      [animated]="false"
-      [translatable]="false"
-      [message]="(state.program?.modelsEmpty ?? 'harness.ai.providers.modelsEmpty') | translate"
+      [subtitle]="state.program?.modelsEmpty ?? 'harness.ai.providers.modelsEmpty'"
+      [showIcon]="false"
     />
   }
 </div>
