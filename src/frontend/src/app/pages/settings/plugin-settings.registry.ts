@@ -24,11 +24,7 @@ import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ProvidersLayoutModel } from "@decaf-ts/harness-providers/ui";
 import { ProvidersClient } from "@decaf-ts/harness-providers/ui/shell";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
-import {
-  TerminalPtyClient,
-  TerminalSettings,
-  terminalSettingsFromValues,
-} from "@decaf-ts/harness-terminal/ui";
+import { TerminalSettingsPanel } from "@decaf-ts/harness-terminal/ui/shell";
 import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
 import { GitSettingsPanel } from "@decaf-ts/harness-git/ui/shell";
 import {
@@ -121,11 +117,6 @@ export interface PluginSettingsEntry {
   readonly autosave?: boolean;
 }
 
-/** Terminal settings the form was filled with; a save sends only what differs. */
-let loadedTerminalSettings:
-  | Awaited<ReturnType<TerminalPtyClient["getSettings"]>>
-  | undefined;
-
 /** What the sections ask the providers plugin, on the address and token of the application. */
 function providersOf(api: HarnessApiClient) {
   return providersApiOf(
@@ -176,6 +167,18 @@ const GIT_ENTRY: PluginSettingsEntry = {
     }),
   save: (api, values) =>
     GitSettingsPanel.save({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }, values),
+};
+
+/** Terminal section, as the plugin declares it with `@panel`. */
+const TERMINAL_PANEL = getPluginContributions(TerminalSettingsPanel, "panel")[0];
+const TERMINAL_ENTRY: PluginSettingsEntry = {
+  key: TERMINAL_PANEL.pluginId!,
+  plugin: TERMINAL_PANEL.pluginId,
+  label: TERMINAL_PANEL.title!,
+  model: TerminalSettingsPanel.model as unknown as PluginSettingsModel,
+  load: (api) => TerminalSettingsPanel.load({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }),
+  save: (api, values) =>
+    TerminalSettingsPanel.save({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }, values),
 };
 
 /** Settings of the Files plugin. */
@@ -378,25 +381,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     model: ModlensSettings as unknown as PluginSettingsModel,
   },
   GIT_ENTRY,
-  {
-    key: "terminal",
-    plugin: "terminal",
-    label: "Terminal",
-    model: TerminalSettings as unknown as PluginSettingsModel,
-    load: async (api) => {
-      loadedTerminalSettings = await new TerminalPtyClient(api.baseUrl, {
-        token: resolveHarnessApiToken(),
-      }).getSettings();
-      return { ...loadedTerminalSettings, id: "terminal" };
-    },
-    save: async (api, values) => {
-      loadedTerminalSettings = await new TerminalPtyClient(api.baseUrl, {
-        token: resolveHarnessApiToken(),
-      }).saveSettings(
-        terminalSettingsFromValues(values, loadedTerminalSettings)
-      );
-    },
-  },
+  TERMINAL_ENTRY,
   {
     key: "workflow",
     plugin: "workflow",

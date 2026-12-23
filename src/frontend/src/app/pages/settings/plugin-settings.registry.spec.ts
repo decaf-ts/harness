@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GitSettings, getGitCommitModelOptions } from '@decaf-ts/harness-git/ui';
+import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-terminal/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import { SkillSettings } from '@decaf-ts/harness/shared';
 import type { HarnessApiClient } from '../../services/harness-api.client';
@@ -65,6 +66,37 @@ describe('git settings section', () => {
     // The plugin routes give the reason as `error`.
     vi.stubGlobal('fetch', async () => new Response('{"error":"bad folder"}', { status: 400 }));
     await expect(entry.save!(api, values)).rejects.toThrow('bad folder');
+  });
+});
+
+describe('terminal settings section', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is the form of its model, and a save sends only what changed since the last answer', async () => {
+    const entry = findPluginSettings('terminal')!;
+    expect(entry).toMatchObject({ plugin: 'terminal', label: 'Terminal' });
+    expect(entry.model).toBe(TerminalSettings);
+    let stored: Record<string, unknown> = { ...DEFAULT_TERMINAL_SETTINGS, shell: '/bin/zsh' };
+    const send = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.method === 'PUT') stored = { ...stored, ...JSON.parse(init.body as string) };
+      return new Response(JSON.stringify(stored));
+    });
+    vi.stubGlobal('fetch', send);
+    const api = { baseUrl: 'http://x' } as unknown as HarnessApiClient;
+    const values = await entry.load!(api);
+    expect(values).toEqual({ ...DEFAULT_TERMINAL_SETTINGS, shell: '/bin/zsh' });
+    const body = () => JSON.parse(send.mock.calls.at(-1)![1].body as string);
+
+    // The form gives text for every input; zero turns the timer off.
+    const changed = { ...values, fontSize: '14', questionTimeoutMs: '0', approvalTimeoutMs: '300000' };
+    await entry.save!(api, changed);
+    expect(send.mock.calls.at(-1)).toMatchObject(['http://x/terminal/settings', { method: 'PUT' }]);
+    expect(body()).toEqual({ fontSize: 14, questionTimeoutMs: 0 });
+    await entry.save!(api, { ...changed, shell: '' });
+    expect(body()).toEqual({ shell: '' });
+
+    vi.stubGlobal('fetch', async () => new Response('{"message":"fontSize refused"}', { status: 400 }));
+    await expect(entry.save!(api, { ...changed, fontSize: 99 })).rejects.toThrow('fontSize refused');
   });
 });
 

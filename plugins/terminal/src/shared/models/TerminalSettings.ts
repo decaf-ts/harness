@@ -1,9 +1,10 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
-import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_TABLE } from "../constants";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { TERMINAL_SETTINGS_TABLE } from "../constants/tables";
+import { DEFAULT_TERMINAL_SETTINGS } from "../settings";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 
 export const TERMINAL_SETTINGS_PANEL_ID = "terminal.settings";
@@ -14,8 +15,10 @@ export const TERMINAL_SETTINGS_PANEL_ID = "terminal.settings";
  * @type {string}
  * @category Plugins
  */
-export const TERMINAL_SETTINGS_ID = "terminal";
+export const TERMINAL_SETTINGS_ID = DEFAULT_TERMINAL_SETTINGS.id;
 
+// This `@panel` only feeds the catalogue the server publishes (`GET /plugins/ui-contributions`); the
+// settings page reads `TerminalSettingsPanel` of `src/ui/panels.ts`.
 @table(TERMINAL_SETTINGS_TABLE)
 @panel({
   id: TERMINAL_SETTINGS_PANEL_ID,
@@ -37,96 +40,105 @@ export class TerminalSettings extends Model {
 
   constructor(data?: ModelArg<TerminalSettings>) {
     super(data);
+    // `Model` ignores what `super` gets: after this constructor, `@model()` writes the given `data`
+    // over the defaults and skips what is `undefined`.
+    Object.assign(this, DEFAULT_TERMINAL_SETTINGS);
   }
 
   /** Fixed singleton id; always {@link TERMINAL_SETTINGS_ID}. */
   @pk()
-  @uielement("ngx-decaf-crud-field", {
-    label: "Id",
-    hidden: ["create", "update", "read", "delete"],
-  })
-  id: string = TERMINAL_SETTINGS_ID;
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "settings.terminal.id.label" })
+  id!: string;
 
   /** Whether the terminal plugin is enabled; drives the switch of the settings page. */
+  @required()
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.enabled.label",
     switcher: true,
   })
-  enabled: boolean = true;
+  enabled!: boolean;
 
+  @required()
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.questionsEnabled.label",
     switcher: true,
   })
-  questionsEnabled: boolean = TERMINAL_DEFAULTS.questions.enabled;
+  questionsEnabled!: boolean;
 
+  @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.questionTimeoutMs.label",
     type: "number",
   })
-  questionTimeoutMs: number = TERMINAL_DEFAULTS.questions.timeoutMs;
+  questionTimeoutMs!: number;
 
+  @required()
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.approvalEnabled.label",
     switcher: true,
   })
-  approvalEnabled: boolean = TERMINAL_DEFAULTS.approval.enabled;
+  approvalEnabled!: boolean;
 
+  @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.approvalTimeoutMs.label",
     type: "number",
   })
-  approvalTimeoutMs: number = TERMINAL_DEFAULTS.approval.timeoutMs;
+  approvalTimeoutMs!: number;
 
   /**
    * Surface switch kept in the stored row; it has no form control because turning
    * the surface off would remove the settings route that renders this form.
    */
+  @required()
   @prop()
-  surfaceEnabled: boolean = TERMINAL_DEFAULTS.surface.enabled;
+  surfaceEnabled!: boolean;
 
   /** Whether the eight agent terminal tools are registered. */
+  @required()
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.agentTools.label",
     switcher: true,
   })
-  agentTools: boolean = false;
+  agentTools!: boolean;
 
   /** Shell executable for terminals opened after the change; empty uses the platform default. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.shell.label",
-    type: "string",
+    type: "text",
   })
-  shell: string = "";
+  shell!: string;
 
   /** Shell arguments string for terminals opened after the change; empty uses the login flag. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.shellArgs.label",
-    type: "string",
+    type: "text",
   })
-  shellArgs: string = "";
+  shellArgs!: string;
 
   /** Font family for open terminals; empty uses the application code font. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.fontFamily.label",
-    type: "string",
+    type: "text",
   })
-  fontFamily: string = "";
+  fontFamily!: string;
 
   /** Font size in pixels for open terminals; 10 to 20, default 12. */
+  @required()
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.fontSize.label",
     type: "number",
   })
-  fontSize: number = TERMINAL_DEFAULTS.live.fontSize.default;
+  fontSize!: number;
 }

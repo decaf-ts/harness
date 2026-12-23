@@ -1,0 +1,102 @@
+{
+  "harness": {
+    "workspace": {
+      "rightPanel": {
+        "terminal": {
+          "label": "Terminal",
+          "description": "Run commands and view output.",
+          "starting": "Starting terminal…",
+          "connected": "Connected",
+          "disconnected": "Disconnected",
+          "exited": "Exited",
+          "failed": "Terminal failed",
+          "new": "New terminal",
+          "reconnect": "Reconnect",
+          "emulatorLabel": "Terminal. Press Shift+Escape to leave it.",
+          "reconnecting": "Reconnecting…",
+          "unavailable": "Terminal support is not available",
+          "shellNotFound": "Shell not found",
+          "limit": "Terminal limit reached",
+          "waiting": "The agent is waiting for",
+          "skipWait": "Skip wait",
+          "retry": "Retry",
+          "copy": "Copy command",
+          "gone": "This terminal no longer exists",
+          "pinnedFrom": "{name} (pinned from {session})",
+          "anotherConversation": "another conversation",
+          "pinWorkspace": "Pin to workspace",
+          "pinGlobal": "Pin everywhere",
+          "unpin": "Unpin"
+        }
+      }
+    },
+    "terminal": {
+      "interaction": {
+        "id": {
+          "label": "Interaction id"
+        },
+        "sessionId": {
+          "label": "Session"
+        },
+        "kind": {
+          "label": "Kind"
+        },
+        "status": {
+          "label": "Status"
+        },
+        "payload": {
+          "label": "Payload"
+        },
+        "answer": {
+          "label": "Answer"
+        },
+        "reason": {
+          "label": "Reason"
+        },
+        "createdAt": {
+          "label": "Created at"
+        },
+        "updatedAt": {
+          "label": "Updated at"
+        },
+        "expiresAt": {
+          "label": "Expires at"
+        }
+      }
+    }
+  },
+  "settings": {
+    "terminal": {
+      "enabled": {
+        "label": "Enabled"
+      },
+      "questionsEnabled": {
+        "label": "Questions enabled"
+      },
+      "questionTimeoutMs": {
+        "label": "Question timeout (ms)"
+      },
+      "approvalEnabled": {
+        "label": "Approval enabled"
+      },
+      "approvalTimeoutMs": {
+        "label": "Approval timeout (ms)"
+      },
+      "agentTools": {
+        "label": "Agent terminal tools"
+      },
+      "shell": {
+        "label": "Shell"
+      },
+      "shellArgs": {
+        "label": "Shell arguments"
+      },
+      "fontFamily": {
+        "label": "Font family"
+      },
+      "fontSize": {
+        "label": "Font size"
+      }
+    }
+  }
+}

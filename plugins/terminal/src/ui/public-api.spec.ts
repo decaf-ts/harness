@@ -24,6 +24,7 @@ describe("@decaf-ts/harness-terminal/ui", () => {
     const typeNames: EntryTypes["length"] = 6;
     expect(typeNames).toBe(6);
     expect(Object.keys(entry).sort()).toEqual([
+      "DEFAULT_TERMINAL_SETTINGS",
       "DcfHarnessTerminalPanelService",
       "HarnessTerminalClientError",
       "HarnessTerminalHttpError",

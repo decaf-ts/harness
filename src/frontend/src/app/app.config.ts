@@ -26,7 +26,7 @@ import { FILES_TABS } from './plugins/files-tabs.provider';
 import { DcfHarnessFilesChatService } from './plugins/files-chat.provider';
 import { provideProvidersChat } from './plugins/providers-chat.provider';
 import { BROWSER_PICK_CHAT } from '@decaf-ts/harness-browser/ui/shell';
-import { DcfHarnessTerminalPanelService } from '@decaf-ts/harness-terminal/ui/shell';
+import { provideHarnessTerminal } from '@decaf-ts/harness-terminal/ui/shell';
 import { DcfHarnessPluginActivity } from './plugins/plugin-activity.provider';
 import { provideHarnessGit } from '@decaf-ts/harness-git/ui/shell';
 import { GENUI_ENGINE_SOURCE, provideGenui } from '@harness/gen-ui';
@@ -109,12 +109,11 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => void inject(DcfHarnessFilesChatService)),
     // Built at start, so the right panel knows which plugins are off before a card opens.
     provideAppInitializer(() => void inject(DcfHarnessPluginActivity)),
-    // Built at start, so terminals of the agent and pinned ones get tabs with no terminal tab open.
-    provideAppInitializer(() => void inject(DcfHarnessTerminalPanelService)),
     { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessFilesChatService },
     { provide: WORKSPACE_FILES_TABS, useValue: FILES_TABS },
     { provide: BROWSER_PICK_CHAT, useExisting: DcfHarnessComposerInsertService },
     provideHarnessGit({ fileOpener: () => (isPluginActive('files') ? FILES_TABS.openFile : undefined) }),
+    provideHarnessTerminal(),
     {
       provide: AGENT_SKILL_PREVIEW_OPENER,
       useValue: (name: string) => requestRightPanelEntry('skill.source', { name }),

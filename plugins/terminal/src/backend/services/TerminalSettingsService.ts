@@ -16,6 +16,7 @@ import type {
   TerminalSettingsPatch,
 } from "../../shared/live";
 import { TerminalError } from "../../shared/errors";
+import { terminalSettingsOf } from "../../shared/settings";
 import { TerminalEnvironment } from "../config";
 import { TerminalInteractionService } from "./TerminalInteractionService";
 import { TerminalApprovalService } from "./TerminalApprovalService";
@@ -78,7 +79,7 @@ export class TerminalSettingsService extends Service {
     const { log } = (await this.logCtx(args, "get", true)).for(this.get);
     const row = await this.ensure(...args);
     log.debug("Read terminal settings", { id: row.id });
-    return this.project(row);
+    return terminalSettingsOf(row);
   }
 
   /**
@@ -100,26 +101,13 @@ export class TerminalSettingsService extends Service {
     }
     const validated = this.validatePatch(patch);
     const current = await this.ensure(...args);
-    const previous = this.project(current);
+    const previous = terminalSettingsOf(current);
     const merged = this.merge(current, validated);
     const saved = await this.repo().update(
-      new TerminalSettings({
-        id: TERMINAL_SETTINGS_ID,
-        enabled: merged.enabled,
-        questionsEnabled: merged.questionsEnabled,
-        questionTimeoutMs: merged.questionTimeoutMs,
-        approvalEnabled: merged.approvalEnabled,
-        approvalTimeoutMs: merged.approvalTimeoutMs,
-        surfaceEnabled: merged.surfaceEnabled,
-        agentTools: merged.agentTools,
-        shell: merged.shell,
-        shellArgs: merged.shellArgs,
-        fontFamily: merged.fontFamily,
-        fontSize: merged.fontSize,
-      }),
+      new TerminalSettings(merged),
       ...ctxArgs
     );
-    const next = this.project(saved);
+    const next = terminalSettingsOf(saved);
     log.info("Updated terminal settings", {
       fields: Object.keys(validated).sort(),
     });
@@ -267,47 +255,20 @@ export class TerminalSettingsService extends Service {
     current: TerminalSettings,
     patch: Partial<TerminalSettingsData>
   ): TerminalSettingsData {
-    const base = this.project(current);
+    const base = terminalSettingsOf(current);
     return { ...base, ...patch };
   }
 
-  private defaults(): TerminalSettingsData {
-    const env = TerminalEnvironment.terminal;
-    return {
-      id: TERMINAL_SETTINGS_ID,
-      enabled: true,
-      questionsEnabled: env.questions.enabled,
-      questionTimeoutMs: env.questions.timeoutMs,
-      approvalEnabled: env.approval.enabled,
-      approvalTimeoutMs: env.approval.timeoutMs,
-      surfaceEnabled: env.surface.enabled,
-      agentTools: false,
-      shell: "",
-      shellArgs: "",
-      fontFamily: "",
-      fontSize: TERMINAL_DEFAULTS.live.fontSize.default,
-    };
-  }
-
-  private project(row: TerminalSettings): TerminalSettingsData {
-    const defaults = this.defaults();
-    return {
-      id: row.id ?? TERMINAL_SETTINGS_ID,
-      enabled: row.enabled ?? defaults.enabled,
-      questionsEnabled: row.questionsEnabled ?? defaults.questionsEnabled,
-      questionTimeoutMs: row.questionTimeoutMs ?? defaults.questionTimeoutMs,
-      approvalEnabled: row.approvalEnabled ?? defaults.approvalEnabled,
-      approvalTimeoutMs: row.approvalTimeoutMs ?? defaults.approvalTimeoutMs,
-      surfaceEnabled: row.surfaceEnabled ?? defaults.surfaceEnabled,
-      agentTools: row.agentTools === true,
-      shell: typeof row.shell === "string" ? row.shell : "",
-      shellArgs: typeof row.shellArgs === "string" ? row.shellArgs : "",
-      fontFamily: typeof row.fontFamily === "string" ? row.fontFamily : "",
-      fontSize:
-        typeof row.fontSize === "number" && Number.isFinite(row.fontSize)
-          ? row.fontSize
-          : defaults.fontSize,
-    };
+  /** The row created when there is none: the only one that takes values of the environment. */
+  private firstRow(): TerminalSettings {
+    const { questions, approval, surface } = TerminalEnvironment.terminal;
+    return new TerminalSettings({
+      questionsEnabled: questions.enabled,
+      questionTimeoutMs: questions.timeoutMs,
+      approvalEnabled: approval.enabled,
+      approvalTimeoutMs: approval.timeoutMs,
+      surfaceEnabled: surface.enabled,
+    });
   }
 
   private repo(): ModelService<TerminalSettings> {
@@ -327,24 +288,7 @@ export class TerminalSettingsService extends Service {
       return await this.repo().read(TERMINAL_SETTINGS_ID, ...args);
     } catch (error: unknown) {
       if (!(error instanceof NotFoundError)) throw error;
-      const defaults = this.defaults();
-      return this.repo().create(
-        new TerminalSettings({
-          id: TERMINAL_SETTINGS_ID,
-          enabled: defaults.enabled,
-          questionsEnabled: defaults.questionsEnabled,
-          questionTimeoutMs: defaults.questionTimeoutMs,
-          approvalEnabled: defaults.approvalEnabled,
-          approvalTimeoutMs: defaults.approvalTimeoutMs,
-          surfaceEnabled: defaults.surfaceEnabled,
-          agentTools: defaults.agentTools,
-          shell: defaults.shell,
-          shellArgs: defaults.shellArgs,
-          fontFamily: defaults.fontFamily,
-          fontSize: defaults.fontSize,
-        }),
-        ...args
-      );
+      return this.repo().create(this.firstRow(), ...args);
     }
   }
 }

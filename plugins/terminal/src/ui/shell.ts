@@ -5,5 +5,5 @@
  * @summary The full entry (`/ui`) carries the panel components; anything imported statically from it
  * lands in the first load of the client. Nothing here may import a component.
  */
-export { DcfHarnessTerminalPanelService, TERMINAL_PANEL_HOOKS } from "./panel/terminal-panel.service";
-export { TERMINAL_PANEL_ID } from "./panel/terminal-tabs";
+export { TERMINAL_PANELS, TerminalSettingsPanel } from "./panels";
+export { provideHarnessTerminal } from "./provide";

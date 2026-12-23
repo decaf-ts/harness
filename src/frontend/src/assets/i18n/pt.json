@@ -301,32 +301,6 @@
           "label": "Arquivos",
           "description": "Selecione um arquivo da navegação."
         },
-        "terminal": {
-          "label": "Terminal",
-          "description": "Execute comandos e veja a saída.",
-          "starting": "Iniciando terminal…",
-          "connected": "Conectado",
-          "disconnected": "Desconectado",
-          "exited": "Encerrado",
-          "failed": "Falha no terminal",
-          "new": "Novo terminal",
-          "reconnect": "Reconectar",
-          "emulatorLabel": "Terminal. Pressione Shift+Escape para sair dele.",
-          "reconnecting": "Reconectando…",
-          "unavailable": "O suporte ao terminal não está disponível",
-          "shellNotFound": "Shell não encontrado",
-          "limit": "Limite de terminais atingido",
-          "waiting": "O agente está aguardando",
-          "skipWait": "Ignorar espera",
-          "retry": "Tentar novamente",
-          "copy": "Copiar comando",
-          "gone": "Este terminal não existe mais",
-          "pinnedFrom": "{name} (fixado de {session})",
-          "anotherConversation": "outra conversa",
-          "pinWorkspace": "Fixar no workspace",
-          "pinGlobal": "Fixar em todo lugar",
-          "unpin": "Desafixar"
-        },
         "sites": {
           "label": "Sites",
           "description": "Veja sites, deploys e uso."
@@ -941,39 +915,7 @@
       "live": "Em direto",
       "offline": "Desligado",
       "answered": "Resposta enviada.",
-      "cancelled": "Interação cancelada.",
-      "interaction": {
-        "id": {
-          "label": "Id da interação"
-        },
-        "sessionId": {
-          "label": "Sessão"
-        },
-        "kind": {
-          "label": "Tipo"
-        },
-        "status": {
-          "label": "Estado"
-        },
-        "payload": {
-          "label": "Carga"
-        },
-        "answer": {
-          "label": "Resposta"
-        },
-        "reason": {
-          "label": "Motivo"
-        },
-        "createdAt": {
-          "label": "Criado em"
-        },
-        "updatedAt": {
-          "label": "Atualizado em"
-        },
-        "expiresAt": {
-          "label": "Expira em"
-        }
-      }
+      "cancelled": "Interação cancelada."
     },
     "atFile": {
       "header": "at-file",
@@ -2292,38 +2234,6 @@
     "expandSidebar": "Expandir barra lateral"
   },
   "settings": {
-    "terminal": {
-      "enabled": {
-        "label": "Ativado"
-      },
-      "questionsEnabled": {
-        "label": "Perguntas ativadas"
-      },
-      "questionTimeoutMs": {
-        "label": "Tempo limite das perguntas (ms)"
-      },
-      "approvalEnabled": {
-        "label": "Aprovação ativada"
-      },
-      "approvalTimeoutMs": {
-        "label": "Tempo limite da aprovação (ms)"
-      },
-      "agentTools": {
-        "label": "Ferramentas de terminal do agente"
-      },
-      "shell": {
-        "label": "Shell"
-      },
-      "shellArgs": {
-        "label": "Argumentos do shell"
-      },
-      "fontFamily": {
-        "label": "Família da fonte"
-      },
-      "fontSize": {
-        "label": "Tamanho da fonte"
-      }
-    },
     "theme": {
       "label": "Tema",
       "palette": "Paleta de cores",
