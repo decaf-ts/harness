@@ -3,30 +3,34 @@
  * @description `plugins/dummy` stays the plugin to copy: both forms of the settings page, one set of models, and screens made only
  * of settings and library components.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { settingsScreenProblems, settingsScreens } from "./settings-screen-rules";
 
 const DUMMY = resolve(__dirname, "../../../plugins/dummy");
 const read = (file: string): string => readFileSync(join(DUMMY, file), "utf8");
 const list = (folder: string): string[] =>
   readdirSync(join(DUMMY, folder), { recursive: true, encoding: "utf8" }).map((file) => `${folder}/${file}`);
 
-const ui = list("src/ui").filter((file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".spec.ts"));
 const components = readdirSync(join(DUMMY, "src/ui/components"));
 
-const PALETTE =
-  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|primary|secondary|success|warning|error|danger|white|black";
-/** What no screen of the reference has, with a line that has it. */
-const FORBIDDEN: Record<string, [pattern: RegExp, example: string]> = {
-  "a control of its own": [/<(input|button|select|textarea|table|dialog)\b|role="(switch|checkbox|dialog|combobox)"/, '<button role="switch">'],
-  "a switch outside the model": [/ngx-decaf-checkbox|DcfCheckboxComponent/, '<ngx-decaf-checkbox [switcher]="true" />'],
-  "a card that is not the one of the settings": [/ngx-decaf-card["\s>]|DcfCardComponent|\bdcf-card\b|\bshadow-/, '<ngx-decaf-card class="x">'],
-  "an empty state that is not the one of the settings": [/ngx-decaf-empty-state|DcfEmptyStateComponent/, "<ngx-decaf-empty-state />"],
-  "the confirmation of the library": [/presentModal(Confirm|Alert)|window\.confirm/, "presentModalConfirm({})"],
-  "a literal colour": [/#[0-9a-fA-F]{3,8}\b(?=[\s;"'\]])|\b(rgb|hsl|oklch|oklab)a?\(/, "color: #fff;"],
-  "a palette colour": [new RegExp(`\\b(bg|text|border|fill|stroke|ring|outline|divide|from|to)-(${PALETTE})(-\\d+)?\\b`), "text-gray-500"],
-  "a radius of its own": [/\brounded(-|\b)|border-radius/, "rounded-[7px]"],
-};
+/** Each rule broken in a copy of the plugin: file, text to find, text in its place. */
+const BROKEN: Array<[what: string, file: string, find: string, put: string]> = [
+  ["a hand-made flex row", "components/notes/notes.component.html", "<form novalidate", '<div class="flex gap-2"></div><form novalidate'],
+  ["style=", "components/notes/notes.component.html", "<form novalidate", '<form style="margin: 4px" novalidate'],
+  ["a control of another kit", "components/notes/notes.component.html", "<form novalidate", "<ion-toggle /><form novalidate"],
+  ["a surface of its own from a token", "components/ping-card/theme.ts", '"m-0 ', '"bg-[var(--x)] m-0 '],
+  ["a rule in the style sheet", "components/notes/notes.component.scss", "display: block;", "display: block; margin: 8px;"],
+  ["a grid in a theme", "components/ping-card/theme.ts", '"m-0 ', '"grid grid-cols-4 m-0 '],
+  ["a second definition of the settings", "components/notes/notes.component.ts", "@Dynamic()", "interface NotesSettings { a: string }\n@Dynamic()"],
+  ["an import of the server side", "components/notes/notes.component.ts", "import {", 'import { X } from "../../../backend/notes.service";\nimport {'],
+  ["the toast", "components/notes/notes.component.ts", "@Dynamic()", "getNgxToast();\n@Dynamic()"],
+  ["the save queue", "handlers/notes.handler.ts", "export class", "inject(DcfHarnessSettingsSaveQueueService);\nexport class"],
+  ["a handler of another base", "handlers/notes.handler.ts", "extends HarnessSettingsHandler<", "extends NgxEventHandler<"],
+  ["a component that saves by itself", "components/notes/notes.component.ts", "@Dynamic()", 'import { DUMMY_NOTES_TRANSPORT } from "../../transport/notes.transport";\n@Dynamic()'],
+  ["a class in the component", "components/guest/guest.component.ts", "cardsClass = harnessSettingsCardsClass", 'cardsClass = "flex gap-6"'],
+];
 
 describe("the dummy plugin, the reference to copy", () => {
   it("is a reference, and has both forms of the settings page: the model and the layout", () => {
@@ -43,6 +47,10 @@ describe("the dummy plugin, the reference to copy", () => {
     const layout = read("src/ui/layout/DummyLayoutModel.ts");
     expect(layout).toContain("export class DummyLayoutModel extends HarnessLayoutModel {");
     expect(layout).toContain("static readonly ownCard = true;");
+    // Drawn while the plugin is off too. The row that turns it on is of the application: no file of the plugin has it.
+    expect(layout).toContain("static readonly drawnWhileOff = true;");
+    expect(list("src/ui").filter((file) => /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts") && /name="enabled"|settings\.active|enabled!/.test(read(file)))).toEqual([]);
+    expect(read("src/shared/models/DummySettings.ts")).not.toMatch(/\benabled\b/);
     expect(layout).toContain("@uislot(DcfHarnessSettingsTabsComponent, {");
     // The card of another plugin comes by its slot: the page names no plugin.
     expect(read("src/ui/slots.ts")).toContain('"settings.dummy.card"');
@@ -63,7 +71,9 @@ describe("the dummy plugin, the reference to copy", () => {
     for (const model of ["DummySettings", "DummyNote"]) expect(read("src/backend/bundle.ts")).toContain(`expose("never")(${model});`);
     expect(list("src/ui/models")).toEqual(["src/ui/models/index.ts"]);
     expect(read("src/ui/models/index.ts")).not.toMatch(/\b(class|interface) \w+ \{|@\w+\(/);
-    const around = ui.filter((file) => file !== "src/ui/models/index.ts" && /from "[^"]*shared\/models/.test(read(file)));
+    const around = list("src/ui").filter(
+      (file) => /\.ts$/.test(file) && !/\.spec\.ts$|^src\/ui\/models\/index\.ts$/.test(file) && /from "[^"]*shared\/models/.test(read(file))
+    );
     expect(around).toEqual([]);
   });
 
@@ -78,15 +88,26 @@ describe("the dummy plugin, the reference to copy", () => {
     expect(read("src/ui/public-api.ts")).toContain(`DcfHarnessDummy${pascal}Component`);
   });
 
-  it.each(Object.entries(FORBIDDEN))("has no screen with %s", (_what, [pattern, example]) => {
-    expect(example).toMatch(pattern);
-    expect(ui.length).toBeGreaterThan(20);
-    expect(ui.filter((file) => pattern.test(read(file)))).toEqual([]);
+  it("has screens made only of settings and library components, saved by handlers of the core", () => {
+    const screens = settingsScreens(join(DUMMY, "src/ui"));
+    for (const name of ["notes", "guest", "ping-card"]) expect(screens).toContain(`components/${name}/${name}.component.html`);
+    for (const name of ["notes", "settings"]) expect(screens).toContain(`handlers/${name}.handler.ts`);
+    expect(settingsScreenProblems(DUMMY)).toEqual([]);
   });
 
-  it("asks before a delete in the modal of the harness", () => {
-    expect(read("src/ui/components/delete-dialog/delete-dialog.component.html")).toContain("<ngx-decaf-harness-modal\n");
-    expect(read("src/ui/components/notes/notes.component.html")).toContain("<ngx-decaf-harness-dummy-delete-dialog\n");
+  it.each(BROKEN)("would refuse %s", (_what, file, find, put) => {
+    const copy = mkdtempSync(join(tmpdir(), "dummy-broken-"));
+    try {
+      cpSync(join(DUMMY, "src"), join(copy, "src"), { recursive: true });
+      cpSync(join(DUMMY, "package.json"), join(copy, "package.json"));
+      const path = join(copy, "src/ui", file);
+      const text = readFileSync(path, "utf8");
+      expect(text).toContain(find);
+      writeFileSync(path, text.replace(find, put));
+      expect(settingsScreenProblems(copy).map((problem) => problem.split(":")[0])).toContain(file);
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
   });
 
   it("has the same texts in both languages", () => {
