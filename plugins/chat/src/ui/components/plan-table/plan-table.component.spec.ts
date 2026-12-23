@@ -136,7 +136,7 @@ describe('DcfHarnessChatPlanTableComponent', () => {
     expectClasses(byTestId(fixture, 'chat-plan-state-2'), chatPlanTableTheme.stateTone.pending);
   });
 
-  it('keeps every state readable on the card in every theme preset', () => {
+  it('keeps the counter and every state readable in every theme preset', () => {
     const luminance = (hex: string): number => {
       const [r, g, b] = [1, 3, 5].map((at) => {
         const c = parseInt(hex.slice(at, at + 2), 16) / 255;
@@ -151,12 +151,12 @@ describe('DcfHarnessChatPlanTableComponent', () => {
     const low: string[] = [];
     for (const [, selector, body] of blocks) {
       const tokens = Object.fromEntries(body.split(';').map((entry) => entry.split(':')));
-      for (const [status, tone] of Object.entries(chatPlanTableTheme.stateTone)) {
-        const classes = `${chatPlanTableTheme.state} ${tone}`;
+      const labels = Object.entries(chatPlanTableTheme.stateTone).map(([status, tone]) => [status, `${chatPlanTableTheme.state} ${tone}`]);
+      for (const [label, classes] of [['count', chatPlanTableTheme.count], ...labels]) {
         const text = luminance(tokens[tokenOf(classes, 'text')!]);
         const surface = luminance(tokens[tokenOf(classes, 'bg') ?? '--dcf-harness-bg-1']);
         const ratio = (Math.max(text, surface) + 0.05) / (Math.min(text, surface) + 0.05);
-        if (!(ratio >= 4.5)) low.push(`${selector} ${status} ${ratio.toFixed(2)}`);
+        if (!(ratio >= 4.5)) low.push(`${selector} ${label} ${ratio.toFixed(2)}`);
       }
     }
     expect(low).toEqual([]);

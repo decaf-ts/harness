@@ -32,7 +32,7 @@ export const chatPlanTableTheme = {
   root: 'dcf-harness-chat-plan-table min-w-0 pb-2 text-sm text-[var(--dcf-harness-fg)]',
   header: 'flex items-center gap-2 px-4 pt-3 pb-2',
   title: 'min-w-0 font-medium',
-  count: 'shrink-0 text-xs tabular-nums',
+  count: 'shrink-0 rounded-lg bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs tabular-nums text-[var(--dcf-harness-fg)]',
   table: 'w-full border-collapse',
   columnHeader:
     'border-b border-[var(--dcf-harness-color-border)] px-2 py-1 text-left text-xs font-medium text-[var(--dcf-harness-fg-muted)] first:pl-4 last:pr-4',
