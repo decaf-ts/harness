@@ -38,8 +38,8 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 | Shared contracts | `src/shared` | Pure TypeScript shared by every layer: the harness `BaseError` hierarchy, `Session`/`SessionEvent` models and event-type registry, token/statistics projections, and the `@llmProvider` decoration surface. No `node:*`, `@nestjs/*` or `@angular/*` imports; published at `@decaf-ts/harness/shared` |
 | Core runtime | `src/backend/core` | Framework-free, back-end-only runtime (server, CLI, SDK and plugin back ends): event bus, harness registry, append-only session log and state/projection folds, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry; the harness-owned AI plane (provider descriptors, pricing, global→agent→block routing/fallback, and the cost ledger) lives in `src/backend/core/ai` and `src/backend/core/cost`; the Studio agent-profile plane and the native typed-block workflow engine live in `src/backend/core/studio` and `src/backend/core/workflow` |
 | Server | `src/backend/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition; the `PluginHttpRegistry` gateway mounts plugin controllers, runtime routes, and plugin-model REST routes live |
-| Client | `src/frontend`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program): AppRoutes (`/login`, `/home`, `/workspace`, `/usage`, `/settings`, `/settings/:plugin`), root shell regions, `@uislot` page models, workspace chat/transport, settings model renderer, and plugin right-panel registry. Shared UI libraries live in `src/ui` (`@harness/slots` slot registry + outlet, `@harness/ui` harness screens, `@harness/agent` chat primitives, `@harness/gen-ui`) |
-| Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, contribution catalog, and the built-in bundles/profiles; the 35 npm-workspace packages under `plugins/*` cover the parity capability plugins (`terminal`, `workflow`, `files`, `git`, `gen-ui`, `memory`, `modlens`), AI screens (`providers`, `runners`, `usage`), board/projects/workspaces/integrations (`board`, `board-jira`, `board-github`, `projects`, `workspaces`, `extensions-marketplace`, `inbox`, `audit`), Studio (`studio-agents`, `studio-workflows`), creator, compliance/session helpers (`rewind`, `session-auto-resume`, `sandbox-bwrap`, `browser`, `evals`, `dummy`), voice dictation (`voice`), hooks and webhook ingress (`hooks`, `webhook`), and the standalone backend-only `office` package. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
+| Client | `src/frontend`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program): AppRoutes (`/login`, `/home`, `/workspace`, `/usage`, `/settings`, `/settings/:plugin`), root shell regions, `@uislot` page models, workspace chat/transport, settings model renderer, and plugin right-panel registry. Shared UI libraries live in `src/ui` (`@harness/slots` slot registry + outlet, `@harness/ui` harness screens, `@harness/gen-ui`; the chat is the plugin `@decaf-ts/harness-chat`) |
+| Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, contribution catalog, and the built-in bundles/profiles; the 36 npm-workspace packages under `plugins/*` cover the parity capability plugins (`terminal`, `workflow`, `files`, `git`, `gen-ui`, `memory`, `modlens`), AI screens (`providers`, `runners`, `usage`), board/projects/workspaces/integrations (`board`, `board-jira`, `board-github`, `projects`, `workspaces`, `extensions-marketplace`, `inbox`, `audit`), Studio (`studio-agents`, `studio-workflows`), creator, compliance/session helpers (`rewind`, `session-auto-resume`, `sandbox-bwrap`, `browser`, `evals`, `dummy`), the chat (`chat`), voice dictation (`voice`), hooks and webhook ingress (`hooks`, `webhook`), and the standalone backend-only `office` package. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
 
 ## Design principles
 
@@ -131,7 +131,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `onboard` / `patch-env` | `bin/init-env.mjs` writes `.env.local` from `.env.template`; `bin/patch-env.mjs` regenerates `src/frontend/src/environments/environment.ts` from the selected env file |
 | `init` | Install, build plugins, build library, and run onboarding |
 | `start` / `start:web` | `node bin/ng-serve.mjs` starts API + Angular dev server together (port resolution, env patch, clears the Angular cache unless `--keep-cache`, opens browser); `start:web` patches env and serves only the client on port 4220 (`cd src/frontend && ng serve --port 4220`) |
-| `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `files`, `gen-ui`, `hooks`, `inbox`, `memory`, `modlens`, `office`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `studio-agents`, `studio-workflows`, `terminal`, `usage`, `voice`, `webhook`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
+| `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `chat`, `commands`, `core`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `git`, `files`, `gen-ui`, `hooks`, `inbox`, `memory`, `modlens`, `office`, `open-with`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `skills`, `studio-agents`, `studio-workflows`, `terminal`, `usage`, `voice`, `webhook`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
 | `test:unit` | Jest over `tests/unit` and the Angular `*.spec.ts` files beside their sources under `src/frontend/src/` |
 | `test:integration` | Builds every plugin workspace first through `pretest:integration` (`npm run build:plugins`), then runs Jest over `tests/integration` (real adapters, real HTTP loopback). Direct `npx jest` runs over `tests/integration` skip that hook and still need `npm run build:plugins` first |
@@ -672,8 +672,8 @@ authenticates through the configured `HARNESS_API_TOKEN` interceptor.
 
 - **Workspace page.** The topbar carries the session tabs and new-session
   action; the sidebar lists sessions; the chat area projects
-  `AgentChatService` through `@harness/agent` and hosts the model and approval
-  selectors in the composer, plus the `@` workspace file picker backed by the
+  `ngx-decaf-harness-workspaces-chat`, which places the chat of
+  `@decaf-ts/harness-chat` and hosts the model and approval selectors in the composer, plus the `@` workspace file picker backed by the
   Files plugin index; the right panel is a tabbed host fed by
   `rightPanelEntries()` (workspace inspector and browser panel register on
   import). Page state is shared through `WorkspacePageService`, and the
@@ -747,7 +747,7 @@ mode) over `GET /terminal/interactions` and the `session/event` stream (frames
 whose `type` starts with `terminal/`), and lets an operator answer or cancel
 them through `POST /terminal/interactions/:id/{answer,cancel}`. The pre-merge
 client's `/terminal` page is not mounted in the merged `AppRoutes`; drive the
-REST routes directly or from the `@harness/agent` chat composer, and use the
+REST routes directly or from the `@decaf-ts/harness-chat/ui` chat composer, and use the
 `@decaf-ts/for-angular/terminal` secondary entry when building a dedicated
 terminal screen.
 
@@ -1200,12 +1200,9 @@ node bin/harness.cjs web
 | `FILES__SURFACE__ENABLED` | `true` | Mount `/files`. |
 
 The reusable UI (`ngx-decaf-at-file-composer`, `-picker`, `-dock`, `-settings`)
-lives in `src/ui/files` of the harness (imported through `@harness/files`); it
-wraps the existing
-`ngx-decaf-chat-composer` rather than forking it. The chat page mounts the
-at-file composer only when the files plugin is actually mounted (it probes
-`GET /files/settings`) and falls back to the default composer shell otherwise,
-so a disabled plugin never leaves a broken `@` picker.
+lives in `src/ui/files` of the harness (imported through `@harness/files`). The
+chat has its own `@` file search; `ngx-decaf-at-file-composer`, which wraps
+`ngx-decaf-harness-chat-composer`, is on no screen (`src/ui/agent/UNUSED.md`).
 
 ### Shipped plugin: `@decaf-ts/harness-genui`
 
@@ -2191,7 +2188,7 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Services and seams** — `ctx.services.provide/resolve/require/replace`, reactive `inject`, and optional logical `scope` (`extend`/`isolate`); allowed core seams are replaceable, protected seams are refused.
 - **Config** — manifest `config` schema with `ctx.config` and `ctx.onConfigChange(...)`; update at runtime via `update_config` or `POST /plugins/:id/config`.
 - **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` / `ctx.registerRoute(...)` to mount plugin HTTP surfaces live through the gateway (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it; disable unmounts them).
-- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through the `@harness/*` aliases (`@harness/ui`, `@harness/agent`, `@harness/slots`, `@harness/gen-ui`); register workspace right-panel entries through `registerRightPanelEntry`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
+- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through the `@harness/*` aliases (`@harness/ui`, `@harness/slots`, `@harness/gen-ui`) or a plugin's own `/ui` entry; register workspace right-panel entries through `registerRightPanelEntry`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.
 

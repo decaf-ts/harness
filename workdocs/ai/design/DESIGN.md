@@ -323,11 +323,11 @@ Icons are the library `ngx-decaf-icon`/Tabler set (inline SVG, `stroke-width: 1.
 
 ## Components
 
-Use `@decaf-ts/for-angular` components first (`ngx-decaf-*`), then the harness/agent components under `src/ui/*` (`@harness/ui`, `@harness/agent`, etc.). Theme class strings live in each component's `theme.ts` and combine Tailwind utilities with their `dark:` counterparts.
+Use `@decaf-ts/for-angular` components first (`ngx-decaf-*`), then the plugin components (`plugins/*/src/ui`, the chat in `@decaf-ts/harness-chat/ui`) and the harness ones under `src/ui/*` (`@harness/ui`, etc.). Theme class strings live in each component's `theme.ts` and combine Tailwind utilities with their `dark:` counterparts.
 
 ### Conversation body
 
-The workspace chat body (`harness-workspace-chat`) restyles the shared chat components through
+The workspace chat body (`ngx-decaf-harness-chat`) restyles the shared chat components through
 their `theme` inputs (AD-003) using only `--dcf-harness-*` tokens so light and dark follow the same
 palette: the user message is a right-aligned `10px` raised bubble sized to its text up to `max-width:
 min(78%, 560px)` (padding `10px 12px`, 14 px / 1.55; short words never wrap per character), the
@@ -337,20 +337,19 @@ timestamp by opacity only (150 ms ease-out, zero movement; reduced motion collap
 `0s`). Assistant action buttons stay visible at rest on every completed turn in the muted quiet style
 (hidden while that message is streaming), while the timestamp stays hover/focus-only in every row;
 the user row (copy + timestamp) is hover/focus-only. Both shared components expose visibility
-inputs: `timestampMode` on `ngx-decaf-chat-message` and `actionsMode` on
-`ngx-decaf-chat-message-actions` (`always` | `hover` | `never`, defaults `always` keep the original
+inputs: `timestampMode` on `ngx-decaf-harness-chat-message` and `actionsMode` on
+`ngx-decaf-harness-chat-message-actions` (`always` | `hover` | `never`, defaults `always` keep the original
 output); the workspace chat passes assistant `always`, user `hover`, streaming `never` and timestamp
 `hover` explicitly.
 
-Markdown assistant text renders through `ngx-decaf-chat-markdown` and `parseChatMarkdown` (no HTML
+Markdown assistant text renders through `ngx-decaf-harness-chat-markdown` and `parseChatMarkdown` (no HTML
 injection, no extra dependency): paragraphs 8 px margins, h1 subtitle size with 14/6 px margins,
 h2/h3 14 px semibold with 12/4 px margins, lists indented 16 px with 4 px item gaps, blockquotes
 with a 12 px left padding and 1 px rule, tables at 12 px with 6×10 px cells inside a horizontal
 scroll wrapper, inline code 12 px mono on the code fill with the markdown-code text token, safe
 links in the markdown-link token, and fenced code as a 768 px `10px` card with language label and
-hover/focus-revealed wrap and copy controls. Tool calls render as 20 px inline rows (shell command,
-edit diff with `+N -M` counts, generic JSON arguments/result, 22 px subagent rows with
-name/task/status); consecutive tool calls fold into "Ran N tool calls" plus the changed-file count.
+hover/focus-revealed wrap and copy controls. Tool calls render as the borderless line of the skill row (icon, label, target, chevron; the
+edit row keeps its `+N -M` counts) that opens an `ngx-decaf-card` with a bounded monospace block; consecutive tool calls fold into "Ran N tool calls" plus the changed-file count.
 Markdown paragraphs render without template whitespace (no leading space; inline code chips sit
 tight against following punctuation), and a streaming assistant answer shows its caret inline
 after the last text instead of on a new line; stopping/cancelling a turn clears the caret. Tool
@@ -373,7 +372,7 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   page/card chain height-constrained; the chat root is a parent-relative `h-full min-h-0` flex
   column (`@container`), the transcript is the only scroller, and the composer block and footer
   are `shrink-0`. The viewport subtraction `100dvh - 134px` is gone.
-- The attach button renders the shared attachment-input fallback `ngx-decaf-chat-icon name="plus"`
+- The attach button renders the shared attachment-input fallback `ngx-decaf-harness-chat-icon name="plus"`
   (Tabler `tabler-plus`) at 14 px; the workspace no longer passes the `/assets/harness/icons/plus.svg`
   mask glyph.
 - Footer row below the composer: 24 px high, 12 px top margin, muted 13 px text, 14 px Tabler
@@ -395,8 +394,8 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   `tabindex="0"`). A failed turn shows its error block and Retry under the divider. Tool rows
   stay in the assistant message below the injected-context group and the reply follows. Every
   timer, divider, row and body surface uses `--dcf-harness-*` tokens in both palettes.
-- Chat navigation rail: a new `ngx-decaf-chat-navigation` component (`DcfChatNavigationComponent`
-  in `src/ui/agent/components/chat-navigation`) renders one 20 x 2 px mark per user message at a
+- Chat navigation rail: a new `ngx-decaf-harness-chat-navigation` component (`DcfHarnessChatNavigationComponent`
+  in `plugins/chat/src/ui/components/navigation`) renders one 20 x 2 px mark per user message at a
   10 px pitch in the trailing gutter beside the 768 px column; inactive marks scale to 60% in
   the muted token, the active mark is full width in the foreground token. The rail hides below
   two user messages, at 390 px and when the container is under 900 px (the right panel at 1440 px

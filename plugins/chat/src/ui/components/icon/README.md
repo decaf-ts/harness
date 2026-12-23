@@ -4,7 +4,7 @@
 
 ## Consumer API
 
-Import `DcfHarnessChatIconComponent` from `@decaf-ts/for-angular/agent`.
+Import `DcfHarnessChatIconComponent` from `@decaf-ts/harness-chat/ui`.
 
 | Signal | Type | Default | Purpose |
 | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ The library icon renders a labelled SVG with `role="img"` and `aria-label` when 
 
 ## Verification
 
-`chat-icon.component.spec.ts` contains the upstream cases (titles retained) and the generic signal, theme, palette, library-component and accessibility proofs.
+`icon.component.spec.ts` contains the upstream cases (titles retained) and the generic signal, theme, palette, library-component and accessibility proofs.
 
 `src/stories/agent/chat-icon.stories.ts` preserves the upstream Bot, User, Attachment, Loader and Labelled examples, adds the full glyph gallery, and ends with Dark mode.
 

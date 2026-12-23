@@ -5,7 +5,7 @@ metadata. It supports inline and standalone layouts plus a named projection slot
 
 ## Consumer API
 
-Import `DcfHarnessChatReasoningComponent` from `@decaf-ts/for-angular/agent`.
+Import `DcfHarnessChatReasoningComponent` from `@decaf-ts/harness-chat/ui`.
 
 | Member | Kind | Purpose |
 | --- | --- | --- |
@@ -41,6 +41,6 @@ Projected content may use `[chatReasoningContent]` and appears inside the expand
 
 ## Verification
 
-`chat-reasoning.component.spec.ts` retains all six upstream behavior tests and adds the eight
+`reasoning.component.spec.ts` retains all six upstream behavior tests and adds the eight
 generic component checks. `src/stories/agent/chat-reasoning.stories.ts` ports collapsed, expanded,
 streaming and inline stories, plus the canonical state gallery and dark mode.

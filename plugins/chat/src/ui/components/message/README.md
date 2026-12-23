@@ -5,7 +5,7 @@
 `DcfHarnessChatMessageComponent` (`ngx-decaf-harness-chat-message`) renders one conversation turn. It supports
 role-specific layout, timestamps, streamed and pending states, attachments, action chips and typed
 message parts. Text is rendered as text; tool payloads are serialized for display and are never
-interpreted as markup. The module lives in the `agent` secondary entry and is the renderer the
+interpreted as markup. The module is part of `@decaf-ts/harness-chat/ui` and is the renderer the
 chat surface uses for every transcript entry.
 
 ## Consumer API
@@ -113,7 +113,7 @@ instead of throwing.
 ## Testing
 
 ```bash
-npm run test:fast -- --include='**/chat-message.component.spec.ts'
+npm run test:frontend -- '../../../plugins/chat/src/ui/components/message/*.spec.ts'
 ```
 
 The spec proves the 25 delivered behavior tests (role classes, avatar modes, projections, part

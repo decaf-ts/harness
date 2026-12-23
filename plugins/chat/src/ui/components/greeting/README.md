@@ -2,12 +2,12 @@
 
 `DcfHarnessChatGreetingComponent` renders the empty-conversation greeting or an informational card,
 with optional projected content and a call-to-action link. It is exported from
-`@decaf-ts/for-angular/agent` as `ngx-decaf-harness-chat-greeting`.
+`@decaf-ts/harness-chat/ui` as `ngx-decaf-harness-chat-greeting`.
 
 ## Usage
 
 ```ts
-import { DcfHarnessChatGreetingComponent } from '@decaf-ts/for-angular/agent';
+import { DcfHarnessChatGreetingComponent } from '@decaf-ts/harness-chat/ui';
 ```
 
 ```html
@@ -62,7 +62,7 @@ defines the keyframes used by the entrance animation and the host's block layout
 
 ## Verification
 
-`chat-greeting.component.spec.ts` retains all seven upstream behavior tests and adds the signal,
+`greeting.component.spec.ts` retains all seven upstream behavior tests and adds the signal,
 theme, computed-style, palette, library-component and accessibility contract proofs.
 
 ## Theme and message visibility

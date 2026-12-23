@@ -1,5 +1,7 @@
 # `DcfHarnessChatCommandPopupSelectComponent`
 
+Tag: `ngx-decaf-harness-chat-command-popup-select`.
+
 Popup select opened by the `/model` and `/permission` command menu rows. It shows a focused search
 field over the loaded options, filters rows locally, opens the highlight on the option marked as the
 session's current value and emits the accepted option.
@@ -7,7 +9,7 @@ session's current value and emits the accepted option.
 ## Import
 
 ```ts
-import { DcfHarnessChatCommandPopupSelectComponent } from '@harness/agent';
+import { DcfHarnessChatCommandPopupSelectComponent } from '@decaf-ts/harness-chat/ui';
 ```
 
 ## Consumer API
@@ -42,5 +44,5 @@ import { DcfHarnessChatCommandPopupSelectComponent } from '@harness/agent';
 ## Spec
 
 ```bash
-npm run test:frontend -- '../ui/agent/components/harness-command-popup-select/*.spec.ts'
+npm run test:frontend -- '../../../plugins/chat/src/ui/components/command-popup-select/*.spec.ts'
 ```

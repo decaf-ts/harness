@@ -6,7 +6,7 @@
    see that looks like what you need. Find its component from the page: the custom tag in the
    inspector (`ngx-decaf-...`), or its text in `src/frontend/src/assets/i18n/en.json` and then the key in
    the templates.
-2. **In the harness.** `plugins/*/src/ui` and `src/ui` (`@harness/ui`, `@harness/agent`, `@harness/files`,
+2. **In the harness.** `plugins/*/src/ui` and `src/ui` (`@harness/ui`, `@harness/files`,
    `@harness/gen-ui`, `@harness/slots`):
 
 ```bash
@@ -26,12 +26,12 @@ and `theme.ts` to see what it already does before saying that it does not serve.
 | Need | Use |
 |:--|:--|
 | Context menu, row menu, small list of actions | the menu of Open with, copied: [menus and dialogs](./menus-and-dialogs.md) |
-| Selector with search, list and actions (model, effort, branch) | the panel of `src/ui/agent/components/chat-model-selector`, copied |
+| Selector with search, list and actions (model, effort, branch) | the panel of `plugins/chat/src/ui/components/model-selector`, copied |
 | Large panel that holds other content (form, list, preview, graph) | `DcfHarnessModalComponent` |
 | Confirm or alert | `presentModalConfirm` / `presentModalAlert` of the library |
 | Button, input, select, badge, tabs, search bar, empty state, progress, toast, upload | the library ones |
 | Settings page | skill `harness-settings` |
-| Markdown, code block | `chat-markdown`, `chat-code-block` |
+| Markdown, code block | `ngx-decaf-harness-chat-markdown`, `ngx-decaf-harness-chat-code-block` |
 | Diff | `plugins/git/src/ui/components/artifact-diff` (inline, one hunk) |
 | Mermaid | `genui-mermaid` |
 | Code editor, terminal | `ngx-decaf-code-editor`, the library terminal emulator |

@@ -7,7 +7,7 @@ failed-turn error block. It is presentational only: the host folds the turn and 
 
 ## Consumer API
 
-Import `DcfHarnessChatTelemetryComponent` from `@decaf-ts/for-angular/agent`.
+Import `DcfHarnessChatTelemetryComponent` from `@decaf-ts/harness-chat/ui`.
 
 | Member | Kind | Purpose |
 | --- | --- | --- |
@@ -76,6 +76,6 @@ optional `error` message.
 
 ## Verification
 
-`chat-telemetry.component.spec.ts` preserves all 13 upstream tests and adds the eight generic
+`telemetry.component.spec.ts` preserves all 13 upstream tests and adds the eight generic
 component checks, and covers the `turn` variant rows, cards, badge and failed state. `src/stories/agent/chat-telemetry.stories.ts` ports collapsed, expanded,
 single-run and empty states, with Controls, status coverage and dark mode.

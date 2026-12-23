@@ -1,11 +1,13 @@
 # `DcfHarnessChatAttachmentPreviewComponent`
 
+Tag: `ngx-decaf-harness-chat-attachment-preview`.
+
 Preview strip for files staged for the next chat message. It renders allowlisted image thumbnails, short text previews, file metadata and a remove action for each attachment.
 
 ## Import
 
 ```ts
-import { DcfHarnessChatAttachmentPreviewComponent } from '@decaf-ts/for-angular/agent';
+import { DcfHarnessChatAttachmentPreviewComponent } from '@decaf-ts/harness-chat/ui';
 ```
 
 ## Inputs and outputs

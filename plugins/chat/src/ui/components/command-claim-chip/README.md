@@ -1,5 +1,7 @@
 # `DcfHarnessChatCommandClaimChipComponent`
 
+Tag: `ngx-decaf-harness-chat-command-claim-chip`.
+
 Claim chip shown in the composer draft (projected into `chatComposerTop`) while a leading-input
 command such as `/goal` or `/feedback` waits for its arguments. It shows the claimed token, the
 localized title and the input hint; Send dispatches the command line instead of a chat message.
@@ -7,7 +9,7 @@ localized title and the input hint; Send dispatches the command line instead of 
 ## Import
 
 ```ts
-import { DcfHarnessChatCommandClaimChipComponent } from '@harness/agent';
+import { DcfHarnessChatCommandClaimChipComponent } from '@decaf-ts/harness-chat/ui';
 ```
 
 ## Consumer API
@@ -35,5 +37,5 @@ Keys: `harness.commands.claim.remove`.
 ## Spec
 
 ```bash
-npm run test:frontend -- '../ui/agent/components/harness-command-claim-chip/*.spec.ts'
+npm run test:frontend -- '../../../plugins/chat/src/ui/components/command-claim-chip/*.spec.ts'
 ```

@@ -14,7 +14,7 @@ The data lives in `DcfHarnessComposerInsertService` (`readReference` / `writeRef
 session). The Workspace chat appends the block to the sent message and removes the chip once the
 send succeeds. The list opens on hover, focus and click and closes on Escape.
 
-Contract: `harness-composer-reference-chip.component.spec.ts`, run with
+Contract: `reference-chip.component.spec.ts`, run with
 `npm run test:frontend -- '../../../plugins/chat/src/ui/components/reference-chip/*.spec.ts'`.
 
 ## Several chips

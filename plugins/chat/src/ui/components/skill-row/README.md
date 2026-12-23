@@ -4,9 +4,6 @@
 `Skill`, the skill name, chevron) that opens an `ngx-decaf-card` with the skill name in an `ngx-decaf-badge` and the text of the
 skill in a monospace, scrollable block. The line and the block are those of `ui/theme/line.ts`, shared with the tool rows. `ngx-decaf-harness-chat-message` renders it for every `skill` part, also with `groupTools` on.
 
-It replaced `ngx-decaf-chat-skill-row` of `src/ui/agent` (2026-12-23). `src/ui/harness/chat` is a temporary place:
-the owner will move it to a plugin.
-
 ## Use
 
 ```html
@@ -41,12 +38,12 @@ Plus the `IDecafComponent` members: `className`, `uid`, `locale`, `refreshing`, 
 
 ## Gotchas
 
-- Import nothing from `@harness/agent` here: `chat-message` of that entry imports this component by file, and the
-  barrel would close a cycle. Types come from `../../../agent/types`.
+- Import nothing from the barrel (`public-api.ts`) here: `message` imports this component by file, and the barrel
+  would close a cycle. Types come from `../../../shared/types`.
 - Use one of `name` / `nameError` and one of `body` / `bodyError`, never both on the same element.
 
 ## Test
 
 ```bash
-NO_COLOR=1 npm run test:frontend -- '../ui/harness/chat/skill-row/*.spec.ts'
+NO_COLOR=1 npm run test:frontend -- '../../../plugins/chat/src/ui/components/skill-row/*.spec.ts'
 ```

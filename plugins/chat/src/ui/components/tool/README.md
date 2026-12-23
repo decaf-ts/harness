@@ -5,7 +5,7 @@ The component owns disclosure presentation; the caller owns tool execution and t
 
 ## Consumer API
 
-Import `DcfHarnessChatToolComponent` from `@decaf-ts/for-angular/agent`.
+Import `DcfHarnessChatToolComponent` from `@decaf-ts/harness-chat/ui`.
 
 | Member | Kind | Purpose |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ Import `DcfHarnessChatToolComponent` from `@decaf-ts/for-angular/agent`.
 
 ## Verification
 
-`chat-tool.component.spec.ts` preserves the 12 upstream behavior tests and adds the eight generic
+`tool.component.spec.ts` preserves the 12 upstream behavior tests and adds the eight generic
 component checks for signals, theme slots, computed styles, dark palette, library controls,
 translated names, focus, and target size. `src/stories/agent/chat-tool.stories.ts` ports all six
 upstream stories and includes state and dark mode coverage.

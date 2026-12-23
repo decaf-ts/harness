@@ -57,7 +57,7 @@ The sections below that name the server or the workspace service describe what t
 
 ## Turn activity
 
-the workspace service: `turns` folds durable history and live SSE frames through
+Behind the host, the workspace service works like this: `turns` folds durable history and live SSE frames through
 `projectSessionTurns` (`@decaf-ts/harness/shared`). The component maps the Nth user message to
 the Nth turn and renders `ngx-decaf-harness-chat-telemetry variant="turn"` after that user message,
 between the user bubble and the assistant messages. The telemetry header/panel shows the timer,
@@ -139,7 +139,7 @@ the signals, so the readers update without a reload.
 ## Slash-command plane
 
 - **Menu.** Typing `/` at the draft start or pressing the composer `+` button (`data-testid="workspace-composer-plus"`, `data-action="command-menu"`) opens the same `role="listbox"` menu (`ngx-decaf-harness-chat-slash-commands`) over the composer card. The `+` button replaces the standalone attach button; `ngx-decaf-harness-chat-attachment-input` stays in the page hidden and its picker is opened by the File row. A `/` mid-text never opens the menu.
-- **Catalogue.** `DcfHarnessCommandDirectoryService` loads `GET /sessions/:id/commands` for the active session (or `GET /commands` for a new conversation, creating nothing) through `AGENT_COMMAND_TRANSPORT`, reads the merged skill catalog through the optional `AGENT_SKILL_TRANSPORT`, and invalidates on `plugin.catalog` and browser reconnect. Rows are built by `buildCommandMenuRows` (`@harness/agent`).
+- **Catalogue.** `DcfHarnessCommandDirectoryService` loads `GET /sessions/:id/commands` for the active session (or `GET /commands` for a new conversation, creating nothing) through `AGENT_COMMAND_TRANSPORT`, reads the merged skill catalog through the optional `AGENT_SKILL_TRANSPORT`, and invalidates on `plugin.catalog` and browser reconnect. Rows are built by `buildCommandMenuRows` (`@decaf-ts/harness-chat/ui`).
 - **Custom commands.** A row with the custom `definitionId` is expanded by `AGENT_COMMAND_TRANSPORT.expand` and the prompt is sent as a chat message, so the turn streams live; a refusal toasts the translated reason and keeps the draft.
 - **Client commands.** `DcfHarnessClientCommandsService` adds `/name` rows with a popup select or an action; nothing reaches the server. `/context` focuses the context meter.
 - **Skills.** User-invocable skills close the menu as the `Skills` section, sorted by name; a skill with `modelInvocable: false` carries the localized `[user only]` description prefix and a host command always wins over a skill of the same name. Accepting a skill row inserts `/<name> ` into the draft and a sent `/skill-name` line posts a chat message through `host.sendMessage` (never the command route), so the server injects the skill instructions.
@@ -152,5 +152,5 @@ the signals, so the readers update without a reload.
 ## Tests
 
 ```bash
-npm run test:frontend -- '../../../plugins/chat/src/ui/**/*.spec.ts'
+npm run test:frontend -- '../../../plugins/chat/src/ui/components/chat/*.spec.ts'
 ```

@@ -1,5 +1,7 @@
 # `DcfHarnessChatFeedbackDialogComponent`
 
+Tag: `ngx-decaf-harness-chat-feedback-dialog`.
+
 Session feedback dialog opened by a bare `/feedback` (menu pick or typed without text). It is built
 on the shared `DcfHarnessModalComponent` frame and offers the seven fixed feedback categories as
 toggleable chips plus an optional description; every field is optional.
@@ -7,7 +9,7 @@ toggleable chips plus an optional description; every field is optional.
 ## Import
 
 ```ts
-import { DcfHarnessChatFeedbackDialogComponent } from '@harness/agent';
+import { DcfHarnessChatFeedbackDialogComponent } from '@decaf-ts/harness-chat/ui';
 ```
 
 ## Consumer API
@@ -35,5 +37,5 @@ import { DcfHarnessChatFeedbackDialogComponent } from '@harness/agent';
 ## Spec
 
 ```bash
-npm run test:frontend -- '../ui/agent/components/harness-feedback-dialog/*.spec.ts'
+npm run test:frontend -- '../../../plugins/chat/src/ui/components/feedback-dialog/*.spec.ts'
 ```

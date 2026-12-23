@@ -8,7 +8,7 @@ projected content, so the consumer chooses the message component.
 
 ## Consumer API
 
-Import `DcfHarnessChatConversationComponent` from `@decaf-ts/for-angular/agent` and project message
+Import `DcfHarnessChatConversationComponent` from `@decaf-ts/harness-chat/ui` and project message
 components into its content. Use `chatConversationEmpty` for optional content inside the empty
 state.
 
@@ -52,7 +52,7 @@ The `download` output emits the filename and the generated markdown.
 ## Testing
 
 ```bash
-npm run test:fast -- --include='**/chat-conversation.component.spec.ts'
+npm run test:frontend -- '../../../plugins/chat/src/ui/components/conversation/*.spec.ts'
 ```
 
 The spec preserves the upstream test titles and proves the signal inputs, the empty and scroll

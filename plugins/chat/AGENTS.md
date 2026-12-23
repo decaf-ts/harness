@@ -3,17 +3,29 @@
 `@decaf-ts/harness-chat` (id `chat`): the chat of the harness. Layout and rules: skills `harness-plugin` and
 `harness-ui-components`.
 
+## Where things are
+
+- `src/ui/components/chat/`: `ngx-decaf-harness-chat` (`DcfHarnessChatComponent`), placed with `[host]`
+  (`HarnessChatHost`, `host.ts`); projected places `[chatComposerEnd]` and `[chatFooter]`.
+- `src/ui/components/<name>/`: its parts, tag `ngx-decaf-harness-chat-<name>`, class
+  `DcfHarnessChat<Name>Component`.
+- `src/ui/services/`: `AgentChatService`, the transports' adapters, and the `/` and `@` controllers
+  (`slash.controller.ts`, `at-file.controller.ts`). `src/ui/tokens/`: the `AGENT_*` tokens.
+- `src/ui/theme/line.ts`: the line, the card and the text block of the skill and tool rows.
+- `src/ui/provide.ts`: `provideHarnessChat`, called once by the application.
+- The Workspace page binds the chat in `plugins/workspaces/src/ui/components/chat/`.
+
 ## Boundaries
 
 - `src/shared/` is the only path of this plugin that `src/ui` may import (`@decaf-ts/harness-chat/shared`). No
   `node:*`, Nest or Angular import.
 - `src/backend/`: an empty bundle. The plugin has no table, route, tool or setting.
-- `src/ui/`: `plugin.ts` (`ChatPlugin`), the light entry `shell.ts` and `public-api.ts`. It never imports a `backend`
-  folder nor `src/frontend`.
+- `src/ui/` never imports a `backend` folder nor `src/frontend`.
+- The chat never names the workspace service, its API or the router: what it needs comes from the host.
 - The plugin is locked on: never make anything depend on it being off.
 
 ## Tests
 
 Angular specs beside `src/ui` run with `npm run test:frontend -- '../../../plugins/chat/src/ui/**/*.spec.ts'`;
-the structure tests are `tests/unit/structure/chat-plugin-structure.test.ts`, the server ones
+the structure tests are `tests/unit/structure/chat-*.test.ts`, the server ones
 `tests/integration/server/chat-plugin.test.ts`.

@@ -1,5 +1,7 @@
 # `DcfHarnessChatSlashCommandsComponent`
 
+Tag: `ngx-decaf-harness-chat-slash-commands`.
+
 Slash-command menu used by the chat composer and the workspace chat. It renders the command menu:
 on an empty query an **Add** section (File, Goal, Plan, Feedback) followed by a **Commands** section
 (Compact, Permission, Model, Export) and any plugin rows sorted by name; a typed query drops the
@@ -9,7 +11,7 @@ subsequences.
 ## Import
 
 ```ts
-import { DcfHarnessChatSlashCommandsComponent } from '@decaf-ts/for-angular/agent';
+import { DcfHarnessChatSlashCommandsComponent } from '@decaf-ts/harness-chat/ui';
 ```
 
 ## Inputs and outputs
@@ -63,5 +65,5 @@ only the host display rule.
 ## Spec
 
 ```bash
-npm run test:frontend -- '../ui/agent/components/chat-slash-commands/*.spec.ts'
+npm run test:frontend -- '../../../plugins/chat/src/ui/components/slash-commands/*.spec.ts'
 ```

@@ -119,7 +119,8 @@ owner decides what stays. Then add the row to the table above. `tests/unit/struc
 naming a plugin: the import of the host by the page model needs an exception there, as `WORKSPACES_CONTRACT` is.
 
 **Settings** register in another way, through the server catalogue and `decaf.plugin.settings` of `package.json`: skill
-`harness-settings`; the smallest example is `plugins/dummy`, a full one `plugins/terminal`.
+`harness-settings`; the smallest example is `plugins/dummy`, a full one `plugins/terminal`;
+`plugins/chat` is one with screens and no server side.
 
 ## What to create, and where to read how
 

@@ -7,7 +7,7 @@ inline file, folder and skill references: `@relative/path` becomes a file chip, 
 chip and `/skill` a skill chip, while the surrounding prose stays as plain text runs. A skill chip
 whose exact name is a catalog skill with a source path, when the `AGENT_SKILL_TRANSPORT` and
 `AGENT_SKILL_PREVIEW_OPENER` tokens are provided, is a real button that opens the skill source
-preview; every other chip is a plain label. The module lives in the `agent` entry and is the
+preview; every other chip is a plain label. The module is part of `@decaf-ts/harness-chat/ui` and is the
 renderer used by the chat message for user text.
 
 ## Consumer API
@@ -83,7 +83,7 @@ by the entry: `parseReferenceTokens`, `hasReferenceTokens`, `referenceBasename` 
 ## Testing
 
 ```bash
-NO_COLOR=1 npm run test:frontend -- '../ui/agent/components/chat-reference-text/*.spec.ts'
+NO_COLOR=1 npm run test:frontend -- '../../../plugins/chat/src/ui/components/reference-text/*.spec.ts'
 ```
 
 The spec proves the parser (text runs, file/folder/skill chips, word boundaries, trailing

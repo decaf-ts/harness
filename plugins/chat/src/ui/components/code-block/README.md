@@ -58,7 +58,7 @@ original source through its copy action.
 ## Testing
 
 ```bash
-npm run test:fast -- --include='**/chat-code-block.component.spec.ts'
+npm run test:frontend -- '../../../plugins/chat/src/ui/components/code-block/*.spec.ts'
 ```
 
 The spec renders the component for real and proves the tokenizer, the header precedence, the copy

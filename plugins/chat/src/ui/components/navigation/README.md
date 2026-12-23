@@ -8,7 +8,7 @@ owns no scrolling, active tracking or transcript access.
 
 ## Consumer API
 
-Import `DcfHarnessChatNavigationComponent` from `@harness/agent` (`src/ui/agent/index.ts`).
+Import `DcfHarnessChatNavigationComponent` from `@decaf-ts/harness-chat/ui`.
 
 | Member | Kind | Purpose |
 | --- | --- | --- |

@@ -6,9 +6,9 @@ Right-panel preview of one skill's raw `SKILL.md` source. It reads the bounded r
 skill named by its `name` input through `DcfHarnessSkillPreviewService` (and so through the
 optional `AGENT_SKILL_TRANSPORT` token) and renders it verbatim with the shared
 `ngx-decaf-harness-chat-code-block` component (plain, not syntax-highlighted). Loading, failed and
-truncated states are explicit. It lives in the `agent` entry (`@harness/agent`), is registered in
+truncated states are explicit. It is part of `@decaf-ts/harness-chat/ui`, is registered in
 the Workspace right panel as the hidden entry `skill.source`
-(`src/frontend/src/app/plugins/skill-source-panel.registration.ts`), and follows the media
+by the chat plugin (`plugins/chat/src/ui/panels.ts`), and follows the media
 service dark palette.
 
 ## Consumer API
@@ -59,7 +59,7 @@ source text) and `truncated` (signal, true when the server cut the source at 256
 ## Testing
 
 ```bash
-NO_COLOR=1 npm run test:frontend -- '../ui/agent/components/harness-skill-source-preview/*.spec.ts'
+NO_COLOR=1 npm run test:frontend -- '../../../plugins/chat/src/ui/components/skill-source-preview/*.spec.ts'
 ```
 
 The spec proves `[C18]` the transport read and rendered text, loading, failed (including the

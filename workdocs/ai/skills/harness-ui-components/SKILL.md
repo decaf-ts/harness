@@ -86,9 +86,14 @@ The app compiles the source. References: `plugins/dummy/src/ui` (the smallest; o
 
 The specs need no wiring: `tsconfig.spec.json` and `angular.json` already take `plugins/*/src/ui/**/*.spec.ts`.
 
+Example of what a plugin owns: the chat. `plugins/chat` holds every element of the conversation
+(`ngx-decaf-harness-chat` and its parts, such as `ngx-decaf-harness-chat-composer`, in
+`src/ui/components/<name>/`), its services and tokens, and the contracts others may read
+(`@decaf-ts/harness-chat/shared`). The page that places it binds it: `plugins/workspaces/src/ui/components/chat/`.
+
 ## What has not moved yet: `src/ui`
 
-Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/public-api.ts`), `@harness/agent`, `@harness/files`, `@harness/gen-ui` and `@harness/slots`, never through `@decaf-ts/for-angular/...`. Change it where it is. Do not add a new capability there, do not move it unless a task asks, and do not import a plugin from it. A new root entry needs the owner's word.
+Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/public-api.ts`), `@harness/files`, `@harness/gen-ui` and `@harness/slots`, never through `@decaf-ts/for-angular/...`. Change it where it is. Do not add a new capability there, do not move it unless a task asks, and do not import a plugin from it. A new root entry needs the owner's word.
 
 ## Styling
 

@@ -5,7 +5,7 @@
 ## Import
 
 ```ts
-import { DcfHarnessChatComposerComponent } from "@decaf-ts/for-angular/agent";
+import { DcfHarnessChatComposerComponent } from "@decaf-ts/harness-chat/ui";
 ```
 
 ## Usage
