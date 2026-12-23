@@ -58,6 +58,17 @@ const PARAMETERS: Record<string, any> = {
       description:
         "Optional confined local source directory (requires configured source roots).",
     },
+    parts: {
+      type: "object",
+      description:
+        "Parts of a new plugin (with `plan`); read from the prompt when omitted. The console writes no screen.",
+      additionalProperties: false,
+      properties: {
+        screen: { type: "boolean" },
+        settings: { type: "boolean" },
+        tool: { type: "boolean" },
+      },
+    },
     files: {
       type: "array",
       description:
@@ -209,6 +220,7 @@ export class HarnessImproveTool {
         const missing = requireId();
         if (missing) return { content: missing, isError: true };
         const input: PlanCreatorRequestInput = {
+          parts: args.parts,
           target: args.target,
           source: args.source,
           files: args.files,

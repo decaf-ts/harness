@@ -36,7 +36,8 @@
         "controllers",
         "models",
         "services",
-        "tools"
+        "tools",
+        "events"
       ],
       "entry": "./dist/index.js"
     }
@@ -95,7 +96,8 @@
     "@decaf-ts/logging": "^1.0.0",
     "@decaf-ts/ui-decorators": "^1.8.0",
     "@nestjs/common": "^12.5.1",
-    "reflect-metadata": "^0.2.2"
+    "reflect-metadata": "^0.2.2",
+    "typescript": "6.0.3"
   },
   "devDependencies": {
     "@decaf-ts/for-testing": "^1.4.0",

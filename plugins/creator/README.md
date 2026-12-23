@@ -63,6 +63,20 @@ The package registers the five first-party creator skills and the creator theme
 at boot (rank 50) and, after an unlock, the gated decaf-ts skill subset
 (rank 60). It has no runtime side effects until the harness allowlists it.
 
+#### What the console scaffolds
+
+The id, class, table and service keys come from the whole package name (`@acme/harness-git` gives `acme-harness-git`);
+plan refuses one already in use.
+
+A request with no `source` or `files` writes a package in the structure of `plugins/dummy`: `GET /<id>/ping`, a
+settings model with `GET`/`PUT /<id>/settings` (unless the request refuses settings) and a model tool (when asked),
+with `src/` and its compiled `dist/`. No package script runs for it, as they need the packages of the harness, which
+the confined build does not see. Once installed outside the repository it gets a `node_modules` link to them.
+
+**It has no screen and no settings page**: screens are compiled with the application, from
+`plugins/<id>/src/ui/plugin.ts`. Write a plugin with a screen in the repository. Proposals (`files`, `source`) that
+import `@decaf-ts/harness` or `harness-core` are refused by the creator policy, so they cannot carry a screen either.
+
 #### Creator console
 
 When the host bundle exposes `registerModel` and the live plugin loader

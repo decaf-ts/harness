@@ -29,14 +29,16 @@ import { bootHarnessFromLib } from "./terminal-server-support";
 const CREATOR_PLUGIN = "@decaf-ts/harness-creator";
 const CREATOR_PACKAGE_ROOT = join(process.cwd(), "plugins", "creator");
 const TARGET_PLUGIN = "harness-saa3780-localdemo";
-const TARGET_SLUG = "saa3780-localdemo";
+const TARGET_SLUG = "harness-saa3780-localdemo";
 const PING_PATH = `/${TARGET_SLUG}/ping`;
 
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-creator-runtime-apply-ws-")
 );
+// Inside the repository, so that the packages of the harness resolve from above the install folder: Jest does not
+// follow the link a scaffold installed elsewhere gets (that case: creator-scaffold.test.ts).
 const harnessHome = mkdtempSync(
-  join(tmpdir(), "harness-creator-runtime-apply-home-")
+  join(process.cwd(), ".harness-creator-runtime-apply-home-")
 );
 
 const APPROVAL_TOKEN = "saa-4861-creator-runtime-approval-token";

@@ -14,6 +14,9 @@ The core ships only `mock` (and `custom`, the slot of the user's own address). V
 in: a user registers an OpenAI-compatible endpoint in the providers settings, with no code. Write a plugin only for
 what that cannot do.
 
+Write it in the harness repository or install the package with `harness_plugins`: the creator console refuses
+proposals that import `@decaf-ts/harness/llm`.
+
 > Loading this skill does not grant permission to install or enable a plugin.
 > Enabling runs code with process trust and access to LLM credentials.
 
