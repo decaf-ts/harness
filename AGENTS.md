@@ -293,7 +293,7 @@ and pass the same list to any delegated agent:
 
 | Skill | Use it to |
 |:--|:--|
-| `harness-ui-components` | Create or place any component, screen or panel: what to reuse, wrap or create; menus, dialogs, transport; plugin UI in `plugins/<id>/src/ui`, core UI in `src/ui`; naming `DcfHarness*` |
+| `harness-ui-components` | Make any component, screen or panel: what to reuse, wrap or create; the plugin that owns it, names, folder, style, menus, dialogs, transport |
 | `harness-plugin` | Any plugin: one model shared by server and screen, decaf persistence, porting a feature, UI contributions (`@panel`/`@page`) and their slots |
 | `harness-settings` | Settings page of a plugin: model form or layout, `HarnessPlugin` contract, settings model, saving, components |
 | `decaf-angular` | Entry point for any screen, component, form, model or route with the library: read it first, it sends to the others |
@@ -337,7 +337,8 @@ Hard rules (from the library contract):
   `@decaf-ts/harness-<id>/ui`; `ui/` imports `../shared`, never `../backend`.
   What the shell needs at start comes from the plugin's light
   `ui/shell` entry; `src/frontend` reaches panel components only through a dynamic `import()` of `/ui`.
-  Only product-core UI lives in `src/ui`. `src/frontend` is only the app shell:
+  A component many plugins use lives in `plugins/core/src/ui/components/`; `src/ui` is what has not moved
+  yet. `src/frontend` is only the app shell:
   routes, registrations, boot wiring, i18n. Move existing components only when a
   task asks (skill `harness-ui-components`).
 - **Harness, gen-ui, slots, agent and core files components live in `src/ui`, not in
@@ -360,8 +361,8 @@ Hard rules (from the library contract):
   core component: it lives in `plugins/terminal/src/ui`, imported as
   `@decaf-ts/harness-terminal/ui`.
 - **One class per plugin.** `plugins/<id>/src/ui/plugin.ts` exports a class that extends `HarnessPlugin`; `bin/plugin-list.mjs`
-  writes the list the application uses (`src/frontend/src/app/plugins/plugins.generated.ts`, never edited by hand). Today only
-  the terminal works this way; the other plugins still register one by one.
+  writes the list the application uses (`src/frontend/src/app/plugins/plugins.generated.ts`, never edited by hand). Today
+  the terminal and providers plugins work this way; the other plugins still register one by one.
 - New frontend components extend or compose library components; a library
   template copied into the app is re-synced by hand and must say so in its JSDoc.
 

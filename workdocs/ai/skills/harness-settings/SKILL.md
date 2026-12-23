@@ -5,7 +5,7 @@ description: Build the settings page of a harness plugin - choose a model form o
 
 # Harness settings pages
 
-The one reference for a settings page. A feature with server and screen also loads `harness-plugin`; any component loads `harness-ui-components`.
+**This skill answers: how do I make a settings page?** What a plugin is and how it declares itself: `harness-plugin`. How to make a component: `harness-ui-components`.
 
 ## 1. Model or layout
 

@@ -5,6 +5,9 @@ description: Create, wire and enable a v2 plugin in the decaf harness (backend s
 
 # Harness plugin: create and use
 
+**This skill answers: what is a plugin and how does it declare itself?** How to make a component: `harness-ui-components`.
+How to make a settings page: `harness-settings`.
+
 A plugin is an npm package under `plugins/<name>/` (workspace) with a
 `package.json#decaf.plugin` manifest. The package owns its whole capability:
 `src/shared` (isomorphic models and contracts), `src/backend` (server side and
@@ -252,6 +255,7 @@ The Workspace right panel is a separate ordered, signal-reactive registry
 | `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey` |
 | `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab |
 | `chat-region.footer.branch` | branch seat under the chat | `hostInputs` |
+| `dock.bottom` | bottom part of the Workspace page, one component (`src/ui/harness/workspaces/bottom/README.md`) | `hostInputs`, `settingsKey` |
 
 A tab that needs functions (one tab per item, limit, close, menu, badge, restore) carries them in one static `hooks` of its
 class: `plugins/terminal/src/ui/panels.ts`.

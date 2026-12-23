@@ -10,7 +10,8 @@ subject is `DECAF-895 <summary>`.
 - A plugin owns its UI (2026-12-21, replaces "every UI component lives in `src/ui`"). A
   component of a plugin's capability lives in `plugins/<id>/src/ui/components/<name>/`, next to
   that plugin's `src/shared` and `src/backend`, and is imported as `@decaf-ts/harness-<id>/ui`.
-  Only the product core (shell, chat, settings, theme, agent, slots, ...) lives in `src/ui`.
+  A component many plugins use lives in
+  `plugins/core/src/ui/components/`. `src/ui` is what has not moved yet (shell, chat, theme, agent, slots, ...).
   `src/frontend` is only the app shell: routes, registrations and wiring. Existing components
   in `src/ui/harness` move only through the planned migration
   (`workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`). This also applies
