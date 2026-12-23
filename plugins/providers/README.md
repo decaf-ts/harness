@@ -113,7 +113,7 @@ service.
 |:--|:--|:--|:--|
 | `openai-completions` | `{base}/chat/completions` | `{base}/models` | `authorization` |
 | `openai-responses` | `{base}/responses`, `store: false` with encrypted reasoning | `{base}/models` | `authorization` |
-| `anthropic-messages` | `{root}/v1/messages` | `{root}/v1/models?limit=1000` | `x-api-key` |
+| `anthropic-messages` | `{root}/v1/messages` | `{root}/v1/models?limit=1000` | `x-api-key`; also `authorization` on a host other than `api.anthropic.com` |
 | `google-generative-ai` | `{base}/models/{model}:streamGenerateContent` | `{base}/models?pageSize=1000`, models that generate content | `x-goog-api-key` |
 
 `{base}` is the stored address. An Anthropic address may be typed with or without `/v1`; on the public

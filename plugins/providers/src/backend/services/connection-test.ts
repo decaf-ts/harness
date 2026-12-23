@@ -17,6 +17,7 @@ import type {
 import {
   providerAddress,
   providerApiBase,
+  anthropicKeyHeaders,
   type ProviderAddressProblem,
 } from "../../shared/address";
 import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
@@ -132,11 +133,15 @@ export function providerModelsEndpoint(base: URL, protocol?: string): URL {
 }
 
 /** The key, in the header the protocol reads it from. */
-function listingHeaders(protocol: string | undefined, key: string | undefined): Record<string, string> {
+function listingHeaders(
+  protocol: string | undefined,
+  address: string,
+  key: string | undefined
+): Record<string, string> {
   const headers: Record<string, string> = { accept: "application/json" };
   if (protocol === "anthropic-messages") {
     headers["anthropic-version"] = ANTHROPIC_VERSION;
-    if (key) headers["x-api-key"] = key;
+    if (key) Object.assign(headers, anthropicKeyHeaders(address, key));
   } else if (protocol === "google-generative-ai") {
     if (key) headers["x-goog-api-key"] = key;
   } else if (key) {
@@ -436,7 +441,7 @@ async function requestListing(
       ? options.timeoutMs
       : PROVIDER_TEST_TIMEOUT_MS
   );
-  const headers = listingHeaders(options.protocol, await bearerKey(options));
+  const headers = listingHeaders(options.protocol, url, await bearerKey(options));
 
   const started = Date.now();
   const controller = new AbortController();

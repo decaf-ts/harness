@@ -19,7 +19,7 @@ import type {
   LlmRequest,
   LlmServiceConfig,
 } from "@decaf-ts/harness/llm";
-import { providerApiBase } from "../../shared/address";
+import { anthropicKeyHeaders, providerApiBase } from "../../shared/address";
 import type { ProviderProtocol } from "../../shared/models/CustomProvider";
 import { buildPrompt, toolOptions } from "./prompt";
 import { mergeMetadata, partsToKeep, type ProviderReplay, type ReplayPart } from "./replay";
@@ -270,7 +270,13 @@ export class SdkClient implements LlmClient {
         ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
         ...(request.topP !== undefined ? { topP: request.topP } : {}),
         ...(request.stop !== undefined ? { stopSequences: [request.stop].flat() } : {}),
-        headers: { ...this.config.headers, ...options.headers },
+        headers: {
+          ...this.config.headers,
+          ...options.headers,
+          ...(this.protocol === "anthropic-messages"
+            ? anthropicKeyHeaders(this.config.baseUrl, apiKey)
+            : {}),
+        },
         abortSignal: signal,
       });
       reader = stream.getReader();

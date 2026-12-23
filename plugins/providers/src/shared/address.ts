@@ -116,3 +116,20 @@ export function providerApiBase(protocol: string | undefined, address: string): 
     ? `${base}/v1beta`
     : base;
 }
+
+/**
+ * @description The headers an Anthropic-format address reads its key from
+ * @summary Anthropic reads `x-api-key`. A gateway speaking the same format may document only a
+ * bearer token, so any other host gets both. Chat, listing and tests use this one rule.
+ * @param {string} address - an address {@link providerAddress} accepted.
+ * @param {string} key - the key of the provider.
+ * @return {Record<string, string>} the key headers.
+ * @function anthropicKeyHeaders
+ * @category Providers
+ */
+export function anthropicKeyHeaders(address: string, key: string): Record<string, string> {
+  return {
+    "x-api-key": key,
+    ...(new URL(address).hostname === "api.anthropic.com" ? {} : { authorization: `Bearer ${key}` }),
+  };
+}

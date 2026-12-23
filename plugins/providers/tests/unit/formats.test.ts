@@ -373,6 +373,31 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
     executed.mockRestore();
   });
 
+  it("sends an Anthropic key as a bearer token too, except to Anthropic itself", async () => {
+    if (format !== "anthropic-messages") return;
+    const headersTo = async (address: string): Promise<Array<string | null>> => {
+      let sent = new Headers();
+      const bare = new (base as new () => any)();
+      await bare.boot({
+        provider: "row",
+        baseUrl: address,
+        model,
+        apiKey: KEY,
+        fetch: async (_url: string, init: RequestInit) => {
+          sent = new Headers(init.headers);
+          return new Response("no", { status: 418 });
+        },
+      });
+      await bare.stream(say("hi"), () => undefined).catch(() => undefined);
+      return [sent.get("x-api-key"), sent.get("authorization")];
+    };
+    expect(await headersTo("https://gateway.test/api/anthropic")).toEqual([KEY, `Bearer ${KEY}`]);
+    expect(await headersTo("https://api.anthropic.com")).toEqual([KEY, null]);
+    server.replies.push({ frames: answerText(format, "ok") });
+    await (await service(KEY)).stream(say("hi"), () => undefined);
+    expect(server.requests[0].headers["authorization"]).toBe(`Bearer ${KEY}`);
+  });
+
   it("takes the address with or without the version", async () => {
     for (const suffix of typed) {
       server.reset();
@@ -504,7 +529,10 @@ describe.each([
       expect(result.models).toEqual([record]);
       expect(server.requests[0].url).toBe(url);
       expect(server.requests[0].headers[header[0]]).toBe(header[1]);
-      expect(Boolean(server.requests[0].headers["authorization"])).toBe(header[0] === "authorization");
+      // a gateway may read the key of Anthropic as a bearer token
+      expect(server.requests[0].headers["authorization"]).toBe(
+        format === "google-generative-ai" ? undefined : `Bearer ${KEY}`
+      );
     }
     answerListing();
     await expect(testProviderConnection(options())).resolves.toMatchObject({ ok: true });
