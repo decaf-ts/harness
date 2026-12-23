@@ -277,6 +277,24 @@ describe("ProvidersService credential binding security", () => {
     }
   );
 
+  it.each([
+    ["a credential reference with no binding", { apiKey: "secretRef:UNBOUND_NAME" }],
+    ["a credential name that is not valid", { apiKey: "fake-second", credentialName: "a b" }],
+    ["the credential name of another provider", { apiKey: "fake-second", credentialName: "OTHER" }],
+  ])("keeps the stored key when a move is refused for %s", async (_case, patch) => {
+    const sent = await useFakeKeyStore("dup");
+    await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));
+
+    await expect(
+      service.update("dup", { baseUrl: "https://93.184.216.35/v1", ...patch })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+
+    expect(await service.get("dup")).toMatchObject({ baseUrl: BASE_URL, hasCredential: true });
+    sent.length = 0;
+    await service.test("dup");
+    expect(sent).toEqual(["Bearer fake-first"]);
+  });
+
   it("refuses a key whose host is not text", async () => {
     await useFakeKeyStore("dup");
     await expect(

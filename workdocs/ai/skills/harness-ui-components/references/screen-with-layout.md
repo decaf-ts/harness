@@ -63,17 +63,28 @@ It lives in `src/ui/layout/` of the plugin and is exported from `src/ui/public-a
 
 ## 2. The entry
 
+The plugin declares the section and the application reads it, as for a model form. A layout draws
+components, so its class is imported when the section opens.
+
 ```ts
-{
-  key: "providers",
-  plugin: "providers",
-  label: "settings.menu.providers",
-  component: DcfRendererComponent,
-  load: async () => ({ model: new ProvidersLayoutModel() }),
+// plugins/<id>/src/ui/panels.ts, exported by ui/shell.ts
+@panel({ id: "providers.settings", pluginId: "providers", slot: "sidebar.settings", title: "settings.menu.providers" })
+export class ProvidersSettingsPanel {
+  static readonly layout = () => import("./layout/ProvidersLayoutModel").then((m) => m.ProvidersLayoutModel);
 }
+
+// src/frontend/src/app/pages/settings/plugin-settings.registry.ts
+const PROVIDERS_PANEL = getPluginContributions(ProvidersSettingsPanel, "panel")[0];
+const PROVIDERS_ENTRY: PluginSettingsEntry = {
+  key: PROVIDERS_PANEL.pluginId!,
+  plugin: PROVIDERS_PANEL.pluginId,
+  label: PROVIDERS_PANEL.title!,
+  component: DcfRendererComponent,
+  load: async () => ({ model: new (await ProvidersSettingsPanel.layout())() }),
+};
 ```
 
-No page class and no page file in `src/frontend`: a section of the settings is only this entry.
+No page class and no page file in `src/frontend`.
 
 ## 3. The parts
 

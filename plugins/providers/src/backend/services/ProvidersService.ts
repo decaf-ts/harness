@@ -808,21 +808,15 @@ export class ProvidersService extends Service {
       );
     }
     requireKeyHost(patch.apiKey, patch.apiKeyOrigin, baseUrl);
-    const typedKey = String(patch.apiKey ?? "").trim();
-    // The key keeps its secret name, so the old address is left without it first: a failure from
-    // here on leaves no key, never the new key on the old host.
-    if (
-      typedKey &&
-      !/\s/.test(typedKey) &&
-      current.credentialRef &&
-      providerHostChanged(current.baseUrl, baseUrl)
-    ) {
-      await this.dropReference(current, ...args);
-    }
     const provisioned = await this.provisionCredential(
       current.id,
       patch.apiKey,
-      patch.credentialName
+      patch.credentialName,
+      // The key keeps its secret name, so the old address is left without it before it is
+      // written: a failure from there on leaves no key, never the new key on the old host.
+      current.credentialRef && providerHostChanged(current.baseUrl, baseUrl)
+        ? () => this.dropReference(current, ...args)
+        : undefined
     );
     const credentialRef =
       provisioned?.credentialRef ??
@@ -2070,6 +2064,7 @@ export class ProvidersService extends Service {
    * @param {unknown} apiKey - raw key or credential token supplied on write.
    * @param {unknown} credentialName - optional caller-supplied secret name for
    * raw key material.
+   * @param {Function} [beforeStore] - run once every check passed, right before a raw key is written.
    * @returns {Promise<(Object|undefined)>} the normalized credential reference
    * and optional binding id, or `undefined` when no key was supplied.
    * @throws {ProviderValidationError} when the secret store is unavailable or
@@ -2081,7 +2076,8 @@ export class ProvidersService extends Service {
   private async provisionCredential(
     providerId: string,
     apiKey: unknown,
-    credentialName: unknown
+    credentialName: unknown,
+    beforeStore?: () => Promise<void>
   ): Promise<
     { credentialRef: string; credentialBindingId?: string } | undefined
   > {
@@ -2106,6 +2102,8 @@ export class ProvidersService extends Service {
       providerId,
       name
     );
+    // Only a raw key reaches this point, and nothing below refuses it.
+    await beforeStore?.();
     await this.deps.secrets.store(name, value);
     return {
       credentialRef: credentialToken(name),
