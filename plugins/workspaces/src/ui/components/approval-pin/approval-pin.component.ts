@@ -1,22 +1,36 @@
 /**
  * @module harness-workspaces/ui/components/approval-pin
  * @description Settings row of the optional PIN of approvals.
- * @summary Off by default. Creating, changing and removing it happen in a small form of the row,
+ * @summary Off by default. Creating, changing and removing it happen in a settings form under the row,
  * never by autosave; changing or removing asks the current PIN. The server keeps only a hash and
  * answers only whether one is set.
  */
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
-import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from "@angular/core";
+import type { FormGroup } from "@angular/forms";
 import {
   DcfButtonComponent,
-  DcfInputFieldComponent,
+  DcfPinComponent,
+  DcfRendererComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsFormComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { HARNESS_UI_API_BASE } from "@harness/ui";
 import { firstValueFrom } from "rxjs";
+import {
+  ApprovalPinChangeForm,
+  ApprovalPinCreateForm,
+  ApprovalPinRemoveForm,
+} from "../../../shared/models/ApprovalPinForm.js";
 import { approvalPinTheme } from "./theme";
+
+// The form and its fields are drawn by name: the references keep the components in the build.
+void DcfHarnessSettingsFormComponent;
+void DcfPinComponent;
+
+const FORMS = { create: ApprovalPinCreateForm, change: ApprovalPinChangeForm, remove: ApprovalPinRemoveForm };
 
 /** What the open form does. */
 export type ApprovalPinAction = "create" | "change" | "remove";
@@ -30,7 +44,7 @@ export type ApprovalPinAction = "create" | "change" | "remove";
 @Component({
   selector: "ngx-decaf-harness-workspaces-approval-pin",
   standalone: true,
-  imports: [DcfButtonComponent, DcfHarnessSettingsItemComponent, DcfInputFieldComponent, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfHarnessSettingsItemComponent, DcfRendererComponent, DcfTranslatePipe],
   templateUrl: "./approval-pin.component.html",
   styleUrl: "./approval-pin.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,12 +58,27 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
   protected readonly enabled = signal<boolean | undefined>(undefined);
   /** Open form, or `null`. */
   protected readonly action = signal<ApprovalPinAction | null>(null);
-  protected readonly current = signal("");
-  protected readonly next = signal("");
-  protected readonly repeat = signal("");
   protected readonly busy = signal(false);
   /** Translation key of the last failure. */
   protected readonly error = signal<string | null>(null);
+
+  private readonly renderer = viewChild(DcfRendererComponent);
+
+  /** Model and globals of the open form. */
+  protected readonly form = computed(() => {
+    const action = this.action();
+    if (!action) return null;
+    return {
+      model: new FORMS[action](),
+      globals: {
+        operation: "create",
+        locale: "settings.workspace.approvalPin",
+        buttons: { submit: { label: action === "remove" ? "remove" : "save" }, clear: false },
+      },
+    };
+  });
+
+  protected readonly handlers = { [ComponentEventNames.Submit]: (): Promise<void> => this.save() };
 
   constructor() {
     void firstValueFrom(this.http.get<{ enabled: boolean }>(this.url)).then(
@@ -60,18 +89,15 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
 
   protected open(action: ApprovalPinAction | null): void {
     this.action.set(action);
-    this.current.set("");
-    this.next.set("");
-    this.repeat.set("");
     this.error.set(null);
   }
 
-  protected async save(event: Event): Promise<void> {
-    event.preventDefault();
+  protected async save(): Promise<void> {
     const action = this.action();
     if (!action || this.busy()) return;
-    const pin = action === "remove" ? "" : this.next();
-    if (action !== "remove" && pin !== this.repeat()) {
+    const typed = this.values();
+    const pin = action === "remove" ? "" : typed.pin;
+    if (action !== "remove" && pin !== typed.repeat) {
       this.error.set("settings.workspace.approvalPin.mismatch");
       return;
     }
@@ -79,7 +105,7 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
     this.error.set(null);
     try {
       const { enabled } = await firstValueFrom(
-        this.http.put<{ enabled: boolean }>(this.url, { pin, currentPin: this.current() })
+        this.http.put<{ enabled: boolean }>(this.url, { pin, currentPin: typed.currentPin })
       );
       this.open(null);
       this.enabled.set(enabled);
@@ -90,5 +116,12 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private values(): { currentPin: string; pin: string; repeat: string } {
+    const group = (this.renderer() as unknown as { ownedSession?: { formGroup?: FormGroup } } | undefined)
+      ?.ownedSession?.formGroup;
+    const value = (name: string): string => String(group?.get(name)?.value ?? "");
+    return { currentPin: value("currentPin"), pin: value("pin"), repeat: value("repeat") };
   }
 }

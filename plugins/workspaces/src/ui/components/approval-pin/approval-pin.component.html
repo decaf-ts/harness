@@ -2,9 +2,13 @@
   label="settings.workspace.approvalPin.label"
   [helperText]="enabled() ? 'settings.workspace.approvalPin.on' : 'settings.workspace.approvalPin.off'"
 >
-  @if (enabled() !== undefined && !action()) {
+  @if (enabled() !== undefined) {
     <div [class]="theme.actions">
-      @if (enabled()) {
+      @if (action()) {
+        <ngx-decaf-button type="button" size="small" fill="clear" data-testid="approval-pin-cancel" (clickEvent)="open(null)">
+          {{ 'settings.workspace.approvalPin.cancel' | translate }}
+        </ngx-decaf-button>
+      } @else if (enabled()) {
         <ngx-decaf-button type="button" size="small" fill="outline" data-testid="approval-pin-change" (clickEvent)="open('change')">
           {{ 'settings.workspace.approvalPin.change' | translate }}
         </ngx-decaf-button>
@@ -20,45 +24,10 @@
   }
 </ngx-decaf-harness-settings-item>
 
-@if (action(); as open_) {
-  <form [class]="theme.form" data-testid="approval-pin-form" (submit)="save($event)" (keydown.escape)="open(null)">
-    @if (open_ !== 'create') {
-      <ngx-decaf-input
-        type="password"
-        name="approval-pin-current"
-        autocomplete="off"
-        [label]="'settings.workspace.approvalPin.current' | translate"
-        [value]="current()"
-        (valueChange)="current.set('' + ($event ?? ''))"
-      />
-    }
-    @if (open_ !== 'remove') {
-      <ngx-decaf-input
-        type="password"
-        name="approval-pin-new"
-        autocomplete="new-password"
-        [label]="'settings.workspace.approvalPin.next' | translate"
-        [value]="next()"
-        (valueChange)="next.set('' + ($event ?? ''))"
-      />
-      <ngx-decaf-input
-        type="password"
-        name="approval-pin-repeat"
-        autocomplete="new-password"
-        [label]="'settings.workspace.approvalPin.repeat' | translate"
-        [value]="repeat()"
-        (valueChange)="repeat.set('' + ($event ?? ''))"
-      />
-    }
-    <div [class]="theme.actions">
-      <ngx-decaf-button type="submit" size="small" [disabled]="busy()">
-        {{ (open_ === 'remove' ? 'settings.workspace.approvalPin.remove' : 'settings.workspace.approvalPin.save') | translate }}
-      </ngx-decaf-button>
-      <ngx-decaf-button type="button" size="small" fill="clear" (clickEvent)="open(null)">
-        {{ 'settings.workspace.approvalPin.cancel' | translate }}
-      </ngx-decaf-button>
-    </div>
-  </form>
+@if (form(); as open_) {
+  <div [class]="theme.form" data-testid="approval-pin-form" (keydown.escape)="open(null)">
+    <ngx-decaf-renderer [model]="open_.model" [globals]="open_.globals" [handlers]="handlers" />
+  </div>
 }
 @if (error(); as message) {
   <p [class]="theme.error" role="alert" data-testid="approval-pin-error">{{ message | translate }}</p>

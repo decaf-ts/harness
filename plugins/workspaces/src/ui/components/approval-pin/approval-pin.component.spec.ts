@@ -17,7 +17,8 @@ describe('DcfHarnessWorkspacesApprovalPinComponent', () => {
     fixture.detectChanges();
   };
   const type = (name: string, value: string): void => {
-    const input = root().querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+    // One box per digit: what is typed in the first one spreads over the others.
+    const input = root().querySelector<HTMLInputElement>(`input[name="${name}-0"]`)!;
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
@@ -50,12 +51,12 @@ describe('DcfHarnessWorkspacesApprovalPinComponent', () => {
     await start(false);
     click('approval-pin-create');
     await settle();
-    type('approval-pin-new', '4821');
-    type('approval-pin-repeat', '4822');
+    type('pin', '4821');
+    type('repeat', '4822');
     await submit();
     expect(root().querySelector('[data-testid="approval-pin-error"]')?.textContent).toContain('mismatch');
 
-    type('approval-pin-repeat', '4821');
+    type('repeat', '4821');
     await submit();
     const request = http.expectOne('/api/workspace-settings/pin');
     expect(request.request.body).toEqual({ pin: '4821', currentPin: '' });
@@ -69,8 +70,8 @@ describe('DcfHarnessWorkspacesApprovalPinComponent', () => {
     await start(true);
     click('approval-pin-remove');
     await settle();
-    expect(root().querySelector('input[name="approval-pin-new"]')).toBeNull();
-    type('approval-pin-current', '0000');
+    expect(root().querySelector('input[name="pin-0"]')).toBeNull();
+    type('currentPin', '0000');
     await submit();
     const request = http.expectOne('/api/workspace-settings/pin');
     expect(request.request.body).toEqual({ pin: '', currentPin: '0000' });

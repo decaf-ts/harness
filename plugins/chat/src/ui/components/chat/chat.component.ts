@@ -32,6 +32,7 @@ import {
 import {
   DcfBadgeComponent,
   DcfButtonComponent,
+  DcfPinComponent,
   Dynamic,
   DcfTranslatePipe,
   NgxTranslateService,
@@ -142,6 +143,7 @@ function loadWidth(): number | null {
     DcfHarnessChatRewindDialogComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
+    DcfPinComponent,
     DcfHarnessChatAttachmentInputComponent,
     DcfHarnessChatAttachmentPreviewComponent,
     DcfHarnessChatContextMeterComponent,
@@ -245,7 +247,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   } | null>(null);
   /** Whether the confirmed roll back runs; the question stays open until it ends. */
   protected readonly rewinding = signal(false);
-  private readonly secretInput = viewChild<ElementRef<HTMLInputElement>>("secretInput");
+  protected readonly secretInput = viewChild<ElementRef<HTMLInputElement>>("secretInput");
+  protected readonly secretPin = viewChild(DcfPinComponent);
   /**
    * Request shown by the approval card, compared by interaction id: every poll brings new objects for
    * the same request, and a new payload would clear the row and the text the user already chose.
@@ -323,7 +326,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     return items;
   });
   constructor() {
-    // The box that asks for the PIN takes the keyboard.
+    // The box that asks for the token takes the keyboard; the PIN field focuses its first box itself.
     effect(() => this.secretInput()?.nativeElement.focus());
     effect(() => {
       const request = this.composerInsert.request();

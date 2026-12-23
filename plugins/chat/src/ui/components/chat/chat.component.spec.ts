@@ -179,10 +179,12 @@ describe('DcfHarnessChatComponent with any host', () => {
     chat.host.approvalSecret.set(secret);
     await chat.flush();
     const form = root().querySelector<HTMLFormElement>('[data-testid="workspace-approval-secret"]')!;
-    expect(form.querySelector('label')?.textContent).toBeTruthy();
-    form.querySelector('input')!.value = 'secret';
+    expect(form.querySelector(secret === 'pin' ? 'ngx-decaf-pin' : 'label')).toBeTruthy();
+    const input = form.querySelector('input')!;
+    input.value = '1234';
+    if (secret === 'pin') input.dispatchEvent(new Event('input', { bubbles: true }));
     form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(chat.host.submitApprovalSecret).toHaveBeenCalledExactlyOnceWith('secret');
+    expect(chat.host.submitApprovalSecret).toHaveBeenCalledExactlyOnceWith('1234');
   });
 
   it('C29 every choice of the user calls its host action once', async () => {

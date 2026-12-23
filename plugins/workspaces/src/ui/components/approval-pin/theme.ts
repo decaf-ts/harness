@@ -10,7 +10,7 @@ export interface IApprovalPinTheme {
 
 /** Tailwind classes of the approval PIN row. */
 export const approvalPinTheme = {
-  actions: "flex flex-wrap gap-2",
-  form: "flex max-w-sm flex-col gap-3 py-3",
-  error: "m-0 text-sm text-red-600 dark:text-red-400",
+  actions: "flex flex-wrap justify-end gap-2",
+  form: "border-t border-[var(--dcf-harness-color-border)]",
+  error: "m-0 px-6 py-3 text-sm text-red-600 dark:text-red-400",
 } as const satisfies IApprovalPinTheme;
