@@ -1,7 +1,7 @@
 # Voice 5a verification
 
-**Verdict**: FAIL - two small findings to close
-**Proofs**: `proofs.md` at f2063298 (no code commit after it); screen specs, server suite, both `tsc` and `eslint` run again by the Verifier at e5e1d10a
+**Verdict**: PASS
+**Proofs**: `proofs.md` at 51e96f1b; the review ran at e5e1d10a, and the fix 51e96f1b was checked again by the Verifier
 **Verifier**: independent sub-agent (author != verifier)
 
 ## Checks
@@ -20,7 +20,7 @@
 | C8 | layout `M8 says what is wrong in the card` | yes - the three texts, and a switch saves |
 | C9 | layout `M9 says when the filters do not apply` | yes - four engine cases |
 | C10 | chat `M10 keeps the send button in the capture row` | yes - red with the send button hidden |
-| C11 | mic `M11 moves the bars with the engine of the browser` | partly - red when the chosen device is opened; the denied permission with this engine is in no test (finding 1) |
+| C11 | mic `M11 moves the bars with the engine of the browser` | yes, since 51e96f1b - red when the chosen device is opened, when the `denied` rethrow is deleted, and when the recognition is not looked for first |
 | C12 | mic `M12 shows the busy bars until the text arrives` | yes - the five ways |
 | C13 | chat `M13 writes at the caret and does not send` | yes - exact draft, send not called |
 | C14 | mic and chat `M14 cancels only a recording` | yes - red when Escape ends a transcription, and when blur ends an opening |
@@ -40,8 +40,8 @@ Own examples, run as throwaway tests at HEAD, all as expected: two quick choices
 
 | Finding | Evidence | Fix | Closed |
 | --- | --- | --- | --- |
-| 1. No test holds "denied" with the browser engine | with the `denied`/`notSecure` rethrow removed from `dictation.ts:110`, all 132 screen tests stay green; the code at HEAD is right | in `M11`, reject the level microphone with `NotAllowedError`: no recognition starts and the tooltip gives the reason | |
-| 2. A browser without speech recognition is asked for the microphone before it says it has none | `dictation.ts:101-113` opens the level microphone, then `browser-speech.ts:74` throws `noRecognition`; the DSH looks for the API first and opens nothing (`MicButton.tsx:179-180`) | look for the recognition before `meter.preview` | |
+| 1. No test holds "denied" with the browser engine | with the `denied`/`notSecure` rethrow removed from `dictation.ts:110`, all 132 screen tests stay green; the code at HEAD is right | in `M11`, reject the level microphone with `NotAllowedError`: no recognition starts and the tooltip gives the reason | 51e96f1b - C11 |
+| 2. A browser without speech recognition is asked for the microphone before it says it has none | `dictation.ts:101-113` opens the level microphone, then `browser-speech.ts:74` throws `noRecognition`; the DSH looks for the API first and opens nothing (`MicButton.tsx:179-180`) | look for the recognition before `meter.preview` | 51e96f1b - C11 |
 
 ## Decided, not findings
 
