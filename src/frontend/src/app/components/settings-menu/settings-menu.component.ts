@@ -22,7 +22,8 @@ import type { IDcfMenuItem } from '@decaf-ts/for-angular';
 import { Dynamic } from '@decaf-ts/for-angular';
 import type { Model } from '@decaf-ts/decorator-validation';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
-import { HarnessError, pluginIcon } from '@decaf-ts/harness/shared';
+import { pluginIcon } from '@decaf-ts/harness/shared';
+import { SETTINGS_REQUEST_LIMIT_MS, withinLimit } from '@decaf-ts/harness-settings/ui';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
 import { PLUGIN_SETTINGS, SETTINGS_ALIASES, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import { HarnessApiClient } from '../../services/harness-api.client';
@@ -69,29 +70,7 @@ export interface SettingsRefresh {
   readonly values: Readonly<Record<string, unknown>>;
 }
 
-/**
- * Longest wait for the answer of one settings request. The API client sets no limit, and a request
- * that never answers would keep the section busy.
- */
-export const SETTINGS_REQUEST_LIMIT_MS = 30_000;
-
-/**
- * Bounds the wait for a settings request. The request itself is not cancelled; its late answer is
- * ignored.
- * @param {Promise<T>} request - Pending request.
- * @returns {Promise<T>} The answer of the request.
- * @throws {HarnessError} When the request takes longer than {@link SETTINGS_REQUEST_LIMIT_MS}.
- */
-export function withinLimit<T>(request: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new HarnessError(`The server did not answer in ${SETTINGS_REQUEST_LIMIT_MS / 1000} seconds.`)),
-      SETTINGS_REQUEST_LIMIT_MS
-    );
-  });
-  return Promise.race([request, limit]).finally(() => clearTimeout(timer));
-}
+export { SETTINGS_REQUEST_LIMIT_MS, withinLimit };
 
 /** Result of a plugin toggle, shown by the switch of a mounted settings form. */
 export interface SettingsToggle {
