@@ -387,8 +387,13 @@ export class VoiceService extends Service {
       const text = session ? await engine.stop(session) : "";
       if (this.transcriptionCancelled) this.transcriptionCancelled = false;
       else this.pendingText = text;
+    } catch (error: unknown) {
+      // The reason reaches the tooltip of the mic button through the status detail.
+      this.engineDetail = error instanceof Error ? error.message : String(error);
+      throw error;
     } finally {
       this.phase = "idle";
+      this.startedAt = 0;
     }
   }
 }

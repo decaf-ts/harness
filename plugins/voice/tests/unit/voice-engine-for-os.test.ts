@@ -15,7 +15,11 @@ interface FaceLog {
 }
 
 /** Fake of the `VoiceEngine` face the for-os module would build. */
-function fakeFace(log: FaceLog, transcriptText = "hello world") {
+function fakeFace(
+  log: FaceLog,
+  transcriptText = "hello world",
+  options: { transcriptError?: string } = {}
+) {
   let session = 0;
   return {
     probe: async (): Promise<VoiceEngineAvailability> => {
@@ -34,6 +38,7 @@ function fakeFace(log: FaceLog, transcriptText = "hello world") {
     },
     transcript: async (_context: unknown, raw: { startedAt: number }) => {
       log.transcripts.push(String(raw.startedAt));
+      if (options.transcriptError) throw new Error(options.transcriptError);
       return { text: transcriptText };
     },
     cleanup: async (_context: unknown, raw: { startedAt: number }): Promise<void> => {
@@ -46,8 +51,12 @@ function fakeFace(log: FaceLog, transcriptText = "hello world") {
 }
 
 /** Fake of the `@decaf-ts/for-os/voice` module surface the engine uses. */
-function fakeModule(log: FaceLog, transcriptText?: string) {
-  const face = fakeFace(log, transcriptText);
+function fakeModule(
+  log: FaceLog,
+  transcriptText?: string,
+  options: { transcriptError?: string } = {}
+) {
+  const face = fakeFace(log, transcriptText, options);
   return {
     createEngine: (id: string) => {
       if (id !== "native" && id !== "remote") throw new Error(`unknown engine ${id}`);
@@ -100,6 +109,21 @@ describe("for-os engine", () => {
     });
     await engine.dispose();
     expect(log.disposed).toBe(1);
+  });
+
+  it("cleans the artifacts up even when the transcription fails", async () => {
+    const log: FaceLog = { probed: 0, prepared: 0, started: 0, stopped: [], transcripts: [], cleanups: [], disposed: 0 };
+    const engine = createForOsEngine(
+      input,
+      async () => fakeModule(log, "hello world", { transcriptError: "the endpoint is down" }) as never
+    );
+    await engine.prepare();
+    const session = await engine.start();
+    await expect(engine.stop(session)).rejects.toThrow(/endpoint is down/);
+    expect(log.stopped).toEqual(["1"]);
+    expect(log.transcripts).toEqual(["1"]);
+    // No temporary recording survives a failed transcription.
+    expect(log.cleanups).toEqual(["1"]);
   });
 
   it("cancels without transcribing and leaves no artifact behind", async () => {

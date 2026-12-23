@@ -165,13 +165,17 @@ export function createForOsEngine(
   ): Promise<string> => {
     const face = await engine();
     if (!face) throw new Error("The recording engine disappeared while recording");
-    await face.face.stop(face.context, raw);
     let text = "";
-    if (keep) {
-      const transcript = await face.face.transcript(face.context, raw);
-      text = transcript.text;
+    try {
+      await face.face.stop(face.context, raw);
+      if (keep) {
+        const transcript = await face.face.transcript(face.context, raw);
+        text = transcript.text;
+      }
+    } finally {
+      // The temporary recording goes on every path, a failed transcription included.
+      await face.face.cleanup(face.context, raw);
     }
-    await face.face.cleanup(face.context, raw);
     return text;
   };
 

@@ -289,6 +289,24 @@ describe("voice service", () => {
     await voice.stop();
   });
 
+  it("a limit end that fails to transcribe names the reason in the status detail", async () => {
+    mockNextEngine = fakeEngine({ stopError: "the endpoint is down" });
+    await startSettings();
+    await voice.start();
+    await jest.advanceTimersByTimeAsync(2000);
+    await flushAsync();
+    const status = await voice.status();
+    expect(status.phase).toBe("idle");
+    expect(status.hasPendingText).toBe(false);
+    expect(status.detail).toBe("the endpoint is down");
+    // The recording is over: a next start works (the settings change rebuilds the engine).
+    mockNextEngine = fakeEngine();
+    await settings.update({ device: "mic-next" });
+    await voice.start();
+    expect((await voice.status()).phase).toBe("recording");
+    await voice.stop();
+  });
+
   it("status reflects the settings row it read, enabled or not", async () => {
     const status = await voice.status();
     expect(status.enabled).toBe(false);
