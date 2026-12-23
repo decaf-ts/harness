@@ -93,7 +93,10 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   protected readonly failure = signal<string | null>(null);
   /** Whether a key press is held down, for push-to-talk. */
   private keyDownAt = 0;
-  /** Whether this component drew the recording whose text may now be pending. */
+  /**
+   * Set when this component started a recording or saw one live in a poll; a limit-end text
+   * seen in that state is delivered by itself, without a press.
+   */
   private drewRecording = false;
   /** The automatic delivery of a limit-end text, so one limit end is asked once. */
   private delivering = false;

@@ -23,7 +23,8 @@ const VOICE_ENGINE_ID = "for-os";
  * @summary Owns the recording engine of this machine and the one recording it allows at a
  * time. A start reserves its seat synchronously, so two calls at once never make two
  * recordings; a recording ends at the settings cap and then hands its text to the stop that
- * comes later, once; a cancel ends it without text, also while it is still starting. The
+ * comes later, once; a cancel ends it without text, also while it is still starting or while
+ * its stop or limit end is transcribing. The
  * plugin going off and the server stopping run `dispose()`, which ends any recording. The
  * transcript, the audio and the key are never logged.
  * Registered as `harness-voice`.
@@ -249,8 +250,9 @@ export class VoiceService extends Service {
 
   /**
    * @description Cancels the recording without a transcript
-   * @summary Works while the recording is starting; a recording ended by the cap loses its
-   * pending text. With nothing recording it is a no-op, so the Escape key is always safe.
+   * @summary Works while the recording is starting and while its stop or limit end is
+   * transcribing, which loses the text when it lands; a recording ended by the cap loses
+   * its pending text. With nothing recording it is a no-op, so the Escape key is always safe.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<void>} resolves once the cancellation is handed over or done.
    */
