@@ -5,7 +5,7 @@ import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-t
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import { SkillSettings } from '@decaf-ts/harness/shared';
 import type { HarnessApiClient } from '../../services/harness-api.client';
-import { findPluginSettings } from './plugin-settings.registry';
+import { PLUGIN_SETTINGS, findPluginSettings } from './plugin-settings.registry';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 
 // The browser entry pulls packages the runner cannot load; its section is not looked at here.
@@ -173,10 +173,21 @@ describe('workspace settings block', () => {
 });
 
 describe('providers settings section', () => {
-  it('is the one the plugin declares, drawn as its layout', async () => {
+  it('is the layout of its plugin, which reads no settings route and saves nothing', async () => {
     const entry = findPluginSettings('providers')!;
     expect(entry).toMatchObject({ plugin: 'providers', label: 'settings.menu.providers' });
+    expect(entry.model).toBeUndefined();
+    expect(entry.save).toBeUndefined();
     const values = await entry.load!({} as never);
     expect(values['model']).toBeInstanceOf(ProvidersLayoutModel);
+  });
+});
+
+describe('settings menu', () => {
+  it('keeps each plugin section in its place', () => {
+    expect(PLUGIN_SETTINGS.map(({ key }) => key)).toEqual([
+      'general', 'hooks', 'webhooks', 'skills', 'commands', 'providers', 'browser', 'genui', 'memory',
+      'modlens', 'git', 'terminal', 'workflow',
+    ]);
   });
 });

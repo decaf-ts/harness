@@ -3,7 +3,8 @@ import { TestBed } from "@angular/core/testing";
 import { Model } from "@decaf-ts/decorator-validation";
 import { provideHarnessGit } from "@decaf-ts/harness-git/ui/shell";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
-import { ProvidersSettingsPanel, provideHarnessProviders } from "@decaf-ts/harness-providers/ui/shell";
+import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
+import { ProvidersPlugin } from "@decaf-ts/harness-providers/ui/shell";
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import { HARNESS_UI_API_BASE, HarnessUiApi, WorkspaceService } from "@harness/ui";
 import {
@@ -55,8 +56,7 @@ describe("texts of the plugins", () => {
           useValue: { workspaces: signal([]), activeSessionId: signal(null), activeWorkspaceId: signal(null) },
         },
         provideHarnessGit(),
-        provideHarnessPlugins([new TerminalPlugin()]),
-        provideHarnessProviders(),
+        provideHarnessPlugins([new TerminalPlugin(), new ProvidersPlugin()]),
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -89,7 +89,7 @@ describe("texts of the plugins", () => {
   it("keeps the texts of the providers in the plugin, in both languages", () => {
     const keys = leaves(providersEn).map(([key]) => key);
     expect(leaves(providersPt).map(([key]) => key)).toEqual(keys);
-    expect(keys).toContain(ProvidersSettingsPanel.label);
+    expect(keys).toContain(getPluginContributions(ProvidersPlugin, "panel")[0].title);
     for (const catalogue of [en, pt]) {
       const own = new Set(leaves(catalogue).map(([key]) => key));
       expect(keys.filter((key) => own.has(key))).toEqual([]);

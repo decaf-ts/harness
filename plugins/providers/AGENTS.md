@@ -14,9 +14,10 @@
   and their window), `services/`, `transport/`. It never imports `../backend`.
 - The requests about providers live once, in `src/ui/transport`. `src/ui/shell.ts`
   (`@decaf-ts/harness-providers/ui/shell`) is what the application loads at start: no component in it.
-  `ProvidersSettingsPanel` (`@panel`) declares the settings section and `provideHarnessProviders()` answers the
-  core contract `HARNESS_PROVIDERS_API` and adds the texts of `src/ui/i18n`; the core `src/ui` never imports
-  this plugin.
+  `ProvidersPlugin` (`src/ui/plugin.ts`, a `HarnessPlugin`) declares the settings section and the texts of
+  `src/ui/i18n`, and `provideHarnessProviders()` answers the core contract `HARNESS_PROVIDERS_API`; the core
+  `src/ui` never imports this plugin. `DcfHarnessProvidersService` is `providedIn: "root"`: the settings page
+  draws the section outside the injector of the plugin.
 - No vendor code: no address, model, key name or adapter of a vendor. One adapter by protocol.
 
 ## Rules

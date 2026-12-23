@@ -40,6 +40,7 @@ describe("HarnessPlugin", () => {
     }
     expect(new Bare()).toMatchObject({ id: "bare", panels: [], providers: [], texts: {} });
     expect(new Bare().settings).toBeUndefined();
+    expect(new Bare().layout).toBeUndefined();
   });
 
   it("reads its settings from its own route", async () => {

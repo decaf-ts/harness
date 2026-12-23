@@ -1,7 +1,8 @@
 /**
  * @module harness/tests/unit/structure/plugin-list.test
  * @summary The plugins of the application come from a generated list (`bin/plugin-list.mjs`): it holds every
- * plugin with `src/ui/plugin.ts`, and no other file of the application names one of them.
+ * plugin with `src/ui/plugin.ts`, and no other file of the application names one of them, the providers
+ * contract apart.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,6 +14,10 @@ const SCRIPT = join(ROOT, "bin/plugin-list.mjs");
 const APP = "src/frontend/src/app";
 const LIST = `${APP}/plugins/plugins.generated.ts`;
 
+/** What the chat, the preferences and two sections ask providers from outside the injector of the plugin. */
+const PROVIDERS_CONTRACT =
+  /^import \{ (provideHarnessProviders|ProvidersClient, providersApiOf) \} from ["']@decaf-ts\/harness-providers\/ui\/shell["'];$/gm;
+
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 const packages = readdirSync(join(ROOT, "plugins"))
   .filter((folder) => existsSync(join(ROOT, "plugins", folder, "src/ui/plugin.ts")))
@@ -20,7 +25,7 @@ const packages = readdirSync(join(ROOT, "plugins"))
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-terminal"]);
+    expect(packages).toEqual(["@decaf-ts/harness-providers", "@decaf-ts/harness-terminal"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);
   });
@@ -30,7 +35,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(read(file))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, ""))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

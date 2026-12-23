@@ -1,13 +1,11 @@
 /**
  * @module harness-providers/ui/provide
  * @description The one provider the application adds for the providers plugin.
- * @summary Answers `HARNESS_PROVIDERS_API`, which the chat and the preferences ask, with the
- * transport of the plugin, and adds the texts of the plugin.
+ * @summary Answers `HARNESS_PROVIDERS_API` with the transport of the plugin: the chat, the preferences and
+ * the Git and Workspace sections ask it from outside the injector of the plugin.
  */
-import { type EnvironmentProviders, inject, makeEnvironmentProviders, provideAppInitializer } from "@angular/core";
-import { HARNESS_PROVIDERS_API, type HarnessProvidersApi, addPluginTexts } from "@harness/ui";
-import en from "./i18n/en.json";
-import pt from "./i18n/pt.json";
+import { type EnvironmentProviders, inject, makeEnvironmentProviders } from "@angular/core";
+import { HARNESS_PROVIDERS_API, type HarnessProvidersApi } from "@harness/ui";
 import { PROVIDERS_TRANSPORT, type ProvidersTransport } from "./transport/providers.transport";
 
 /**
@@ -28,13 +26,10 @@ export function providersApiOf(transport: ProvidersTransport): HarnessProvidersA
 }
 
 /**
- * @description Registers the providers plugin in the application
+ * @description Answers the providers contract of the core; the rest of the plugin is `ProvidersPlugin`
  * @returns {EnvironmentProviders} the providers.
  * @function provideHarnessProviders
  */
 export function provideHarnessProviders(): EnvironmentProviders {
-  return makeEnvironmentProviders([
-    { provide: HARNESS_PROVIDERS_API, useFactory: () => providersApiOf(inject(PROVIDERS_TRANSPORT)) },
-    provideAppInitializer(() => addPluginTexts({ en, pt })),
-  ]);
+  return makeEnvironmentProviders([{ provide: HARNESS_PROVIDERS_API, useFactory: () => providersApiOf(inject(PROVIDERS_TRANSPORT)) }]);
 }

@@ -22,14 +22,20 @@ export type HarnessPluginSettings = Record<string, unknown>;
 /**
  * @description Base of every plugin: a plugin states what it has and overrides only the exception
  * @summary `provideHarnessPlugins` turns it on and off with the plugin of the same id on the server, and the
- * settings page draws its section, on or off.
+ * settings page draws its section, on or off: the form of `settings` or the `layout`.
  * @class HarnessPlugin
  */
 export abstract class HarnessPlugin {
   /** Id of the plugin manifest; also the key of its settings section and of its routes. */
   abstract readonly id: string;
-  /** Decorated settings model; its `@panel` gives the title and the order of the section. */
+  /** Decorated settings model, drawn as the form of the section; its `@panel` gives the title and the order of the section. */
   readonly settings?: new (...args: never[]) => Model;
+  /**
+   * Layout of the settings section, for a page that one form cannot draw; loaded when the section opens. Its title
+   * and order come from a `@panel` on the plugin class. A plugin gives `settings` or `layout`; with both, the layout
+   * is drawn and `settings` only names the fields `saveSettings` sends.
+   */
+  readonly layout?: () => Promise<new () => Model>;
   /** Classes with `@panel`; a slot the application does not have is ignored. */
   readonly panels: readonly PluginPanelClass[] = [];
   /** Texts by language, under those of the application. They stay while the plugin is off. */

@@ -411,6 +411,9 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   `ui/helpers/emulator-access.ts` (`TICKET-21-12-2026-20`); Shift+Escape moves the focus to the tab
   of the panel. The older `/terminal/pty/sessions` routes stay on the server. Root
   `package.json` declares `@xterm/xterm` and `@xterm/addon-fit`, the peers the plugin asks for.
+- Providers in the browser: `ProvidersPlugin` (`plugins/providers/src/ui/plugin.ts`) is a `HarnessPlugin` whose settings section is
+  a `layout` (title from a `@panel` on the class) instead of a `settings` model; the registry builds either kind from the generated list.
+  `provideHarnessProviders()` only answers `HARNESS_PROVIDERS_API`.
 - Terminal transport: the component resolves it once, when it opens, in this order: the
   `transport` input, the app-wide `TERMINAL_PTY_TRANSPORT` bound by
   `provideTerminalPtyTransport(Class)`, then `TerminalPtyClient` over the routes above; tabs with the

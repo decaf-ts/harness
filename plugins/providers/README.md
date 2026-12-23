@@ -427,8 +427,8 @@ By developers, for developers...
 
 ## In the application
 
-The plugin declares itself from `@decaf-ts/harness-providers/ui/shell`: `ProvidersSettingsPanel`
-(`@panel`, slot `sidebar.settings`), whose layout is imported when the section opens, and
-`provideHarnessProviders()`, which answers `HARNESS_PROVIDERS_API` and adds the texts of
-`src/ui/i18n`. A key the catalogue of `@decaf-ts/for-angular` already has would win over the plugin's,
+The plugin declares itself from `@decaf-ts/harness-providers/ui/shell`: `ProvidersPlugin`, a `HarnessPlugin`
+whose `@panel` gives the title of the settings section and whose `layout` is imported when the section opens, with
+the texts of `src/ui/i18n`. `provideHarnessProviders()` only answers `HARNESS_PROVIDERS_API`, which the chat and
+the other sections ask. A key the catalogue of `@decaf-ts/for-angular` already has would win over the plugin's,
 so none is reused.

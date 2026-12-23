@@ -9,5 +9,5 @@ export { ProvidersClient } from "./transport/providers.client";
 export type { ProvidersClientOptions } from "./transport/providers.client";
 export { PROVIDERS_TRANSPORT } from "./transport/providers.transport";
 export type { ProvidersTransport } from "./transport/providers.transport";
-export { ProvidersSettingsPanel } from "./panels";
+export { ProvidersPlugin } from "./plugin";
 export { provideHarnessProviders, providersApiOf } from "./provide";

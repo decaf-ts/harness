@@ -21,7 +21,7 @@ import {
   webhookSettingsFromValues,
 } from "@decaf-ts/harness-webhook/ui";
 import { MemorySettings } from "@decaf-ts/harness-memory/ui";
-import { ProvidersClient, ProvidersSettingsPanel, providersApiOf } from "@decaf-ts/harness-providers/ui/shell";
+import { ProvidersClient, providersApiOf } from "@decaf-ts/harness-providers/ui/shell";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
 import { GitSettingsPanel } from "@decaf-ts/harness-git/ui/shell";
@@ -167,30 +167,28 @@ const GIT_ENTRY: PluginSettingsEntry = {
     GitSettingsPanel.save({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() }, values),
 };
 
-/** Providers section, as the plugin declares it with `@panel`: a layout, which the renderer draws. */
-const PROVIDERS_PANEL = getPluginContributions(ProvidersSettingsPanel, "panel")[0];
-const PROVIDERS_ENTRY: PluginSettingsEntry = {
-  key: PROVIDERS_PANEL.pluginId!,
-  plugin: PROVIDERS_PANEL.pluginId,
-  label: PROVIDERS_PANEL.title!,
-  // Outside the form of the settings models.
-  component: DcfRendererComponent,
-  load: async () => ({ model: new (await ProvidersSettingsPanel.layout())() }),
-};
-
-/** Sections of the plugins of the generated list; the `@panel` of each settings model gives title and order. */
+/**
+ * Sections of the plugins of the generated list, sorted by the order of their `@panel`: the one of the settings
+ * model, which gives a form, or the one of the plugin class, which gives its layout.
+ */
 const PLUGIN_ENTRIES: readonly PluginSettingsEntry[] = HARNESS_PLUGINS.flatMap((plugin) => {
-  const model = plugin.settings;
-  if (!model) return [];
-  const panel = getPluginContributions(model, "panel")[0] as PanelContribution | undefined;
+  const { settings: model, layout } = plugin;
+  const declaring = layout ? plugin.constructor : model;
+  if (!declaring) return [];
+  const panel = getPluginContributions(declaring, "panel")[0] as PanelContribution | undefined;
   const target = (api: HarnessApiClient) => ({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() });
   const entry: PluginSettingsEntry = {
     key: plugin.id,
     plugin: plugin.id,
     label: panel?.title ?? plugin.id,
-    model: model as unknown as PluginSettingsModel,
-    load: (api) => plugin.loadSettings(target(api)),
-    save: async (api, values) => void (await plugin.saveSettings(target(api), values)),
+    ...(layout
+      ? // A layout is drawn by the renderer, outside the form of the settings models.
+        { component: DcfRendererComponent, load: async () => ({ model: new (await layout())() }) }
+      : {
+          model: model as unknown as PluginSettingsModel,
+          load: (api) => plugin.loadSettings(target(api)),
+          save: async (api, values) => void (await plugin.saveSettings(target(api), values)),
+        }),
   };
   return [{ entry, order: panel?.order ?? 0 }];
 })
@@ -344,7 +342,8 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
       ),
     }),
   },
-  PROVIDERS_ENTRY,
+  // Layout sections come before the hand-written plugin sections, forms after them.
+  ...PLUGIN_ENTRIES.filter((entry) => entry.component),
   {
     key: "browser",
     plugin: "browser",
@@ -390,7 +389,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     model: ModlensSettings as unknown as PluginSettingsModel,
   },
   GIT_ENTRY,
-  ...PLUGIN_ENTRIES,
+  ...PLUGIN_ENTRIES.filter((entry) => entry.model),
   {
     key: "workflow",
     plugin: "workflow",
