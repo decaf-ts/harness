@@ -13,7 +13,7 @@ Copy the **behaviour, contract and logic**. Storage, structure, names, component
 
 | There | Here |
 |:--|:--|
-| Settings file | the plugin's one settings model, [persistence](./persistence.md) |
+| Settings file | the plugin's one settings model, skill `harness-settings` |
 | JSON or database file with records | a `@table` model, one row per record |
 | What it keeps only in memory | memory here too |
 | Its dialogs, menus, selectors | the table in `harness-ui-components`, `references/which-component.md` |

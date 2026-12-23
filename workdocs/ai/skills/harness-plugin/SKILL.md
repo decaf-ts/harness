@@ -1,6 +1,6 @@
 ---
 name: harness-plugin
-description: Create, wire and enable a v2 plugin in the decaf harness (backend services/tools/controllers plus client UI contributions). Use when adding a new capability to the harness as a plugin, deciding where backend and frontend files go, attaching a panel/page to a UI slot, or registering a tool, model, controller or LLM provider. Uses plugins/dummy as the reference model.
+description: Create, wire and enable a v2 plugin in the decaf harness (backend services/tools/controllers plus client UI contributions). Use when adding a new capability to the harness as a plugin, deciding where backend and frontend files go, attaching a panel/page to a UI slot, or registering a tool, model, controller or LLM provider. Uses plugins/dummy as the reference model. Do NOT use for the settings page and settings model of a plugin (harness-settings).
 ---
 
 # Harness plugin: create and use
@@ -20,12 +20,10 @@ a new one.
 |:--|:--|:--|
 | Add a capability with server and screen | one plugin that owns both | [feature-end-to-end](./references/feature-end-to-end.md) |
 | Extend something that exists | nothing new: change the plugin that owns it | its `AGENTS.md` and README |
-| Keep settings | a field of the plugin's one settings model | [persistence](./references/persistence.md) |
+| Keep settings, or draw their page | a field of the plugin's one settings model, no component | skill `harness-settings` |
 | Keep a list of records | one `@table` model, one row per record | [persistence](./references/persistence.md) |
 | Share data between server, screen or plugins | one model or type in the owner's `src/shared` | [feature-end-to-end](./references/feature-end-to-end.md) |
 | Draw a screen, panel, menu or dialog | often nothing: reuse or wrap | skill `harness-ui-components` |
-| Draw a settings form | a decorated model, no component | skill `harness-ui-components`, `references/screen-from-model.md` |
-| Draw a settings screen with parts that work together | a layout, in `src/ui/layout/` of the plugin | skill `harness-ui-components`, `references/screen-with-layout.md` |
 | Bring a feature from another application | the same behaviour in our structure | [porting](./references/porting.md) |
 
 **A feature with data and a screen needs both skills, this one and `harness-ui-components`.** Load the
@@ -96,9 +94,7 @@ Rules from `plugins/dummy/AGENTS.md`:
   files, downloads.
 - **The models come first.** Before any service, route or screen, list everything the
   plugin remembers and where each item goes:
-  - **settings: one model per plugin.** A new option is a field of the settings model the plugin
-    already has (`FilesSettings`, `GitSettings`, `BrowserSettings`...), never a second model. A plugin
-    with settings and no settings model gets its one;
+  - **settings** go in the one settings model of the plugin (skill `harness-settings`);
   - **a list of records** (hooks of the user, trusted files, open tabs) is its own model, one row per
     record;
   - **nothing** for what does not have to come back: see the table in
@@ -107,12 +103,6 @@ Rules from `plugins/dummy/AGENTS.md`:
   A plugin with something to remember and no model is not started, however complete its routes and
   screens are. Before writing a model, say its name and what each row is; if that repeats one that
   exists, it is a field.
-- **Settings are drawn from the model** (`@uimodel`, `@uielement`): the renderer draws the form. An
-  `interface XSettings` with a hand-made form, client and transport is wrong, also when the feature
-  being ported does it that way. `ctx.config` and `POST /plugins/:id/config` are for the deployment and
-  give the initial value; what the user edits on a screen is saved in the row. Reference:
-  `plugins/webhook/src/shared/models/WebhookSettingsForm.ts` with
-  `src/backend/services/WebhookSettingsService.ts`.
 - **A name used once.** A model is registered by its class name: grep `plugins` and `src` before naming a
   class, a table or a service key. The files plugin already uses `AtFile*`.
 - **Export each service from `src/backend/index.ts`.** Imported only as a type, it is never registered and
@@ -242,13 +232,14 @@ The Workspace right panel is a separate ordered, signal-reactive registry
 **The plugin declares what it adds; the application names no plugin.**
 
 - One class per plugin, `plugins/<id>/src/ui/plugin.ts`, that extends `HarnessPlugin` (`@decaf-ts/harness-core/ui/shell`) and
-  is exported from the plugin's light `ui/shell` entry. It states `id`, `settings`, `panels`, `texts`, `providers` and `start()`,
-  and overrides `loadSettings`/`saveSettings` only when `GET`/`PUT /<id>/settings` does not serve. Reference:
-  `plugins/terminal/src/ui/plugin.ts`.
+  is exported from the plugin's light `ui/shell` entry. It states `id`, `panels`, `texts`, `providers`, `start()` and its settings
+  section (`settings` or `layout`: skill `harness-settings`). References: `plugins/terminal/src/ui/plugin.ts`,
+  `plugins/providers/src/ui/plugin.ts`.
 - `npm run plugin-list` writes the list of the application (also run by `npm start`, the builds and `test:frontend`). On and off
   follow the server: off, the screens leave and the injector of the plugin is destroyed; the texts and the dimmed card of the
   right panel stay.
-- A service of the plugin is a plain `@Injectable()` listed in `providers`: with `providedIn: "root"` it outlives the plugin.
+- A service of a panel is a plain `@Injectable()` listed in `providers`: with `providedIn: "root"` it outlives the plugin. A
+  service of the settings section is the exception (skill `harness-settings`, section 2).
 
 - One light class per panel, with `@panel` and a static `components` map from the component name to its own
   `import()`, exported from the plugin's `ui/shell`. Never a static import of a component.
@@ -262,8 +253,6 @@ The Workspace right panel is a separate ordered, signal-reactive registry
 | `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab |
 | `chat-region.footer.branch` | branch seat under the chat | `hostInputs` |
 
-The settings section needs no panel class: it is `settings` of the plugin, and the `@panel` of the model gives title and order.
-
 A tab that needs functions (one tab per item, limit, close, menu, badge, restore) carries them in one static `hooks` of its
 class: `plugins/terminal/src/ui/panels.ts`.
 
@@ -273,8 +262,7 @@ browser still register by hand in `src/frontend/src/app/plugins/*-panel.registra
 What an entry of the right panel can do (several tabs, end of a tab, menu entries, unsaved mark, badge,
 `restore`) is in `src/ui/harness/right-panel/harness-right-panel/README.md`: read it before adding one.
 
-A plugin that is off registers no route. Its settings section must open anyway, with the switch that turns it on, and load its
-values only when it is on (`src/frontend/src/app/pages/settings/plugin-settings.registry.ts`).
+A plugin that is off registers no route.
 
 The plugin only chooses `slot: "..."` in `@panel`/`@page`. There is no `@slot`
 decorator and no plugin slot registry. A new root slot needs a server-side
@@ -283,20 +271,8 @@ consumer must be wired explicitly.
 
 ### Panel body: two options
 
-1. Decorated model (no Angular code): `@panel({...})` + `@uimodel(...)` +
-   `@uielement(...)` on a `@model()` class. Rendered by `ModelRendererComponent`
-   -> `Renderable.render` -> `RenderingEngine` -> `NgxRenderingEngine`.
-   Example: `plugins/terminal/src/shared/models/TerminalSettings.ts`.
-
-   ```ts
-   @panel({ id: "x.settings", slot: "sidebar", title: "X", order: 60 })
-   @uimodel("ngx-decaf-crud-form")
-   @model()
-   export class XSettings extends Model {
-     @prop() @uielement("ngx-decaf-crud-field", { label: "Enabled", type: "boolean" })
-     enabled = true;
-   }
-   ```
+1. Decorated model, no Angular code: `@panel({...})` + `@uimodel(...)` + `@uielement(...)` on a `@model()` class. The settings
+   page of a plugin is this (skill `harness-settings`).
 
 2. Custom component: set `component: "<ComponentName>"` on the panel (dummy:
    `slot: "dock"`, `component: "DummyPluginPanelComponent"`). Needed for browser

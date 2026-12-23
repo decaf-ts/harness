@@ -37,7 +37,7 @@ design; update it with every token or menu change.
 3. Persistence: `SessionEvent` log through decaf `ModelService`; fs adapter by
    default, RAM for unit tests, CouchDB switchable by config. A plugin with settings
    has **one** settings model (`@table`); a new option is a field of it. Rules:
-   skill `harness-plugin`, `references/persistence.md`.
+   skill `harness-settings`; storage in `harness-plugin`, `references/persistence.md`.
 4. Plugins are npm packages with a `decaf.plugin` manifest, loaded by
    `PluginLoaderService` on top of `integrations-loader`; profile/bundle/patch
    layering is preserved.
@@ -126,7 +126,7 @@ global skills (`<global-ai>/skills/`). Invoke them via the `Skill` tool; on
 mandatory:** always invoke the matching one before touching its area; its rules
 override the global skills where they differ. **Creating or changing a plugin always
 starts with `harness-plugin`; any screen or panel, with `harness-ui-components`; a
-feature with data and a screen, with both.** The whole skill table is under
+feature with data and a screen, with both; a settings page or settings model, also with `harness-settings`.** The whole skill table is under
 [Frontend](#frontend-srcfrontend-rebuild-in-progress).
 
 ## Skills setup (creator plugin)
@@ -295,6 +295,7 @@ and pass the same list to any delegated agent:
 |:--|:--|
 | `harness-ui-components` | Create or place any component, screen or panel: what to reuse, wrap or create; menus, dialogs, transport; plugin UI in `plugins/<id>/src/ui`, core UI in `src/ui`; naming `DcfHarness*` |
 | `harness-plugin` | Any plugin: one model shared by server and screen, decaf persistence, porting a feature, UI contributions (`@panel`/`@page`) and their slots |
+| `harness-settings` | Settings page of a plugin: model form or layout, `HarnessPlugin` contract, settings model, saving, components |
 | `decaf-angular` | Entry point for any screen, component, form, model or route with the library: read it first, it sends to the others |
 | `decaf-angular-styling` | Any visual change: Tailwind 4, tokens, dark mode |
 | `decaf-angular-component` | Component structure: mandatory `theme.ts` class map, `@Dynamic`, naming |
@@ -306,9 +307,9 @@ and pass the same list to any delegated agent:
 | `decaf-angular-testing` | Any `*.spec.ts` |
 | `decaf-code-smells` | Before adding a class string or a wrapper element, and in every UI review |
 
-A feature with data and a screen loads `harness-plugin` **and** `harness-ui-components`.
+A feature with data and a screen loads `harness-plugin` **and** `harness-ui-components`; a settings page also loads `harness-settings`.
 The `decaf-*` skills are exact copies of the library repository: never edit them here, copy
-the folder again when the library changes. What is specific to this repository goes in the two
+the folder again when the library changes. What is specific to this repository goes in the three
 `harness-*` skills, which win here where they differ.
 
 Global skills: `frontend-design`, `angular`, `accessibility-audit`.

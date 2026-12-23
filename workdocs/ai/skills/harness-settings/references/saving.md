@@ -1,0 +1,47 @@
+# Saving a settings page
+
+## Button or on change
+
+| Page | Saves | How |
+|:--|:--|:--|
+| Model of a plugin (`settings`) | with the Update button | the page calls `saveSettings`, reads the values again and shows a toast |
+| Layout | on each change | each change is a patch sent through `DcfHarnessSettingsSaveQueueService` (`@decaf-ts/harness-core/ui`): one request at a time per key, the newest values last. Never a second queue |
+
+On change for a model form (`autosave`) exists only for the hand-written sections (General, Theme, Workspace, Files): a plugin cannot declare it.
+
+```ts
+queue.push("memory", values, (next) => api.save(next));
+```
+
+## A failed save
+
+- The base `saveSettings` rejects with the text of the server and its status.
+- The page keeps what was typed, shows a toast, and puts the message under the field it names; otherwise over the form. Name the field in the message of the server.
+- A request is given up after 30 seconds (`SETTINGS_REQUEST_LIMIT_MS`).
+- A layout shows its own failure per record (`ProviderSaveState`).
+
+## Numbers
+
+The form gives text for every input; the server takes numbers as numbers. Convert in the plugin, by overriding `saveSettings`. From `plugins/terminal/src/ui/plugin.ts`, which also sends only what differs from what it loaded:
+
+```ts
+override async saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
+  return (this.loaded = await super.saveSettings(api, { ...terminalSettingsFromValues(values, this.loaded) }));
+}
+```
+
+The conversion (`terminalSettingsFromValues`, `plugins/terminal/src/ui/transport/terminal-pty.client.ts`) leaves a blank number out and keeps zero.
+
+## What the server does
+
+- `GET`/`PUT /<id>/settings` in the controller of the plugin; a service, never the controller, reads and writes the row (`TerminalSettingsService`: `get` creates the row when there is none).
+- Validate every field of a patch: unknown names, types, ranges and paths. A refusal is a `BaseError` with status 400. The screen is not a trust boundary.
+- The service saves the row through `ModelService`: skill `harness-plugin`, `references/persistence.md`.
+
+## A field added later
+
+Rows already stored do not have it, and the adapter does not apply constructor defaults to what it reads: fill it where the row is read. A field that becomes required needs a test that a row stored without it still loads and saves.
+
+## Prove it
+
+Save, restart the server, open the page again.

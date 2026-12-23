@@ -7,7 +7,7 @@ decides where data goes. Code only knows models and `ModelService`.
 
 | Data | Where |
 |:--|:--|
-| Settings and preferences of a plugin | fields of its **one** settings model (`@table`), through `ModelService`; a new option never brings a new model |
+| Settings and preferences of a plugin | fields of its **one** settings model (`@table`), through `ModelService` (skill `harness-settings`) |
 | Lists of records: maps, imports, trust, history, per-session data | one `@table` model per kind of record, one row per record |
 | Content the user creates in the app (a note, a hook) | a field of the record |
 | A command or a skill | its `.md` file is the one place of the content; the record keeps what we know about it (scope, origin, hash, switch) |
@@ -68,20 +68,6 @@ private repo(): ModelService<SessionQuotes> {
    `read` throws `NotFoundError` for a missing row; every call passes the trailing `...args`.
 5. Validate and bound what comes from outside before it reaches the record: keys, lengths, count.
 
-## A model the screen draws
-
-- Drawn fields are `@uielement("ngx-decaf-harness-settings-item", { label, type, ... })`: no `@uilayout` grid.
-  `ngx-decaf-crud-field` (label over the field, `ngx-decaf-crud-form`) is right when the approved design of a
-  screen asks for that form, as the providers screen does; the settings pages keep `settings-item`.
-- `@required()` on every field that is always there, the stored-only ones included (`enabled`, `updatedAt`).
-  Never `required: true` inside `@uielement`. When in doubt whether it may be blank, ask the owner.
-- One constant holds the default values (`DEFAULT_BROWSER_SETTINGS`, `DEFAULT_CUSTOM_PROVIDER`). The
-  constructor applies it with `super(data); Object.assign(this, DEFAULT_X);`, and whoever fills an empty form
-  reads it. No default repeated in a field, handler or service. `super({ ...DEFAULT_X, ...data })` does not
-  work: `Model` ignores it.
-- A field that becomes required needs a test that a row stored without it still loads and saves. The adapter
-  does not apply constructor defaults to what it reads: fill it where the row is read.
-
 ## Choices
 
 - **Id with meaning.** The same name in two scopes is two records (`global:<name>`,
@@ -89,8 +75,6 @@ private repo(): ModelService<SessionQuotes> {
   that the id belongs to the caller's session or workspace.
 - **`@expose("never")`** when the row decides what may run (trust, permissions) or has bounds that
   only the service checks. Without it a generated CRUD route writes around the service.
-- **Settings** are one row with a fixed id and `@uimodel`/`@uielement`/`@panel` metadata, so the form is
-  drawn by the renderer with no component: `plugins/files/src/shared/models/FilesSettings.ts`.
 - **A model in `shared/` that must not be exposed**: `shared/` cannot import `@decaf-ts/for-nest`, so the
   bundle applies it once, `expose("never")(WebhookSettingsForm)`: `plugins/webhook/src/backend/bundle.ts`.
   A test asks the generated route and expects 404.
@@ -107,8 +91,5 @@ private repo(): ModelService<SessionQuotes> {
 | `writeFile(..., JSON.stringify(...))` in a service or store | a model |
 | A `.state.json`, `.imports.json`, `trust.json` | a model; read the old place once only when a released version, or the owner, has data there |
 | `localStorage` for something the user expects on another machine | a field of the settings model, behind the transport |
-| A second settings model in a plugin, or a model for one or two options | fields of the settings model |
-| `interface XSettings` plus a hand-made settings form and client | a settings model drawn by the renderer |
-| Settings the user edits saved through `POST /plugins/:id/config` | a settings model |
 | A plugin with settings or records and no `@table` | the models, before anything else |
 | Test only with a temporary folder | test with the RAM adapter, and the files round trip |

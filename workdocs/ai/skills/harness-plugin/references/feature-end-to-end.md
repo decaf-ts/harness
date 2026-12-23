@@ -30,7 +30,7 @@ are not written twice.
 2. `shared/`: model or contract, errors, limits.
 3. `backend/`: service with [persistence](./persistence.md), controller, bundle; tests.
 4. `ui/`: transport and component (skill `harness-ui-components`); specs.
-5. Wiring in `src/frontend`: registration, provider, i18n only.
+5. Wiring in `src/frontend`: registration, provider, i18n only. A settings section of a `HarnessPlugin` needs none (skill `harness-settings`).
 
 ## Before reporting done
 

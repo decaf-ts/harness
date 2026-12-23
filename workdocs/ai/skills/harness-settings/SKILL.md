@@ -1,0 +1,91 @@
+---
+name: harness-settings
+description: Build the settings page of a harness plugin - choose a model form or a layout, declare it on HarnessPlugin, shape the settings model, save it, and prove it. Use when creating or changing a settings page, settings screen or settings section, a settings model or its GET/PUT routes - "settings page", "plugin settings", "add an option to the settings", "tela de configurações", "página de settings", "criar settings do plugin", "nova opção nas configurações". Do NOT use for panels, menus or dialogs outside the settings page (harness-ui-components), storage of records (harness-plugin, references/persistence.md), or plugin scaffolding and backend registration (harness-plugin).
+---
+
+# Harness settings pages
+
+The one reference for a settings page. A feature with server and screen also loads `harness-plugin`; any component loads `harness-ui-components`.
+
+## 1. Model or layout
+
+A plugin chooses by how much the page must be customised.
+
+| The page | Give | Code of ours | Reference plugin | Read |
+|:--|:--|:--|:--|:--|
+| One form: fields, switches, selects | `settings`: the model | the model, no component | `terminal` (declaration), `browser` (the model class only: its registry entry is the old way) | [model](./references/model.md) |
+| Parts that work together: a list and the form of the selected item, models, buttons, windows | `layout`: a loader of a layout model | layout, components, a service | `providers` | [layout](./references/layout.md) |
+
+Start with the model. A section is not obliged to be a layout.
+
+## 2. The contract
+
+One class per plugin, `plugins/<id>/src/ui/plugin.ts`, extends `HarnessPlugin` (`@decaf-ts/harness-core/ui/shell`) and is exported by `ui/shell`.
+
+| Member | Meaning |
+|:--|:--|
+| `id` | manifest id: key of the section (`/settings/<id>`), of its routes and of the on/off state |
+| `settings` | the model class, drawn as a form; `@panel` on the model gives `title` and `order` |
+| `layout` | `() => Promise<new () => Model>`, imported when the section opens; `@panel` on the plugin class gives `title` and `order`. With both members, the layout is drawn |
+| `loadSettings(api)` | `GET /<id>/settings`; model sections only. Override to remember or convert |
+| `saveSettings(api, values)` | `PUT /<id>/settings` with the fields of the model only; model sections only |
+| `texts` | `{ en, pt }` of the plugin, under the texts of the application. They stay while the plugin is off |
+| `providers`, `start()` | the injector of the plugin, which lives while it is on |
+
+The model, from `plugins/terminal/src/ui/plugin.ts`:
+
+```ts
+export class TerminalPlugin extends HarnessPlugin {
+  readonly id = "terminal";
+  override readonly settings = TerminalSettings;
+  override readonly texts = { en, pt };
+}
+```
+
+The layout, from `plugins/providers/src/ui/plugin.ts`:
+
+```ts
+@panel({ id: "providers.settings", pluginId: "providers", slot: "sidebar.settings", title: "settings.menu.providers" })
+export class ProvidersPlugin extends HarnessPlugin {
+  readonly id = "providers";
+  override readonly texts = { en, pt };
+  override readonly layout = () => import("./layout/ProvidersLayoutModel").then((m) => m.ProvidersLayoutModel);
+}
+```
+
+Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section from that list: write no entry by hand. Layout sections come after Commands, model sections after Git, each group by `order`. A new plugin also needs the `ui` and `ui/shell` paths of `harness-ui-components` (wiring table).
+
+| With the plugin off | |
+|:--|:--|
+| The section | shows only its switch and the text `settings.off.about.<id>`; nothing is loaded |
+| The injector of the plugin | is destroyed; the texts stay |
+
+The injector: a service of a panel is a plain `@Injectable()` in `providers`, so it dies with the plugin. The settings section is drawn **outside** that injector, so a service the section injects is `@Injectable({ providedIn: "root" })` (`DcfHarnessProvidersService`): it cannot use `providers` of the plugin and must hold nothing that has to die with it. What the rest of the application asks a plugin (the chat asks providers) is a token provided in `app.config.ts` (`provideHarnessProviders()`).
+
+Old, do not copy: sections written by hand in the registry (`browser`, `webhooks`, `workflow`, `skills`, `commands`, `hooks`, `genui`, `memory`, `modlens`, `git`, the Files and Workspace groups; `genui`, `memory` and `modlens` do not even load or save). `above`, `below` and groups inside General exist only there: a plugin that needs them uses a layout.
+
+## 3 to 6
+
+| Question | Read |
+|:--|:--|
+| 3. The model: one per plugin, its fields, defaults, selects, lists | [model](./references/model.md) |
+| 4. The layout: positions, frame, traps, forms and windows inside it | [layout](./references/layout.md) |
+| 5. Saving: button or on change, failures, numbers, old rows, server checks | [saving](./references/saving.md) |
+| 6. The settings components to compose | [components](./references/components.md) |
+
+## 7. Before reporting done
+
+- One `@table` settings model, registered with `ctx.registerModel(...)`; no `interface XSettings`, hand-made form or `POST /plugins/:id/config` for what the user edits.
+- `npm run plugin-list` run; no entry written by hand; `en` and `pt` texts for title, labels and `settings.off.about.<id>`.
+- Tests, each proving one thing:
+
+| Proof | Example |
+|:--|:--|
+| Load and save through the section | `src/frontend/src/app/pages/settings/plugin-settings.registry.spec.ts`, `terminal settings section` |
+| The server refuses bad values | `tests/unit/plugins/terminal/terminal-settings-service.test.ts` |
+| What was saved survives a restart | `tests/integration/plugins/model-settings.test.ts` |
+| Off: only the switch, nothing read | `src/frontend/src/app/components/main/main.component.spec.ts`, `providers settings` |
+
+- The page was looked at in the running application, or the report says it was not.
+
+Trigger tests: should load for "create the settings of the plugin", "add an option to the terminal settings", "cria a tela de configurações"; should not for "add a right panel tab" (`harness-ui-components`), "keep a list of trusted files" (`harness-plugin`).

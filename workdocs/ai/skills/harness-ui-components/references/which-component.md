@@ -30,7 +30,7 @@ and `theme.ts` to see what it already does before saying that it does not serve.
 | Large panel that holds other content (form, list, preview, graph) | `DcfHarnessModalComponent` |
 | Confirm or alert | `presentModalConfirm` / `presentModalAlert` of the library |
 | Button, input, select, badge, tabs, search bar, empty state, progress, toast, upload | the library ones |
-| Settings form | a decorated model drawn by the renderer; no component |
+| Settings page | skill `harness-settings` |
 | Markdown, code block | `chat-markdown`, `chat-code-block` |
 | Diff | `plugins/git/src/ui/components/artifact-diff` (inline, one hunk) |
 | Mermaid | `genui-mermaid` |

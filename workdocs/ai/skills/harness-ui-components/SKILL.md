@@ -1,6 +1,6 @@
 ---
 name: harness-ui-components
-description: Where harness UI components live and how to lay them out (plugin-owned UI in plugins/<id>/src/ui, core UI in src/ui), including plugin screens and panels. Use when creating, placing or changing a UI component, screen or panel - "create a component", "plugin screen", "add a panel", "criar componente", "tela do plugin", "novo painel", "onde fica o componente". Do NOT use for component internals of the decaf library (decaf-angular-component), styling details (decaf-angular-styling), or plugin backend and registration (harness-plugin).
+description: Where harness UI components live and how to lay them out (plugin-owned UI in plugins/<id>/src/ui, core UI in src/ui), including plugin screens and panels. Use when creating, placing or changing a UI component, screen or panel - "create a component", "plugin screen", "add a panel", "criar componente", "tela do plugin", "novo painel", "onde fica o componente". Do NOT use for settings pages and settings models (harness-settings), component internals of the decaf library (decaf-angular-component), styling details (decaf-angular-styling), or plugin backend and registration (harness-plugin).
 ---
 
 # Harness UI components
@@ -19,8 +19,7 @@ component only when a task asks (the migration of `src/ui/harness` is planned in
 |:--|:--|
 | Write any component | [which-component](./references/which-component.md): what we already have, when to wrap, when a new one is allowed |
 | Add a menu, a selector, a confirmation or a large panel | [menus-and-dialogs](./references/menus-and-dialogs.md) |
-| Build the settings screen of a plugin with one form | [screen-from-model](./references/screen-from-model.md): the entry points at the model |
-| Build one with parts that work together, such as a form and its list | [screen-with-layout](./references/screen-with-layout.md) |
+| Build or change a settings page, as a form or as a layout | skill `harness-settings` |
 | Load or save data | [transport](./references/transport.md) |
 | Show or edit something the server keeps | skill `harness-plugin`, `references/feature-end-to-end.md`: the model is the one in `src/shared`, never another one here |
 | Style | `decaf-angular-styling`, and Styling below |
@@ -84,7 +83,7 @@ source, with no type shim:
 
 | File | Add |
 |:--|:--|
-| `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json`, `src/frontend/src/app/plugins/tsconfig.browser-app.json` (the Angular build) | `"@decaf-ts/harness-<id>/ui": ["../../plugins/<id>/src/ui/public-api.ts"]` in `paths` (each file has its own list) |
+| `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json`, `src/frontend/src/app/plugins/tsconfig.browser-app.json` (the Angular build) | `"@decaf-ts/harness-<id>/ui": ["../../plugins/<id>/src/ui/public-api.ts"]` and, for a `HarnessPlugin`, `"@decaf-ts/harness-<id>/ui/shell": [".../src/ui/shell.ts"]` in `paths` (each file has its own list) |
 | `src/frontend/src/app/plugins/tsconfig.browser-app.json` | the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` globs in `include`, `src/ui/**/*.spec.ts` in `exclude` |
 | `src/frontend/tsconfig.spec.json` | the plugin `src/ui/**/*.spec.ts` glob in `include` (typecheck) |
 | `src/frontend/angular.json`, `test` options | `../../../plugins/<id>/src/ui/**/*.spec.ts` in `include`, or the runner never lists the specs |
