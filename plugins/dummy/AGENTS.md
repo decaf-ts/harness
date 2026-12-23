@@ -1,18 +1,27 @@
 # AGENTS.md - dummy
 
-The smallest complete plugin: the model to copy for a new one. Rules and steps: skill `harness-plugin`
-(`workdocs/ai/skills/harness-plugin/SKILL.md`). It is only a reference: `decaf.plugin.reference` in `package.json` keeps it out of
+The plugin to copy for a new one: it follows the skills `harness-plugin`, `harness-settings` and `harness-ui-components`
+(`workdocs/ai/skills/`) to the letter. It is only a reference: `decaf.plugin.reference` in `package.json` keeps it out of
 the server and of the application, and a copy must remove that line. It has `GET /dummy/ping`, the "Click me" tab that calls
-it, the `dummy.echo` command and a settings page with two fields.
+it, the `dummy.echo` command, a list of notes and a settings page in its two forms:
+
+- **A, one card from the model**: `settings = DummySettings`.
+- **B, a layout with tabs and cards, as General**: `layout`, `DummyLayoutModel`. It is the one drawn, because a plugin with both
+  draws the layout.
+
+When to use each one and what to delete in a copy: JSDoc of `DummyPlugin` (`src/ui/plugin.ts`).
 
 ## Layout
 
-- `src/shared/`: what both sides use. No Node, Nest or Angular import. `models/DummySettings.ts` is the settings row and form.
-- `src/backend/`: `bundle.ts` registers the server side; `ping.controller.ts` is the route; `settings.controller.ts` and
-  `settings.service.ts` load, check and save the settings.
+- `src/shared/`: what both sides use. No Node, Nest or Angular import. `models/DummySettings.ts` is the settings row and
+  form; `models/DummyNote.ts` a record, one row for each note.
+- `src/backend/`: `bundle.ts` registers the server side; `ping.controller.ts` is the route; `settings.*` load, check and save the
+  settings, `notes.*` the notes.
 - `src/ui/`: the Angular side, compiled from source and left out of the `tsc` build. `shell.ts` is the light entry
   (`@decaf-ts/harness-dummy/ui/shell`) with `plugin.ts` (the `HarnessPlugin` class) and `panels.ts` (`@panel`); nothing it reaches
-  imports a component. `public-api.ts` is the full entry (`@decaf-ts/harness-dummy/ui`).
+  imports a component. `public-api.ts` is the full entry (`@decaf-ts/harness-dummy/ui`). `models/index.ts` is where the
+  screens take the models of the database from, `layout/` form B, `components/` its cards, `slots.ts` the place for a card of
+  another plugin.
 - The skill quotes these files: change both together.
 
 ## Boundaries
@@ -24,7 +33,12 @@ it, the `dummy.echo` command and a settings page with two fields.
 - No file of the application names it (`tests/unit/structure/plugin-list.test.ts`): its `src/ui` is compiled only by its specs, so
   they import `shell.ts` and `public-api.ts`.
 - A test that needs it on a server gives its folder in `pluginDirs`.
-- Two settings at most: it shows the rules, not the options.
+- It shows each rule once: one settings field of each kind (text, number, select, switch), one list, one card of another plugin.
+  Do not add a second one of anything.
+- A model has one class, in `src/shared/models/`: the server stores it and cannot import from `ui/`. `src/ui/models/index.ts` only
+  gives it to the screens.
+- A screen has only settings components of the core and library components: no control, card, colour, radius or space of its own.
+  `tests/unit/structure/dummy-reference.test.ts` checks it.
 - Theming is CSS-first: add rules to `theme/dummy.css`; never generate a theme class or convenience wrapper.
 
 ## Tests
