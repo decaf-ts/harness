@@ -182,6 +182,6 @@ Proof: run fe | Test Files
 ## Handoff
 
 - **Settled mid-build:** nothing is deleted; the unused parts are listed in `src/ui/agent/UNUSED.md` - user, 2026-12-23: "Não, não. Mas você deixa uma lista lá da raiz dele, ou uma análise com os componentes que a gente pode deletar e depois deleta"
-- **Dispatched:** batch A
-- **Boundary:** batch A done (S1, S2; C1-C9). Batch B starts with S3. Notes for it: the C2 test skips `src/ui/harness/workspaces/harness-workspace-chat/` (remove the exception after the move); `AgentChatService.transcript()` moves with the service; `plugin-list.test.ts` will need a chat contract for the imports of `app.config.ts` and the two transports.
+- **Dispatched:** batch B
+- **Boundary:** batch B done (S3; C10-C17). Batch C starts with S4. Notes: the chat is in `plugins/chat/src/{shared,ui}`, the screen in `plugins/workspaces/src/ui/components/chat/`; `provideHarnessChat` is already wired; the `skill.source` panel is in `plugins/chat/src/ui/panels.ts`; C9 now asserts a theme in each plugin folder.
 - **Abandoned:** nothing

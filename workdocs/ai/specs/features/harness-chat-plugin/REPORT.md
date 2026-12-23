@@ -23,6 +23,7 @@ Decouple first, then one mechanical move, then the visual change, then the split
 ## Tokens
 
 - implementer (batch A): not available
+- implementer (batch B): not available
 
 ## Execution
 
@@ -93,3 +94,104 @@ Decouple first, then one mechanical move, then the visual change, then the split
 **Tokens:** not available.
 
 STATUS A: DONE
+
+### Batch B
+
+**Commits**
+
+- `426ca7f9` test: close the notes of the review of batch A (`npm --prefix plugins/chat test` exits 0; C1 asserts the session id and the error; C3 tries the generated UI action with a running chat and with no transcript). The C9 note went with the move.
+- `ef23ae8a` refactor: move the chat into its plugin (195 renames, `git diff -M` shows them as moves, lowest similarity of a spec 82%). The names and import paths were rewritten by a script.
+- `7b7dd14d` test: prove the move (C10-C13, C15, C17).
+- `c9ac1fe1` feat: `provideHarnessChat` (door 5).
+- the report commit.
+
+**Done**
+
+- 27 components, 11 services, both token files, `agentMediaUrl` and the fallback pipe in `plugins/chat/src/ui`; `types`, `markdown`, `modelKey`, `providerMark` in `plugins/chat/src/shared`.
+- `harness-workspace-chat` is `DcfHarnessWorkspacesChatComponent` (`ngx-decaf-harness-workspaces-chat`) in `plugins/workspaces/src/ui/components/chat/`, mounted by `WorkspacePageModel`.
+- `src/ui/agent` and `at-file-composer` only had imports, names and tags changed. The sole deletion is `skill-source-panel.registration.ts`, replaced by the panel of the chat plugin.
+- Lint rules: `src/ui` takes only `/shared` (the two frozen places apart); the chat `ui` imports no `backend` nor `src/frontend`.
+
+**Checks closed**
+
+- C10, C11, C12, C13, C15, C17: run jest, `tests/unit/structure/chat-move.test.ts`, 6 `✓` (titles as in `checks.md`).
+- C14: run fe, `plugins/chat/src/ui/plugin.spec.ts`, `✓ C14 the skill chip opens skill.source`, `✓ C14 the chat plugin contributes skill.source hidden from the launcher`.
+- C16: run fe, `workspaces/.../chat.component.spec.ts`, `✓ C16 the composer shows the voice microphone, or the disabled button without it (C33)`.
+
+**Gates at the end**
+
+- `tsc` x3 exit 0; `eslint` of the `Build:` line: 0 errors, the 1 old warning of `src/ui/gen-ui/schedule-data.ts`.
+- `npm --prefix plugins/chat run build|test|lint`: exit 0.
+- `Run fe`: `Test Files  2 failed | 297 passed (299)`, the 4 tests of the baseline and nothing else.
+- `Run jest`: `Tests: 1 failed, 497 passed, 498 total`, the baseline `usage plugin structure > C48`.
+- Live `chat-plugin.test.ts`, `harness-agent-chat-transport`, `tests/unit/plugins/gen-ui`: 174 passed.
+- `ng build` of the client, to a temporary folder: exit 0, no warning.
+
+**Decisions**
+
+- DECISION FLAGGED FOR REVIEW: C15 compares each moved folder with the commit before the move (`426ca7f9`) vs the base of the standards tests (`11ac144`), as the text of C15 says - several old folders do not exist at `11ac144`, so the clause "a pair whose old path holds no file fails" could never pass; AC 13 names the commit before the move. The standards tests `b7`, `b8`, `b14`, `b15`, `b16` do read the old path at `11ac144`.
+- DECISION FLAGGED FOR REVIEW: the proof of C16 is the existing C33 test of the screen with its title changed vs a new duplicate test - it already asserts both states.
+- DECISION FLAGGED FOR REVIEW: the `skill.source` entry is a `@panel` of the chat plugin, loaded on demand, with `registrant` `chat` (was `skill-source`) vs keeping the registration file in `src/frontend` - C14 asks for the contribution, and C8 does not let that file name the plugin.
+- DECISION FLAGGED FOR REVIEW: `provideHarnessChat` done in this batch vs later - no slice lists door 5, and the move already rewrote those lines.
+- DECISION FLAGGED FOR REVIEW: `settings-empty-state.test.ts` excepts the model selector, the slash commands and the telemetry templates of the chat vs changing their empty states - they are menus and lists that moved as they were, and no visual edit is allowed.
+- DECISION FLAGGED FOR REVIEW: C9 skips the icon names, the glyph map and `statusIcon` of the themes vs treating them as classes - they are data.
+- DECISION FLAGGED FOR REVIEW: `plugins/chat/tsconfig.json` maps `@decaf-ts/harness/shared` to `lib/types/shared` vs moving `BuiltinCommandName` - the chat now builds only after the root build.
+- DECISION FLAGGED FOR REVIEW: `workspace.service.spec.ts` got an `afterEach` that clears the approval token vs leaving it - the token leaked to `harness-api.approval.spec.ts` once the move changed which specs share a worker (3 new failures in the whole run).
+
+**Deviations (files outside the plan, assertions changed)**
+
+- `telemetry.component.spec.ts`: the upper-case tag name it expects is the new one.
+- `at-file-migration.test.ts`, `file-preview-markdown.test.ts`, `CliLayoutModel.spec.ts` (C57), `plugin-list.test.ts`: the specifiers they expect or allow are those of the plugin; `plugin-list.test.ts` gained the chat contract and the one of `WorkspacePageModel`.
+- `eslint.config.js` of the chat and workspaces plugins: unused names starting with `_` are allowed, as at the root, for the moved files.
+- `src/ui/harness/public-api.ts`: the chat exports left, `turnTelemetryByMessage` entered.
+- `jest.config.cjs`: the three aliases of the chat. `package.json` of chat and workspaces: optional peers, `package-lock.json` by hand.
+- New: `plugins/chat/src/ui/{panels,provide}.ts`, `plugin.spec.ts`, `tests/unit/frontend/harness-ui/chat-moved-folders.ts`.
+
+**C13, tests in each moved spec before / after** (34 specs, 603 / 603)
+
+- `components/attachment-input/attachment-input`: 27 / 27
+- `components/attachment-preview/attachment-preview`: 27 / 27
+- `components/code-block/code-block`: 16 / 16
+- `components/command-claim-chip/command-claim-chip`: 2 / 2
+- `components/command-popup-select/command-popup-select`: 4 / 4
+- `components/composer/composer`: 43 / 43
+- `components/context-meter/context-meter`: 2 / 2
+- `components/conversation/conversation`: 19 / 19
+- `components/feedback-dialog/feedback-dialog`: 3 / 3
+- `components/greeting/greeting`: 15 / 15
+- `components/icon/icon`: 14 / 14
+- `components/message-actions/message-actions`: 38 / 38
+- `components/message/message`: 32 / 32
+- `components/model-selector/model-selector`: 16 / 16
+- `components/reasoning/reasoning`: 14 / 14
+- `components/reference-chip/reference-chip`: 2 / 2
+- `components/reference-text/reference-text`: 17 / 17
+- `components/skill-row/skill-row`: 15 / 15
+- `components/skill-source-preview/skill-source-preview`: 8 / 8
+- `components/slash-commands/command-menu`: 9 / 9
+- `components/slash-commands/slash-commands`: 28 / 28
+- `components/telemetry/telemetry`: 23 / 23
+- `components/thinking-message/thinking-message`: 15 / 15
+- `components/tool/tool`: 20 / 20
+- `helpers/agent-translate-fallback.pipe`: 5 / 5
+- `helpers/agentMediaUrl`: 3 / 3
+- `services/AgentChatLegacyChatTransportAdapter`: 8 / 8
+- `services/AgentChatService`: 28 / 28
+- `services/GraphRunAgentChatTransport`: 15 / 15
+- `services/agentEnvelopeChunks`: 24 / 24
+- `services/agentEnvelopeFold`: 49 / 49
+- `services/harness-client-commands.service`: 2 / 2
+- `services/harness-command-directory.service`: 6 / 6
+- `workspaces:components/chat/chat`: 54 / 54
+
+**Not done or not verified**
+
+- Nothing was opened in a browser.
+- The `@module` paths in the comments of the moved files still name the old folders; `AGENTS.md`, `PARITY.md`, the skills and the READMEs beyond names and tags are batch E.
+- Services keep their `harness-` file names.
+
+**Documented symbols:** `SKILL_SOURCE_PANEL_ID`, `SkillSourcePanel`, `ChatPlugin`, `provideHarnessChat`, `HarnessChatProviderOptions`, `MOVED_FROM`, `baselineOf`, the module comments of the new files.
+
+**Tokens:** not available.
+
+STATUS B: DONE
