@@ -86,7 +86,8 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
   private readonly injector = inject(EnvironmentInjector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly terminal = CLI_TERMINAL_PROFILE;
-  protected readonly rowTheme = harnessSettingsRowTheme;
+  /** A row with its button at its size; the help keeps every line. */
+  protected readonly rowTheme = { root: harnessSettingsRowTheme.root, control: harnessSettingsRowTheme.control };
 
   protected readonly profiles = signal<readonly CliProfileView[]>([]);
   protected readonly usage = signal<CliUsage | null>(null);

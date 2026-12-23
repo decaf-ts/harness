@@ -55,5 +55,5 @@ export const harnessProvidersModelsTheme = {
 export const harnessProvidersProgramModelsTheme = {
   root: "flex min-w-0 flex-col",
   row: "border-b border-[var(--dcf-harness-color-border)] px-6 py-3 last:border-b-0",
-  label: "m-0 px-6 text-sm text-[var(--dcf-harness-fg-muted)]",
+  label: "m-0 px-6 py-2 text-sm text-[var(--dcf-harness-fg-muted)]",
 } as const satisfies Partial<IHarnessProvidersModelsTheme>;

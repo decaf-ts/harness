@@ -32,8 +32,9 @@ export interface IHarnessProvidersAccordionTheme {
 
 export const harnessProvidersAccordionTheme = {
   root: "flex min-w-0 flex-col gap-3 text-sm text-[var(--dcf-harness-fg)]",
-  item: "min-w-0 border-b border-[var(--dcf-harness-color-border)] last:border-b-0",
-  heading: "m-0 text-sm font-medium",
+  // The card does not clip, so the first and last rows round their own hover.
+  item: "min-w-0 border-b border-[var(--dcf-harness-color-border)] last:border-b-0 first:[&>h3_button]:rounded-t-lg last:[&>h3_button[aria-expanded=false]]:rounded-b-lg",
+  heading: "m-0 flex flex-col text-sm font-medium",
   row: "flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-6 py-4 text-left text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   mark: "size-4 shrink-0",
   name: "min-w-0 flex-1 truncate",

@@ -29,7 +29,11 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
+import {
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsEmptyComponent,
+  DcfHarnessSettingsFormComponent,
+} from "@decaf-ts/harness-core/ui";
 import { resolveProviderMark } from "@harness/agent";
 import { DcfHarnessProvidersModelsComponent } from "../../../../ui/components/models/models.component";
 import { DcfHarnessProvidersPaneComponent } from "../../../../ui/components/pane/pane.component";
@@ -87,6 +91,8 @@ export class DcfHarnessProvidersAccordionComponent implements IDecafComponent, O
 
   protected readonly state = inject(DcfHarnessProvidersCliService);
   protected readonly form = CLI_FORM;
+  /** The form of the settings pages: its fields are settings rows with nothing between them. */
+  protected readonly settingsForm = DcfHarnessSettingsFormComponent;
 
   constructor() {
     followTheme(this.enableDarkMode);
@@ -107,6 +113,11 @@ export class DcfHarnessProvidersAccordionComponent implements IDecafComponent, O
   /** Opens a row, closing the open one, or closes it; what was typed is saved first. */
   protected toggle(id: string): void {
     this.state.select(this.state.selectedId() === id ? "" : id);
+  }
+
+  /** Enter on a field: the settings form says a value is ready. */
+  protected handleFormEvent(event: unknown): void {
+    if ((event as { name?: unknown } | null)?.name === "commitEvent") this.state.commitForm();
   }
 
   /** The mark the chat shows for the same provider. */

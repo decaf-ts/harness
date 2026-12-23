@@ -32,7 +32,7 @@
         @let status = state.status(cli);
         @let panelId = uid() + "-" + cli.id;
         <div [class]="resolvedTheme().item">
-          <h4 [class]="resolvedTheme().heading">
+          <h3 [class]="resolvedTheme().heading">
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
@@ -67,12 +67,18 @@
                 aria-hidden="true"
               />
             </ngx-decaf-button>
-          </h4>
+          </h3>
           <div [id]="panelId" role="region" [attr.aria-label]="cli.label" [attr.hidden]="open ? null : ''">
             @if (open) {
               <div [class]="resolvedTheme().panel" data-testid="cli-panel">
                 <ngx-decaf-harness-providers-pane part="header" />
-                <ngx-decaf-renderer [model]="form.model" [globals]="form.globals" [handlers]="$any(form.handlers)" />
+                <ngx-decaf-renderer
+                  [tag]="settingsForm"
+                  [model]="form.model"
+                  [globals]="form.globals"
+                  [handlers]="$any(form.handlers)"
+                  (listenEvent)="handleFormEvent($event)"
+                />
                 <ngx-decaf-harness-providers-quota />
                 <ngx-decaf-harness-providers-models />
                 <ngx-decaf-harness-providers-pane part="status" />

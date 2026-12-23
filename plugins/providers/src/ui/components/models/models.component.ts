@@ -129,7 +129,8 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   /** Whether the component follows the dark palette of the media service. */
   readonly enableDarkMode = input(true);
   protected readonly state = inject(PROVIDERS_STATE);
-  protected readonly rowTheme = harnessSettingsRowTheme;
+  /** A row with its button at its size; the help keeps every line. */
+  protected readonly rowTheme = { root: harnessSettingsRowTheme.root, control: harnessSettingsRowTheme.control };
   private readonly transport = inject(PROVIDERS_TRANSPORT);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);

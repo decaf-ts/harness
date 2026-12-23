@@ -453,7 +453,7 @@ describe('the tab of the CLIs', () => {
     // The header and models of the providers plugin.
     expect(named((from) => from.includes('/ui/components/'))).toEqual(['DcfHarnessProvidersModelsComponent', 'DcfHarnessProvidersPaneComponent']);
     // The settings item of the core plugin, with the save queue of the settings.
-    expect(named((from) => from === '@decaf-ts/harness-core/ui')).toEqual(['DcfHarnessSettingsCardComponent', 'DcfHarnessSettingsEmptyComponent', 'DcfHarnessSettingsItemComponent', 'DcfHarnessSettingsSaveQueueService', 'harnessSettingsRowTheme', 'withinLimit']);
+    expect(named((from) => from === '@decaf-ts/harness-core/ui')).toEqual(['DcfHarnessSettingsCardComponent', 'DcfHarnessSettingsEmptyComponent', 'DcfHarnessSettingsFormComponent', 'DcfHarnessSettingsItemComponent', 'DcfHarnessSettingsSaveQueueService', 'harnessSettingsRowTheme', 'withinLimit']);
     // The progress bar of the library.
     expect(named((from) => from === '@decaf-ts/for-angular')).toContain('DcfProgressComponent');
     const allowed = /^(@angular\/(core|forms)|rxjs|@ngx-translate\/core|@decaf-ts\/(for-angular|ui-decorators|decorator-validation|harness-core\/ui)|@angular\/common|@harness\/(agent|ui|slots)|\.\.?\/)/;
