@@ -34,6 +34,7 @@ import type { LlmRequest, LlmResponse } from "../llm/LlmService";
 import type { LlmChunkHandler } from "../llm/LlmService";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { SessionEvent } from "../../../shared/session/models";
+import { usageTokens } from "../../../shared/session/projections";
 import {
   SUBAGENT_CHILD_EVENT_TYPE,
   SUBAGENT_DESCRIPTOR_EVENT_TYPE,
@@ -139,10 +140,15 @@ function zeroUsage(): AgenticRunUsage {
   return { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
 }
 
+/**
+ * @description The tokens of one answer, against the token limit of a run
+ * @param {LlmUsage} [usage] - what the provider reported.
+ * @return {number} its total; without one, the four kinds added, as the cached tokens are not in the input.
+ */
 function usageTotal(usage: LlmUsage | undefined): number {
   if (!usage) return 0;
   if (typeof usage.totalTokens === "number") return usage.totalTokens;
-  return (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
+  return usageTokens({ ...usage, inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0 });
 }
 
 function addUsage(target: AgenticRunUsage, usage: LlmUsage | undefined): void {
