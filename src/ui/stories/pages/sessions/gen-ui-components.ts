@@ -261,7 +261,19 @@ const EXAMPLES: ReadonlyArray<readonly [string, string, GenuiSpec['items']]> = [
     {
       type: 'file-tree',
       items: [
-        { name: 'src', type: 'dir', children: [{ name: 'main.ts' }, { name: 'app.ts' }] },
+        {
+          name: 'src',
+          type: 'dir',
+          children: [
+            {
+              name: 'components',
+              type: 'dir',
+              children: [{ name: 'button.ts', type: 'file' }, { name: 'card.ts', type: 'file' }],
+            },
+            { name: 'app.ts', type: 'file' },
+            { name: 'main.ts', type: 'file' },
+          ],
+        },
         { name: 'package.json', type: 'file' },
         { name: 'README.md', type: 'file' },
       ],

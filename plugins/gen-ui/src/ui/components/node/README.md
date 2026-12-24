@@ -62,7 +62,7 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 `tableRows`, `tableCellClass`, `cellText`,
 `cellBar`, `cellSpark`, `tableTotal`, `copy`, `tableMarkdown`, `tableCsv`, `answerOption`,
 `gradeQuiz`, `answeredCount`, `canSubmit`, `submit`, `resetPaper`, `stepState`, `stringify`,
-`fileTreeChildren`, `blockCellText`, `blockCellSub`, `blockCellTone`, `blockCellColor`,
+`blockCellText`, `blockCellSub`, `blockCellTone`, `blockCellColor`,
 `blockRows`).
 
 ## Behavior contracts (do not weaken)

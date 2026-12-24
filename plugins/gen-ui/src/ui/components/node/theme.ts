@@ -162,8 +162,6 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} timelineTime - Timeline time typography.
  * @property {string} timelineTitle - Timeline title typography.
  * @property {string} timelineDesc - Timeline description typography.
- * @property {string} tree - File tree list reset.
- * @property {string} treeName - File tree entry name with its type marker pseudo-element.
  * @property {string} diff - Diff file column.
  * @property {string} diffPath - Diff path typography.
  * @property {string} segmented - Segmented control container.
@@ -310,8 +308,6 @@ export interface IGenuiNodeTheme {
   readonly timelineTime: string;
   readonly timelineTitle: string;
   readonly timelineDesc: string;
-  readonly tree: string;
-  readonly treeName: string;
   readonly diff: string;
   readonly diffPath: string;
   readonly segmented: string;
@@ -524,9 +520,6 @@ export const genuiNodeTheme = {
   timelineTime: 'block text-xs text-gray-500 dark:text-gray-400',
   timelineTitle: 'text-sm font-medium',
   timelineDesc: 'm-0 text-xs text-gray-500 dark:text-gray-400',
-  tree: 'm-0 list-none pl-[0.8rem]',
-  treeName:
-    "before:mr-1 data-[type=dir]:before:content-['▸'] data-[type=file]:before:content-['•']",
   diff: 'flex flex-col gap-[0.4rem]',
   diffPath: 'font-mono text-xs',
   segmented:

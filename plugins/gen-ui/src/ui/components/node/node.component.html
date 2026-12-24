@@ -398,22 +398,7 @@
         }
 
         @case ("file-tree") {
-          <ul [class]="theme.tree">
-            @for (item of fileTreeChildren(node()); track $index) {
-              <li [attr.data-type]="item.type ?? 'file'">
-                <span [class]="theme.treeName" [attr.data-type]="item.type ?? 'file'">{{ item.name }}</span>
-                @if (item.children && item.children.length) {
-                  <ul [class]="theme.tree">
-                    @for (child of item.children; track $index) {
-                      @if (isNodeItem(child)) {
-                        <li><ngx-decaf-harness-gen-ui-node [node]="asNode(child)" [state]="state()" [depth]="depth() + 1" /></li>
-                      }
-                    }
-                  </ul>
-                }
-              </li>
-            }
-          </ul>
+          <ngx-decaf-harness-gen-ui-file-tree [items]="n().items" />
         }
 
         @case ("diff") {

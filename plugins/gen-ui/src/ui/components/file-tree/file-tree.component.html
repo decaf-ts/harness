@@ -1,0 +1,57 @@
+<ul [class]="elementClass()" role="list" data-slot="root">
+  <ng-container [ngTemplateOutlet]="levelTpl" [ngTemplateOutletContext]="{ $implicit: entries(), level: 0 }"></ng-container>
+</ul>
+
+<ng-template #levelTpl let-entries let-level="level">
+  @for (entry of entries; track entry.key) {
+    <li [class]="theme.item">
+      <div
+        [class]="theme.rowWrap"
+        data-slot="row"
+        [attr.data-type]="entry.folder ? 'dir' : 'file'"
+        [ngStyle]="{ '--dcf-genui-tree-level': level }"
+      >
+        @if (entry.folder) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [class]="theme.rowHost"
+            [className]="folderClass"
+            [ariaExpanded]="isOpen(entry.key)"
+            (clickEvent)="toggle(entry.key)"
+          >
+            <span [class]="theme.chevron">
+              <ngx-decaf-icon
+                name="chevron-right"
+                [size]="12"
+                aria-hidden="true"
+                [class]="isOpen(entry.key) ? theme.chevronOpen : ''"
+              />
+            </span>
+            <ngx-decaf-icon
+              [name]="isOpen(entry.key) ? 'folder-open' : 'folder'"
+              [size]="16"
+              [class]="theme.rowIcon"
+              aria-hidden="true"
+            />
+            <span [class]="theme.rowLabel" data-slot="name">{{ entry.name }}</span>
+          </ngx-decaf-button>
+        } @else {
+          <div [class]="theme.row">
+            <span [class]="theme.chevron"></span>
+            <ngx-decaf-icon name="file" [size]="16" [class]="theme.rowIcon" aria-hidden="true" />
+            <span [class]="theme.rowLabel" data-slot="name">{{ entry.name }}</span>
+          </div>
+        }
+      </div>
+      @if (entry.children.length && isOpen(entry.key)) {
+        <ul [class]="theme.sublist" role="list" data-slot="sublist">
+          <ng-container
+            [ngTemplateOutlet]="levelTpl"
+            [ngTemplateOutletContext]="{ $implicit: entry.children, level: level + 1 }"
+          ></ng-container>
+        </ul>
+      }
+    </li>
+  }
+</ng-template>

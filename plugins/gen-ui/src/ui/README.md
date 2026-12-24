@@ -39,6 +39,9 @@ The block renderer is `DcfHarnessGenUiBlockComponent` (`plugins/gen-ui/src/ui/co
 
 A `panel: true` fence publishes its spec to `GenuiPanelService` instead of rendering inline. The session panel is docked by `DcfHarnessGenUiPanelDockComponent` (`components/panel-dock/`), which reads the published spec for its `context.sessionId`, renders it through the block renderer inside a header/badge/body shell, falls back to a localized empty state, and clears the session panel when its close button emits `closed`.
 
+The `file-tree` kind is rendered by `DcfHarnessGenUiFileTreeComponent` (`components/file-tree/`), exported from the
+entry point: folders that open and close with local state, with the look of the tree of the Files tab.
+
 ## Additive renderers (schedule, gantt, x-post, linkedin-post)
 
 Four additive kinds complete the renderer vocabulary. They render inline with

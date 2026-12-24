@@ -58,6 +58,7 @@ import { type GenuiBlockState } from '../../helpers/render-context';
 import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
 import { type GenuiChartDatum, type GenuiNode, type GenuiQuizOption, type TableCellType } from '../../helpers/types';
 import { DcfHarnessGenUiDiagramComponent } from '../diagram/diagram.component';
+import { DcfHarnessGenUiFileTreeComponent } from '../file-tree/file-tree.component';
 import { DcfHarnessGenUiMapComponent } from '../map/map.component';
 import { DcfHarnessGenUiMermaidComponent } from '../mermaid/mermaid.component';
 import { DcfHarnessGenUiPlotComponent } from '../plot/plot.component';
@@ -175,6 +176,7 @@ type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
     forwardRef(() => DcfHarnessGenUiNodeComponent),
     DcfHarnessGenUiDiagramComponent,
     DcfHarnessGenUiChartComponent,
+    DcfHarnessGenUiFileTreeComponent,
     DcfHarnessGenUiMapComponent,
     DcfHarnessGenUiMermaidComponent,
     DcfHarnessGenUiPlotComponent,
@@ -1537,19 +1539,6 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
     } catch {
       return String(value);
     }
-  }
-
-  /**
-   * @description Read the root children of a file tree
-   * @param {GenuiNode} node The file-tree node.
-   * @returns {Array<Object>} Nodes.
-   */
-  fileTreeChildren(node: GenuiNode): { name: string; type?: string; children?: unknown[] }[] {
-    return ((node as unknown as { items?: unknown[] }).items ?? []) as {
-      name: string;
-      type?: string;
-      children?: unknown[];
-    }[];
   }
 
   /**
