@@ -82,8 +82,8 @@ export default defineConfig({
         external: [/[\\/]lib[\\/]esm[\\/]/],
       },
     },
-    setupFiles: ["tests/vitest.setup.ts"],
-    globalSetup: ["tests/vitest.global-setup.ts"],
+    setupFiles: ["tests/support/vitest.setup.ts"],
+    globalSetup: ["tests/support/vitest.global-setup.ts"],
     // Jest defaults: `testTimeout` also bounds hooks there.
     testTimeout: 30000,
     hookTimeout: 30000,

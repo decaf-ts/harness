@@ -8,8 +8,8 @@
   },
   "include": [
     "tests/unit/**/*.ts",
-    "tests/vitest.setup.ts",
-    "tests/vitest.global-setup.ts"
+    "tests/support/vitest.setup.ts",
+    "tests/support/vitest.global-setup.ts"
   ],
   "exclude": [
     "tests/unit/plugins/gen-ui/**"
