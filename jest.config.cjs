@@ -1,10 +1,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-// The Node unit tests converted to Vitest import from "vitest"; Jest ignores
-// them so every Node test file runs in exactly one runner while the migration
-// is in progress. `tests/unit/test-runner-partition.test.ts` fails when a file
-// is run by neither or by both.
+// The Node tests converted to Vitest import from "vitest"; Jest ignores them
+// so every Node test file runs in exactly one runner while the migration is in
+// progress. `tests/unit/test-runner-partition.test.ts` fails when a file is
+// run by neither or by both.
 function convertedToVitest(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -19,7 +19,7 @@ function convertedToVitest(dir, out = []) {
   return out;
 }
 
-const vitestTests = convertedToVitest(path.join(__dirname, "tests/unit")).map(
+const vitestTests = convertedToVitest(path.join(__dirname, "tests")).map(
   (file) => `^${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`
 );
 

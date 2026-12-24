@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { GENUI_FENCE_TEXT } from "../../../../plugins/gen-ui/src/backend/prompts";
 import { validateCanonicalGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard";
 import { chartView } from "../../../../plugins/gen-ui/src/ui/helpers/chart-view";
+import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");

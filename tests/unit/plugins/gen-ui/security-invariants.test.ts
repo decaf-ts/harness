@@ -11,6 +11,7 @@ import {
   resolveSubmitState,
 } from "../../../../plugins/gen-ui/src/shared/genui/submission-registry";
 import type { GenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/spec";
+import { describe, expect, it } from "vitest";
 
 describe("security invariant: link targets", () => {
   it("keeps only http(s) and mailto hrefs", () => {

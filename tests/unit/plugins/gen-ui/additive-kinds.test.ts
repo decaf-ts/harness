@@ -5,6 +5,7 @@ import {
 } from "../../../../plugins/gen-ui/src/shared/genui/guard";
 import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/shared/genui/runtime/limits";
 import { safeMediaSrc } from "../../../../plugins/gen-ui/src/shared/genui/runtime/value-utils";
+import { describe, expect, it } from "vitest";
 
 type Processed = ReturnType<typeof processGenuiSpec>;
 type Node = Record<string, any>;

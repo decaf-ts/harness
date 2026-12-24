@@ -10,6 +10,7 @@ import {
   GenuiActionService,
 } from "../../../../plugins/gen-ui/src/backend/services/GenuiActionService";
 import { GenuiValidationError } from "../../../../plugins/gen-ui/src/shared/errors";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 class RecordingSessionApi {
   readonly messages: Array<{ sessionId: string; content: string }> = [];

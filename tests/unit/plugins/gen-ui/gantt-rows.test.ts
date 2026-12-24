@@ -2,6 +2,7 @@
  * The conversions of a `gantt` node to the library Gantt, at their boundaries.
  */
 import { ganttRows, ganttScale } from "../../../../plugins/gen-ui/src/ui/helpers/gantt-rows";
+import { describe, expect, it } from "vitest";
 
 describe("gantt scale", () => {
   it.each([
