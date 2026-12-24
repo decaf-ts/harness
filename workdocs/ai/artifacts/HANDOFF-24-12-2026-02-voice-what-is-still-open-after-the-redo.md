@@ -1,0 +1,55 @@
+---
+generated_at: 2026-12-24T02:38:20Z
+author: claude/opus-5.6
+session: a86d4323-27d2-4965-bdf5-3f740d99e2c9
+goal: "voice: what is still open after the redo"
+---
+
+# Voice: what is still open after the redo
+
+## Goal of next session
+
+Take the points the owner reports from walking the voice screen, and settle the open decisions below. Do not start new voice work without his word.
+
+## State of play
+
+- The voice redo (specs `voice-5a` to `voice-5e`) is built, reviewed and merged into `refactoring`: microphones as in the DSH, one engine chosen by the user
+  with the browser as the only fallback, a rule for each engine in the code, the test under the language, badges of engines and of language,
+  replacement of Whisper models, cards by engine with health first, and `npm start` that builds what is old. What was decided and why: AD-083 to AD-087.
+- **Never tried for real**: the screen in a browser, a real microphone, a real download, a transcription with a real engine. Every test uses fakes. The owner
+  validates in the browser; he asked for the merge without saying that the walk passed.
+- Small things left on purpose, each one in the `verification.md` of its spec: "Cancelar" shows on a new Whisper model while the old ones are being removed
+  (`voice-5d`); `VOICE_ENGINE_LANGUAGES` counts Parakeet as knowing every language, and it knows 25 (`voice-5e`, not reachable with the languages of today).
+- A recording is lost when a local engine fails in the middle: the reason shows, and the next one uses the browser.
+- Structure rules: voice still has pending entries in `tests/unit/structure/plugin-structure.test.ts` (eight older components with no export and no spec of
+  their own, the capture bar with no `@Dynamic`). The handoff of the other plugins leaves voice out.
+- Red on `refactoring` without this work, not of voice: usage C48; three unhandled errors of the spec of the core settings section; four client tests (`harness-path-input`
+  C1, C40 and C27, and `chat-message-editor`): the clear button is not found, seen on 2026-12-23 on `88a5f661`. The other 4208 pass.
+- On hold until Thiago is back, by the owner: the desktop companion over for-os. Do not start it.
+
+## Open decisions
+
+1. `@decaf-ts/for-os` is the default engine and only an optional peer of `plugins/voice`; it is not in the root `package.json`, so a clean install may not have
+   it and voice falls to the browser. Make it a normal dependency? Asked twice, not answered. `npm ci` failed on 2026-12-23 because the lock file
+   was old: look at that in the same change.
+2. Is the ticket about FFmpeg having no consumer still true? for-os now needs it to be used (`voice-5c`, C2): close it or say what is left.
+
+## Skills to use
+
+- `harness-plugin` - structure rules and the pending table of voice.
+- `harness-settings` - the voice section and its save handler, compared with the new handler of the core.
+- `decaf-angular-testing` - specs of the components still pending.
+- `runner` - the owner wants the work sent to Claude B first; with no credit, note when it comes back and use Claude P.
+- `dmc-orchestrator` - the mode he works in: short answers in Portuguese, no narration, agents never open the browser.
+
+## Artifacts
+
+- `workdocs/ai/specs/.history/voice-5a-microphone/`, `voice-5b-engine-rules/`, `voice-5c-one-engine/`, `voice-5d-replace-models/`, `voice-5e-cards-and-start/`
+- `workdocs/ai/specs/.history/voice-5-one-engine/plan.md` (never approved, source of the others)
+- `workdocs/ai/specs/STATE.md`, AD-083 to AD-087
+- `workdocs/ai/artifacts/TICKET-24-12-2026-01-desktop-companion-over-for-os-with-dicta.md`
+- `workdocs/ai/artifacts/TICKET-23-12-2026-16-voice-settings-routes-stop-with-the-plugin.md`
+- `workdocs/ai/artifacts/TICKET-23-12-2026-21-voice-ffmpeg-has-no-consumer-in-dictation.md`
+- `workdocs/ai/artifacts/BUG-23-12-2026-19-usage-plugin-structure-spec-fails-on-cla.md`
+- `workdocs/ai/artifacts/HANDOFF-24-12-2026-01-bring-every-plugin-but-voice-to-the-stru.md`
+- Start: `PLUGINS__ENABLED__0=@decaf-ts/harness-voice npm start`
