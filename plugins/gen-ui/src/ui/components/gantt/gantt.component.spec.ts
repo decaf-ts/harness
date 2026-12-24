@@ -37,6 +37,22 @@ const PLAN = {
   ],
 };
 
+const TWO_FORMATS = {
+  type: 'gantt',
+  title: 'Launch',
+  rows: [
+    { label: 'Freeze', start: '2026-11-01', end: '2026-11-03' },
+    {
+      group: 'Launch day',
+      axis: { start: '08:00', end: '18:00' },
+      items: [
+        { label: 'Deploy', start: '09:00', end: '10:00', action: 'deploy' },
+        { label: 'Watch', start: '10:00', end: '11:00', hint: 'On call' },
+      ],
+    },
+  ],
+};
+
 function state(): GenuiBlockState {
   const value = new GenuiBlockState();
   value.configure({ items: [] }, { sessionId: 's', blockId: 'b', specId: '1' }, new Set());
@@ -54,15 +70,16 @@ async function mount(raw: unknown, blockState = state()): Promise<ComponentFixtu
 }
 
 const host = (fixture: ComponentFixture<unknown>): HTMLElement => fixture.nativeElement as HTMLElement;
-const library = (fixture: ComponentFixture<unknown>): DcfGanttComponent<never> =>
-  fixture.debugElement.query(By.directive(DcfGanttComponent)).componentInstance;
+const libraries = (fixture: ComponentFixture<unknown>): DcfGanttComponent<never>[] =>
+  fixture.debugElement.queryAll(By.directive(DcfGanttComponent)).map((found) => found.componentInstance);
+const library = (fixture: ComponentFixture<unknown>): DcfGanttComponent<never> => libraries(fixture)[0]!;
 
 /** jsdom gives the timeline no width, so the vendor mounts no bar: the spec adds the one the library reads. */
-function press(fixture: ComponentFixture<unknown>, taskId: string, key: string): void {
+function press(fixture: ComponentFixture<unknown>, taskId: string, key: string, chart = 0): void {
   const bar = document.createElement('div');
   bar.className = 'gantt-bar-content';
   bar.setAttribute('data-gantt-task-id', taskId);
-  host(fixture).querySelector('.dcf-gantt')!.appendChild(bar);
+  host(fixture).querySelectorAll('.dcf-gantt')[chart]!.appendChild(bar);
   bar.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
   fixture.detectChanges();
 }
@@ -191,5 +208,41 @@ describe('DcfHarnessGenUiGanttComponent', () => {
     const fixture = await mount({ type: 'gantt', rows: [{ label: 'a', start: 'soon', end: 'later' }] });
     expect(host(fixture).querySelector('ngx-decaf-empty-state')!.textContent).toContain('No tasks scheduled.');
     expect(host(fixture).querySelector('ngx-gantt')).toBeNull();
+  });
+
+  const titles = (gantt: DcfGanttComponent<never>): string[] => gantt.items().map((task) => (task as unknown as { label: string }).label);
+
+  it('a group with its own axis in another time format has its own chart and scale', async () => {
+    const blockState = state();
+    const fired = vi.fn();
+    blockState.onAction = fired;
+    const fixture = await mount(TWO_FORMATS, blockState);
+    const [main, other] = libraries(fixture);
+
+    expect(libraries(fixture).map(titles)).toEqual([['Freeze'], ['Deploy', 'Watch']]);
+    expect([main!.viewType(), other!.viewType()]).toEqual(['day', 'hour']);
+    expect([other!.start(), other!.end()]).toEqual([new Date(2024, 0, 1, 9), new Date(2024, 0, 1, 11)]);
+    expect([main!.label(), other!.label()]).toEqual(['Launch', 'Launch: Launch day']);
+    const ids = libraries(fixture).flatMap((gantt) => gantt.items().map((task) => (task as unknown as { id: string }).id));
+    expect(new Set(ids).size).toBe(3);
+    const helps = [...host(fixture).querySelectorAll('.dcf-gantt-help')].map((help) => help.id);
+    expect(new Set(helps).size).toBe(2);
+
+    press(fixture, '1', 'Enter', 1);
+    expect(fired).toHaveBeenCalledWith('deploy', { type: 'gantt', label: 'Deploy', start: '09:00', end: '10:00', group: 'Launch day' });
+    press(fixture, '2', 'Enter', 1);
+    expect(host(fixture).querySelector('[data-slot="hint"]')!.textContent?.trim()).toBe('On call');
+  });
+
+  it('a group without an axis holding the other format is drawn apart too', async () => {
+    const rows = [
+      { label: 'a', start: '2026-11-01', end: '2026-11-02' },
+      { group: 'Day', items: [{ label: 'b', start: '09:00', end: '10:00' }] },
+    ];
+    expect(libraries(await mount({ type: 'gantt', rows })).map(titles)).toEqual([['a'], ['b']]);
+  });
+
+  it('groups sharing the time format of the root stay in one chart', async () => {
+    expect(libraries(await mount(PLAN))).toHaveLength(1);
   });
 });
