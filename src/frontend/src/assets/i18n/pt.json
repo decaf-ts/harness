@@ -1978,14 +1978,6 @@
         "label": "Fornecedor e modelo predefinidos",
         "description": "Fornecedor e modelo usados ao iniciar uma nova conversa."
       },
-      "sidebarCollapse": {
-        "label": "Barra lateral recolhida",
-        "description": "Aspeto da barra lateral quando está recolhida. Aplica-se apenas à página Workspace.",
-        "options": {
-          "icons": "Ícones",
-          "hidden": "Oculta"
-        }
-      },
       "sidebarActions": {
         "label": "Ações da barra lateral",
         "description": "Como as ações do cabeçalho da barra lateral são apresentadas.",

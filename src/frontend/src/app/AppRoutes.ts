@@ -59,7 +59,7 @@ export class AppRoutes {
     isCrud: false,
     title: "menu.workspace",
     page: { fullscreen: true, card: "blank" },
-    data: { sidebar: "setting" },
+    data: { sidebar: "hidden" },
   })
   @uicandeactivate(leaveWorkspaceGuard)
   workspace!: IDcfUiRouteConfig;

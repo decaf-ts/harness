@@ -153,7 +153,7 @@ describe('RootShellComponent', () => {
         provideRouter([
           { path: '', children: [] },
           { path: 'home', children: [] },
-          { path: 'workspace/:workspaceId', data: { sidebar: 'setting' }, children: [] },
+          { path: 'workspace/:workspaceId', data: { sidebar: 'hidden' }, children: [] },
           { path: 'settings', data: { sidebar: 'fixed' }, children: [] },
         ]),
         {
@@ -430,14 +430,12 @@ describe('RootShellComponent', () => {
     expect(listActions.compareDocumentPosition(q(el, 'page-left-header')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it.each(['icons', 'hidden'] as const)(
-    'opens the small-screen drawer expanded and without the pin when the menu was collapsed (%s mode)',
-    async (sidebarCollapse) => {
+  it(
+    'opens the small-screen drawer expanded and without the pin when the menu was collapsed',
+    async () => {
       await TestBed.inject(Router).navigateByUrl('/workspace/w1');
       const resize = stubViewport(1400);
       const { fixture, el, menu } = createWithMenuHeader();
-      const prefs = TestBed.inject(HarnessPreferencesService);
-      prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse });
       menu.fixed.set(false);
       menu.collapsed.set(true);
       fixture.detectChanges();
@@ -666,8 +664,6 @@ describe('RootShellComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
-    const prefs = TestBed.inject(HarnessPreferencesService);
-    prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse: 'hidden' });
     menu.fixed.set(false);
     menu.collapsed.set(true);
     fixture.detectChanges();
@@ -681,13 +677,11 @@ describe('RootShellComponent', () => {
     expect(q(el, 'root-shell-expand-sidebar')).toBeNull();
   });
 
-  it('applies the "hidden" setting only to a page that asks for it, following the route', async () => {
+  it('hides the collapsed sidebar only on a page that asks for it, following the route', async () => {
     stubViewport(1400);
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/home');
     const { fixture, el, menu } = create();
-    const prefs = TestBed.inject(HarnessPreferencesService);
-    prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse: 'hidden' });
     menu.fixed.set(false);
     menu.collapsed.set(true);
     for (const [url, hidden] of [['/home', false], ['/workspace/w1', true], ['/home', false]] as const) {

@@ -5,7 +5,7 @@
 import type { Model } from "@decaf-ts/decorator-validation";
 import { oneOf } from "@decaf-ts/harness-plugin-sdk/utils";
 import { WorkspaceSettingsValidationError } from "./errors";
-import { SIDEBAR_ACTIONS_MODES, SIDEBAR_COLLAPSE_MODES } from "./constants/sidebar";
+import { SIDEBAR_ACTIONS_MODES } from "./constants/sidebar";
 import type { WorkspaceSettings } from "./models/WorkspaceSettings";
 
 /** Every default of the stored row, with the fixed id of the only one; the service stamps `updatedAt`. */
@@ -13,7 +13,6 @@ export const DEFAULT_WORKSPACE_SETTINGS: Readonly<Omit<WorkspaceSettings, keyof 
   id: "workspace",
   defaultModel: "",
   defaultEditor: "",
-  sidebarCollapse: "icons",
   sidebarActions: "icons",
   workFolder: "workdocs/ai",
   turnRailThreshold: 5,
@@ -28,7 +27,7 @@ export const APPROVAL_PIN_LENGTHS = [4, 5, 6, 7, 8] as const;
 /** Values the route answers and the screens read; the id, the default model and the timestamp are not. */
 export type WorkspaceSettingsValues = Pick<
   WorkspaceSettings,
-  "sidebarCollapse" | "sidebarActions" | "workFolder" | "turnRailThreshold" | "approvalPinLength"
+  "sidebarActions" | "workFolder" | "turnRailThreshold" | "approvalPinLength"
 > & {
   /** Application id opened by the Workspace "Open with" button, or `null`. */
   defaultEditor: string | null;
@@ -119,7 +118,6 @@ function normalizeDefaultEditor(value: unknown): string | null {
 const READERS: {
   readonly [Field in WorkspaceSettingsField]: (value: unknown) => WorkspaceSettingsValues[Field];
 } = {
-  sidebarCollapse: (value) => oneOf(value, SIDEBAR_COLLAPSE_MODES, "sidebarCollapse", DEFAULT_WORKSPACE_SETTINGS.sidebarCollapse, validationError),
   sidebarActions: (value) => oneOf(value, SIDEBAR_ACTIONS_MODES, "sidebarActions", DEFAULT_WORKSPACE_SETTINGS.sidebarActions, validationError),
   workFolder: normalizeWorkFolder,
   turnRailThreshold: normalizeTurnRailThreshold,

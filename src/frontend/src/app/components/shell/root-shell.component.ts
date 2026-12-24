@@ -203,14 +203,14 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
   /**
    * @description Whether the collapsed sidebar is fully hidden.
-   * @summary True on a `setting` page ({@link RouteSidebar}): there the sidebar is open or closed,
+   * @summary True on a `hidden` page ({@link RouteSidebar}): there the sidebar is open or closed,
    * never an icon rail. While collapsed and not pinned it is not rendered and the content
    * takes the full width.
    * @type {Signal<boolean>}
    */
   protected readonly sidebarHidden = computed(
     () =>
-      this.routeSidebar() === 'setting' &&
+      this.routeSidebar() === 'hidden' &&
       this.menuService.collapsed() &&
       !this.menuService.fixed(),
   );

@@ -86,9 +86,9 @@ describe("HarnessPreferencesService general preferences", () => {
   it("reads and saves the workspace settings, and keeps their defaults when they do not answer", async () => {
     const service = await start({});
     expect(service.workspace().sidebarActions).toBe("list");
-    await service.saveWorkspace({ sidebarCollapse: "hidden" });
-    expect(saveWorkspaceSettings).toHaveBeenCalledWith({ sidebarCollapse: "hidden" });
-    expect(service.workspace()).toEqual({ ...WORKSPACE_VALUES, sidebarCollapse: "hidden" });
+    await service.saveWorkspace({ sidebarActions: "icons" });
+    expect(saveWorkspaceSettings).toHaveBeenCalledWith({ sidebarActions: "icons" });
+    expect(service.workspace()).toEqual({ ...WORKSPACE_VALUES, sidebarActions: "icons" });
     TestBed.resetTestingModule();
     workspaceSettings.mockRejectedValueOnce(new Error("404"));
     expect((await start({})).workspace()).toEqual(WORKSPACE_VALUES);

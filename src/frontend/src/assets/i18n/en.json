@@ -2073,14 +2073,6 @@
         "label": "Default provider and model",
         "description": "Provider and model used when a new conversation starts."
       },
-      "sidebarCollapse": {
-        "label": "Collapsed sidebar",
-        "description": "How the sidebar appears when collapsed. Applies to the Workspace page only.",
-        "options": {
-          "icons": "Icons",
-          "hidden": "Hidden"
-        }
-      },
       "sidebarActions": {
         "label": "Sidebar actions",
         "description": "How the sidebar header actions are displayed.",

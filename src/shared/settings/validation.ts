@@ -14,7 +14,6 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["heroBadge", "Hero badge"],
   ["harnessName", "Harness name"],
   ["appTitle", "Application title"],
-  ["sidebarCollapse", "sidebarCollapse"],
   ["sidebarActions", "sidebarActions"],
   ["defaultEditor", "defaultEditor"],
   ["catalogDescriptionMaxLength", "catalogDescriptionMaxLength"],

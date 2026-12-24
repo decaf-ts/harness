@@ -30,7 +30,7 @@ const cases: [string, any, string[]][] = [
   [
     "WorkspaceSettings",
     new WorkspaceSettings(row),
-    ["sidebarCollapse", "sidebarActions", "workFolder", "turnRailThreshold", "updatedAt"],
+    ["sidebarActions", "workFolder", "turnRailThreshold", "updatedAt"],
   ],
   [
     "GitSettings",

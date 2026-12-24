@@ -13,9 +13,7 @@ import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
   SIDEBAR_ACTIONS_MODES,
-  SIDEBAR_COLLAPSE_MODES,
   type SidebarActionsMode,
-  type SidebarCollapseMode,
 } from "../constants/sidebar";
 import { WORKSPACE_SETTINGS_TABLE } from "../constants/tables";
 import { DEFAULT_WORKSPACE_SETTINGS } from "../settings";
@@ -197,18 +195,6 @@ export class WorkspaceSettings extends Model {
     options: () => getEditorOptions(),
   })
   defaultEditor!: string;
-
-  /** How the sidebar renders while collapsed. */
-  @required()
-  @prop()
-  @uielement("ngx-decaf-harness-settings-item", {
-    label: "settings.workspace.sidebarCollapse.label",
-    type: "select",
-    helperText: "settings.workspace.sidebarCollapse.description",
-    startEmpty: false,
-    options: parseSelectOptions(SIDEBAR_COLLAPSE_MODES, { label: "settings.workspace.sidebarCollapse.options" }),
-  })
-  sidebarCollapse!: SidebarCollapseMode;
 
   /** How the sidebar header actions render. */
   @required()

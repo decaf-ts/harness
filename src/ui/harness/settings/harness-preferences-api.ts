@@ -47,8 +47,6 @@ export interface HarnessGeneralValues {
  * defaults and the storage.
  */
 export interface HarnessWorkspaceValues {
-  /** How the sidebar renders while collapsed. */
-  sidebarCollapse: "icons" | "hidden";
   /** How the sidebar header actions render. */
   sidebarActions: "icons" | "list";
   /** The chat turn rail shows once a session has more turns than this; `0` always shows it. */
