@@ -181,7 +181,7 @@ function manifest(name: string, names: Names, parts: CreatorPluginParts, ui: boo
     },
     scripts: {
       build: "tsc -p tsconfig.json",
-      test: "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs",
+      test: "vitest run",
     },
     dependencies: {
       "@decaf-ts/core": "^1.1.0",
@@ -222,13 +222,13 @@ const TSCONFIG = {
   exclude: ["node_modules", "dist", "tests", "src/ui"],
 };
 
-const JEST_CONFIG = `module.exports = {
-  rootDir: __dirname,
-  transform: { "^.+\\\\.ts$": ["ts-jest", { tsconfig: { module: "commonjs" } }] },
-  moduleNameMapper: { "^(\\\\.{1,2}/.*)\\\\.js$": "$1" },
-  testEnvironment: "node",
-  testRegex: "/tests/.*\\\\.test\\\\.ts$",
-  watchman: false,
+const VITEST_CONFIG = `export default {
+  resolve: {
+    extensions: [".ts", ".tsx", ".mjs", ".js", ".mts", ".jsx", ".json"],
+    alias: [{ find: /^(\\.{1,2}[/].*)\\.js$/, replacement: "$1" }],
+  },
+  oxc: { decorator: { legacy: true, emitDecoratorMetadata: true } },
+  test: { environment: "node", include: ["tests/**/*.test.ts"] },
 };
 `;
 
@@ -636,7 +636,8 @@ function testFile(names: Names, parts: CreatorPluginParts): string {
     ...(parts.settings ? [`${pascal}Settings`, `${pascal}SettingsController`, `${pascal}SettingsService`] : []),
     ...(parts.tool ? [`${pascal}PingTool`] : []),
   ];
-  return `import "reflect-metadata";
+  return `import { beforeAll, describe, expect, it } from "vitest";
+import "reflect-metadata";
 ${parts.settings ? `import { RamAdapter } from "@decaf-ts/core/ram";\nimport manifest from "../../package.json";\n` : ""}import {
 ${imported.map((name) => `  ${name},`).join("\n")}
 } from "../../src/index";
@@ -727,7 +728,7 @@ export function scaffoldFiles(input: {
   return {
     "package.json": json(manifest(input.name, names, parts, ui, description, input.prompt ?? "")),
     "tsconfig.json": json(TSCONFIG),
-    "jest.config.cjs": JEST_CONFIG,
+    "vitest.config.ts": VITEST_CONFIG,
     ".gitignore": "node_modules/\ndist/\ncoverage/\n*.tsbuildinfo\n",
     "README.md": `# ${input.name}
 
