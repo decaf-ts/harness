@@ -14,7 +14,7 @@ const DRAWN = ["uislot", "uichild", "uielement"];
 /** Decorators of a form or a stored row: its properties are fields, not positions. */
 const FORM = ["uimodel", "table"];
 /** Layouts still written in the old form (TICKET-23-12-2026-03): remove a plugin when it is converted. */
-const PENDING = ["commands"];
+const PENDING: string[] = [];
 
 const calls = (node: ts.HasDecorators): ts.CallExpression[] =>
   (ts.getDecorators(node) ?? []).map(({ expression }) => expression).filter(ts.isCallExpression);
