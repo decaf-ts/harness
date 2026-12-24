@@ -66,6 +66,11 @@ function record(source: Holder, schema: ComponentRecordSchema | ReturnType<typeo
     if (Array.isArray(value)) {
       // A `null` cell of a blocks row is an authored gap.
       if (field === "cells") continue;
+      // `details[i]` belongs to row `i`: an entry keeps its place, and one that is no list opens nothing.
+      if (field === "details" && source["type"] === "table") {
+        out[field] = value.map((entry) => (Array.isArray(entry) ? entry.filter((item) => item !== null).map(node) : null));
+        continue;
+      }
       out[field] =
         nested === undefined
           ? value.filter((entry) => entry !== null).map(node)

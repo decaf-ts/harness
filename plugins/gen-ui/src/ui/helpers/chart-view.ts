@@ -51,6 +51,23 @@ export const KIT_SERIES = {
 } as const;
 
 /**
+ * @description One category for each label, repeated ones included.
+ * @summary The library draws one mark by category and series and keeps the last row of a repeated one. A
+ * repeated label takes trailing spaces, which no rendered text, accessible name or copy keeps.
+ * @param {string[]} labels - The labels as sent, in order.
+ * @return {string[]} The same labels, all different.
+ */
+export function distinctLabels(labels: string[]): string[] {
+  const taken = new Set<string>();
+  return labels.map((label) => {
+    let key = String(label);
+    while (taken.has(key)) key += " ";
+    taken.add(key);
+    return key;
+  });
+}
+
+/**
  * @description The colour of each mark when a spec colours some of them.
  * @param {Array<string|undefined>} colors - The colour the spec gives each mark, in order.
  * @param {string[]} kit - The series colours of the kit, taken by a mark without one.
@@ -128,7 +145,7 @@ function records<T>(list: unknown): T[] {
  * `palette`, else from the node, a mark without one taking the kit colour of its place, else the kit palette
  * (`colors` absent). A single-series bar chart is painted column by column ({@link paintRows}); the colours a
  * line, or a bar chart of several series, gives by datum are listed in `keys`, as the library paints by series.
- * A node without a preset is a bar chart.
+ * A node without a preset is a bar chart. Every datum is a mark of its own ({@link distinctLabels}).
  * @param {IChartNode} node - The validated node.
  * @param {function(unknown): number} value - Reads an authored value, computed references included.
  * @param {string[]} [kit] - The series colours of the kit in the current scheme.
@@ -181,9 +198,18 @@ export function chartView(
   }
 
   const multi = series.length > 0;
+  // A scatter draws every row by itself, and a padded number would no longer sit on its numeric axis.
+  const categories = (points: IChartDatum[]): string[] => {
+    const labels = points.map((d) => d.label);
+    return family === "scatter" ? labels : distinctLabels(labels);
+  };
+  const names = distinctLabels(series.map((s) => s.label));
   const rows = multi
-    ? series.flatMap((s) => s.data.map((d) => ({ x: d.label, y: value(d.value), series: s.label })))
-    : data.map((d) => ({ x: d.label, y: value(d.value) }));
+    ? series.flatMap((s, index) => {
+        const x = categories(s.data);
+        return s.data.map((d, i) => ({ x: x[i], y: value(d.value), series: names[index] }));
+      })
+    : categories(data).map((x, i) => ({ x, y: value(data[i]!.value) }));
   if (!rows.length) return { kind: "empty" };
   const config: Record<string, unknown> = {
     title,

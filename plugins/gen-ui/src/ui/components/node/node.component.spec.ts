@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { GenuiBlockState } from '../../helpers/render-context';
+import { GenuiI18nService } from '../../services/genui-i18n';
 import { type GenuiNode } from '../../helpers/types';
 import { DcfHarnessGenUiNodeComponent } from './node.component';
 import { genuiNodeTheme } from './theme';
@@ -480,5 +481,39 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
 
   it('registers with the rendering engine under its tag', () => {
     expect(NgxRenderingEngine.components('ngx-decaf-harness-gen-ui-node').constructor).toBe(DcfHarnessGenUiNodeComponent);
+  });
+});
+
+describe('DcfHarnessGenUiNodeComponent progress', () => {
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessGenUiNodeComponent, TranslateModule.forRoot()],
+      providers: [mediaProvider()],
+    });
+    await TestBed.compileComponents();
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it.each([
+    [150, 100],
+    [-5, 0],
+  ])('shows a value of %s at the limit %s, on the bar and on the ring', (value, limit) => {
+    for (const variant of ['bar', 'ring']) {
+      const node = mountNode({ type: 'progress', variant, value } as unknown as GenuiNode);
+      expect(node.componentInstance.progressValue()).toBe(limit);
+      expect(node.componentInstance.ringRows()[0]!.value).toBe(limit);
+    }
+  });
+
+  it('names a ring without a label by a translated text, in each language', () => {
+    for (const [locale, name] of [
+      ['en', 'Progress'],
+      ['pt', 'Progresso'],
+    ] as const) {
+      TestBed.inject(GenuiI18nService).setLocale(locale);
+      const node = mountNode({ type: 'progress', variant: 'ring', value: 1 } as unknown as GenuiNode);
+      expect(el(node).querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(name);
+    }
   });
 });

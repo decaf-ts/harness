@@ -244,7 +244,29 @@ describe('DcfHarnessGenUiScene3dComponent', () => {
   });
 
   describe('render pipeline', () => {
-    it('attaches the engine canvas to the themed host and renders one frame', async () => {
+    it('hands the engine an sRGB number when the computed colour is one it cannot parse', async () => {
+    const computed = 'oklch(0.24 0 0)';
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
+      (element as Element).classList.contains(genuiScene3dTheme.meshColor) ? ({ color: computed } as CSSStyleDeclaration) : real(element)
+    );
+    const painted: string[] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      set fillStyle(color: string) {
+        painted.push(color);
+      },
+      fillRect: () => undefined,
+      getImageData: () => ({ data: [31, 32, 33, 255] }),
+    } as unknown as ReturnType<HTMLCanvasElement['getContext']>);
+
+    await rendered(mount(scene({ meshes: [{ shape: 'box' }] })));
+
+    expect(painted).toContain(computed);
+    expect(record.materials).toEqual([0x1f2021]);
+    vi.restoreAllMocks();
+  });
+
+  it('attaches the engine canvas to the themed host and renders one frame', async () => {
       const fixture = mount(scene({ title: 'Primitive showcase', meshes: [{ shape: 'box' }] }));
 
       await rendered(fixture);

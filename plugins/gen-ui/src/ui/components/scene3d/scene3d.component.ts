@@ -74,7 +74,7 @@ interface ThreeApi {
  * render it by tag, and follows the media service's dark palette through
  * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only
  * host geometry; colours come from the kit classes of the theme. The engine's two colours (lights
- * and material) are read from the computed style of two of those classes.
+ * and material) are read from the computed style of two of those classes, and handed over as sRGB numbers.
  * @class DcfHarnessGenUiScene3dComponent
  * @example
  * ```html
@@ -143,14 +143,27 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
     return typeof value === 'number' ? [value, value, value] : value;
   }
 
-  /** The colour a kit class gives, as the engine takes it: the computed `rgb()` of a probe inside `element`. */
-  private kitColor(element: HTMLElement, classes: string): string {
+  /**
+   * A CSS colour of any syntax (`oklch()`, `color-mix()`, `lab()`) as the number the engine takes, painted on a
+   * one pixel canvas as the charts of the library do. The colour as given where there is no canvas.
+   */
+  private engineColor(element: HTMLElement, color: string): number | string {
+    const context = element.ownerDocument.createElement('canvas').getContext('2d');
+    if (!context) return color;
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+    return (red! << 16) | (green! << 8) | blue!;
+  }
+
+  /** The colour a kit class gives, as the engine takes it: the computed colour of a probe inside `element`. */
+  private kitColor(element: HTMLElement, classes: string): number | string {
     const probe = element.ownerDocument.createElement('span');
     probe.className = classes;
     element.appendChild(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
-    return color;
+    return this.engineColor(element, color);
   }
 
   private async render(element: HTMLElement, node: GenuiNode): Promise<void> {
@@ -161,7 +174,7 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
       const height = Math.max(1, element.clientHeight || 280);
       const scene = new three.Scene();
       if (typeof raw.background === 'string') {
-        scene.background = new three.Color(raw.background);
+        scene.background = new three.Color(this.engineColor(element, raw.background));
       }
       const camera = new three.PerspectiveCamera(45, width / height, 0.1, 1000);
       camera.position.set(0, 0, 6);

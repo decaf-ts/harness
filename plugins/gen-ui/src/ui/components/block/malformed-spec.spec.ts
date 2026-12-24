@@ -42,7 +42,7 @@ const NODES: Record<string, Record<string, unknown>> = {
   list: { type: 'list', items: ['a', { title: 't', desc: 'd' }, TEXT] },
   table: {
     type: 'table', title: 't', columns: ['a', 'b', 'c', 'd'], types: ['text', 'bar', 'spark', 'delta'], total: true, export: true, wrap: true,
-    rows: [['x', 1, '1,2,3', 2], ['y', '2', '3,4', -1]],
+    rows: [['x', 1, '1,2,3', 2], ['y', '2', '3,4', -1]], details: [[TEXT], null],
   },
   donut: { type: 'chart', kind: 'donut', data: DATA },
   chart: { type: 'chart', kind: 'bars', horizontal: true, data: DATA },
@@ -116,6 +116,11 @@ const NODES: Record<string, Record<string, unknown>> = {
   unknown: { type: 'mystery-widget' },
 };
 
+/** A computed field and a reference to it, so every case also runs the computed walk. */
+const FIELD = 'k';
+const COMPUTED = [{ id: FIELD, expr: '1' }];
+const REFERENCE = { type: 'chart', kind: 'bars', data: [{ label: 'A', value: { $computed: FIELD } }] };
+
 const REMOVE = Symbol('remove');
 const WRONG: readonly unknown[] = [REMOVE, null, 'x', 7, {}, [null]];
 
@@ -178,6 +183,12 @@ describe('a spec with missing, null or wrongly typed members', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
+  it('keeps each row detail on its row, an entry that is no list opening nothing', () => {
+    const table = { type: 'table', columns: ['a'], rows: [['x'], ['y'], ['z']], details: [null, TEXT, [null, TEXT]] };
+    const spec = resolveFenceSpec(JSON.stringify({ items: [table] }), { settled: true });
+    expect((spec!.items[0] as unknown as { details: unknown }).details).toEqual([null, null, [TEXT]]);
+  });
+
   it.each(Object.keys(NODES))(
     '%s never throws',
     async (name) => {
@@ -185,7 +196,7 @@ describe('a spec with missing, null or wrongly typed members', () => {
       const failures: string[] = [];
       for (const path of paths(node)) {
         for (const wrong of WRONG) {
-          const error = await thrown({ items: [mutate(node, path, wrong)] });
+          const error = await thrown({ computed: COMPUTED, items: [mutate(node, path, wrong), REFERENCE] });
           if (error !== null) failures.push(`${path.join('.')} = ${wrong === REMOVE ? 'removed' : JSON.stringify(wrong)}: ${error}`);
         }
       }
@@ -201,6 +212,10 @@ describe('a spec with missing, null or wrongly typed members', () => {
     ['a title of another type', { title: 7, items: [TEXT] }],
     ['an echart series without data', { items: [{ type: 'echart', preset: 'bar', series: [{ label: 'x' }] }] }],
     ['an echart null datum', { items: [{ type: 'echart', preset: 'bar', data: [null] }] }],
+    [
+      'flat details of a table beside a computed reference',
+      { computed: COMPUTED, items: [{ type: 'table', columns: ['a'], rows: [['x'], ['y']], details: [TEXT] }, REFERENCE] },
+    ],
   ])('%s never throws', async (_name, body) => {
     expect(await thrown(body)).toBeNull();
   });

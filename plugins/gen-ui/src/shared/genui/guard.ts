@@ -2231,6 +2231,9 @@ function cloneJsonValue(value: unknown): Record<string, unknown> | null {
   }
 }
 
+/** The validation error of a `progress` without a number from 0 to 100, after its node path. */
+const PROGRESS_VALUE_ERROR = "type 'progress' requires value (number 0..100)"
+
 /**
  * Best-effort repair for a spec whose strict validation failed: drop the
  * declared nodes the errors point at and re-run the whole pipeline once.
@@ -2242,6 +2245,8 @@ function cloneJsonValue(value: unknown): Record<string, unknown> | null {
  * retry: a second failing pass is a genuinely pathological tree and keeps
  * today's full-fence fallback. Chart semantics stay protected the same way —
  * an undrawable chart is DROPPED here, never repaired into a blank canvas.
+ * A `progress` whose number is past 0 or 100 is the exception to dropping: it
+ * stays, held at the limit, while `processed.errors` still names it.
  */
 export function partialRepairGenuiSpec(processed: GenuiProcessResult): GenuiSpec | null {
   if (isRenderableProcess(processed)) return processed.spec
@@ -2263,6 +2268,18 @@ export function partialRepairGenuiSpec(processed: GenuiProcessResult): GenuiSpec
   // detail paths resolve even when the table is the only declared node.
   const pruned = cloneJsonValue(isComponentRoot(root) ? wrapSingleComponentRoot(root) : root)
   if (pruned === null) return null
+  // A `progress` whose number is past a limit is drawn at that limit, not dropped. The error stays in
+  // `processed`, so the agent is still told.
+  for (const path of paths) {
+    if (!processed.errors.includes(`${path}: ${PROGRESS_VALUE_ERROR}`)) continue
+    const slot = nodeSlotAt(pruned, path)
+    const node = slot === undefined ? undefined : obj(slot.array[slot.index])
+    const value = node === undefined ? undefined : num(node.value, 0, 100)
+    // Any other error of the same node still drops it.
+    if (node === undefined || value === undefined || processed.errors.some((error) => errorNodePath(error) === path && error !== `${path}: ${PROGRESS_VALUE_ERROR}`)) continue
+    node.value = value
+    paths.delete(path)
+  }
   // Resolve every slot BEFORE the first splice: each drop shifts the later
   // siblings of the same array, so a resolve-after-splice (deepest-first or
   // not) lands on the wrong row whenever two erroring nodes share a parent.
@@ -2623,7 +2640,7 @@ function validateNode(value: unknown, depth: number, at: string, errors: string[
       break
     case 'progress':
       if (typeof v.value !== 'number' || !Number.isFinite(v.value) || (v.value as number) < 0 || (v.value as number) > 100) {
-        errors.push(`${at}: type 'progress' requires value (number 0..100)`)
+        errors.push(`${at}: ${PROGRESS_VALUE_ERROR}`)
       }
       isNum('value')
       break

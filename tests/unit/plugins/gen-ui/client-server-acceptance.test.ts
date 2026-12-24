@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
-import { resolveFenceSpec as server } from "../../../../plugins/gen-ui/src/shared/fence-resolve";
+import { resolveFence, resolveFenceSpec as server } from "../../../../plugins/gen-ui/src/shared/fence-resolve";
 import { GENUI_NATIVE_TYPES } from "../../../../plugins/gen-ui/src/shared/genui/runtime/schema";
 import { resolveFenceSpec as client } from "../../../../plugins/gen-ui/src/ui/helpers/fence";
 
@@ -85,10 +85,6 @@ const REFUSED_AND_SHOWN: { proves: string; spec: unknown }[] = [
     spec: { type: "echart", title: "Old chart", option: { series: [] } },
   },
   {
-    proves: "`progress` above 100: the server refuses the value; the screen keeps the block with the bar full, as before",
-    spec: { type: "progress", value: 150 },
-  },
-  {
     proves: "guard of `choices` (non-empty `items`): an empty list has no group",
     spec: { type: "choices", items: [] },
   },
@@ -120,6 +116,21 @@ const REFUSED_AND_SHOWN: { proves: string; spec: unknown }[] = [
 ];
 
 describe("the spec accepted by the server and by the client", () => {
+  it.each([
+    [150, 100],
+    [-5, 0],
+  ])("accepts `progress` %s on both sides, drawn at %s by the server, and still tells the agent", (value, limit) => {
+    const raw = JSON.stringify({ items: [{ type: "progress", value }] });
+    const answer = resolveFence(raw, { settled: true });
+    expect(answer.spec?.items[0]).toMatchObject({ value: limit });
+    expect(answer.processed?.errors).toEqual(["items[0]: type 'progress' requires value (number 0..100)"]);
+    expect(client(raw, { settled: true })).not.toBeNull();
+  });
+
+  it("still drops a `progress` that has no number", () => {
+    expect(server(JSON.stringify({ items: [{ type: "progress", value: "x" }] }), { settled: true })).toBeNull();
+  });
+
   it("GU40: every skill example and every fixture spec gets the same answer on both sides", () => {
     const corpus = [...skillExamples(), ...fixtures()];
     expect(corpus.length).toBeGreaterThan(100);

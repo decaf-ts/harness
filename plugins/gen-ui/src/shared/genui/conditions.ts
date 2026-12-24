@@ -24,7 +24,7 @@
  */
 import type { GenuiNode, GenuiWhen, GenuiSpec } from './spec'
 import { isTableDetailReachable, tableRowsForDetails } from './table-details'
-import { walkGenuiNodes } from './walk-spec'
+import { entriesOf, walkGenuiNodes } from './walk-spec'
 import { GENUI_LIMITS } from './runtime/index'
 
 /**
@@ -171,7 +171,7 @@ export function collectHiddenKeys(items: unknown, state: GenuiConditionState): R
     const passState = { ...state, conditionHidden }
     const walk = (nodes: GenuiNode[], depth: number): void => {
       if (depth > GENUI_LIMITS.maxDepth) return
-      nodes.forEach(node => {
+      entriesOf<GenuiNode>(nodes).forEach(node => {
         const visible = node.when === undefined || evaluateWhen(node.when, passState)
         if (!visible) {
           const key = ownKey(node)
@@ -189,22 +189,22 @@ export function collectHiddenKeys(items: unknown, state: GenuiConditionState): R
             walk(node.items, depth + 1)
             break
           case 'carousel':
-            walk(node.items.slice(0, GENUI_LIMITS.maxCarouselItems), depth + 1)
+            walk(entriesOf<GenuiNode>(node.items).slice(0, GENUI_LIMITS.maxCarouselItems), depth + 1)
             break
           case 'tabs':
-            node.tabs.forEach(tab => walk(tab.items, depth + 1))
+            entriesOf<{ items: GenuiNode[] }>(node.tabs).forEach(tab => walk(tab.items, depth + 1))
             break
           case 'accordion':
-            node.items.forEach(item => walk(item.items, depth + 1))
+            entriesOf<{ items: GenuiNode[] }>(node.items).forEach(item => walk(item.items, depth + 1))
             break
           case 'list':
-            node.items.forEach(item => {
-              if (item !== null && typeof item === 'object' && 'type' in item) walk([item as GenuiNode], depth + 1)
+            entriesOf<object>(node.items).forEach(item => {
+              if ('type' in item) walk([item as GenuiNode], depth + 1)
             })
             break
           case 'table':
-            node.details?.slice(0, tableRowsForDetails(node).length).forEach((detail, rowIndex) => {
-              if (detail !== null && isTableDetailReachable(node, rowIndex)) walk(detail, depth + 1)
+            entriesOf<GenuiNode[]>(node.details).slice(0, tableRowsForDetails(node).length).forEach((detail, rowIndex) => {
+              if (isTableDetailReachable(node, rowIndex)) walk(detail, depth + 1)
             })
             break
         }

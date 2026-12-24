@@ -16,6 +16,8 @@ interface Built {
   series: ({ name: string; data: (number | null)[] } | number)[];
   colors: string[];
   chart: { type: string; stacked?: boolean };
+  xaxis?: { categories?: string[] };
+  labels?: string[];
 }
 
 /** The options of every chart ApexCharts is asked to draw; jsdom cannot draw them. */
@@ -101,7 +103,67 @@ describe('the colours a spec gives its data', () => {
     expect((await draw(node)).options.colors).toEqual([RED, KIT_SERIES.light[1], BLUE]);
   });
 
-  it('GU36: a series colour reaches its series and a series without one takes the palette', async () => {
+  const REPEATED = [
+    { label: 'A', value: 1 },
+    { label: 'A', value: 2 },
+    { label: 'B', value: 3 },
+  ];
+  /** The label of each category or slice as shown: rendered text keeps no trailing space. */
+  const shown = (options: Built): string[] => (options.xaxis?.categories ?? options.labels)!.map((label) => label.trim());
+  const values = (options: Built) => (options.series as { data: (number | null)[] }[]).map((series) => series.data);
+
+  it.each([
+    ['chart bars', { type: 'chart', kind: 'bars', data: REPEATED }],
+    ['chart line', { type: 'chart', kind: 'line', data: REPEATED }],
+    ['echart bar', { type: 'echart', preset: 'bar', data: REPEATED }],
+    ['echart line', { type: 'echart', preset: 'line', data: REPEATED }],
+    ['echart radar', { type: 'echart', preset: 'radar', data: REPEATED }],
+  ])('%s draws a mark for every datum of a repeated label', async (_name, node) => {
+    const { options } = await draw(node);
+    // The radar builder of the library names its categories `labels`.
+    expect(values(options)).toEqual([[1, 2, 3]]);
+    expect(shown(options)).toEqual(['A', 'A', 'B']);
+  });
+
+  it.each([
+    ['chart', { type: 'chart', kind: 'bars', data: REPEATED.map((d) => ({ ...d, color: RED })) }],
+    ['echart', { type: 'echart', preset: 'bar', data: REPEATED.map((d) => ({ ...d, color: RED })) }],
+  ])('a coloured %s node draws a mark for every datum of a repeated label', async (_type, node) => {
+    const { options } = await draw(node);
+
+    expect(values(options)).toEqual([
+      [1, null, null],
+      [null, 2, null],
+      [null, null, 3],
+    ]);
+    expect(shown(options)).toEqual(['A', 'A', 'B']);
+  });
+
+  it('two series over repeated labels keep every value, also when both have one name', async () => {
+    const series = [
+      { label: 'x', data: REPEATED },
+      { label: 'x', data: REPEATED.map((d) => ({ ...d, value: d.value * 10 })) },
+    ];
+    const { options } = await draw({ type: 'echart', preset: 'bar', series });
+
+    expect(values(options)).toEqual([
+      [1, 2, 3],
+      [10, 20, 30],
+    ]);
+    expect(shown(options)).toEqual(['A', 'A', 'B']);
+  });
+
+  it.each([
+    ['chart donut', { type: 'chart', kind: 'donut', data: REPEATED }],
+    ['echart pie', { type: 'echart', preset: 'pie', data: REPEATED }],
+  ])('a %s draws a slice for every datum, with the label as sent', async (_type, node) => {
+    const { options } = await draw(node);
+
+    expect(options.series).toEqual([1, 2, 3]);
+    expect(options.labels).toEqual(['A', 'A', 'B']);
+  });
+
+  it('a series colour reaches its series and a series without one takes the palette', async () => {
     const series = [
       { label: 'x', color: RED, data: PLAIN },
       { label: 'y', data: PLAIN },

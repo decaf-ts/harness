@@ -135,7 +135,7 @@
         @case ("progress") {
           @if (n().variant === "ring") {
             <!-- The chart names itself by its family; the group carries the label of the node. -->
-            <div [class]="theme.progressRing" role="group" [attr.aria-label]="n().label ?? 'progress'">
+            <div [class]="theme.progressRing" role="group" [attr.aria-label]="n().label ?? t('block.progress')">
               @if (chartFailed()) {
                 <p [class]="theme.empty">{{ t("chart.failed") }}</p>
               } @else {
@@ -149,10 +149,10 @@
             </div>
           } @else {
             <ngx-decaf-progress
-              [value]="n().value ?? 0"
+              [value]="progressValue()"
               [label]="n().label"
               [labelPosition]="n().valueLabel ? 'above' : 'outside'"
-              [ariaLabel]="n().label ?? 'progress'"
+              [ariaLabel]="n().label ?? t('block.progress')"
             />
             @if (n().valueLabel) { <span [class]="theme.progressValue">{{ n().valueLabel }}</span> }
             @if (n().target !== undefined) {

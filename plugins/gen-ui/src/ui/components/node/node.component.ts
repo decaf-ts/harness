@@ -52,7 +52,7 @@ import type {
 } from './theme';
 import { genuiNodeTheme } from './theme';
 import { GenuiI18nService } from '../../services/genui-i18n';
-import { KIT_SERIES, markColors, paintRows } from '../../helpers/chart-view';
+import { distinctLabels, KIT_SERIES, markColors, paintRows } from '../../helpers/chart-view';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
 import { type GenuiBlockState } from '../../helpers/render-context';
 import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
@@ -602,8 +602,14 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
     return this.loose(node).mode === 'stack' ? this.theme.compareStack : this.theme.compareSide;
   }
 
-  /** @description Rows of the chart node, stable while its data and computed values do not change. */
-  readonly chartRows = computed(() => this.chartData(this.node()));
+  /** @description Rows of the chart node, a category each, stable while its data and computed values do not change. */
+  readonly chartRows = computed(() => {
+    const rows = this.chartData(this.node());
+    // A slice is drawn by row; a bar or a point is drawn by category, so each row needs its own.
+    if ((this.loose(this.node()) as LooseNode & { kind?: string }).kind === 'donut') return rows;
+    const labels = distinctLabels(rows.map((row) => row.label));
+    return rows.map((row, index) => ({ ...row, label: labels[index]! }));
+  });
   /** @description Configuration and colours of the chart node, the colours the spec gives included. */
   private readonly chartDrawing = computed(() => {
     const raw = this.loose(this.node()) as LooseNode & { kind?: string };
@@ -616,7 +622,7 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
     const axes = { xField: 'label', yField: 'value' };
     // A line has one colour; the ones of its points are listed under it.
     if (raw.kind === 'line') {
-      return { config: { ...axes, area: false }, colors: undefined, keys: rows.filter((row) => Boolean(row.color)) };
+      return { config: { ...axes, area: false }, colors: undefined, keys: this.chartData(this.node()).filter((row) => Boolean(row.color)) };
     }
     const painted = paintRows(rows, 'label', colors, kit);
     return { config: { ...axes, horizontal: raw.horizontal === true, ...painted?.config }, colors: painted?.colors };
@@ -627,10 +633,12 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   readonly chartConfig = computed(() => this.chartDrawing().config);
   /** @description Coloured points of a line chart, listed under it. */
   readonly chartKeys = computed(() => this.chartDrawing().keys ?? []);
+  /** @description Value of the progress node, held from 0 to 100. */
+  readonly progressValue = computed(() => Math.min(100, Math.max(0, Number(this.loose(this.node()).value ?? 0) || 0)));
   /** @description Single row of the progress ring. */
   readonly ringRows = computed(() => {
     const raw = this.loose(this.node());
-    return [{ name: String(raw.label ?? 'progress'), value: Number(raw.value ?? 0) }];
+    return [{ name: String(raw.label ?? this.t('block.progress')), value: this.progressValue() }];
   });
 
   /** @description Whether the Apex chart or ring of the current node failed to draw. */
