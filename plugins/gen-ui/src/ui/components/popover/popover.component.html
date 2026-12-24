@@ -1,0 +1,47 @@
+<div
+  #root
+  [class]="elementClass()"
+  data-slot="root"
+  (pointerenter)="handlePointerEnter($event)"
+  (pointerleave)="handlePointerLeave()"
+  (focusin)="handleFocusIn()"
+  (focusout)="handleFocusOut($event)"
+>
+  <ngx-decaf-button
+    #trigger
+    type="button"
+    [unstyled]="true"
+    [className]="theme.trigger"
+    data-slot="trigger"
+    ariaHasPopup="dialog"
+    [ariaExpanded]="open()"
+    [ariaControls]="open() ? panelId() : undefined"
+    [ariaDescribedBy]="open() && hover() ? contentId() : undefined"
+    (clickEvent)="handleClick()"
+  >{{ label() }}</ngx-decaf-button>
+  @if (open()) {
+    <div
+      #panel
+      popover="manual"
+      role="dialog"
+      tabindex="-1"
+      data-slot="panel"
+      [class]="theme.panel"
+      [attr.id]="panelId()"
+      [attr.aria-label]="label()"
+      [attr.aria-describedby]="contentId()"
+    >
+      <div [class]="theme.content" data-slot="content" [attr.id]="contentId()">{{ content() }}</div>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.close"
+        data-slot="close"
+        [ariaLabel]="closeLabel()"
+        (clickEvent)="dismiss()"
+      >
+        <ngx-decaf-harness-gen-ui-icon name="X" [size]="16" />
+      </ngx-decaf-button>
+    </div>
+  }
+</div>

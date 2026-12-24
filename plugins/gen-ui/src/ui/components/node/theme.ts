@@ -195,8 +195,6 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} entityBody - Entity card body column.
  * @property {string} entityDesc - Entity card description typography.
  * @property {string} entityActions - Entity card action row.
- * @property {string} popoverSummary - Popover summary typography.
- * @property {string} popoverBody - Popover body typography.
  * @property {string} quizQuestion - Quiz question typography.
  * @property {string} quizOptions - Quiz option list reset.
  * @property {string} quizOption - Quiz option button, neutral state.
@@ -338,8 +336,6 @@ export interface IGenuiNodeTheme {
   readonly entityBody: string;
   readonly entityDesc: string;
   readonly entityActions: string;
-  readonly popoverSummary: string;
-  readonly popoverBody: string;
   readonly quizQuestion: string;
   readonly quizOptions: string;
   readonly quizOption: string;
@@ -557,8 +553,6 @@ export const genuiNodeTheme = {
   entityBody: 'flex flex-col gap-1',
   entityDesc: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   entityActions: 'flex flex-wrap gap-1.5',
-  popoverSummary: 'cursor-pointer text-sm font-medium',
-  popoverBody: 'mt-1 text-xs',
   quizQuestion: 'mt-0 mb-1.5 font-semibold',
   quizOptions: 'm-0 flex list-none flex-col gap-1 p-0',
   quizOption: terminalClasses.option,

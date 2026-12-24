@@ -912,10 +912,12 @@
         }
 
         @case ("popover") {
-          <details>
-            <summary [class]="theme.popoverSummary">{{ n().label }}</summary>
-            <p [class]="theme.popoverBody">{{ n().content }}</p>
-          </details>
+          <ngx-decaf-harness-gen-ui-popover
+            [label]="n().label"
+            [content]="n().content"
+            [trigger]="n().trigger"
+            [placement]="n().placement"
+          />
         }
 
         @case ("svg") {

@@ -31,5 +31,6 @@ export { DcfHarnessGenUiChartComponent } from "./components/chart/chart.componen
 export { DcfHarnessGenUiFileTreeComponent } from "./components/file-tree/file-tree.component";
 export { DcfHarnessGenUiIconComponent } from "./components/icon/icon.component";
 export { DcfHarnessGenUiGanttComponent } from "./components/gantt/gantt.component";
+export { DcfHarnessGenUiPopoverComponent } from "./components/popover/popover.component";
 export { DcfHarnessGenUiNodeComponent } from "./components/node/node.component";
 export { GenuiPlugin } from "./plugin";

@@ -45,6 +45,9 @@ entry point: folders that open and close with local state, with the look of the 
 The `chart` kind stays in the node renderer, over the Apex charts of the library: `data` for one series or a donut,
 `series` for grouped bars, stacked bars (`stacked`) or several lines, `horizontal` for bars.
 
+The `popover` kind is rendered by `DcfHarnessGenUiPopoverComponent` (`components/popover/`): a panel in the top layer, by
+click or by hover and keyboard focus, on any of the twelve placements and flipped at the edge of the viewport.
+
 The `icon` kind is rendered by `DcfHarnessGenUiIconComponent` (`components/icon/`): 64 icons come with the entry point, the
 whole set of 749 loads on first use, and an unknown name draws a dot. The names are in `skills/genui/ICON-NAMES.md`.
 

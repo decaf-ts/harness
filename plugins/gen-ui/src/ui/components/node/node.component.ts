@@ -63,6 +63,7 @@ import { DcfHarnessGenUiIconComponent } from '../icon/icon.component';
 import { DcfHarnessGenUiMapComponent } from '../map/map.component';
 import { DcfHarnessGenUiMermaidComponent } from '../mermaid/mermaid.component';
 import { DcfHarnessGenUiPlotComponent } from '../plot/plot.component';
+import { DcfHarnessGenUiPopoverComponent } from '../popover/popover.component';
 import { DcfHarnessGenUiScene3dComponent } from '../scene3d/scene3d.component';
 import { DcfHarnessGenUiSvgComponent } from '../svg/svg.component';
 import { DcfHarnessGenUiVisualComponent } from '../visual/visual.component';
@@ -181,6 +182,7 @@ type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
     DcfHarnessGenUiMapComponent,
     DcfHarnessGenUiMermaidComponent,
     DcfHarnessGenUiPlotComponent,
+    DcfHarnessGenUiPopoverComponent,
     DcfHarnessGenUiScene3dComponent,
     DcfHarnessGenUiSvgComponent,
     DcfHarnessGenUiVisualComponent,

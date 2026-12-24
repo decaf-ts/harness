@@ -445,12 +445,14 @@ const EXAMPLES: ReadonlyArray<readonly [string, string, GenuiSpec['items']]> = [
       ],
     },
   ]],
-  ['popover', 'A popover opened by click and one by hover.', [
+  ['popover', 'Popovers opened by click and by hover, on different sides.', [
     {
       type: 'row',
+      wrap: true,
       items: [
         { type: 'popover', label: 'What is SLA?', content: 'The response time we promise.', trigger: 'click', placement: 'bottom' },
         { type: 'popover', label: 'What is SLO?', content: 'The target we measure.', trigger: 'hover', placement: 'top' },
+        { type: 'popover', label: 'What is an incident?', content: 'Any event that breaks the promise.', trigger: 'click', placement: 'right-start' },
       ],
     },
   ]],
