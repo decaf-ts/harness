@@ -151,7 +151,8 @@ stored as given.
 - The output of those commands shows `***` in place of the value, of its base64, of its URL encoding and of
   the forms a shell prints when it quotes it. **This protects against accidents, not against a hostile
   command**: one that transforms the value in another way (reverses it, prints it in parts, sends it over
-  the network) is not stopped. The approval of the command is the protection there.
+  the network) is not stopped. Where the approval mode asks, the person who approves the command is the
+  protection; a mode that runs commands without asking has none.
 - An answer of fewer than 4 characters cannot be hidden without damaging every output, so it is not kept:
   the model is told that there is no variable. One with a NUL character or more than 32 KiB is refused (`400`).
 - The value is gone when the server stops, when the session is archived, and after 20 newer ones. The variable
