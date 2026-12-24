@@ -29,7 +29,6 @@ const PENDING: Pending = {
     "public-api": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
     "component-spec": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
   },
-  skills: { "component-spec": ["DcfHarnessSkillsPreferencesComponent"] },
   voice: {
     "public-api": ["DcfHarnessVoiceAccelerationComponent", "DcfHarnessVoiceCaptureTestComponent", "DcfHarnessVoiceHealthComponent", "DcfHarnessVoiceMicrophoneComponent", "DcfHarnessVoiceModelsComponent", "DcfHarnessVoiceRecognitionComponent", "DcfHarnessVoiceShortcutComponent", "DcfHarnessVoiceStateComponent"],
     "component-spec": ["DcfHarnessVoiceAccelerationComponent", "DcfHarnessVoiceCaptureTestComponent", "DcfHarnessVoiceHealthComponent", "DcfHarnessVoiceMicrophoneComponent", "DcfHarnessVoiceModelsComponent", "DcfHarnessVoiceRecognitionComponent", "DcfHarnessVoiceShortcutComponent", "DcfHarnessVoiceStateComponent"],
