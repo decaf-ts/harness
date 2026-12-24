@@ -160,7 +160,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 
 `npm run test:integration` runs `npm run build:plugins` automatically through its `pretest:integration` hook, so every plugin workspace has its `lib/` build before Vitest starts. Only that npm script runs the hook: a direct `npx vitest` invocation over `tests/integration` still needs `npm run build:plugins` run first.
 
-`npm run coverage` writes the HTML test report to `workdocs/reports/html/test-report.html`. It loads its assets as ES modules, so opening it from `file://` shows a blank page: serve it with `npx vite preview --outDir workdocs/reports/html` and open the printed URL.
+`npm run coverage` writes the HTML test report to `workdocs/reports/html/test-report.html`. It loads its assets as ES modules, so opening it from `file://` shows a blank page: serve it with `npx vite preview --outDir workdocs/reports/html` and open `<printed URL>/test-report.html` (the folder has no `index.html`).
 
 ## Configuration
 

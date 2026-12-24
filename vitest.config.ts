@@ -1,7 +1,10 @@
+import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const root = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+/** Worker count for Node test runs: half of the machine cores, at least one. */
+const maxWorkers = Math.max(1, Math.floor(availableParallelism() / 2));
 
 export default defineConfig({
   plugins: [
@@ -82,6 +85,8 @@ export default defineConfig({
     },
     setupFiles: ["tests/support/vitest.setup.ts"],
     globalSetup: ["tests/support/vitest.global-setup.ts"],
+    // One place for the worker count; `--maxWorkers` on the command line still wins.
+    maxWorkers,
     // Vitest `testTimeout` runs separately from `hookTimeout`; both match the old runner's 30 s.
     testTimeout: 30000,
     hookTimeout: 30000,

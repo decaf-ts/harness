@@ -127,7 +127,7 @@ Preconfigured Vitest-based testing:
 - `npm run test:dist` – re-runs the suite against the compiled `lib` and `dist` outputs.
 - `npm run test:circular` – checks for circular dependencies.
 - `npm run coverage` – stores coverage and test reports under `workdocs/reports`.
-- The HTML test report (`workdocs/reports/html/test-report.html`) loads assets as ES modules; open it over HTTP with `npx vite preview --outDir workdocs/reports/html` (opening from `file://` shows a blank page).
+- The HTML test report (`workdocs/reports/html/test-report.html`) loads assets as ES modules; open it over HTTP with `npx vite preview --outDir workdocs/reports/html` and open `<printed URL>/test-report.html` (the folder has no `index.html`; opening from `file://` shows a blank page).
 - Coverage and test results become part of the exported docs.
 - Ignores `cli.ts` from coverage since that is an executable file.
 - Uses `vitest.config.ts` as the base config.

@@ -82,9 +82,9 @@
     "build:prod": "build-scripts --prod --buildMode build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:all",
-    "test:unit": "vitest run --root ../.. plugins/rewind/tests/unit --passWithNoTests --maxWorkers=16",
-    "test:integration": "vitest run --root ../.. plugins/rewind/tests/integration --passWithNoTests --maxWorkers=16",
-    "test:all": "vitest run --root ../.. plugins/rewind/tests --passWithNoTests --maxWorkers=16",
+    "test:unit": "vitest run --root ../.. plugins/rewind/tests/unit --passWithNoTests",
+    "test:integration": "vitest run --root ../.. plugins/rewind/tests/integration --passWithNoTests",
+    "test:all": "vitest run --root ../.. plugins/rewind/tests --passWithNoTests",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""

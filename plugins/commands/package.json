@@ -42,8 +42,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
-    "test": "vitest run --root ../.. plugins/commands/tests --passWithNoTests --maxWorkers=16",
-    "test:unit": "vitest run --root ../.. plugins/commands/tests/unit --passWithNoTests --maxWorkers=16",
+    "test": "vitest run --root ../.. plugins/commands/tests --passWithNoTests",
+    "test:unit": "vitest run --root ../.. plugins/commands/tests/unit --passWithNoTests",
     "lint": "eslint ."
   },
   "keywords": [

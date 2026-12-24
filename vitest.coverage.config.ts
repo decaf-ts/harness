@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import baseConfig from "./vitest.config.ts";
@@ -8,6 +9,8 @@ export default defineConfig({
   ...baseConfig,
   test: {
     ...baseConfig.test,
+    // Coverage runs keep headroom for the Istanbul instrumentation on small machines.
+    maxWorkers: Math.max(1, Math.min(6, availableParallelism() - 1)),
     coverage: {
       provider: "istanbul",
       enabled: true,

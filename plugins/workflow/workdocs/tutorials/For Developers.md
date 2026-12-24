@@ -119,8 +119,7 @@ Preconfigured Vitest-based testing:
 - `npm run test:integration` – executes integration tests under `tests/integration`.
 - `npm run test:dist` – re-runs the suite against the compiled `lib` and `dist` outputs.
 - `npm run test:circular` – checks for circular dependencies.
-- `npm run coverage` – stores coverage and test reports under `workdocs/reports`.
-- The HTML test report (`workdocs/reports/html/test-report.html`) loads assets as ES modules; open it over HTTP with `npx vite preview --outDir workdocs/reports/html` (opening from `file://` shows a blank page).
+- The HTML test report (`workdocs/reports/html/test-report.html`) loads assets as ES modules; open it over HTTP with `npx vite preview --outDir workdocs/reports/html` and open `<printed URL>/test-report.html` (the folder has no `index.html`; opening from `file://` shows a blank page).
 - Coverage and test results become part of the exported docs.
 - Ignores `cli.ts` from coverage since that is an executable file.
 - Uses `vitest.config.ts` as the base config.
@@ -135,7 +134,7 @@ There are 3 steps in generating the documentation (automated in CI):
 
 - `npm run drawings` - generates png files from each drawing in the `workdocs/drawings` folder and moves them to the `workdocs/resources` folder (requires Docker);
 - `npm run uml` - generates png files from each PlantUML diagram in the `workdocs/uml` folder and moves them to the `workdocs/resources` folder (requires Docker);
-- `npm run docs` - (should be ran after `npm run coverage` to include test results and coverage) this has several stages, defined under the `npx build-docs`):
+- `npm run docs` - (should be ran after the tests to include test results and coverage) this has several stages, defined under the `npx build-docs`):
   - compiles the Readme file via md compile:
     - enables keeping separate files for sections that are then joined into a single file;
     - Allows keeping specific files in the jsdoc tutorial folder so they show up on their own menu;
