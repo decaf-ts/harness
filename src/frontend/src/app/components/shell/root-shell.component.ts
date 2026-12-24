@@ -68,7 +68,7 @@ import { rootShellTheme, SHELL_CONTENT_ID, shellTheme as libraryShellTheme } fro
 import { ShellTopComponent } from './top/top.component';
 import { MenuService } from '../../services/menu.service';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types';
-import { SHELL_FOOTER_MIN_HEIGHT, SHELL_RIGHT_MIN_WIDTH } from './types';
+import { SHELL_FOOTER_MIN_HEIGHT, SIDEBAR_COLLAPSE_PAGES, SHELL_RIGHT_MIN_WIDTH } from './types';
 
 /** Debounce, in milliseconds, of layout writes to the persisted store. */
 const PERSIST_DEBOUNCE_MS = 250;
@@ -203,13 +203,14 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
   /**
    * @description Whether the collapsed sidebar is fully hidden.
-   * @summary True in `hidden` collapsed-sidebar mode while the sidebar is
-   * collapsed and not pinned; the sidebar is not rendered and the content
+   * @summary True on a page of {@link SIDEBAR_COLLAPSE_PAGES} in `hidden` collapsed-sidebar
+   * mode while the sidebar is collapsed and not pinned; the sidebar is not rendered and the content
    * takes the full width.
    * @type {Signal<boolean>}
    */
   protected readonly sidebarHidden = computed(
     () =>
+      SIDEBAR_COLLAPSE_PAGES.includes(this.url().split(/[/?#;]/)[1] ?? '') &&
       this.preferences.workspace().sidebarCollapse === 'hidden' &&
       this.menuService.collapsed() &&
       !this.menuService.fixed(),
@@ -300,6 +301,9 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    * @type {Router}
    */
   private readonly shellRouter = inject(Router);
+
+  /** Address of the page on screen. */
+  private readonly url = signal(this.shellRouter.url);
 
   /**
    * @description Whether the first navigation has settled; the sidebar stays unrendered until then
@@ -563,7 +567,10 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
         filter((event) => event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError),
         takeUntilDestroyed(destroyRef)
       )
-      .subscribe(() => this.menuReady.set(true));
+      .subscribe(() => {
+        this.url.set(this.shellRouter.url);
+        this.menuReady.set(true);
+      });
     effect(() => {
       const source = this.model() as ShellModel | string | undefined;
       const id = this.modelId();

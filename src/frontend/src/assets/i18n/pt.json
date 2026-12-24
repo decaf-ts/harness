@@ -1969,7 +1969,7 @@
       },
       "sidebarCollapse": {
         "label": "Barra lateral recolhida",
-        "description": "Aspeto da barra lateral quando está recolhida.",
+        "description": "Aspeto da barra lateral quando está recolhida. Aplica-se apenas à página Workspace.",
         "options": {
           "icons": "Ícones",
           "hidden": "Oculta"

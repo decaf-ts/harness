@@ -150,7 +150,11 @@ describe('RootShellComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        provideRouter([{ path: '', children: [] }]),
+        provideRouter([
+          { path: '', children: [] },
+          { path: 'home', children: [] },
+          { path: 'workspace/:workspaceId', children: [] },
+        ]),
         {
           provide: HARNESS_PROVIDERS_API,
           useValue: {
@@ -427,7 +431,8 @@ describe('RootShellComponent', () => {
 
   it.each(['icons', 'hidden'] as const)(
     'opens the small-screen drawer expanded and without the pin when the menu was collapsed (%s mode)',
-    (sidebarCollapse) => {
+    async (sidebarCollapse) => {
+      await TestBed.inject(Router).navigateByUrl('/workspace/w1');
       const resize = stubViewport(1400);
       const { fixture, el, menu } = createWithMenuHeader();
       const prefs = TestBed.inject(HarnessPreferencesService);
@@ -653,7 +658,8 @@ describe('RootShellComponent', () => {
   it.each([
     ['the first item of the top bar', HostComponent, true],
     ['alone, without bringing up a header, on a page without one', MainOnlyHostComponent, false],
-  ])('shows the logo of the hidden sidebar as %s', (_, host, inTopBar) => {
+  ])('shows the logo of the hidden sidebar as %s', async (_, host, inTopBar) => {
+    await TestBed.inject(Router).navigateByUrl('/workspace/w1');
     stubViewport(1400);
     const fixture = TestBed.createComponent(host);
     fixture.detectChanges();
@@ -672,6 +678,23 @@ describe('RootShellComponent', () => {
     btn(el, 'root-shell-expand-sidebar').click();
     fixture.detectChanges();
     expect(q(el, 'root-shell-expand-sidebar')).toBeNull();
+  });
+
+  it('applies the "hidden" setting to the Workspace only, following the route', async () => {
+    stubViewport(1400);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/home');
+    const { fixture, el, menu } = create();
+    const prefs = TestBed.inject(HarnessPreferencesService);
+    prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse: 'hidden' });
+    menu.fixed.set(false);
+    menu.collapsed.set(true);
+    for (const [url, hidden] of [['/home', false], ['/workspace/w1', true], ['/home', false]] as const) {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      expect(!!q(el, 'root-shell-expand-sidebar'), url).toBe(hidden);
+      expect(!!el.querySelector('ngx-decaf-imenu'), url).toBe(!hidden);
+    }
   });
 
   describe('sidebar of a page with a left part', () => {

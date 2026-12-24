@@ -2064,7 +2064,7 @@
       },
       "sidebarCollapse": {
         "label": "Collapsed sidebar",
-        "description": "How the sidebar appears when collapsed.",
+        "description": "How the sidebar appears when collapsed. Applies to the Workspace page only.",
         "options": {
           "icons": "Icons",
           "hidden": "Hidden"

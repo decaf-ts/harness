@@ -53,5 +53,11 @@ export function clampNumber(value: number, min: number, max: number): number {
 /** Minimum width in pixels of the right sidebar. */
 export const SHELL_RIGHT_MIN_WIDTH = 300;
 
+/**
+ * @description Pages the "Collapsed sidebar" setting applies to, by first route segment.
+ * @summary On any other page a collapsed sidebar is always the icon rail. Add a page here.
+ */
+export const SIDEBAR_COLLAPSE_PAGES: readonly string[] = ['workspace'];
+
 /** Minimum height in pixels of the footer, which holds a terminal. */
 export const SHELL_FOOTER_MIN_HEIGHT = 120;
