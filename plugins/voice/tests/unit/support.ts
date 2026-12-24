@@ -263,6 +263,7 @@ export async function voiceStack(
   const transcription = new VoiceTranscriptionService();
   const offTranscription = transcription.attach(settings, models, gpu, {
     load: async () => null,
+    ffmpeg: async () => true,
     ...options.transcription,
   });
   return {

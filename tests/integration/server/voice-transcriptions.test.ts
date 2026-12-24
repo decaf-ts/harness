@@ -98,15 +98,18 @@ describe("harness server integration: voice pieces, models and card", () => {
   });
 
   it("C29 says which engine a dictation uses", async () => {
-    await save({ backend: "auto" });
+    await save({ backend: "native" });
     const answer = await call("GET", "/status");
     expect(answer.status).toBe(200);
     expect(answer.body.limits).toEqual({ silenceSeconds: 1.5, noiseGate: 0.01 });
     const engines = answer.body.engines as { id: string; usable: boolean; reason?: string }[];
-    // `auto` takes for-os first when its package, an optional peer, is there.
+    // for-os, the default, when its package (an optional peer) and FFmpeg are there; else the browser.
     expect(answer.body.resolved).toBe(engines.find((engine) => engine.id === "native")!.usable ? "native" : "browser");
     expect(engines.map((engine) => engine.id)).toEqual(["parakeet", "whisper", "native", "remote", "browser"]);
     for (const engine of engines) expect(Boolean(engine.reason)).toBe(!engine.usable);
+    // The language of the application reaches the resolver through the route.
+    const portuguese = await call("GET", "/status?locale=pt-BR");
+    expect([portuguese.body.resolved, portuguese.body.fallback]).toEqual(["browser", "voice.engine.noPortuguese"]);
   });
 
   it("C30 checks the recording it receives", async () => {

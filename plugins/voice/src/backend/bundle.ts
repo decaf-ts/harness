@@ -90,7 +90,7 @@ export const voiceBundle = defineBundle({
       void stop();
     });
     const voice = Service.get<VoiceService>("harness-voice");
-    voice.describeWith((row) => transcription.describe(row));
+    voice.describeWith((row, locale) => transcription.describe(row, locale));
     voice.attach(settings);
   },
 });

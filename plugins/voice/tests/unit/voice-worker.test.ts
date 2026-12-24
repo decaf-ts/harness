@@ -128,6 +128,8 @@ describe("voice local engines", () => {
     await stack.settings.update({ whisperModel: "base" });
     stack.engines.control({ failLoad: "libfoo is missing" });
     await expect(ask()).rejects.toMatchObject({ code: 503, message: expect.stringContaining("libfoo") });
+    // A change of the settings asks the engine that failed again.
+    await stack.settings.update({ keywords: "again" });
     stack.engines.control({ silent: true });
     await expect(ask()).rejects.toMatchObject({ code: 504, message: expect.stringContaining("in time") });
   });

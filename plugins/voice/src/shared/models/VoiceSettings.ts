@@ -6,14 +6,17 @@ import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import type { VoiceGpuVariant, WhisperModelId } from "../catalog.js";
 import { VOICE_SETTINGS_TABLE } from "../constants/tables.js";
 
-/** Speech recognition engines; `auto` takes the first usable one. */
-export type VoiceBackend = "auto" | "browser" | "whisper" | "parakeet" | "native" | "remote";
+/** Speech recognition engines the user chooses from; `browser` also stands in for one that cannot be used. */
+export type VoiceBackend = "browser" | "whisper" | "parakeet" | "native" | "remote";
 
 /**
  * Transcription languages. `auto` lets the model detect the language. `pt` is never given to
  * `@decaf-ts/for-os`, which refuses it.
  */
 export type VoiceLanguage = "auto" | "en" | "de" | "fr" | "es" | "it" | "nl" | "pl" | "pt";
+
+/** Languages `@decaf-ts/for-os` recognises; it refuses every other one. */
+export const VOICE_FOR_OS_LANGUAGES: readonly string[] = ["en", "de", "fr", "es", "it", "nl", "pl"];
 
 /** Fixed singleton id of the settings row. */
 export const VOICE_SETTINGS_ID = "voice";
@@ -36,7 +39,7 @@ export const DEFAULT_VOICE_SETTINGS = {
   id: VOICE_SETTINGS_ID,
   // The settings page shows the state of the plugin in this field: a stored `false` would hide behind a switch that is on.
   enabled: true,
-  backend: "auto" as VoiceBackend,
+  backend: "native" as VoiceBackend,
   language: "auto" as VoiceLanguage,
   endpoint: "",
   model: "whisper-1",
@@ -60,7 +63,7 @@ export const DEFAULT_VOICE_SETTINGS = {
 /**
  * The stored row; the settings section of the screen is a layout (`ui/layout`).
  *
- * The `endpoint`, `model` and `credential` fields only take effect with `backend: "remote"` or `auto`;
+ * The `endpoint`, `model` and `credential` fields only take effect with `backend: "remote"`;
  * the section shows them only with `remote`.
  * A raw `credential` value is moved to the encrypted secret store on save and the row keeps
  * only its `${credential:NAME}` reference.
@@ -93,7 +96,7 @@ export class VoiceSettings extends Model {
   })
   enabled!: boolean;
 
-  /** Which engine turns speech into text; `auto` takes the first usable one. */
+  /** Which engine turns speech into text; the browser takes its place while it cannot be used. */
   @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
@@ -224,11 +227,10 @@ export class VoiceSettings extends Model {
 /** Static options of the backend select; the values are stable identifiers, not translations. */
 export function voiceBackendOptions(): { value: VoiceBackend; text: string }[] {
   return [
-    { value: "auto", text: "voice.settings.backendAuto" },
+    { value: "native", text: "voice.settings.backendNative" },
     { value: "browser", text: "voice.settings.backendBrowser" },
     { value: "whisper", text: "voice.settings.backendWhisper" },
     { value: "parakeet", text: "voice.settings.backendParakeet" },
-    { value: "native", text: "voice.settings.backendNative" },
     { value: "remote", text: "voice.settings.backendRemote" },
   ];
 }
@@ -257,7 +259,7 @@ export function voiceLanguageOptions(): { value: VoiceLanguage; text: string }[]
 }
 
 /** An engine that can turn speech into text; `browser` never sends the audio to the server. */
-export type VoiceEngineId = Exclude<VoiceBackend, "auto">;
+export type VoiceEngineId = VoiceBackend;
 
 /**
  * Longest piece, in seconds, of each engine that cannot take a whole recording; the server cuts a
@@ -301,8 +303,10 @@ export interface VoiceStatusView {
   readonly enabled: boolean;
   /** Configured recognition backend. */
   readonly backend: VoiceBackend;
-  /** The engine a dictation would use now. */
+  /** The engine a dictation would use now: the chosen one, or `browser`. */
   readonly resolved: VoiceEngineId;
+  /** Translation key of why `browser` takes the place of the chosen engine; absent when it does not. */
+  readonly fallback?: string;
   /** Each engine, usable or not. */
   readonly engines: readonly VoiceEngineState[];
   /** Limits of one recording. */

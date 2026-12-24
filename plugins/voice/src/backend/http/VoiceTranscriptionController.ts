@@ -1,9 +1,10 @@
 import "reflect-metadata";
 import type { IncomingMessage } from "node:http";
-import { Controller, HttpCode, Post, Req, Res } from "@nestjs/common";
+import { Controller, HttpCode, Post, Query, Req, Res } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { VoiceTranscriptionError } from "../../shared/errors.js";
+import { localeOf } from "../engines/resolver.js";
 import { VOICE_MAX_RECORDING_BYTES, VOICE_MAX_SECONDS_LIMIT } from "../../shared/models/VoiceSettings.js";
 import type { VoiceTranscription, VoiceTranscriptionService } from "../services/VoiceTranscriptionService.js";
 
@@ -39,7 +40,8 @@ async function readRecording(request: IncomingMessage): Promise<Buffer> {
 /**
  * @description The route of the recordings
  * @summary `POST /voice/transcriptions` takes the raw 16 kHz mono PCM16LE of one whole recording
- * (`application/octet-stream`, at most 600 seconds) and answers `{ text, engine, device }`, with
+ * (`application/octet-stream`, at most 600 seconds), takes `?locale=<language of the application>`
+ * and answers `{ text, engine, device }`, with
  * the guard of `GET /voice/status`: the audio comes from the browser of the caller.
  * @param {DecafRequestContext} context - the decaf request context injected by `for-nest`.
  * @class VoiceTranscriptionController
@@ -51,12 +53,13 @@ export class VoiceTranscriptionController {
 
   constructor(private readonly context: DecafRequestContext) {}
 
-  /** The text of one recording; a caller that goes away ends the work. */
+  /** The text of one recording; a caller that goes away ends the work. `?locale=` is the language of the application. */
   @Post()
   @HttpCode(200)
   async transcribe(
     @Req() request: IncomingMessage,
-    @Res({ passthrough: true }) response: VoiceHttpResponse
+    @Res({ passthrough: true }) response: VoiceHttpResponse,
+    @Query("locale") locale?: unknown
   ): Promise<VoiceTranscription> {
     const caller = new AbortController();
     response.once("close", () => {
@@ -66,6 +69,7 @@ export class VoiceTranscriptionController {
     return Service.get<VoiceTranscriptionService>("harness-voice-transcription").transcribe(
       audio,
       caller.signal,
+      localeOf(locale),
       this.context
     );
   }

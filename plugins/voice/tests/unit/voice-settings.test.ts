@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import manifest from "../../package.json";
 import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
-import { VoiceSettings } from "../../src/shared/models/VoiceSettings.js";
+import { VoiceSettings, voiceBackendOptions } from "../../src/shared/models/VoiceSettings.js";
 import {
   VOICE_SECRET_NAME,
   VoiceSettingsService,
@@ -33,7 +33,7 @@ describe("voice settings service", () => {
     expect({ ...(await service.get()) }).toEqual({
       id: "voice",
       enabled: true,
-      backend: "auto",
+      backend: "native",
       language: "auto",
       endpoint: "",
       model: "whisper-1",
@@ -79,7 +79,6 @@ describe("voice settings service", () => {
   it.each([
     [{ backend: "voxtype" }],
     [{ language: "xx" }],
-    [{ backend: "remote", endpoint: "" }],
     [{ endpoint: "notaurl" }],
     [{ endpoint: "ftp://x" }],
     [{ shortcut: "Escape" }],
@@ -103,14 +102,6 @@ describe("voice settings service", () => {
     await service.update({ shortcut: "F24" });
     expect((await service.get()).shortcut).toBe("F24");
     await expect(service.update({ shortcut: "KeyA" })).rejects.toThrow(/F1 to F24/);
-  });
-
-  it("a remote backend without an endpoint is refused even when the patch only switches the backend", async () => {
-    await expect(service.update({ backend: "remote", endpoint: "" })).rejects.toThrow(/endpoint/);
-    // The endpoint may come from an earlier save; the patch only switches the backend.
-    await service.update({ endpoint: "https://example.test" });
-    const saved = await service.update({ backend: "remote" });
-    expect(saved.backend).toBe("remote");
   });
 
   it("move a raw key to the secret store and keep only the reference on the row", async () => {
@@ -211,7 +202,7 @@ describe("voice settings service", () => {
       0.01,
     ]);
     const fresh = new VoiceSettings();
-    expect(fresh.backend).toBe("auto");
+    expect(fresh.backend).toBe("native");
   });
 
   it("C2 refuses a value outside the limits", async () => {
@@ -236,6 +227,33 @@ describe("voice settings service", () => {
     }
     const saved = await service.update({ silenceSeconds: 0, language: "pt" });
     expect([saved.silenceSeconds, saved.language]).toEqual([0, "pt"]);
+  });
+
+  it("P1 has no automatic mode", async () => {
+    expect(voiceBackendOptions().map((option) => option.value)).toEqual([
+      "native",
+      "browser",
+      "whisper",
+      "parakeet",
+      "remote",
+    ]);
+    expect(new VoiceSettings().backend).toBe("native");
+    for (const backend of ["browser", "whisper", "parakeet", "native", "remote"]) {
+      expect((await service.update({ backend })).backend).toBe(backend);
+    }
+    await expect(service.update({ backend: "auto" })).rejects.toMatchObject({
+      code: 400,
+      message: expect.stringContaining("backend"),
+    });
+    // A row an earlier version stored, written past the model.
+    await service.update({ backend: "browser" });
+    const stored = () => [...(adapter as any).client.values()].flatMap((table: Map<string, any>) => [...table.values()]);
+    const row = stored().find((record) => record.backend !== undefined && record.shortcut !== undefined);
+    row.backend = "auto";
+    expect((await service.get()).backend).toBe("native");
+    expect((await service.update({ keywords: "again" })).backend).toBe("native");
+    expect(stored().map((record) => record.backend)).not.toContain("auto");
+    expect((await service.get()).backend).toBe("native");
   });
 
   it("N8 has no longest recording to choose", async () => {

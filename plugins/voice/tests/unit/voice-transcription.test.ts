@@ -5,7 +5,6 @@ import { dirname } from "node:path";
 import type { AddressInfo } from "node:net";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { Logging, LogLevel } from "@decaf-ts/logging";
-import { AUTO_ORDER } from "../../src/backend/engines/resolver.js";
 import { engineTimeoutMs } from "../../src/backend/engines/wav.js";
 import { VOICE_FOR_OS_MAX_SECONDS, VOICE_PIECE_SECONDS } from "../../src/shared/models/VoiceSettings.js";
 import { PARAKEET_MODEL_ID } from "../../src/shared/catalog.js";
@@ -55,129 +54,137 @@ describe("voice choice of the engine", () => {
     await stack.close();
   });
 
-  const resolved = async () => (await stack.transcription.describe(await stack.settings.get())).resolved;
-
-  it("C23 automatic takes the first usable engine", async () => {
-    expect(await resolved()).toBe("browser");
-    await stack.settings.update({ endpoint: base });
-    expect(await resolved()).toBe("browser");
-    await stack.settings.update({ credential: "a-key" });
-    expect(await resolved()).toBe("remote");
-    stack.installer.ready(...PARAKEET);
-    expect(await resolved()).toBe("parakeet");
-    await stack.settings.update({ whisperModel: "turbo" });
-    stack.installer.ready(...WHISPER);
-    expect(await resolved()).toBe("whisper");
+  const described = async (locale?: string) =>
+    stack.transcription.describe(await stack.settings.get(), locale);
+  /** The engine used and why it is not the chosen one. */
+  const used = async (locale?: string) => {
+    const { resolved, fallback } = await described(locale);
+    return fallback ? [resolved, fallback] : [resolved];
+  };
+  /** for-os whose model does what the test says. */
+  const lightThat = (transcript: () => Promise<{ text: string }>) => ({
+    createEngine: () => ({ prepare: async () => undefined, dispose: async () => undefined, transcript }),
+    createEngineContext: () => ({}),
+    createRuntime: () => ({}),
   });
-
-  it("C24 automatic goes to the next engine", async () => {
-    stack.installer.ready(...PARAKEET, ...WHISPER);
-    await stack.settings.update({ whisperModel: "turbo" });
-    // Only Whisper fails.
-    stack.engines.control({ failWhisper: true });
-    expect((await ask()).engine).toBe("parakeet");
-    expect((await ask()).engine).toBe("parakeet");
-    const whisper = () => stack.engines.calls().filter((call) => call.load?.engine === "whisper").length;
-    const before = whisper();
-    await stack.settings.update({ keywords: "again" });
-    await ask();
-    expect(whisper()).toBe(before + 1);
-  });
-
-  it("N1 automatic follows the constant, for-os first", async () => {
-    expect(AUTO_ORDER).toEqual(["native", "whisper", "parakeet", "remote", "browser"]);
+  const rebuild = async (transcription: NonNullable<Parameters<typeof voiceStack>[0]>["transcription"]) => {
     await stack.close();
+    stack = await voiceStack({ transcription });
+  };
+
+  it("P2 falls to the browser and to no other engine", async () => {
     let forOs = true;
-    stack = await voiceStack({ transcription: { load: async () => (forOs ? ({} as never) : null) } });
-    stack.installer.ready(...PARAKEET, ...WHISPER);
-    await stack.settings.update({ whisperModel: "turbo", endpoint: base, credential: "a-key" });
-    expect(await resolved()).toBe("native");
+    await rebuild({ load: async () => (forOs ? ({} as never) : null), ffmpeg: undefined });
+    stack.health.attach(stack.installer, { env: { PATH: "" } });
+    const browser = (reason: string) => ["browser", `voice.engine.${reason}`];
+    // The real check of the health list, on a lookup path with nothing in it.
+    expect(await used()).toEqual(browser("noFfmpeg"));
     forOs = false;
-    expect(await resolved()).toBe("whisper");
+    expect(await used()).toEqual(browser("noForOs"));
+    // Every other engine ready changes nothing for the chosen one.
+    stack.installer.ready(...PARAKEET, ...WHISPER);
+    await stack.settings.update({ whisperModel: "turbo", endpoint: base });
+    expect(await used()).toEqual(browser("noForOs"));
+
+    await stack.settings.update({ backend: "whisper" });
+    expect(await used()).toEqual(["whisper"]);
     await stack.settings.update({ whisperModel: "" });
-    expect(await resolved()).toBe("parakeet");
-    // Parakeet goes with its install.
-    const parakeet = jest.spyOn(stack.models, "modelReady").mockResolvedValue(false);
-    expect(await resolved()).toBe("remote");
-    await stack.settings.update({ endpoint: "", credential: "" });
-    expect(await resolved()).toBe("browser");
-    parakeet.mockRestore();
-  });
-
-  it("N2 automatic goes on when for-os fails", async () => {
-    let tried = 0;
-    const module = {
-      createEngine: () => ({
-        prepare: async () => undefined,
-        dispose: async () => undefined,
-        transcript: async () => {
-          tried += 1;
-          throw new Error("model failed");
-        },
-      }),
-      createEngineContext: () => ({}),
-      createRuntime: () => ({}),
-    };
-    await stack.close();
-    stack = await voiceStack({ transcription: { load: async () => module as never } });
-    stack.installer.ready(...WHISPER);
+    expect(await used()).toEqual(browser("noModel"));
     await stack.settings.update({ whisperModel: "turbo" });
-    stack.engines.control({ text: ["first", "second", "third"] });
-    expect(await ask()).toMatchObject({ engine: "whisper", text: "first" });
-    expect((await ask()).engine).toBe("whisper");
-    expect(tried).toBe(1);
-    await stack.settings.update({ keywords: "again" });
-    expect((await ask()).engine).toBe("whisper");
-    expect(tried).toBe(2);
+    const engine = jest.spyOn(stack.models, "engineReady").mockResolvedValue(false);
+    expect(await used()).toEqual(browser("noEngine"));
+    await stack.settings.update({ backend: "parakeet" });
+    expect(await used()).toEqual(browser("noEngine"));
+    engine.mockRestore();
+    expect(await used()).toEqual(["parakeet"]);
+    const model = jest.spyOn(stack.models, "modelReady").mockResolvedValue(false);
+    expect(await used()).toEqual(browser("noModel"));
+    model.mockRestore();
 
-    // One that never gets ready is left out too; chosen, it keeps its 504.
-    let prepared = 0;
-    const stuck = {
-      ...module,
-      createEngine: () => ({
-        prepare: () => ((prepared += 1), new Promise<never>(() => undefined)),
-        dispose: async () => undefined,
-      }),
-    };
-    await stack.close();
-    stack = await voiceStack({ transcription: { timeoutMs: 1500, load: async () => stuck as never } });
-    stack.installer.ready(...WHISPER);
-    await stack.settings.update({ whisperModel: "turbo" });
-    stack.engines.control({ text: ["instead", "again"] });
-    expect(await ask()).toMatchObject({ engine: "whisper", text: "instead" });
-    expect((await ask()).engine).toBe("whisper");
-    expect(prepared).toBe(1);
-    await stack.settings.update({ backend: "native" });
-    await expect(ask()).rejects.toMatchObject({ code: 504 });
-  });
-
-  it("says what failed when only the browser is left", async () => {
-    const broken = {
-      createEngine: () => ({
-        prepare: async () => {
-          throw new Error("no cactus");
-        },
-        dispose: async () => undefined,
-      }),
-      createEngineContext: () => ({}),
-      createRuntime: () => ({}),
-    };
-    await stack.close();
-    stack = await voiceStack({ transcription: { load: async () => broken as never } });
-    // The first request and the second try of the client.
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      await expect(ask()).rejects.toMatchObject({
-        code: 409,
-        message: expect.stringMatching(
-          /The engine "native" failed: The light model failed: no cactus\. The next recording uses the recognition of the browser/
-        ),
-      });
-    }
+    await stack.settings.update({ backend: "remote" });
+    expect(await used()).toEqual(["remote"]);
+    await stack.settings.update({ endpoint: "" });
+    expect(await used()).toEqual(browser("noEndpoint"));
+    await expect(ask()).rejects.toMatchObject({ code: 422 });
+    expect(stack.engines.calls()).toEqual([]);
     await stack.settings.update({ backend: "browser" });
+    expect(await used()).toEqual(["browser"]);
     await expect(ask()).rejects.toMatchObject({
       code: 409,
       message: expect.stringContaining("The browser is the engine: no audio comes to the server"),
     });
+  });
+
+  it("P3 leaves Portuguese to the browser", async () => {
+    await rebuild({ load: async () => ({}) as never });
+    const portuguese = ["browser", "voice.engine.noPortuguese"];
+    for (const locale of ["pt", "pt-BR", "pt_PT"]) expect(await used(locale)).toEqual(portuguese);
+    expect(await used("en")).toEqual(["native"]);
+    expect(await used("en-US")).toEqual(["native"]);
+    expect(await used("zh-CN")).toEqual(["browser", "voice.engine.noLanguage"]);
+    // Without a language of the application, or with one that is no tag, detection stays with for-os.
+    for (const locale of [undefined, "", "português, por favor", "x".repeat(40)]) {
+      expect(await used(locale)).toEqual(["native"]);
+    }
+    await expect(stack.transcription.transcribe(piece(), signal(), "pt-BR")).rejects.toMatchObject({ code: 503 });
+    await stack.settings.update({ language: "en" });
+    expect(await used("pt-BR")).toEqual(["native"]);
+    await stack.settings.update({ language: "pt" });
+    expect(await used("en")).toEqual(portuguese);
+    await stack.settings.update({ backend: "browser" });
+    expect(await used("pt")).toEqual(["browser"]);
+  });
+
+  it("P4 uses the browser after an engine that failed", async () => {
+    let behaviour: "fail" | "hang" | "text" = "fail";
+    const module = lightThat(async () => {
+      if (behaviour === "fail") throw new Error("no cactus");
+      if (behaviour === "hang") await new Promise(() => undefined);
+      return { text: "light" };
+    });
+    await rebuild({ timeoutMs: 1500, load: async () => module as never });
+    stack.installer.ready(...WHISPER);
+    await stack.settings.update({ whisperModel: "turbo" });
+    const browser = ["browser", "voice.engine.unavailable"];
+    const why = /The engine for-os failed: The light model failed: no cactus/;
+    await expect(ask()).rejects.toMatchObject({ code: 503, message: expect.stringContaining("no cactus") });
+    expect(await used()).toEqual(browser);
+    // The second try of the client says the same, and no other engine is taken.
+    await expect(ask()).rejects.toMatchObject({
+      code: 409,
+      message: expect.stringMatching(/The engine for-os failed: .*no cactus\. The next recording uses/),
+    });
+    expect(stack.engines.calls()).toEqual([]);
+    // A change of the settings, or of the installs, asks it again.
+    behaviour = "text";
+    await stack.settings.update({ keywords: "again" });
+    expect((await ask()).engine).toBe("native");
+    behaviour = "hang";
+    await expect(ask()).rejects.toMatchObject({ code: 504 });
+    expect(await used()).toEqual(browser);
+    stack.installer.ready(...PARAKEET);
+    expect(await used()).toEqual(["native"]);
+
+    // Whisper that does not load is left out the same way.
+    await stack.settings.update({ backend: "whisper" });
+    stack.engines.control({ failLoad: "no library" });
+    await expect(ask()).rejects.toMatchObject({ code: 503 });
+    expect(await used()).toEqual(browser);
+
+    // A server that answers an error stays, and says it each time.
+    await stack.settings.update({ backend: "remote", endpoint: base });
+    status = 500;
+    for (let attempt = 0; attempt < 2; attempt += 1) await expect(ask()).rejects.toMatchObject({ code: 502 });
+    expect(await used()).toEqual(["remote"]);
+  });
+
+  it("P5 saves the remote engine without an address", async () => {
+    expect((await stack.settings.update({ backend: "remote" })).backend).toBe("remote");
+    expect((await stack.settings.get()).backend).toBe("remote");
+    expect(await used()).toEqual(["browser", "voice.engine.noEndpoint"]);
+    await stack.settings.update({ endpoint: base });
+    expect(await used()).toEqual(["remote"]);
+    expect((await ask()).engine).toBe("remote");
   });
 
   it("C25 an explicit choice never changes engine", async () => {
@@ -237,6 +244,7 @@ describe("voice choice of the engine", () => {
     expect(await ask()).toEqual({ text: "light", engine: "native", device: null });
     behaviour = "fail";
     await expect(ask()).rejects.toMatchObject({ code: 503 });
+    await stack.settings.update({ keywords: "again" });
     behaviour = "hang";
     const caller = new AbortController();
     const running = stack.transcription.transcribe(piece(), caller.signal).catch((error) => error);
@@ -302,7 +310,7 @@ describe("voice choice of the engine", () => {
         });
       }
       // Emptying the address does not free the key either.
-      await stack.settings.update({ backend: "auto", endpoint: "" });
+      await stack.settings.update({ backend: "browser", endpoint: "" });
       await expect(stack.settings.update({ endpoint: second.url })).rejects.toMatchObject({ code: 400 });
       await stack.settings.update({ endpoint: base, credential: "key-of-first" });
       await stack.settings.update({ backend: "remote", endpoint: `${base}/v1`, credential: own });
@@ -457,6 +465,7 @@ describe("voice choice of the engine", () => {
     await stack.settings.update({ backend: "native" });
     await expect(stack.transcription.transcribe(piece(0.1), signal())).rejects.toMatchObject({ code: 504 });
     hang = false;
+    await stack.settings.update({ keywords: "again" });
     expect((await stack.transcription.transcribe(piece(0.1), signal())).text).toBe("next");
   });
 });

@@ -50,7 +50,10 @@ describe("harness server integration: voice routes", () => {
     }
     const status = await request<Record<string, unknown>>(`${baseUrl}/voice/status`, { headers: bearer });
     expect(status.status).toBe(200);
-    expect(Object.keys(status.body).sort()).toEqual(["backend", "enabled", "engines", "limits", "resolved", "shortcut"]);
+    // `fallback` is there only while the browser takes the place of the chosen engine.
+    expect(Object.keys(status.body).filter((key) => key !== "fallback").sort()).toEqual(
+      ["backend", "enabled", "engines", "limits", "resolved", "shortcut", "shortcutMode"]
+    );
     expect((await request(`${baseUrl}/voice/status`)).status).toBe(401);
   });
 });

@@ -1,9 +1,10 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Put } from "@nestjs/common";
+import { Body, Controller, Get, Put, Query } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type { VoiceSettings, VoiceStatusView } from "../../shared/models/VoiceSettings.js";
 import type { VoiceService } from "../services/VoiceService.js";
+import { localeOf } from "../engines/resolver.js";
 import type { VoiceSettingsService } from "../services/VoiceSettingsService.js";
 
 function voiceService(): VoiceService {
@@ -31,11 +32,12 @@ export class VoiceController {
 
   /**
    * @description Reports what a dictation can use
+   * @param {unknown} [locale] - language tag of the application; anything else is ignored.
    * @return {Promise<VoiceStatusView>} the engines, the limits and the shortcut.
    */
   @Get("status")
-  status(): Promise<VoiceStatusView> {
-    return voiceService().status(this.context);
+  status(@Query("locale") locale?: unknown): Promise<VoiceStatusView> {
+    return voiceService().status(localeOf(locale), this.context);
   }
 
   /**

@@ -37,7 +37,7 @@ export function isVoiceCredentialToken(value: unknown): boolean {
 }
 
 /** What each field accepts; the message names the field, so the page shows it there. */
-const BACKENDS: readonly VoiceBackend[] = ["auto", "browser", "whisper", "parakeet", "native", "remote"];
+const BACKENDS: readonly VoiceBackend[] = ["browser", "whisper", "parakeet", "native", "remote"];
 const LANGUAGES: readonly VoiceLanguage[] = ["auto", "en", "de", "fr", "es", "it", "nl", "pl", "pt"];
 const CHOICES: Readonly<Record<string, readonly string[]>> = {
   whisperModel: ["", "tiny", "base", "small", "medium", "large", "turbo"],
@@ -57,6 +57,14 @@ const MAX_TEXT_LENGTH = 200;
 
 function invalid(message: string): VoiceError {
   return new VoiceError(message, "VoiceValidationError", 400);
+}
+
+/** A stored row as it is read: a row of the automatic mode that no longer exists has for-os. */
+function rowOf(data: VoiceSettings): VoiceSettings {
+  // The constructor gives the default of a field that an older row does not have.
+  const row = new VoiceSettings(data);
+  if ((row.backend as string) === "auto") row.backend = DEFAULT_VOICE_SETTINGS.backend;
+  return row;
 }
 
 /** Listener called after a settings update was persisted. */
@@ -130,8 +138,7 @@ export class VoiceSettingsService extends Service {
   async get(...args: MaybeContextualArg<any>): Promise<VoiceSettings> {
     const { ctxArgs } = (await this.logCtx(args, "get", true)).for(this.get);
     try {
-      // The constructor gives the default of a field that an older row does not have.
-      return new VoiceSettings(await this.repo().read(VOICE_SETTINGS_ID, ...ctxArgs));
+      return rowOf(await this.repo().read(VOICE_SETTINGS_ID, ...ctxArgs));
     } catch (error: unknown) {
       if (!(error instanceof NotFoundError)) throw error;
       try {
@@ -139,7 +146,7 @@ export class VoiceSettingsService extends Service {
       } catch (failure: unknown) {
         // Another first read (the probe at boot, a status poll) may have created the row.
         if (!(failure instanceof ConflictError)) throw failure;
-        return new VoiceSettings(await this.repo().read(VOICE_SETTINGS_ID, ...ctxArgs));
+        return rowOf(await this.repo().read(VOICE_SETTINGS_ID, ...ctxArgs));
       }
     }
   }
@@ -181,7 +188,6 @@ export class VoiceSettingsService extends Service {
         id: VOICE_SETTINGS_ID,
       });
     const next = row(wanted);
-    this.assertRemoteEndpoint(next);
     const moved = Boolean(next.endpoint) && originOf(next.endpoint) !== originOf(current.endpoint);
     // A reference, the unchanged one included, is not a new key.
     if (moved && isVoiceCredentialToken(wanted)) {
@@ -205,20 +211,6 @@ export class VoiceSettingsService extends Service {
     }
     log.info("Updated the voice settings", { fields: Object.keys(validated) });
     return saved;
-  }
-
-  /**
-   * @description Refuses a `remote` backend without an endpoint
-   * @summary Checked against the merged row: the endpoint may come from the patch or from the
-   * stored settings.
-   * @param {VoiceSettings} row - the merged row.
-   * @return {void}
-   * @throws {VoiceError} (400) when `backend` is `remote` and `endpoint` is empty.
-   */
-  private assertRemoteEndpoint(row: VoiceSettings): void {
-    if (row.backend === "remote" && !row.endpoint.trim()) {
-      throw invalid("A remote backend requires a transcription endpoint");
-    }
   }
 
   /**

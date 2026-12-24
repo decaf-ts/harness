@@ -14,15 +14,15 @@ import {
   VOICE_MAX_SECONDS_LIMIT,
   VOICE_PIECE_SECONDS,
   type VoiceEngineId,
-  type VoiceEngineState,
   type VoiceSettings,
 } from "../../shared/models/VoiceSettings.js";
 import { captureEnvironment, loadVoiceModule, transcribeWithForOs } from "../engines/for-os.js";
 import { transcribeRemote } from "../engines/remote.js";
-import { EngineResolver } from "../engines/resolver.js";
+import { EngineResolver, type VoiceResolution } from "../engines/resolver.js";
 import { engineTimeoutMs } from "../engines/wav.js";
 import { SpeechWorker, type SpeechWorkerInput } from "../engines/worker.js";
 import type { VoiceGpuService } from "./VoiceGpuService.js";
+import type { VoiceHealthService } from "./VoiceHealthService.js";
 import type { VoiceModelsService } from "./VoiceModelsService.js";
 import type { VoiceSettingsService } from "./VoiceSettingsService.js";
 
@@ -40,7 +40,18 @@ export interface VoiceTranscriptionOptions {
   readonly timeoutMs?: number;
   /** Loads the light model package. */
   readonly load?: typeof loadVoiceModule;
+  /** Whether FFmpeg is there; by default what the health list checks. */
+  readonly ffmpeg?: () => Promise<boolean>;
 }
+
+/** The names of the engines on the screen, for the messages of a failure. */
+const ENGINE_NAMES: Readonly<Record<VoiceEngineId, string>> = {
+  native: "for-os",
+  browser: "Browser",
+  whisper: "Whisper",
+  parakeet: "Parakeet",
+  remote: "OpenAI",
+};
 
 /**
  * @description Checks the body of a transcription
@@ -101,7 +112,7 @@ export class VoiceTranscriptionService extends Service {
   private off = new AbortController();
   /** A driver that failed, left alone until the settings change. */
   private gpuBroken = false;
-  /** Why the last engine `auto` left out failed; said while only the browser is left. */
+  /** Why the engine left out failed; said again while it stays out. */
   private lastFailure = "";
 
   constructor() {
@@ -132,7 +143,9 @@ export class VoiceTranscriptionService extends Service {
       engineReady: (engine) => models.engineReady(engine),
       modelReady: (id) => models.modelReady(id),
       forOs: async () => Boolean(await (options.load ?? loadVoiceModule)()),
-      hasKey: async (row) => Boolean(await settings.resolveKey(row)),
+      ffmpeg:
+        options.ffmpeg ??
+        (async () => Boolean(await Service.get<VoiceHealthService>("harness-voice-health").ffmpeg())),
     });
     const unlisten = settings.addListener(() => {
       this.gpuBroken = false;
@@ -147,15 +160,16 @@ export class VoiceTranscriptionService extends Service {
     };
   }
 
-  /** Which engine a dictation uses now, and each one. */
-  async describe(settings: VoiceSettings): Promise<{ resolved: VoiceEngineId; engines: VoiceEngineState[] }> {
-    return this.required().resolver.describe(settings);
+  /** Which engine a dictation uses now for an application in `locale`, and each one. */
+  async describe(settings: VoiceSettings, locale?: string): Promise<VoiceResolution> {
+    return this.required().resolver.describe(settings, locale);
   }
 
   /**
    * @description Turns one recording into text
    * @param {Buffer} audio - 16 kHz mono PCM16LE, at most 600 seconds.
    * @param {AbortSignal} caller - the caller going away.
+   * @param {string} [locale] - language tag of the application; never logged.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<VoiceTranscription>} the text, empty for silence; never a part of it.
    * @throws {VoiceError} 400, 409, 413, 422, 502, 503 or 504 as {@link VoiceTranscriptionError} says.
@@ -163,6 +177,7 @@ export class VoiceTranscriptionService extends Service {
   async transcribe(
     audio: Buffer,
     caller: AbortSignal,
+    locale?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<VoiceTranscription> {
     const { log, ctxArgs } = (await this.logCtx(args, "transcribe", true)).for(this.transcribe);
@@ -171,38 +186,38 @@ export class VoiceTranscriptionService extends Service {
     const signal = AbortSignal.any([caller, this.off.signal]);
     const settings = await service.get(...ctxArgs);
     if (!settings.enabled) throw new VoiceTranscriptionError("Voice dictation is disabled in the settings", 409);
-    // Each turn of `auto` leaves one engine out, so it ends at the browser.
-    for (;;) {
-      const { resolved, engines } = await resolver.describe(settings);
-      if (resolved === "browser") {
-        // Said again to the second try of the client, which arrives with the engine already left out.
-        const leftOut = settings.backend === "auto" && engines.some((one) => one.reason === "voice.engine.unavailable");
-        throw new VoiceTranscriptionError(
-          leftOut
-            ? `${this.lastFailure}. The next recording uses the recognition of the browser`
-            : "The browser is the engine: no audio comes to the server",
-          409
-        );
+    const { engines } = await resolver.describe(settings, locale);
+    const chosen = settings.backend;
+    if (chosen === "browser") {
+      throw new VoiceTranscriptionError("The browser is the engine: no audio comes to the server", 409);
+    }
+    const reason = engines.find((engine) => engine.id === chosen)?.reason;
+    if (reason) {
+      // Said again to the second try of the client, which arrives with the engine already left out.
+      if (reason === "voice.engine.unavailable") {
+        throw new VoiceTranscriptionError(`${this.lastFailure}. The next recording uses the recognition of the browser`, 409);
       }
-      const state = engines.find((engine) => engine.id === resolved);
-      if (!state?.usable) {
-        const code = resolved === "native" ? 503 : 422;
-        throw new VoiceTranscriptionError(`The engine "${resolved}" is not usable: ${state?.reason}`, code);
-      }
-      try {
-        const result = await this.run(resolved, settings, audio, signal);
-        log.info("Transcribed a recording", { engine: resolved, device: result.device, characters: result.text.length });
-        return { ...result, engine: resolved };
-      } catch (error: unknown) {
-        // A local engine that gives no answer is one that does not work here; a slow server stays.
-        const failed =
-          error instanceof VoiceError && (error.code === 503 || (error.code === 504 && resolved !== "remote"));
-        if (!failed || settings.backend !== "auto" || signal.aborted) throw error;
+      const code = chosen === "native" ? 503 : 422;
+      throw new VoiceTranscriptionError(`The engine ${ENGINE_NAMES[chosen]} is not usable: ${reason}`, code);
+    }
+    try {
+      const result = await this.run(chosen, settings, audio, signal);
+      log.info("Transcribed a recording", { engine: chosen, device: result.device, characters: result.text.length });
+      return { ...result, engine: chosen };
+    } catch (error: unknown) {
+      // A local engine that gives no answer is one that does not work here; a server stays.
+      if (
+        chosen !== "remote" &&
+        !signal.aborted &&
+        error instanceof VoiceError &&
+        (error.code === 503 || error.code === 504)
+      ) {
         // The `[Name][code]` of the error is not for the message.
-        this.lastFailure = `The engine "${resolved}" failed: ${error.message.replace(/^(?:\[[^\]]*\])+ /, "")}`;
-        log.warn("An engine failed; the next one is tried", { engine: resolved });
-        resolver.skip(resolved);
+        this.lastFailure = `The engine ${ENGINE_NAMES[chosen]} failed: ${error.message.replace(/^(?:\[[^\]]*\])+ /, "")}`;
+        log.warn("An engine failed; the browser takes its place", { engine: chosen });
+        resolver.skip(chosen);
       }
+      throw error;
     }
   }
 

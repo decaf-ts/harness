@@ -52,6 +52,7 @@ export interface VoiceHealthOptions {
 export class VoiceHealthService extends Service {
   private installer?: VoiceInstaller;
   private platform: string = process.platform;
+  private env: NodeJS.ProcessEnv = process.env;
   private readonly rows = new Map<string, VoiceHealthProbe>();
 
   constructor() {
@@ -71,6 +72,7 @@ export class VoiceHealthService extends Service {
     const osRelease = options.osRelease ?? (() => readFile("/etc/os-release", "utf8").catch(() => ""));
     this.installer = installer;
     this.platform = platform;
+    this.env = env;
     this.rows.clear();
     const plan = installer && ffmpegPlan(platform, arch, captureEnvironment(env));
     const unregister = plan && installer.register(plan);
@@ -80,9 +82,7 @@ export class VoiceHealthService extends Service {
       level: "error",
       ...(plan && { plan: VOICE_FFMPEG_PLAN }),
       check: async () => {
-        const machine = await findExecutable("ffmpeg", env["PATH"] ?? "", platform);
-        const ours = installedFfmpegDirectory();
-        const found = machine ?? (ours && (await findExecutable("ffmpeg", ours, platform)));
+        const found = await this.ffmpeg();
         if (found) return { ok: true, detail: found };
         return {
           ok: false,
@@ -111,6 +111,16 @@ export class VoiceHealthService extends Service {
       this.rows.clear();
       this.installer = undefined;
     };
+  }
+
+  /**
+   * @description The FFmpeg of the machine, else the one installed in `externals`
+   * @return {Promise<string | undefined>} its path, or `undefined`.
+   */
+  async ffmpeg(): Promise<string | undefined> {
+    const machine = await findExecutable("ffmpeg", this.env["PATH"] ?? "", this.platform);
+    const ours = installedFfmpegDirectory();
+    return machine ?? (ours ? findExecutable("ffmpeg", ours, this.platform) : undefined);
   }
 
   /**
