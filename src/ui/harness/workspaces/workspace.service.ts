@@ -607,9 +607,9 @@ export class WorkspaceService {
 
   /**
    * Reload the pending approvals and questions of the active session.
-   * @summary Requests the terminal interactions quietly; a disabled terminal plugin (404), a
-   * network failure or a stale response leaves an empty list without logging a console error. The
-   * questions stay on a network failure, so a half-typed answer is not lost.
+   * @summary Requests the core and terminal interactions quietly; a disabled terminal plugin
+   * (404), a network failure or a stale response leaves an empty list without logging a console
+   * error. Questions of a source that failed stay, so a half-typed answer is not lost.
    */
   private async refreshPendingApprovals(): Promise<void> {
     const sessionId = this.activeSessionId();
@@ -650,6 +650,10 @@ export class WorkspaceService {
           this.interactionSources.set(entry.id, source);
           return entry;
         });
+    const failed = new Set<InteractionSource>();
+    if (terminal === null) failed.add('terminal');
+    if (core === null) failed.add('core');
+    const previousQuestions = this.pendingQuestions();
     const terminalList = pendingOf(terminal, 'terminal');
     const coreList = pendingOf(core, 'core');
     const byId = new Map<string, TerminalInteractionSnapshot>();
@@ -662,8 +666,13 @@ export class WorkspaceService {
     this.pendingApprovals.set(
       [...broker, ...interactions.filter((entry) => entry.kind === 'approval')].sort(oldestFirst)
     );
-    if (terminal || core) {
-      this.pendingQuestions.set(interactions.filter((entry) => entry.kind === 'question').sort(oldestFirst));
+    if (terminal !== null || core !== null) {
+      const questions = new Map<string, TerminalInteractionSnapshot>();
+      const kept = previousQuestions.filter((entry) => failed.has(this.interactionSources.get(entry.id) ?? 'core'));
+      for (const entry of [...interactions.filter((item) => item.kind === 'question'), ...kept]) {
+        if (!questions.has(entry.id)) questions.set(entry.id, entry);
+      }
+      this.pendingQuestions.set([...questions.values()].sort(oldestFirst));
     }
     const answering = this.waiting?.interactionId;
     if (answering && !this.pendingApprovals().some((entry) => entry.id === answering)) {
