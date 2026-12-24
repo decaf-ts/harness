@@ -92,15 +92,15 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     loadMapLibreCss();
     await waitFor(
-      () => expect(canvasElement.querySelectorAll('.genui-map__marker-pin')).toHaveLength(3),
+      () => expect(canvasElement.querySelectorAll('[data-genui-map-pin]')).toHaveLength(3),
       { timeout: 20000 }
     );
-    const item = canvasElement.querySelector('.genui-map__list button') as HTMLButtonElement | null;
+    const item = canvasElement.querySelector('ul[aria-label] button') as HTMLButtonElement | null;
     expect(item).not.toBeNull();
     await userEvent.click(item as HTMLButtonElement);
-    await waitFor(() => expect(item?.classList.contains('genui-map__item--selected')).toBe(true));
+    await waitFor(() => expect(item?.getAttribute('aria-pressed')).toBe('true'));
     await waitFor(() =>
-      expect(canvasElement.querySelectorAll('.genui-map__marker-pin--selected')).toHaveLength(1)
+      expect(canvasElement.querySelectorAll('[data-genui-map-pin][aria-pressed="true"]')).toHaveLength(1)
     );
   },
 };
@@ -121,9 +121,9 @@ export const SchematicFallback: Story = {
   name: 'Schematic fallback',
   args: { engineUrl: '', styleUrl: '' },
   play: async ({ canvasElement }) => {
-    expect(canvasElement.querySelector('.genui-map__canvas')).not.toBeNull();
-    expect(canvasElement.querySelector('.genui-map__map')).toBeNull();
-    const note = canvasElement.querySelector('.genui-map__note') as HTMLElement | null;
+    expect(canvasElement.querySelector('svg[role="img"]')).not.toBeNull();
+    expect(canvasElement.querySelector('[data-genui-map-pin]')).toBeNull();
+    const note = canvasElement.querySelector('[data-testid="genui-map-note"]') as HTMLElement | null;
     expect(note?.textContent).toContain('Offline coordinate map');
   },
 };

@@ -1,7 +1,7 @@
 /**
  * @module for-angular/stories/genui-renderers
  * @summary Storybook stories for the additive GenUI renderers.
- * @description Covers the `schedule`, `gantt`, `x-post` (single and thread) and
+ * @description Covers the `schedule`, `gantt`, `x-post` (a thread with a quote post) and
  * `linkedin-post` (desktop fold) blocks through the real
  * {@link DcfHarnessGenUiBlockComponent} renderer, plus the dark-palette closing story.
  * Each story feeds a typed {@link GenuiSpec} so layout, i18n and sanitizers run
@@ -107,7 +107,7 @@ export const XPost: Story = {
           author: { name: 'Alex Example', handle: 'alex', verified: true },
           timestamp: 'Draft',
           posts: [
-            { text: 'Shipping social previews in DSH today.\n\nThread below 👇' },
+            { text: 'Shipping social previews in the harness today.\n\nThread below 👇' },
             {
               text: 'Each post gets its own counter, weighted like X: links count as 23.\nhttps://example.com/a/very/long/path/that/is/shortened',
             },

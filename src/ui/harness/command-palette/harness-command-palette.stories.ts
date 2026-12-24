@@ -65,7 +65,7 @@ export const Filter: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-testid="command-palette-input"]')).not.toBeNull()
     );
-    const input = canvasElement.querySelector('[data-testid="command-palette-input"]') as HTMLInputElement;
+    const input = canvasElement.querySelector('[data-testid="command-palette-input"] input') as HTMLInputElement;
     await userEvent.type(input, 'chat');
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-testid="command-palette-option"]')).toHaveLength(1)
@@ -82,7 +82,7 @@ export const Keyboard: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-testid="command-palette-input"]')).not.toBeNull()
     );
-    const input = canvasElement.querySelector('[data-testid="command-palette-input"]') as HTMLInputElement;
+    const input = canvasElement.querySelector('[data-testid="command-palette-input"] input') as HTMLInputElement;
     await waitFor(() => expect(document.activeElement).toBe(input));
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.keyboard('{Enter}');
@@ -96,7 +96,7 @@ export const Dismiss: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-testid="command-palette-input"]')).not.toBeNull()
     );
-    const input = canvasElement.querySelector('[data-testid="command-palette-input"]') as HTMLInputElement;
+    const input = canvasElement.querySelector('[data-testid="command-palette-input"] input') as HTMLInputElement;
     await waitFor(() => expect(document.activeElement).toBe(input));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(args.dismissed).toHaveBeenCalled());

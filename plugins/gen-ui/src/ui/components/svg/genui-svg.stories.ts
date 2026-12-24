@@ -59,8 +59,8 @@ type Story = StoryObj<DcfHarnessGenUiSvgComponent>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      expect(canvasElement.querySelector('.genui-svg__frame svg')).not.toBeNull();
-      const caption = canvasElement.querySelector('.genui-svg figcaption') as HTMLElement | null;
+      expect(canvasElement.querySelector('[data-slot="frame"] svg')).not.toBeNull();
+      const caption = canvasElement.querySelector('[data-slot="root"] figcaption') as HTMLElement | null;
       expect(caption?.textContent).toContain('Quarterly revenue');
     });
   },
@@ -73,8 +73,8 @@ export const Sanitized: Story = {
     title: 'Sanitized allowlist',
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.genui-svg__frame svg')).not.toBeNull());
-    const frame = canvasElement.querySelector('.genui-svg__frame svg') as SVGElement;
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="frame"] svg')).not.toBeNull());
+    const frame = canvasElement.querySelector('[data-slot="frame"] svg') as SVGElement;
     expect(frame.querySelector('script')).toBeNull();
     expect(frame.querySelector('foreignObject')).toBeNull();
     expect(frame.querySelector('[onload]')).toBeNull();

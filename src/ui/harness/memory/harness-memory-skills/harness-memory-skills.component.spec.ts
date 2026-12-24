@@ -10,6 +10,7 @@ import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
+import { vi } from 'vitest';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
@@ -279,6 +280,23 @@ describe('HarnessMemorySkillsComponent', () => {
       );
       expect(query(fixture, '[data-testid="memory-field-error"]')).not.toBeNull();
       expect(query(fixture, '[data-testid="memory-rename-confirm-root"]')).toBeNull();
+    });
+
+    it('replaces the blocked reason in place without recreating the tracked list', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      try {
+        const fixture = mount({ skills: [ALPHA], links: LINKS });
+
+        query<HTMLButtonElement>(fixture, '[data-testid="memory-rename-s-alpha"]').click();
+        fixture.detectChanges();
+        typeInto(query<HTMLInputElement>(fixture, '[data-testid="memory-rename-name"]'), 'Bad Name!');
+        fixture.detectChanges();
+
+        expect(query(fixture, '[data-testid="memory-preview-blocked"]')).not.toBeNull();
+        expect(warn.mock.calls.filter((call) => call.join(' ').includes('NG0956'))).toEqual([]);
+      } finally {
+        warn.mockRestore();
+      }
     });
 
     it('enables Apply without confirmations for a builtin rename', () => {

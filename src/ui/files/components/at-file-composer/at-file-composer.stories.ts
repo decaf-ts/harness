@@ -2,8 +2,8 @@
  * @module for-angular/stories/at-file-composer
  * @summary Storybook stories for the `@path` workspace reference composer.
  * @description Covers {@link AtFileComposerComponent} (draft, running, disabled and
- * settings-unavailable states) and {@link AtFileSettingsComponent} (panel with
- * global rules). The composer needs the files plugin backend for real
+ * settings-unavailable states) and {@link AtFileSettingsComponent} (the
+ * standalone settings panel). The composer needs the files plugin backend for real
  * `@path` suggestions; without it the settings request fails and the composer
  * renders its localized error state, which counts as a covered state. The
  * closing `Dark mode` story enters dark through `enterDarkMode()` and carries
@@ -63,7 +63,7 @@ export const Disabled: Story = {
  */
 export const BackendUnavailable: Story = {};
 
-/** The standalone settings panel with the built-in global rules. */
+/** The standalone settings panel for a workspace. */
 export const Settings: Story = {
   name: 'Settings panel',
   render: () => ({

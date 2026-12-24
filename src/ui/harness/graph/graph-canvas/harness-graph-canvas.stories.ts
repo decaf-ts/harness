@@ -93,10 +93,11 @@ export const Keyboard: Story = {
 export const Help: Story = {
   name: 'Help',
   play: async ({ canvasElement }) => {
-    const toggle = canvasElement.querySelector('[data-testid="graph-canvas-help-toggle"]') as HTMLElement | null;
+    const toggle = canvasElement.querySelector('[data-testid="graph-canvas-help-toggle"] button') as HTMLElement | null;
     expect(toggle).not.toBeNull();
     await userEvent.click(toggle as HTMLElement);
-    await waitFor(() => expect(canvasElement.querySelector('#dcf-harness-graph-help-visible')).not.toBeNull());
+    await waitFor(() => expect(toggle?.getAttribute('aria-expanded')).toBe('true'));
+    expect(canvasElement.querySelector('[id$="-help-visible"]')).not.toBeNull();
   },
 };
 

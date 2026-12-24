@@ -8,7 +8,7 @@ export default defineConfig({
     preserveSymlinks: true,
     // `src/frontend/node_modules` links to the root one and symlinks are preserved, so a spec outside
     // `src/frontend` would load a second copy of this inlined package, with its own DI tokens.
-    dedupe: ['@decaf-ts/for-angular'],
+    dedupe: ['@decaf-ts/for-angular', '@ionic/angular'],
     // Whole names only: a package may read a path of its own, as `apexcharts/core`.
     alias: Object.entries({
       '@harness/ui': new URL('../../ui/harness/public-api.ts', import.meta.url).pathname,

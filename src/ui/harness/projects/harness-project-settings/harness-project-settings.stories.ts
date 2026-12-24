@@ -37,7 +37,7 @@ export const Default: Story = {};
 export const EditPanel: Story = {
   name: 'Edit panel',
   play: async ({ canvasElement }) => {
-    const trigger = canvasElement.querySelector('[data-testid="settings-edit"]') as HTMLButtonElement | null;
+    const trigger = canvasElement.querySelector('[data-testid="settings-edit"] button') as HTMLButtonElement | null;
     expect(trigger).not.toBeNull();
     await userEvent.click(trigger as HTMLButtonElement);
     await waitFor(() => {
@@ -50,14 +50,14 @@ export const EditPanel: Story = {
 export const Save: Story = {
   name: 'Save',
   play: async ({ canvasElement }) => {
-    const trigger = canvasElement.querySelector('[data-testid="settings-edit"]') as HTMLButtonElement | null;
+    const trigger = canvasElement.querySelector('[data-testid="settings-edit"] button') as HTMLButtonElement | null;
     expect(trigger).not.toBeNull();
     await userEvent.click(trigger as HTMLButtonElement);
     await waitFor(() => {
       const panel = canvasElement.querySelector('[data-testid="settings-edit-panel"]') as HTMLElement | null;
       expect(panel?.hidden).toBe(false);
     });
-    const save = canvasElement.querySelector('[data-testid="settings-save"]') as HTMLButtonElement | null;
+    const save = canvasElement.querySelector('[data-testid="settings-save"] button') as HTMLButtonElement | null;
     expect(save).not.toBeNull();
     await userEvent.click(save as HTMLButtonElement);
     await waitFor(() =>

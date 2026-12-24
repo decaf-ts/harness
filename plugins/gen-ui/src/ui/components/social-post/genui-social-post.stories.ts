@@ -67,9 +67,9 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const root = canvasElement.querySelector('[data-genui-x-post]');
     expect(root).not.toBeNull();
-    const cards = Array.from(root?.querySelectorAll('.genui-social__x-post') ?? []);
+    const cards = Array.from(root?.querySelectorAll(':scope > [role="group"]') ?? []);
     expect(cards).toHaveLength(3);
-    const counters = Array.from(root?.querySelectorAll('.genui-social__counter-text') ?? []).map(
+    const counters = Array.from(root?.querySelectorAll('[role="status"][data-level]') ?? []).map(
       (node) => node.textContent?.trim()
     );
     expect(counters).toHaveLength(3);
@@ -90,22 +90,22 @@ export const LinkedIn: Story = {
     node: LINKEDIN,
   },
   play: async ({ canvasElement }) => {
-    const seeMore = canvasElement.querySelector('.genui-social__see-more') as HTMLButtonElement | null;
+    const seeMore = canvasElement.querySelector('[data-genui-see-more] button') as HTMLButtonElement | null;
     expect(seeMore).not.toBeNull();
     expect(seeMore?.textContent?.trim()).toBe('…see more');
     await userEvent.click(seeMore as HTMLButtonElement);
     await waitFor(() =>
-      expect(canvasElement.querySelector('.genui-social__see-more')?.textContent?.trim()).toBe('show less')
+      expect(canvasElement.querySelector('[data-genui-see-more] button')?.textContent?.trim()).toBe('show less')
     );
 
-    const mobile = Array.from(canvasElement.querySelectorAll('.genui-social__device-switch button')).find(
+    const mobile = Array.from(canvasElement.querySelectorAll('[data-genui-device-switch] button')).find(
       (button) => button.textContent?.trim() === 'Mobile'
     ) as HTMLButtonElement;
     await userEvent.click(mobile);
     await waitFor(() =>
-      expect(canvasElement.querySelector('.genui-social__li-wrap')?.getAttribute('data-device')).toBe('mobile')
+      expect(canvasElement.querySelector('[data-device]')?.getAttribute('data-device')).toBe('mobile')
     );
-    expect(canvasElement.querySelector('.genui-social__see-more')?.textContent?.trim()).toBe('…see more');
+    expect(canvasElement.querySelector('[data-genui-see-more] button')?.textContent?.trim()).toBe('…see more');
   },
 };
 

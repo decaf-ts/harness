@@ -96,7 +96,7 @@
               {{ 'harness.memory.skills.root.deduped' | translate }}
             </p>
             <ul [class]="theme.listInline" data-slot="list-inline" role="list">
-              @for (root of settings()!.dedupedRoots; track root) {
+              @for (root of settings()!.dedupedRoots; track $index) {
                 <li [class]="theme.code" data-slot="code" [attr.title]="root">{{ root }}</li>
               }
             </ul>
@@ -220,7 +220,7 @@
             @if (preview.scope.inScope.length) {
               <span>{{ 'harness.memory.skills.merge.inScope' | translate }}:</span>
               <ul [class]="theme.listInline" data-slot="list-inline" role="list">
-                @for (scope of preview.scope.inScope; track scope) {
+                @for (scope of preview.scope.inScope; track $index) {
                   <li>{{ scope }}</li>
                 }
               </ul>
@@ -228,7 +228,7 @@
             @if (preview.scope.outOfScope.length) {
               <span>{{ 'harness.memory.skills.merge.outOfScope' | translate }}:</span>
               <ul [class]="theme.listInline" data-slot="list-inline" role="list">
-                @for (scope of preview.scope.outOfScope; track scope) {
+                @for (scope of preview.scope.outOfScope; track $index) {
                   <li>{{ scope }}</li>
                 }
               </ul>
@@ -513,14 +513,14 @@
         }
         @if (preview.blockedReasons.length) {
           <p [class]="theme.fieldError" data-slot="field-error" role="alert" aria-live="assertive" data-testid="memory-preview-blocked">
-            @for (reason of preview.blockedReasons; track reason) {
+            @for (reason of preview.blockedReasons; track $index) {
               {{ 'harness.memory.skills.blocker.' + reason | translate }}
             }
           </p>
         }
         @if (blockers().length) {
           <ul [class]="theme.blockers" data-slot="blockers" data-testid="memory-apply-blockers">
-            @for (blocker of blockers(); track blocker) {
+            @for (blocker of blockers(); track $index) {
               <li>{{ 'harness.memory.skills.blocker.' + blocker | translate }}</li>
             }
           </ul>

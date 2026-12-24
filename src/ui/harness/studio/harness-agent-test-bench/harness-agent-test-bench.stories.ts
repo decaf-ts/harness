@@ -41,12 +41,12 @@ export const RunResult: Story = {
   name: 'Run result',
   play: async ({ canvasElement }) => {
     const input = await waitFor(() => {
-      const element = canvasElement.querySelector('[data-testid="agent-test-input"]') as HTMLInputElement | null;
+      const element = canvasElement.querySelector('[data-testid="agent-test-input"] input') as HTMLInputElement | null;
       expect(element).not.toBeNull();
       return element as HTMLInputElement;
     });
     await userEvent.type(input, 'Classify the latest ticket.');
-    await userEvent.click(canvasElement.querySelector('[data-testid="agent-test-run"]') as HTMLButtonElement);
+    await userEvent.click(canvasElement.querySelector('[data-testid="agent-test-run"] button') as HTMLButtonElement);
     await waitFor(() => {
       const result = canvasElement.querySelector('[data-testid="agent-test-result"]');
       expect(result).not.toBeNull();
@@ -63,7 +63,7 @@ export const NoAgent: Story = {
   args: { agent: undefined },
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const run = canvasElement.querySelector('[data-testid="agent-test-run"]') as HTMLButtonElement | null;
+      const run = canvasElement.querySelector('[data-testid="agent-test-run"] button') as HTMLButtonElement | null;
       expect(run?.disabled).toBe(true);
     });
   },
@@ -78,12 +78,12 @@ export const Busy: Story = {
   ],
   play: async ({ canvasElement }) => {
     const input = await waitFor(() => {
-      const element = canvasElement.querySelector('[data-testid="agent-test-input"]') as HTMLInputElement | null;
+      const element = canvasElement.querySelector('[data-testid="agent-test-input"] input') as HTMLInputElement | null;
       expect(element).not.toBeNull();
       return element as HTMLInputElement;
     });
     await userEvent.type(input, 'Classify the latest ticket.');
-    const run = canvasElement.querySelector('[data-testid="agent-test-run"]') as HTMLButtonElement;
+    const run = canvasElement.querySelector('[data-testid="agent-test-run"] button') as HTMLButtonElement;
     await userEvent.click(run);
     await waitFor(() => expect(run.disabled).toBe(true));
     expect(canvasElement.querySelector('[data-testid="agent-test-result"]')).toBeNull();
@@ -103,12 +103,12 @@ export const Error: Story = {
   ],
   play: async ({ canvasElement }) => {
     const input = await waitFor(() => {
-      const element = canvasElement.querySelector('[data-testid="agent-test-input"]') as HTMLInputElement | null;
+      const element = canvasElement.querySelector('[data-testid="agent-test-input"] input') as HTMLInputElement | null;
       expect(element).not.toBeNull();
       return element as HTMLInputElement;
     });
     await userEvent.type(input, 'Classify the latest ticket.');
-    await userEvent.click(canvasElement.querySelector('[data-testid="agent-test-run"]') as HTMLButtonElement);
+    await userEvent.click(canvasElement.querySelector('[data-testid="agent-test-run"] button') as HTMLButtonElement);
     await waitFor(() => {
       const alert = canvasElement.querySelector('[data-testid="agent-test-error"]');
       expect(alert?.getAttribute('role')).toBe('alert');

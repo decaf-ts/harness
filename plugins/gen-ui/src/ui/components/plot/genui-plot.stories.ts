@@ -41,12 +41,12 @@ type Story = StoryObj<DcfHarnessGenUiPlotComponent>;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    const figure = canvasElement.querySelector('figure.genui-plot') as HTMLElement | null;
+    const figure = canvasElement.querySelector('figure[data-slot="root"]') as HTMLElement | null;
     expect(figure).not.toBeNull();
     expect(figure?.querySelector('figcaption')?.textContent?.trim()).toBe('Waveforms');
     const svg = figure?.querySelector('svg[role="img"]');
     expect(svg?.getAttribute('aria-label')).toBe('Waveforms');
-    expect(figure?.querySelectorAll('ul.genui-legend li')).toHaveLength(3);
+    expect(figure?.querySelectorAll('[data-slot="legend-item"]')).toHaveLength(3);
     expect((figure?.querySelectorAll('svg path').length ?? 0)).toBeGreaterThan(0);
     expect((figure?.querySelectorAll('svg circle').length ?? 0)).toBeGreaterThan(0);
   },
