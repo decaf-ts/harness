@@ -73,8 +73,8 @@ interface ThreeApi {
  * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
  * render it by tag, and follows the media service's dark palette through
  * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only
- * host geometry; colours come from the kit classes of the theme. The Three colours (`white` lights,
- * `cornflowerblue` material) are engine data.
+ * host geometry; colours come from the kit classes of the theme. The engine's two colours (lights
+ * and material) are read from the computed style of two of those classes.
  * @class DcfHarnessGenUiScene3dComponent
  * @example
  * ```html
@@ -143,6 +143,16 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
     return typeof value === 'number' ? [value, value, value] : value;
   }
 
+  /** The colour a kit class gives, as the engine takes it: the computed `rgb()` of a probe inside `element`. */
+  private kitColor(element: HTMLElement, classes: string): string {
+    const probe = element.ownerDocument.createElement('span');
+    probe.className = classes;
+    element.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }
+
   private async render(element: HTMLElement, node: GenuiNode): Promise<void> {
     try {
       const three = (await this.assets.load('three')) as ThreeApi;
@@ -161,8 +171,10 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
       renderer.domElement.className = this.theme.canvas;
       element.replaceChildren(renderer.domElement);
       this.renderer = renderer;
-      scene.add(new three.AmbientLight("white", Math.min(2, Math.max(0, raw.ambient ?? 0.8))));
-      const light = new three.DirectionalLight("white", 1.1);
+      const lightColor = this.kitColor(element, this.theme.lightColor);
+      const meshColor = this.kitColor(element, this.theme.meshColor);
+      scene.add(new three.AmbientLight(lightColor, Math.min(2, Math.max(0, raw.ambient ?? 0.8))));
+      const light = new three.DirectionalLight(lightColor, 1.1);
       light.position.set(3, 4, 6);
       scene.add(light);
       (raw.meshes ?? []).slice(0, GENUI_LIMITS.maxMeshes).forEach((mesh, index) => {
@@ -177,7 +189,7 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
                 : mesh.shape === 'torus'
                   ? new three.TorusGeometry(size[0], Math.max(0.1, size[1] / 4), 16, 48)
                   : new three.BoxGeometry(size[0], size[1], size[2]);
-        const material = new three.MeshStandardMaterial({ color: "cornflowerblue" });
+        const material = new three.MeshStandardMaterial({ color: meshColor });
         const instance = new three.Mesh(geometry, material);
         const position = mesh.position ?? [index * 1.6 - ((raw.meshes?.length ?? 1) - 1) * 0.8, 0, 0];
         instance.position.set(position[0], position[1], position[2]);

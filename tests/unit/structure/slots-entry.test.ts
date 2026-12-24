@@ -93,7 +93,7 @@ describe("the slots are part of the core plugin", () => {
       ? [document]
       : readdirSync(join(ROOT, document), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".md")).map((file) => `${document}/${file}`);
     const text = files.map(read).join("\n");
-    expect(text.includes(ENTRY) || text.includes(PATH)).toBe(true);
+    expect({ entry: text.includes(ENTRY), path: text.includes(PATH) }).toEqual({ entry: true, path: true });
     expect(text).not.toMatch(/@harness\/slots|(?<![\w/])src\/ui\/slots(?!\.ts)/);
   });
 });

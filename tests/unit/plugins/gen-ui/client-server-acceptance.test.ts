@@ -85,6 +85,10 @@ const REFUSED_AND_SHOWN: { proves: string; spec: unknown }[] = [
     spec: { type: "echart", title: "Old chart", option: { series: [] } },
   },
   {
+    proves: "`progress` above 100: the server refuses the value; the screen keeps the block with the bar full, as before",
+    spec: { type: "progress", value: 150 },
+  },
+  {
     proves: "guard of `choices` (non-empty `items`): an empty list has no group",
     spec: { type: "choices", items: [] },
   },

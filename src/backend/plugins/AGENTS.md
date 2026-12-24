@@ -286,7 +286,8 @@ short contract.
   root); the merged client shell has no plugin panel outlet, so the pre-merge
   `decaf-slot`/`decaf-page-outlet`/`decaf-desktop-overlay` outlets are not
   ported. The host shell slots (`shell.top|main|bottom|footer|right|absolute`
-  in `plugins/core/src/ui/slots`) are filled through `@uislot` page models and
+  in `plugins/core/src/ui/slots`, imported as `@decaf-ts/harness-core/ui/slots`)
+  are filled through `@uislot` page models and
   `PageSlotsService` (`plugins/core/src/ui/slots/layout-model.ts`,
   `src/frontend/src/app/services/page-slots.service.ts`), and the workspace
   right panel is the separate `registerRightPanelEntry` registry

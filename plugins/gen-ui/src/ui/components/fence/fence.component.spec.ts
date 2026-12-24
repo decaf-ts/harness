@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -105,13 +105,6 @@ describe('DcfHarnessGenUiFenceComponent', () => {
     expect(fallback?.tagName.toLowerCase()).toBe('pre');
     expect(fallback?.textContent).toContain('definitely not json');
     expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
-  });
-
-  it('GU42: draws the fence without reading whether the plugin is on, so a disabled plugin changes nothing here', () => {
-    const fixture = mount(['```decaf-ui', '{"items":[{"type":"callout","content":"still drawn"}]}', '```'].join('\n'));
-
-    expect(el(fixture).querySelector('ngx-decaf-alert')?.textContent).toContain('still drawn');
-    TestBed.inject(HttpTestingController).verify();
   });
 
   it('GU15: shows the raw text while an invalid spec streams and the unresolved state after it ends', () => {

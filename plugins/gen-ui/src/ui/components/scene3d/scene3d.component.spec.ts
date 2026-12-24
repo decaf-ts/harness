@@ -191,6 +191,14 @@ function failure(fixture: ComponentFixture<DcfHarnessGenUiScene3dComponent>): HT
   return root(fixture).querySelector(`p[data-slot="empty"]`);
 }
 
+/** What the two kit classes of the theme compute to in these specs. */
+const MESH = 'rgb(9, 8, 7)';
+const LIGHT = 'rgb(6, 5, 4)';
+beforeAll(() => {
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = `.${genuiScene3dTheme.meshColor}{color:${MESH}}.${genuiScene3dTheme.lightColor}{color:${LIGHT}}`;
+});
+
 function scene(overrides: Partial<GenuiScene3D> = {}): GenuiScene3D {
   return { type: 'scene3d', meshes: [], ...overrides };
 }
@@ -251,6 +259,13 @@ describe('DcfHarnessGenUiScene3dComponent', () => {
       expect(record.size).toEqual([320, 280]);
     });
 
+    it('gives the engine the colours of two kit classes', async () => {
+      await rendered(mount(scene({ meshes: [{ shape: 'box' }] })));
+
+      expect(record.materials).toEqual([MESH]);
+      expect([record.ambient[0]![0], record.directional[0]![0]]).toEqual([LIGHT, LIGHT]);
+    });
+
     it('sets a string background through the engine Color and skips an absent one', async () => {
       const withBackground = mount(scene({ background: '#eef2ff' }));
       await rendered(withBackground);
@@ -270,8 +285,8 @@ describe('DcfHarnessGenUiScene3dComponent', () => {
 
       await rendered(fixture);
 
-      expect(record.ambient).toEqual([["white", expected]]);
-      expect(record.directional).toEqual([["white", 1.1]]);
+      expect(record.ambient).toEqual([[LIGHT, expected]]);
+      expect(record.directional).toEqual([[LIGHT, 1.1]]);
     });
 
     it('caps the mesh count at GENUI_LIMITS.maxMeshes', async () => {
@@ -306,7 +321,7 @@ describe('DcfHarnessGenUiScene3dComponent', () => {
         [1, 1, 1, 24],
         [1, 0.25, 16, 48],
       ]);
-      expect(record.materials).toEqual(["cornflowerblue", "cornflowerblue", "cornflowerblue", "cornflowerblue", "cornflowerblue"]);
+      expect(record.materials).toEqual([MESH, MESH, MESH, MESH, MESH]);
       const first = record.meshes[0]!;
       expect([first.position.x, first.position.y, first.position.z]).toEqual([-3.2, 0, 0]);
       expect(record.meshes[1]!.position.x).toBe(-1.6);

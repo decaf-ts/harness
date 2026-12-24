@@ -7,8 +7,8 @@
  * reads `text-gray-900 dark:text-white`, the stage keeps its own `bg-gray-50 dark:bg-white/[0.06]`
  * surface because the WebGL canvas is alpha-rendered, and the failure line uses the AA-safe
  * `text-gray-600 dark:text-gray-400` pairing. Only the root keeps the non-BEM `dcf-genui-scene`
- * hook; structure is exposed through `data-slot` attributes. The numeric Three engine colours stay
- * in the component as engine data.
+ * hook; structure is exposed through `data-slot` attributes. The engine colours are two more
+ * kit classes, read back through the computed style.
  */
 
 /**
@@ -19,6 +19,8 @@
  * @property {string} title - Caption of the optional scene title.
  * @property {string} empty - Localized failure paragraph.
  * @property {string} canvas - Classes assigned to the imperatively created WebGL canvas.
+ * @property {string} meshColor - Kit class whose text colour the meshes take.
+ * @property {string} lightColor - Kit class whose text colour the lights take.
  * @interface IGenuiScene3dTheme
  * @memberOf module:gen-ui/components/scene3d/theme
  */
@@ -27,6 +29,8 @@ export interface IGenuiScene3dTheme {
   readonly title: string;
   readonly empty: string;
   readonly canvas: string;
+  readonly meshColor: string;
+  readonly lightColor: string;
 }
 
 /**
@@ -45,4 +49,6 @@ export const genuiScene3dTheme = {
   empty:
     "m-0 rounded-md bg-gray-50 px-2 py-[0.4rem] text-xs text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
   canvas: "block h-full w-full",
+  meshColor: "text-primary",
+  lightColor: "text-white",
 } as const satisfies IGenuiScene3dTheme;

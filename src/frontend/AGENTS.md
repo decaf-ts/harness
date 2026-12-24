@@ -10,7 +10,7 @@ transport services, plugin contribution plane and i18n dictionaries.
 No component of a feature lives here: it lives in the plugin that owns it
 (`plugins/<id>/src/ui`). Harness, agent and files components that have not moved yet live in
 `src/ui` and are imported through the `@harness/ui`,
-`@harness/agent` and `@harness/files` aliases. The slots are part of the core plugin, `@decaf-ts/harness-core/ui/slots`. Before any
+`@harness/agent` and `@harness/files` aliases. The slots are part of the core plugin, `@decaf-ts/harness-core/ui/slots` (`plugins/core/src/ui/slots`). Before any
 UI edit read `workdocs/ai/skills/harness-ui-components/SKILL.md` and the
 "Frontend" section of the root `AGENTS.md` (project-local skills, OOCSS +
 Tailwind rules, `dcf-` prefix, library components first).

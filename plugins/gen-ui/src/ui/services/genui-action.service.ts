@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
+import { GenuiActionEvents } from '@harness/ui';
 import { firstValueFrom } from 'rxjs';
 import { GENUI_CONFIG } from '../helpers/genui.config';
-import { GenuiActionEvents } from '../../../../../src/ui/harness/workspaces/genui-action-events';
 import type { GenuiActionEvent } from '../helpers/render-context';
 import { stripSecretFields } from '../helpers/sanitize';
 

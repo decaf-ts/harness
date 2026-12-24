@@ -47,8 +47,8 @@ The `scene3d` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular
   the localized `scene3d.failed` paragraph with no canvas.
 - **Disposal.** `ngOnDestroy` calls `renderer.dispose()` and nulls the field; the spec
   proves it.
-- **Numeric colors.** `0xffffff` (lights) and `0x6c8cff` (material) are Three engine data,
-  not CSS color literals; they stay in the component.
+- **Engine colours.** Lights and material take the computed colour of two kit classes of the
+  theme (`lightColor`, `meshColor`).
 
 ## Class and data hook contract (do not regress)
 
