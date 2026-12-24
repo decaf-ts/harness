@@ -1,10 +1,10 @@
 /**
- * @module for-angular/slots/registry
+ * @module harness-core/ui/slots/registry
  * @description Framework-neutral implementation of the reusable slot registry.
  * @summary Maintains the declaration ledger and contribution ledger for every
  * slot: registration, priority/order routing, dedupe (shadowing), nested child
  * declarations and theme isolation. The registry has no Angular or DOM
- * dependency; `SlotOutletComponent` binds it to a renderer.
+ * dependency; `DcfHarnessSlotOutletComponent` binds it to a renderer.
  *
  * @link {@link SlotRegistry}
  */

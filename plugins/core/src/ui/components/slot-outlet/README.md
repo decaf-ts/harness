@@ -1,4 +1,4 @@
-# SlotOutletComponent (`ngx-decaf-slot-outlet`)
+# DcfHarnessSlotOutletComponent (`ngx-decaf-harness-slot-outlet`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or touching the
 component internals.
@@ -9,25 +9,25 @@ A pure outlet for the reusable slot registry. It renders the active entries of o
 shows the projected fallback content only while the slot has no entry. The outlet paints nothing of
 its own: the host is `display: contents`, the only authored element is the fallback wrapper, and
 registered entries come from the `SlotRegistry` ledger, not from the outlet. Every visual class
-comes from [`theme.ts`](./theme.ts) (`slotOutletTheme`, one `root` slot) and the host palette
+comes from [`theme.ts`](./theme.ts) (`harnessSlotOutletTheme`, one `root` slot) and the host palette
 follows `NgxMediaService` (`dcf-palette-dark`).
 
 ## Consumer API
 
-Lives in the secondary entry point `@decaf-ts/for-angular/slots`; standalone import.
+Imported from `@decaf-ts/harness-core/ui/slots` (`@decaf-ts/harness-core/ui` exports it too); standalone import.
 
 ```ts
-import { SlotOutletComponent } from '@decaf-ts/for-angular/slots';
+import { DcfHarnessSlotOutletComponent } from '@decaf-ts/harness-core/ui/slots';
 ```
 
 ```html
-<ngx-decaf-slot-outlet
+<ngx-decaf-harness-slot-outlet
   name="chat.composer.toolbar"     <!-- required slot key -->
   theme="dark"                     <!-- optional theme token stamped on each entry -->
   scope="host"                     <!-- optional scope override; defaults to the entry scope -->
 >
   <span>No extension registered</span>  <!-- projected fallback -->
-</ngx-decaf-slot-outlet>
+</ngx-decaf-harness-slot-outlet>
 ```
 
 Contract members (`IDecafComponent`): `className` (caller classes joined to the root slot), `uid`
@@ -53,7 +53,7 @@ outlet keeps `ChangeDetectionStrategy.OnPush`.
 
 ## DOM and selector contract
 
-- Host: `ngx-decaf-slot-outlet`, `display: contents` (the outlet adds no box to the layout).
+- Host: `ngx-decaf-harness-slot-outlet`, `display: contents` (the outlet adds no box to the layout).
 - Fallback wrapper: `[data-slot-outlet]` with `[class]="elementClass()"` and
   `[hidden]="hasEntries"`; it wraps `<ng-content>` and hides itself as soon as an entry mounts.
 - Hook class kept for existing selectors: `dcf-slot-outlet`, which rides inside the root theme slot;
@@ -68,7 +68,7 @@ outlet keeps `ChangeDetectionStrategy.OnPush`.
   because `theme` is already the public theme-token input. Do not rename the input to free the
   member name; that would break the shipped API.
 - **`display: contents` host**: the outlet has no box, so host-level styles, margins or sizing on
-  `ngx-decaf-slot-outlet` do not lay out; style the registered entries or the surrounding layout.
+  `ngx-decaf-harness-slot-outlet` do not lay out; style the registered entries or the surrounding layout.
 - Do not add markup, text or a skin: the outlet is a composition surface, and the only authored
   element is the fallback wrapper.
 - Do not replace `slotThemeAttributes` with hand-written attributes; two entries are isolated
@@ -81,7 +81,7 @@ outlet keeps `ChangeDetectionStrategy.OnPush`.
 ## Testing
 
 ```bash
-npm run test:fast -- --include='**/slot-outlet.component.spec.ts'
+npm run test:frontend -- '../../../plugins/core/src/ui/components/slot-outlet/slot-outlet.component.spec.ts'
 ```
 
 The spec uses the real `SlotRegistry` through the `SLOT_REGISTRY` token and proves the fallback

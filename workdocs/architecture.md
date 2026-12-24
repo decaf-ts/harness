@@ -13,7 +13,7 @@ This is the architecture view. The code-adjacent details live in:
   extension-surface / panel / slot model.
 - `src/backend/core/AGENTS.md`, `src/backend/server/AGENTS.md`, `src/backend/plugins/AGENTS.md` —
   module maps and invariants for each layer.
-- `src/ui/slots/README.md`, `src/ui/harness/README.md` — the shared UI slot
+- `plugins/core/src/ui/slots/README.md`, `src/ui/harness/README.md` — the shared UI slot
   registry/outlet and the harness screen library.
 - [`workdocs/plugin-development.md`](./plugin-development.md) — the developer
   plugin API with examples.
@@ -28,7 +28,7 @@ source dependency points at it.
 | Shared contracts | `src/shared` | Pure TypeScript shared by every layer: `HarnessError` hierarchy, `Session`/`SessionEvent` models and event-type registry, token/statistics projections, and `@llmProvider` decoration. No `node:*`, `@nestjs/*` or `@angular/*` imports; published at `@decaf-ts/harness/shared`. |
 | Core runtime | `src/backend/core` | Framework-free, back-end-only runtime (server, CLI, SDK and plugin back ends): event bus, capability locator, append-only session log and state/projection folds, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
 | Server | `src/backend/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, plugin/profile/patch composition, and the `PluginHttpRegistry` gateway (live plugin controllers, runtime routes, and generated model routes). |
-| Client | `src/frontend`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program) over shared UI libraries in `src/ui` (`@harness/slots`, `@harness/ui`, `@harness/agent`, `@harness/gen-ui`): root shell regions, `@uislot` page models, workspace page (tabs, sidebar, chat/composer, tabbed right panel), settings page, `AgentChatTransport` implementation, and plugin contribution plumbing. |
+| Client | `src/frontend`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program) over the slot contract of the core plugin (`@decaf-ts/harness-core/ui/slots`) and the shared UI libraries in `src/ui` (`@harness/ui`, `@harness/agent`, `@harness/gen-ui`): root shell regions, `@uislot` page models, workspace page (tabs, sidebar, chat/composer, tabbed right panel), settings page, `AgentChatTransport` implementation, and plugin contribution plumbing. |
 | Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader with `source`/`npm`/`auto` resolution, the contribution catalog, built-in profile bundles, the 27 first-party packages under `plugins/*` (see the [plugin catalog](./plugin-catalog.md)), and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
 
 ```mermaid
@@ -409,9 +409,9 @@ request context, persistence composition, and the SSE bridge.
 with its own `tsconfig.app.json`). The harness-owned UI libraries live in
 `src/ui` and are imported through path aliases:
 
-- `@harness/slots` (`src/ui/slots`) — framework-neutral `SlotRegistry`
+- `@decaf-ts/harness-core/ui/slots` (`plugins/core/src/ui/slots`) — framework-neutral `SlotRegistry`
   (kinds `single`, `keyed`, `list`, `chain`, `hoc`) plus the Angular
-  `SlotOutletComponent` that resolves and mounts the payload of a slot key.
+  `DcfHarnessSlotOutletComponent` that resolves and mounts the payload of a slot key.
 - `@harness/ui` (`src/ui/harness`) — harness screens and panels (workspaces
   list, board, projects, providers/runners/cost, evals, studio agents and
   workflows, integrations, command palette, chat cards).
@@ -440,7 +440,7 @@ composes these libraries and owns routing, shell layout, and transport.
   interceptor.
 - **`@uislot` page models and shell regions.** A page model declares its page
   parts with `@uislot(Component, slot?, props?, options?)`
-  (`src/ui/slots/layout-model.ts`). Five region names map onto the root shell:
+  (`plugins/core/src/ui/slots/layout-model.ts`). Five region names map onto the root shell:
   `top`, `left`, `main`, `right`, `bottom` (plus `footer`/`absolute` on the
   shell itself). For `main`, the decorator writes `@uielement` (or `@uichild` for
   a model), with the width in its props, so the decaf rendering engine draws the
@@ -450,7 +450,7 @@ composes these libraries and owns routing, shell layout, and transport.
   `SLOT_REGISTRY` under `shell.<region>`, publishes a `left` part through
   `MenuService` (expanding/fixing the shell menu while the page is active), and
   disposes every registration on `NavigationStart`. `AppComponent` renders each
-  shell region with `SlotOutletComponent` and hides regions with no entries.
+  shell region with `DcfHarnessSlotOutletComponent` and hides regions with no entries.
 - **Workspace page.** `WorkspacePageModel` composes the root shell through
   `@uislot`: topbar, sidebar, `main` chat, and right panel. The topbar is the
   session tab bar (`WorkspaceTopbarComponent`); the sidebar hosts the session
@@ -620,13 +620,13 @@ skill-provider names throw rather than override.
 `SlotContribution` type. The host has two slot systems: the plugin v1
 vocabulary (`sidebar`, `dock`, `chat-region`, `pages`, `desktop.overlay`;
 dotted targets resolve to the root outlet) and the framework-neutral
-`SlotRegistry` in `src/ui/slots` (`@harness/slots`, kinds `single`, `keyed`,
+`SlotRegistry` in `plugins/core/src/ui/slots` (`@decaf-ts/harness-core/ui/slots`, kinds `single`, `keyed`,
 `list`, `chain`, `hoc`) whose root shell regions are `shell.top`, `shell.main`,
 `shell.bottom`, `shell.footer`, `shell.right` (a `list` slot), and
 `shell.absolute`. Page models bind components into those shell regions with
 the `@uislot(Component, slot?, props?, options?)` decorator
-(`src/ui/slots/layout-model.ts`), rendered through
-`SlotOutletComponent`. The workspace right panel is a separate ordered,
+(`plugins/core/src/ui/slots/layout-model.ts`), rendered through
+`DcfHarnessSlotOutletComponent`. The workspace right panel is a separate ordered,
 signal-reactive registry (`registerRightPanelEntry`).
 
 **A panel body is a decorated model.** `@uimodel`/`@uilayout`/`@uielement`/
@@ -761,7 +761,7 @@ parallel runtime.
 | Boot order, persistence, transport guards | `harness/src/backend/server/bootstrap.ts`, `harness/src/backend/server/AGENTS.md` |
 | Core services and invariants | `harness/src/backend/core/AGENTS.md`, `harness/src/backend/core/**` |
 | Client app, shell, routes, page slots | `harness/src/frontend/src/app/AppRoutes.ts`, `harness/src/frontend/src/app/slots/**`, `harness/src/frontend/src/app/services/page-slots.service.ts` |
-| Shared UI libraries (slots, harness screens, agent, gen-ui) | `harness/src/ui/slots/README.md`, `harness/src/ui/harness/README.md`, `harness/src/ui/**` |
+| Shared UI libraries (slots, harness screens, agent, gen-ui) | `plugins/core/src/ui/slots/README.md`, `harness/src/ui/harness/README.md`, `harness/src/ui/**` |
 | Client contribution plane and right-panel registry | `harness/src/frontend/src/app/runtime/contributions/**`, `harness/src/frontend/src/app/plugins/right-panel.registration.ts` |
 | Manifest, loader, lifecycle, trust | `harness/src/backend/plugins/types.ts`, `harness/src/backend/plugins/PluginLoaderService.ts`, `harness/src/backend/plugins/AGENTS.md` |
 | Plugin HTTP routes, reserved prefixes, route auth | `harness/src/backend/plugins/PluginHttpRegistry.ts`, `harness/src/backend/server/bootstrap.ts` |

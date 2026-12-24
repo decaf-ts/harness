@@ -1,5 +1,5 @@
 /**
- * @module slots/layout-model.spec
+ * @module harness-core/ui/slots/layout-model.spec
  * @summary What `@uislot` makes the engine draw, in a layout and in a routed page.
  */
 import { Component } from '@angular/core';

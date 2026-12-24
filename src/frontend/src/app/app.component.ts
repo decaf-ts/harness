@@ -9,7 +9,7 @@ import { DOCUMENT } from "@angular/common";
 import { installConfirmModalFocus } from "./utils/confirm-modal";
 import { DcfTranslatePipe } from "@decaf-ts/for-angular";
 import { IonRouterOutlet } from "@ionic/angular";
-import { SLOT_REGISTRY, SlotOutletComponent } from "@harness/slots";
+import { SLOT_REGISTRY, DcfHarnessSlotOutletComponent } from "@decaf-ts/harness-core/ui/slots";
 import { HarnessPreferencesService } from "@harness/ui";
 import { ShellMenuFooterComponent } from "./components/menu-footer/shell-menu-footer.component";
 import { appTheme } from "./app.theme";
@@ -32,7 +32,7 @@ const OUTLET_SLOTS: readonly ShellSlot[] = SHELL_SLOTS.filter(
   imports: [
     RootShellComponent,
     ShellSlotDirective,
-    SlotOutletComponent,
+    DcfHarnessSlotOutletComponent,
     ShellMenuFooterComponent,
     DcfTranslatePipe,
     IonRouterOutlet,

@@ -1,6 +1,6 @@
 # AGENTS.md - core
 
-`@decaf-ts/harness-core`: general and theme settings, and the components every plugin uses (settings, PIN) (v2 plugin, id `core`, always on: `LOCKED_PLUGINS`).
+`@decaf-ts/harness-core`: general and theme settings, the components every plugin uses (settings, PIN) and the slot contract (v2 plugin, id `core`, always on: `LOCKED_PLUGINS`).
 
 ## Boundaries
 
@@ -28,6 +28,8 @@
   (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
   to the owner of its slot, in any order of arrival. No slot is named here: the plugin that draws one declares it with `registerPanelSlots`
   (the Workspace page: `plugins/workspaces/src/ui/slots.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
+
+- `plugins/core/src/ui/slots/`: the slot contract every screen uses (`HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, `SlotRegistry`, `SLOT_REGISTRY`, theme helpers), with the outlet `ngx-decaf-harness-slot-outlet` in `src/ui/components/slot-outlet/`. One entry, `@decaf-ts/harness-core/ui/slots`: the application reads it at start, so it reaches no settings component, and `shared/` of a plugin may not import it.
 
 ## What stays outside
 

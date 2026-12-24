@@ -45,7 +45,7 @@ const DATA = `
   import { odd } from "../validators";
 `;
 const SCREEN_DATA = `${DATA}
-  import { HarnessLayoutModel, uislot } from "@harness/slots";
+  import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
   import { PartComponent } from "../components/part/part.component";
 `;
 const component = (change: { selector?: string; dynamic?: string; body?: string; options?: string } = {}): string => `
@@ -172,7 +172,7 @@ const BROKEN: [Rule, string, Files][] = [
   }],
   ["shared-import", "../backend/service", { [`${P}/src/shared/contracts.ts`]: 'export * from "../backend/service";' }],
   ["shared-import", "../ui/shell", { [`${P}/src/shared/contracts.ts`]: 'export * from "../ui/shell";' }],
-  ["shared-import", "@harness/slots", { [`${P}/src/shared/contracts.ts`]: 'export * from "@harness/slots";' }],
+  ["shared-import", "@decaf-ts/harness-core/ui/slots", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-core/ui/slots";' }],
   ["shared-import", "@harness/ui", { [`${P}/src/shared/contracts.ts`]: 'export * from "@harness/ui";' }],
   ["shared-import", "@decaf-ts/harness-git/ui", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-git/ui";' }],
   ["shared-import", "@decaf-ts/harness-git/backend", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-git/backend";' }],
@@ -188,12 +188,12 @@ const BROKEN: [Rule, string, Files][] = [
   ["model-class", "an inner class with no @model", { [LAYOUT]: layouts(INNER).replace("@model()", "") }],
   ["backend-expose", "a table open to a generated route", { [BACKEND]: row("@required()", "") }],
   ["direct-form", "a namespace import of decorators", { [LAYOUT]: `import * as ui from "@decaf-ts/ui-decorators"; ${layouts(INNER)} @ui.uimodel("form") export class OddModel {}` }],
-  ["direct-form", "a namespace import of bases", { [LAYOUT]: `import * as slots from "@harness/slots"; ${layouts(INNER)} export class OddModel extends slots.HarnessLayoutModel {}` }],
-  ["direct-form", "a default import under another name", { [LAYOUT]: `import slot from "@harness/slots"; ${layouts(INNER, "@slot(PartComponent) override main!: string;")}` }],
+  ["direct-form", "a namespace import of bases", { [LAYOUT]: `import * as slots from "@decaf-ts/harness-core/ui/slots"; ${layouts(INNER)} export class OddModel extends slots.HarnessLayoutModel {}` }],
+  ["direct-form", "a default import under another name", { [LAYOUT]: `import slot from "@decaf-ts/harness-core/ui/slots"; ${layouts(INNER, "@slot(PartComponent) override main!: string;")}` }],
   ["direct-form", "an anonymous default class", { [LAYOUT]: `${layouts(INNER)} export default class extends Model {}` }],
   ["direct-form", "a class expression", { [LAYOUT]: `${layouts(INNER)} export const OddModel = class extends Model {};` }],
   ["direct-form", "a decorator a local file exports again", {
-    [`${P}/src/ui/layout/slot.ts`]: 'export { uislot as place } from "@harness/slots";',
+    [`${P}/src/ui/layout/slot.ts`]: 'export { uislot as place } from "@decaf-ts/harness-core/ui/slots";',
     [LAYOUT]: `import { place } from "./slot"; ${layouts(INNER, "@place(PartComponent) override main!: string;")}`,
   }],
   ["shared-model", "@uionclick", { [SHARED]: settings("@uionclick(() => 1) top!: string;") }],

@@ -1,5 +1,5 @@
 /**
- * @module for-angular/slots/slot-outlet/slot-outlet.component
+ * @module harness-core/ui/components/slot-outlet/slot-outlet.component
  * @description Angular outlet that renders a registered slot into the DOM.
  * @summary Binds the framework-neutral {@link SlotRegistry} to Angular's
  * `ViewContainerRef`: every deduped winner is mounted as a standalone
@@ -8,9 +8,9 @@
  * the slot ledger changes and unsubscribes cleanly on destroy. It is a pure
  * composition surface: the host is `display: contents`, the only authored
  * element is the fallback wrapper, and every visual class comes from
- * {@link slotOutletTheme}.
+ * {@link harnessSlotOutletTheme}.
  *
- * @link {@link SlotOutletComponent}
+ * @link {@link DcfHarnessSlotOutletComponent}
  */
 
 import {
@@ -30,12 +30,12 @@ import {
 import type { OnDestroy, Type } from '@angular/core';
 import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { SlotEntrySnapshot } from '../contract';
-import { SlotRegistry } from '../registry';
-import { slotThemeAttributes } from '../theme';
-import { SLOT_REGISTRY } from '../tokens';
-import type { ISlotOutletTheme } from './theme';
-import { slotOutletTheme } from './theme';
+import type { SlotEntrySnapshot } from '../../slots/contract';
+import { SlotRegistry } from '../../slots/registry';
+import { slotThemeAttributes } from '../../slots/theme';
+import { SLOT_REGISTRY } from '../../slots/tokens';
+import type { IHarnessSlotOutletTheme } from './theme';
+import { harnessSlotOutletTheme } from './theme';
 
 interface AngularInputDef {
   readonly inputs?: Readonly<Record<string, unknown>>;
@@ -43,27 +43,27 @@ interface AngularInputDef {
 
 /**
  * @description Renders the active entries of one slot.
- * @summary Usage: `<ngx-decaf-slot-outlet name="toolbar.actions" />`. Projected
+ * @summary Usage: `<ngx-decaf-harness-slot-outlet name="toolbar.actions" />`. Projected
  * content is shown only when the slot has no active entry. Each mounted
  * component is isolated by `data-decaf-slot-scope`/`-theme` attributes and
  * receives its registration `data` as inputs when it declares them. Every
- * visual class comes from {@link slotOutletTheme} and the host palette follows
+ * visual class comes from {@link harnessSlotOutletTheme} and the host palette follows
  * {@link NgxMediaService}.
- * @class SlotOutletComponent
+ * @class DcfHarnessSlotOutletComponent
  * @example
- * <ngx-decaf-slot-outlet name="chat.composer.toolbar" theme="dark" />
+ * <ngx-decaf-harness-slot-outlet name="chat.composer.toolbar" theme="dark" />
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-slot-outlet',
+  selector: 'ngx-decaf-harness-slot-outlet',
   templateUrl: './slot-outlet.component.html',
   styleUrl: './slot-outlet.component.scss',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SlotOutletComponent implements IDecafComponent, OnDestroy {
+export class DcfHarnessSlotOutletComponent implements IDecafComponent, OnDestroy {
   /** Theme slots of the outlet; the `classes` name keeps `theme` free for the public input. */
-  protected readonly classes: ISlotOutletTheme = slotOutletTheme;
+  protected readonly classes: IHarnessSlotOutletTheme = harnessSlotOutletTheme;
   private readonly registry: SlotRegistry = inject(SLOT_REGISTRY);
   private readonly viewContainerRef = inject(ViewContainerRef);
   private readonly cdr = inject(ChangeDetectorRef);

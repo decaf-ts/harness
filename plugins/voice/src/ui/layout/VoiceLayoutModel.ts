@@ -8,7 +8,7 @@ import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout } from "@decaf-ts/ui-decorators";
 import { DcfSectionComponent } from "@decaf-ts/for-angular";
 import { harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessVoiceSectionComponent } from "../components/section/section.component";
 import { DcfHarnessVoiceStateComponent } from "../components/state/state.component";
 

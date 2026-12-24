@@ -2,7 +2,7 @@
  * @module app/pages/workspace/WorkspacePageModel.spec
  * @summary The regions of the application that each routed page fills.
  */
-import { getModelUiSlots } from "@harness/slots";
+import { getModelUiSlots } from "@decaf-ts/harness-core/ui/slots";
 import { describe, expect, it } from "vitest";
 import { HomePageModel } from "../home/HomePageModel";
 import { SettingsPageModel } from "../settings/SettingsPageModel";

@@ -17,7 +17,7 @@ import {
   DcfSectionComponent,
 } from "@decaf-ts/for-angular";
 import { harnessSettingsCardSurfaceClass } from "@decaf-ts/harness-core/ui";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessProvidersListComponent } from "../components/list/list.component";
 import { DcfHarnessProvidersModelsComponent } from "../components/models/models.component";
 import { DcfHarnessProvidersPaneComponent } from "../components/pane/pane.component";

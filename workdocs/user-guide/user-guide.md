@@ -11,7 +11,7 @@
 > do not treat the page descriptions, selectors, or screenshots below as
 > current routes. Their backend APIs, plugin loader, and model tools remain
 > available, and the merged shell composes `/workspace`, `/home`, and
-> `/settings` with `@uislot` page models and `@harness/slots`. See
+> `/settings` with `@uislot` page models and `@decaf-ts/harness-core/ui/slots`. See
 > `workdocs/architecture.md` and `workdocs/5-HowToUse.md` for the current UI.
 
 A guided walkthrough of **every user-visible feature, knob and plugin** in the

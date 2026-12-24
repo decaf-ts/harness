@@ -6,19 +6,19 @@
   <!-- The left sidebar is the library ngx-decaf-imenu rendered by the shell; it builds the menu from the routes. -->
   <div main [class]="theme.outlet"><ion-router-outlet /></div>
   @if (hasSlotEntries('top')) {
-    <ngx-decaf-slot-outlet top name="shell.top" />
+    <ngx-decaf-harness-slot-outlet top name="shell.top" />
   }
   @if (hasSlotEntries('bottom')) {
-    <ngx-decaf-slot-outlet bottom name="shell.bottom" />
+    <ngx-decaf-harness-slot-outlet bottom name="shell.bottom" />
   }
   @if (hasSlotEntries('footer')) {
-    <ngx-decaf-slot-outlet footer name="shell.footer" />
+    <ngx-decaf-harness-slot-outlet footer name="shell.footer" />
   }
   @if (hasSlotEntries('right')) {
-    <ngx-decaf-slot-outlet right name="shell.right" />
+    <ngx-decaf-harness-slot-outlet right name="shell.right" />
   }
   @if (hasSlotEntries('absolute')) {
-    <ngx-decaf-slot-outlet absolute name="shell.absolute" />
+    <ngx-decaf-harness-slot-outlet absolute name="shell.absolute" />
   }
   <app-shell-menu-footer menuFooter (logoutEvent)="handleLogout()" />
 </app-root-shell>

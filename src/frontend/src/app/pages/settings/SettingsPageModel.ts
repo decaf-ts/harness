@@ -9,7 +9,7 @@ import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
 import { MainComponent } from "../../components/main/main.component";
 import { SettingsMenuComponent } from "../../components/settings-menu/settings-menu.component";
-import { HarnessPageModel, uislot } from "@harness/slots";
+import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
 import { HarnessBrandingAssetRowComponent } from "@decaf-ts/harness-core/ui";
 

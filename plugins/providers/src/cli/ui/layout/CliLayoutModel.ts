@@ -8,7 +8,7 @@ import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
 import { DcfCrudFieldComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessProvidersAccordionComponent } from "../components/accordion/accordion.component";
 import { CliHeadingHandler } from "../handlers/heading.handler";
 

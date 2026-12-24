@@ -37,7 +37,7 @@
       ],
       "@harness/ui": ["../ui/harness/public-api.ts"],
       "@harness/files": ["../ui/files/public-api.ts"],
-      "@harness/slots": ["../ui/slots/public-api.ts"],
+      "@decaf-ts/harness-core/ui/slots": ["../../plugins/core/src/ui/slots/public-api.ts"],
       "@harness/gen-ui": ["../ui/gen-ui/public-api.ts"],
       "@harness/agent": ["../ui/agent/public-api.ts"],
       "@decaf-ts/harness-browser/ui": ["../../plugins/browser/src/ui/public-api.ts"],

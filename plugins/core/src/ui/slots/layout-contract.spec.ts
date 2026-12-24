@@ -1,5 +1,5 @@
 /**
- * @module slots/layout-contract.spec
+ * @module harness-core/ui/slots/layout-contract.spec
  * @summary What a layout may declare, one rule for each test, drawn by the real engine. It says what happens today: a test marked
  * `QUIRK` proves a behaviour that is wrong, and its comment says what it should be. The reasons and the proposed contract are in
  * `workdocs/ai/analisys/settings-layout-contract.md`.

@@ -23,7 +23,7 @@ import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_PLUGINS } from './plugins/plugins.generated';
 import { DcfHarnessPluginActivity } from './plugins/plugin-activity.provider';
 import { provideGenui } from '@harness/gen-ui';
-import { SLOT_REGISTRY } from '@harness/slots';
+import { SLOT_REGISTRY } from '@decaf-ts/harness-core/ui/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
 import { PageSlotsService } from './services/page-slots.service';
 import { provideHarnessChat } from '@decaf-ts/harness-chat/ui/shell';

@@ -1,19 +1,11 @@
-# `@decaf-ts/for-angular/slots`
+# `@decaf-ts/harness-core/ui/slots`
 
-A reusable, framework-neutral slot registry with an Angular outlet component.
-Plugins declare named slots and register components against them; host layouts
-render the active entries at the matching outlet.
+The slot contract of the harness, part of the core plugin: a framework-neutral slot registry with an Angular
+outlet component (`../components/slot-outlet/`). Plugins declare named slots and register components against
+them; host layouts render the active entries at the matching outlet. The application reads this entry at start,
+so nothing it exports may reach a settings component, and `shared/` of a plugin may not import it.
 
-The entry point adds no feature-specific runtime dependency. It reuses the
-required root peers: `@angular/*` and `@decaf-ts/db-decorators`.
-
-## Install
-
-```bash
-npm install @decaf-ts/for-angular
-```
-
-No extra peer packages are required for this entry point.
+The source is compiled by the application (`paths` of the `tsconfig` files); nothing is installed.
 
 ## Surface
 
@@ -22,7 +14,7 @@ No extra peer packages are required for this entry point.
 | `HarnessLayoutModel`, `HarnessPageModel`, `uislot`, `getModelUiSlots` | The layout contract (`layout-model.ts`): a section a plugin gives extends `HarnessLayoutModel`, a routed page `HarnessPageModel`, and both fill positions with `@uislot(Component \| Model, props?, options?)` (`@uislot(Component, slot?, props?, options?)` also works). In a layout every position is drawn in place; in a page `main` is drawn in the body and the others go to the shell region of the same name. |
 | `SlotRegistry` | Declares slots and registers component entries against them. |
 | `SLOT_ROOT` | Reserved root slot key. |
-| `SlotOutletComponent` (`ngx-decaf-slot-outlet`) | Renders the active entries of one slot. |
+| `DcfHarnessSlotOutletComponent` (`ngx-decaf-harness-slot-outlet`) | Renders the active entries of one slot. |
 | `SLOT_REGISTRY` | Angular `InjectionToken` for the shared registry instance. |
 | `SLOT_ROOT`, `normalizeSlotTheme` | Registry helpers. |
 | `slotThemeAttributes`, `slotThemeScope`, `slotThemeToken`, `slotThemesMatch`, `SLOT_SCOPE_ATTRIBUTE`, `SLOT_THEME_ATTRIBUTE` | Theme isolation helpers. |
@@ -32,20 +24,20 @@ No extra peer packages are required for this entry point.
 
 ```ts
 import { Component } from "@angular/core";
-import { SlotOutletComponent } from "@decaf-ts/for-angular/slots";
+import { DcfHarnessSlotOutletComponent } from "@decaf-ts/harness-core/ui/slots";
 
 @Component({
   standalone: true,
-  imports: [SlotOutletComponent],
-  template: `<ngx-decaf-slot-outlet name="toolbar.actions" theme="dark" />`,
+  imports: [DcfHarnessSlotOutletComponent],
+  template: `<ngx-decaf-harness-slot-outlet name="toolbar.actions" theme="dark" />`,
 })
 export class ToolbarComponent {}
 ```
 
-`SlotOutletComponent` accepts a required `name` slot key, an optional `theme`
+`DcfHarnessSlotOutletComponent` accepts a required `name` slot key, an optional `theme`
 token stamped on every mounted entry, and an optional scope override. Projected
 content is shown only when the slot has no active entry.
 
 ## License
 
-MPL-2.0. See the package `LICENSE.md`.
+See `../../../LICENSE.md` of the plugin.

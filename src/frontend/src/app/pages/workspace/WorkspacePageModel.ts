@@ -24,7 +24,7 @@ import {
 } from "@harness/ui";
 import { DcfHarnessWorkspacesChatComponent } from "@decaf-ts/harness-workspaces/ui";
 import { WorkspaceSidebarHostComponent } from "../../components/workspace-sidebar-host/workspace-sidebar-host.component";
-import { HarnessPageModel, uislot } from "@harness/slots";
+import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()

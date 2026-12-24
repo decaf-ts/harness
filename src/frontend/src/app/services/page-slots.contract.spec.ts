@@ -9,7 +9,7 @@ import { Router } from "@angular/router";
 import { model } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import { NgxMenuService } from "@decaf-ts/for-angular";
-import { HarnessPageModel, SLOT_REGISTRY, SlotRegistry, uislot } from "@harness/slots";
+import { HarnessPageModel, SLOT_REGISTRY, SlotRegistry, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { NEVER } from "rxjs";
 import { expect, it } from "vitest";
 import { MenuService } from "./menu.service";

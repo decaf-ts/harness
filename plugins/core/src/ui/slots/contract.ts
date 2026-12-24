@@ -1,5 +1,5 @@
 /**
- * @module for-angular/slots/contract
+ * @module harness-core/ui/slots/contract
  * @description Framework-neutral contracts for the reusable UI slot registry.
  * @summary Declares the slot kinds, declarations, registrations and snapshot
  * shapes shared by the pure registry and the Angular outlet. The contracts are

@@ -38,7 +38,7 @@ Only then a new one, after telling the owner its name, what it shows and why the
 | Belongs to a plugin's capability (the normal case) | `plugins/<id>/src/ui/components/<name>/` | `@decaf-ts/harness-<id>/ui` |
 | Serves many plugins | `plugins/core/src/ui/components/<name>/`; `components/settings/` only for what was made for settings | `@decaf-ts/harness-core/ui` |
 
-`plugins/core` holds only settings components today: putting another kind there widens what `plugins/core/AGENTS.md` says it holds, so tell the owner first.
+`plugins/core` holds the settings components, the PIN, the plugin shell and the slots (`@decaf-ts/harness-core/ui/slots`, outlet in `components/slot-outlet/`): putting another kind there widens what `plugins/core/AGENTS.md` says it holds, so tell the owner first.
 
 ```
 plugins/<id>/src/
@@ -96,7 +96,7 @@ Example of what a plugin owns: the chat. `plugins/chat` holds every element of t
 
 ## What has not moved yet: `src/ui`
 
-Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/public-api.ts`), `@harness/files`, `@harness/gen-ui` and `@harness/slots`, never through `@decaf-ts/for-angular/...`. Change it where it is. Do not add a new capability there, do not move it unless a task asks, and do not import a plugin from it. A new root entry needs the owner's word.
+Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/public-api.ts`), `@harness/files` and `@harness/gen-ui`, never through `@decaf-ts/for-angular/...`. Change it where it is. Do not add a new capability there, do not move it unless a task asks, and do not import a plugin from it. A new root entry needs the owner's word.
 
 ## Styling
 

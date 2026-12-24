@@ -1,5 +1,5 @@
 /**
- * @module for-angular/slots/layout-model
+ * @module harness-core/ui/slots/layout-model
  * @description The layout contract: the positions of a layout and the decorator that fills them.
  * @summary One decorator fills a position of a layout with a component or a model:
  * `@uislot(Component | Model, props?, options?)`, or `@uislot(Component, slot?, props?, options?)`.
@@ -14,9 +14,9 @@
  * on one property to fill a list slot.
  */
 import { reflectComponentType, type Type } from '@angular/core';
-import { Model } from '@decaf-ts/decorator-validation';
+import { Model, model } from '@decaf-ts/decorator-validation';
 import { Metadata, type Constructor } from '@decaf-ts/decoration';
-import { UIKeys, uichild, uielement, type uilayoutprop } from '@decaf-ts/ui-decorators';
+import { UIKeys, uichild, uielement, uilayout, type uilayoutprop } from '@decaf-ts/ui-decorators';
 
 /** Registry entry fields that a list slot may need. */
 export interface UiSlotOptions {
@@ -165,5 +165,8 @@ export class HarnessLayoutModel extends Model {
  * @description Base of the layout of a routed page: its positions but `main` are regions of the application.
  * @class HarnessPageModel
  * @extends HarnessLayoutModel
+ * @summary Its `@uilayout` gives no option of its own: every routed page declares one, which wins over it.
  */
+@uilayout('ngx-decaf-section', 1)
+@model()
 export class HarnessPageModel extends HarnessLayoutModel {}

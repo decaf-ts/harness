@@ -1,5 +1,5 @@
 /**
- * @module for-angular/slots/tokens
+ * @module harness-core/ui/slots/tokens
  * @description Angular injection tokens for the slot registry.
  * @summary Exposes the process-local {@link SlotRegistry} to standalone
  * components and services without forcing every consumer to construct one.

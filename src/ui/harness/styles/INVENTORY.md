@@ -1,6 +1,6 @@
 # Harness CSS variable inventory
 
-Variables from the for-angular layer referenced or set by `src/ui/harness`, `src/ui/agent`, `src/ui/slots`, `src/ui/gen-ui` and `src/frontend/src` (production `.ts`, `.html`, `.scss`, `.css`; specs excluded), plus the design tokens behind the Tailwind utilities those files use. Values are copied from for-angular and the Tailwind 4 default theme imported by it; no value was invented.
+Variables from the for-angular layer referenced or set by `src/ui/harness`, `src/ui/agent`, `plugins/core/src/ui/slots`, `src/ui/gen-ui` and `src/frontend/src` (production `.ts`, `.html`, `.scss`, `.css`; specs excluded), plus the design tokens behind the Tailwind utilities those files use. Values are copied from for-angular and the Tailwind 4 default theme imported by it; no value was invented.
 
 ## Resolved variables
 

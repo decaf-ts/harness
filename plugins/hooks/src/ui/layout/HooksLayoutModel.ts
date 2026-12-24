@@ -13,7 +13,7 @@ import {
   DcfSelectComponent,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsTabsComponent, harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessHooksAdvancedComponent } from "../components/harness-hooks-advanced/harness-hooks-advanced.component";
 import { DcfHarnessHooksSettingsComponent } from "../components/harness-hooks-settings/harness-hooks-settings.component";
 import { HooksSectionHandler } from "../handlers/section.handler";

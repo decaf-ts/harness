@@ -6,6 +6,8 @@ export { GeneralSettings } from "../shared/models/GeneralSettings";
 export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
 export * from "./shell";
+export { DcfHarnessSlotOutletComponent } from "./components/slot-outlet/slot-outlet.component";
+export type { IHarnessSlotOutletTheme } from "./components/slot-outlet/theme";
 export { HarnessSettingsHandler, settingsFailureReason } from "./handlers/settings.handler";
 export type { HarnessSettingsNotice } from "./handlers/settings.handler";
 export { focusAfterDelete } from "./helpers/row-focus";

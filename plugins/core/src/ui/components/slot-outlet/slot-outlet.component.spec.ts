@@ -2,8 +2,8 @@ import { Component, input, isSignal, signal, type WritableSignal } from '@angula
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { NgxMediaService } from '@decaf-ts/for-angular';
-import { SLOT_REGISTRY, SlotOutletComponent, SlotRegistry } from '@harness/slots';
-import { slotOutletTheme } from './theme';
+import { SLOT_REGISTRY, DcfHarnessSlotOutletComponent, SlotRegistry } from '@decaf-ts/harness-core/ui/slots';
+import { harnessSlotOutletTheme } from './theme';
 
 let mediaDark: WritableSignal<boolean>;
 let registry: SlotRegistry;
@@ -23,10 +23,10 @@ class SpecSlotEntryComponent {
 @Component({
   selector: 'spec-slot-host',
   standalone: true,
-  imports: [SlotOutletComponent],
-  template: `<ngx-decaf-slot-outlet [name]="name()" [theme]="theme()" [scope]="scope()">
+  imports: [DcfHarnessSlotOutletComponent],
+  template: `<ngx-decaf-harness-slot-outlet [name]="name()" [theme]="theme()" [scope]="scope()">
     <span data-testid="fallback">No extension registered</span>
-  </ngx-decaf-slot-outlet>`,
+  </ngx-decaf-harness-slot-outlet>`,
 })
 class SpecSlotHostComponent {
   readonly name = input('test.slot');
@@ -34,8 +34,8 @@ class SpecSlotHostComponent {
   readonly scope = input<string | undefined>(undefined);
 }
 
-function mount(inputs: Record<string, unknown> = {}): ComponentFixture<SlotOutletComponent> {
-  const fixture = TestBed.createComponent(SlotOutletComponent);
+function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfHarnessSlotOutletComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessSlotOutletComponent);
   fixture.componentRef.setInput('name', 'test.slot');
   for (const [key, value] of Object.entries(inputs)) {
     fixture.componentRef.setInput(key, value);
@@ -44,21 +44,21 @@ function mount(inputs: Record<string, unknown> = {}): ComponentFixture<SlotOutle
   return fixture;
 }
 
-function element(fixture: ComponentFixture<SlotOutletComponent>): HTMLElement {
+function element(fixture: ComponentFixture<DcfHarnessSlotOutletComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
-function wrapper(fixture: ComponentFixture<SlotOutletComponent>): HTMLElement {
+function wrapper(fixture: ComponentFixture<DcfHarnessSlotOutletComponent>): HTMLElement {
   return element(fixture).querySelector('[data-slot-outlet]') as HTMLElement;
 }
 
-function entryElements(fixture: ComponentFixture<SlotOutletComponent>): HTMLElement[] {
+function entryElements(fixture: ComponentFixture<DcfHarnessSlotOutletComponent>): HTMLElement[] {
   const host = element(fixture);
   const parent = host.parentElement ?? host;
   return Array.from(parent.querySelectorAll('spec-slot-entry')) as HTMLElement[];
 }
 
-function entryElement(fixture: ComponentFixture<SlotOutletComponent>): HTMLElement | null {
+function entryElement(fixture: ComponentFixture<DcfHarnessSlotOutletComponent>): HTMLElement | null {
   return entryElements(fixture)[0] ?? null;
 }
 
@@ -76,7 +76,7 @@ function register(name: string, overrides: Record<string, unknown> = {}): void {
   });
 }
 
-function expectSlotRendered(fixture: ComponentFixture<SlotOutletComponent>, classes: string): void {
+function expectSlotRendered(fixture: ComponentFixture<DcfHarnessSlotOutletComponent>, classes: string): void {
   const tokens = classes.split(/\s+/).filter(Boolean);
   const rendered = Array.from(element(fixture).querySelectorAll<HTMLElement>('*')).find((candidate) =>
     tokens.every((token) => candidate.classList.contains(token))
@@ -84,12 +84,12 @@ function expectSlotRendered(fixture: ComponentFixture<SlotOutletComponent>, clas
   expect(rendered, `theme slot classes: ${classes}`).toBeTruthy();
 }
 
-describe('SlotOutletComponent', () => {
+describe('DcfHarnessSlotOutletComponent', () => {
   beforeEach(() => {
     mediaDark = signal(false);
     registry = new SlotRegistry();
     TestBed.configureTestingModule({
-      imports: [SlotOutletComponent],
+      imports: [DcfHarnessSlotOutletComponent],
       providers: [
         { provide: SLOT_REGISTRY, useValue: registry },
         {
@@ -112,7 +112,7 @@ describe('SlotOutletComponent', () => {
     const fixture = TestBed.createComponent(SpecSlotHostComponent);
     fixture.detectChanges();
 
-    const outlet = fixture.nativeElement.querySelector('ngx-decaf-slot-outlet') as HTMLElement;
+    const outlet = fixture.nativeElement.querySelector('ngx-decaf-harness-slot-outlet') as HTMLElement;
     const div = outlet.querySelector('[data-slot-outlet]') as HTMLElement;
 
     expect(div.hidden).toBe(false);
@@ -208,7 +208,7 @@ describe('SlotOutletComponent', () => {
     declare('test.slot');
     const fixture = mount({ className: 'caller-class' });
 
-    expectSlotRendered(fixture, slotOutletTheme.root);
+    expectSlotRendered(fixture, harnessSlotOutletTheme.root);
     expect(wrapper(fixture).classList.contains('caller-class')).toBe(true);
     expect(wrapper(fixture).classList.contains('dcf-slot-outlet')).toBe(true);
   });
