@@ -1,0 +1,18 @@
+{
+  // The program of the stories: what Storybook compiles and what `npm run storybook:types` checks.
+  // No `noEmit` here: the compiler of Storybook would emit empty modules.
+  "extends": "../src/frontend/tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "types": ["node", "vite/client"]
+  },
+  "files": ["./preview.ts", "./typings.d.ts"],
+  "include": [
+    "../src/ui/**/*.stories.ts",
+    "../plugins/*/src/ui/**/*.stories.ts",
+    "../src/ui/stories/**/*.ts",
+    "../node_modules/@decaf-ts/**/*.d.ts",
+    "../node_modules/vitest/globals.d.ts"
+  ],
+  "exclude": ["../src/ui/stories/*.spec.ts", "../node_modules/@decaf-ts/harness-*"]
+}

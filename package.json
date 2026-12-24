@@ -145,7 +145,10 @@
     "docker:publish-base": "docker push ghcr.io/decaf-ts/harness:base-$(cat package.json | jq -r '.version') && docker push ghcr.io/decaf-ts/harness:base-${VERSION:-latest}",
     "hooks:install": "git config core.hooksPath .githooks",
     "lib:sync": "bash bin/lib-sync.sh",
-    "test:frontend": "node bin/vite-runner.mjs"
+    "test:frontend": "node bin/vite-runner.mjs",
+    "storybook": "npm run plugin-list && cd src/frontend && ng run harness-client:storybook",
+    "storybook:build": "npm run plugin-list && cd src/frontend && ng run harness-client:build-storybook",
+    "storybook:types": "tsc -p .storybook/tsconfig.json --noEmit"
   },
   "repository": {
     "type": "git",
@@ -239,6 +242,7 @@
   },
   "devDependencies": {
     "@ai-sdk/angular": "3.0.172",
+    "@analogjs/vite-plugin-angular": "^2.9.8",
     "@angular-builders/custom-esbuild": "^21.1.0",
     "@angular/build": "^21.2.26",
     "@angular/cli": "^21.2.26",
@@ -263,6 +267,9 @@
     "@decaf-ts/utils": "^2.3.0",
     "@google-cloud/storage": "^7.22.0",
     "@playwright/test": "1.65.0",
+    "@storybook/addon-a11y": "^10.6.0",
+    "@storybook/addon-docs": "^10.6.0",
+    "@storybook/angular-vite": "^10.6.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@worktile/gantt": "^21.0.0",
     "apexcharts": "^8.10.1",
@@ -279,8 +286,10 @@
     "jsdom": "^28.1.0",
     "ng-diagram": "^1.4.0",
     "node-pty": "^1.1.0",
+    "storybook": "^10.6.0",
     "tailwindcss": "^4.3.5",
     "typescript": "6.0.3",
+    "vite": "^8.4.0",
     "vitest": "^4.1.12"
   },
   "peerDependencies": {
