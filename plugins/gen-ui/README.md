@@ -58,7 +58,7 @@ syntax:
 | Key | Default | Meaning |
 |:--|:--|:--|
 | `genui.fence.section` | `full` | `full`, `minimal`, or `false` |
-| `genui.fence.feedback` | `true` | Enqueue one repair turn when a fence cannot render |
+| `genui.fence.feedback` | `true` | Enqueue one repair turn when a fence cannot render, or is drawn with a `progress` held at 0 or 100 |
 | `genui.tools.renderUi` | `true` | Register `render_ui` |
 | `genui.tools.validate` | `true` | Register `validate_decaf_ui` |
 | `genui.actions.enabled` | `true` | Accept `POST /genui/actions` |
