@@ -1,6 +1,6 @@
 # Plugin structure: empty the pending table
 
-**Approved**: pending - the owner approves this spec before any build; no words of the owner are recorded yet
+**Approved**: 2026-12-23 - user: "Aprovo a spec"
 
 ## Problem
 
