@@ -38,3 +38,5 @@ horizontal rules are parsed as typed blocks with no DOM or HTML strings.
 - Fenced code blocks use `ngx-decaf-harness-chat-code-block` with `revealActions` and `wrapToggle` on.
 - Inline tokens are rendered with no template whitespace between tokens and paragraphs use normal white-space, so paragraphs never start with a stray space and inline code chips leave no gap before a following comma or period.
 - `harness-file-preview` keeps its own smaller parser; the two are intentionally separate today.
+
+Spec: `markdown.component.spec.ts`, run with `npm run test:frontend -- '../../../plugins/chat/src/ui/**/*.spec.ts'`.

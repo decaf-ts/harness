@@ -12,4 +12,4 @@ profiles of the open CLI and the rows of the quota of its default profile. No in
 - It reads again when another CLI, another login state or a new read of the screen arrives; an answer
   that arrives late is dropped.
 
-Spec: `../../layout/CliLayoutModel.spec.ts`.
+Spec: `quota.component.spec.ts` and `../../layout/CliLayoutModel.spec.ts`, run with `npm run test:frontend`.

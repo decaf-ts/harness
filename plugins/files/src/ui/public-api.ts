@@ -3,7 +3,7 @@
  * @description Client entry of the files plugin (`@decaf-ts/harness-files/ui`).
  * @summary Exports the workspace files tab, the transport token and provider
  * helper, the default HTTP client, the optional chat reference token, the
- * component theme and the shared contracts a host needs. It never imports
+ * document frame, the component theme and the shared contracts a host needs. It never imports
  * `backend/`.
  */
 export { FilesSettings } from "../shared/models/FilesSettings";
@@ -20,6 +20,7 @@ export { DcfHarnessWorkspaceFilesService } from "./transport/workspace.client";
 export { DcfHarnessFileEditorComponent } from "./components/editor/editor.component";
 export type { FileEditorContent } from "./components/editor/editor.component";
 export { DcfHarnessFilesExtrasComponent } from "./components/extras/extras.component";
+export { DcfHarnessFileFrameComponent } from "./components/frame/frame.component";
 export type {
   IDcfHarnessFilesExtrasTheme,
   IFilesExtraRow,

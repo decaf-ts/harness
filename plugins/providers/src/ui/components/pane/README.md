@@ -17,3 +17,5 @@ position of the providers section. It reads the state of `PROVIDERS_STATE` (`ser
 It exists because no model or library component has these actions of a provider.
 
 Proof: `layout/ProvidersLayoutModel.spec.ts` and `../../cli/ui/layout/CliLayoutModel.spec.ts`.
+
+Spec: `pane.component.spec.ts`, run with `npm run test:frontend`.

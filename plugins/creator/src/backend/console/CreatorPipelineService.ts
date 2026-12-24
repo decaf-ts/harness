@@ -31,7 +31,8 @@ import {
   type CreatorSandboxResolver,
 } from "./build.js";
 import { evaluateCreatorPolicy } from "./policy.js";
-import { CreatorAuditEvent, CreatorRequest } from "./models.js";
+import { CreatorAuditEvent } from "../models/CreatorAuditEvent.js";
+import { CreatorRequest } from "../models/CreatorRequest.js";
 import {
   buildPlan,
   derivePluginName,

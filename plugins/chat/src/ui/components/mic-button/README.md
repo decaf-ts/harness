@@ -18,3 +18,5 @@ microphone control. It ships disabled until an audio capture API exists.
   opacity with `cursor-not-allowed`.
 - The accessible name and tooltip are the translated
   `harness.workspace.composer.micDisabled` string ("Voice input (coming soon)").
+
+Spec: `mic-button.component.spec.ts`, run with `npm run test:frontend -- '../../../plugins/chat/src/ui/**/*.spec.ts'`.

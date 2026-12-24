@@ -7,6 +7,7 @@
  * import boundary. Nest decorators are inert for this unit test.
  */
 
+jest.mock("@decaf-ts/for-nest", () => ({ expose: () => () => undefined }));
 jest.mock("@nestjs/common", () => {
   const methodDecorator =
     () =>

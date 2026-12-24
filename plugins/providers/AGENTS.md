@@ -99,6 +99,7 @@
 `tests/unit/**/*.test.ts` here (`formats.test.ts` runs each AI SDK protocol against the local server
 of `formats-server.ts`), the CLIs in `tests/unit/cli/`, the built server in
 `tests/integration/server/providers-registration.test.ts` of the repository, and the screen in
-`src/ui/layout/ProvidersLayoutModel.spec.ts`. The built server with
+`src/ui/layout/ProvidersLayoutModel.spec.ts`, with a spec beside each of `components/{list,pane,models}` and
+`src/cli/ui/components/{accordion,quota}`. The built server with
 a fake `claude` is `tests/integration/server/cli-provider.*.test.ts`; its tests give their own `PATH`, as the real program may be
 on the one of the computer. No test reaches a real provider or starts a real CLI.

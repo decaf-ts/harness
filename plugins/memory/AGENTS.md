@@ -18,7 +18,8 @@ allowlist.
 - `src/shared/` — the pure contracts, defaults, errors and environment config,
   plus the decorated `MemoryEntry` (persisted) and `MemorySettings` (`@panel`)
   models. Imported by both the backend and the client.
-- `src/backend/` — the layered memory services, provider registry, local
+- `src/backend/` — the digest and id helpers (`helpers/identity.ts`, Node only),
+  the layered memory services, provider registry, local
   provider, default-three-tier strategy, snapshot/View rendering, the two model
   tools, the memory-backed skill provider, and the `memoryBundle` registration
   for the imperative seams.

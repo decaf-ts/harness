@@ -19,3 +19,5 @@ default, "Fetch" asks the program, a help line says so and each row shows its re
 - A deleted model comes back, turned off, on the next "Fetch available models": nothing remembers it.
 
 Proof: `layout/ProvidersLayoutModel.spec.ts` and `../../cli/ui/layout/CliLayoutModel.spec.ts`.
+
+Spec: `models.component.spec.ts`, run with `npm run test:frontend`.

@@ -25,7 +25,7 @@ import type {
   CreatorPluginStatus,
 } from "../../src/backend/console/types.js";
 import { ModelService } from "@decaf-ts/core";
-import { CreatorRequest } from "../../src/backend/console/models.js";
+import { CreatorRequest } from "../../src/backend/models/CreatorRequest.js";
 import { sanitizedBuildEnv } from "../../src/backend/console/build.js";
 import {
   HARNESS_IMPROVE_TOOL_NAME,

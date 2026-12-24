@@ -11,32 +11,11 @@ import { checkPlugins, compare, readRepository, RULES, type Pending, type Proble
 
 /** What fails today, by plugin, rule and what has the problem. It only goes down: correct the plugin, then take the name out. */
 const PENDING: Pending = {
-  browser: { "public-api": ["DcfHarnessBrowserChromeInstallComponent", "BrowserPanelComponent"] },
-  chat: { "component-spec": ["DcfHarnessChatAtFilePickerComponent", "DcfHarnessChatMarkdownComponent", "DcfHarnessChatMicButtonComponent", "DcfHarnessChatNavigationComponent"] },
-  commands: {
-    "public-api": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent"],
-    "component-spec": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent", "DcfHarnessCommandsListComponent"],
-  },
-  core: { "component-spec": ["DcfHarnessSettingsFormComponent", "DcfHarnessSettingsPreviewComponent"] },
-  // The server registers both models (`registerConsole` of the bundle) when the console is on.
-  creator: {
-    "table-place": ["CreatorRequest", "CreatorAuditEvent"],
-    "backend-expose": ["CreatorRequest", "CreatorAuditEvent"],
-  },
-  files: { "public-api": ["DcfHarnessFileEditorComponent", "DcfHarnessFilesExtrasComponent", "DcfHarnessFileFrameComponent", "HarnessWorkspaceFilesTab"] },
-  git: { "component-spec": ["DcfHarnessGitCommitRowsComponent", "DcfHarnessGitSessionComponent"] },
-  memory: { "shared-import": ["src/shared/defaults.ts imports node:crypto"] },
-  providers: {
-    "public-api": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
-    "component-spec": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
-  },
-  skills: { "component-spec": ["DcfHarnessSkillsPreferencesComponent"] },
   voice: {
     "public-api": ["DcfHarnessVoiceAccelerationComponent", "DcfHarnessVoiceCaptureTestComponent", "DcfHarnessVoiceHealthComponent", "DcfHarnessVoiceMicrophoneComponent", "DcfHarnessVoiceModelsComponent", "DcfHarnessVoiceRecognitionComponent", "DcfHarnessVoiceShortcutComponent", "DcfHarnessVoiceStateComponent"],
     "component-spec": ["DcfHarnessVoiceAccelerationComponent", "DcfHarnessVoiceCaptureTestComponent", "DcfHarnessVoiceHealthComponent", "DcfHarnessVoiceMicrophoneComponent", "DcfHarnessVoiceModelsComponent", "DcfHarnessVoiceRecognitionComponent", "DcfHarnessVoiceShortcutComponent", "DcfHarnessVoiceStateComponent"],
     "component-dynamic": ["DcfHarnessVoiceCaptureBarComponent"],
   },
-  workspaces: { agents: ["AGENTS.md"] },
 };
 
 type Files = Record<string, string | undefined>;

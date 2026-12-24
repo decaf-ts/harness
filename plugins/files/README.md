@@ -138,8 +138,9 @@ without procfs.
 ## Angular surface
 
 The plugin-owned UI is exported as `@decaf-ts/harness-files/ui` from
-`src/ui/index.ts`: `HarnessWorkspaceFilesTab` (the host-agnostic workspace files
-tab), its pure helpers, and the transport seam (`WORKSPACE_FILES_TRANSPORT` with
+`src/ui/public-api.ts`: `HarnessWorkspaceFilesTab` (the host-agnostic workspace files
+tab), the sandboxed document frame (`DcfHarnessFileFrameComponent`), its pure
+helpers, and the transport seam (`WORKSPACE_FILES_TRANSPORT` with
 the default `DcfHarnessWorkspaceFilesService`, `provideWorkspaceFilesTransport`,
 and the optional `WORKSPACE_FILES_CHAT`, `WORKSPACE_FILES_TABS` and
 `WORKSPACE_FILES_EXTRAS` (which has a root default)). The tab consumes inputs `workspaceId`,

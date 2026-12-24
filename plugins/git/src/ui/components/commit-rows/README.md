@@ -11,4 +11,4 @@ subject, refs, author and age. Used by the changes tab and by the graph panel.
 | `label` | input | accessible name of the list |
 | `pick` | output | the commit pressed |
 
-It loads nothing and keeps no state. Spec: the graph cases of the changes component spec.
+It loads nothing and keeps no state. Spec: `commit-rows.component.spec.ts`.

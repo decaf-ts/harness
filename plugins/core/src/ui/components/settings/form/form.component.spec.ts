@@ -1,0 +1,120 @@
+/**
+ * @module harness-core/ui/components/settings/form/spec
+ * @summary The settings form drawn by the renderer, as the settings pages draw it.
+ */
+import "reflect-metadata";
+import { EnvironmentInjector } from "@angular/core";
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { prop } from "@decaf-ts/decoration";
+import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DcfHarnessSettingsFormComponent } from "./form.component";
+
+@uimodel("ngx-decaf-crud-form")
+@model()
+class SettingsFormSpecModel extends Model {
+  @prop()
+  @uielement("ngx-decaf-checkbox", { label: "enabled", switcher: true })
+  enabled: boolean = true;
+
+  @prop()
+  @uielement("ngx-decaf-crud-field", { label: "title", type: "text" })
+  title: string = "a";
+
+  @prop()
+  @uielement("ngx-decaf-crud-field", { label: "notes", type: "textarea" })
+  notes: string = "b";
+
+  constructor(data?: ModelArg<SettingsFormSpecModel>) {
+    super(data);
+  }
+}
+
+let fixture: ComponentFixture<DcfRendererComponent>;
+let committed: number;
+
+const find = <T extends Element = HTMLElement>(selector: string): T | null => fixture.nativeElement.querySelector(selector);
+const until = (check: () => void): Promise<void> =>
+  vi.waitFor(() => {
+    fixture.detectChanges();
+    check();
+  }, 4000);
+const rows = (): HTMLElement[] => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-testid="settings-item"]')];
+/** Rows a user sees: the gate hides a row by its `hidden` attribute. */
+const shown = (): number => rows().filter((row) => !row.closest("[hidden]")).length;
+const enter = (element: Element): void => void element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+/** Draws the form as the settings pages do: the renderer, the component as tag, and its globals. */
+async function open(globals: Record<string, unknown>, fields = 3): Promise<void> {
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) }), provideRouter([])],
+  });
+  TestBed.inject(TranslateService).use("en");
+  // The engine keeps the injector of the first screen it drew, destroyed when another spec file drew it.
+  NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+  committed = 0;
+  fixture = TestBed.createComponent(DcfRendererComponent);
+  fixture.componentRef.setInput("tag", DcfHarnessSettingsFormComponent);
+  fixture.componentRef.setInput("model", new SettingsFormSpecModel());
+  fixture.componentRef.setInput("globals", { operation: "update", ...globals });
+  fixture.componentInstance.listenEvent.subscribe((event: unknown) => {
+    if ((event as { name?: unknown }).name === "commitEvent") committed += 1;
+  });
+  document.body.appendChild(fixture.nativeElement);
+  await until(() => expect(rows()).toHaveLength(fields));
+}
+
+afterEach(() => {
+  fixture.destroy();
+  document.body.replaceChildren();
+});
+
+describe("DcfHarnessSettingsFormComponent", () => {
+  it("C20 says when a value is ready", async () => {
+    await open({ autosave: true });
+    expect(find('[data-testid="submit-btn"]')).toBeNull();
+    const input = find<HTMLInputElement>('input[name="title"]')!;
+    const area = find<HTMLTextAreaElement>('textarea[name="notes"]')!;
+
+    input.value = "typed";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(committed).toBe(0);
+
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(committed).toBe(1);
+
+    enter(input);
+    expect(committed).toBe(2);
+
+    enter(area);
+    expect(committed).toBe(2);
+  });
+
+  it("C21 keeps its button without autosave", async () => {
+    await open({});
+    expect(find('[data-testid="submit-btn"]')).not.toBeNull();
+    const input = find<HTMLInputElement>('input[name="title"]')!;
+
+    input.value = "typed";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(committed).toBe(0);
+  });
+
+  it("C22 draws the fields asked for, behind their gate", async () => {
+    await open({ autosave: true, fields: ["enabled", "title"], gate: "enabled" }, 2);
+    expect(find('textarea[name="notes"]')).toBeNull();
+    expect(shown()).toBe(2);
+
+    find<HTMLElement>('input[type="checkbox"]')!.click();
+
+    await until(() => expect(shown()).toBe(1));
+    expect(rows()[0].closest("[hidden]")).toBeNull();
+  });
+});

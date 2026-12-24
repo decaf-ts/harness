@@ -16,7 +16,7 @@ import {
   CreatorPreviewDigestMismatch,
   CreatorSandboxError,
 } from "../../src/backend/console/errors.js";
-import { CreatorRequest } from "../../src/backend/console/models.js";
+import { CreatorRequest } from "../../src/backend/models/CreatorRequest.js";
 import { evaluateCreatorPolicy } from "../../src/backend/console/policy.js";
 import {
   buildPreview,

@@ -48,3 +48,5 @@ for directory rows.
   model (ArrowUp/Down/Enter/Escape) and the host forwards ArrowRight/Tab.
 - The host must reset `activeIndex` when the candidate list changes; the picker clamps only for
   rendering and picking.
+
+Spec: `at-file-picker.component.spec.ts`, run with `npm run test:frontend -- '../../../plugins/chat/src/ui/**/*.spec.ts'`.
