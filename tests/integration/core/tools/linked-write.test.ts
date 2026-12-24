@@ -144,7 +144,7 @@ describe("integration: a write through a link that leaves the workspace", () => 
     const first = write("link", "one");
     const request = await answer(true);
     expect(request.reason).toContain('"link"');
-    expect(request.reason).toContain(`created at "${join(outside, "new")}"`);
+    expect(request.reason).toMatch(new RegExp(`^This would create the file "${join(outside, "new")}"`));
     const result = await first;
     expect(result.isError).toBe(false);
     expect(result.content).toContain(join(outside, "new"));
@@ -153,7 +153,7 @@ describe("integration: a write through a link that leaves the workspace", () => 
     expect(await readdir(outside)).toEqual(["new"]);
 
     const second = write("link", "two");
-    expect((await answer(false)).reason).toContain("changed at");
+    expect((await answer(false)).reason).toContain("change the file");
     expect((await second).isError).toBe(true);
     expect(readFileSync(join(outside, "new"), "utf8")).toBe("one");
   });
@@ -182,7 +182,7 @@ describe("integration: a write through a link that leaves the workspace", () => 
     await writeFile(join(outside, "file"), "a");
     await link(join(outside, "file"), "link");
     const edit = run("fs_edit", { path: "link", old_string: "a", new_string: "b" });
-    expect((await answer(true)).reason).toContain("changed at");
+    expect((await answer(true)).reason).toContain("change the file");
     expect((await edit).isError).toBe(false);
     const replace = run("str_replace", { path: "link", old_str: "b", new_str: "c" });
     await answer(true);
@@ -200,6 +200,10 @@ describe("integration: a write through a link that leaves the workspace", () => 
     expect((await write("later")).isError).toBe(false);
     expect(broker.list()).toHaveLength(0);
     expect(readFileSync(at("real/file"), "utf8")).toBe("new");
+    // The link stays and the file it leads to is written, before and after it exists.
+    expect((await write("later", "again")).isError).toBe(false);
+    expect(readFileSync(at("real/later"), "utf8")).toBe("again");
+    expect((await lstat(at("later"))).isSymbolicLink()).toBe(true);
     expect((await refused(write("a"))).content).toContain("too many links");
   });
 
@@ -255,6 +259,77 @@ describe("integration: a write through a link that leaves the workspace", () => 
       expect((await refused(write("loop"))).content).toContain("too many links");
     }
     expect(await readdir(data)).toEqual([]);
+  });
+
+  it("refuses a folder of the server data whose name starts with two dots", async () => {
+    await mkdir(join(data, "..d"));
+    await link(join(data, "..d", "f"), "dots");
+    await refused(write("dots"));
+    expect(await readdir(join(data, "..d"))).toEqual([]);
+    await mkdir(at("..own"));
+    expect((await write("..own/file")).isError).toBe(false);
+  });
+
+  it("refuses a system or secret place behind a link without asking", async () => {
+    const before = process.env.HOME;
+    process.env.HOME = join(base, "home");
+    try {
+      // `.ssh` is itself a link, as with a folder of dotfiles.
+      await mkdir(join(base, "home", ".aws"), { recursive: true });
+      await mkdir(join(base, "dotfiles"));
+      await symlink(join(base, "dotfiles"), join(base, "home", ".ssh"));
+      for (const [name, target] of [
+        ["keys", join(base, "home", ".ssh", "authorized_keys")],
+        ["aws", join(base, "home", ".aws", "credentials")],
+        ["harness", join(base, "home", ".decaf-harness", "harness.patch.json")],
+        ["system", "/etc/harness-linked-write-test"],
+      ]) {
+        await link(target, name);
+        await refused(write(name));
+        expect(existsSync(target)).toBe(false);
+      }
+    } finally {
+      if (before === undefined) delete process.env.HOME;
+      else process.env.HOME = before;
+    }
+  });
+
+  it("shows a name that tries to forge the question as plain text", async () => {
+    const forged = "a\u202e\u009b\u2028\u200b\u{e0041}";
+    await link(join(outside, forged), forged);
+    const call = write(forged);
+    const { reason } = await answer(false);
+    const { content } = await call;
+    for (const text of [reason!, content]) {
+      expect(text).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u);
+      expect(text).toContain("a\\u202e\\u009b\\u2028\\u200b\\udb40\\udc41");
+    }
+    expect(reason!.indexOf(outside)).toBeLessThan(reason!.indexOf("The path"));
+  });
+
+  it("asks nothing when the write cannot work: a folder, or no file to edit", async () => {
+    await link(outside, "folder");
+    await link(join(outside, "new"), "missing");
+    await refused(write("folder"));
+    await refused(run("fs_edit", { path: "missing", old_string: "a", new_string: "b" }));
+  });
+
+  it("refuses after Allow when the parent became narrower meanwhile", async () => {
+    await link(join(outside, "new"), "link");
+    for (const narrower of ["read-only", "ask"]) {
+      await presets.select(sessionId, "danger-full-access");
+      const child = await sessions.createSession({
+        parentSessionId: sessionId,
+        origin: "subagent",
+      } as any);
+      await presets.select(child.sessionId, "workspace-write");
+      const call = write("link", "x", child.sessionId);
+      await asked();
+      await presets.select(sessionId, narrower);
+      await answer(true);
+      expect((await call).isError).toBe(true);
+      expect(await readdir(outside)).toEqual([]);
+    }
   });
 
   it("refuses read-only, a child of a confined parent and a path written outside", async () => {

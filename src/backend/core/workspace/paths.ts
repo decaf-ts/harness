@@ -45,7 +45,7 @@ export async function realpathNormalize(path: string): Promise<string> {
  * @description Test whether a resolved target is the root itself or a child of it
  * @summary Compares the two paths with the platform-appropriate path API after
  * resolving them, so `..` segments and redundant separators cannot escape the
- * containment check. A relative result that starts with `..` or is absolute
+ * containment check. A relative result that is `..`, goes through it or is absolute
  * means the target is outside the root.
  * @param {string} root - the containing directory.
  * @param {string} target - the path to test.
@@ -62,8 +62,9 @@ export function isSameOrInside(
   const pathApi = platform === "win32" ? win32 : posix;
   const relationship = pathApi.relative(pathApi.resolve(root), pathApi.resolve(target));
   return (
-    relationship.length === 0 ||
-    (!relationship.startsWith("..") && !pathApi.isAbsolute(relationship))
+    relationship !== ".." &&
+    !relationship.startsWith(`..${pathApi.sep}`) &&
+    !pathApi.isAbsolute(relationship)
   );
 }
 
@@ -110,6 +111,35 @@ const HOME_SECRET_SUBTREES = [
   join(".config", "op"),
 ];
 
+function systemPlaces(platform: NodeJS.Platform): string[] {
+  if (platform !== "win32") return POSIX_FORBIDDEN_ROOTS;
+  return [
+    process.env.SystemRoot || "C:\\Windows",
+    "C:\\Program Files",
+    "C:\\Program Files (x86)",
+    "C:\\ProgramData",
+  ];
+}
+
+/**
+ * @description The system folders and the secret folders of the user
+ * @summary The one list behind {@link isForbiddenWorkspaceRoot} and the refusal of
+ * a write that a link takes to one of them.
+ * @param {NodeJS.Platform} [platform] - path flavour; defaults to the current process.
+ * @return {string[]} absolute paths; each stands for all it holds.
+ * @function forbiddenPlaces
+ * @category Workspace
+ */
+export function forbiddenPlaces(
+  platform: NodeJS.Platform = process.platform
+): string[] {
+  const home = (platform === "win32" ? win32 : posix).resolve(homedir());
+  return [
+    ...systemPlaces(platform),
+    ...HOME_SECRET_SUBTREES.map((subtree) => join(home, subtree)),
+  ];
+}
+
 /**
  * @description Test whether a path is a protected system or secret location
  * @summary Backs `WORKSPACE_FORBIDDEN_ROOT`. Rejects a filesystem root, the
@@ -132,20 +162,9 @@ export function isForbiddenWorkspaceRoot(
   if (isFilesystemRoot(path, platform)) return true;
   const home = pathApi.resolve(homedir());
   if (pathApi.resolve(path) === home) return true;
-  if (platform === "win32") {
-    const systemRoot = process.env.SystemRoot || "C:\\Windows";
-    const protectedRoots = [
-      systemRoot,
-      "C:\\Program Files",
-      "C:\\Program Files (x86)",
-      "C:\\ProgramData",
-    ];
-    return protectedRoots.some((root) => isSameOrInside(root, path, platform));
-  }
-  if (POSIX_FORBIDDEN_ROOTS.some((root) => isSameOrInside(root, path, platform))) {
-    return true;
-  }
-  return HOME_SECRET_SUBTREES.some((subtree) =>
-    isSameOrInside(join(home, subtree), path, platform)
+  const places =
+    platform === "win32" ? systemPlaces(platform) : forbiddenPlaces(platform);
+  return places.some((place) =>
+    isSameOrInside(place, path, platform)
   );
 }

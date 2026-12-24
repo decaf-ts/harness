@@ -212,7 +212,8 @@ function writableRootsOf(policy: SandboxBwrapPolicy): string[] {
  * @summary For each protected directory inside a writable root: every directory
  * between the two is bound onto itself, which makes it a mount point that cannot
  * be renamed away, then the protected one is bound read-only. A writable root
- * nested inside a protected directory is bound writable again. They go after
+ * nested inside a protected directory is bound writable again. A protected
+ * directory inside another one keeps the bind of the outer one. They go after
  * the writable binds.
  * @param {SandboxBwrapPolicy} policy - the policy, with canonical paths.
  * @return {string[]} profile arguments.
@@ -224,9 +225,15 @@ function protectedMounts(policy: SandboxBwrapPolicy): string[] {
   const inside = (parent: string, child: string): boolean =>
     child === parent || child.startsWith(`${parent.replace(/\/$/, "")}/`);
   const args: string[] = [];
-  for (const kept of policy.protectedRoots ?? []) {
-    const root = roots.find((entry) => inside(entry, kept));
+  // Outermost first: a later bind of a folder above would open an inner one again.
+  const all = [...(policy.protectedRoots ?? [])].sort((a, b) => a.length - b.length);
+  for (const [index, kept] of all.entries()) {
+    const root = roots
+      .filter((entry) => inside(entry, kept))
+      .sort((a, b) => b.length - a.length)[0];
     if (!root) continue;
+    // Already read-only, with no writable root in between.
+    if (all.slice(0, index).some((outer) => inside(root, outer) && inside(outer, kept))) continue;
     const parts = kept.slice(root.length).split("/").filter(Boolean);
     let path = root.replace(/\/$/, "");
     for (const part of parts.slice(0, -1)) {

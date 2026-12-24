@@ -532,6 +532,22 @@ export class ToolRegistry extends Service {
         let decision = pre?.decision;
         if (pre?.ask && decision?.kind !== "deny") {
           decision = await resolvePendingAsk(pre, this.config.approvalHandler);
+          if (!decision && pre.escalation) {
+            // The answer may take long: a parent narrowed meanwhile limits its child.
+            const verdict = await this.config.approvalPolicy?.({
+              call,
+              tool: definition,
+              sessionId,
+              workspaceRoot,
+            });
+            if (typeof verdict === "object") {
+              decision = {
+                kind: "deny",
+                reason: verdict.deny,
+                code: "SANDBOX_ESCALATION_REFUSED",
+              };
+            }
+          }
           // The wider mode is granted by the answer to this very prompt.
           if (!decision) {
             granted = pre.escalation?.mode;

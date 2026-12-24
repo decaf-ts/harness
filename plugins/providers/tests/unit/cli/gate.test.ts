@@ -94,11 +94,30 @@ describe("the gate of a CLI", () => {
         }
       }
       expect(asked.at(-1)!.reason).toBe(
-        `Write while the sandbox mode is "workspace-write": ${join(outside, "file")}`
+        `Write while the sandbox mode is "workspace-write": "${join(outside, "file")}"`
       );
       for (const link of ["to-outside/file", "to-outside/new", "file-outside", "dangling-outside"]) {
         expect([link, await did(() => write(join(cwd, link)))]).toEqual([link, "ask"]);
+        // The person reads where the file really goes first, then the link.
+        const real = { "to-outside/file": "file", "to-outside/new": "new", "file-outside": "file" }[link];
+        expect(asked.at(-1)!.reason).toBe(
+          `Write while the sandbox mode is "workspace-write": "${join(outside, real ?? "not-yet")}", through the link in "${join(cwd, link)}"`
+        );
       }
+      // A name cannot reorder or hide the text of the question.
+      expect(await did(() => write(join(outside, "a\u202eb\u2028")))).toBe("ask");
+      expect(asked.at(-1)!.reason).toContain('a\\u202eb\\u2028"');
+      // The link leads elsewhere when the person answers.
+      const moving = join(cwd, "moving");
+      symlinkSync(join(outside, "shown"), moving);
+      answer = async () => {
+        rmSync(moving);
+        symlinkSync(join(outside, "other"), moving);
+        return true;
+      };
+      expect(await write(moving)).toMatchObject({ allowed: false, message: expect.stringContaining("no longer leads") });
+      rmSync(moving);
+      answer = async () => true;
     }
     // A path that may land elsewhere than it reads is not asked about: the program gives another.
     for (preset of ["ask", "workspace-write", "danger-full-access"]) {
@@ -230,7 +249,7 @@ describe("the gate of a CLI", () => {
     preset = "read-only";
     expect(await did(() => write(join(cwd, "file")))).toBe("ask");
     expect(asked.at(-1)!.reason).toBe(
-      `Write while the sandbox mode is "read-only": ${join(cwd, "file")}`
+      `Write while the sandbox mode is "read-only": "${join(cwd, "file")}"`
     );
   });
 

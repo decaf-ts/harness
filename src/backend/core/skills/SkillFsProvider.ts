@@ -17,13 +17,13 @@ import { homedir } from "node:os";
 import {
   basename,
   dirname,
-  isAbsolute,
   join,
   relative,
   resolve,
   sep,
 } from "node:path";
 import { Logging } from "@decaf-ts/logging";
+import { isPathInside } from "../tools/FileSystemService";
 import {
   DEFAULT_SKILL_INVOCATION_POLICY,
   isSkillName,
@@ -449,7 +449,7 @@ export class SkillFsProvider implements SkillProvider {
               log.warn(`Skipping skill entry "${entryPath}": broken symlink`);
               continue;
             }
-            if (!trusted.some((base) => isInside(base, realEntry))) {
+            if (!trusted.some((base) => isPathInside(base, realEntry))) {
               log.warn(
                 `Skipping skill entry "${entryPath}": symlink leaves its root`
               );
@@ -523,8 +523,8 @@ export class SkillFsProvider implements SkillProvider {
         try {
           const bases = await trustedRoots(layer, await realpath(root));
           if (
-            isInside(root, candidate.path) &&
-            bases.some((base) => isInside(base, candidateReal))
+            isPathInside(root, candidate.path) &&
+            bases.some((base) => isPathInside(base, candidateReal))
           ) {
             trusted = bases;
             break;
@@ -662,10 +662,10 @@ export class SkillFsProvider implements SkillProvider {
     }
     const inside = SKILL_LAYERS.some((layer) =>
       this.roots[layer].some((root) => {
-        if (isInside(root, target)) return true;
+        if (isPathInside(root, target)) return true;
         if (targetReal === undefined) return false;
         try {
-          return isInside(realpathSync(root), targetReal);
+          return isPathInside(realpathSync(root), targetReal);
         } catch {
           return false;
         }
@@ -734,7 +734,7 @@ export class SkillFsProvider implements SkillProvider {
       if (warn) log.warn(`Skipping skill "${path}": unreadable symlink`);
       return undefined;
     }
-    if (!trusted.some((base) => isInside(base, realPath))) {
+    if (!trusted.some((base) => isPathInside(base, realPath))) {
       if (warn) {
         log.warn(`Skipping skill "${path}": symlink leaves its root`);
       }
@@ -935,12 +935,4 @@ async function nearestExistingDirectory(start: string): Promise<string | undefin
     if (parent === current) return undefined;
     current = parent;
   }
-}
-
-function isInside(root: string, target: string): boolean {
-  const relationship = relative(resolve(root), resolve(target));
-  return (
-    relationship.length === 0 ||
-    (!relationship.startsWith("..") && !isAbsolute(relationship))
-  );
 }

@@ -30,7 +30,9 @@ export {
   type LlmCredentialScope,
 } from "../credentials";
 export { LlmServiceError } from "../../../shared/errors";
+export { realTarget } from "../tools/FileSystemService";
 export { assertSandboxWrite, isSandboxData } from "../tools/sandboxWrite";
+export { shownPath } from "../tools/shownPath";
 export { PROVIDER_REPLAY_FIELD } from "../../../shared/session/models";
 
 /**

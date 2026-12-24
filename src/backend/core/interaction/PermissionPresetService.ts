@@ -27,6 +27,7 @@ import {
   type SandboxMode,
 } from "../tools/SandboxPolicy";
 import { judgeLinkedWrite } from "../tools/sandboxWrite";
+import { shownPath } from "../tools/shownPath";
 import { PermissionPresetError } from "./errors";
 import { PermissionSelection } from "./models";
 import {
@@ -505,27 +506,31 @@ export class PermissionPresetService extends Service {
     if (!sandbox.isConfigured()) return undefined;
     const judged = await judgeLinkedWrite(
       sandbox.resolve({ sessionId, workspaceRoot }),
-      { path: resolvePath(workspaceRoot, path), subject: JSON.stringify(path) }
+      { path: resolvePath(workspaceRoot, path), subject: shownPath(path) }
     );
     if (!judged || "refusal" in judged) return judged;
     const target = judged.outside;
-    const exists = await stat(target).then(
-      () => true,
-      () => false
+    const found = await stat(target).catch(
+      (error: NodeJS.ErrnoException) => error
     );
-    // Nothing to edit there; the tool says so.
-    if (!exists && tool !== "fs_write") return undefined;
+    const exists = !(found instanceof Error);
+    // Nobody is asked about a write that cannot work.
+    if (exists ? !found.isFile() : found.code !== "ENOENT" || tool !== "fs_write") {
+      return {
+        refusal: `${shownPath(path)} leads outside the workspace, to ${shownPath(target)}, where there is no file this tool can write`,
+      };
+    }
     const cap = await this.parentMode(sessionId, sandbox);
     if (cap && cap !== "danger-full-access") {
       return {
-        refusal: `${JSON.stringify(path)} leads outside the workspace through a link, and a child session is never wider than its parent`,
+        refusal: `${shownPath(path)} leads outside the workspace through a link, and a child session is never wider than its parent`,
       };
     }
     return {
       writeTarget: target,
       reason:
-        `${JSON.stringify(path)} goes through a link that leads outside the workspace. ` +
-        `The file would be ${exists ? "changed" : "created"} at ${JSON.stringify(target)}. ` +
+        `This would ${exists ? "change" : "create"} the file ${shownPath(target)}, outside the workspace. ` +
+        `The path ${shownPath(path)} goes through a link that leads there. ` +
         "Allowing covers this call only.",
     };
   }

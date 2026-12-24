@@ -18,6 +18,7 @@ import {
   dirname,
   isAbsolute,
   join,
+  parse,
   relative,
   resolve,
   sep,
@@ -186,9 +187,91 @@ export function asFileSystemError(
 export function isPathInside(root: string, target: string): boolean {
   const relationship = relative(resolve(root), resolve(target));
   return (
-    relationship.length === 0 ||
-    (!relationship.startsWith("..") && !isAbsolute(relationship))
+    relationship !== ".." &&
+    !relationship.startsWith(`..${sep}`) &&
+    !isAbsolute(relationship)
   );
+}
+
+/** Links followed to find where a path leads, so that a loop of links ends. */
+const MAX_LINKS = 40;
+
+/** What `readlink` answers for an entry that is missing or is not a link. */
+const NOT_A_LINK: ReadonlySet<string | undefined> = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "EINVAL",
+  "UNKNOWN",
+]);
+
+function linkError(message: string): FileSystemError {
+  return new FileSystemError("FS_PATH_ESCAPE", message, {}, 403);
+}
+
+/**
+ * `target` with every link on the way followed, also one that leads to nothing.
+ * One segment at a time, because a `..` after a link leaves the folder the link
+ * leads to, not the one it is written in.
+ */
+async function followLinks(target: string): Promise<string> {
+  const segments = (path: string): string[] =>
+    path.split(sep === "\\" ? /[\\/]/ : sep);
+  const { root } = parse(target);
+  const pending = segments(target.slice(root.length));
+  let current = root;
+  let links = 0;
+  while (pending.length) {
+    const segment = pending.shift();
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      current = dirname(current);
+      continue;
+    }
+    const entry = join(current, segment);
+    let link: string;
+    try {
+      link = await readlink(entry);
+    } catch (error: unknown) {
+      if (!NOT_A_LINK.has((error as NodeJS.ErrnoException)?.code)) {
+        throw linkError(`"${entry}" could not be resolved`);
+      }
+      current = entry;
+      continue;
+    }
+    links += 1;
+    if (links > MAX_LINKS) {
+      throw linkError(`"${target}" goes through too many links`);
+    }
+    const linkRoot = parse(link).root;
+    if (linkRoot) current = resolve(current, linkRoot);
+    pending.unshift(...segments(link.slice(linkRoot.length)));
+  }
+  return current;
+}
+
+/**
+ * @description Where a write to a path lands, whether or not that place exists yet
+ * @param {string} target - absolute path.
+ * @returns {Promise<string>} the path with every link followed.
+ * @throws {FileSystemError} `FS_PATH_ESCAPE` (403) for a loop of links.
+ * @function realTarget
+ * @category Tools
+ */
+export async function realTarget(target: string): Promise<string> {
+  const whole = await realpath(target).catch(() => undefined);
+  if (whole !== undefined) return whole;
+  let current = await followLinks(resolve(target));
+  const missing: string[] = [];
+  for (;;) {
+    try {
+      return resolve(await realpath(current), ...missing);
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return resolve(current, ...missing);
+      missing.unshift(basename(current));
+      current = parent;
+    }
+  }
 }
 
 export function resolveWorkspacePath(
@@ -317,6 +400,8 @@ async function atomicWrite(
 
 export class FileSystemService {
   private readonly root: string;
+  /** Whether a path that became a link is refused instead of followed. */
+  private exact = false;
   readonly maxReadBytes: number;
   readonly maxWriteBytes: number;
   readonly maxReadLines: number;
@@ -351,16 +436,19 @@ export class FileSystemService {
   /**
    * @description The service to write one approved path outside this root
    * @summary Same limits, rooted at the folder of the file, so the proof of the
-   * folder refuses a parent that became a link after the approval.
+   * folder refuses a parent that became a link after the approval, and a file
+   * that became one is not followed.
    * @param {string} file - resolved path the user allowed.
    * @return {FileSystemService} a service for that file.
    */
   forApproved(file: string): FileSystemService {
-    return new FileSystemService({
+    const service = new FileSystemService({
       workspaceRoot: dirname(file),
       maxReadBytes: this.maxReadBytes,
       maxWriteBytes: this.maxWriteBytes,
     });
+    service.exact = true;
+    return service;
   }
 
   private async resolveExisting(requested: string): Promise<string> {
@@ -371,7 +459,7 @@ export class FileSystemService {
     } catch (error) {
       throw asFileSystemError(error, requested);
     }
-    if (!isPathInside(this.root, real)) {
+    if (!isPathInside(this.root, real) || (this.exact && real !== target)) {
       throw new FileSystemError(
         "FS_PATH_ESCAPE",
         `Path "${target}" resolves outside the workspace root "${this.root}"`,
@@ -773,9 +861,13 @@ export class FileSystemService {
         400
       );
     if (target === this.root) throw isDirectory();
-    const folder = await this.openFolder(dirname(target), requested);
+    // A link that ends inside the root stays, and the file it leads to is written.
+    const real = this.exact ? target : await realTarget(target);
+    const landing = isPathInside(this.root, real) ? real : target;
+    if (landing === this.root) throw isDirectory();
+    const folder = await this.openFolder(dirname(landing), requested);
     try {
-      const file = join(folder.path, basename(target));
+      const file = join(folder.path, basename(landing));
       const linked = await realpath(file).catch(() => undefined);
       if (linked && !isPathInside(this.root, linked)) {
         throw new FileSystemError(
@@ -787,7 +879,7 @@ export class FileSystemService {
       }
       const existing = await stat(file).catch(() => undefined);
       if (existing?.isDirectory()) throw isDirectory();
-      await atomicWrite(folder.path, basename(target), value, existing?.mode);
+      await atomicWrite(folder.path, basename(landing), value, existing?.mode);
     } catch (error) {
       throw asFileSystemError(error, requested, "FS_WRITE_ERROR");
     } finally {

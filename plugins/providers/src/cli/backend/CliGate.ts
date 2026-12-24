@@ -35,7 +35,7 @@ export interface CliGateOptions {
   /** Folder of its workspace. */
   cwd: string;
   /** The host's `@decaf-ts/harness/llm` module, which holds the decision about a write. */
-  core?: Pick<LlmCore, "isSandboxData">;
+  core?: Pick<LlmCore, "isSandboxData" | "realTarget" | "shownPath">;
   /** Reads a service of the harness by name. */
   lookup(name: string): unknown;
 }
@@ -120,6 +120,19 @@ export function createCliGate(options: CliGateOptions): CliGate {
     return approved ? { allowed: true } : deny(`${call.name} was not approved`);
   };
 
+  /** Asks for the real place of a write, and refuses when a link leads elsewhere after the answer. */
+  const askWrite = async (call: CliToolCall, mode: string): Promise<CliVerdict> => {
+    if (!core || !call.path) throw new Error("the sandbox rules are not available");
+    const target = await core.realTarget(call.path);
+    const link = target === call.path ? "" : `, through the link in ${core.shownPath(call.path)}`;
+    const verdict = await ask(
+      call,
+      `Write while the sandbox mode is "${mode}": ${core.shownPath(target)}${link}`
+    );
+    if (!verdict.allowed || (await core.realTarget(call.path)) === target) return verdict;
+    return deny(`${call.name} was refused: the path no longer leads to the place that was approved`);
+  };
+
   return {
     permission,
 
@@ -134,7 +147,7 @@ export function createCliGate(options: CliGateOptions): CliGate {
         if (allowed === "full" || call.access === "read") return { allowed: true };
         const { mode } = sandbox();
         if (call.access === "write") {
-          return await ask(call, `Write while the sandbox mode is "${mode}": ${call.path}`);
+          return await askWrite(call, mode);
         }
         if (call.access !== "command") {
           return await ask(call, `Use the tool "${call.name}" while the sandbox mode is "${mode}"`);

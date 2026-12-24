@@ -1,7 +1,7 @@
-import { readlink, realpath, stat } from "node:fs/promises";
-import { basename, dirname, join, parse, resolve, sep } from "node:path";
+import { stat } from "node:fs/promises";
 import { HarnessError } from "../../../shared/errors";
-import { FileSystemError, isPathInside } from "./FileSystemService";
+import { forbiddenPlaces } from "../workspace/paths";
+import { FileSystemError, isPathInside, realTarget } from "./FileSystemService";
 import {
   resolveConfiguredSandbox,
   sandboxDenialMarker,
@@ -38,76 +38,6 @@ function denied(mode: SandboxMode, reason: string): HarnessError {
     "SANDBOX_DENIED",
     403
   );
-}
-
-/** Links followed to find where a path leads, so that a loop of links ends. */
-const MAX_LINKS = 40;
-
-/** What `readlink` answers for an entry that is missing or is not a link. */
-const NOT_A_LINK: ReadonlySet<string | undefined> = new Set([
-  "ENOENT",
-  "ENOTDIR",
-  "EINVAL",
-  "UNKNOWN",
-]);
-
-/**
- * `target` with every link on the way followed, also one that leads to nothing.
- * One segment at a time, because a `..` after a link leaves the folder the link
- * leads to, not the one it is written in.
- */
-async function followLinks(target: string): Promise<string> {
-  const segments = (path: string): string[] =>
-    path.split(sep === "\\" ? /[\\/]/ : sep);
-  const { root } = parse(target);
-  const pending = segments(target.slice(root.length));
-  let current = root;
-  let links = 0;
-  while (pending.length) {
-    const segment = pending.shift();
-    if (!segment || segment === ".") continue;
-    if (segment === "..") {
-      current = dirname(current);
-      continue;
-    }
-    const entry = join(current, segment);
-    let link: string;
-    try {
-      link = await readlink(entry);
-    } catch (error: unknown) {
-      if (!NOT_A_LINK.has((error as NodeJS.ErrnoException)?.code)) {
-        throw denied("workspace-write", `"${entry}" could not be resolved`);
-      }
-      current = entry;
-      continue;
-    }
-    links += 1;
-    if (links > MAX_LINKS) {
-      throw denied("workspace-write", `"${target}" goes through too many links`);
-    }
-    const linkRoot = parse(link).root;
-    if (linkRoot) current = resolve(current, linkRoot);
-    pending.unshift(...segments(link.slice(linkRoot.length)));
-  }
-  return current;
-}
-
-/** Where a write to `target` lands, whether or not that place exists yet. */
-async function realTarget(target: string): Promise<string> {
-  const whole = await realpath(target).catch(() => undefined);
-  if (whole !== undefined) return whole;
-  let current = await followLinks(resolve(target));
-  const missing: string[] = [];
-  for (;;) {
-    try {
-      return resolve(await realpath(current), ...missing);
-    } catch {
-      const parent = dirname(current);
-      if (parent === current) return resolve(current, ...missing);
-      missing.unshift(basename(current));
-      current = parent;
-    }
-  }
 }
 
 /**
@@ -161,6 +91,8 @@ async function refusalOf(
   const data = await isSandboxData(policy, real);
   const realRoots = await Promise.all(roots.map(realTarget));
   if (!realRoots.some((root) => isPathInside(root, real))) {
+    const places = await Promise.all(forbiddenPlaces().map(realTarget));
+    const kept = data || places.some((place) => isPathInside(place, real));
     return {
       error: new FileSystemError(
         "FS_PATH_ESCAPE",
@@ -168,7 +100,7 @@ async function refusalOf(
         { path: target.path, root: policy.workspaceRoot },
         403
       ),
-      ...(data ? {} : { outside: real }),
+      ...(kept ? {} : { outside: real }),
     };
   }
   return data
@@ -185,8 +117,8 @@ async function refusalOf(
  * @description What to do about a write before anybody is asked
  * @summary Only for `workspace-write` and a path inside the writable roots. A
  * link that leads out of them gives the real place, to show and to approve. Data
- * of the server and a loop of links give the refusal, so that nobody is asked to
- * allow what the tool refuses. Every other write is left to the tool.
+ * of the server, a system or secret place ({@link forbiddenPlaces}) and a loop of
+ * links give the refusal, so that nobody is asked to allow what the tool refuses. Every other write is left to the tool.
  * @param {SandboxExecutionPolicy} policy - the resolved policy.
  * @param {SandboxWriteTarget} target - path the tool was given.
  * @returns {Promise<object | undefined>} `outside`, `refusal` or `undefined`.

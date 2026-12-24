@@ -208,4 +208,22 @@ describe("protected directories in a writable root", () => {
       "/w/a/data/own",
     ]);
   });
+
+  it("never opens a protected directory again for one inside or around it", () => {
+    const mounts = (protectedRoots: string[], additionalWritableRoots?: string[]) => {
+      const args = bwrapProfileArgs({
+        mode: "workspace-write",
+        workspaceRoot: "/w",
+        ...(additionalWritableRoots ? { additionalWritableRoots } : {}),
+        protectedRoots,
+      });
+      return args.slice(args.indexOf("--ro-bind-try")).join(" ");
+    };
+    for (const order of [["/w/a", "/w/a/b/c"], ["/w/a/b/c", "/w/a"]]) {
+      expect(mounts(order)).toBe("--ro-bind-try /w/a /w/a");
+      expect(mounts(order, ["/w/a/b"])).toBe(
+        "--ro-bind-try /w/a /w/a --bind /w/a/b /w/a/b --ro-bind-try /w/a/b/c /w/a/b/c"
+      );
+    }
+  });
 });

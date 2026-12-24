@@ -14,6 +14,7 @@ import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
 import { HarnessError } from "../../../shared/errors";
+import { isPathInside } from "./FileSystemService";
 
 /**
  * @description Default spill root below the process working directory
@@ -303,23 +304,7 @@ export function spillSessionDirName(sessionId: string): string {
   return `${SPILL_SESSION_DIR_PREFIX}${hash}`;
 }
 
-/**
- * @description Whether a target path stays inside a root path
- * @summary Compares resolved paths so `..` segments and absolute targets that
- * escape the root are rejected. A target equal to the root is inside.
- * @param {string} root - the containment root.
- * @param {string} target - the path to test.
- * @returns {boolean} true when the target is the root or a descendant.
- * @function isPathInside
- * @category Tools
- */
-export function isPathInside(root: string, target: string): boolean {
-  const relationship = relative(resolve(root), resolve(target));
-  return (
-    relationship.length === 0 ||
-    (!relationship.startsWith("..") && !isAbsolute(relationship))
-  );
-}
+export { isPathInside };
 
 function assertNonNegativeInteger(name: string, value: number): void {
   if (!Number.isInteger(value) || value < 0) {

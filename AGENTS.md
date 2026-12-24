@@ -77,7 +77,7 @@ design; update it with every token or menu change.
     refuses. An optional PIN (Settings > General, off by default, only its
     hash kept, in the secret vault) is then asked. A configured
     credential stays required. In a confined mode no tool or sandboxed
-    command writes the persistence root, also when it sits inside the
+    command writes the persistence root or the harness home, also when it sits inside the
     workspace. Without a usable sandbox runner a confined command stays
     refused; `shell` and `job_create` may ask (`sandbox_permissions`,
     `justification`) to run that one call wider. That always prompts, in every
@@ -85,7 +85,8 @@ design; update it with every token or menu change.
     its parent, and says when the call runs without isolation. The same holds for
     `fs_write`, `fs_edit` or `str_replace` on a path that a link takes out of the
     workspace: the prompt shows the link and the real place, and Allow covers that
-    place for that call. The persistence root behind a link is refused, not asked.
+    place for that call. The persistence root, the harness home and the system
+    and secret places of `workspace/paths.ts` behind a link are refused, not asked.
 
 ## Upstream reference
 

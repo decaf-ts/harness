@@ -119,6 +119,7 @@ import {
   envStringArray,
   expandHomePath,
   resolveToolGuardMode,
+  resolveHarnessHome,
 } from "../../core/config";
 import { HarnessError } from "../../../shared/errors";
 import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
@@ -538,8 +539,9 @@ export const baseBundle: HarnessBundle = {
     );
 
     const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
-    // The data of the server holds the modes and the session log: no confined
-    // tool or command writes it. The RAM adapter has no folder.
+    // The data of the server holds the modes and the session log, and its home the
+    // vault key, the plugins and the patch file: no confined tool or command writes
+    // them. The RAM adapter has no folder.
     const dataRoot = (
       Adapter.get(ctx.sessions.adapterAlias as string) as
         | { rootDir?: string }
@@ -549,7 +551,10 @@ export const baseBundle: HarnessBundle = {
       {
         defaultMode: resolveSandboxMode(),
         workspaceRoot,
-        ...(dataRoot ? { protectedRoots: [resolve(dataRoot)] } : {}),
+        protectedRoots: [
+          ...(dataRoot ? [resolve(dataRoot)] : []),
+          resolveHarnessHome(),
+        ],
       },
       ctx.context
     );

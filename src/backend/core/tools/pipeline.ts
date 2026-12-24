@@ -1,4 +1,5 @@
 import type { EventHandler } from "../events/EventBus";
+import { shownPath } from "./shownPath";
 import type {
   ToolCall,
   ToolDefinition,
@@ -388,7 +389,7 @@ export async function resolvePendingAsk(
       const note = said && said !== reason ? ` Note from the user: ${said}` : "";
       return {
         kind: "deny",
-        reason: `The user did not allow writing to ${JSON.stringify(target)}, outside the workspace. Nothing was written.${note}`,
+        reason: `The user did not allow writing to ${shownPath(target)}, outside the workspace. Nothing was written.${note}`,
         code: "APPROVAL_REJECTED",
       };
     }
