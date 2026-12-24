@@ -139,13 +139,19 @@ function records<T>(list: unknown): T[] {
   return Array.isArray(list) ? list.filter((entry): entry is T => entry !== null && typeof entry === "object") : [];
 }
 
+/** The points of a list, one without a label taking an empty one. */
+function datums(list: unknown): IChartDatum[] {
+  return records<IChartDatum>(list).map((d) => ({ ...d, label: d.label ?? "" }));
+}
+
 /**
  * @description Convert an `echart` node into what the chart component draws.
  * @summary `data`/`series` win over `option`; a node with only a raw `option` is not drawn. Colours come from
  * `palette`, else from the node, a mark without one taking the kit colour of its place, else the kit palette
  * (`colors` absent). A single-series bar chart is painted column by column ({@link paintRows}); the colours a
  * line, or a bar chart of several series, gives by datum are listed in `keys`, as the library paints by series.
- * A node without a preset is a bar chart. Every datum is a mark of its own ({@link distinctLabels}).
+ * A node without a preset is a bar chart. Every datum is a mark of its own ({@link distinctLabels}); one without
+ * a label has an empty one.
  * @param {IChartNode} node - The validated node.
  * @param {function(unknown): number} value - Reads an authored value, computed references included.
  * @param {string[]} [kit] - The series colours of the kit in the current scheme.
@@ -157,10 +163,10 @@ export function chartView(
   kit: readonly string[] = KIT_SERIES.light
 ): ChartView {
   // The browser draws the fence as written: an entry that is no object, or a series without `data`, draws nothing.
-  const data = records<IChartDatum>(node.data);
+  const data = datums(node.data);
   const series = records<NonNullable<IChartNode["series"]>[number]>(node.series).map((s) => ({
     ...s,
-    data: records<IChartDatum>(s.data),
+    data: datums(s.data),
   }));
   const links = records<NonNullable<IChartNode["links"]>[number]>(node.links);
   if (!data.length && !series.length && !links.length) {

@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { GENUI_FENCE_TEXT } from "../../../../plugins/gen-ui/src/backend/prompts";
 import { validateCanonicalGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard";
+import { chartView } from "../../../../plugins/gen-ui/src/ui/helpers/chart-view";
 
 const ROOT = resolve(__dirname, "../../../..");
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
@@ -69,5 +70,19 @@ describe("the ECharts engine", () => {
 
     const bundle = read("node_modules/@decaf-ts/for-angular/fesm2022/decaf-ts-for-angular-charts.mjs");
     expect(bundle).toMatch(/from 'echarts'/);
+  });
+});
+
+describe("echart datum without a label", () => {
+  const data = [{ value: 1 }] as never;
+
+  it.each(["bar", "line", "pie", "sankey"])("shows an empty label in a %s", (preset) => {
+    for (const node of [{ preset, data }, { preset, series: [{ label: "s", data }] }]) {
+      const view = chartView(node, Number);
+      expect(view.kind === "chart" || view.kind === "table").toBe(true);
+      expect(JSON.stringify(view)).not.toContain("undefined");
+      expect("rows" in view && view.rows).toHaveLength(1);
+      expect(JSON.stringify("rows" in view && view.rows)).toContain('""');
+    }
   });
 });

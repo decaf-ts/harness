@@ -2235,6 +2235,39 @@ function cloneJsonValue(value: unknown): Record<string, unknown> | null {
 const PROGRESS_VALUE_ERROR = "type 'progress' requires value (number 0..100)"
 
 /**
+ * The node at `path` and the number it is held at, when the only error of that node is a `progress` value
+ * past 0 or 100; `undefined` when the node has another error or no number.
+ */
+function heldProgress(
+  errors: readonly string[],
+  root: Record<string, unknown>,
+  path: string
+): { node: Record<string, unknown>; value: number } | undefined {
+  const expected = `${path}: ${PROGRESS_VALUE_ERROR}`
+  if (!errors.includes(expected) || errors.some((error) => errorNodePath(error) === path && error !== expected)) return undefined
+  const slot = nodeSlotAt(root, path)
+  const node = slot === undefined ? undefined : obj(slot.array[slot.index])
+  const value = node === undefined ? undefined : num(node.value, 0, 100)
+  return node === undefined || value === undefined ? undefined : { node, value }
+}
+
+/**
+ * @description The errors of the `progress` nodes that are drawn at a limit instead of being dropped.
+ * @param {GenuiProcessResult} processed - The result of the guard pipeline.
+ * @return {string[]} Those entries of `processed.errors`; each names its node path and the accepted range.
+ */
+export function heldProgressErrors(processed: GenuiProcessResult): string[] {
+  const root = obj(processed.value)
+  if (root === undefined) return []
+  const wrapped = obj(isComponentRoot(root) ? wrapSingleComponentRoot(root) : root)
+  if (wrapped === undefined) return []
+  return processed.errors.filter((error) => {
+    const path = errorNodePath(error)
+    return path !== null && error === `${path}: ${PROGRESS_VALUE_ERROR}` && heldProgress(processed.errors, wrapped, path) !== undefined
+  })
+}
+
+/**
  * Best-effort repair for a spec whose strict validation failed: drop the
  * declared nodes the errors point at and re-run the whole pipeline once.
  *
@@ -2271,13 +2304,9 @@ export function partialRepairGenuiSpec(processed: GenuiProcessResult): GenuiSpec
   // A `progress` whose number is past a limit is drawn at that limit, not dropped. The error stays in
   // `processed`, so the agent is still told.
   for (const path of paths) {
-    if (!processed.errors.includes(`${path}: ${PROGRESS_VALUE_ERROR}`)) continue
-    const slot = nodeSlotAt(pruned, path)
-    const node = slot === undefined ? undefined : obj(slot.array[slot.index])
-    const value = node === undefined ? undefined : num(node.value, 0, 100)
-    // Any other error of the same node still drops it.
-    if (node === undefined || value === undefined || processed.errors.some((error) => errorNodePath(error) === path && error !== `${path}: ${PROGRESS_VALUE_ERROR}`)) continue
-    node.value = value
+    const held = heldProgress(processed.errors, pruned, path)
+    if (held === undefined) continue
+    held.node.value = held.value
     paths.delete(path)
   }
   // Resolve every slot BEFORE the first splice: each drop shifts the later

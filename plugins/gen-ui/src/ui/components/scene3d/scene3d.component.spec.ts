@@ -244,29 +244,46 @@ describe('DcfHarnessGenUiScene3dComponent', () => {
   });
 
   describe('render pipeline', () => {
+    /** A one pixel canvas: it ignores a colour it does not know, as the real one does. */
+    function stubCanvas(pixels: Record<string, number[]>): string[] {
+      const painted: string[] = [];
+      let style = 'transparent';
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        set fillStyle(color: string) {
+          painted.push(color);
+          if (color in pixels) style = color;
+        },
+        fillRect: () => undefined,
+        getImageData: () => ({ data: pixels[style] }),
+      } as unknown as ReturnType<HTMLCanvasElement['getContext']>);
+      return painted;
+    }
+
     it('hands the engine an sRGB number when the computed colour is one it cannot parse', async () => {
-    const computed = 'oklch(0.24 0 0)';
-    const real = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
-      (element as Element).classList.contains(genuiScene3dTheme.meshColor) ? ({ color: computed } as CSSStyleDeclaration) : real(element)
-    );
-    const painted: string[] = [];
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      set fillStyle(color: string) {
-        painted.push(color);
-      },
-      fillRect: () => undefined,
-      getImageData: () => ({ data: [31, 32, 33, 255] }),
-    } as unknown as ReturnType<HTMLCanvasElement['getContext']>);
+      const computed = 'oklch(0.24 0 0)';
+      const real = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
+        (element as Element).classList.contains(genuiScene3dTheme.meshColor) ? ({ color: computed } as CSSStyleDeclaration) : real(element)
+      );
+      const painted = stubCanvas({ transparent: [0, 0, 0, 0], [computed]: [31, 32, 33, 255], [LIGHT]: [6, 5, 4, 255] });
 
-    await rendered(mount(scene({ meshes: [{ shape: 'box' }] })));
+      await rendered(mount(scene({ meshes: [{ shape: 'box' }] })));
 
-    expect(painted).toContain(computed);
-    expect(record.materials).toEqual([0x1f2021]);
-    vi.restoreAllMocks();
-  });
+      expect(painted).toContain(computed);
+      expect(record.materials).toEqual([0x1f2021]);
+      expect([record.ambient[0]![0], record.directional[0]![0]]).toEqual([0x060504, 0x060504]);
+    });
 
-  it('attaches the engine canvas to the themed host and renders one frame', async () => {
+    it.each(['not-a-colour', 'transparent'])('keeps the background of the engine for %s', async (background) => {
+      stubCanvas({ transparent: [0, 0, 0, 0], [MESH]: [9, 8, 7, 255], [LIGHT]: [6, 5, 4, 255] });
+
+      await rendered(mount(scene({ background })));
+
+      expect(record.colors).toEqual([]);
+      expect((record.scenes[0] as { background: unknown }).background).toBeNull();
+    });
+
+    it('attaches the engine canvas to the themed host and renders one frame', async () => {
       const fixture = mount(scene({ title: 'Primitive showcase', meshes: [{ shape: 'box' }] }));
 
       await rendered(fixture);

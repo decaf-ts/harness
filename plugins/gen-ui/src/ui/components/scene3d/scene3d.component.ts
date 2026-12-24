@@ -145,14 +145,18 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
 
   /**
    * A CSS colour of any syntax (`oklch()`, `color-mix()`, `lab()`) as the number the engine takes, painted on a
-   * one pixel canvas as the charts of the library do. The colour as given where there is no canvas.
+   * one pixel canvas as the charts of the library do. The colour as given where there is no canvas; `undefined`
+   * when the pixel stays transparent: `transparent`, or a colour the canvas cannot parse.
    */
-  private engineColor(element: HTMLElement, color: string): number | string {
+  private engineColor(element: HTMLElement, color: string): number | string | undefined {
     const context = element.ownerDocument.createElement('canvas').getContext('2d');
     if (!context) return color;
+    // A canvas ignores a colour it cannot parse, so that one stays transparent too.
+    context.fillStyle = 'transparent';
     context.fillStyle = color;
     context.fillRect(0, 0, 1, 1);
-    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+    const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+    if (alpha === 0) return undefined;
     return (red! << 16) | (green! << 8) | blue!;
   }
 
@@ -163,7 +167,7 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
     element.appendChild(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
-    return this.engineColor(element, color);
+    return this.engineColor(element, color) ?? color;
   }
 
   private async render(element: HTMLElement, node: GenuiNode): Promise<void> {
@@ -173,9 +177,8 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
       const width = Math.max(1, element.clientWidth || 320);
       const height = Math.max(1, element.clientHeight || 280);
       const scene = new three.Scene();
-      if (typeof raw.background === 'string') {
-        scene.background = new three.Color(this.engineColor(element, raw.background));
-      }
+      const background = typeof raw.background === 'string' ? this.engineColor(element, raw.background) : undefined;
+      if (background !== undefined) scene.background = new three.Color(background);
       const camera = new three.PerspectiveCamera(45, width / height, 0.1, 1000);
       camera.position.set(0, 0, 6);
       camera.lookAt(0, 0, 0);
