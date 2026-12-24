@@ -62,6 +62,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer commands: not available
 - implementer chat: not available
 - reviewer chat: not available
+- implementer providers: not available
 
 ## S1 - workspaces
 
@@ -602,6 +603,49 @@ Refusing findings: none. Notes: none new. Flagged decisions: those of round 1 st
 ## S11 - providers
 
 ### Implementer
+
+Commit: `51d65462` (`DECAF-895 test(providers): spec of the list, pane, models, accordion and quota, export them and leave the pending table`); this report and `checks.md` in the next one, with the two `STATUS-chat-*.md` of the slice before.
+
+Files:
+
+- `plugins/providers/src/ui/public-api.ts`: exports the list, models, pane, accordion and quota components.
+- Specs (new): `src/ui/components/{list,pane,models}/*.component.spec.ts`, `src/cli/ui/components/{accordion,quota}/*.component.spec.ts`.
+- README of the five components: "Spec" line. `plugins/providers/AGENTS.md`: Tests names the specs.
+- `tests/unit/structure/plugin-structure.test.ts`: `providers` left `PENDING` (both rules). No rule changed.
+
+No component source, template, style or text changed.
+
+Checks:
+
+- C56: `providers` not in `PENDING` (`grep -cE '^  providers:'` gives 0); struct `✓ every plugin of the folder follows the rules, but for the pending ones`, `Tests: 111 passed, 111 total`.
+- C57 to C71 (`--reporters=verbose`, the five new specs, `Tests  15 passed (15)`):
+  - `list.component.spec.ts > ... > C57 tells its states apart`, `C58 moves with the keyboard`, `C59 saves on the way out`
+  - `pane.component.spec.ts > ... > C60 renames in place`, `C61 removes only what was confirmed`, `C62 reports the save and the program`
+  - `models.component.spec.ts > ... > C63 searches a long list`, `C64 refuses what the window cannot save`, `C65 adds what the provider lists`, `C66 only fetches and switches for a program`
+  - `accordion.component.spec.ts > ... > C67 opens one row at a time`, `C68 tells its states apart and saves on the way out`
+  - `quota.component.spec.ts > ... > C69 creates a profile`, `C70 saves a token without showing it`, `C71 tells its states apart`
+- Run providers: `Test Files  10 passed (10)`, `Tests  83 passed (83)` (baseline 68 plus 15), three runs.
+- Run outside: `Test Files  6 passed (6)`, `Tests  125 passed (125)`.
+- `tests/unit/structure/` with `plugin-ui-exports`: 290 passed, 1 failed (known `usage plugin structure > C48`).
+- Build: root `tsc`, frontend app and spec `tsc`, `eslint` (line of `checks.md`): 0 (through `rtk proxy`).
+
+Can it fail (one line broken in each component, one run, restored with `git checkout`; `Tests  6 failed | 77 passed (83)`):
+
+| Line broken | Red |
+| --- | --- |
+| `list.component.html`: `[tabIndex]="0"` | C58 |
+| `pane.component.ts` `endRename`: `save &&` removed | C60 |
+| `models.component.ts`: `SEARCH_FROM = 7` | C63 |
+| `accordion.component.ts` `toggle`: `this.state.select(id)` | C67 (and `CliLayoutModel.spec.ts`, "keeps one row open") |
+| `quota.component.ts` `create`: name not trimmed | C69 |
+
+Difficulty: in C68 a value typed right after the form showed its stored values was overwritten by a late render; the spec waits for the fixture to settle before typing, as `CliLayoutModel.spec.ts` does. In C59 the list is mounted alone, so the form of the section is a plain `FormGroup` handed to the service by `attach`, which is what the form handler does.
+
+`PARITY.md` searched (`providers/src/ui`, `providers/src/cli/ui`, `harness-providers/ui`, `DcfHarnessProviders`): only specs and exports added, nothing stale.
+
+DECISION FLAGGED FOR REVIEW: the five READMEs and `AGENTS.md` got the spec mention vs leaving them - all are in `## Files to change` except the wording, and the playbook asks for what the spec makes stale.
+
+Bugs filed: none. Documented symbols: none new (each spec has its module header). Simpler: one pending entry less; `PENDING` holds only `voice`.
 
 ### Reviewer
 
