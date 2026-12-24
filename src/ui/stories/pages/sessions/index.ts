@@ -10,6 +10,7 @@ import { mapAndDiagrams } from './map-and-diagrams';
 import { projectPlan } from './project-plan';
 import { salesReport } from './sales-report';
 import { waitingForPermission } from './waiting-for-permission';
+import { withProblems } from './with-problems';
 
 /**
  * @description Every mock session shown in the story sidebar.
@@ -23,4 +24,5 @@ export const SESSIONS: readonly MockSession[] = [
   bugFix,
   waitingForPermission,
   mapAndDiagrams,
+  withProblems,
 ];
