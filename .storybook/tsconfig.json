@@ -10,9 +10,10 @@
   "include": [
     "../src/ui/**/*.stories.ts",
     "../plugins/*/src/ui/**/*.stories.ts",
+    "../src/frontend/src/app/pages/**/*.stories.ts",
     "../src/ui/stories/**/*.ts",
     "../node_modules/@decaf-ts/**/*.d.ts",
     "../node_modules/vitest/globals.d.ts"
   ],
-  "exclude": ["../src/ui/stories/*.spec.ts", "../node_modules/@decaf-ts/harness-*"]
+  "exclude": ["../src/ui/stories/**/*.spec.ts", "../node_modules/@decaf-ts/harness-*"]
 }

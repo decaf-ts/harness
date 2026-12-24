@@ -44,7 +44,7 @@ function appAliases(): { find: RegExp; replacement: string }[] {
 
 const config: StorybookConfig = {
   core: { disableTelemetry: true },
-  stories: ['../src/ui/**/*.stories.ts', '../plugins/*/src/ui/**/*.stories.ts'],
+  stories: ['../src/ui/**/*.stories.ts', '../plugins/*/src/ui/**/*.stories.ts', '../src/frontend/src/app/pages/**/*.stories.ts'],
   addons: ['@storybook/addon-docs', '@storybook/addon-a11y'],
   framework: {
     name: '@storybook/angular-vite',

@@ -4,6 +4,9 @@
  * @summary Replaces `globalThis.fetch` only for URLs under the harness API base; the real client,
  * transport, folder and plugins run unchanged, and every route answers from local state and the
  * story fixtures. Unknown routes answer 404 and log a warning so gaps show.
+ *
+ * This is the one fake server of every page story: add a missing answer here, never a second mock;
+ * a new session is one data file under `sessions/` plus one line in `SESSIONS`.
  */
 import { GENERAL_VALUES, WORKSPACE_VALUES } from '../../harness/testing/general-values';
 import { createHarnessStoryApi, harnessStoryValue } from '../harness-story-data';
