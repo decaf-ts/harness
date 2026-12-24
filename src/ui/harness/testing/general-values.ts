@@ -18,6 +18,7 @@ export const GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
 };
 
 export const WORKSPACE_VALUES: Readonly<HarnessWorkspaceValues> = {
+  sidebarCollapse: "icons",
   sidebarActions: "icons",
   turnRailThreshold: 5,
   defaultEditor: null,

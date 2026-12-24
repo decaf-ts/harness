@@ -16,6 +16,7 @@ import {
 } from "../../../../plugins/workspaces/src/shared/settings";
 
 const DEFAULTS = {
+  sidebarCollapse: "icons",
   sidebarActions: "icons",
   workFolder: "workdocs/ai",
   turnRailThreshold: 5,
@@ -54,6 +55,7 @@ describe("workspace settings rules", () => {
       DEFAULTS
     );
     expect(workspaceSettingsValues({})).toEqual({
+      sidebarCollapse: "icons",
       sidebarActions: "icons",
       workFolder: "workdocs/ai",
       turnRailThreshold: 5,
@@ -88,6 +90,9 @@ describe("workspace settings rules", () => {
     expect(
       validationFieldForMessage("Hero headline must be at most 80 characters")
     ).toBe("heroHeadline");
+    expect(
+      validationFieldForMessage("sidebarCollapse must be one of icons, hidden")
+    ).toBe("sidebarCollapse");
     expect(validationFieldForMessage("Something else failed")).toBeNull();
   });
 
@@ -107,17 +112,22 @@ describe("workspace settings rules", () => {
   test("a workspace group accepts the valid modes and rejects unknown ones", () => {
     expect(
       workspaceSettingsValues({
+        sidebarCollapse: "hidden",
         sidebarActions: "list",
         workFolder: "docs\\ai",
         turnRailThreshold: 5,
       })
     ).toEqual({
+      sidebarCollapse: "hidden",
       sidebarActions: "list",
       workFolder: "docs/ai",
       turnRailThreshold: 5,
       defaultEditor: null,
       approvalPinLength: 4,
     });
+    expect(() =>
+      workspaceSettingsValues({ sidebarCollapse: "floating" })
+    ).toThrow("sidebarCollapse must be one of icons, hidden");
     expect(() =>
       workspaceSettingsValues({ sidebarActions: "grid" })
     ).toThrow("sidebarActions must be one of icons, list");
@@ -232,7 +242,7 @@ describe("WorkspaceSettingsService", () => {
   });
 
   test("a patch holds only the fields it names", () => {
-    expect(workspaceSettingsPatch({ sidebarActions: "list", id: "x" })).toEqual({ sidebarActions: "list" });
+    expect(workspaceSettingsPatch({ sidebarCollapse: "hidden", id: "x" })).toEqual({ sidebarCollapse: "hidden" });
   });
 });
 

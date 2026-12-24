@@ -54,11 +54,10 @@ export function clampNumber(value: number, min: number, max: number): number {
 export const SHELL_RIGHT_MIN_WIDTH = 300;
 
 /**
- * @description Sidebar behaviour a page declares in its route, as `data: { sidebar }`.
- * @summary `fixed`: always expanded, without collapse button. `hidden`: open or
- * closed, never an icon rail. Absent: the icon rail when collapsed.
+ * @description Pages the "Collapsed sidebar" setting applies to, by first route segment.
+ * @summary On any other page a collapsed sidebar is always the icon rail. Add a page here.
  */
-export type RouteSidebar = 'fixed' | 'hidden';
+export const SIDEBAR_COLLAPSE_PAGES: readonly string[] = ['workspace'];
 
 /** Minimum height in pixels of the footer, which holds a terminal. */
 export const SHELL_FOOTER_MIN_HEIGHT = 120;

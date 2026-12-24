@@ -59,7 +59,6 @@ export class AppRoutes {
     isCrud: false,
     title: "menu.workspace",
     page: { fullscreen: true, card: "blank" },
-    data: { sidebar: "hidden" },
   })
   @uicandeactivate(leaveWorkspaceGuard)
   workspace!: IDcfUiRouteConfig;
@@ -84,7 +83,6 @@ export class AppRoutes {
     isCrud: false,
     title: "menu.settings",
     page: { fullscreen: true, card: "blank" },
-    data: { sidebar: "fixed" },
   })
   settings!: IDcfUiRouteConfig;
 
@@ -97,7 +95,6 @@ export class AppRoutes {
     isCrud: false,
     title: "menu.settings",
     page: { fullscreen: true, card: "blank" },
-    data: { sidebar: "fixed" },
   })
   settingsPlugin!: IDcfUiRouteConfig;
 }

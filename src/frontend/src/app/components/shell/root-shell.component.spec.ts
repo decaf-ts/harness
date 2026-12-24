@@ -153,8 +153,7 @@ describe('RootShellComponent', () => {
         provideRouter([
           { path: '', children: [] },
           { path: 'home', children: [] },
-          { path: 'workspace/:workspaceId', data: { sidebar: 'hidden' }, children: [] },
-          { path: 'settings', data: { sidebar: 'fixed' }, children: [] },
+          { path: 'workspace/:workspaceId', children: [] },
         ]),
         {
           provide: HARNESS_PROVIDERS_API,
@@ -430,16 +429,18 @@ describe('RootShellComponent', () => {
     expect(listActions.compareDocumentPosition(q(el, 'page-left-header')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it(
-    'opens the small-screen drawer expanded and without the pin when the menu was collapsed',
-    async () => {
+  it.each(['icons', 'hidden'] as const)(
+    'opens the small-screen drawer expanded and without the pin when the menu was collapsed (%s mode)',
+    async (sidebarCollapse) => {
       await TestBed.inject(Router).navigateByUrl('/workspace/w1');
       const resize = stubViewport(1400);
       const { fixture, el, menu } = createWithMenuHeader();
+      const prefs = TestBed.inject(HarnessPreferencesService);
+      prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse });
       menu.fixed.set(false);
       menu.collapsed.set(true);
       fixture.detectChanges();
-      expect(q(el, 'root-shell-menu-pin')).toBeNull();
+      expect(q(el, 'root-shell-menu-pin') !== null).toBe(sidebarCollapse === 'icons');
 
       const expectExpandedDrawer = () => {
         fixture.detectChanges();
@@ -664,6 +665,8 @@ describe('RootShellComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
+    const prefs = TestBed.inject(HarnessPreferencesService);
+    prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse: 'hidden' });
     menu.fixed.set(false);
     menu.collapsed.set(true);
     fixture.detectChanges();
@@ -677,11 +680,13 @@ describe('RootShellComponent', () => {
     expect(q(el, 'root-shell-expand-sidebar')).toBeNull();
   });
 
-  it('hides the collapsed sidebar only on a page that asks for it, following the route', async () => {
+  it('applies the "hidden" setting to the Workspace only, following the route', async () => {
     stubViewport(1400);
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/home');
     const { fixture, el, menu } = create();
+    const prefs = TestBed.inject(HarnessPreferencesService);
+    prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse: 'hidden' });
     menu.fixed.set(false);
     menu.collapsed.set(true);
     for (const [url, hidden] of [['/home', false], ['/workspace/w1', true], ['/home', false]] as const) {
@@ -690,37 +695,6 @@ describe('RootShellComponent', () => {
       expect(!!q(el, 'root-shell-expand-sidebar'), url).toBe(hidden);
       expect(!!el.querySelector('ngx-decaf-imenu'), url).toBe(!hidden);
     }
-  });
-
-  it.each([
-    ['the route menu', create, 'ngx-decaf-imenu button[aria-pressed]'],
-    ['a page left part', createWithMenuHeader, '[data-testid="root-shell-menu-pin"]'],
-  ])('holds %s expanded on a fixed page, without saving, and gives the choice back', async (_, make, collapse) => {
-    stubViewport(1400);
-    const router = TestBed.inject(Router);
-    const rail = { collapsed: true, fixed: false };
-    saveSidebarState(rail);
-    await router.navigateByUrl('/home');
-    const { fixture, el, menu } = make();
-    const state = () => ({ collapsed: menu.collapsed(), fixed: menu.fixed() });
-    const visit = async (url: string) => {
-      await router.navigateByUrl(url);
-      fixture.detectChanges();
-      await fixture.whenStable();
-    };
-    await visit('/settings');
-    expect(state()).toEqual({ collapsed: false, fixed: true });
-    expect(el.querySelector(collapse)).toBeNull();
-    // State applied after entry (a page left part does it) does not win.
-    menu.collapsed.set(true);
-    menu.fixed.set(false);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(state()).toEqual({ collapsed: false, fixed: true });
-    expect(loadSidebarState()).toEqual(rail);
-    await visit('/home');
-    expect(state()).toEqual(rail);
-    expect(el.querySelector(collapse)).not.toBeNull();
   });
 
   describe('sidebar of a page with a left part', () => {
