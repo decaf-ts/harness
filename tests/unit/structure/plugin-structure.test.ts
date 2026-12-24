@@ -25,7 +25,6 @@ const PENDING: Pending = {
   },
   files: { "public-api": ["DcfHarnessFileEditorComponent", "DcfHarnessFilesExtrasComponent", "DcfHarnessFileFrameComponent", "HarnessWorkspaceFilesTab"] },
   git: { "component-spec": ["DcfHarnessGitCommitRowsComponent", "DcfHarnessGitSessionComponent"] },
-  memory: { "shared-import": ["src/shared/defaults.ts imports node:crypto"] },
   providers: {
     "public-api": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
     "component-spec": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],

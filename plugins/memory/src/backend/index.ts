@@ -1,4 +1,5 @@
 export * from "./bundle";
+export * from "./helpers/identity";
 export * from "./providers/local";
 export * from "./services/LayeredMemoryService";
 export * from "./http/MemorySkillController";

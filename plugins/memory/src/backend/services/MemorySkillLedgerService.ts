@@ -6,7 +6,8 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { digestJson, newMemoryId, requireSkillName } from "../../shared/defaults";
+import { digestJson, newMemoryId } from "../helpers/identity";
+import { requireSkillName } from "../../shared/defaults";
 import { asMemoryError, MemoryValidationError } from "../../shared/errors";
 import {
   MemorySkillAlias,

@@ -16,11 +16,10 @@ import type {
   MemoryWriteInput,
 } from "../../shared/contracts";
 import { COMPOSABLE_MEMORY_API_VERSION } from "../../shared/contracts";
+import { digestJson, newMemoryId } from "../helpers/identity";
 import {
-  digestJson,
   isMemoryImportance,
   isMemoryTarget,
-  newMemoryId,
   optionalText,
   requireBranches,
   truncateText,

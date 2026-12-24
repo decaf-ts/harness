@@ -688,7 +688,8 @@ identity; it still bounds every session with the same caps.
   `decaf.plugin = { apiVersion: 2, id: "memory", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `skills`,
   `events`. Layout is `shared/` (pure contracts/defaults/errors/config and the
-  decorated `MemoryEntry` + `MemorySettings` models), `backend/` (services,
+  decorated `MemoryEntry` + `MemorySettings` models), `backend/` (digest and id
+  helpers, services,
   provider registry, local provider, strategy, tools, skill provider, bundle),
   and `ui/` (client-facing re-export of the shared models).
 - Settings (harness addition): `MemorySettings` is a stored model, saved through `/memory/settings` and

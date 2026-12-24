@@ -16,13 +16,12 @@ import type {
   MemoryTarget,
   MemoryWriteInput,
 } from "../../shared/contracts";
+import { digestJson, newMemoryId } from "../helpers/identity";
 import {
-  digestJson,
   isMemoryImportance,
   isMemoryLayer,
   isMemoryTarget,
   isPersistedLayer,
-  newMemoryId,
   optionalText,
   requireBranches,
   requireSkillName,

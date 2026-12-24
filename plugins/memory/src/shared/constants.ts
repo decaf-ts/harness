@@ -3,7 +3,7 @@
  * @description The numeric/plain defaults that configure the memory layers,
  * View, snapshot and recall budgets. Kept in their own module (with no Node-only
  * imports) so the client `./ui` entry can import {@link MemoryEnvironment} and
- * render the `memory.settings` panel without pulling `node:crypto`.
+ * render the `memory.settings` panel with nothing from Node.
  * @summary Every constant here is tagged `@memberOf module:harness-memory`, the
  * plugin's entrypoint module; this file carries no `@module` of its own.
  * @category Plugins
