@@ -64,6 +64,11 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Vitest appends `test.include` to its hard-coded coverage excludes; an
+    // empty root include keeps the default `*.spec.ts` glob out of that list
+    // (the project includes below select the tests) so `src/ui/**/*.spec.ts`
+    // stays measured when coverage runs.
+    include: [],
     // `@decaf-ts/for-testing`'s Vitest adapter resolves `it`/`expect` from
     // the globals (its CJS require fallback cannot load ESM-only Vitest).
     globals: true,
