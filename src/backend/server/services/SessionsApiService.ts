@@ -12,6 +12,7 @@ import { AgentLoopService } from "../../core/agent/AgentLoopService";
 import { LlmSelector } from "../../core/llm/LlmSelector";
 import { HarnessError, asHarnessError } from "../../../shared/errors";
 import { SessionLogService } from "../../core/session/SessionLogService";
+import { TurnTrackingService } from "../../core/session/turnTracking";
 import {
   SessionGraphInvolvementService,
   type SessionGraphSignal,
@@ -131,6 +132,18 @@ export interface EnqueuedMessage {
 }
 
 /**
+ * @description What a session does now, as `GET /sessions/:id` tells it
+ * @interface SessionActivity
+ * @category Server
+ */
+export interface SessionActivity {
+  /** Whether a turn of the session runs in this process. */
+  running: boolean;
+  /** Ids of the accepted messages whose turn has not settled, running or queued. */
+  pendingMessages: string[];
+}
+
+/**
  * @description Result of a request to cancel a session turn
  * @summary `cancelled` is `true` when the call aborted a running turn or removed
  * a queued message, and `false` when there was nothing to cancel.
@@ -164,6 +177,9 @@ export class SessionsApiService extends Service {
 
   @service("harness-llm")
   protected llm!: LlmSelector;
+
+  @service("harness-turn-tracking")
+  protected tracking!: TurnTrackingService;
 
   @service("harness-session-graph")
   protected graphSignalService!: SessionGraphInvolvementService;
@@ -556,24 +572,34 @@ export class SessionsApiService extends Service {
   }
 
   /**
-   * @description Read one session together with its graph-involvement signal
+   * @description Read one session together with its graph-involvement signal and its activity
    * @summary The dedicated `GET /sessions/:id/graph` route exposes the signal
    * for polling clients; this combined view lets a client decide whether to
-   * render the graph panel from the normal session read.
+   * render the graph panel from the normal session read. `running` tells whether a
+   * turn runs now in this process: the log alone cannot, because a server that
+   * stopped in the middle of a turn leaves it open. `pendingMessages` has the ids of
+   * the accepted messages whose turn has not settled, running or queued.
    * @param {string} sessionId - the session to read.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
-   * @return {Promise<Session>} the session; the result carries an added `graph`
-   * signal property.
+   * @return {Promise<Session>} the session; the result carries the added `graph`,
+   * `running` and `pendingMessages` properties.
    * @throws {SessionNotFoundError} when the session does not exist.
    * @method
    */
   async getWithGraph(
     sessionId: string,
     ...args: MaybeContextualArg<any>
-  ): Promise<Session & { graph: SessionGraphSignal }> {
+  ): Promise<Session & { graph: SessionGraphSignal } & SessionActivity> {
     const session = await this.get(sessionId, ...args);
     const graph = await this.graphSignalService.inspect(sessionId, ...args);
-    return Object.assign(new Session(this.shown(session)), { graph });
+    const pendingMessages = [...this.turns]
+      .filter(([, turn]) => turn.sessionId === sessionId && !turn.controller.signal.aborted)
+      .map(([messageId]) => messageId);
+    return Object.assign(new Session(this.shown(session)), {
+      graph,
+      running: this.tracking.isTurnInProgress(sessionId),
+      pendingMessages,
+    });
   }
 
   /** The session as it reads today, see `LlmSelector.replacedSelection`. Nothing is written. */

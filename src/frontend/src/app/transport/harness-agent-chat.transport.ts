@@ -131,8 +131,8 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
    * has the end of the turn no stream is opened. Otherwise the session stream goes on from the last event
    * read, and again from the last one received after a drop. Resolves once the log was read.
    *
-   * Every durable event comes as `session/event` and, live, once more in its own channel: only the first is
-   * folded, once per sequence. The text deltas are not durable, so they are folded only for a step whose start
+   * Every durable event comes as `session/event`, once in a connection, and, live, once more in its own channel:
+   * only the first is folded. The text deltas are not durable, so they are folded only for a step whose start
    * came live in the present connection; the text of any other step comes whole with its message.
    * @param {AgentChatRunDescriptor} descriptor - run id, and the address with `sessionId` and `after`.
    * @param {AgentChatTransportHandlers} handlers - envelope callbacks.
@@ -163,14 +163,12 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     };
     this.runs.set(runId, active);
 
-    const seen = new Set<number>();
     let last = after;
     let turnId: unknown;
     let liveStep: unknown;
     let answeredStep: unknown;
     const foldDurable = (event: HarnessSessionEvent): void => {
-      if (active.terminal || event.seq <= after || seen.has(event.seq)) return;
-      seen.add(event.seq);
+      if (active.terminal || event.seq <= after) return;
       last = Math.max(last, event.seq);
       if (event.type === "turn/start") {
         if (turnId !== undefined && turnId !== event.payload["turnId"]) {

@@ -224,4 +224,20 @@ describe("turn tracking against a real RAM session log", () => {
     await sessions.append(session.sessionId, "turn/start", {});
     expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
   });
+
+  it("keeps tracking for the server when a plugin that also attached is turned off", async () => {
+    const session = await sessions.createSession({ title: "Shared" });
+    const server = tracking.attach(bus);
+    await sessions.append(session.sessionId, "turn/start", {});
+    const plugin = tracking.attach(bus);
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(true);
+    plugin();
+    plugin();
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(true);
+    await sessions.append(session.sessionId, "turn/end", { status: "done" });
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
+    server();
+    await sessions.append(session.sessionId, "turn/start", {});
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
+  });
 });

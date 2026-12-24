@@ -78,6 +78,12 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
     commandRows.set(row.seq, row);
   }
   let pending = false;
+  /** A call without a result when its turn is over never ran to its end. */
+  const failOpenTools = (): void => {
+    for (const part of tools.values()) {
+      if (part["state"] === "input-available") Object.assign(part, { state: "output-error", errorText: "" });
+    }
+  };
   /** Id of the user message that opened the present turn. */
   let inputId = "";
   const pushError = (id: string, message: string, ts: number): void => {
@@ -97,6 +103,7 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
       continue;
     }
     if (event.type === "turn/start") {
+      failOpenTools();
       if (pending) {
         pushError(
           `${event.id}:interrupted`,
@@ -110,6 +117,7 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
     }
     if (event.type === "turn/end") {
       pending = false;
+      failOpenTools();
       const status = payload["status"];
       if (status === "error" || status === "failed") {
         pushError(
@@ -278,14 +286,55 @@ export function mergeCommandTranscript(
   ] as unknown as ChatMessages;
 }
 
+/** Event types after which a `turn/start` is no longer open; a fork ends its copied turns with `session/end-seed`. */
+const TURN_CLOSERS = new Set(["turn/end", "turn/interrupted", "session/end-seed"]);
+
 /**
  * @description Find the start of the turn that a session log leaves open
  * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
- * @return {HarnessSessionEvent | undefined} the last `turn/start`, or `undefined` when a `turn/end` follows it.
+ * @return {HarnessSessionEvent | undefined} the last `turn/start`, or `undefined` when it was closed.
  * @function openTurnStart
  * @category Client
  */
 export function openTurnStart(events: HarnessSessionEvent[]): HarnessSessionEvent | undefined {
-  const last = events.filter((event) => event.type === "turn/start" || event.type === "turn/end").pop();
+  const last = events.filter((event) => event.type === "turn/start" || TURN_CLOSERS.has(event.type)).pop();
   return last?.type === "turn/start" ? last : undefined;
+}
+
+/**
+ * @description Give an end to the turns of a session log that have none and do not run
+ * @summary A turn copied by a fork stopped there. A turn at the end of the log that the server does not run
+ * was cut when the server stopped: it failed, as interrupted. The added ends have a sequence between two of the log.
+ * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
+ * @param {boolean} running - whether the server runs the turn the log leaves open.
+ * @return {HarnessSessionEvent[]} the events with every settled turn ended.
+ * @function endSettledTurns
+ * @category Client
+ */
+export function endSettledTurns(events: HarnessSessionEvent[], running: boolean): HarnessSessionEvent[] {
+  const ended: HarnessSessionEvent[] = [];
+  let open: HarnessSessionEvent | undefined;
+  const end = (payload: Record<string, unknown>): void => {
+    const last = ended[ended.length - 1];
+    if (!open || !last) return;
+    ended.push({
+      id: `${open.id}:end`,
+      sessionId: open.sessionId,
+      seq: last.seq + 0.5,
+      type: "turn/end",
+      payload: { turnId: open.payload?.["turnId"], ...payload },
+      ts: last.ts,
+    });
+    open = undefined;
+  };
+  const interrupted = { status: "failed", error: { message: "harness.workspace.chat.error.interrupted" } };
+  for (const event of events) {
+    if (event.type === "session/end-seed") end({ status: "cancelled" });
+    if (event.type === "turn/interrupted") end(interrupted);
+    if (event.type === "turn/end") open = undefined;
+    ended.push(event);
+    if (event.type === "turn/start") open = event;
+  }
+  if (!running) end(interrupted);
+  return ended;
 }

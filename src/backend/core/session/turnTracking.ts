@@ -206,6 +206,8 @@ export class TurnTrackingService extends Service {
 
   private readonly inProgress = new Set<string>();
   private detachBus?: () => void;
+  private bus?: TurnTrackingBus;
+  private attachments = 0;
 
   constructor() {
     super();
@@ -214,8 +216,9 @@ export class TurnTrackingService extends Service {
   /**
    * @description Subscribe to durable session events
    * @summary Registers one `emit` handler on `session/event` that records the
-   * start and end of each turn. Idempotent: a second call first detaches the
-   * previous subscription.
+   * start and end of each turn. The server and a plugin attach the same bus: they
+   * share one subscription, which ends with the last disposer. Another bus takes the
+   * place of the previous one.
    * @param {TurnTrackingBus} bus - the harness event bus.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {function(): void} a disposer that removes the subscription.
@@ -224,6 +227,19 @@ export class TurnTrackingService extends Service {
    */
   attach(bus: TurnTrackingBus, ...args: MaybeContextualArg<any>): () => void {
     const { log } = this.logCtx(withHarnessContext(args), this.attach);
+    const dispose = (): (() => void) => {
+      let disposed = false;
+      return () => {
+        if (disposed || this.bus !== bus) return;
+        disposed = true;
+        this.attachments -= 1;
+        if (this.attachments === 0) this.detach();
+      };
+    };
+    if (this.detachBus && this.bus === bus) {
+      this.attachments += 1;
+      return dispose();
+    }
     this.detach();
     try {
       this.detachBus = bus.register(
@@ -240,8 +256,9 @@ export class TurnTrackingService extends Service {
       );
     }
     log.debug("Turn tracking attached to session events");
-    const dispose = () => this.detach();
-    return dispose;
+    this.bus = bus;
+    this.attachments = 1;
+    return dispose();
   }
 
   /**
@@ -255,6 +272,8 @@ export class TurnTrackingService extends Service {
       this.detachBus();
       this.detachBus = undefined;
     }
+    this.bus = undefined;
+    this.attachments = 0;
     this.inProgress.clear();
   }
 

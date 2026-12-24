@@ -58,6 +58,10 @@ export interface HarnessSession {
   rootTaskId?: string;
   /** Session-specific settings; absent when the session has none. */
   settings?: Record<string, unknown>;
+  /** Whether a turn runs now; only `GET /sessions/:id` tells it. */
+  running?: boolean;
+  /** Ids of the accepted messages whose turn has not settled; only `GET /sessions/:id` tells them. */
+  pendingMessages?: string[];
 }
 
 /** Approval mode the server applies; `read-only` comes from a command or the deployment. */
@@ -192,6 +196,8 @@ export interface HarnessWorkspaceApi {
   listSessions(): Promise<HarnessSession[]>;
   /** The models the user used last, by workspace and by provider. */
   lastUsedModels(): Promise<ILastUsedModels>;
+  /** Read one session, with what it does now. */
+  getSession(sessionId: string): Promise<HarnessSession>;
   /** Read a session's durable event history. */
   history(sessionId: string): Promise<HarnessSessionEvent[]>;
   /** Replace the session's stored settings object through `POST /sessions/:id/settings`. */

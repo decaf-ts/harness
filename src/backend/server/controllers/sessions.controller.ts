@@ -34,6 +34,7 @@ import {
   type EnqueuedMessage,
   type ForkSessionBody,
   type ForkSessionView,
+  type SessionActivity,
   type SessionContextView,
   type SetSessionContextBody,
 } from "../services/SessionsApiService";
@@ -135,7 +136,7 @@ export class SessionsController {
    * client can decide from a single read whether to render the graph panel.
    * @param {string} id - the session id.
    * @return {Promise<Session>} the persisted session; the response also carries
-   * a `graph` signal field.
+   * a `graph` signal field, `running` and `pendingMessages`.
    * @throws {SessionNotFoundError} when the session does not exist.
    * @method
    * @memberOf SessionsController
@@ -143,7 +144,7 @@ export class SessionsController {
   @Get(":id")
   get(
     @Param("id") id: string
-  ): Promise<Session & { graph?: SessionGraphSignal }> {
+  ): Promise<Session & { graph?: SessionGraphSignal } & SessionActivity> {
     return this.sessions.getWithGraph(id, this.context);
   }
 

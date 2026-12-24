@@ -11,6 +11,8 @@ import type { Mock } from 'vitest';
  * structured objects, errors and backend availability.
  */
 import { TestBed } from '@angular/core/testing';
+import { GraphExecutionEventType } from '@decaf-ts/as-graph/shared';
+import type { GraphRunEventEnvelope } from '@decaf-ts/as-graph/shared';
 import type { UIMessageChunk } from 'ai';
 
 import { AGENT_CHAT_SESSION_PREFIX, AGENT_CHAT_TRANSPORT } from '../tokens/agent-chat.tokens';
@@ -22,6 +24,7 @@ import type {
   AgentChatUIMessage,
 } from '../../shared/types';
 import { AgentChatService } from './AgentChatService';
+import { AgentChatEnvelopeChunkProducer } from './agentEnvelopeChunks';
 
 const RUN_ID = 'run-1';
 const OTHER_RUN_ID = 'run-2';
@@ -823,6 +826,62 @@ describe('AgentChatService', () => {
       expect(service.running()).toBe(false);
       expect(service.activeRunId()).toBeNull();
       expect(service.error()).toBeNull();
+    });
+  });
+
+  describe('a run left behind', () => {
+    it('writes nothing in the conversation that took its place', async () => {
+      const stub = sdkTransportStub();
+      const service = mount(stub);
+      await service.send('hello');
+      await flush();
+      const { sideChannel } = stub.runs[0].options.metadata!;
+      service.reset();
+
+      sideChannel!.onError!(new Error('stream blew up'));
+      sideChannel!.onTelemetry!({ runId: RUN_ID, status: 'running' });
+      sideChannel!.onStructuredObject!({ runId: RUN_ID, value: { ok: true } });
+      stub.runs[0].push(START, ...textChunks('late answer'));
+      stub.runs[0].close();
+      await flush();
+
+      expect(service.error()).toBeNull();
+      expect(service.roundtrips()).toEqual([]);
+      expect(service.activeRunId()).toBeNull();
+      expect(service.structuredObject()).toBeNull();
+      expect(service.messages()).toEqual([]);
+    });
+  });
+
+  describe('a replayed text that came whole', () => {
+    it('is never shown as text being written, not even between its first chunks', async () => {
+      const stub = sdkTransportStub();
+      const service = mount(stub);
+      await service.replay({ runId: RUN_ID, eventsUrl: EVENTS_URL });
+      await flush();
+      const producer = new AgentChatEnvelopeChunkProducer({ runId: RUN_ID, replay: true });
+      const output = (sequence: number, response: string, streaming: boolean) =>
+        producer.push({
+          runId: RUN_ID,
+          workflowId: 'wf-1',
+          sequence,
+          type: GraphExecutionEventType.NODE_OUTPUT,
+          timestamp: '2026-01-01T00:00:00.000Z',
+          payload: { response, streaming },
+        } as GraphRunEventEnvelope);
+      const whole = output(1, 'written before', false);
+      expect(whole.map(({ type }) => type)).toEqual(['text-start', 'text-delta', 'text-end']);
+      stub.runs[0].push(...producer.start(), ...whole.slice(0, 2));
+      await flush();
+      expect(service.messages()[0]).toMatchObject({ content: 'written before' });
+      expect(service.messages()[0].streaming).toBeUndefined();
+      expect(service.messages()[0].parts).toEqual([{ id: 'text:1', kind: 'text', text: 'written before' }]);
+
+      stub.runs[0].push(whole[2], ...output(2, 'being written', true));
+      await flush();
+      expect(service.messages()[0].streaming).toBe(true);
+      stub.runs[0].close();
+      await flush();
     });
   });
 
