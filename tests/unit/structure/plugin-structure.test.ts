@@ -24,7 +24,6 @@ const PENDING: Pending = {
     "backend-expose": ["CreatorRequest", "CreatorAuditEvent"],
   },
   files: { "public-api": ["DcfHarnessFileEditorComponent", "DcfHarnessFilesExtrasComponent", "DcfHarnessFileFrameComponent", "HarnessWorkspaceFilesTab"] },
-  git: { "component-spec": ["DcfHarnessGitCommitRowsComponent", "DcfHarnessGitSessionComponent"] },
   providers: {
     "public-api": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
     "component-spec": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],

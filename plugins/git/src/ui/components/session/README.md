@@ -10,4 +10,4 @@ with the filters All, Write, Edit and Read.
 | `selected` | input | id of the previewed operation |
 | `pick` | output | the operation pressed |
 
-It reads nothing: the changes tab owns the history poll. Spec: the changes component spec.
+It reads nothing: the changes tab owns the history poll. Spec: `session.component.spec.ts`.
