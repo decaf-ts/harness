@@ -1,7 +1,7 @@
 /**
- * @module gen-ui/components/genui-node/theme
+ * @module harness-genui/ui/components/node/theme
  * @description Tailwind class slots of the GenUI node renderer.
- * @summary Holds the class strings rendered by {@link GenuiNodeComponent}. Every slot is a plain
+ * @summary Holds the class strings rendered by {@link DcfHarnessGenUiNodeComponent}. Every slot is a plain
  * Tailwind class string; a class that changes between palettes carries its `dark:` counterpart in
  * the same string. Colours come only from the library palette (`gray-*`, `white`, `primary-*`,
  * `secondary-light-*`, `success-*`, `warning-*` and `error-*`): muted text uses the AA-safe
@@ -16,45 +16,47 @@
  * class binding renders the whole element.
  */
 
+import { terminalClasses } from '../../helpers/terminal-classes';
+
 /**
  * @description Text size keys of a `text` node.
  * @typedef {('display'|'h1'|'h2'|'h3'|'muted'|'caption'|'body')} GenuiNodeTextSize
- * @memberOf module:gen-ui/components/genui-node/theme
+ * @memberOf module:harness-genui/ui/components/node/theme
  */
 export type GenuiNodeTextSize = 'display' | 'h1' | 'h2' | 'h3' | 'muted' | 'caption' | 'body';
 
 /**
  * @description Text colour keys of a `text` node tone.
  * @typedef {('muted'|'danger'|'success'|'warning'|'info')} GenuiNodeTextTone
- * @memberOf module:gen-ui/components/genui-node/theme
+ * @memberOf module:harness-genui/ui/components/node/theme
  */
 export type GenuiNodeTextTone = 'muted' | 'danger' | 'success' | 'warning' | 'info';
 
 /**
  * @description Card tone keys that paint a coloured border.
  * @typedef {('info'|'success'|'warning'|'danger')} GenuiNodeCardTone
- * @memberOf module:gen-ui/components/genui-node/theme
+ * @memberOf module:harness-genui/ui/components/node/theme
  */
 export type GenuiNodeCardTone = 'info' | 'success' | 'warning' | 'danger';
 
 /**
  * @description Button tone keys of `button` and `entity-card` action nodes.
  * @typedef {('primary'|'danger'|'success'|'ghost')} GenuiNodeButtonTone
- * @memberOf module:gen-ui/components/genui-node/theme
+ * @memberOf module:harness-genui/ui/components/node/theme
  */
 export type GenuiNodeButtonTone = 'primary' | 'danger' | 'success' | 'ghost';
 
 /**
  * @description Block cell background keys (row variant plus cell tone).
  * @typedef {('fill'|'outline'|'plain'|'accent'|'success'|'warning'|'danger')} GenuiNodeBlockBg
- * @memberOf module:gen-ui/components/genui-node/theme
+ * @memberOf module:harness-genui/ui/components/node/theme
  */
 export type GenuiNodeBlockBg = 'fill' | 'outline' | 'plain' | 'accent' | 'success' | 'warning' | 'danger';
 
 /**
  * @description Steps node item state keys.
  * @typedef {('done'|'current'|'todo')} GenuiNodeStepState
- * @memberOf module:gen-ui/components/genui-node/theme
+ * @memberOf module:harness-genui/ui/components/node/theme
  */
 export type GenuiNodeStepState = 'done' | 'current' | 'todo';
 
@@ -86,14 +88,13 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} col - Vertical flex column.
  * @property {string} grid - CSS grid container.
  * @property {string} gridCell - Grid cell wrapper.
- * @property {string} card - Base card surface (border, radius, padding, column gap).
- * @property {string} cardFlat - Flat card surface replacing the base background.
- * @property {Readonly<Record<GenuiNodeCardTone, string>>} cardTones - Card border colour per tone.
- * @property {Readonly<Record<GenuiNodeCardTone, string>>} cardFlatTones - Flat card border colour per tone.
+ * @property {string} cardFlat - Flat surface over the one of `ngx-decaf-card`.
+ * @property {string} cardAccent - Border in the accent colour the spec gives, read from `--card-accent`.
+ * @property {string} cardTitleWrap - Title padding given to `ngx-decaf-card`.
+ * @property {Readonly<Record<GenuiNodeCardTone, string>>} cardTones - Border colour per tone over `ngx-decaf-card`.
  * @property {string} cardEyebrow - Card eyebrow typography.
- * @property {string} cardTitle - Card title typography.
  * @property {string} cardBody - Card body column.
- * @property {string} hero - Hero panel with accent tint and border.
+ * @property {string} hero - Hero column, with no frame.
  * @property {string} heroLabel - Hero label typography.
  * @property {string} heroValue - Hero value typography.
  * @property {string} heroTitle - Hero title typography.
@@ -106,14 +107,8 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} statValue - Stat value typography.
  * @property {string} statValueHero - Hero-size stat value typography.
  * @property {string} statDelta - Stat delta typography.
- * @property {string} progress - Inline progress row.
  * @property {string} progressRing - Ring progress column.
- * @property {string} progressRingSvg - Rotated ring SVG colour.
- * @property {string} progressTrack - Progress track bar.
- * @property {string} progressFill - Progress fill bar.
- * @property {string} progressTarget - Vertical target marker.
  * @property {string} progressValue - Progress value/label typography.
- * @property {string} progressLabel - Progress label typography.
  * @property {string} divider - Divider row with before/after pseudo-element lines.
  * @property {string} avatar - Circular avatar surface.
  * @property {string} spacer - Vertical spacer block.
@@ -148,14 +143,6 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} meter - Inline meter track.
  * @property {string} meterFill - Inline meter fill.
  * @property {string} ring - Inline ring value.
- * @property {string} chartBars - Bar chart list with grid row template.
- * @property {string} chartBarsTrack - Bar track.
- * @property {string} chartBarsFill - Bar fill.
- * @property {string} chartBarsValue - Bar value label.
- * @property {string} donut - Donut chart circle.
- * @property {string} chartSvg - Line chart SVG colour and size.
- * @property {string} legend - Chart legend list.
- * @property {string} legendSwatch - Chart legend colour swatch.
  * @property {string} tabsPanel - Tab panel body column.
  * @property {string} steps - Steps list reset.
  * @property {string} stepsItem - One step row (flex row, top aligned, gap between dot and text).
@@ -176,9 +163,6 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} treeName - File tree entry name with its type marker pseudo-element.
  * @property {string} diff - Diff file column.
  * @property {string} diffPath - Diff path typography.
- * @property {string} diffOld - Removed block surface.
- * @property {string} diffNew - Added block surface.
- * @property {string} code - JSON/code/preformatted surface.
  * @property {string} segmented - Segmented control container.
  * @property {string} segmentedOption - Inactive segmented option.
  * @property {string} segmentedActive - Active segmented option.
@@ -211,7 +195,6 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} carouselSlide - Carousel slide wrapper.
  * @property {string} entity - Entity card surface and row layout.
  * @property {string} entityBody - Entity card body column.
- * @property {string} entityName - Entity card name typography.
  * @property {string} entityDesc - Entity card description typography.
  * @property {string} entityActions - Entity card action row.
  * @property {string} popoverSummary - Popover summary typography.
@@ -225,7 +208,7 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} quizResult - Quiz result typography base.
  * @property {Readonly<Record<'default'|'correct'|'incorrect', string>>} quizResultTones - Quiz result colour per outcome.
  * @interface IGenuiNodeTheme
- * @memberOf module:gen-ui/components/genui-node/theme
+ * @memberOf module:harness-genui/ui/components/node/theme
  */
 export interface IGenuiNodeTheme {
   readonly root: string;
@@ -250,12 +233,11 @@ export interface IGenuiNodeTheme {
   readonly col: string;
   readonly grid: string;
   readonly gridCell: string;
-  readonly card: string;
   readonly cardFlat: string;
+  readonly cardAccent: string;
+  readonly cardTitleWrap: string;
   readonly cardTones: Readonly<Record<GenuiNodeCardTone, string>>;
-  readonly cardFlatTones: Readonly<Record<GenuiNodeCardTone, string>>;
   readonly cardEyebrow: string;
-  readonly cardTitle: string;
   readonly cardBody: string;
   readonly hero: string;
   readonly heroLabel: string;
@@ -270,14 +252,8 @@ export interface IGenuiNodeTheme {
   readonly statValue: string;
   readonly statValueHero: string;
   readonly statDelta: string;
-  readonly progress: string;
   readonly progressRing: string;
-  readonly progressRingSvg: string;
-  readonly progressTrack: string;
-  readonly progressFill: string;
-  readonly progressTarget: string;
   readonly progressValue: string;
-  readonly progressLabel: string;
   readonly divider: string;
   readonly avatar: string;
   readonly spacer: string;
@@ -312,14 +288,6 @@ export interface IGenuiNodeTheme {
   readonly meter: string;
   readonly meterFill: string;
   readonly ring: string;
-  readonly chartBars: string;
-  readonly chartBarsTrack: string;
-  readonly chartBarsFill: string;
-  readonly chartBarsValue: string;
-  readonly donut: string;
-  readonly chartSvg: string;
-  readonly legend: string;
-  readonly legendSwatch: string;
   readonly tabsPanel: string;
   readonly steps: string;
   readonly stepsItem: string;
@@ -340,9 +308,6 @@ export interface IGenuiNodeTheme {
   readonly treeName: string;
   readonly diff: string;
   readonly diffPath: string;
-  readonly diffOld: string;
-  readonly diffNew: string;
-  readonly code: string;
   readonly segmented: string;
   readonly segmentedOption: string;
   readonly segmentedActive: string;
@@ -375,7 +340,6 @@ export interface IGenuiNodeTheme {
   readonly carouselSlide: string;
   readonly entity: string;
   readonly entityBody: string;
-  readonly entityName: string;
   readonly entityDesc: string;
   readonly entityActions: string;
   readonly popoverSummary: string;
@@ -390,16 +354,8 @@ export interface IGenuiNodeTheme {
   readonly quizResultTones: Readonly<Record<'default' | 'correct' | 'incorrect', string>>;
 }
 
-const CARD_BASE =
-  'flex flex-col gap-[0.4rem] rounded-xl border p-3';
-const CARD_SURFACE = 'border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.03]';
-const CARD_FLAT_SURFACE = 'border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-white/[0.06]';
 const TABLE_CELL_BASE =
   'border-b border-gray-200 px-2 py-1 whitespace-nowrap dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-white/5';
-const OPTION_BASE =
-  'w-full cursor-pointer rounded-lg border px-2 py-1.5 text-left font-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:outline-primary-400';
-const QUIZ_OPTION_BASE =
-  'w-full cursor-pointer rounded-lg border px-2 py-1.5 text-left font-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:outline-primary-400';
 
 /**
  * @description Tailwind classes consumed by the GenUI node renderer template.
@@ -409,28 +365,28 @@ const QUIZ_OPTION_BASE =
  * utilities and the component stylesheet keeps only the host geometry and the dark palette mixin.
  * @const genuiNodeTheme
  * @type {IGenuiNodeTheme}
- * @memberOf module:gen-ui/components/genui-node/theme
+ * @memberOf module:harness-genui/ui/components/node/theme
  */
 export const genuiNodeTheme = {
   root: 'dcf-genui-node relative min-w-0 data-[gated=true]:pointer-events-none data-[gated=true]:opacity-60',
-  gate: 'm-0 mb-1 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 dark:text-gray-400',
+  gate: 'm-0 mb-1 text-xs text-gray-500 dark:text-gray-400',
   fallback:
-    'm-0 rounded-lg border-s-[3px] border-s-warning-500 bg-gray-100 px-2 py-1.5 text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-600 dark:border-s-warning-400 dark:bg-white/[0.06] dark:text-gray-300',
+    'm-0 rounded-lg border-s-[3px] border-s-warning-500 bg-gray-100 px-2 py-1.5 text-xs text-gray-600 dark:border-s-warning-400 dark:bg-white/[0.06] dark:text-gray-300',
   empty:
-    'm-0 rounded-lg bg-gray-100 px-2 py-1.5 text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-600 dark:bg-white/[0.06] dark:text-gray-300',
+    'm-0 rounded-lg bg-gray-100 px-2 py-1.5 text-xs text-gray-600 dark:bg-white/[0.06] dark:text-gray-300',
   srOnly: 'sr-only',
-  field: 'flex flex-col gap-[0.2rem] text-[length:calc(var(--dcf-font-size)*13.12/14)]',
+  field: 'flex flex-col gap-[0.2rem] text-sm',
   fieldLabel: 'font-medium',
   fieldRange: 'flex gap-1.5',
   fieldOutput: 'text-xs text-gray-500 dark:text-gray-400',
   text: 'leading-normal',
   textSizes: {
-    display: 'text-[length:calc(var(--dcf-font-size)*32/14)] font-bold',
-    h1: 'text-[length:calc(var(--dcf-font-size)*24/14)] font-bold',
-    h2: 'text-[length:calc(var(--dcf-font-size)*19.2/14)] font-semibold',
-    h3: 'text-[length:calc(var(--dcf-font-size)*16/14)] font-semibold',
+    display: 'text-3xl font-bold',
+    h1: 'text-2xl font-bold',
+    h2: 'text-xl font-semibold',
+    h3: 'text-base font-semibold',
     muted: '',
-    caption: 'text-[length:calc(var(--dcf-font-size)*12.48/14)]',
+    caption: 'text-xs',
     body: '',
   },
   textMuted: 'text-gray-500 dark:text-gray-400',
@@ -458,59 +414,44 @@ export const genuiNodeTheme = {
   col: 'flex flex-col gap-2',
   grid: 'grid gap-[0.6rem]',
   gridCell: 'min-w-0',
-  card: `${CARD_BASE} ${CARD_SURFACE}`,
-  cardFlat: `${CARD_BASE} ${CARD_FLAT_SURFACE}`,
+  cardFlat: 'bg-gray-50! dark:bg-white/[0.06]!',
   cardTones: {
-    info: `${CARD_BASE} border-primary-500 bg-white dark:border-primary-400 dark:bg-white/[0.03]`,
-    success: `${CARD_BASE} border-success-500 bg-white dark:border-success-400 dark:bg-white/[0.03]`,
-    warning: `${CARD_BASE} border-warning-500 bg-white dark:border-warning-400 dark:bg-white/[0.03]`,
-    danger: `${CARD_BASE} border-error-500 bg-white dark:border-error-400 dark:bg-white/[0.03]`,
+    info: 'border-primary-500! dark:border-primary-400!',
+    success: 'border-success-500! dark:border-success-400!',
+    warning: 'border-warning-500! dark:border-warning-400!',
+    danger: 'border-error-500! dark:border-error-400!',
   },
-  cardFlatTones: {
-    info: `${CARD_BASE} border-primary-500 bg-gray-50 dark:border-primary-400 dark:bg-white/[0.06]`,
-    success: `${CARD_BASE} border-success-500 bg-gray-50 dark:border-success-400 dark:bg-white/[0.06]`,
-    warning: `${CARD_BASE} border-warning-500 bg-gray-50 dark:border-warning-400 dark:bg-white/[0.06]`,
-    danger: `${CARD_BASE} border-error-500 bg-gray-50 dark:border-error-400 dark:bg-white/[0.06]`,
-  },
+  cardAccent: 'border-(--card-accent)!',
+  cardTitleWrap: 'p-3',
   cardEyebrow:
-    'm-0 text-[length:calc(var(--dcf-font-size)*11.2/14)] tracking-[0.08em] text-gray-500 uppercase dark:text-gray-400',
-  cardTitle: 'm-0 text-[length:calc(var(--dcf-font-size)*15.2/14)]',
+    'm-0 text-xs tracking-[0.08em] text-gray-500 uppercase dark:text-gray-400',
   cardBody: 'flex flex-col gap-2',
-  hero:
-    'flex flex-col gap-[0.2rem] rounded-[14px] border border-primary-500/35 bg-linear-to-br from-primary-500/10 to-transparent p-4 dark:border-primary-400/35 dark:from-primary-400/10',
+  hero: 'flex flex-col gap-1',
   heroLabel:
-    'text-[length:calc(var(--dcf-font-size)*11.52/14)] tracking-[0.08em] text-primary-700 uppercase dark:text-primary-300',
-  heroValue: 'text-[length:calc(var(--dcf-font-size)*38.4/14)] leading-none font-bold',
-  heroTitle: 'm-0 text-[length:calc(var(--dcf-font-size)*16.8/14)]',
+    'text-xs tracking-[0.08em] text-primary-700 uppercase dark:text-primary-300',
+  heroValue: 'text-4xl leading-none font-bold',
+  heroTitle: 'm-0 text-base',
   heroSubtitle: 'm-0 text-gray-600 dark:text-gray-300',
-  heroDelta: 'text-[length:calc(var(--dcf-font-size)*12.8/14)] text-success-700 dark:text-success-400',
+  heroDelta: 'text-xs text-success-700 dark:text-success-400',
   spark: 'h-6 w-full text-secondary-light-500 dark:text-secondary-light-400',
   sparkInline:
     'h-[18px] w-16 text-secondary-light-500 dark:text-secondary-light-400',
   stat: 'flex flex-col gap-[0.15rem]',
   statLabel: 'text-xs text-gray-500 dark:text-gray-400',
-  statValue: 'text-[length:calc(var(--dcf-font-size)*22.4/14)] font-bold',
-  statValueHero: 'text-[length:calc(var(--dcf-font-size)*38.4/14)] font-bold',
-  statDelta: 'text-[length:calc(var(--dcf-font-size)*12.48/14)] text-success-700 dark:text-success-400',
-  progress: 'flex items-center gap-2',
+  statValue: 'text-2xl font-bold',
+  statValueHero: 'text-4xl font-bold',
+  statDelta: 'text-xs text-success-700 dark:text-success-400',
   progressRing: 'flex flex-col items-center gap-2',
-  progressRingSvg:
-    'h-16 w-16 -rotate-90 text-secondary-light-500 dark:text-secondary-light-400',
-  progressTrack:
-    'relative h-2 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-white/10',
-  progressFill: 'block h-full bg-secondary-light-500 dark:bg-secondary-light-400',
-  progressTarget: 'absolute top-0 h-full w-0.5 bg-gray-900 dark:bg-white',
-  progressValue: 'text-[length:calc(var(--dcf-font-size)*12.48/14)]',
-  progressLabel: 'text-[length:calc(var(--dcf-font-size)*12.48/14)]',
+  progressValue: 'text-xs',
   divider:
-    "flex items-center gap-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 before:h-px before:flex-1 before:bg-gray-200 before:content-[''] after:h-px after:flex-1 after:bg-gray-200 after:content-[''] dark:text-gray-400 dark:before:bg-gray-700 dark:after:bg-gray-700",
+    "flex items-center gap-2 text-xs text-gray-500 before:h-px before:flex-1 before:bg-gray-200 before:content-[''] after:h-px after:flex-1 after:bg-gray-200 after:content-[''] dark:text-gray-400 dark:before:bg-gray-700 dark:after:bg-gray-700",
   avatar:
-    'inline-flex h-[2.2rem] w-[2.2rem] items-center justify-center rounded-full bg-secondary-light-500 text-[length:calc(var(--dcf-font-size)*12.8/14)] font-semibold text-white dark:bg-secondary-light-400 dark:text-gray-950',
+    'inline-flex h-[2.2rem] w-[2.2rem] items-center justify-center rounded-full bg-secondary-light-500 text-xs font-semibold text-white dark:bg-secondary-light-400 dark:text-gray-950',
   spacer: 'block h-2',
   arrow: 'inline-flex flex-col items-center gap-[0.15rem] text-gray-500 dark:text-gray-400',
   arrowShaftDown: 'block h-[var(--arrow-length,26px)] w-0.5 bg-current',
   arrowShaftRight: 'block h-0.5 w-[var(--arrow-length,32px)] bg-current',
-  arrowLabel: 'text-[length:calc(var(--dcf-font-size)*11.2/14)]',
+  arrowLabel: 'text-xs',
   icon: 'inline-flex items-center justify-center',
   iconTile: 'h-8 w-8 rounded-lg bg-gray-100 dark:bg-white/[0.06]',
   iconTones: {
@@ -523,10 +464,10 @@ export const genuiNodeTheme = {
   blocks: 'm-0 flex flex-col gap-1',
   blocksTitle: 'text-xs text-gray-500 dark:text-gray-400',
   blocksRow: 'flex items-stretch gap-1',
-  blocksLabel: 'min-w-16 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 dark:text-gray-400',
+  blocksLabel: 'min-w-16 text-xs text-gray-500 dark:text-gray-400',
   blocksCells: 'flex flex-1 gap-0.5',
   blocksCell:
-    'flex min-h-[1.6rem] flex-1 flex-col items-center justify-center rounded px-1 py-[0.1rem] text-[length:calc(var(--dcf-font-size)*11.52/14)]',
+    'flex min-h-[1.6rem] flex-1 flex-col items-center justify-center rounded px-1 py-[0.1rem] text-xs',
   blocksCellBg: {
     fill: 'bg-primary-500/10 dark:bg-primary-400/10',
     outline:
@@ -537,37 +478,25 @@ export const genuiNodeTheme = {
     warning: 'bg-warning-500/20 dark:bg-warning-500/20',
     danger: 'bg-error-500/20 dark:bg-error-500/20',
   },
-  blocksCellSub: 'text-[length:calc(var(--dcf-font-size)*9.6/14)]',
+  blocksCellSub: 'text-xs',
   list: 'm-0 flex list-disc flex-col gap-[0.2rem] pl-[1.2rem]',
   tableWrap: 'overflow-x-auto',
   tableWrapProse: 'overflow-x-auto [&_td]:whitespace-normal',
   tableToolbar: 'mb-1 flex gap-1.5',
-  table: 'w-full border-collapse text-[length:calc(var(--dcf-font-size)*13.12/14)]',
+  table: 'w-full border-collapse text-sm',
   tableCellBase: TABLE_CELL_BASE,
   tableCellLeft: `${TABLE_CELL_BASE} text-left`,
   tableCellNum: `${TABLE_CELL_BASE} text-right tabular-nums`,
   tableCellDelta: `${TABLE_CELL_BASE} text-right`,
   tableCellDeltaNegative: `${TABLE_CELL_BASE} text-right text-error-700 dark:text-error-400`,
-  tableCellBadge: `${TABLE_CELL_BASE} text-left text-[length:calc(var(--dcf-font-size)*11.52/14)]`,
+  tableCellBadge: `${TABLE_CELL_BASE} text-left text-xs`,
   tableHeaderCell: `${TABLE_CELL_BASE} text-left`,
   tableFootCell: `${TABLE_CELL_BASE} text-left font-semibold`,
   meter:
     'inline-block h-[0.4rem] w-16 overflow-hidden rounded-full bg-gray-200 align-middle dark:bg-gray-700',
   meterFill: 'block h-full bg-secondary-light-500 dark:bg-secondary-light-400',
   ring:
-    'inline-flex h-[1.6rem] w-[1.6rem] items-center justify-center rounded-full border-2 border-secondary-light-500 text-[length:calc(var(--dcf-font-size)*9.92/14)] dark:border-secondary-light-400',
-  chartBars:
-    'm-0 flex list-none flex-col gap-1 p-0 [&>li]:grid [&>li]:grid-cols-[6rem_1fr_3rem] [&>li]:items-center [&>li]:gap-[0.4rem] [&>li]:text-[length:calc(var(--dcf-font-size)*12.48/14)]',
-  chartBarsTrack:
-    'h-[0.65rem] overflow-hidden rounded-full bg-primary-500/10 dark:bg-primary-400/10',
-  chartBarsFill: 'block h-full bg-secondary-light-500 dark:bg-secondary-light-400',
-  chartBarsValue: 'text-right tabular-nums',
-  donut: 'mx-auto my-2 h-[140px] w-[140px] rounded-full',
-  chartSvg:
-    'h-[140px] w-full text-secondary-light-500 dark:text-secondary-light-400',
-  legend: 'm-0 flex list-none flex-wrap gap-2 p-0 text-xs',
-  legendSwatch:
-    'mr-1 inline-block h-[0.6rem] w-[0.6rem] rounded-sm bg-secondary-light-500 dark:bg-secondary-light-400',
+    'inline-flex h-[1.6rem] w-[1.6rem] items-center justify-center rounded-full border-2 border-secondary-light-500 text-xs dark:border-secondary-light-400',
   tabsPanel: 'flex flex-col gap-2',
   steps: 'm-0 flex list-none flex-col gap-[0.4rem] p-0',
   stepsItem: 'flex items-start gap-2',
@@ -575,25 +504,22 @@ export const genuiNodeTheme = {
   stepsDotDone: 'mt-[0.3rem] h-[0.7rem] w-[0.7rem] rounded-full bg-success-500 dark:bg-success-400',
   stepsDotCurrent:
     'mt-[0.3rem] h-[0.7rem] w-[0.7rem] rounded-full bg-secondary-light-500 dark:bg-secondary-light-400',
-  stepsTitle: 'text-[length:calc(var(--dcf-font-size)*13.6/14)] font-medium',
-  stepsDesc: 'm-0 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-gray-500 dark:text-gray-400',
+  stepsTitle: 'text-sm font-medium',
+  stepsDesc: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   keyvalue: 'm-0 flex flex-col gap-[0.2rem]',
   keyvalueRow: 'grid grid-cols-[minmax(6rem,30%)_1fr] gap-2',
-  keyvalueTerm: 'text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-500 dark:text-gray-400',
-  keyvalueValue: 'm-0 text-[length:calc(var(--dcf-font-size)*12.8/14)]',
+  keyvalueTerm: 'text-xs text-gray-500 dark:text-gray-400',
+  keyvalueValue: 'm-0 text-xs',
   timeline:
     'm-0 flex list-none flex-col gap-2 border-l-2 border-gray-200 pl-3 dark:border-gray-700',
-  timelineTime: 'block text-[length:calc(var(--dcf-font-size)*11.2/14)] text-gray-500 dark:text-gray-400',
-  timelineTitle: 'text-[length:calc(var(--dcf-font-size)*13.6/14)] font-medium',
-  timelineDesc: 'm-0 text-[length:calc(var(--dcf-font-size)*12.48/14)] text-gray-500 dark:text-gray-400',
+  timelineTime: 'block text-xs text-gray-500 dark:text-gray-400',
+  timelineTitle: 'text-sm font-medium',
+  timelineDesc: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   tree: 'm-0 list-none pl-[0.8rem]',
   treeName:
     "before:mr-1 data-[type=dir]:before:content-['▸'] data-[type=file]:before:content-['•']",
   diff: 'flex flex-col gap-[0.4rem]',
   diffPath: 'font-mono text-xs',
-  diffOld: 'm-0 overflow-auto rounded-md bg-error-500/10 p-1.5 text-xs dark:bg-error-500/15',
-  diffNew: 'm-0 overflow-auto rounded-md bg-success-500/10 p-1.5 text-xs dark:bg-success-500/15',
-  code: 'm-0 overflow-auto rounded-lg bg-gray-100 p-2 font-mono text-xs text-gray-900 dark:bg-white/[0.06] dark:text-gray-100',
   segmented:
     'inline-flex overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700',
   segmentedOption:
@@ -601,13 +527,13 @@ export const genuiNodeTheme = {
   segmentedActive:
     'cursor-pointer border-0 bg-secondary-light-500 px-2.5 py-1.5 font-[inherit] text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-secondary-light-400 dark:text-gray-950 dark:focus-visible:outline-primary-400',
   choicesList: 'm-0 flex list-none flex-col gap-[0.3rem] p-0',
-  choicesItem: `${OPTION_BASE} flex flex-wrap items-start gap-[0.4rem] rounded-[10px] border-gray-200 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/10`,
-  choicesItemSelected: `${OPTION_BASE} flex flex-wrap items-start gap-[0.4rem] rounded-[10px] border-secondary-light-500 bg-white text-gray-900 ring-1 ring-secondary-light-500 dark:border-secondary-light-400 dark:bg-white/[0.03] dark:text-white dark:ring-secondary-light-400`,
+  choicesItem: terminalClasses.option,
+  choicesItemSelected: `${terminalClasses.option} ${terminalClasses.optionSelected}`,
   choicesLabelRecommended:
     "after:text-warning-700 after:content-['_★'] dark:after:text-warning-400",
   choicesHint: 'basis-full text-xs text-gray-500 dark:text-gray-400',
-  choicesReason: 'basis-full text-[length:calc(var(--dcf-font-size)*11.68/14)] text-error-700 dark:text-error-400',
-  choicesMeta: 'ml-auto text-[length:calc(var(--dcf-font-size)*11.52/14)] text-primary-700 dark:text-primary-300',
+  choicesReason: 'basis-full text-xs text-error-700 dark:text-error-400',
+  choicesMeta: 'ml-auto text-xs text-primary-700 dark:text-primary-300',
   submit: 'flex items-center gap-2',
   submitProgress: 'text-xs text-gray-500 dark:text-gray-400',
   button:
@@ -628,32 +554,30 @@ export const genuiNodeTheme = {
   linkPlain: 'text-inherit no-underline',
   figure: 'm-0 flex flex-col gap-1',
   image: 'max-w-full rounded-lg',
-  imageAlt: 'text-[length:calc(var(--dcf-font-size)*12.48/14)] font-medium',
-  imageCaption: 'text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 dark:text-gray-400',
+  imageAlt: 'text-xs font-medium',
+  imageCaption: 'text-xs text-gray-500 dark:text-gray-400',
   imageGroup: 'grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2',
   compareSide: 'grid grid-cols-2 gap-2',
   compareStack: 'flex flex-col gap-2',
   compareImage: 'max-h-[var(--compare-height,260px)] max-w-full rounded-lg object-contain',
   compareChip:
-    'self-start rounded-full bg-primary-500/10 px-2 py-[0.05rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] dark:bg-primary-400/10',
+    'self-start rounded-full bg-primary-500/10 px-2 py-[0.05rem] text-xs dark:bg-primary-400/10',
   media: 'w-full rounded-lg',
   entityImage: 'h-[72px] w-[72px] rounded-[10px] object-cover',
   carouselTrack: 'flex gap-2 overflow-x-auto pb-1',
   carouselSlide: 'flex-none',
-  entity:
-    'flex gap-[0.65rem] rounded-xl border border-gray-200 p-[0.65rem] dark:border-gray-700',
+  entity: 'flex gap-3',
   entityBody: 'flex flex-col gap-1',
-  entityName: 'm-0 text-[length:calc(var(--dcf-font-size)*15.2/14)]',
-  entityDesc: 'm-0 text-[length:calc(var(--dcf-font-size)*12.8/14)] text-gray-500 dark:text-gray-400',
+  entityDesc: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   entityActions: 'flex flex-wrap gap-1.5',
-  popoverSummary: 'cursor-pointer text-[length:calc(var(--dcf-font-size)*13.12/14)] font-medium',
-  popoverBody: 'mt-1 text-[length:calc(var(--dcf-font-size)*12.8/14)]',
+  popoverSummary: 'cursor-pointer text-sm font-medium',
+  popoverBody: 'mt-1 text-xs',
   quizQuestion: 'mt-0 mb-1.5 font-semibold',
   quizOptions: 'm-0 flex list-none flex-col gap-1 p-0',
-  quizOption: `${QUIZ_OPTION_BASE} border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white`,
-  quizOptionSelected: `${QUIZ_OPTION_BASE} border-secondary-light-500 bg-white text-gray-900 dark:border-secondary-light-400 dark:bg-white/[0.03] dark:text-white`,
-  quizOptionCorrect: `${QUIZ_OPTION_BASE} border-success-500 bg-success-500/10 text-gray-900 dark:border-success-400 dark:bg-success-500/15 dark:text-white`,
-  quizOptionWrong: `${QUIZ_OPTION_BASE} border-error-500 bg-error-500/10 text-gray-900 dark:border-error-400 dark:bg-error-500/15 dark:text-white`,
+  quizOption: terminalClasses.option,
+  quizOptionSelected: `${terminalClasses.option} ${terminalClasses.optionSelected}`,
+  quizOptionCorrect: `${terminalClasses.option} bg-success-500/10! dark:bg-success-500/15!`,
+  quizOptionWrong: `${terminalClasses.option} bg-error-500/10! dark:bg-error-500/15!`,
   quizResult: 'font-semibold',
   quizResultTones: {
     default: '',

@@ -32,7 +32,6 @@ export * from './genui-action.service';
 export * from './genui-asset-loader.service';
 export * from './genui-panel.service';
 export * from './i18n/genui-i18n';
-export * from './components/genui-node/genui-node.component';
 export * from './components/genui-svg/genui-svg.component';
 export * from './components/genui-visual/genui-visual.component';
 export * from './visual-document';

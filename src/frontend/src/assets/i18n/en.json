@@ -2291,6 +2291,44 @@
       "chat_navigation": {
         "aria": "Chat navigation",
         "jump": "Jump to message {index}: {title}"
+      },
+      "artifact_diff": {
+        "label": "Differences",
+        "caption": "Changes",
+        "added": "Added lines",
+        "removed": "Removed lines",
+        "mode": "View mode",
+        "side_by_side": "Side by side",
+        "inline": "Inline",
+        "previous": "Previous",
+        "current": "Current",
+        "no_changes": "No changes",
+        "added_line": "added",
+        "removed_line": "removed"
+      }
+    },
+    "chart": {
+      "loading": "Loading chart…",
+      "empty": "No data to display",
+      "load_error": "The chart could not be loaded",
+      "total": "Total",
+      "table_truncated": "Showing {shown} of {total} rows",
+      "aria_label": "{type} chart",
+      "type": {
+        "bar": "Bar",
+        "line": "Line",
+        "pie": "Pie",
+        "radial": "Radial"
+      },
+      "a11y": {
+        "legend_item": "Legend item",
+        "visible": "visible",
+        "hidden": "hidden",
+        "zoomed_in": "Zoomed in",
+        "zoomed_out": "Zoomed out",
+        "zoom_reset": "Zoom reset",
+        "panned_left": "Panned left",
+        "panned_right": "Panned right"
       }
     }
   }

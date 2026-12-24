@@ -2,9 +2,11 @@ import { ElementRef, isSignal, signal, type WritableSignal } from '@angular/core
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
-import { GenuiBlockState } from '../../render-context';
-import type { GenuiNode } from '../../types';
-import { GenuiNodeComponent } from './genui-node.component';
+import {
+  GenuiBlockState,
+  type GenuiNode,
+} from '@harness/gen-ui';
+import { DcfHarnessGenUiNodeComponent } from './node.component';
 import { genuiNodeTheme } from './theme';
 
 type StepState = 'done' | 'current' | 'todo';
@@ -27,7 +29,7 @@ interface Harness {
   selectedChoiceLabels: NodeProto['selectedChoiceLabels'];
 }
 
-const proto = GenuiNodeComponent.prototype as unknown as NodeProto;
+const proto = DcfHarnessGenUiNodeComponent.prototype as unknown as NodeProto;
 
 function makeHarness(node: unknown): { harness: Harness; state: GenuiBlockState; selected: WritableSignal<string[]> } {
   const state = new GenuiBlockState();
@@ -55,7 +57,7 @@ const SINGLE_GROUP = {
   items: [{ label: 'Free' }, { label: 'Pro' }],
 };
 
-describe('GenuiNodeComponent grouped choices', () => {
+describe('DcfHarnessGenUiNodeComponent grouped choices', () => {
   it('writes an ungraded multi group into multiAnswers', () => {
     const { harness, state } = makeHarness(MULTI_GROUP);
     expect(proto.isGroupedMulti.call(harness)).toBe(true);
@@ -150,7 +152,7 @@ describe('GenuiNodeComponent grouped choices', () => {
   });
 });
 
-describe('GenuiNodeComponent stepState', () => {
+describe('DcfHarnessGenUiNodeComponent stepState', () => {
   it('keeps every step neutral when `current` is omitted', () => {
     const { harness } = makeHarness({ type: 'steps', steps: [{ title: 'a' }, { title: 'b' }, { title: 'c' }] });
     for (const index of [0, 1, 2]) {
@@ -176,8 +178,9 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
     provide: NgxMediaService,
     useValue: {
       isDarkModeSignal: mediaDark,
-      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
-        host.nativeElement.classList.toggle(name, enabled),
+      // Library controls hand the element itself, the renderers their `ElementRef`.
+      toggleClass: (host: ElementRef<HTMLElement> | HTMLElement, name: string, enabled: boolean) =>
+        ((host as ElementRef<HTMLElement>).nativeElement ?? (host as HTMLElement)).classList?.toggle(name, enabled),
     },
   };
 }
@@ -185,8 +188,8 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
 function mountNode(
   node: GenuiNode,
   state: GenuiBlockState = new GenuiBlockState()
-): ComponentFixture<GenuiNodeComponent> {
-  const fixture = TestBed.createComponent(GenuiNodeComponent);
+): ComponentFixture<DcfHarnessGenUiNodeComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessGenUiNodeComponent);
   fixture.componentRef.setInput('node', node);
   fixture.componentRef.setInput('state', state);
   fixture.componentRef.setInput('depth', 0);
@@ -194,16 +197,18 @@ function mountNode(
   return fixture;
 }
 
-function el(fixture: ComponentFixture<GenuiNodeComponent>): HTMLElement {
+function el(fixture: ComponentFixture<DcfHarnessGenUiNodeComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
-describe('GenuiNodeComponent render contract', () => {
-  beforeEach(() => {
+describe('DcfHarnessGenUiNodeComponent render contract', () => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [GenuiNodeComponent, TranslateModule.forRoot()],
+      imports: [DcfHarnessGenUiNodeComponent, TranslateModule.forRoot()],
       providers: [mediaProvider()],
     });
+    // The deferred library components give the template asynchronous metadata.
+    await TestBed.compileComponents();
   });
 
   afterEach(() => {
@@ -250,7 +255,7 @@ describe('GenuiNodeComponent render contract', () => {
     expect(
       el(fixture).querySelector('[data-testid="genui-card"] [data-testid="genui-text"]')?.textContent?.trim()
     ).toBe('child leaf');
-    expect(el(fixture).querySelector('[data-testid="genui-card"] ngx-decaf-genui-node')).not.toBeNull();
+    expect(el(fixture).querySelector('[data-testid="genui-card"] ngx-decaf-harness-gen-ui-node')).not.toBeNull();
   });
 
   it('renders the gate slot and aria-disabled for an unmet enableWhen', () => {
@@ -356,7 +361,81 @@ describe('GenuiNodeComponent render contract', () => {
     expect(input?.value).toBe('2026-12-31');
   });
 
+  async function drawn(node: unknown): Promise<HTMLElement> {
+    const fixture = mountNode(node as GenuiNode);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return el(fixture);
+  }
+
+  const TEXT = { type: 'text', content: 'leaf' };
+  const DATA = [{ label: 'A', value: 1 }, { label: 'B', value: 2 }];
+  const IMAGE = 'https://example.com/a.png';
+  /** One case per block type of the library table: the node, its component and what a hand-drawn one would leave. */
+  const LIBRARY: [string, unknown, string, string][] = [
+    ['card', { type: 'card', title: 'T', items: [TEXT] }, 'ngx-decaf-card', 'section, h4'],
+    ['entity-card', { type: 'entity-card', name: 'Ada' }, 'ngx-decaf-card', 'article, h4'],
+    ['progress bar', { type: 'progress', value: 40 }, 'ngx-decaf-progress', ':not(ngx-decaf-progress *)[role="progressbar"]'],
+    ['progress ring', { type: 'progress', variant: 'ring', value: 40 }, 'ngx-decaf-apex-radial-chart', 'circle'],
+    ['chart bars', { type: 'chart', kind: 'bars', data: DATA }, 'ngx-decaf-apex-bar-chart', 'ul'],
+    ['chart line', { type: 'chart', kind: 'line', data: DATA }, 'ngx-decaf-apex-line-chart', 'ul'],
+    ['chart donut', { type: 'chart', kind: 'donut', data: DATA }, 'ngx-decaf-apex-pie-chart', 'ul'],
+    ['code', { type: 'code', code: 'a()', lang: 'ts' }, 'ngx-decaf-chat-code-block', ':not(ngx-decaf-chat-code-block *)pre'],
+    ['json', { type: 'json', value: { a: 1 } }, 'ngx-decaf-chat-code-block', ':not(ngx-decaf-chat-code-block *)pre'],
+    ['diff', { type: 'diff', diffs: [{ path: 'a.ts', oldText: 'a', newText: 'b' }] }, 'ngx-decaf-chat-artifact-diff', 'pre'],
+    ['callout', { type: 'callout', content: 'c' }, 'ngx-decaf-alert', '[role="note"]'],
+    ['badge', { type: 'badge', label: 'b' }, 'ngx-decaf-badge', 'mark'],
+    ['button', { type: 'button', label: 'b', action: 'a' }, 'ngx-decaf-button', ':not(ngx-decaf-button *)button'],
+    ['tabs', { type: 'tabs', tabs: [{ label: 'One', items: [TEXT] }] }, 'ngx-decaf-tab', ':not(ngx-decaf-tab *)[role="tab"]'],
+    ['input', { type: 'input', id: 'i', label: 'l' }, 'ngx-decaf-input', ':not(ngx-decaf-input *)input'],
+    ['textarea', { type: 'textarea', id: 't' }, 'ngx-decaf-text-area', ':not(ngx-decaf-text-area *)textarea'],
+    ['select', { type: 'select', id: 's', options: ['x'] }, 'ngx-decaf-select', ':not(ngx-decaf-select *)select'],
+    ['checkbox', { type: 'checkbox', label: 'c' }, 'ngx-decaf-checkbox', ':not(ngx-decaf-checkbox *)input'],
+    ['radio', { type: 'radio', options: ['x'] }, 'ngx-decaf-radio', ':not(ngx-decaf-radio *)input'],
+    ['slider', { type: 'slider', id: 'r' }, 'ngx-decaf-range', ':not(ngx-decaf-range *)input'],
+    ['image', { type: 'image', src: IMAGE, alt: 'i' }, 'ngx-decaf-image', ':not(ngx-decaf-image *)img'],
+    ['choices', { type: 'choices', items: [{ label: 'x' }] }, 'ngx-decaf-button', ':not(ngx-decaf-button *)button'],
+    ['quiz', { type: 'quiz', question: 'q', options: [{ label: 'x' }] }, 'ngx-decaf-button', ':not(ngx-decaf-button *)button'],
+  ];
+
+  it.each(LIBRARY)('GU16: draws %s with its library component and nothing by hand', async (_name, node, library, hand) => {
+    const root = await drawn(node);
+
+    expect(root.querySelector(library), library).not.toBeNull();
+    expect(root.querySelector(hand), hand).toBeNull();
+  });
+
+  it.each([
+    ['choices', { type: 'choices', items: [{ label: 'x' }] }],
+    ['quiz', { type: 'quiz', question: 'q', options: [{ label: 'x' }] }],
+  ])('GU16: draws the rows of %s with the option classes of the terminal look', async (_name, node) => {
+    const button = (await drawn(node)).querySelector('ngx-decaf-button button')!;
+
+    for (const token of ['rounded-sm', 'px-2', 'py-1', 'hover:bg-gray-100']) {
+      expect(button.classList.contains(token), token).toBe(true);
+    }
+  });
+
+  it('GU17: a card holds its children in ngx-decaf-card with p-3 on the body and on the title', async () => {
+    const root = await drawn({ type: 'card', title: 'Totals', items: [TEXT] });
+    const card = root.querySelector('ngx-decaf-card[size], ngx-decaf-card')!;
+    const body = card.querySelector('[data-testid="genui-card-body"]')!;
+
+    expect(body.textContent).toContain('leaf');
+    expect(body.parentElement!.parentElement!.classList.contains('p-3')).toBe(true);
+    expect(card.querySelector('h3')!.parentElement!.classList.contains('p-3')).toBe(true);
+    expect(card.querySelector('.p-6')).toBeNull();
+  });
+
+  it('GU18: the hero node draws no border and no gradient', async () => {
+    const root = await drawn({ type: 'hero', title: 'Total', value: '42' });
+    const classes = Array.from(root.querySelectorAll('*')).flatMap((node) => Array.from(node.classList));
+
+    expect(root.textContent).toContain('42');
+    expect(classes.filter((token) => /(^|:)(border|bg-linear|bg-gradient|from-|to-)/.test(token))).toEqual([]);
+  });
+
   it('registers with the rendering engine under its tag', () => {
-    expect(NgxRenderingEngine.components('ngx-decaf-genui-node').constructor).toBe(GenuiNodeComponent);
+    expect(NgxRenderingEngine.components('ngx-decaf-harness-gen-ui-node').constructor).toBe(DcfHarnessGenUiNodeComponent);
   });
 });

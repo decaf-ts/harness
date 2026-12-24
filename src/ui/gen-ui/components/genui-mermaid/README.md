@@ -92,7 +92,7 @@ utilities in `theme.ts`.
   `@use "../genui-palette"` + `@include genui-palette.dark-palette`.
 - **The render id is module-sequential** (`genui-mermaid-<n>`): never pin a literal id in a
   consumer test.
-- **`genui.module.ts` does not list this component.** The entry export and `GenuiNodeComponent`
+- **`genui.module.ts` does not list this component.** The entry export and `DcfHarnessGenUiNodeComponent`
   import are its consumers; `@Dynamic()` registers the tag for the engine registry.
 - **The engine is the trust anchor, not the input.** `securityLevel: 'strict'` treats the source
   as untrusted data; the root check guards the engine's own output.

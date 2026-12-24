@@ -29,7 +29,7 @@ The `agent` entry point uses `ngx-decaf-harness-gen-ui-fence` for text parts and
 `ngx-decaf-harness-gen-ui-block` for `meta.presentationMeta` on `render_ui` tool rows.
 `ngx-decaf-harness-gen-ui-fence` is rendered by `DcfHarnessGenUiFenceComponent` (`components/genui-fence/`), which
 splits the message and re-emits each inline block's outputs; every block node is rendered by
-`GenuiNodeComponent` (`components/genui-node/`), the switch over the whole node vocabulary.
+`DcfHarnessGenUiNodeComponent` (`components/genui-node/`), the switch over the whole node vocabulary.
 `DcfHarnessGenUiFenceComponent` derives one render context per GenUI fence segment through the exported
 `genuiSegmentContext` helper (`render-context.ts`): a single-fence part keeps its base
 `blockId`/`specId`, while a multi-fence part suffixes `specId` with the segment index so each
@@ -151,7 +151,7 @@ hooks from their folder `theme.ts`, keep their stylesheets layout-only, compile 
 `@Dynamic()`/`IDecafComponent`.
 
 The fence and node renderers follow it too: `DcfHarnessGenUiFenceComponent` (`components/genui-fence/`) and
-`GenuiNodeComponent` (`components/genui-node/`) take their class hooks from their folder `theme.ts`
+`DcfHarnessGenUiNodeComponent` (`components/genui-node/`) take their class hooks from their folder `theme.ts`
 (four fence slots, three node slots), resolve every colour through the same token chain with the
 `_genui-palette.scss` mixin compiled in, and keep the per-type node hooks as rendering vocabulary.
 GenUI table cells share `TABLE_CELL_BASE`, which carries the `hover:bg-gray-50 dark:hover:bg-white/5`
@@ -223,7 +223,7 @@ still loaded lazily.
 The `diagram` kind is rendered by `GenuiDiagramComponent`
 (`components/genui-diagram/`), exported from the entry point with `@Dynamic()`,
 the `IDecafComponent` surface, its folder `theme.ts` and its own story set under
-`src/stories/gen-ui/`; `GenuiNodeComponent` imports it directly and `GenuiModule`
+`src/stories/gen-ui/`; `DcfHarnessGenUiNodeComponent` imports it directly and `GenuiModule`
 does not list it.
 
 The `echart` kind is rendered by `GenuiEchartComponent` (`components/genui-echart/`),

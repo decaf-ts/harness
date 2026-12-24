@@ -2196,6 +2196,44 @@
       "chat_navigation": {
         "aria": "Navegação do chat",
         "jump": "Ir para a mensagem {index}: {title}"
+      },
+      "artifact_diff": {
+        "label": "Diferenças",
+        "caption": "Alterações",
+        "added": "Linhas adicionadas",
+        "removed": "Linhas removidas",
+        "mode": "Modo de exibição",
+        "side_by_side": "Lado a lado",
+        "inline": "Em linha",
+        "previous": "Anterior",
+        "current": "Atual",
+        "no_changes": "Sem alterações",
+        "added_line": "adicionada",
+        "removed_line": "removida"
+      }
+    },
+    "chart": {
+      "loading": "Carregando o gráfico…",
+      "empty": "Sem dados para exibir",
+      "load_error": "Não foi possível carregar o gráfico",
+      "total": "Total",
+      "table_truncated": "Exibindo {shown} de {total} linhas",
+      "aria_label": "Gráfico de {type}",
+      "type": {
+        "bar": "barras",
+        "line": "linhas",
+        "pie": "pizza",
+        "radial": "anel"
+      },
+      "a11y": {
+        "legend_item": "Item da legenda",
+        "visible": "visível",
+        "hidden": "oculto",
+        "zoomed_in": "Zoom aproximado",
+        "zoomed_out": "Zoom afastado",
+        "zoom_reset": "Zoom restaurado",
+        "panned_left": "Deslocado para a esquerda",
+        "panned_right": "Deslocado para a direita"
       }
     }
   }

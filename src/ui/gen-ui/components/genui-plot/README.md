@@ -87,7 +87,7 @@ selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
 The component's presentation lives as palette utilities in `theme.ts` (muted step
 `text-gray-600 dark:text-gray-400`, surfaces `bg-gray-50 dark:bg-white/[0.06]`), so the hosting
-`GenuiNodeComponent` stylesheet cannot interfere. Series colours stay in the component's palette
+`DcfHarnessGenUiNodeComponent` stylesheet cannot interfere. Series colours stay in the component's palette
 token chains and the stylesheet keeps only the dark chart-4 custom-property override plus the
 palette mixin.
 
@@ -104,7 +104,7 @@ palette mixin.
   tokens compile.
 - **`GENUI_LIMITS` caps are not applied here.** The current renderer does not clamp `series` or
   `params`; the schema/guard side owns the caps. Adding a clamp is a behavior change, not a port.
-- **`genui.module.ts` does not list this component.** The entry export and `GenuiNodeComponent`
+- **`genui.module.ts` does not list this component.** The entry export and `DcfHarnessGenUiNodeComponent`
   import are its consumers; `@Dynamic()` registers the tag for the engine registry.
 
 ## Spec

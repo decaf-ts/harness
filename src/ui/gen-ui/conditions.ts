@@ -101,7 +101,7 @@ export function isNodeVisible(node: GenuiNode, state: GenuiConditionState): bool
  * @description Decide whether a node should be interactive
  * @summary A node without `enableWhen` is always enabled; otherwise the
  * predicate is evaluated against current state. Disabled nodes still render so
- * the user can see why they are gated ({@link GenuiNodeComponent.gated}).
+ * the user can see why they are gated ({@link DcfHarnessGenUiNodeComponent.gated}).
  * @param {GenuiNode} node The node to test.
  * @param {GenuiConditionState} state Current field and answer values.
  * @returns {boolean} `true` when the node accepts interaction.

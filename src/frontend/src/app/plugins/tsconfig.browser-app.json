@@ -92,7 +92,6 @@
     "../../../../../plugins/chat/src/ui/**/*.ts",
     "../../../../../plugins/chat/src/shared/**/*.ts",
     "../../../../../plugins/gen-ui/src/ui/**/*.ts",
-    "../../../../../plugins/gen-ui/src/shared/**/*.ts",
     "../../../../../plugins/voice/src/ui/**/*.ts",
     "../../../../../plugins/voice/src/shared/**/*.ts"
   ],

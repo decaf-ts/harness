@@ -89,7 +89,7 @@ Data hooks: `data-variant` (figure), `data-kind` (edge), `data-type` (node). The
   violation. The stylesheet keeps only host geometry and compiles `_genui-palette.scss`.
 - **`styleFor`, `paintClass` and `edgeClass` stay public.** The template and the spec call them.
 - **The diagram is not part of `GenuiModule`.** It is exported by the entry point and imported
-  directly by `GenuiNodeComponent`; adding it to the NgModule is an unrequested public API change.
+  directly by `DcfHarnessGenUiNodeComponent`; adding it to the NgModule is an unrequested public API change.
 - **No `ChangeDetectionStrategy` is added** (program policy). The renderer does not fetch,
   persist or seed anything; `node` is caller supplied.
 

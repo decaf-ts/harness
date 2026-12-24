@@ -3,13 +3,15 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { provideGenui } from '../../genui.config';
-import { GenuiPanelService } from '../../genui-panel.service';
-import { GENUI_LIMITS } from '../../limits';
-import type { GenuiRenderContext } from '../../render-context';
-import type { GenuiSpec } from '../../types';
-import { DcfHarnessGenUiBlockComponent } from '@decaf-ts/harness-genui/ui';
-import { DcfHarnessGenUiPanelDockComponent } from '@decaf-ts/harness-genui/ui';
+import {
+  provideGenui,
+  GenuiPanelService,
+  GENUI_LIMITS,
+  type GenuiRenderContext,
+  type GenuiSpec,
+} from '@harness/gen-ui';
+import { DcfHarnessGenUiBlockComponent } from '../block/block.component';
+import { DcfHarnessGenUiPanelDockComponent } from '../panel-dock/panel-dock.component';
 
 // jsdom's global `getComputedStyle` stub has no `getPropertyValue`, so the
 // iframe `load` theme relay would throw during the async load event; stubbing

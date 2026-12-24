@@ -1,12 +1,10 @@
 import { NgModule } from '@angular/core';
-import { GenuiNodeComponent } from './components/genui-node/genui-node.component';
 import { GenuiVisualComponent } from './components/genui-visual/genui-visual.component';
 import { GenuiGanttComponent } from './components/genui-gantt/genui-gantt.component';
 import { GenuiScheduleComponent } from './components/genui-schedule/genui-schedule.component';
 import { GenuiSocialPostComponent } from './components/genui-social-post/genui-social-post.component';
 
 const COMPONENTS = [
-  GenuiNodeComponent,
   GenuiVisualComponent,
   GenuiScheduleComponent,
   GenuiGanttComponent,

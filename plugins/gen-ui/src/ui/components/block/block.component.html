@@ -20,7 +20,7 @@
   } @else {
     <div [class]="theme.items" data-slot="items" [ngStyle]="{ gap: (spec().gap ?? 16) + 'px' }">
       @for (item of spec().items; track $index) {
-        <ngx-decaf-genui-node [node]="item" [state]="state" [depth]="0" />
+        <ngx-decaf-harness-gen-ui-node [node]="item" [state]="state" [depth]="0" />
       }
     </div>
   }

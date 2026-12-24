@@ -24,7 +24,7 @@
         @case ("row") {
           <div [class]="rowClass(node())" data-testid="genui-row" [attr.data-justify]="n().justify ?? 'start'">
             @for (child of children(node()); track $index) {
-              <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+              <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
             }
             @if (n().spacer) { <span [class]="theme.rowSpacer"></span> }
           </div>
@@ -39,7 +39,7 @@
             }"
           >
             @for (child of children(node()); track $index) {
-              <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+              <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
             }
           </div>
         }
@@ -56,27 +56,29 @@
                 data-testid="genui-grid-cell"
                 [ngStyle]="{ gridColumn: 'span ' + ($any(child).span ?? 1) }"
               >
-                <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+                <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
               </div>
             }
           </div>
         }
 
         @case ("card") {
-          <section
-            [class]="cardClass(node())"
+          <ngx-decaf-card
+            size="small"
+            [title]="n().title ?? ''"
+            [theme]="cardThemeOverride"
+            [className]="cardClass(node())"
             data-testid="genui-card"
             [attr.data-tone]="n().tone ?? null"
-            [ngStyle]="{ 'border-color': n().accent ?? null }"
+            [ngStyle]="{ '--card-accent': n().accent ?? null }"
           >
             @if (n().eyebrow) { <p [class]="theme.cardEyebrow" data-testid="genui-card-eyebrow">{{ n().eyebrow }}</p> }
-            @if (n().title) { <h4 [class]="theme.cardTitle" data-testid="genui-card-title">{{ n().title }}</h4> }
             <div [class]="theme.cardBody" data-testid="genui-card-body">
               @for (child of children(node()); track $index) {
-                <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+                <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
               }
             </div>
-          </section>
+          </ngx-decaf-card>
         }
 
         @case ("callout") {
@@ -131,32 +133,25 @@
         }
 
         @case ("progress") {
-          <div [class]="progressClass(node())">
-            @if (n().variant === "ring") {
-              <svg [class]="theme.progressRingSvg" viewBox="0 0 36 36" role="img" [attr.aria-label]="n().label ?? 'progress'">
-                <circle cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="3" opacity="0.15"></circle>
-                <circle cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="3"
-                  [attr.stroke-dasharray]="(n().value ?? 0) + ' 100'" stroke-linecap="round"></circle>
-              </svg>
-              <span [class]="theme.progressValue">{{ n().valueLabel ?? n().value + '%' }}</span>
-            } @else {
-              @if (n().label) { <span [class]="theme.progressLabel">{{ n().label }}</span> }
-              <div
-                [class]="theme.progressTrack"
-                role="progressbar"
-                [attr.aria-label]="n().label ?? 'progress'"
-                [attr.aria-valuenow]="n().value"
-                aria-valuemin="0"
-                aria-valuemax="100"
-              >
-                <span [class]="theme.progressFill" [ngStyle]="{ width: (n().value ?? 0) + '%' }"></span>
-                @if (n().target !== undefined) {
-                  <span [class]="theme.progressTarget" [ngStyle]="{ left: (n().target ?? 0) + '%' }"></span>
-                }
-              </div>
-              <span [class]="theme.progressValue">{{ n().valueLabel ?? n().value + '%' }}</span>
+          @if (n().variant === "ring") {
+            <div [class]="theme.progressRing">
+              @defer (on immediate) {
+                <ngx-decaf-apex-radial-chart [data]="ringRows()" [height]="160" />
+              }
+              @if (n().valueLabel) { <span [class]="theme.progressValue">{{ n().valueLabel }}</span> }
+            </div>
+          } @else {
+            <ngx-decaf-progress
+              [value]="n().value ?? 0"
+              [label]="n().label"
+              [labelPosition]="n().valueLabel ? 'above' : 'outside'"
+              [ariaLabel]="n().label ?? 'progress'"
+            />
+            @if (n().valueLabel) { <span [class]="theme.progressValue">{{ n().valueLabel }}</span> }
+            @if (n().target !== undefined) {
+              <span [class]="theme.progressValue">{{ t("block.progressTarget", { percent: n().target }) }}</span>
             }
-          </div>
+          }
         }
 
         @case ("divider") {
@@ -228,7 +223,7 @@
           <ul [class]="theme.list">
             @for (item of listItems(node()); track $index) {
               @if (isNodeItem(item)) {
-                <li><ngx-decaf-genui-node [node]="asNode(item)" [state]="state()" [depth]="depth() + 1" /></li>
+                <li><ngx-decaf-harness-gen-ui-node [node]="asNode(item)" [state]="state()" [depth]="depth() + 1" /></li>
               } @else {
                 <li>{{ listText(item) }}</li>
               }
@@ -314,36 +309,18 @@
         }
 
         @case ("chart") {
-          @if (chartData(node()).length === 0) {
+          @if (chartRows().length === 0) {
             <p [class]="theme.empty">{{ t("chart.empty") }}</p>
-          } @else if (n().kind === "donut") {
-            <div [class]="theme.donut" [ngStyle]="{ background: donutGradient(node()) }" role="img" [attr.aria-label]="'chart'"></div>
-            <ul [class]="theme.legend">
-              @for (datum of chartData(node()); track $index) {
-                <li><span [class]="theme.legendSwatch" [ngStyle]="{ background: datum.color ?? null }"></span>{{ datum.label }} — {{ datum.value }}</li>
-              }
-            </ul>
-          } @else if (n().kind === "line") {
-            <svg [class]="theme.chartSvg" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" [attr.aria-label]="'chart'">
-              <path [attr.d]="linePath(node())" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"></path>
-            </svg>
-            <ul [class]="theme.legend">
-              @for (datum of chartData(node()); track $index) {
-                <li>{{ datum.label }} — {{ datum.value }}</li>
-              }
-            </ul>
           } @else {
-            <ul [class]="theme.chartBars" [attr.data-horizontal]="n().horizontal ? 'true' : null">
-              @for (datum of chartData(node()); track $index) {
-                <li>
-                  <span>{{ datum.label }}</span>
-                  <span [class]="theme.chartBarsTrack">
-                    <span [class]="theme.chartBarsFill" [ngStyle]="{ width: barWidth(node(), datum.value) + '%', background: datum.color ?? null }"></span>
-                  </span>
-                  <span [class]="theme.chartBarsValue">{{ datum.value }}</span>
-                </li>
+            @defer (on immediate) {
+              @if (n().kind === "donut") {
+                <ngx-decaf-apex-pie-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" />
+              } @else if (n().kind === "line") {
+                <ngx-decaf-apex-line-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" />
+              } @else {
+                <ngx-decaf-apex-bar-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" />
               }
-            </ul>
+            }
           }
         }
 
@@ -355,7 +332,7 @@
             <ng-template let-index="index">
               <div [class]="theme.tabsPanel">
                 @for (child of n().tabs[index].items; track $index) {
-                  <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+                  <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
                 }
               </div>
             </ng-template>
@@ -408,7 +385,7 @@
                   <ul [class]="theme.tree">
                     @for (child of item.children; track $index) {
                       @if (isNodeItem(child)) {
-                        <li><ngx-decaf-genui-node [node]="asNode(child)" [state]="state()" [depth]="depth() + 1" /></li>
+                        <li><ngx-decaf-harness-gen-ui-node [node]="asNode(child)" [state]="state()" [depth]="depth() + 1" /></li>
                       }
                     }
                   </ul>
@@ -423,19 +400,24 @@
             @for (diff of n().diffs; track $index) {
               <div>
                 <span [class]="theme.diffPath">{{ diff.path }}</span>
-                @if (diff.oldText !== null) { <pre [class]="theme.diffOld">{{ diff.oldText }}</pre> }
-                <pre [class]="theme.diffNew">{{ diff.newText }}</pre>
+                @defer (on immediate) {
+                  <ngx-decaf-chat-artifact-diff [previous]="diff.oldText ?? ''" [current]="diff.newText" mode="inline" [showToggle]="false" />
+                }
               </div>
             }
           </div>
         }
 
         @case ("json") {
-          <pre [class]="theme.code">{{ stringify(n().value) }}</pre>
+          @defer (on immediate) {
+            <ngx-decaf-chat-code-block [code]="stringify(n().value)" language="json" />
+          }
         }
 
         @case ("code") {
-          <pre [class]="theme.code" [attr.data-lang]="n().lang ?? null"><code>{{ n().code }}</code></pre>
+          @defer (on immediate) {
+            <ngx-decaf-chat-code-block [code]="n().code" [language]="n().lang ?? null" />
+          }
         }
 
         @case ("copy") {
@@ -450,7 +432,9 @@
               {{ copied() === "copy" ? t("copy.copied") : (n().label ?? t("copy.button")) }}
             </ngx-decaf-button>
             @if (n().expandable) {
-              <pre [class]="theme.code">{{ n().text }}</pre>
+              @defer (on immediate) {
+                <ngx-decaf-chat-code-block [code]="n().text" [showHeader]="false" />
+              }
             }
           </div>
         }
@@ -461,7 +445,7 @@
               <details>
                 <summary>{{ item.title }}</summary>
                 @for (child of item.items; track $index) {
-                  <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+                  <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
                 }
               </details>
             }
@@ -878,7 +862,7 @@
             <div [class]="theme.carouselTrack">
               @for (child of children(node()); track $index) {
                 <div [class]="theme.carouselSlide" [ngStyle]="{ 'min-width': (n().itemWidth ?? 240) + 'px' }">
-                  <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+                  <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
                 </div>
               }
             </div>
@@ -886,12 +870,12 @@
         }
 
         @case ("entity-card") {
-          <article [class]="theme.entity">
+          <ngx-decaf-card size="small" [title]="n().name" [theme]="cardThemeOverride" data-testid="genui-entity-card">
+            <div [class]="theme.entity">
             @if (safeUrl(n().image); as src) {
               <ngx-decaf-image [src]="src" [alt]="n().imageAlt ?? n().name" [className]="theme.entityImage"></ngx-decaf-image>
             }
             <div [class]="theme.entityBody">
-              <h4 [class]="theme.entityName">{{ n().name }}</h4>
               @if (n().description) { <p [class]="theme.entityDesc">{{ n().description }}</p> }
               @if (n().metadata) {
                 <dl [class]="theme.keyvalue">
@@ -918,7 +902,8 @@
                 </div>
               }
             </div>
-          </article>
+            </div>
+          </ngx-decaf-card>
         }
 
         @case ("popover") {

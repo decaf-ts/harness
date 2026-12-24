@@ -16,13 +16,13 @@ import {
   type GenuiOpenLinkEvent,
   type GenuiRenderContext,
   type GenuiSpec,
-  GenuiNodeComponent,
 } from '@harness/gen-ui';
 import { DcfHarnessGenUiActionProvenanceComponent } from '../action-provenance/action-provenance.component';
+import { DcfHarnessGenUiNodeComponent } from '../node/node.component';
 
 /**
  * @description Renders one GenUI spec and owns its interaction state
- * @summary Wraps a {@link GenuiNodeComponent} tree with a
+ * @summary Wraps a {@link DcfHarnessGenUiNodeComponent} tree with a
  * {@link GenuiBlockState}, restores/persists state through
  * {@link loadBlockState}/{@link saveBlockState}, collects password field ids via
  * {@link collectSecretIds}, and forwards actions to both the host `action`
@@ -47,7 +47,7 @@ import { DcfHarnessGenUiActionProvenanceComponent } from '../action-provenance/a
   selector: 'ngx-decaf-harness-gen-ui-block',
   templateUrl: './block.component.html',
   styleUrl: './block.component.scss',
-  imports: [NgStyle, DcfBadgeComponent, GenuiNodeComponent, DcfHarnessGenUiActionProvenanceComponent],
+  imports: [NgStyle, DcfBadgeComponent, DcfHarnessGenUiNodeComponent, DcfHarnessGenUiActionProvenanceComponent],
   providers: [GenuiActionService],
   standalone: true,
 })

@@ -175,7 +175,7 @@ describe('DcfHarnessGenUiBlockComponent', () => {
     expect(callout?.textContent).toContain('Careful');
     expect(callout?.textContent).toContain('Check the totals.');
 
-    expect(text(fixture, '[data-testid="genui-card-title"]')).toBe('Card title');
+    expect(text(fixture, '[data-testid="genui-card"] h3')).toBe('Card title');
     expect(text(fixture, '[data-testid="genui-card-eyebrow"]')).toBe('Eyebrow');
     expect(text(fixture, '[data-testid="genui-card-body"] [data-testid="genui-text"]')).toBe('Card body');
 
@@ -256,6 +256,68 @@ describe('DcfHarnessGenUiBlockComponent', () => {
     fixture.detectChanges();
 
     expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-action-provenance [data-slot="root"]')?.getAttribute('data-status')).toBe('sent');
+  });
+
+  it('GU19: keeps the selection, the grading and the action of choices and quiz', () => {
+    const fixture = mount({
+      items: [
+        { type: 'choices', mode: 'multi', items: [{ label: 'Alpha' }, { label: 'Beta' }], submit: 'Send', action: 'pick' },
+        { type: 'quiz', question: '2+2?', options: [{ label: '3' }, { label: '4', correct: true }], action: 'quiz' },
+      ],
+    });
+    const actions: unknown[] = [];
+    fixture.componentInstance.action.subscribe((event) => actions.push([event.name, event.payload]));
+    const button = (label: string): HTMLButtonElement =>
+      Array.from(el(fixture).querySelectorAll('button')).find((node) => node.textContent?.trim().startsWith(label))!;
+
+    button('Alpha').click();
+    fixture.detectChanges();
+    expect(button('Alpha').getAttribute('aria-pressed')).toBe('true');
+    button('Send').click();
+    button('3').click();
+    fixture.detectChanges();
+    (el(fixture).querySelector('[data-testid="genui-quiz-submit"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(text(fixture, '[data-testid="genui-quiz-result"]')).toBe('Incorrect');
+    expect(button('4').classList.contains('bg-success-500/10!')).toBe(true);
+    expect(button('3').classList.contains('bg-error-500/10!')).toBe(true);
+    expect(actions).toEqual([
+      ['pick', { question: '', selected: ['Alpha'], mode: 'multi' }],
+      ['quiz', { type: 'quiz', question: '2+2?', answer: '3', correct: false }],
+    ]);
+  });
+
+  it('GU20: stores a changed field under its id, read by computed, the condition and submit', () => {
+    const fixture = mount({
+      computed: [{ id: 'double', expr: 'qty * 2' }],
+      items: [
+        { type: 'input', id: 'qty', label: 'Quantity', value: '' },
+        { type: 'table', columns: ['Double'], rows: [[{ $computed: 'double' }]] },
+        { type: 'text', content: 'Ready', when: { field: 'qty', op: 'eq', value: '21' } },
+        { type: 'submit', action: 'order' },
+      ],
+    } as unknown as GenuiSpec);
+    const actions: unknown[] = [];
+    fixture.componentInstance.action.subscribe((event) => actions.push(event.payload['fields']));
+    const input = el(fixture).querySelector('[data-testid="genui-input"] input') as HTMLInputElement;
+    input.value = '21';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.state.fields()).toEqual({ qty: '21' });
+    expect(text(fixture, '[data-testid="genui-table"] td')).toBe('42');
+    expect(el(fixture).textContent).toContain('Ready');
+    (el(fixture).querySelector('[data-testid="genui-submit-button"] button') as HTMLButtonElement).click();
+    expect(actions).toEqual([{ qty: '21' }]);
+  });
+
+  it('GU21: shows the fallback for an unknown type and draws the other items', () => {
+    const fixture = mount({ items: [{ type: 'mystery' }, { type: 'text', content: 'after' }] } as unknown as GenuiSpec);
+
+    expect(text(fixture, '[data-testid="genui-fallback"]')).toBe('Unsupported component: mystery');
+    expect(text(fixture, '[data-testid="genui-text"]')).toBe('after');
   });
 
   it('renders the visible fallback for an unknown type and never throws', () => {
@@ -474,7 +536,7 @@ describe('DcfHarnessGenUiBlockComponent', () => {
 
     expect(text(fixture, `[data-slot="panel-hint"]`)).toBe('This block is rendered in the session panel.');
     expect(el(fixture).querySelector(`[data-slot="items"]`)).toBeNull();
-    expect(el(fixture).querySelector('ngx-decaf-genui-node')).toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-node')).toBeNull();
   });
 
   it('applies the spec gap and falls back to 16px', () => {

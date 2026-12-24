@@ -3,7 +3,6 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideGenui } from '../genui.config';
-import { GenuiNodeComponent } from './genui-node/genui-node.component';
 import { GenuiVisualComponent } from './genui-visual/genui-visual.component';
 import { GenuiDiagramComponent } from './genui-diagram/genui-diagram.component';
 import { GenuiEchartComponent } from './genui-echart/genui-echart.component';
@@ -37,7 +36,6 @@ const DARK_TOKENS = [
 ];
 
 const COMPONENTS: Array<[string, Type<unknown>]> = [
-  ['GenuiNodeComponent', GenuiNodeComponent],
   ['GenuiVisualComponent', GenuiVisualComponent],
   ['GenuiGanttComponent', GenuiGanttComponent],
   ['GenuiDiagramComponent', GenuiDiagramComponent],

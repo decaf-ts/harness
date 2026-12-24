@@ -4,7 +4,7 @@
 /**
  * @description Whitelisted GenUI component type names
  * @summary Mirrors the server-side guard vocabulary. Every member maps to a
- * real Angular/DOM primitive in {@link GenuiNodeComponent}; a type absent from
+ * real Angular/DOM primitive in {@link DcfHarnessGenUiNodeComponent}; a type absent from
  * this set renders the localized unsupported-component fallback rather than
  * failing the block.
  * @constant

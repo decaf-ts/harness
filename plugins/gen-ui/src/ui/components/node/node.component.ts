@@ -16,12 +16,14 @@ import {
   DcfAlertComponent,
   DcfBadgeComponent,
   DcfButtonComponent,
+  DcfCardComponent,
   DcfCheckboxComponent,
   DcfImageComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
   DcfPasswordFieldComponent,
   DcfRadioComponent,
+  DcfProgressComponent,
   DcfRangeComponent,
   DcfSelectComponent,
   DcfTabComponent,
@@ -31,6 +33,13 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
+import { DcfChatArtifactDiffComponent, DcfChatCodeBlockComponent } from '@decaf-ts/for-angular/agent';
+import {
+  DcfApexBarChartComponent,
+  DcfApexLineChartComponent,
+  DcfApexPieChartComponent,
+  DcfApexRadialChartComponent,
+} from '@decaf-ts/for-angular/charts';
 import type {
   GenuiNodeBlockBg,
   GenuiNodeButtonTone,
@@ -41,23 +50,30 @@ import type {
   IGenuiNodeTheme,
 } from './theme';
 import { genuiNodeTheme } from './theme';
-import { GenuiI18nService } from '../../i18n/genui-i18n';
-import { isNodeEnabled, isNodeVisible } from '../../conditions';
-import { GENUI_LIMITS } from '../../limits';
-import type { GenuiBlockState } from '../../render-context';
-import { safeHref, safeMediaSrc } from '../../sanitize';
-import type { GenuiChartDatum, GenuiNode, GenuiQuizOption, TableCellType } from '../../types';
-import { GenuiDiagramComponent } from '../genui-diagram/genui-diagram.component';
-import { GenuiEchartComponent } from '../genui-echart/genui-echart.component';
-import { GenuiMapComponent } from '../genui-map/genui-map.component';
-import { GenuiMermaidComponent } from '../genui-mermaid/genui-mermaid.component';
-import { GenuiPlotComponent } from '../genui-plot/genui-plot.component';
-import { GenuiScene3dComponent } from '../genui-scene3d/genui-scene3d.component';
-import { GenuiSvgComponent } from '../genui-svg/genui-svg.component';
-import { GenuiVisualComponent } from '../genui-visual/genui-visual.component';
-import { GenuiGanttComponent } from '../genui-gantt/genui-gantt.component';
-import { GenuiScheduleComponent } from '../genui-schedule/genui-schedule.component';
-import { GenuiSocialPostComponent } from '../genui-social-post/genui-social-post.component';
+import {
+  GenuiI18nService,
+  isNodeEnabled,
+  isNodeVisible,
+  GENUI_LIMITS,
+  type GenuiBlockState,
+  safeHref,
+  safeMediaSrc,
+  type GenuiChartDatum,
+  type GenuiNode,
+  type GenuiQuizOption,
+  type TableCellType,
+  GenuiDiagramComponent,
+  GenuiEchartComponent,
+  GenuiMapComponent,
+  GenuiMermaidComponent,
+  GenuiPlotComponent,
+  GenuiScene3dComponent,
+  GenuiSvgComponent,
+  GenuiVisualComponent,
+  GenuiGanttComponent,
+  GenuiScheduleComponent,
+  GenuiSocialPostComponent,
+} from '@harness/gen-ui';
 
 interface QuizGrade {
   correct: boolean;
@@ -123,39 +139,45 @@ type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
  * Tailwind class slots from {@link genuiNodeTheme}, implements {@link IDecafComponent},
  * carries `@Dynamic()` so the engine registry can render it by tag, and follows
  * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Native controls render through
- * the library button, field, select, text-area, checkbox, radio, range and
- * image components. The stylesheet keeps only the `:host`
- * geometry and compiles the `_genui-palette.scss` dark mixin, so the published
- * package carries the dark `--decaf-*` vocabulary with no extra consumer
- * `styles` entry.
- * @class GenuiNodeComponent
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Cards, progress, charts,
+ * code, diff and native controls render through the library components; the
+ * chart, code and diff ones are deferred, so no chart engine is read at start. The stylesheet keeps only the `:host`
+ * geometry.
+ * @class DcfHarnessGenUiNodeComponent
  * @example
  * ```html
- * <ngx-decaf-genui-node [node]="node" [state]="state" [depth]="0" />
+ * <ngx-decaf-harness-gen-ui-node [node]="node" [state]="state" [depth]="0" />
  * ```
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-genui-node',
-  templateUrl: './genui-node.component.html',
-  styleUrl: './genui-node.component.scss',
+  selector: 'ngx-decaf-harness-gen-ui-node',
+  templateUrl: './node.component.html',
+  styleUrl: './node.component.scss',
   imports: [
     NgStyle,
     DcfAlertComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
+    DcfCardComponent,
     DcfCheckboxComponent,
+    DcfChatArtifactDiffComponent,
+    DcfChatCodeBlockComponent,
+    DcfApexBarChartComponent,
+    DcfApexLineChartComponent,
+    DcfApexPieChartComponent,
+    DcfApexRadialChartComponent,
     DcfImageComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfPasswordFieldComponent,
+    DcfProgressComponent,
     DcfRadioComponent,
     DcfRangeComponent,
     DcfSelectComponent,
     DcfTabComponent,
     DcfTextAreaComponent,
-    forwardRef(() => GenuiNodeComponent),
+    forwardRef(() => DcfHarnessGenUiNodeComponent),
     GenuiDiagramComponent,
     GenuiEchartComponent,
     GenuiMapComponent,
@@ -170,9 +192,11 @@ type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
   ],
   standalone: true,
 })
-export class GenuiNodeComponent implements IDecafComponent {
+export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   /** Tailwind class slots of the node renderer. */
   readonly theme: IGenuiNodeTheme = genuiNodeTheme;
+  /** @description Title padding of the small step, which `ngx-decaf-card` gives only to the body. */
+  readonly cardThemeOverride = { titleWrap: this.theme.cardTitleWrap };
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -284,25 +308,15 @@ export class GenuiNodeComponent implements IDecafComponent {
   }
 
   /**
-   * @description Compose the card node classes from its flat and tone settings.
+   * @description Classes added to `ngx-decaf-card` for the flat, tone and accent settings of the node.
    * @param {GenuiNode} node - The card node.
-   * @return {string} The composed Tailwind classes.
+   * @return {string} The composed Tailwind classes, `''` for the plain card of the library.
    */
   cardClass(node: GenuiNode): string {
     const raw = this.loose(node);
-    const tone = raw.tone ? (String(raw.tone) as GenuiNodeCardTone) : '';
-    const flat = raw.flat === true;
-    const tones = flat ? this.theme.cardFlatTones : this.theme.cardTones;
-    return tones[tone as GenuiNodeCardTone] ?? (flat ? this.theme.cardFlat : this.theme.card);
-  }
-
-  /**
-   * @description Pick the progress container classes for the ring or bar variant.
-   * @param {GenuiNode} node - The progress node.
-   * @return {string} The container classes.
-   */
-  progressClass(node: GenuiNode): string {
-    return this.loose(node).variant === 'ring' ? this.theme.progressRing : this.theme.progress;
+    const tone = this.theme.cardTones[raw.tone as GenuiNodeCardTone] ?? '';
+    const accent = (raw as { accent?: unknown }).accent ? this.theme.cardAccent : '';
+    return [raw.flat === true ? this.theme.cardFlat : '', tone, accent].filter(Boolean).join(' ');
   }
 
   /**
@@ -592,6 +606,26 @@ export class GenuiNodeComponent implements IDecafComponent {
   compareClass(node: GenuiNode): string {
     return this.loose(node).mode === 'stack' ? this.theme.compareStack : this.theme.compareSide;
   }
+
+  /** @description Rows of the chart node, stable while its data and computed values do not change. */
+  readonly chartRows = computed(() => this.chartData(this.node()));
+  /** @description Series colors of the chart, only when the spec colours every datum; else the kit palette. */
+  readonly chartColors = computed(() => {
+    const colors = this.chartRows().map((row) => row.color);
+    return colors.length > 0 && colors.every(Boolean) ? (colors as string[]) : undefined;
+  });
+  /** @description Configuration of the `ngx-decaf-apex-*-chart` of the chart node. */
+  readonly chartConfig = computed(() => {
+    const raw = this.loose(this.node()) as LooseNode & { kind?: string };
+    if (raw.kind === 'donut') return { nameField: 'label', valueField: 'value', donut: true };
+    const axes = { xField: 'label', yField: 'value' };
+    return raw.kind === 'line' ? { ...axes, area: false } : { ...axes, horizontal: raw.horizontal === true };
+  });
+  /** @description Single row of the progress ring. */
+  readonly ringRows = computed(() => {
+    const raw = this.loose(this.node());
+    return [{ name: String(raw.label ?? 'progress'), value: Number(raw.value ?? 0) }];
+  });
 
   /** @description Active tab index for tabs/radio nodes. */
   readonly tabIndex = signal(0);
@@ -969,7 +1003,7 @@ export class GenuiNodeComponent implements IDecafComponent {
   /**
    * @description Whether a choices option is currently selected
    * @summary Reads the effective selection through
-   * {@link GenuiNodeComponent.selectedChoiceLabels}, so grouped nodes reflect
+   * {@link DcfHarnessGenUiNodeComponent.selectedChoiceLabels}, so grouped nodes reflect
    * the shared answer store and ungrouped nodes reflect the local selection.
    * @param {string} label The option label.
    * @returns {boolean} Selection state.
@@ -1206,73 +1240,6 @@ export class GenuiNodeComponent implements IDecafComponent {
             : Number(datum.value),
       ...(datum.color === undefined ? {} : { color: datum.color }),
     }));
-  }
-
-  /**
-   * @description Largest non-negative chart value, at least 1
-   * @param {GenuiNode} node The chart node.
-   * @returns {number} The scale maximum.
-   */
-  chartMax(node: GenuiNode): number {
-    const values = this.chartData(node).map((datum) => Math.max(0, datum.value));
-    return Math.max(1, ...values);
-  }
-
-  /**
-   * @description Percentage width of a bar relative to the chart maximum
-   * @param {GenuiNode} node The chart node.
-   * @param {number} value The bar value.
-   * @returns {number} Width percentage clamped to 0–100.
-   */
-  barWidth(node: GenuiNode, value: number): number {
-    return Math.max(0, Math.min(100, (value / this.chartMax(node)) * 100));
-  }
-
-  /**
-   * @description Build a conic-gradient string for a donut chart
-   * @param {GenuiNode} node The chart node.
-   * @returns {string} A CSS gradient, or `conic-gradient()` when empty.
-   */
-  donutGradient(node: GenuiNode): string {
-    const data = this.chartData(node);
-    const total = data.reduce((sum, datum) => sum + Math.max(0, datum.value), 0) || 1;
-    let cursor = 0;
-    const stops: string[] = [];
-    const palette = [
-      'var(--dcf-color-primary, currentColor)',
-      'var(--dcf-color-success, currentColor)',
-      'var(--dcf-color-warning, currentColor)',
-      'var(--dcf-color-danger, currentColor)',
-      'var(--decaf-accent-color, currentColor)',
-      'var(--decaf-text-color, currentColor)',
-    ];
-    data.forEach((datum, index) => {
-      const start = cursor;
-      cursor += (Math.max(0, datum.value) / total) * 100;
-      const color = datum.color ?? palette[index % palette.length]!;
-      stops.push(`${color} ${start}% ${cursor}%`);
-    });
-    return `conic-gradient(${stops.join(', ')})`;
-  }
-
-  /**
-   * @description Build an SVG line path for a line chart
-   * @param {GenuiNode} node The chart node.
-   * @returns {string} SVG path data, or `""` when there is no data.
-   */
-  linePath(node: GenuiNode): string {
-    const data = this.chartData(node);
-    if (data.length === 0) return '';
-    const max = this.chartMax(node);
-    const width = 100;
-    const height = 40;
-    return data
-      .map((datum, index) => {
-        const x = data.length === 1 ? 0 : (index / (data.length - 1)) * width;
-        const y = height - (Math.max(0, datum.value) / max) * (height - 4) - 2;
-        return `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)},${y.toFixed(2)}`;
-      })
-      .join(' ');
   }
 
   /**

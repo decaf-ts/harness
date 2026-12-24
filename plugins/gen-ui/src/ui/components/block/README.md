@@ -7,7 +7,7 @@ touching the component internals.
 
 The block renderer of the gen-ui entry (`plugins/gen-ui/src/ui`, `@decaf-ts/harness-genui/ui`). A block
 wraps one repaired `GenuiSpec` in a titled section and renders its `items` as a
-`GenuiNodeComponent` tree at depth 0. It owns the interaction state of that tree
+`DcfHarnessGenUiNodeComponent` tree at depth 0. It owns the interaction state of that tree
 (`GenuiBlockState`): it configures the state from the spec and context, hydrates it once per
 `${sessionId}:${blockId}:${specId}` identity from `loadBlockState`, persists every snapshot through
 `saveBlockState`, filters password fields through `collectSecretIds`, and forwards actions to the
