@@ -537,10 +537,11 @@ Flagged decisions: none. Bugs filed: none. Documented symbols: none new (the two
 
 ### Implementer
 
-Commit `60203518` (product).
+Commits `60203518` (product), `a421994e` (fix round 1).
 
 What changed:
 
+- Fix round 1: C55 passed with the reply guard of the template removed. It now also mounts a mark with `preview: ''`, asserts the card holds only the title and no `[data-slot="preview-text"]`. With `@if (true)` and `{{ item.preview || item.title }}` in `navigation.component.html`: `Test Files 1 failed | 43 passed (44)`, `AssertionError: expected 'Unanswered questionUnanswered question' to be 'Unanswered question'`; restored: `Test Files 44 passed (44)`, `✓ C55 keeps the card while the mark is pointed at or focused`; `tests/unit/structure/` `Tests: 1 failed, 284 passed, 285 total` (known usage C48); 3 `tsc` and `eslint plugins/chat tests/unit/structure` 0.
 - New specs beside `at-file-picker`, `markdown`, `mic-button` and `navigation`: each mounts its component alone.
 - The four component READMEs: a "Spec" line.
 - `tests/unit/structure/plugin-structure.test.ts`: `chat` left `PENDING`.
