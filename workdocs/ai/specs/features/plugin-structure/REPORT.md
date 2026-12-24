@@ -65,6 +65,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer providers: not available
 - reviewer providers: not available
 - implementer close: not available
+- reviewer close: not available
 
 ## S1 - workspaces
 
@@ -754,4 +755,33 @@ Verdict: **APPROVED**, incremental diff `87256691..418b315e` (`quota.component.s
 - The round 1 finding is closed. Refusing findings: none. Quality scripts skipped (diff of 3 files); manual sensitive-data scan: nothing.
 - Not re-run: `unit/structure` as a whole (spec-only change).
 - Flagged for the owner, unchanged: the scripts' secret hit of round 1 (invented placeholder) is a note, not a refusal.
+- Tokens: not available.
+
+#### S12 review
+
+Verdict: **APPROVED**, head `c38e43a9`, diff `88a5f661..HEAD`.
+
+Checks:
+
+- C72: passes (`PENDING` holds only `voice`); struct 111/111.
+- C73: `plugin-rules.ts` equals the base. C74: `plugins/voice` equals the base, nothing uncommitted there.
+- C75: run outside 6 files, 125/125.
+- Every slice run at the final head: skills, git, browser, files, commands, chat, providers pass; core 96/96, exit 1 with the 3 known unhandled errors, all from `section.component.spec.ts`; creator 131 passed, 8 skipped.
+- `unit/structure` with `plugins/memory`, `plugin-ui-exports`, `plugins/commands` and the browser structure, docs and texts: 375/376, the red is the known `usage plugin structure > C48`.
+- Build: root `tsc`, frontend app and spec `tsc`, `eslint` (line of `checks.md`): 0.
+- No tracked file outside `workdocs` names `plugins/{browser,files}/src/ui/index` or `console/models`. Product diff matches `## Changes underneath` and `## Landing` of the plan.
+- Can it fail: S12 adds no spec, so no line was broken.
+
+Refusing findings: none.
+
+Notes:
+
+- `code-reviewer` scripts over the whole range: BLOCK 0/100. The one "critical" is the literal placeholder of the token test in `quota.component.spec.ts`; the rest are non-null assertions in specs. No sensitive data found by reading the added lines.
+- The `### Reviewer` of S9 is empty: the commands review and providers round 2 sit under S12 `### Reviewer`.
+- `evidence/FIX-chat.md` and `FIX-providers.md` remain untracked (both slices were approved in a later round).
+
+Flagged for the owner:
+
+- DECISION FLAGGED FOR REVIEW: the scripts' secret hit is a note vs a refusal - the value is an invented placeholder; the owner may list it in `secret-allowlist.md`.
+- The flagged decisions of the earlier slices stand. Bugs open from the queue: `BUG-24-12-2026-01` and `-02`.
 - Tokens: not available.
