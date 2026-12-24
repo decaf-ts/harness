@@ -123,7 +123,15 @@
       "download": "Baixar",
       "activate": "Ativar",
       "remove": "Remover",
-      "removeConfirm": "Remover o modelo {name} ({size}) do disco? Para usá-lo de novo será preciso baixá-lo."
+      "removeConfirm": "Remover o modelo {name} ({size}) do disco? Para usá-lo de novo será preciso baixá-lo.",
+      "replace": {
+        "title": "Substituir modelos do Whisper?",
+        "one": "Você já tem o modelo {name} instalado. Deseja removê-lo quando o novo terminar de baixar?",
+        "many": "Você já tem outros modelos do Whisper instalados: {list}. Deseja removê-los quando o novo terminar de baixar?",
+        "safe": "Se o download falhar, nada é removido.",
+        "keep": "Baixar e manter",
+        "remove": "Baixar e remover ({size})"
+      }
     },
     "health": {
       "allOk": "Tudo o que o plugin de voz precisa está no lugar.",

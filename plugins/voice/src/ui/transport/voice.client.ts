@@ -41,7 +41,8 @@ export interface VoiceSettingsTransport {
   gpu(): Promise<VoiceGpuView>;
   setGpu(on: boolean): Promise<VoiceGpuView>;
   models(): Promise<VoiceModelView[]>;
-  installModel(id: string): Promise<VoiceInstallState>;
+  /** `replace`: Whisper models the server removes once this one is ready. */
+  installModel(id: string, replace?: string[]): Promise<VoiceInstallState>;
   cancelModel(id: string): Promise<VoiceInstallState>;
   removeModel(id: string): Promise<VoiceInstallState>;
   health(): Promise<VoiceHealthView>;
@@ -126,8 +127,8 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
     return (await this.call<{ items: VoiceModelView[] }>("GET", "models")).items;
   }
 
-  installModel(id: string): Promise<VoiceInstallState> {
-    return this.call("POST", `models/${encodeURIComponent(id)}/install`);
+  installModel(id: string, replace?: string[]): Promise<VoiceInstallState> {
+    return this.call("POST", `models/${encodeURIComponent(id)}/install`, replace && { replace });
   }
 
   cancelModel(id: string): Promise<VoiceInstallState> {

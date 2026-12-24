@@ -64,4 +64,24 @@
       }
     </ul>
   </ngx-decaf-harness-settings-card>
+
+<ngx-decaf-harness-modal
+  [open]="asking() !== null"
+  (closeEvent)="asking.set(null)"
+  [title]="'voice.models.replace.title' | translate"
+  size="small"
+>
+  <ngx-decaf-harness-modal-section>
+    <p [class]="theme.text">{{ question().key | translate: question().params }}</p>
+    <p [class]="theme.note">{{ "voice.models.replace.safe" | translate }}</p>
+  </ngx-decaf-harness-modal-section>
+  <div dcfModalFooter [class]="theme.side">
+    <ngx-decaf-button type="button" fill="outline" data-modal-autofocus data-testid="voice-replace-keep" (clickEvent)="answer(false)">
+      {{ "voice.models.replace.keep" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button type="button" data-testid="voice-replace-remove" (clickEvent)="answer(true)">
+      {{ "voice.models.replace.remove" | translate: { size: question().size } }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>
 }

@@ -123,7 +123,15 @@
       "download": "Download",
       "activate": "Activate",
       "remove": "Remove",
-      "removeConfirm": "Remove the model {name} ({size}) from the disk? Using it again needs a new download."
+      "removeConfirm": "Remove the model {name} ({size}) from the disk? Using it again needs a new download.",
+      "replace": {
+        "title": "Replace Whisper models?",
+        "one": "You already have the model {name} installed. Remove it when the new one finishes downloading?",
+        "many": "You already have other Whisper models installed: {list}. Remove them when the new one finishes downloading?",
+        "safe": "If the download fails, nothing is removed.",
+        "keep": "Download and keep",
+        "remove": "Download and remove ({size})"
+      }
     },
     "health": {
       "allOk": "Everything the voice plugin needs is in place.",

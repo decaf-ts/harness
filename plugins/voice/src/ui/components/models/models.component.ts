@@ -16,6 +16,7 @@ import {
   harnessSettingsRowTheme,
   harnessSettingsRowsClass,
 } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@harness/ui";
 import { TranslateService } from "@ngx-translate/core";
 import type { VoiceModelView } from "../../../shared/catalog";
 import { keepFocus } from "../../helpers/focus";
@@ -35,6 +36,8 @@ import { voiceSectionTheme } from "../theme";
   imports: [
     DcfBadgeComponent,
     DcfButtonComponent,
+    DcfHarnessModalComponent,
+    DcfHarnessModalSectionComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
     DcfProgressComponent,
@@ -55,8 +58,19 @@ export class DcfHarnessVoiceModelsComponent {
   protected readonly models = new VoicePoll(
     () => this.transport.models(),
     (items) => items.some((model) => isInstalling(model.state.state)),
-    () => this.store.installs.update((count) => count + 1)
+    () => void this.installEnded()
   );
+  /** The download that waits for the answer about the other Whisper models; `null` when none does. */
+  protected readonly asking = signal<{ id: string; old: VoiceModelView[] } | null>(null);
+  protected readonly question = computed(() => {
+    const old = this.asking()?.old ?? [];
+    const names = old.map((model) => this.translate.instant(this.nameKey(model)) as string);
+    return {
+      key: `voice.models.replace.${old.length > 1 ? "many" : "one"}`,
+      params: { name: names[0], list: names.join(", ") },
+      size: formatBytes(old.reduce((total, model) => total + model.bytes, 0)),
+    };
+  });
   protected readonly errors = signal<Readonly<Record<string, string>>>({});
 
   protected readonly rows = computed(() => {
@@ -87,8 +101,23 @@ export class DcfHarnessVoiceModelsComponent {
     return model.engine === "parakeet" ? "voice.models.parakeet" : `voice.models.${model.id}`;
   }
 
-  protected download(id: string): Promise<void> {
-    return this.act(id, () => this.transport.installModel(id));
+  /** Downloads a model; a Whisper model asks first when other Whisper models are on the disk. */
+  protected download(id: string): void {
+    const items = this.models.value() ?? [];
+    const old = items.some((model) => model.id === id && model.engine === "whisper")
+      ? items.filter((model) => model.engine === "whisper" && model.state.state === "ready" && model.id !== id)
+      : [];
+    if (old.length) this.asking.set({ id, old });
+    else void this.act(id, () => this.transport.installModel(id));
+  }
+
+  /** The answer of the question: download, and with `remove` let the server remove the old ones. */
+  protected answer(remove: boolean): Promise<void> {
+    const asked = this.asking();
+    if (!asked) return Promise.resolve();
+    this.asking.set(null);
+    const replace = remove ? asked.old.map((model) => model.id) : undefined;
+    return this.act(asked.id, () => this.transport.installModel(asked.id, replace));
   }
 
   protected cancel(id: string): Promise<void> {
@@ -115,6 +144,12 @@ export class DcfHarnessVoiceModelsComponent {
     if (!confirmed) return;
     await this.act(model.id, () => this.transport.removeModel(model.id));
     await this.store.reload();
+  }
+
+  /** The server may have changed the active model, so the settings are read before the cards. */
+  private async installEnded(): Promise<void> {
+    await this.store.reload();
+    this.store.installs.update((count) => count + 1);
   }
 
   private async act(id: string, request: () => Promise<unknown>): Promise<void> {

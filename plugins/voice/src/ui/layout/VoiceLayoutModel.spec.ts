@@ -84,7 +84,7 @@ function server() {
     gpu: vi.fn(async () => ({ card: api.card, ...api.gpuView })),
     setGpu: vi.fn<(on: boolean) => Promise<object>>(async () => ({})),
     models: vi.fn(async () => api.items),
-    installModel: vi.fn<(id: string) => Promise<object>>(async () => ({})),
+    installModel: vi.fn<(id: string, replace?: string[]) => Promise<object>>(async () => ({})),
     cancelModel: vi.fn<(id: string) => Promise<object>>(async () => ({})),
     removeModel: vi.fn<(id: string) => Promise<object>>(async () => ({})),
     health: vi.fn(async () => ({ os: "linux", items: api.rows })),
@@ -412,6 +412,87 @@ describe("voice section of the settings", () => {
     await click(button("voice-model-remove", row()));
     expect(confirm).toHaveBeenLastCalledWith("Remover", expect.stringContaining("Whisper Pequeno"));
     expect(api.removeModel).toHaveBeenCalledWith("small");
+  });
+
+  const whisper = (ready: string[], language = "pt") => {
+    const api = server();
+    api.items = ["tiny", "small", "turbo", "parakeet-tdt-0.6b-v3"].map((name) =>
+      model(name, ready.includes(name) ? "ready" : "absent")
+    );
+    return open(api, language);
+  };
+  const dialog = (): HTMLElement | null => find('[role="dialog"]');
+  /** Presses "Baixar" of a row as a user does, with the focus on it. */
+  const download = async (name: string): Promise<void> => {
+    const trigger = button("voice-model-download", id(`voice-model-${name}`)!);
+    trigger.focus();
+    await click(trigger);
+  };
+
+  it("R1 asks before it downloads another Whisper model", async () => {
+    let api = await whisper(["small", "parakeet-tdt-0.6b-v3"]);
+    await download("turbo");
+    expect(dialog()!.getAttribute("aria-label")).toBe("Substituir modelos do Whisper?");
+    expect(dialog()!.textContent).toContain(
+      "Você já tem o modelo Whisper Pequeno instalado. Deseja removê-lo quando o novo terminar de baixar?"
+    );
+    expect(dialog()!.textContent).toContain("Se o download falhar, nada é removido.");
+    expect(api.installModel).not.toHaveBeenCalled();
+
+    close();
+    await whisper(["tiny", "small"]);
+    await download("turbo");
+    expect(dialog()!.textContent).toContain(
+      "Você já tem outros modelos do Whisper instalados: Whisper Minúsculo, Whisper Pequeno. Deseja removê-los quando o novo terminar de baixar?"
+    );
+
+    for (const [ready, name] of [[["parakeet-tdt-0.6b-v3"], "turbo"], [["small"], "parakeet-tdt-0.6b-v3"]] as const) {
+      close();
+      api = await whisper([...ready]);
+      await download(name);
+      expect(dialog()).toBeNull();
+      expect(api.installModel).toHaveBeenLastCalledWith(name);
+    }
+  });
+
+  it("R2 downloads with the answer of the user", async () => {
+    const api = await whisper(["tiny", "small"]);
+    const trigger = () => button("voice-model-download", id("voice-model-turbo")!);
+    for (const shut of [
+      () => button("modal-close").click(),
+      () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
+      () => dialog()!.parentElement!.click(),
+    ]) {
+      await download("turbo");
+      shut();
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(trigger());
+    }
+    expect(api.installModel).not.toHaveBeenCalled();
+
+    await download("turbo");
+    expect(button("voice-replace-remove").textContent!.trim()).toBe("Baixar e remover (975 MB)");
+    expect(button("voice-replace-keep").textContent!.trim()).toBe("Baixar e manter");
+    await click(button("voice-replace-keep"));
+    expect(api.installModel).toHaveBeenLastCalledWith("turbo", undefined);
+    expect(dialog()).toBeNull();
+
+    api.installModel.mockImplementationOnce(async () => {
+      api.items = [model("tiny", "ready"), model("small", "ready"), model("turbo", "downloading")];
+      return {};
+    });
+    await download("turbo");
+    await click(button("voice-replace-remove"));
+    expect(api.installModel).toHaveBeenLastCalledWith("turbo", ["tiny", "small"]);
+    await until(() => expect(document.activeElement).toBe(button("voice-model-cancel", id("voice-model-turbo")!)));
+    // The server ends: the old rows offer the download again and the new one took the place.
+    api.set({ backend: "whisper", whisperModel: "turbo" });
+    api.items = [model("tiny"), model("small"), model("turbo", "ready")];
+    await until(() => {
+      expect(id("voice-model-small")!.querySelector('[data-testid="voice-model-download"]')).not.toBeNull();
+      expect(id("voice-model-turbo")!.textContent).toContain("Ativo");
+    });
   });
 
   it("C13 an active model chooses its engine", async () => {
