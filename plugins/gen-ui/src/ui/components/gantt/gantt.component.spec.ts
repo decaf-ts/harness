@@ -268,4 +268,12 @@ describe('DcfHarnessGenUiGanttComponent', () => {
     expect(nows(fixture)).toEqual(['Launch day · Cutover: 09:30']);
     expect(libraries(fixture).map((gantt) => gantt.showTodayLine())).toEqual([false, false]);
   });
+
+  it('a span past 100 years shows a message and never mounts the library', async () => {
+    const rows = [{ label: 'a', start: '0226-01-01', end: '2026-01-05' }];
+    const fixture = await mount({ type: 'gantt', rows });
+    expect(host(fixture).querySelector('[data-slot="too-wide"]')!.textContent).toContain('more than 100 years');
+    expect(libraries(fixture)).toHaveLength(0);
+    expect(host(fixture).querySelector('ngx-gantt')).toBeNull();
+  });
 });

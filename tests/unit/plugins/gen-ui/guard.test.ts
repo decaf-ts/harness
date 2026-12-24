@@ -20,6 +20,7 @@ function depthOf(value: unknown): number {
   return 1 + children.reduce<number>((max, entry) => Math.max(max, depthOf(entry)), 0);
 }
 
+import { resolveFence } from "../../../../plugins/gen-ui/src/shared/fence-resolve";
 describe("gen-ui guard: valid and repaired specs", () => {
   it("keeps a valid spec and reports matching declared/rendered counts", () => {
     const processed = processGenuiSpec({
@@ -200,5 +201,32 @@ describe("gen-ui guard: resource limits", () => {
       ],
     });
     expect(countGenuiNodes(spec)).toBe(5);
+  });
+});
+
+describe("the span of a gantt", () => {
+  const errors = (spec: object) => resolveFence(JSON.stringify(spec), { settled: true }).processed?.errors ?? [];
+  const tasks = (start: string, end: string) => ({ type: "gantt", rows: [{ label: "a", start, end }] });
+
+  it.each([
+    tasks("1926-01-01", "2026-01-01"),
+    tasks("08:00", "20:00"),
+  ])("accepts up to 100 years, inclusive: %j", (spec) => {
+    expect(errors(spec)).toEqual([]);
+  });
+
+  it.each([
+    tasks("1926-01-01", "2026-01-02"),
+    tasks("0226-01-01 08:00", "2026-01-05 08:00"),
+    { type: "gantt", axis: { start: "0226-01-01", end: "2026-12-31" }, rows: [{ label: "a", start: "2026-01-01", end: "2026-01-05" }] },
+    {
+      type: "gantt",
+      rows: [
+        { label: "a", start: "2026-01-01", end: "2026-01-05" },
+        { group: "g", axis: { start: "1800-01-01", end: "1800-02-01" }, items: [{ label: "b", start: "1800-01-01", end: "1800-01-02" }] },
+      ],
+    },
+  ])("refuses more and says why: %j", (spec) => {
+    expect(errors(spec)).toEqual([expect.stringMatching(/^items\[0\] spans more than 100 years \(\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\)/)]);
   });
 });
