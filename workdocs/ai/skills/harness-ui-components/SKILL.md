@@ -75,7 +75,7 @@ These rules apply to what is created now and win over the `decaf-*` skills for n
 
 ## Wiring a new plugin `ui/`
 
-The app compiles the source. References: `plugins/dummy/src/ui` (the smallest; only an example, so it is not in the files below) and `plugins/terminal/src/ui`, imported as `@decaf-ts/harness-terminal/ui`, guarded by `tests/unit/structure/terminal-plugin-structure.test.ts`.
+The app compiles the source. References: `plugins/dummy/src/ui` (the smallest; only an example, so it is not in the files below) and `plugins/terminal/src/ui`, imported as `@decaf-ts/harness-terminal/ui`, guarded by `tests/unit/structure/plugin-structure.test.ts`.
 
 | File | Add |
 |:--|:--|
@@ -106,7 +106,9 @@ Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/p
 ## Before reporting done
 
 - No model or interface repeats one of `src/shared`; no component repeats one we have; every new one was told to the owner.
-- It is in the folder above, exported from its entry and imported by its alias.
+- `tests/unit/structure/plugin-structure.test.ts` passes: export, template, spec, README, `@Dynamic`, selector and wiring of each
+  component. Its table of pending work only goes down, and a new plugin starts at zero. How to run only it: skill `harness-plugin`,
+  [decorators](../harness-plugin/references/decorators.md), The test.
 - The spec ran: check its name in the output of `npm run test:frontend`.
 - Frontend typecheck and `npm run lint` pass.
 - Looked at in the running application, light and dark, wide and 390 px; report it in words and delete the screenshot.

@@ -58,7 +58,18 @@ One of `@uislot`, `@uielement`, `@uichild` per position, counting what the base 
   the props of the old one: write each. One that changes a prop with `@uislot(Component)` gets the default row and width again.
 - `@uislot(Model, props)` merges with the `@uilayout` of the model and the position wins. `@uichild` does not read that
   `@uilayout`: repeat its options by hand.
-- `tests/unit/structure/settings-layouts.test.ts` checks the layouts.
+
+## The test
+
+`tests/unit/structure/plugin-structure.test.ts` (rules in `plugin-rules.ts`) checks this contract and the structure of every plugin: files,
+entries, wiring, and the template, spec, README, `@Dynamic` and selector of each component. Each failure says what to correct. Only it:
+
+```bash
+NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="structure/plugin-structure"
+```
+
+Its `PENDING` table holds what older plugins still owe: a count only goes down, and a new plugin starts at zero, with no row there.
+`settings-layouts.test.ts` checks the names of the positions.
 
 ## Width of a part
 
@@ -87,6 +98,8 @@ an equal share in flex (`@uilayout(tag, true)`). `@uilayoutprop(col, row)`, `col
 @uislot(DcfHarnessProvidersListComponent, {}, { layout: 1 }) left!: string; // 1 of 4: a quarter
 ```
 
+- `@uilayoutprop` is ignored on `@uislot(Component)`. The engine does read it on `@uislot(Model)` and `@uichild`, but with `@uislot`
+  the test refuses it: the width goes in the options.
 - Under the `breakpoint` of the layout (`medium` 640px, `large` 992px, the default of `@uilayout`) every part takes the whole row.
 - In a grid, 2, 3 or 4 of 6 columns, and any part of more than 6, take the whole row: the library has no class for them. Use up to 5.
 - In flex, keep the sum of a row up to 5, and no number beside a word. A new row opens only in flex; a grid of one row ignores the row number.

@@ -392,8 +392,7 @@ Prefer the real `PluginLoaderService` over a built plugin; run
    which are a list of records, which are not kept. Put it in the plan or the report. "Nothing" is an
    answer to write down, not to assume.
 2. Put models a screen shows in `src/shared/models/`, the others in `src/backend/models/`, server code in `src/backend/`, and
-   UI components in the plugin's `src/ui/components/<name>/`; `src/ui` never
-   imports `src/backend`.
+   UI components in the plugin's `src/ui/components/<name>/`.
 3. Pick a slot of the table "The slots that exist today" and declare the panel in `src/ui/panels.ts`; list it in the class of
    `src/ui/plugin.ts`, wire the `ui` and run `npm run plugin-list`.
 4. Register everything through `ctx.effect(...)`.
@@ -404,3 +403,6 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 5. Add the package to `build:plugins`.
 6. Build, add to `plugins.enabled`, check `GET /plugins` and look at the panel on its page, with the plugin on and off.
 7. Update `PARITY.md` (harness-change rule) and the plugin's `AGENTS.md`.
+8. `tests/unit/structure/plugin-structure.test.ts` passes: files, entries, wiring, components and decorators of every plugin. A new
+   plugin starts at zero, with no row in its table of pending work, whose counts only go down. How to run only it:
+   [decorators](./references/decorators.md), The test.
