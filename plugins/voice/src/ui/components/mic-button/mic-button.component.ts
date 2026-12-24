@@ -150,16 +150,17 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     return !!status && !status.enabled;
   });
 
-  /** Accessible name and tooltip. */
+  /** Accessible name and tooltip; why the browser is used is said also after a failure. */
   protected readonly label = computed(() => {
     const error = this.notice();
-    if (error) return `${this.translate.instant("voice.mic.error")}: ${error}`;
     const status = this.status();
-    if (status && !status.enabled) return this.translate.instant("voice.mic.off");
-    const base = this.translate.instant(this.held() !== null ? "voice.mic.insertHere" : "voice.mic.idle");
-    if (!status?.fallback) return base;
+    if (!error && status && !status.enabled) return this.translate.instant("voice.mic.off");
+    const said = error
+      ? `${this.translate.instant("voice.mic.error")}: ${error}`
+      : this.translate.instant(this.held() !== null ? "voice.mic.insertHere" : "voice.mic.idle");
+    if (!status?.fallback) return said;
     const reason = this.translate.instant(status.fallback);
-    return `${base} — ${this.translate.instant("voice.engine.usingBrowser", { reason })}`;
+    return `${said} — ${this.translate.instant("voice.engine.usingBrowser", { reason })}`;
   });
 
   /** What a screen reader is told. */

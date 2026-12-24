@@ -1409,8 +1409,8 @@ node bin/harness.cjs web
 
 Engines: the browser, local Whisper, local Parakeet, the light model of the
 optional `@decaf-ts/for-os` peer, or an OpenAI-compatible endpoint (its key goes
-to the encrypted secret store). "Automatic" takes the first usable one: for-os, Whisper,
-Parakeet, the endpoint, then the browser.
+to the encrypted secret store). The user chooses one (for-os by default); when it cannot
+be used, the recognition of the browser takes its place and the screen says why.
 
 Limits and repairs:
 
@@ -1422,7 +1422,8 @@ Limits and repairs:
 - What is missing shows in Settings, Voice, Health, with a fix where the harness
   has one and the command to run where it has none.
 - The browser opens the microphone only on HTTPS or `localhost`.
-- The light model has no Portuguese: use Whisper, Parakeet or an endpoint.
+- The light model has no Portuguese: with that language the browser takes its place; choose Whisper,
+  Parakeet or an endpoint instead.
 
 See `plugins/voice/README.md` for the routes and every setting.
 

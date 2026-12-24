@@ -1799,7 +1799,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       const server = {
         status: async () => ({
           enabled: true,
-          backend: 'auto',
+          backend: 'parakeet',
           resolved: 'parakeet',
           engines: [{ id: 'parakeet', usable: true }],
           limits: { silenceSeconds: 0, noiseGate: 0.01 },

@@ -110,6 +110,12 @@ describe("harness server integration: voice pieces, models and card", () => {
     // The language of the application reaches the resolver through the route.
     const portuguese = await call("GET", "/status?locale=pt-BR");
     expect([portuguese.body.resolved, portuguese.body.fallback]).toEqual(["browser", "voice.engine.noPortuguese"]);
+    const refused = await request<Record<string, any>>(`${baseUrl}/voice/transcriptions?locale=pt-BR`, {
+      method: "POST",
+      headers: { ...bearer, "content-type": "application/octet-stream" },
+      body: Buffer.alloc(3200),
+    });
+    expect(JSON.stringify(refused.body)).toContain("voice.engine.noPortuguese");
   });
 
   it("C30 checks the recording it receives", async () => {

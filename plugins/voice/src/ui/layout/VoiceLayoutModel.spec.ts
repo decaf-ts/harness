@@ -419,7 +419,7 @@ describe("voice section of the settings", () => {
     api.items = [model("small", "ready"), model("parakeet-tdt-0.6b-v3", "ready")];
     await open(api);
     for (const [backend, name, patch] of [
-      ["browser", "small", { whisperModel: "small" }],
+      ["whisper", "small", { whisperModel: "small" }],
       ["parakeet", "small", { whisperModel: "small", backend: "whisper" }],
       ["native", "small", { whisperModel: "small", backend: "whisper" }],
       ["browser", "parakeet-tdt-0.6b-v3", { backend: "parakeet" }],
@@ -1173,6 +1173,19 @@ describe("voice section of the settings", () => {
       await until(() =>
         expect(text('[data-testid="voice-backend-fallback"]')).toBe(composed("O mecanismo não funciona nesta máquina."))
       );
+
+      // The same after a recording of the chat fails: the tooltip has the error and the reason.
+      api.resolved = "";
+      api.fallback = "";
+      await pick("backend", "Parakeet local");
+      await mic.refresh();
+      await mic.press();
+      await mic.stop();
+      await until(() => {
+        mic.chat.detectChanges();
+        expect(mic.tooltip()).toContain("no library");
+        expect(mic.tooltip()).toContain(composed("O mecanismo não funciona nesta máquina."));
+      });
     } finally {
       mic.chat.destroy();
     }
