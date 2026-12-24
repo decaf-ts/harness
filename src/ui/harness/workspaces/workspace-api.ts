@@ -73,6 +73,8 @@ export interface WorkspaceApprovalRequest {
   tool: string;
   args?: unknown;
   sessionId?: string;
+  /** Why the call asks, written by the server. */
+  reason?: string;
   createdAt: number;
 }
 

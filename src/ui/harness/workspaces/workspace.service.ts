@@ -575,6 +575,7 @@ export class WorkspaceService {
         payload: {
           toolName: request.tool,
           arguments: request.args as Record<string, unknown>,
+          reason: request.reason,
         },
         createdAt: request.createdAt,
         updatedAt: request.createdAt,

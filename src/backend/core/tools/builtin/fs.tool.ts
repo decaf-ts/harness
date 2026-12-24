@@ -351,21 +351,23 @@ export class FsWriteTool extends Tool {
       workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
     });
     const target = service.resolve(requested);
-    await assertSandboxWrite(
+    const approved = await assertSandboxWrite(
       this.sandbox,
       {
         sessionId: context.sessionId,
         workspaceRoot: service.workspaceRoot,
       },
-      [{ path: target, subject: `"${requested}"` }]
+      [{ path: target, subject: `"${requested}"` }],
+      context.writeGrant
     );
+    const files = approved ? service.forApproved(approved) : service;
     const content = typeof args.content === "string" ? args.content : "";
-    const result = await service.write(requested, content);
+    const result = await files.write(approved ?? requested, content);
     return {
-      content: `Wrote ${result.bytes} byte(s) to ${result.relativePath}`,
+      content: `Wrote ${result.bytes} byte(s) to ${approved ?? result.relativePath}`,
       meta: {
         path: result.path,
-        relativePath: result.relativePath,
+        relativePath: approved ?? result.relativePath,
         bytes: result.bytes,
         workspace: context.workspaceRoot,
       },
@@ -566,15 +568,17 @@ export class FsEditTool extends Tool {
       workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
     });
     const target = service.resolve(requested);
-    await assertSandboxWrite(
+    const approved = await assertSandboxWrite(
       this.sandbox,
       {
         sessionId: context.sessionId,
         workspaceRoot: service.workspaceRoot,
       },
-      [{ path: target, subject: `"${requested}"` }]
+      [{ path: target, subject: `"${requested}"` }],
+      context.writeGrant
     );
-    const result = await service.edit(requested, {
+    const files = approved ? service.forApproved(approved) : service;
+    const result = await files.edit(approved ?? requested, {
       oldText:
         typeof args.old_string === "string" ? args.old_string : "",
       newText:
@@ -585,10 +589,10 @@ export class FsEditTool extends Tool {
       return editFailureOutput(result, context.workspaceRoot);
     }
     return {
-      content: `Replaced ${result.replacements} occurrence(s) in ${result.relativePath}`,
+      content: `Replaced ${result.replacements} occurrence(s) in ${approved ?? result.relativePath}`,
       meta: {
         path: result.path,
-        relativePath: result.relativePath,
+        relativePath: approved ?? result.relativePath,
         replacements: result.replacements,
         occurrences: result.occurrences,
         bytesBefore: result.bytesBefore,

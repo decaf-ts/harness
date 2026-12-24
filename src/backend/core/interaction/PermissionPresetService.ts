@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { stat } from "node:fs/promises";
+import { resolve as resolvePath } from "node:path";
 import { rehydrateAdapterDates } from "../persistence/dateHydration";
 import {
   Adapter,
@@ -24,6 +26,7 @@ import {
   SandboxPolicyService,
   type SandboxMode,
 } from "../tools/SandboxPolicy";
+import { linkedOutside } from "../tools/sandboxWrite";
 import { PermissionPresetError } from "./errors";
 import { PermissionSelection } from "./models";
 import {
@@ -114,6 +117,13 @@ const COMMAND_TOOLS: ReadonlySet<string> = new Set([
   "job_create",
   "terminal_create",
   "terminal_send",
+]);
+
+/** Tools that write one file, named in `path`, and can write it where a link leads. */
+const LINK_WRITE_TOOLS: ReadonlySet<string> = new Set([
+  "fs_write",
+  "fs_edit",
+  "str_replace",
 ]);
 
 /** How wide one preset is; a higher number allows more without asking. */
@@ -383,16 +393,18 @@ export class PermissionPresetService extends Service {
    * @description The verdict of the session's preset on one tool call
    * @param {object} payload - session, tool name and arguments.
    * @return {Promise<"allow" | "ask" | object | undefined>} `allow` skips the
-   * prompt, `ask` forces one (the model widening its preset, or one call asking
-   * for a wider sandbox mode, which is recorded on the payload), `{ deny }`
+   * prompt, `ask` forces one (the model widening its preset, one call asking
+   * for a wider sandbox mode, or one write a link takes out of the workspace;
+   * the last two are recorded on the payload), `{ deny }`
    * refuses without a prompt, `undefined` leaves the tool's own approval rule.
    */
   async authorize(payload: {
     sessionId?: string;
+    workspaceRoot?: string;
     tool: { name: string };
     call: { args?: unknown };
     ask?: { reason?: string };
-    escalation?: { mode: SandboxMode; reason: string };
+    escalation?: { mode?: SandboxMode; writeTarget?: string; reason: string };
   }): Promise<"allow" | "ask" | { deny: string } | undefined> {
     if (!payload.sessionId) return undefined;
     const { preset, selected } = await this.effective(payload.sessionId);
@@ -400,8 +412,15 @@ export class PermissionPresetService extends Service {
     if (selected) this.applySandbox(payload.sessionId, spec);
     const name = payload.tool.name;
     // First: no preset, default or guard mode skips the prompt of a wider call.
-    if (ESCALATING_TOOLS.has(name)) {
-      const escalation = await this.escalationOf(payload.sessionId, payload.call);
+    if (ESCALATING_TOOLS.has(name) || LINK_WRITE_TOOLS.has(name)) {
+      const escalation = ESCALATING_TOOLS.has(name)
+        ? await this.escalationOf(payload.sessionId, payload.call)
+        : await this.linkedWriteOf(
+            payload.sessionId,
+            payload.workspaceRoot,
+            name,
+            payload.call
+          );
       if (escalation && "refusal" in escalation) {
         return { deny: escalation.refusal };
       }
@@ -442,22 +461,72 @@ export class PermissionPresetService extends Service {
     const args = (call.args ?? {}) as Record<string, unknown>;
     if (args["sandbox_permissions"] === undefined) return undefined;
     const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
+    return judgeEscalation(
+      args,
+      sandbox.resolve({ sessionId }).mode,
+      await this.parentMode(sessionId, sandbox)
+    );
+  }
+
+  /** Sandbox mode of the parent a session did not detach from, its upper limit. */
+  private async parentMode(
+    sessionId: string,
+    sandbox: SandboxPolicyService
+  ): Promise<SandboxMode | undefined> {
     const session = await this.sessions
       .getSession(sessionId)
       .catch(() => undefined);
     const parentId = session?.parentSessionId;
-    let cap: SandboxMode | undefined;
-    if (parentId && session.origin !== "fork" && session.origin !== "rewind") {
-      const parent = await this.effective(parentId);
-      cap = parent.selected
-        ? this.resolve(parent.preset).sandbox
-        : sandbox.resolve({ sessionId: parentId }).mode;
+    if (!parentId || session.origin === "fork" || session.origin === "rewind") {
+      return undefined;
     }
-    return judgeEscalation(
-      args,
-      sandbox.resolve({ sessionId }).mode,
-      cap
+    const parent = await this.effective(parentId);
+    return parent.selected
+      ? this.resolve(parent.preset).sandbox
+      : sandbox.resolve({ sessionId: parentId }).mode;
+  }
+
+  /**
+   * Judges a write that a link takes out of the workspace: the user is asked for
+   * the real place. Every other write is left to the tool, which refuses what the
+   * sandbox does not allow.
+   */
+  private async linkedWriteOf(
+    sessionId: string,
+    workspaceRoot: string | undefined,
+    tool: string,
+    call: { args?: unknown }
+  ): Promise<
+    { refusal: string } | { writeTarget: string; reason: string } | undefined
+  > {
+    const { path } = (call.args ?? {}) as Record<string, unknown>;
+    if (!workspaceRoot || typeof path !== "string" || !path) return undefined;
+    const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
+    if (!sandbox.isConfigured()) return undefined;
+    const target = await linkedOutside(
+      sandbox.resolve({ sessionId, workspaceRoot }),
+      resolvePath(workspaceRoot, path)
     );
+    if (target === undefined) return undefined;
+    const exists = await stat(target).then(
+      () => true,
+      () => false
+    );
+    // Nothing to edit there; the tool says so.
+    if (!exists && tool !== "fs_write") return undefined;
+    const cap = await this.parentMode(sessionId, sandbox);
+    if (cap && cap !== "danger-full-access") {
+      return {
+        refusal: `${JSON.stringify(path)} leads outside the workspace through a link, and a child session is never wider than its parent`,
+      };
+    }
+    return {
+      writeTarget: target,
+      reason:
+        `${JSON.stringify(path)} goes through a link that leads outside the workspace. ` +
+        `The file would be ${exists ? "changed" : "created"} at ${JSON.stringify(target)}. ` +
+        "Allowing covers this call only.",
+    };
   }
 
   /**

@@ -235,6 +235,13 @@ describe('WorkspaceService fork and rewind', () => {
     expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: true });
   });
 
+  it('gives the card the reason the server asks for', async () => {
+    const reason = '"link" goes through a link that leads outside the workspace.';
+    api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'fs_write', args: {}, reason, createdAt: 1 }]);
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.pendingApproval()?.payload?.['reason']).toBe(reason));
+  });
+
   it('sends the text of a denial as its reason, within the limit of the server', async () => {
     api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'shell', args: {}, createdAt: 1 }]);
     TestBed.tick();

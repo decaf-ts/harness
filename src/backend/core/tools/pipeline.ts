@@ -74,6 +74,8 @@ export interface ToolPipelineContext {
   call: ToolCall;
   tool: ToolDefinition;
   sessionId?: string;
+  /** Workspace root the call will run in. */
+  workspaceRoot?: string;
   context?: ToolExecutionContext;
   decision?: ToolGuardDecision;
   deadline?: ToolDeadline;
@@ -84,12 +86,14 @@ export interface ToolPipelineContext {
    */
   ask?: { reason?: string };
   /**
-   * Wider sandbox mode the pending ask is for. It reaches the tool only when
-   * that ask is approved. Its reason is always part of the prompt, also when a
-   * later listener replaces `ask`.
+   * Wider sandbox mode, or place outside the workspace a link leads to
+   * (`writeTarget`), the pending ask is for. It reaches the tool only when that
+   * ask is approved. Its reason is always part of the prompt, also when a later
+   * listener replaces `ask`.
    */
   escalation?: {
-    mode: "read-only" | "workspace-write" | "danger-full-access";
+    mode?: "read-only" | "workspace-write" | "danger-full-access";
+    writeTarget?: string;
     reason: string;
   };
 }
@@ -377,12 +381,23 @@ export async function resolvePendingAsk(
     if (typeof answer === "boolean" ? answer : answer?.approved === true) {
       return undefined;
     }
+    const said = typeof answer === "boolean" ? undefined : answer?.reason;
+    const target = payload.escalation?.writeTarget;
+    if (target !== undefined) {
+      // The terminal approval answers the reason of the prompt when there is no note.
+      const note = said && said !== reason ? ` Note from the user: ${said}` : "";
+      return {
+        kind: "deny",
+        reason: `The user did not allow writing to ${JSON.stringify(target)}, outside the workspace. Nothing was written.${note}`,
+        code: "APPROVAL_REJECTED",
+      };
+    }
     return {
       kind: "deny",
       reason:
         typeof answer === "boolean"
           ? "approval rejected"
-          : answer?.reason ?? reason ?? "approval rejected",
+          : said ?? reason ?? "approval rejected",
       code: "APPROVAL_REJECTED",
     };
   } catch (error: unknown) {

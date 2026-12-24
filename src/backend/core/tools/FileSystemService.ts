@@ -348,6 +348,21 @@ export class FileSystemService {
     return resolveWorkspacePath(this.root, requested);
   }
 
+  /**
+   * @description The service to write one approved path outside this root
+   * @summary Same limits, rooted at the folder of the file, so the proof of the
+   * folder refuses a parent that became a link after the approval.
+   * @param {string} file - resolved path the user allowed.
+   * @return {FileSystemService} a service for that file.
+   */
+  forApproved(file: string): FileSystemService {
+    return new FileSystemService({
+      workspaceRoot: dirname(file),
+      maxReadBytes: this.maxReadBytes,
+      maxWriteBytes: this.maxWriteBytes,
+    });
+  }
+
   private async resolveExisting(requested: string): Promise<string> {
     const target = this.resolve(requested);
     let real: string;

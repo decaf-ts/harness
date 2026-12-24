@@ -1,13 +1,10 @@
-import { readlink, realpath } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { isAbsolute } from "node:path";
 import type { LlmCore } from "@decaf-ts/harness/llm";
 import type { CliToolCall, CliVerdict } from "./CliDriver";
 import { cliPermission, type CliPermission, type CliPresetRule } from "./permission";
 
 /** Longest command shown in the reason of an approval. */
 const MAX_SHOWN = 200;
-/** Links followed to find where a write lands, so that a loop of links ends. */
-const MAX_LINKS = 32;
 
 type SandboxPolicy = Parameters<LlmCore["isSandboxData"]>[0] & { mode: string };
 
@@ -57,22 +54,6 @@ export interface CliGate {
   forbids(call: CliToolCall): Promise<string | undefined>;
 }
 
-/** Where a write to a path lands, also through a link whose target does not exist yet. */
-async function landing(path: string, links = 0): Promise<string> {
-  try {
-    return await realpath(path);
-  } catch {
-    // it does not exist, or one of its links leads nowhere
-  }
-  const parent = dirname(path);
-  if (parent === path) return path;
-  const folder = await landing(parent, links);
-  const link = await readlink(join(folder, basename(path))).catch(() => undefined);
-  if (link === undefined) return join(folder, basename(path));
-  if (links >= MAX_LINKS) throw new Error("too many links");
-  return landing(resolve(folder, link), links + 1);
-}
-
 /** Waits for an answer until the CLI stops waiting for it. */
 function untilStopped<T>(answer: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return answer;
@@ -119,11 +100,7 @@ export function createCliGate(options: CliGateOptions): CliGate {
       return `${call.name} was refused: give an absolute file path without ".."`;
     }
     if (!core) throw new Error("the sandbox rules are not available");
-    const policy = sandbox();
-    const data =
-      (await core.isSandboxData(policy, await landing(path))) ||
-      (await core.isSandboxData(policy, path));
-    return data
+    return (await core.isSandboxData(sandbox(), path))
       ? `${call.name} was refused: ${path} is data of the harness and is not writable`
       : undefined;
   };

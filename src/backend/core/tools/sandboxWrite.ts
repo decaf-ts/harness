@@ -1,5 +1,5 @@
-import { realpath, stat } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readlink, realpath, stat } from "node:fs/promises";
+import { basename, dirname, join, parse, resolve, sep } from "node:path";
 import { HarnessError } from "../../../shared/errors";
 import { FileSystemError, isPathInside } from "./FileSystemService";
 import {
@@ -40,17 +40,71 @@ function denied(mode: SandboxMode, reason: string): HarnessError {
   );
 }
 
-/** Real path of `target`, resolving the links of its nearest existing ancestor. */
+/** Links followed to find where a path leads, so that a loop of links ends. */
+const MAX_LINKS = 40;
+
+/** What `readlink` answers for an entry that is missing or is not a link. */
+const NOT_A_LINK: ReadonlySet<string | undefined> = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "EINVAL",
+  "UNKNOWN",
+]);
+
+/**
+ * `target` with every link on the way followed, also one that leads to nothing.
+ * One segment at a time, because a `..` after a link leaves the folder the link
+ * leads to, not the one it is written in.
+ */
+async function followLinks(target: string): Promise<string> {
+  const segments = (path: string): string[] =>
+    path.split(sep === "\\" ? /[\\/]/ : sep);
+  const { root } = parse(target);
+  const pending = segments(target.slice(root.length));
+  let current = root;
+  let links = 0;
+  while (pending.length) {
+    const segment = pending.shift();
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      current = dirname(current);
+      continue;
+    }
+    const entry = join(current, segment);
+    let link: string;
+    try {
+      link = await readlink(entry);
+    } catch (error: unknown) {
+      if (!NOT_A_LINK.has((error as NodeJS.ErrnoException)?.code)) {
+        throw denied("workspace-write", `"${entry}" could not be resolved`);
+      }
+      current = entry;
+      continue;
+    }
+    links += 1;
+    if (links > MAX_LINKS) {
+      throw denied("workspace-write", `"${target}" goes through too many links`);
+    }
+    const linkRoot = parse(link).root;
+    if (linkRoot) current = resolve(current, linkRoot);
+    pending.unshift(...segments(link.slice(linkRoot.length)));
+  }
+  return current;
+}
+
+/** Where a write to `target` lands, whether or not that place exists yet. */
 async function realTarget(target: string): Promise<string> {
-  let current = resolve(target);
+  const whole = await realpath(target).catch(() => undefined);
+  if (whole !== undefined) return whole;
+  let current = await followLinks(resolve(target));
   const missing: string[] = [];
   for (;;) {
     try {
       return resolve(await realpath(current), ...missing);
     } catch {
       const parent = dirname(current);
-      if (parent === current) return resolve(target);
-      missing.unshift(current.slice(parent.length).replace(/^[\\/]/, ""));
+      if (parent === current) return resolve(current, ...missing);
+      missing.unshift(basename(current));
       current = parent;
     }
   }
@@ -88,6 +142,67 @@ export async function isSandboxData(
   );
 }
 
+/** Why `workspace-write` refuses one target; `outside` when only a link takes it out. */
+async function refusalOf(
+  policy: SandboxExecutionPolicy,
+  target: SandboxWriteTarget
+): Promise<{ error: HarnessError; outside?: string } | undefined> {
+  const roots = [
+    policy.workspaceRoot,
+    ...(policy.additionalWritableRoots ?? []),
+  ];
+  const reason = `${target.subject} resolves outside the writable workspace`;
+  if (!roots.some((root) => isPathInside(root, target.path))) {
+    return { error: denied("workspace-write", reason) };
+  }
+  const real = await realTarget(target.path);
+  // The server's data stays out of reach, unless the writable root itself
+  // sits inside it.
+  const data = await isSandboxData(policy, real);
+  const realRoots = await Promise.all(roots.map(realTarget));
+  if (!realRoots.some((root) => isPathInside(root, real))) {
+    return {
+      error: new FileSystemError(
+        "FS_PATH_ESCAPE",
+        `${sandboxDenialMarker("workspace-write")} ${reason}`,
+        { path: target.path, root: policy.workspaceRoot },
+        403
+      ),
+      ...(data ? {} : { outside: real }),
+    };
+  }
+  return data
+    ? {
+        error: denied(
+          "workspace-write",
+          `${target.subject} is data of the server and is not writable`
+        ),
+      }
+    : undefined;
+}
+
+/**
+ * @description Where a link takes a write that the user may still allow
+ * @summary Only for `workspace-write`, a path inside the writable roots and a
+ * link on it that leads out of them. Data of the server, a loop of links and a
+ * path written outside give `undefined`: they are refused without a question.
+ * @param {SandboxExecutionPolicy} policy - the resolved policy.
+ * @param {string} path - absolute path the tool was given.
+ * @returns {Promise<string | undefined>} the real path to show and to approve.
+ * @function linkedOutside
+ * @category Tools
+ */
+export async function linkedOutside(
+  policy: SandboxExecutionPolicy,
+  path: string
+): Promise<string | undefined> {
+  if (policy.mode !== "workspace-write") return undefined;
+  const refusal = await refusalOf(policy, { path, subject: path }).catch(
+    () => undefined
+  );
+  return refusal?.outside;
+}
+
 /**
  * @description The single sandbox decision of every tool that changes files
  * @summary Called before anything is written, with every target of the call, so
@@ -101,7 +216,11 @@ export async function isSandboxData(
  * the configured `harness-sandbox-policy` singleton when omitted.
  * @param {SandboxWriteRequest} request - session and workspace of the call.
  * @param {SandboxWriteTarget[]} [targets] - everything the call would change.
- * @returns {Promise<void>} resolves when the write is allowed.
+ * @param {string} [approved] - real path outside the workspace the user allowed
+ * for this call, from {@link ToolExecutionContext.writeGrant}. Each target must
+ * still lead exactly there.
+ * @returns {Promise<string | undefined>} `approved` when the write has to go
+ * there instead of to the path the tool was given.
  * @throws {HarnessError} with `SANDBOX_DENIED` (403).
  * @throws {FileSystemError} `FS_PATH_ESCAPE` (403) when a link leads out.
  * @function assertSandboxWrite
@@ -110,15 +229,16 @@ export async function isSandboxData(
 export async function assertSandboxWrite(
   sandbox: SandboxPolicyResolver | undefined,
   request: SandboxWriteRequest,
-  targets?: ReadonlyArray<SandboxWriteTarget>
-): Promise<void> {
+  targets?: ReadonlyArray<SandboxWriteTarget>,
+  approved?: string
+): Promise<string | undefined> {
   const resolver = resolveConfiguredSandbox(sandbox);
-  if (!resolver) return;
+  if (!resolver) return undefined;
   const policy = resolver.resolve({
     sessionId: request.sessionId,
     workspaceRoot: request.workspaceRoot,
   });
-  if (policy.mode === "danger-full-access") return;
+  if (policy.mode === "danger-full-access") return undefined;
   if (policy.mode === "read-only") {
     const subject = targets?.[0]?.subject ?? "the workspace";
     throw denied("read-only", `${subject} is not writable in read-only mode`);
@@ -126,34 +246,18 @@ export async function assertSandboxWrite(
   if (!targets) {
     throw denied("workspace-write", "the write targets could not be determined");
   }
-  const roots = [
-    policy.workspaceRoot,
-    ...(policy.additionalWritableRoots ?? []),
-  ];
-  const realRoots = await Promise.all(roots.map(realTarget));
   for (const target of targets) {
-    const outside = `${target.subject} resolves outside the writable workspace`;
-    if (!roots.some((root) => isPathInside(root, target.path))) {
-      throw denied("workspace-write", outside);
-    }
-    const real = await realTarget(target.path);
-    if (!realRoots.some((root) => isPathInside(root, real))) {
-      throw new FileSystemError(
-        "FS_PATH_ESCAPE",
-        `${sandboxDenialMarker("workspace-write")} ${outside}`,
-        { path: target.path, root: policy.workspaceRoot },
-        403
-      );
-    }
-    // The server's data stays out of reach, unless the writable root itself
-    // sits inside it.
-    if (await isSandboxData(policy, target.path)) {
+    const refusal = await refusalOf(policy, target);
+    if (approved === undefined) {
+      if (refusal) throw refusal.error;
+    } else if (refusal?.outside !== approved) {
       throw denied(
         "workspace-write",
-        `${target.subject} is data of the server and is not writable`
+        `${target.subject} no longer leads to the place that was approved; nothing was written`
       );
     }
   }
+  return approved;
 }
 
 /**

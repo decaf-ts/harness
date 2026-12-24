@@ -146,15 +146,17 @@ export class StrReplaceTool extends Tool {
         this.config.maxWriteBytes ?? DEFAULT_FILE_SYSTEM_LIMITS.maxWriteBytes,
     });
     const requested = String(args.path ?? "");
-    await assertSandboxWrite(
+    const approved = await assertSandboxWrite(
       this.config.sandbox,
       {
         sessionId: context.sessionId,
         workspaceRoot: service.workspaceRoot,
       },
-      [{ path: service.resolve(requested), subject: `"${requested}"` }]
+      [{ path: service.resolve(requested), subject: `"${requested}"` }],
+      context.writeGrant
     );
-    const result = await service.edit(requested, {
+    const files = approved ? service.forApproved(approved) : service;
+    const result = await files.edit(approved ?? requested, {
       oldText: typeof args.old_str === "string" ? args.old_str : "",
       newText: typeof args.new_str === "string" ? args.new_str : "",
       replaceAll: args.replace_all === true,
@@ -163,10 +165,10 @@ export class StrReplaceTool extends Tool {
       return failureOutput(result, workspaceRoot);
     }
     return {
-      content: `Replaced ${result.replacements} occurrence(s) in ${result.relativePath}`,
+      content: `Replaced ${result.replacements} occurrence(s) in ${approved ?? result.relativePath}`,
       meta: {
         path: result.path,
-        relativePath: result.relativePath,
+        relativePath: approved ?? result.relativePath,
         replacements: result.replacements,
         occurrences: result.occurrences,
         bytesBefore: result.bytesBefore,

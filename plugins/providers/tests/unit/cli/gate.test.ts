@@ -37,6 +37,11 @@ describe("the gate of a CLI", () => {
     symlinkSync(join(outside, "not-yet"), join(cwd, "dangling-outside"));
     symlinkSync(join(data, "not-yet"), join(cwd, "dangling-data"));
     symlinkSync(data, join(cwd, "to-data"));
+    // The `..` leaves the folder `to-inner` leads to, so this lands in the data.
+    mkdirSync(join(data, "inner"));
+    symlinkSync(join(data, "inner"), join(cwd, "to-inner"));
+    symlinkSync("to-inner/../not-yet", join(cwd, "climbing-data"));
+    symlinkSync(join(cwd, "loop"), join(cwd, "loop"));
   });
   afterAll(() => rmSync(root, { recursive: true, force: true }));
   beforeEach(() => {
@@ -196,12 +201,15 @@ describe("the gate of a CLI", () => {
 
   it("C26 never writes the data of the harness", async () => {
     for (preset of [...CONFINED, "danger-full-access"]) {
-      for (const path of ["data/file", "to-data/file", "dangling-data"]) {
+      for (const path of ["data/file", "to-data/file", "dangling-data", "climbing-data"]) {
         const target = join(cwd, path);
         expect([preset, path, await did(() => write(target))]).toEqual([preset, path, "deny"]);
         const call = claudeToolCall("Write", { file_path: target }, "t-1");
         expect(await guard().forbids(call)).toContain("is data of the harness");
       }
+    }
+    for (preset of [...CONFINED, "danger-full-access"]) {
+      expect([preset, await did(() => write(join(cwd, "loop")))]).toEqual([preset, "deny"]);
     }
     // A path that may land elsewhere than it reads is refused before the rules of the program.
     const climbing = claudeToolCall("Write", { file_path: `${cwd}/to-outside/../file` }, "t-1");

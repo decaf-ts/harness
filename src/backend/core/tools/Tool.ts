@@ -131,6 +131,11 @@ export interface ToolExecutionContext {
    * sets it.
    */
   sandboxGrant?: "read-only" | "workspace-write" | "danger-full-access";
+  /**
+   * Real path outside the workspace, reached through a link, the user allowed
+   * this call alone to write. Only the registry sets it.
+   */
+  writeGrant?: string;
 }
 
 /**

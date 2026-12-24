@@ -82,7 +82,10 @@ design; update it with every token or menu change.
     refused; `shell` and `job_create` may ask (`sandbox_permissions`,
     `justification`) to run that one call wider. That always prompts, in every
     mode and guard mode, never passes to a later call, never takes a child above
-    its parent, and says when the call runs without isolation.
+    its parent, and says when the call runs without isolation. The same holds for
+    `fs_write`, `fs_edit` or `str_replace` on a path that a link takes out of the
+    workspace: the prompt shows the link and the real place, and Allow covers that
+    place for that call. The persistence root behind a link is refused, not asked.
 
 ## Upstream reference
 

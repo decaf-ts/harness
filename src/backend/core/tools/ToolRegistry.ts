@@ -486,6 +486,7 @@ export class ToolRegistry extends Service {
     const tool = this.tools.get(call.name);
     let result: ToolResult;
     let granted: ToolExecutionContext["sandboxGrant"];
+    let writeGrant: ToolExecutionContext["writeGrant"];
     const definition: ToolDefinition =
       tool?.definition() ?? {
         name: call.name,
@@ -511,16 +512,23 @@ export class ToolRegistry extends Service {
       );
     } else {
       try {
+        const workspaceRoot = await this.sessionWorkspaceRoot(
+          sessionId,
+          ...args
+        );
         const pre = await this.bus.dispatch<ToolPipelineContext>(
           TOOL_PRE_EXECUTE_EVENT,
-          { call, tool: definition, sessionId },
+          { call, tool: definition, sessionId, workspaceRoot },
           ...args
         );
         let decision = pre?.decision;
         if (pre?.ask && decision?.kind !== "deny") {
           decision = await resolvePendingAsk(pre, this.config.approvalHandler);
           // The wider mode is granted by the answer to this very prompt.
-          if (!decision) granted = pre.escalation?.mode;
+          if (!decision) {
+            granted = pre.escalation?.mode;
+            writeGrant = pre.escalation?.writeTarget;
+          }
         }
         result =
           decision && decision.kind === "deny"
@@ -532,7 +540,8 @@ export class ToolRegistry extends Service {
                 timeoutMs,
                 pre?.deadline,
                 batchSignal,
-                granted,
+                workspaceRoot,
+                { sandboxGrant: granted, writeGrant },
                 ...args
               );
       } catch (error: unknown) {
@@ -568,7 +577,11 @@ export class ToolRegistry extends Service {
     timeoutMs: number | undefined,
     deadline: ToolDeadline | undefined,
     batchSignal: AbortSignal | undefined,
-    sandboxGrant: ToolExecutionContext["sandboxGrant"],
+    workspaceRoot: string,
+    {
+      sandboxGrant,
+      writeGrant,
+    }: Pick<ToolExecutionContext, "sandboxGrant" | "writeGrant">,
     ...args: MaybeContextualArg<any>[]
   ): Promise<ToolResult> {
     const started = Date.now();
@@ -578,13 +591,13 @@ export class ToolRegistry extends Service {
         Boolean(entry) && all.indexOf(entry) === index
     );
     const signal = sources.length === 1 ? sources[0] : AbortSignal.any(sources);
-    const workspaceRoot = await this.sessionWorkspaceRoot(sessionId, ...args);
     const context = {
       sessionId,
       workspaceRoot,
       workingDirectory: this.sessionWorkingDirectory(sessionId, workspaceRoot),
       signal,
       ...(sandboxGrant ? { sandboxGrant } : {}),
+      ...(writeGrant ? { writeGrant } : {}),
     };
     const effectiveTimeout = deadline?.timeoutMs ?? timeoutMs;
     try {
