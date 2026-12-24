@@ -29,6 +29,28 @@ One of `@uislot`, `@uielement`, `@uichild` per position, counting what the base 
 | `@uislot(Component)` with `@uichild`; or base and child class, one giving a component and the other a model | blank page; the error is only in the console: "Only one type of decoration is allowed" |
 | `@uislot` with `@uielement` on a region of a routed page | drawn twice, in the region and in the body |
 
+```ts
+// Wrong: the lower one is ignored, the filter never shows | Right: one position each
+@uislot(HooksHeadingModel)
+@uichild(HooksFilterModel.name, "ngx-decaf-section") top!: string;
+// ->
+@uislot(HooksHeadingModel) top!: string;
+@uislot(HooksFilterModel) main!: string;
+
+// Wrong: blank page | Right: the component goes inside the model, or in a position of its own
+@uislot(DcfHarnessHooksSettingsComponent)
+@uichild(HooksFilterModel.name, "ngx-decaf-section") main!: string;
+// ->
+@uislot(HooksFilterModel) top!: string;
+@uislot(DcfHarnessHooksSettingsComponent) main!: string;
+
+// Wrong: the width is not read, the list takes the whole row | Right: the width in the options
+@uislot(DcfHarnessProvidersListComponent)
+@uilayoutprop(1) left!: string;
+// ->
+@uislot(DcfHarnessProvidersListComponent, {}, { layout: 1 }) left!: string;
+```
+
 ## Who wins in the properties
 
 - On one class the upper decorator wins; nothing is merged.
@@ -36,84 +58,37 @@ One of `@uislot`, `@uielement`, `@uichild` per position, counting what the base 
   the props of the old one: write each. One that changes a prop with `@uislot(Component)` gets the default row and width again.
 - `@uislot(Model, props)` merges with the `@uilayout` of the model and the position wins. `@uichild` does not read that
   `@uilayout`: repeat its options by hand.
-- `@uilayoutprop` gives the width of a part drawn by `@uielement`, unless its props have `col`. On `@uislot(Component)` it has no
-  effect: the width goes in the options, `@uislot(X, {}, { layout: 1 })`.
 - `tests/unit/structure/settings-layouts.test.ts` checks the layouts.
 
-## One example per file, shortened
+## Width of a part
 
-| From | Import |
+Optional: only to change or force the size of a column. Without it a part takes the whole row in a grid (`@uilayout(tag, 4)`) and
+an equal share in flex (`@uilayout(tag, true)`). `@uilayoutprop(col, row)`, `col` in the props and `layout` in the options take:
+
+| Value | The part takes |
 |:--|:--|
-| `@decaf-ts/core` | `pk`, `table` |
-| `@decaf-ts/decoration` | `prop` |
-| `@decaf-ts/decorator-validation` | `Model`, `model`, `required`, `type ModelArg` |
-| `@decaf-ts/ui-decorators` | `uimodel`, `uielement`, `hidden`, `uilayout`, `uilayoutprop`, `uichild`, `uionclick`, `uionrender` |
-| `@decaf-ts/ui-decorators/plugin` | `panel` |
-| `@decaf-ts/for-nest` (only in `src/backend`) | `expose` |
-| `@harness/slots` | `HarnessLayoutModel`, `uislot` |
-| `@decaf-ts/for-angular` | `Dynamic`, `NgxEventHandler` |
-| `@angular/core` | `Component` |
-| `@decaf-ts/harness-core/ui/shell` | `HarnessPlugin` |
-| `@decaf-ts/harness-core/ui` | `harnessSettingsHeading`, `DcfHarnessSettingsTabsComponent` |
+| a number | in a grid, that many of its columns (`1` of 4 is 25%); in flex, its share of the sum of the row |
+| `"half"`, `"full"` | half of the row; the whole row |
+| `"auto"`, `"expand"` | the size of its content; what the others leave |
 
 ```ts
-// plugins/dummy/src/shared/models/DummySettings.ts
-@table(DUMMY_SETTINGS_TABLE)
-@panel({ id: "dummy.settings", slot: "sidebar", title: "dummy.settings.title", order: 200 })
-@uimodel("ngx-decaf-crud-form")
-@model()
-export class DummySettings extends Model {
-  constructor(data?: ModelArg<DummySettings>) { super(data); Object.assign(this, DEFAULT_DUMMY_SETTINGS); }
+// ProvidersHeadingModel, flex: @uilayoutprop with @uielement (`col` in its props would win)
+@uielement("ngx-decaf-card-title", { content: "harness.ai.providers.heading" })
+@uilayoutprop("expand", 1) left!: string; // row 1, what the buttons leave
+@uielement("ngx-decaf-button", { label: "harness.ai.providers.addProvider" })
+@uilayoutprop("auto", 1) right!: string; // row 1, the size of the button
+@uielement("ngx-decaf-card-description", { content: "harness.ai.providers.intro" })
+@uilayoutprop("full", 2) bottom!: string; // row 2, all of it
 
-  @pk() @hidden() @uielement("ngx-decaf-harness-settings-item", { label: "dummy.settings.id" }) id!: string;
-  @required() @prop() @uielement("ngx-decaf-harness-settings-item", { label: "dummy.settings.reply", type: "text" }) reply!: string;
-}
+// CommandsFilterModel, @uilayout("ngx-decaf-section", 4): `col` in the props
+@uielement("ngx-decaf-input", { type: "search", col: 2 }) right!: string; // 2 of 4: half
 
-// plugins/files/src/backend/models/SessionQuotes.ts
-@table(FILES_SESSION_QUOTES_TABLE)
-@model()
-@expose("never")
-export class SessionQuotes extends Model {
-  constructor(data?: ModelArg<SessionQuotes>) { super(data); }
-
-  @pk() id!: string;
-  @required() @prop() quotes!: string;
-}
-
-// plugins/hooks/src/ui/layout/HooksLayoutModel.ts, an inner class and then the layout
-@uilayout("ngx-decaf-section", true)
-@model()
-export class HooksHeadingModel extends Model {
-  constructor(args: ModelArg<HooksHeadingModel> = {}) { super(args); }
-
-  @uielement("ngx-decaf-button", { ...harnessSettingsHeading.primary, label: "settings.hooks.manage.new" })
-  @uionclick(() => HooksSectionHandler)
-  right!: string;
-}
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
-@model()
-export class HooksLayoutModel extends HarnessLayoutModel {
-  constructor(args: ModelArg<HooksLayoutModel> = {}) { super(args); }
-
-  @uislot(HooksHeadingModel, { flexMode: true, breakpoint: "medium" }) override top!: string;
-  @uislot(DcfHarnessSettingsTabsComponent, { tabs: [{ title: "settings.hooks.title", layout: HooksListModel }] }) override main!: string;
-}
-
-// plugins/hooks/src/ui/plugin.ts
-@panel({ id: "hooks.settings", pluginId: "hooks", slot: "sidebar.settings", title: "settings.menu.hooks", order: -2 })
-export class HooksPlugin extends HarnessPlugin { /* id, texts, layout */ }
-
-// plugins/dummy/src/ui/panels.ts
-@panel({ id: "dummy.ping", pluginId: "dummy", slot: "sidebar.right.pane.tab", title: "dummy.ping.title", component: "DcfHarnessDummyPingComponent" })
-export class DummyPingPanel { /* static components: its import() */ }
-
-// plugins/dummy/src/ui/components/ping/ping.component.ts
-@Dynamic()
-@Component({ selector: "ngx-decaf-harness-dummy-ping", standalone: true, templateUrl: "./ping.component.html" })
-export class DcfHarnessDummyPingComponent {}
-
-// plugins/providers/src/ui/handlers/heading.handler.ts
-export class ProvidersHeadingHandler extends NgxEventHandler {
-  override async handleClick(_component: unknown, _event?: unknown, prop?: unknown): Promise<void> {}
-}
+// ProvidersBodyModel, 4 columns: the options of @uislot
+@uislot(DcfHarnessProvidersListComponent, {}, { layout: 1 }) left!: string; // 1 of 4: a quarter
 ```
+
+- Under the `breakpoint` of the layout (`medium` 640px, `large` 992px, the default of `@uilayout`) every part takes the whole row.
+- In a grid, 2, 3 or 4 of 6 columns, and any part of more than 6, take the whole row: the library has no class for them. Use up to 5.
+- In flex, keep the sum of a row up to 5, and no number beside a word. A new row opens only in flex; a grid of one row ignores the row number.
+
+One real example per kind of file, with the imports: [decorators-examples](./decorators-examples.md).
