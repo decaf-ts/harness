@@ -112,12 +112,12 @@ function spawnResumeWorker(params: {
   markerFile: string;
   barrierDir: string;
 }): { child: ChildProcess; done: Promise<WorkerOutcome> } {
-  const workerConfig = resolve(__dirname, "jest.worker.config.cjs");
+  const workerConfig = resolve(__dirname, "vitest.worker.config.ts");
   const workerTest = resolve(__dirname, "resume-cas-worker.worker.ts");
-  const jestBin = join(HARNESS_ROOT, "node_modules", "jest", "bin", "jest.js");
+  const vitestBin = join(HARNESS_ROOT, "node_modules", "vitest", "vitest.mjs");
   const workerEnv: NodeJS.ProcessEnv = {
     ...process.env,
-    NODE_OPTIONS: "--experimental-vm-modules",
+    NODE_OPTIONS: "",
     PERSISTENCE__ROOT: params.persistenceRoot,
     WORKFLOW_ALIAS: params.alias,
     WORKFLOW_RUN_ID: params.runId,
@@ -126,17 +126,17 @@ function spawnResumeWorker(params: {
     WORKFLOW_BARRIER_DIR: params.barrierDir,
     WORKER_LABEL: `w${params.index}`,
   };
-  // A nested Jest process must not inherit the outer runner's worker identity.
+  // A nested runner must not inherit the outer runner's worker identity.
   delete workerEnv.JEST_WORKER_ID;
+  delete workerEnv.VITEST_WORKER_ID;
+  delete workerEnv.VITEST_POOL_ID;
   const child = spawn(
     process.execPath,
     [
-      jestBin,
+      vitestBin,
+      "run",
       "--config",
       workerConfig,
-      "--runInBand",
-      "--forceExit",
-      "--runTestsByPath",
       workerTest,
     ],
     {
