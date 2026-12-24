@@ -4,6 +4,7 @@
  */
 import { ApplicationRef, Component } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
+import { NgxMenuService } from '@decaf-ts/for-angular';
 import { WorkspaceService } from '@harness/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appEn from '../../../frontend/src/assets/i18n/en.json';
@@ -133,6 +134,15 @@ describe('mock application', () => {
       },
       { timeout: 15000 }
     );
+  });
+
+  it('starts the Workspace clean when storage holds a collapsed sidebar choice', async () => {
+    localStorage.setItem('harness.shell-sidebar.v1', JSON.stringify({ collapsed: true, fixed: false }));
+    ({ appRef, host } = await mount());
+    await openSalesReport(appRef);
+    const menu = appRef.injector.get(NgxMenuService);
+    expect(menu.collapsed()).toBe(false);
+    expect(menu.fixed()).toBe(true);
   });
 
   it('restores the stubbed fetch when the application is destroyed', async () => {

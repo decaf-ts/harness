@@ -17,7 +17,7 @@ import {
   input,
   provideEnvironmentInitializer,
 } from '@angular/core';
-import { Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
+import { NavigationStart, Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular';
 import { applicationConfig, moduleMetadata, type Meta } from '@storybook/angular-vite';
 import { AppComponent } from '../../../frontend/src/app/app.component';
@@ -27,6 +27,9 @@ import { resolveHarnessApiBase } from '../../../frontend/src/app/services/harnes
 import { MockServer, type MockServerConstructor } from './mock-server';
 import { SESSIONS } from './sessions';
 import type { MockSession } from './session-fixture';
+
+/** Storage key of the sidebar choice; the story clears it so every run starts expanded. */
+const SIDEBAR_STATE_KEY = 'harness.shell-sidebar.v1';
 
 /**
  * @description Host component of every page story: navigates the real application to an address.
@@ -46,6 +49,13 @@ export class MockAppComponent {
 
   constructor() {
     const router = inject(Router);
+    const destroyRef = inject(DestroyRef);
+    // The application stores the library's auto-collapse after Settings (BUG-24-12-2026-09);
+    // the story drops it on each navigation so the Workspace rail stays expanded and listed.
+    const subscription = router.events.subscribe((event) => {
+      if (event instanceof NavigationStart) clearSidebarState();
+    });
+    destroyRef.onDestroy(() => subscription.unsubscribe());
     effect(() => void router.navigateByUrl(this.url()));
   }
 }
@@ -64,6 +74,7 @@ export function mockAppProviders(
 ): (Provider | EnvironmentProviders)[] {
   return [
     provideEnvironmentInitializer(() => {
+      clearSidebarState();
       // Before the app initializers, which already fetch.
       const real = globalThis.fetch;
       const server = new Server(
@@ -86,6 +97,14 @@ export function mockAppProviders(
     provideHttpClient(withFetch()),
     { provide: LocationStrategy, useClass: HashLocationStrategy },
   ];
+}
+
+function clearSidebarState(): void {
+  try {
+    localStorage.removeItem(SIDEBAR_STATE_KEY);
+  } catch {
+    // Storage is unavailable; the story starts clean anyway.
+  }
 }
 
 /**

@@ -67,6 +67,7 @@ import * as s57 from '../../ui/harness/workflow/harness-workflow-canvas/harness-
 import * as s58 from '../../ui/harness/workspaces/harness-file-preview/harness-file-preview.stories';
 import * as s59 from '../../ui/harness/workspaces/harness-workspace-session-page.stories';
 import * as s60 from '../../ui/harness/workspaces/harness-workspaces-page/harness-workspaces-page.stories';
+import * as s61 from './app/pages/workspace/WorkspacePageModel.stories';
 
 /** Every story file of the Storybook, by its path in the repository. */
 const FILES: Record<string, object> = {
@@ -131,6 +132,7 @@ const FILES: Record<string, object> = {
   'src/ui/harness/workspaces/harness-file-preview/harness-file-preview.stories.ts': s58,
   'src/ui/harness/workspaces/harness-workspace-session-page.stories.ts': s59,
   'src/ui/harness/workspaces/harness-workspaces-page/harness-workspaces-page.stories.ts': s60,
+  'src/frontend/src/app/pages/workspace/WorkspacePageModel.stories.ts': s61,
 };
 
 const ROOT = resolve(process.cwd(), process.cwd().endsWith('frontend') ? '../..' : '.');
@@ -227,6 +229,8 @@ const NEEDS_BROWSER: Record<string, string> = {
     'the Gantt of the library mounts no bar while the timeline has no width',
   'plugins/gen-ui/src/ui/components/map/genui-map.stories.ts#Default':
     'MapLibre is loaded from its CDN and draws with WebGL',
+  'src/frontend/src/app/pages/workspace/WorkspacePageModel.stories.ts#Default':
+    'the page story mounts the whole application and its meta.component is the decorated page model, not an Angular component, so the AOT story harness cannot compose it; mock-app.spec.ts covers the same page',
 };
 
 // The pages of the harness take over a second to render in jsdom, the default wait of a `play`.
@@ -239,9 +243,11 @@ describe('stories', () => {
   });
 
   it('mounts every story file of the repository', () => {
-    const found = ['src/ui', ...readdirSync(join(ROOT, 'plugins')).map((plugin) => `plugins/${plugin}/src/ui`)].flatMap(
-      (folder) => storyFiles(folder)
-    );
+    const found = [
+      'src/ui',
+      'src/frontend/src/app/pages',
+      ...readdirSync(join(ROOT, 'plugins')).map((plugin) => `plugins/${plugin}/src/ui`),
+    ].flatMap((folder) => storyFiles(folder));
     expect(found.sort()).toEqual(Object.keys(FILES).sort());
   });
 

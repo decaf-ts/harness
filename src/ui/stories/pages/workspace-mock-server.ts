@@ -27,7 +27,11 @@ import {
 } from '@decaf-ts/harness-hooks/shared';
 import { DEFAULT_MEMORY_SETTINGS, type MemorySettingsData } from '@decaf-ts/harness-memory/shared';
 import { DEFAULT_MODLENS_SETTINGS, type ModlensSettingsData } from '@decaf-ts/harness-modlens/shared';
-import { type ProviderDefaultView, type ProviderSettingsView } from '@decaf-ts/harness-providers/shared';
+import {
+  DEFAULT_PROVIDER_PROTOCOL,
+  type ProviderDefaultView,
+  type ProviderSettingsView,
+} from '@decaf-ts/harness-providers/shared';
 import { type SkillImportScan, type SkillLibraryRow } from '@decaf-ts/harness/shared';
 import { type UsageAccount } from '@decaf-ts/harness-usage/shared';
 import { DEFAULT_WEBHOOK_SETTINGS, type WebhookSettings, type WebhookSettingsResponse } from '@decaf-ts/harness-webhook/shared';
@@ -61,7 +65,8 @@ import {
   type VoiceStatusView,
 } from '@decaf-ts/harness-voice/shared';
 import { type OpenStream, MockServer, json, type MockRoute, type MockRouteContext } from './mock-server';
-import type { HarnessSession, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
+import type { HarnessCostRow } from '../../harness/ai/types';
+import type { CostTotals, HarnessSession, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
 
 type GitSettingsValues = { -readonly [K in keyof typeof DEFAULT_GIT_SETTINGS]: (typeof DEFAULT_GIT_SETTINGS)[K] };
 type BrowserSettingsValues = IBrowserSettings & { id: string };
@@ -161,6 +166,8 @@ interface BudgetView {
 
 const GIT_ROOT = '/workspaces/ops-hub';
 const TERMINAL_PROMPT = 'demo@harness:/workspaces/ops-hub$ ';
+const DEMO_PROVIDER_CREATED_AT = Date.parse('2026-12-21T09:00:00Z');
+const DEMO_COST_USD_PER_MILLION = { input: 3, output: 15 };
 const FILES_EXTRAS: readonly FilesExtraSummary[] = (['languages', 'pdf', 'word', 'powerpoint', 'sheets', 'mermaid'] as const).map(
   (id) => ({ id, version: '0.0.0', state: 'absent' as const, bytes: 0, host: 'cdn.jsdelivr.net', licence: 'MIT', files: [] })
 );
@@ -176,6 +183,11 @@ function textOf(value: unknown, fallback = ''): string {
 function numberOf(value: unknown, fallback: number): number {
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function demoCost(inputTokens: number, outputTokens: number): number {
+  const cost = (inputTokens * DEMO_COST_USD_PER_MILLION.input + outputTokens * DEMO_COST_USD_PER_MILLION.output) / 1_000_000;
+  return Number(cost.toFixed(6));
 }
 
 /**
@@ -237,8 +249,9 @@ export class WorkspaceMockServer extends MockServer {
     method: string,
     signal?: AbortSignal | null
   ): Response | null {
-    const match = /^\/terminal\/live\/([^/]+)$/.exec(path);
-    if (method === 'GET' && match) return this.openTerminalStream(decodeURIComponent(match[1] ?? ''), signal);
+    const terminal = /^\/terminal\/live\/([^/]+)$/.exec(path);
+    if (method === 'GET' && terminal) return this.openTerminalStream(decodeURIComponent(terminal[1] ?? ''), signal);
+    if (method === 'GET' && /^\/browser\/view\/[^/]+\/stream$/.test(path)) return this.openNoChromeStream();
     return null;
   }
 
@@ -420,10 +433,15 @@ export class WorkspaceMockServer extends MockServer {
     const messageId = textOf(body['messageId']);
     const events = this.sessionEventsOf(sessionId);
     const index = events.findIndex((event) => this.matchesMessage(event, messageId));
-    const boundarySeq = index >= 0 ? events[index]?.seq ?? 0 : events[events.length - 1]?.seq ?? 0;
-    const copy = events.filter((event) => event.seq <= boundarySeq);
+    let copy = [...events];
+    if (index >= 0) {
+      const end = events.findIndex((event, at) => at >= index && event.type === 'turn/end');
+      copy = events.slice(0, end >= 0 ? end + 1 : events.length);
+    }
+    const closed = this.closeLastTurn(copy, sessionId);
     const child = this.createChildSession(source, `fork-${++this.forkCounter}`, textOf(body['title'], `${source.title} (fork)`));
-    for (const event of copy) this.copyEventTo(child.sessionId, event);
+    for (const event of closed) this.copyEventTo(child.sessionId, event);
+    const boundarySeq = closed[closed.length - 1]?.seq ?? 0;
     return { sessionId: child.sessionId, sourceSessionId: sessionId, boundarySeq };
   }
 
@@ -434,10 +452,51 @@ export class WorkspaceMockServer extends MockServer {
     const retracted = textOf(body['retractedUserMessageId']);
     const events = this.sessionEventsOf(sessionId);
     const index = events.findIndex((event) => this.matchesMessage(event, retracted));
-    const copy = index >= 0 ? events.slice(0, index) : events;
+    const before = index >= 0 ? index : events.length;
+    let end = -1;
+    for (let at = before - 1; at >= 0; at--) {
+      if (events[at]?.type === 'turn/end') {
+        end = at;
+        break;
+      }
+    }
+    const copy = end >= 0 ? events.slice(0, end + 1) : [];
     const child = this.createChildSession(source, `rewind-${++this.rewindCounter}`, source.title);
     for (const event of copy) this.copyEventTo(child.sessionId, event);
     return { sourceSessionId: sessionId, childSessionId: child.sessionId, sourceArchived: true, session: child };
+  }
+
+  /** Ends the last turn when a copied prefix stops inside a turn. */
+  private closeLastTurn(events: HarnessSessionEvent[], sessionId: string): HarnessSessionEvent[] {
+    const last = events[events.length - 1];
+    if (!last || last.type === 'turn/end') return events;
+    let turnId = '';
+    let usage: Record<string, unknown> = {};
+    for (let at = events.length - 1; at >= 0 && (!turnId || !Object.keys(usage).length); at--) {
+      const event = events[at]!;
+      const payload = recordOf(event.payload);
+      if (!turnId && event.type === 'turn/start') turnId = textOf(payload['turnId']);
+      if (!Object.keys(usage).length && payload['usage']) usage = recordOf(payload['usage']);
+    }
+    const seq = last.seq + 1;
+    return [
+      ...events,
+      {
+        id: `${sessionId}:${seq}`,
+        sessionId,
+        seq,
+        type: 'turn/end',
+        payload: {
+          turnId: turnId || `${sessionId}:turn:${seq}`,
+          sessionId,
+          status: 'done',
+          steps: 1,
+          finishReason: 'stop',
+          usage,
+        },
+        ts: last.ts + 1000,
+      },
+    ];
   }
 
   private matchesMessage(event: HarnessSessionEvent, messageId: string): boolean {
@@ -579,7 +638,7 @@ export class WorkspaceMockServer extends MockServer {
           return { settings: this.webhookSettings, rules: [] };
         },
       },
-      { method: 'GET', pattern: /^\/providers$/, handler: (): ProviderSettingsView[] => [] },
+      { method: 'GET', pattern: /^\/providers$/, handler: (): ProviderSettingsView[] => [this.demoProvider()] },
       {
         method: 'GET',
         pattern: /^\/providers\/default$/,
@@ -677,9 +736,66 @@ export class WorkspaceMockServer extends MockServer {
         handler: (): SkillLibraryRow[] => [],
       },
       { method: 'GET', pattern: /^\/usage\/accounts$/, handler: () => ({ accounts: [] as UsageAccount[] }) },
-      { method: 'GET', pattern: /^\/ai\/cost$/, handler: () => [] },
+      { method: 'GET', pattern: /^\/ai\/cost$/, handler: (_match, { url }) => this.costRows(url.searchParams.get('sessionId')) },
+      {
+        method: 'GET',
+        pattern: /^\/ai\/cost\/totals$/,
+        handler: (_match, { url }): CostTotals => this.costTotals(url.searchParams.get('sessionId')),
+      },
       { method: 'GET', pattern: /^\/ai\/cost\/days$/, handler: () => ({ days: [] }) },
     ];
+  }
+
+  private demoProvider(): ProviderSettingsView {
+    return {
+      id: 'demo',
+      label: 'Demo',
+      baseUrl: 'http://127.0.0.1:3480/v1',
+      protocol: DEFAULT_PROVIDER_PROTOCOL,
+      models: [{ id: 'demo-large', name: 'Demo Large', enabled: true }],
+      defaultModel: 'demo-large',
+      enabled: true,
+      order: 0,
+      createdAt: DEMO_PROVIDER_CREATED_AT,
+      updatedAt: DEMO_PROVIDER_CREATED_AT,
+      hasCredential: false,
+    };
+  }
+
+  private costRows(sessionId: string | null): HarnessCostRow[] {
+    const ids = sessionId ? [sessionId] : [...this.state.keys()];
+    return ids.flatMap((id) =>
+      this.sessionEventsOf(id).flatMap((event, seq): HarnessCostRow[] => {
+        if (event.type !== 'assistant/message') return [];
+        const payload = recordOf(event.payload);
+        const usage = recordOf(payload['usage']);
+        const inputTokens = numberOf(usage['inputTokens'], 0);
+        const outputTokens = numberOf(usage['outputTokens'], 0);
+        return [
+          {
+            id: `${id}:${event.seq}`,
+            sessionId: id,
+            stepId: textOf(payload['stepId'], `${id}:step:${seq}`),
+            provider: textOf(payload['provider'], 'demo'),
+            model: textOf(payload['model'], 'demo-large'),
+            inputTokens,
+            outputTokens,
+            totalTokens: numberOf(usage['totalTokens'], inputTokens + outputTokens),
+            totalCost: demoCost(inputTokens, outputTokens),
+            currency: 'USD',
+            createdAt: event.ts,
+          },
+        ];
+      })
+    );
+  }
+
+  private costTotals(sessionId: string | null): CostTotals {
+    const rows = this.costRows(sessionId);
+    const inputTokens = rows.reduce((sum, row) => sum + row.inputTokens, 0);
+    const outputTokens = rows.reduce((sum, row) => sum + row.outputTokens, 0);
+    const totalCost = Number(rows.reduce((sum, row) => sum + row.totalCost, 0).toFixed(6));
+    return { totalCost, currency: 'USD', inputTokens, outputTokens, calls: rows.length };
   }
 
   private fileRoutes(): MockRoute[] {
@@ -1100,16 +1216,54 @@ export class WorkspaceMockServer extends MockServer {
         method: 'GET',
         pattern: /^\/browser\/chrome\/status$/,
         handler: (): IBrowserNoChromeInfo & { chrome: { source: 'none' }; activeSessions: number } => ({
-          state: 'no-chrome',
-          platform: 'linux',
-          arch: 'x64',
-          searched: [],
-          install: { commands: [], note: '' },
+          ...this.browserNoChrome(),
           chrome: { source: 'none' },
           activeSessions: 0,
         }),
       },
+      {
+        method: 'POST',
+        pattern: /^\/browser\/view\/[^/]+\/[^/]+$/,
+        handler: () => ({ ok: true }),
+      },
     ];
+  }
+
+  private browserNoChrome(): IBrowserNoChromeInfo {
+    return {
+      state: 'no-chrome',
+      platform: 'linux',
+      arch: 'x64',
+      searched: [],
+      install: { commands: [], note: '' },
+    };
+  }
+
+  private openNoChromeStream(): Response {
+    const encoder = new TextEncoder();
+    let entry: OpenStream | null = null;
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        entry = { controller, encoder };
+        this.streams.add(entry);
+        this.sendFrame(entry, 'error', {
+          t: 'error',
+          code: 'no-chrome',
+          message: 'No Chrome installation was found on this computer.',
+          noChrome: this.browserNoChrome(),
+        });
+        try {
+          controller.close();
+        } catch {
+          // The stream is already closed.
+        }
+        this.streams.delete(entry);
+      },
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
+    });
   }
 
   private voiceStatus(): VoiceStatusView {
@@ -1282,8 +1436,10 @@ export class WorkspaceMockServer extends MockServer {
           const client = decodeURIComponent(match[1] ?? '');
           const info = this.terminalInfoOf(client, context);
           this.sendTerminal(client, 'list', this.terminalList(client));
-          this.sendTerminal(client, 'replay', { id: info.id, data: TERMINAL_PROMPT });
-          this.sendTerminal(client, 'data', { id: info.id, data: 'Mock terminal ready. Type a command.\r\n' });
+          this.sendTerminal(client, 'replay', {
+            id: info.id,
+            data: `Mock terminal ready. Type a command.\r\n${TERMINAL_PROMPT}`,
+          });
           return info;
         },
       },
