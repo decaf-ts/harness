@@ -44,6 +44,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer workspaces: not available
 - reviewer workspaces: not available
 - implementer memory: not available
+- reviewer memory: not available
 
 ## S1 - workspaces
 
@@ -148,6 +149,30 @@ Note for the owner: the `eslint` line of `Build` now lints build output present 
 Bugs filed: none. Simpler: one entry less in `PENDING`; `shared` of memory is free of Node imports. Documented symbols: `digestJson`, `newMemoryId` (moved with their JSDoc), JSDoc of the constants re-export, comment of `constants.ts`.
 
 ### Reviewer
+
+**Verdict: APPROVED** (head `37f2bbc4`, commits `a6768b14`, `1333e091`, `d83b5114`, `37f2bbc4`).
+
+Checks, run at `37f2bbc4`:
+
+- C2: `memory` not in `PENDING` (exit 0); run struct: `✓ every plugin of the folder follows the rules, but for the pending ones`, 111/111.
+- C3, C4, C5: run memory 11 suites, 62/62, the three lines `✓`.
+- Pin: at `a6768b14` (detached, then back to the branch) 11 suites, 61/61, C3 and C5 green; green at the head.
+- `tests/unit/structure/`: 284/285, only the known `usage > C48`.
+- Build: root `tsc`, `tsc -p plugins/memory`, frontend `tsc` app and spec, full `eslint` line of `checks.md`: exit 0.
+- Both function bodies and JSDoc are the removed ones; `shared/` and `ui/` of memory import nothing of Node; the four importers use `../helpers/identity`; root and `/backend` export both names, `/shared` neither; no other user of the names in the repository.
+- `plugin-rules.ts` and `plugins/voice` are the ones of the base; only the `memory` entry left `PENDING` in this slice. `AGENTS.md` and `PARITY.md` name the new place. No new spec of a component.
+- Can it fail: `.digest("hex")` changed to `.digest("base64")` in `helpers/identity.ts`; `C3 keeps the digest and the ids` went red (1 failed of 2); restored, `git status` clean of it.
+- Sensitive data: manual scan of the added lines, nothing. No AI attribution in the commits. `code-reviewer` scripts: 100/100, Approve, 0 issues.
+
+DOC FIXED: none.
+
+Refusing findings: none.
+
+Notes:
+
+- The implementer's note that the `eslint` line of `Build` exits 1 on build folders did not reproduce: exit 0 at this head, in the folder as it is now.
+
+Flagged for the owner: the planner's one, `digestJson` and `newMemoryId` leave `@decaf-ts/harness-memory/shared` (and `/ui`); root and `/backend` keep them.
 
 ## S3 - skills
 
