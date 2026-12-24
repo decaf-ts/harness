@@ -45,6 +45,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer workspaces: not available
 - implementer memory: not available
 - reviewer memory: not available
+- implementer skills: not available
 
 ## S1 - workspaces
 
@@ -177,6 +178,36 @@ Flagged for the owner: the planner's one, `digestJson` and `newMemoryId` leave `
 ## S3 - skills
 
 ### Implementer
+
+Commits: `684a3bd2` (slice).
+
+Files:
+
+- `plugins/skills/src/ui/components/preferences/preferences.component.spec.ts`: new; C7 to C11, the form mounted alone over a fake transport.
+- `plugins/skills/src/ui/components/preferences/README.md`: it spoke of an Update button; now says it saves on each change, and names the spec.
+- `tests/unit/structure/plugin-structure.test.ts`: `skills` left `PENDING`.
+
+Checks:
+
+- C6: `skills` not in `PENDING` (command exit 0); run struct: `✓ every plugin of the folder follows the rules, but for the pending ones (996 ms)`, 111/111.
+- C7 to C11, run skills (`Test Files 3 passed (3)`, `Tests 16 passed (16)`):
+
+```
+✓ preferences.component.spec.ts > DcfHarnessSkillsPreferencesComponent > C7 draws what is stored and sends nothing unchanged
+✓ preferences.component.spec.ts > DcfHarnessSkillsPreferencesComponent > C8 keeps the names switched off meanwhile
+✓ preferences.component.spec.ts > DcfHarnessSkillsPreferencesComponent > C9 sends an invalid field with its saved value
+✓ preferences.component.spec.ts > DcfHarnessSkillsPreferencesComponent > C10 reads again on retry
+✓ preferences.component.spec.ts > DcfHarnessSkillsPreferencesComponent > C11 sends a refused save again on retry
+```
+
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`; the one is the known `usage plugin structure > C48`.
+- Build: root `tsc`, frontend `tsc` app and spec, the `eslint` line of `checks.md`: exit 0.
+
+Can it fail: in `preferences.component.ts`, `if (control.invalid) values[key] = this.saved[key];` changed to `if (control.invalid) continue;` turns `C9 sends an invalid field with its saved value` red (1 failed, 15 passed; `expected "vi.fn()" to be called 1 times, but got 2 times`). Restored; `git diff` of the component is empty.
+
+Stderr of the run, not failures: Angular's "disabled attribute with a reactive form directive" notice (the layout spec prints it too) and three `NG0953` in C11. A stack trace puts the `NG0953` in the library toast (`DcfToastComponent.present`/`dismiss` called by `NgxToast`), which keeps a toast host that outlived its `TestBed`; not in this component. No bug filed: the application has one injector.
+
+Deviations: none. Flagged decisions: none. Bugs filed: none. `PARITY.md` searched for the skills preferences: the slice adds a spec only, nothing stale. Simpler: one entry less in `PENDING`. Documented symbols: none new (module comment of the spec).
 
 ### Reviewer
 
