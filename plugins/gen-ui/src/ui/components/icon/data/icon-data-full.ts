@@ -1,6 +1,6 @@
 /**
  * @module harness-genui/ui/components/icon/data/icon-data-full
- * @description All the 749 icons, about 1 MB. Reached only by the dynamic import of `icon.component.ts`.
+ * @description All the 749 icons, about 1 MB. Reached only by the dynamic import of `genui-icon-catalogue`.
  *
  * OpenAI Apps SDK UI icons, https://github.com/openai/apps-sdk-ui, commit 0f00143c7a639906f1621fe58e1b6be7b5bea46d,
  * MIT, Copyright 2025 OpenAI. Taken through omdsh-dev/dsh-genui (MIT, Copyright (c) 2026 dsh-external), with the

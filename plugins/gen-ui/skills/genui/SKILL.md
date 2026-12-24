@@ -94,7 +94,7 @@ Advanced: `svg` `visual` `mermaid` `diagram` `scene3d` `quiz` `entity-card`
 
 Built-in icon names: the following **64 are inline in the package and render immediately**; prefer choosing from these:
 
-Check CheckCircle Info InfoCircle Warning Error X Plus Minus Circle ArrowDown ArrowUp ArrowRight ArrowLeft ArrowCurvedRight Function Functions Operator Atom Nodes Connect Share Branch Grid GridAlt Stack Cube Storage Chart Trending Pulse Speed Timer Clock TableFilled Code SquareCode Terminal File FileCode Folder Link Paperclip Lightbulb Book BookOpen GraduationCap Flask Lab Brain Robot Sparkles ShieldCheck Lock Globe WebsiteNetwork Search MagnifyingGlassSearch PluginPuzzle Settings Bolt Compass
+Check CheckCircle Info InfoCircle Warning Error X Plus Minus ArrowDown ArrowUp ArrowRight ArrowLeft ArrowCurvedRight Function Functions Operator Atom Nodes Connect Share Branch Grid GridAlt Stack Cube Storage Chart Trending Pulse Speed Timer Clock TableFilled Code SquareCode Terminal File FileCode Folder Folders Link Paperclip Lightbulb Book BookOpen GraduationCap Flask Lab Brain Robot Sparkles ShieldCheck Lock Globe WebsiteNetwork Search MagnifyingGlassSearch PluginPuzzle Settings Bolt Compass Trash Report
 
 The other **685 load on demand** (about 1 MB is fetched on first use, after which all are available on this page). The full list is in `ICON-NAMES.md` in the same directory as this SKILL — when you need to guess a name, read or grep it; do not enumerate names in the conversation.
 ### Charts

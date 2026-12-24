@@ -1,43 +1,20 @@
 import { NgStyle } from '@angular/common';
-import { Component, ElementRef, PendingTasks, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
+import { Component, ElementRef, PendingTasks, computed, effect, inject, input, model, untracked } from '@angular/core';
 import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { IBundledIcon } from './data/icon-data';
-import { ICONS } from './data/icon-data';
-import { ICON_NAMES } from './data/icon-names';
+import { GenuiIconCatalogue } from '../../services/genui-icon-catalogue';
 import type { GenuiIconTone, IGenuiIconTheme } from './theme';
 import { genuiIconTheme } from './theme';
-
-type Catalogue = Readonly<Record<string, IBundledIcon>>;
 
 /** Sizes the icons are drawn at; any other takes the nearest. */
 const SIZES = [16, 20, 24, 32];
 /** What the plate adds to the size of the icon. */
 const TILE_ROOM = 14;
 
-/** The whole set, shared by every icon of the page; `null` until a name outside the inline ones is used. */
-const catalogue = signal<Catalogue | null>(null);
-let loading: Promise<void> | null = null;
-
-/** Loads the whole set once. After a failure the icon keeps its dot, and the next icon that asks tries again. */
-function loadCatalogue(): Promise<void> {
-  loading ??= import('./data/icon-data-full').then(
-    (data) => catalogue.set(data.ICONS_FULL),
-    () => {
-      loading = null;
-    }
-  );
-  return loading;
-}
-
-/** The icon of a name, own keys only: the name is written by the model and may be `constructor`. */
-const find = (source: Catalogue | null, name: string): IBundledIcon | undefined =>
-  source !== null && Object.hasOwn(source, name) ? source[name] : undefined;
-
 /**
  * @description Draws the `icon` node: one of the 749 icons of the OpenAI Apps SDK UI set
  * @summary The 64 inline icons draw at once. Another name of the set loads the rest on first use, with a neutral dot
- * until it arrives; a name out of the set keeps the dot and loads nothing. Names are exact, case included.
+ * until it arrives; a name out of the set keeps the dot and loads nothing. Case, `-`, `_` and spaces do not matter.
  * @class DcfHarnessGenUiIconComponent
  * @example
  * ```html
@@ -58,8 +35,9 @@ export class DcfHarnessGenUiIconComponent implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly pendingTasks = inject(PendingTasks);
+  private readonly catalogue = inject(GenuiIconCatalogue);
 
-  /** @description Name of the icon, exactly as in `ICON-NAMES.md`. */
+  /** @description Name of the icon, one of `ICON-NAMES.md`. */
   readonly name = input.required<string>();
   /** @description Colour; without one, or with `default`, the colour of the text around. */
   readonly tone = input<string | undefined>();
@@ -91,8 +69,13 @@ export class DcfHarnessGenUiIconComponent implements IDecafComponent {
       .filter(Boolean)
       .join(' ')
   );
+  /** Name in the set, `null` for no icon. */
+  private readonly known = computed(() => this.catalogue.resolve(this.name()));
   /** The drawing, `undefined` while it loads or when the name is not in the set. */
-  protected readonly glyph = computed(() => find(ICONS, this.name()) ?? find(catalogue(), this.name()));
+  protected readonly glyph = computed(() => {
+    const name = this.known();
+    return name === null ? undefined : this.catalogue.find(name);
+  });
   /** Size the icon is drawn at. */
   protected readonly drawnSize = computed(() => {
     const size = this.size() ?? 20;
@@ -114,7 +97,7 @@ export class DcfHarnessGenUiIconComponent implements IDecafComponent {
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
     });
     effect(() => {
-      if (this.glyph() === undefined && ICON_NAMES.has(this.name())) this.pendingTasks.run(loadCatalogue);
+      if (this.known() !== null && this.glyph() === undefined) this.pendingTasks.run(() => this.catalogue.load());
     });
   }
 

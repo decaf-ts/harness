@@ -3,8 +3,8 @@
 Source: OpenAI Apps SDK UI, commit `0f00143c7a639906f1621fe58e1b6be7b5bea46d`, MIT, Copyright 2025 OpenAI
 (<https://github.com/openai/apps-sdk-ui>).
 
-The `icon` node takes any of these names, written exactly like this: case matters and there are no aliases. An unknown
-name draws a neutral dot; the block is kept and nothing is loaded.
+Write a name as it is here. The `icon` node also takes it in another case or with `-`, `_` or spaces (`check-circle`), and
+`close` for `X`. An unknown name draws a neutral dot; the block is kept and nothing is loaded.
 
 Six icons of the source are not in the set, because their SVG has nested structures: Document, DownloadGifWatermark,
 Linear, OpenaiLogoBold, OpenaiLogoRegular and Zendesk.

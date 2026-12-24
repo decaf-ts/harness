@@ -2,6 +2,8 @@ import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
+import { vi } from 'vitest';
+import { GenuiIconCatalogue } from '../../services/genui-icon-catalogue';
 import { ICONS } from './data/icon-data';
 import { ICONS_FULL } from './data/icon-data-full';
 import { ICON_NAMES } from './data/icon-names';
@@ -47,7 +49,6 @@ describe('DcfHarnessGenUiIconComponent', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  // First: the loaded set stays in memory for the tests after it.
   it('shows the dot for a name out of the inline set and swaps it for the icon when the set arrives', async () => {
     const fixture = mount({ name: 'Calendar' });
     expect(slot(fixture, 'dot')).not.toBeNull();
@@ -68,14 +69,61 @@ describe('DcfHarnessGenUiIconComponent', () => {
     expect(slot(fixture, 'glyph')!.getAttribute('fill')).toBe('currentColor');
   });
 
-  it.each(['NoSuchIcon', 'check', 'constructor', '__proto__', '', undefined, 3])('keeps the dot for the name %s', async (name) => {
+  it.each(['NoSuchIcon', 'constructor', '__proto__', '', undefined, 3])('keeps the dot for the name %s', async (name) => {
     const fixture = mount({ name });
     await fixture.whenStable();
     expect(slot(fixture, 'dot')).not.toBeNull();
     expect(slot(fixture, 'glyph')).toBeNull();
   });
 
-  it('has every name of the list, and draws every tag and attribute of the data', () => {
+  it.each([
+    ['check', 'Check'],
+    ['x', 'X'],
+    ['close', 'X'],
+    ['Close', 'X'],
+    ['star', 'Star'],
+    ['heart', 'Heart'],
+    ['check-circle', 'CheckCircle'],
+    ['SHIELD_CHECK', 'ShieldCheck'],
+    ['arrow up', 'ArrowUp'],
+  ])('draws %s as %s', async (written, name) => {
+    const fixture = mount({ name: written });
+    await fixture.whenStable();
+    expect(paths(fixture)).toEqual(pathsOf(ICONS_FULL[name]!));
+  });
+
+  it('has no two names that differ only in case and separators', () => {
+    const folded = [...ICON_NAMES].map((name) => name.toLowerCase().replace(/[-_\s]/g, ''));
+    expect(new Set([...folded, 'close']).size).toBe(ICON_NAMES.size + 1);
+  });
+
+  it('keeps the dot when the set fails to load, and the next icon that asks brings both', async () => {
+    const catalogue = TestBed.inject(GenuiIconCatalogue) as unknown as { read: () => Promise<unknown> };
+    const read = vi.spyOn(catalogue, 'read').mockRejectedValueOnce(new Error('offline'));
+    const first = mount({ name: 'Calendar' });
+    await first.whenStable();
+    expect(slot(first, 'dot')).not.toBeNull();
+    // A failure alone starts no loop.
+    expect(read).toHaveBeenCalledTimes(1);
+
+    const second = mount({ name: 'Mail' });
+    await second.whenStable();
+    first.detectChanges();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect([slot(first, 'dot'), slot(second, 'dot')]).toEqual([null, null]);
+  });
+
+  it('loads the set once for many icons, and never for an unknown name', async () => {
+    const read = vi.spyOn(TestBed.inject(GenuiIconCatalogue) as unknown as { read: () => Promise<unknown> }, 'read');
+    await mount({ name: 'NoSuchIcon' }).whenStable();
+    await mount({ name: 'Check' }).whenStable();
+    expect(read).not.toHaveBeenCalled();
+    await Promise.all([mount({ name: 'Calendar' }).whenStable(), mount({ name: 'Mail' }).whenStable()]);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('has every name of the list, and draws every tag and attribute of the data', async () => {
+    await TestBed.inject(GenuiIconCatalogue).load();
     expect([...ICON_NAMES]).toEqual(Object.keys(ICONS_FULL));
     expect(ICON_NAMES.size).toBe(749);
     expect(Object.keys(ICONS)).toHaveLength(64);
