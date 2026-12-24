@@ -284,6 +284,21 @@ describe('DcfHarnessGenUiGanttComponent', () => {
     expect(libraries(fixture)).toHaveLength(0);
   });
 
+  it.each([
+    ['0050-01-01', '0050-01-05'],
+    ['0099-12-31', '0099-12-31'],
+    ['0099-12-20', '0100-01-10'],
+  ])('a date before the year 100 (%s to %s) shows the message and never mounts the library', async (start, end) => {
+    const fixture = await mount({ type: 'gantt', rows: [{ label: 'a', start, end }] });
+    expect(host(fixture).querySelector('[data-slot="misread"]')!.textContent).toContain('table');
+    expect(libraries(fixture)).toHaveLength(0);
+  });
+
+  it('0100-01-01 is drawn', async () => {
+    const fixture = await mount({ type: 'gantt', rows: [{ label: 'a', start: '0100-01-01', end: '0100-01-01' }] });
+    expect(libraries(fixture)).toHaveLength(1);
+  });
+
   it('GU22: `tone` gives the kit colour, and `color` wins over it', async () => {
     const tones = ['accent', 'success', 'warning', 'danger', 'muted', 'nope'];
     const rows = tones.map((tone) => ({ label: tone, start: '2026-11-01', end: '2026-11-02', tone }));

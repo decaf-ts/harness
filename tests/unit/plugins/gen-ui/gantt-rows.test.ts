@@ -105,3 +105,24 @@ describe("gantt dates the library misreads", () => {
     expect(ganttRows(rows(day)).misread).toBe(true);
   });
 });
+
+describe("gantt dates before the year 100", () => {
+  const rows = (start: string, end = start) => ({ rows: [{ label: "a", start, end }] });
+
+  it("draws 0100-01-01", () => {
+    expect(ganttRows(rows("0100-01-01")).misread).toBe(false);
+  });
+
+  it.each([
+    ["0099-12-31", "0099-12-31"],
+    ["0050-01-01", "0050-01-05"],
+    ["0099-12-20", "0100-01-10"],
+  ])("does not draw %s to %s", (start, end) => {
+    expect(ganttRows(rows(start, end)).misread).toBe(true);
+  });
+
+  it("takes the scale of an axis starting before the year 100 from what it spans", () => {
+    const tasks = [{ label: "a", start: "0100-01-01", end: "0190-01-01" }];
+    expect(ganttRows({ axis: { start: "0099-01-01", end: "0190-01-01" }, rows: tasks }).scale).toBe("month");
+  });
+});

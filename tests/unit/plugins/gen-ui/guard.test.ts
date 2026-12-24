@@ -252,3 +252,23 @@ describe("gantt dates the library misreads, with a time of day", () => {
     expect(validateGenuiSpec({ items: [{ type: "gantt", rows }] }).errors).toEqual([expect.stringContaining("cannot draw (2000-01-01 to 2000-01-01)")]);
   });
 });
+
+describe("gantt dates before the year 100", () => {
+  const spec = (start: string, end = start) => ({ items: [{ type: "gantt", rows: [{ label: "a", start, end }] }] });
+
+  it("accepts 0100-01-01", () => {
+    expect(validateGenuiSpec(spec("0100-01-01")).errors).toEqual([]);
+  });
+
+  it.each([
+    ["0099-12-31", "0099-12-31"],
+    ["0050-01-01", "0050-01-05"],
+    ["0099-12-20", "0100-01-10"],
+    ["0099-12-31 08:00", "0099-12-31 09:00"],
+  ])("refuses %s to %s, only for that reason", (start, end) => {
+    const first = start.slice(0, 10);
+    expect(validateGenuiSpec(spec(start, end)).errors).toEqual([
+      expect.stringMatching(new RegExp(`^items\\[0\\] has dates the chart cannot draw \\(${first} to .*before 0100-01-01.*use a table`)),
+    ]);
+  });
+});
