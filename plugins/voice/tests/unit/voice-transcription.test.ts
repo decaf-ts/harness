@@ -88,8 +88,9 @@ describe("voice choice of the engine", () => {
 
     await stack.settings.update({ backend: "whisper" });
     expect(await used()).toEqual(["whisper"]);
+    // Downloaded and not active.
     await stack.settings.update({ whisperModel: "" });
-    expect(await used()).toEqual(browser("noModel"));
+    expect(await used()).toEqual(browser("noActiveModel"));
     await stack.settings.update({ whisperModel: "turbo" });
     const engine = jest.spyOn(stack.models, "engineReady").mockResolvedValue(false);
     expect(await used()).toEqual(browser("noEngine"));
@@ -146,12 +147,12 @@ describe("voice choice of the engine", () => {
     stack.installer.ready(...WHISPER);
     await stack.settings.update({ whisperModel: "turbo" });
     const browser = ["browser", "voice.engine.unavailable"];
-    await expect(ask()).rejects.toMatchObject({ code: 503, message: expect.stringContaining("no cactus") });
+    await expect(ask()).rejects.toMatchObject({ code: 503, message: expect.stringContaining("voice.engine.failed:native:no cactus") });
     expect(await used()).toEqual(browser);
     // The second try of the client says the same, and no other engine is taken.
     await expect(ask()).rejects.toMatchObject({
       code: 409,
-      message: expect.stringMatching(/The engine for-os failed: .*no cactus\. The next recording uses/),
+      message: expect.stringMatching(/voice\.engine\.failed:native:no cactus$/),
     });
     expect(stack.engines.calls()).toEqual([]);
     // A change of the settings, or of the installs, asks it again.

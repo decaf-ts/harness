@@ -49,7 +49,9 @@
       "noFfmpeg": "O FFmpeg não está instalado.",
       "noPortuguese": "O for-os não reconhece português.",
       "noLanguage": "O for-os não reconhece o idioma da aplicação.",
-      "usingBrowser": "{reason} Usando o reconhecimento do navegador."
+      "usingBrowser": "{reason} Usando o reconhecimento do navegador.",
+      "noActiveModel": "Nenhum modelo do Whisper está ativo. Baixe ou ative um em Modelos.",
+      "failed": "O {engine} falhou: {detail}. A próxima gravação usa o reconhecimento do navegador."
     },
     "section": {
       "loading": "Lendo as configurações…",
@@ -193,7 +195,8 @@
       "noRecognition": "Este navegador não reconhece fala. Escolha ou instale outro mecanismo em Reconhecimento.",
       "refused": "O servidor recusou a transcrição: {reason}",
       "cancelled": "",
-      "unsaved": "O teste usa o que está salvo, e uma escolha foi recusada: {reason}"
+      "unsaved": "O teste usa o que está salvo, e uma escolha foi recusada: {reason}",
+      "failed": "{reason}"
     }
   },
   "settings": {

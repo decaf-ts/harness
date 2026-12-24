@@ -25,6 +25,7 @@ import { voiceBackendOptions, type VoiceEngineId } from "../../../shared/models/
 import { VoiceCaptureError, type VoiceCaptureFailure } from "../../helpers/capture-error";
 import { DictationRun, type DictationResult } from "../../helpers/dictation";
 import { keepFocus } from "../../helpers/focus";
+import { engineFailure } from "../../helpers/format";
 import { DcfHarnessVoiceDevicesService } from "../../services/devices.service";
 import { DcfHarnessVoiceSettingsService, reasonOf } from "../../services/settings.service";
 import { VOICE_SETTINGS_TRANSPORT } from "../../transport/voice.client";
@@ -64,8 +65,8 @@ export class DcfHarnessVoiceCaptureTestComponent {
   protected readonly engine = computed(() => this.used() || this.store.engine());
   protected readonly level = signal(0);
   protected readonly result = signal<DictationResult | null>(null);
-  /** `unsaved`: a refused choice. */
-  protected readonly failure = signal<{ kind: VoiceCaptureFailure | "unsaved"; reason: string } | null>(null);
+  /** `unsaved`: a refused choice; `failed`: a local engine failed, `reason` being the whole sentence. */
+  protected readonly failure = signal<{ kind: VoiceCaptureFailure | "unsaved" | "failed"; reason: string } | null>(null);
   protected readonly engineName = computed(
     () => voiceBackendOptions().find((option) => option.value === this.engine())?.text ?? ""
   );
@@ -161,9 +162,10 @@ export class DcfHarnessVoiceCaptureTestComponent {
   private fail(error: unknown): void {
     const kind = error instanceof VoiceCaptureError ? error.kind : "refused";
     this.cancel();
+    const said = engineFailure(reasonOf(error), (key, params) => this.translate.instant(key, params));
     // A refusal of the server may name why an engine is not usable by its translation key.
-    const reason = reasonOf(error).replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key));
-    if (kind !== "cancelled") this.failure.set({ kind, reason });
+    const reason = said ?? reasonOf(error).replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key));
+    if (kind !== "cancelled") this.failure.set({ kind: said ? "failed" : kind, reason });
     // An engine that failed is left out from now on: the reason shows without another change.
     if (kind === "refused") void this.store.askEngine();
   }

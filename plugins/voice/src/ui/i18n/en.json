@@ -49,7 +49,9 @@
       "noFfmpeg": "FFmpeg is not installed.",
       "noPortuguese": "for-os does not recognise Portuguese.",
       "noLanguage": "for-os does not recognise the language of the application.",
-      "usingBrowser": "{reason} Using the recognition of the browser."
+      "usingBrowser": "{reason} Using the recognition of the browser.",
+      "noActiveModel": "No Whisper model is active. Download or activate one under Models.",
+      "failed": "{engine} failed: {detail}. The next recording uses the recognition of the browser."
     },
     "section": {
       "loading": "Reading the settings…",
@@ -193,7 +195,8 @@
       "noRecognition": "This browser does not recognise speech. Choose or install another engine under Recognition.",
       "refused": "The server refused the transcription: {reason}",
       "cancelled": "",
-      "unsaved": "The test uses what is saved, and a choice was refused: {reason}"
+      "unsaved": "The test uses what is saved, and a choice was refused: {reason}",
+      "failed": "{reason}"
     }
   },
   "settings": {

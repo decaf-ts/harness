@@ -419,10 +419,11 @@ describe("voice section of the settings", () => {
     api.items = [model("small", "ready"), model("parakeet-tdt-0.6b-v3", "ready")];
     await open(api);
     for (const [backend, name, patch] of [
-      ["whisper", "small", { whisperModel: "small" }],
+      ["whisper", "small", { whisperModel: "small", backend: "whisper" }],
       ["parakeet", "small", { whisperModel: "small", backend: "whisper" }],
       ["native", "small", { whisperModel: "small", backend: "whisper" }],
       ["browser", "parakeet-tdt-0.6b-v3", { backend: "parakeet" }],
+      ["remote", "small", { whisperModel: "small", backend: "whisper" }],
     ] as const) {
       await restart(api, { backend, whisperModel: "" });
       await until(() => expect(id(`voice-model-${name}`)).not.toBeNull());
@@ -1228,6 +1229,60 @@ describe("voice section of the settings", () => {
       expect(api.save).toHaveBeenLastCalledWith(expect.objectContaining({ backend: "native" }));
     } finally {
       mic.chat.destroy();
+    }
+  });
+
+  it("shows a Whisper model as active only while Whisper is chosen", async () => {
+    const api = server();
+    api.items = [model("small", "ready")];
+    const row = () => id("voice-model-small")!;
+    for (const backend of ["native", "browser", "remote", "parakeet", "whisper"]) {
+      api.set({ backend, whisperModel: "small" });
+      close();
+      await open(api);
+      await until(() => expect(row()).not.toBeNull());
+      expect([backend, !!row().querySelector('[data-testid="voice-model-activate"]')]).toEqual([
+        backend,
+        backend !== "whisper",
+      ]);
+    }
+  });
+
+  it("says the failure of a local engine once, in the language of the application", async () => {
+    for (const [language, sentence, frame] of [
+      ["pt", "O for-os falhou: no cactus. A próxima gravação usa o reconhecimento do navegador.", "Falha de voz"],
+      ["en", "for-os failed: no cactus. The next recording uses the recognition of the browser.", "Voice failed"],
+    ] as const) {
+      close();
+      const api = server();
+      api.resolved = "";
+      api.set({ backend: "native" });
+      api.transcribe.mockImplementation(async () => {
+        api.resolved = "browser";
+        api.fallback = "voice.engine.unavailable";
+        throw new Error("[VoiceTranscriptionError][409] voice.engine.failed:native:no cactus");
+      });
+      await open(api, language);
+      const mic = await drawMic();
+      try {
+        await mic.press();
+        await mic.stop();
+        await until(() => {
+          mic.chat.detectChanges();
+          expect(mic.tooltip()).toBe(`${frame}: ${sentence}`);
+        });
+        api.resolved = "";
+        api.fallback = "";
+        await TestBed.inject(DcfHarnessVoiceSettingsService).save({ keywords: "again" });
+        await settle();
+        await click(button("voice-test-start"));
+        await until(() => expect(id("voice-test-stop")).not.toBeNull());
+        await click(button("voice-test-stop"));
+        await until(() => expect(text('[data-testid="voice-test-error"]')).toBe(sentence));
+      } finally {
+        mic.chat.destroy();
+        workspaceComposerMicExpanded.set(false);
+      }
     }
   });
 });

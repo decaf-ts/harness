@@ -96,7 +96,7 @@ export class EngineResolver {
     }
     const reasons: Record<VoiceEngineId, string | undefined> = {
       parakeet: !parakeetModel ? "noModel" : !parakeetEngine ? "noEngine" : undefined,
-      whisper: !whisperModel ? "noModel" : !whisperEngine ? "noEngine" : undefined,
+      whisper: !whisper ? "noActiveModel" : !whisperModel ? "noModel" : !whisperEngine ? "noEngine" : undefined,
       native: languageReason(settings, locale) ?? (!forOs ? "noForOs" : !ffmpeg ? "noFfmpeg" : undefined),
       remote: !settings.endpoint.trim() ? "noEndpoint" : undefined,
       browser: undefined,

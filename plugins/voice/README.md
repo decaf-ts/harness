@@ -59,8 +59,9 @@ in the capture test and in the tooltip of the microphone. It cannot be used: for
 package or FFmpeg, or when the language to recognise (the chosen one, or the one of the application
 with "detect") is not one of en, de, fr, es, it, nl, pl; Whisper without an active model or its
 engine; Parakeet without its model or engine; the endpoint without an address. A local engine that
-does not load, stops or takes too long ends that recording with its reason and is left out until the
-settings or the installs change. The endpoint is never left out.
+does not load, stops or takes too long ends that recording with its reason
+(`voice.engine.failed:<engine>:<detail>`, written out by the screen in the language of the application) and is left
+out until the settings or the installs change. The health row of the model shows only for Whisper and Parakeet. The endpoint is never left out.
 
 `GET /voice/status` answers `resolved` (the chosen engine or `browser`) and `fallback` (translation
 key of the reason, absent when there is none). It and `POST /voice/transcriptions` take

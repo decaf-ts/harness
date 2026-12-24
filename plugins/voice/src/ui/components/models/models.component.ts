@@ -71,7 +71,7 @@ export class DcfHarnessVoiceModelsComponent {
       active:
         model.engine === "parakeet"
           ? values?.backend === "parakeet"
-          : values?.whisperModel === model.id && values.backend !== "parakeet" && values.backend !== "native",
+          : values?.backend === "whisper" && values.whisperModel === model.id,
     }));
   });
 
@@ -95,17 +95,13 @@ export class DcfHarnessVoiceModelsComponent {
     return this.act(id, () => this.transport.cancelModel(id));
   }
 
-  /** A Whisper model leaves the engine as it is, unless that engine would not use it. */
+  /** Activating a model chooses its engine. */
   protected activate(model: VoiceModelView): void {
     if (model.engine === "parakeet") {
       void this.store.save({ backend: "parakeet" });
       return;
     }
-    const backend = this.store.values()?.backend;
-    void this.store.save({
-      whisperModel: model.id as never,
-      ...((backend === "parakeet" || backend === "native") && { backend: "whisper" as const }),
-    });
+    void this.store.save({ whisperModel: model.id as never, backend: "whisper" });
   }
 
   protected async remove(model: VoiceModelView): Promise<void> {

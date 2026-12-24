@@ -24,3 +24,18 @@ export function textOf(event: unknown): string {
   const value = event && typeof event === "object" && "value" in event ? (event as { value: unknown }).value : event;
   return value === null || value === undefined ? "" : String(value);
 }
+
+/**
+ * @description The sentence of a local engine that failed, from the message of the server
+ * @param {string} message - `voice.engine.failed:<engine>:<detail>`, after anything else.
+ * @param {function} translate - gives the text of a key in the language of the application.
+ * @return {string | undefined} the sentence, or `undefined` when the message is another one.
+ * @function engineFailure
+ */
+export function engineFailure(
+  message: string,
+  translate: (key: string, params?: object) => string
+): string | undefined {
+  const [, engine, detail] = /voice\.engine\.failed:(\w+):([\s\S]*)$/.exec(message) ?? [];
+  return engine ? translate("voice.engine.failed", { engine: translate(`voice.badges.engine.${engine}`), detail }) : undefined;
+}

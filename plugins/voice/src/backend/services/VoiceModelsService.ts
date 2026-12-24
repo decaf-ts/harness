@@ -313,6 +313,8 @@ export class VoiceModelsService extends Service {
     const model = health.addRow({
       id: "model",
       level: "warn",
+      // for-os, the browser and the endpoint need no model.
+      shown: async () => ["whisper", "parakeet"].includes((await this.settings?.get())?.backend ?? ""),
       get plan() {
         return plan;
       },

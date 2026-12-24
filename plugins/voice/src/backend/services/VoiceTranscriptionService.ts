@@ -44,7 +44,7 @@ export interface VoiceTranscriptionOptions {
   readonly ffmpeg?: () => Promise<boolean>;
 }
 
-/** The names of the engines on the screen, for the messages of a failure. */
+/** The names of the engines on the screen, for the message of an engine that cannot run. */
 const ENGINE_NAMES: Readonly<Record<VoiceEngineId, string>> = {
   native: "for-os",
   browser: "Browser",
@@ -172,7 +172,8 @@ export class VoiceTranscriptionService extends Service {
    * @param {string} [locale] - language tag of the application; never logged.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<VoiceTranscription>} the text, empty for silence; never a part of it.
-   * @throws {VoiceError} 400, 409, 413, 422, 502, 503 or 504 as {@link VoiceTranscriptionError} says.
+   * @throws {VoiceError} 400, 409, 413, 422, 502, 503 or 504 as {@link VoiceTranscriptionError} says. A
+   * local engine that failed answers `voice.engine.failed:<engine>:<detail>`, which the screen writes out.
    */
   async transcribe(
     audio: Buffer,
@@ -195,7 +196,7 @@ export class VoiceTranscriptionService extends Service {
     if (reason) {
       // Said again to the second try of the client, which arrives with the engine already left out.
       if (reason === "voice.engine.unavailable") {
-        throw new VoiceTranscriptionError(`${this.lastFailure}. The next recording uses the recognition of the browser`, 409);
+        throw new VoiceTranscriptionError(this.lastFailure, 409);
       }
       const code = chosen === "native" ? 503 : 422;
       throw new VoiceTranscriptionError(`The engine ${ENGINE_NAMES[chosen]} is not usable: ${reason}`, code);
@@ -212,10 +213,15 @@ export class VoiceTranscriptionService extends Service {
         error instanceof VoiceError &&
         (error.code === 503 || error.code === 504)
       ) {
-        // The `[Name][code]` of the error is not for the message.
-        this.lastFailure = `The engine ${ENGINE_NAMES[chosen]} failed: ${error.message.replace(/^(?:\[[^\]]*\])+ /, "")}`;
+        // Only the technical detail: the screen writes the sentence in the language of the application.
+        const detail = error.message
+          .replace(/^(?:\[[^\]]*\])+ /, "")
+          .replace(/^The (?:light model|engine) failed: /, "")
+          .replace(/\.+$/, "");
+        this.lastFailure = `voice.engine.failed:${chosen}:${detail}`;
         log.warn("An engine failed; the browser takes its place", { engine: chosen });
         resolver.skip(chosen);
+        throw new VoiceTranscriptionError(this.lastFailure, error.code);
       }
       throw error;
     }

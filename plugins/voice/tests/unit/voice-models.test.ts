@@ -98,6 +98,8 @@ describe("voice models", () => {
 
   it("C32 the health list has the engines", async () => {
     stack = await voiceStack({ gpu: { run: async () => "card, 8.9\n" } });
+    // The model row is there only for an engine that has a model.
+    await stack.settings.update({ backend: "whisper" });
     const ids = async () => (await stack.health.list()).items.map((row) => row.id);
     await until(async () => (await ids()).includes("gpu"));
     expect(await ids()).toEqual(["ffmpeg", "for-os", "whisper-engine", "parakeet-engine", "model", "gpu"]);
@@ -127,5 +129,18 @@ describe("voice models", () => {
     expect((await stack.installer.state("voice.engine.whisper")).state).toBe("downloading");
     await stack.models.cancel("tiny");
     expect((await stack.installer.state("voice.engine.whisper")).state).toBe("absent");
+  });
+
+  it("warns about a missing model only for the engines that have one", async () => {
+    stack = await voiceStack();
+    const row = async () => (await stack.health.list()).items.find((item) => item.id === "model");
+    for (const backend of ["native", "browser", "remote"]) {
+      await stack.settings.update({ backend });
+      expect(await row()).toBeUndefined();
+    }
+    for (const backend of ["whisper", "parakeet"]) {
+      await stack.settings.update({ backend });
+      expect(await row()).toMatchObject({ ok: false, detail: "voice.health.model.missing" });
+    }
   });
 });

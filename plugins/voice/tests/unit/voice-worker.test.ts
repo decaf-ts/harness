@@ -124,7 +124,7 @@ describe("voice local engines", () => {
   it("C12 names why there is no text", async () => {
     await start({ whisperModel: "" }, { transcription: { timeoutMs: 1500 } });
     const ask = () => stack.transcription.transcribe(piece(), signal());
-    await expect(ask()).rejects.toMatchObject({ code: 422, message: expect.stringContaining("noModel") });
+    await expect(ask()).rejects.toMatchObject({ code: 422, message: expect.stringContaining("noActiveModel") });
     await stack.settings.update({ whisperModel: "base" });
     stack.engines.control({ failLoad: "libfoo is missing" });
     await expect(ask()).rejects.toMatchObject({ code: 503, message: expect.stringContaining("libfoo") });

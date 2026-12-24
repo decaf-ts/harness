@@ -43,6 +43,7 @@ import type { VoiceStatusView } from "../../../shared/models/VoiceSettings";
 import { VoiceCaptureError } from "../../helpers/capture-error";
 import { DictationRun } from "../../helpers/dictation";
 import { keepFocus } from "../../helpers/focus";
+import { engineFailure } from "../../helpers/format";
 import { DcfHarnessVoiceSettingsService, reasonOf } from "../../services/settings.service";
 import { VOICE_TRANSPORT, VoiceClient, type VoiceTransport } from "../../transport/voice.client";
 import { DcfHarnessVoiceCaptureBarComponent } from "../capture-bar/capture-bar.component";
@@ -101,8 +102,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     ...this.theme(),
   }));
   private readonly status = signal<VoiceStatusView | null>(null);
-  /** Text of the last failure. */
-  private readonly notice = signal("");
+  /** Text of the last failure; `whole` already says that the browser takes over. */
+  private readonly notice = signal<{ text: string; whole?: boolean }>({ text: "" });
   /** A text whose conversation was not the open one when it arrived. */
   protected readonly held = signal<string | null>(null);
   private readonly run = new DictationRun();
@@ -150,15 +151,15 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     return !!status && !status.enabled;
   });
 
-  /** Accessible name and tooltip; why the browser is used is said also after a failure. */
+  /** Accessible name and tooltip; why the browser is used is said once, also after a failure. */
   protected readonly label = computed(() => {
-    const error = this.notice();
+    const { text: error, whole } = this.notice();
     const status = this.status();
     if (!error && status && !status.enabled) return this.translate.instant("voice.mic.off");
     const said = error
       ? `${this.translate.instant("voice.mic.error")}: ${error}`
       : this.translate.instant(this.held() !== null ? "voice.mic.insertHere" : "voice.mic.idle");
-    if (!status?.fallback) return said;
+    if (!status?.fallback || whole) return said;
     const reason = this.translate.instant(status.fallback);
     return `${said} — ${this.translate.instant("voice.engine.usingBrowser", { reason })}`;
   });
@@ -167,7 +168,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   protected readonly announcement = computed(() => {
     if (this.recording()) return this.translate.instant("voice.mic.live");
     if (this.transcribing()) return this.translate.instant("voice.mic.transcribing");
-    return this.notice() || (this.held() !== null ? this.translate.instant("voice.mic.kept") : "");
+    return this.notice().text || (this.held() !== null ? this.translate.instant("voice.mic.kept") : "");
   });
 
   constructor() {
@@ -227,7 +228,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     const generation = ++this.generation;
     const at = this.insert.captureInsertion();
     this.starting = true;
-    this.notice.set("");
+    this.notice.set({ text: "" });
     try {
       const transport = this.transport();
       const [status, settings] = await Promise.all([transport.status(), transport.settings()]);
@@ -295,12 +296,14 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   /** Says why, and asks the status again: an engine that failed is left out from now on. */
   private fail(error: unknown): void {
     let said: string;
+    let whole: string | undefined;
     if (error instanceof VoiceCaptureError) {
       if (error.kind === "cancelled") return;
-      said = this.translate.instant(`voice.capture.${error.kind}`, { reason: error.detail ?? "" });
+      whole = engineFailure(error.detail ?? "", (key, params) => this.translate.instant(key, params));
+      said = whole ?? this.translate.instant(`voice.capture.${error.kind}`, { reason: error.detail ?? "" });
     } else said = reasonOf(error);
     // A refusal of the server may name why an engine is not usable by its translation key.
-    this.notice.set(said.replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key)));
+    this.notice.set({ text: said.replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key)), whole: !!whole });
     void this.refresh();
     void this.settingsService.askEngine();
   }
