@@ -54,6 +54,8 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer creator: not available
 - reviewer creator: not available
 
+- implementer browser: not available
+
 ## S1 - workspaces
 
 ### Implementer
@@ -411,6 +413,25 @@ Flagged decisions for the owner: the planner's two for this slice (models in `sr
 ## S7 - browser
 
 ### Implementer
+
+Commit `2894e4c9` (product).
+
+What changed: `plugins/browser/src/ui/index.ts` renamed to `public-api.ts`, content untouched (it already exported both components; no `index.ts` left). The `ui` path in `src/frontend/tsconfig.json`, `tsconfig.spec.json` and `src/app/plugins/tsconfig.browser-app.json`. `tests/unit/plugins/browser/structure.test.ts`: tree, export rule and its message, synthetic sources of `[C67]`. `tests/unit/structure/plugin-structure.test.ts`: `browser` left `PENDING`. `package.json` unchanged (`./ui` serves the `shared` build).
+
+`PARITY.md`, `plugins/browser/README.md`: searched for the old entry, nothing names it, not changed.
+
+Pin: the existing suites; a rename, so no new spec, no separate pin commit, no break-to-red proof. Equivalence: the moved file is 100% identical (`git show -M` 0 lines) and the suites pass over it.
+
+Proofs:
+
+- C29: `browser` out of `PENDING` (grep exit 0); struct `✓ every plugin of the folder follows the rules, but for the pending ones`, `Tests: 111 passed, 111 total`.
+- C30: `✓ [C67] keeps the agreed tree and reports what does not match it`, `Tests: 12 passed, 12 total`; `sources["ui/public-api.ts"]` present.
+- C31: `git grep plugins/browser/src/ui/index` outside `workdocs/ai`: no match; Run browser `Test Files 12 passed (12)`, `chrome-install.component.spec.ts` green.
+- Run outside: `Test Files 6 passed (6)`.
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`, the known `usage plugin structure > C48`.
+- Build: root `tsc`, frontend app, spec and browser-app `tsc`, `eslint` (line of `checks.md` plus `tests/unit/plugins/browser`): all 0.
+
+Flagged decisions: none. Bugs filed: none. Documented symbols: none (no symbol added or changed). Simpler: one entry name across plugins, one pending row less.
 
 ### Reviewer
 
