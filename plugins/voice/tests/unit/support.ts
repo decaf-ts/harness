@@ -284,7 +284,7 @@ export async function voiceStack(
   };
 }
 
-/** Waits up to four seconds for a condition; jest has no `expect.poll`. */
+/** Waits up to four seconds for a condition. */
 export async function until(check: () => unknown): Promise<void> {
   for (let i = 0; i < 400; i++) {
     if (await check()) return;

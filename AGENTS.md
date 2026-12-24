@@ -429,7 +429,7 @@ plus the plugin context types; the public shared subpath is
 - `npm run test:unit` / `npm run test:integration` — Node tests run on Vitest
   from the root `vitest.config.ts`; a plugin package runs its `tests/` through
   the root configuration with `npm test` (or `test:unit`, `test:integration`,
-  `test:all`) and keeps no Jest configuration of its own
+  `test:all`) and keeps no package configuration of its own
 - `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:ui`
   / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);
   `PARITY.md` §4.2 documents the evidence layout, negative proof and CI wiring

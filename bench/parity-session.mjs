@@ -19,7 +19,7 @@
  *   node bench/parity-session.mjs [--rust-bin PATH] [--build] [--keep]
  *
  * Exit codes: 0 = parity, 2 = parity failures found, 3 = harness error.
- * This script is intentionally standalone (not a Jest test) so the existing
+ * This script is intentionally standalone (not a Vitest test) so the existing
  * Node suites stay runnable on machines without a Rust toolchain; the Rust
  * core is not part of the Node build graph.
  */

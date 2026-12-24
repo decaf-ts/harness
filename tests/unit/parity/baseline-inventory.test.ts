@@ -217,12 +217,14 @@ const CAPABILITIES: readonly Capability[] = [
     id: "test-support",
     name: "Test-support baseline",
     sources: [
-      "jest.config.cjs",
+      "vitest.config.ts",
+      "vitest.coverage.config.ts",
+      "vitest.package-coverage.config.ts",
       "tests/unit",
       "tests/integration",
       "tests/parity/contract",
     ],
-    testTokens: ["jest", "itReportsOnFailure"],
+    testTokens: ["vitest", "itReportsOnFailure"],
     expectedStatus: "covered",
   },
 ];
@@ -239,21 +241,21 @@ const BASELINE_FAILURES: readonly BaselineFailure[] = [
     test:
       "STEP 5 - a real fs.watch reload reflects an added and edited SKILL.md without re-registering the provider",
     command:
-      'NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="tests/unit/core/tools/skill-registry.test.ts"',
+      "npx vitest run tests/unit/core/tools/skill-registry.test.ts",
   },
   {
     suite: "tests/integration/server/creator-plugin-boot.test.ts",
     test:
       "STEP 3 - bundle-level mock context: an explicit decaf root registers five creator plus 118 decaf providers without throwing",
     command:
-      'NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="/tests/(integration)" --passWithNoTests',
+      'NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" npx vitest run tests/integration --maxWorkers=16',
   },
   {
     suite: "tests/integration/core/skills-self-update.test.ts",
     test:
       "STEP 2 - a first-time skill directory created after registration refreshes the catalog without save()",
     command:
-      'NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="/tests/(integration)" --passWithNoTests',
+      'NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" npx vitest run tests/integration --maxWorkers=16',
   },
 ];
 
@@ -473,10 +475,10 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
   });
 
   it("test-support: has the jest harness, suite roots and parity contract suite", () => {
-    const jestConfigPath = join(HARNESS_ROOT, "jest.config.cjs");
-    expect(existsSync(jestConfigPath)).toBe(true);
-    const jestConfig = readFileSync(jestConfigPath, "utf8");
-    expect(jestConfig).toContain("testRegex");
+    const vitestConfigPath = join(HARNESS_ROOT, "vitest.config.ts");
+    expect(existsSync(vitestConfigPath)).toBe(true);
+    const vitestConfig = readFileSync(vitestConfigPath, "utf8");
+    expect(vitestConfig).toContain("include:");
     expect(statSync(join(HARNESS_ROOT, "tests", "unit")).isDirectory()).toBe(
       true
     );
@@ -500,8 +502,8 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
         "parity:contract": expect.stringContaining("vitest"),
       })
     );
-    expect(scripts["test:unit"]).toContain("jest");
-    expect(scripts["test:all"]).toContain("jest");
+    expect(scripts["test:unit"]).not.toContain("jest");
+    expect(scripts["test:all"]).not.toContain("jest");
   });
 
   it("test-support: records each pre-existing baseline failure with its suite and command", () => {
@@ -509,7 +511,7 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     for (const failure of BASELINE_FAILURES) {
       expect(existsSync(join(HARNESS_ROOT, failure.suite))).toBe(true);
       expect(failure.test.length).toBeGreaterThan(0);
-      expect(failure.command).toContain("jest");
+      expect(failure.command).toContain("vitest");
     }
   });
 

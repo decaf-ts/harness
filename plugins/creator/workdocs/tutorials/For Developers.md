@@ -90,13 +90,13 @@ The repository exposes the following npm scripts:
 All automated test scripts live in `package.json`:
 
 - `test` – default entry point; forwards directly to `test:all`.
-- `test:unit` – runs Jest against files in `tests/unit`.
-- `test:integration` – runs Jest against files in `tests/integration`.
-- `test:all` – executes the entire Jest test suite under `tests`.
+- `test:unit` – runs Vitest against files in `tests/unit`.
+- `test:integration` – runs Vitest against files in `tests/integration`.
+- `test:all` – executes the entire Vitest test suite under `tests` and the plugin packages.
 - `test:dist` – runs the full suite twice, once against the compiled `lib` output and once against the `dist` bundle (via the `TEST_TARGET` environment variable).
 - `test:circular` – checks the source for circular dependencies using `dpdm`.
 - `prepare-it-tests` – no-op hook called by the shared CI workflows (`npm run prepare-it-tests --if-present`) before any test/coverage run; repositories whose integration tests need backing infrastructure implement it to boot that infra.
-- `coverage` – wipes previous coverage JSON files and runs the full test suite with the coverage-specific Jest config to emit reports and badges.
+- `coverage` – wipes previous coverage JSON files and runs the full Vitest suite with `vitest.coverage.config.ts` (Istanbul) to emit coverage, JUnit, HTML and JSON reports.
 
 ## Linting
 
@@ -112,7 +112,7 @@ Please configure your IDE to recognize these files and perform automatic validat
 
 ## Testing
 
-Preconfigured Jest-based testing:
+Preconfigured Vitest-based testing:
 
 - `npm run test` – alias for `test:all`.
 - `npm run test:unit` – executes unit tests under `tests/unit`.
@@ -120,11 +120,12 @@ Preconfigured Jest-based testing:
 - `npm run test:dist` – re-runs the suite against the compiled `lib` and `dist` outputs.
 - `npm run test:circular` – checks for circular dependencies.
 - `npm run coverage` – stores coverage and test reports under `workdocs/reports`.
+- The HTML test report (`workdocs/reports/html/test-report.html`) loads assets as ES modules; open it over HTTP with `npx vite preview --outDir workdocs/reports/html` (opening from `file://` shows a blank page).
 - Coverage and test results become part of the exported docs.
 - Ignores `cli.ts` from coverage since that is an executable file.
-- Uses `jest.config.ts` as the base config.
-- Uses `workdocs/reports/jest.coverage.config.ts` for coverage-specific settings.
-- Defines the coverage threshold in `workdocs/reports/jest.coverage.config.ts`.
+- Uses `vitest.config.ts` as the base config.
+- Uses `vitest.coverage.config.ts` for coverage-specific settings.
+- Defines the coverage thresholds in `vitest.coverage.config.ts`.
 
 ## Documentation
 
@@ -163,8 +164,8 @@ The template comes with ci/cd for :
       - deploys docker image to docker registry (private);
       - Deploys the documentation to the repository pages;
 - github:
-  - jest-test: standard `install -> build -> test` loop;
-  - jest-coverage: extracts coverage from the tests;
+  - test: standard `install -> build -> test` loop;
+  - coverage: extracts coverage from the tests;
   - codeql-analysis: Code quality analysis;
   - snyk-scan: Vulnerability scanning
   - pages: builds the documentation and deploys to GitHub pages
@@ -251,7 +252,7 @@ repository-root
 │   .snyk                           <-- vulnerability scan (via snyk) config
 │   .token                          <-- token for dependencies in private registries
 │   .eslint.config.js               <-- linting for the project
-│   jest.config.ts                  <-- Tests Configuration file
+│   vitest.config.ts                <-- Tests Configuration file
 │   LICENCE.md                      <-- Licence disclamer
 │   package.json
 │   package-lock.json
@@ -297,9 +298,9 @@ repository-root
     │───reports                     <-- Folder storing generated content (compiled uml, drawio, test reports, etc)
     │   └───coverage                <-- Auto generated coverage results (report ready html)
     │   └───data                    <-- folder used as temp while genrating reports wiht attachements
-    │   └───html                    <-- test results (jest-html-reporters) complete test report with attachements
+    │   └───html                    <-- test results (Vitest HTML reporter) complete test report with attachments
     │   └───junit                   <-- test results (junit xml)
-    │   └───jest.coverage.config.ts <-- jest config collecting coverage and exporting test results (extends base config)
+    │   └───vitest.coverage.config.ts <-- Vitest config collecting coverage and exporting test results
     │───resources                   <-- Folder storing generated content (compiled uml, drawio, etc)
     │───tutorials                   <-- Tutorial folder (will show up on tutorial section in generated documentation)
     │───uml                         <-- folder containing puml files to be compiled along with the documentation
@@ -317,12 +318,12 @@ For an optimal development experience in **VSCode**, we recommend installing the
 
 - [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) – Linting made easy and integrated.
 - [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode) – Code formatting with style.
-- [Jest](https://marketplace.visualstudio.com/items?itemName=Orta.vscode-jest) – Smooth integration for running and debugging tests.
+- [Vitest](https://marketplace.visualstudio.com/items?itemName=vitest.explorer) – Smooth integration for running and debugging tests.
 
 We've included a pre-configured `settings.json` that ensures:
 
 - **Linting and formatting** are automatically applied on file save.
-- **Jest** works seamlessly with your test suite out of the box.
+- **Vitest** works seamlessly with your test suite out of the box.
 
 #### Tasks & Launchers
 
@@ -339,12 +340,6 @@ To access and run them:
 
 For **WebStorm** users, everything comes integrated right out of the box 🎉  
 Common commands for builds, tests, and documentation generation are available in the **Run/Debug configurations** dropdown for quick access and execution via:
-
- - Jest integration:
-   - `tests/Unit Tests` - Runs all unit tests (analog to `test:unit`)
-   - `tests/Integration Tests` - Runs all integration tests (analog to `test:integration`)
-   - `tests/Bundling Tests` - Runs the dist checks for compiled artifacts (analog to `test:dist`)
-   - `All Tests` - Runs all tests (analog to `test:all`)
 
  - Node integration:
    - `repo/docs` - Builds documentation (analog to `docs`)

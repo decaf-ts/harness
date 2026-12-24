@@ -72,7 +72,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `check:deps` / `check:deps:strict` | Dependency-layout gate (also `prestart`). Start mode requires one physical copy of every runtime `@decaf-ts/*` package while allowing this repo's declared workspace links; strict mode requires a zero-symlink registry install |
 | `parity:transcript` / `parity:contract` / `parity:ui` | Per-plugin parity + demo gates over the six parity capability plugins; `parity:ui` chains the Playwright capture/validate with the negative proof and repeat run; evidence under `workdocs/parity/evidence/` |
 | `parity:all` | Runs `parity:transcript`, `parity:contract` and `parity:ui` in one command |
-| `coverage` | Full suite with coverage (`workdocs/reports/jest.coverage.config.cjs`) |
+| `coverage` | Full suite with coverage (`vitest.coverage.config.ts`, Istanbul, thresholds 60/81/79/77; reports under `workdocs/reports`) |
 | `lint` / `lint-fix` | ESLint over the module |
 | `docs` | Generated API documentation (`build-scripts --docs`) |
 | `prepare-pr` / `prepare-release` | Lint-fix + production build + coverage (+ dist tests for release) + docs |
@@ -80,6 +80,8 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `publish-docs` | Publish `workdocs/confluence` content to Confluence |
 | `docker:build` / `docker:publish` | Build/push the `ghcr.io/decaf-ts/harness` base image |
 | `do-install`, `update-dependencies`, `update-scripts`, `flash-forward`, `reset`, `set-git-auth`, `release` | Scaffold maintenance helpers |
+
+`npm run coverage` writes the HTML test report to `workdocs/reports/html/test-report.html`. It loads its assets as ES modules, so opening it from `file://` shows a blank page: serve it with `npx vite preview --outDir workdocs/reports/html` and open the printed URL.
 
 ## Configuration
 

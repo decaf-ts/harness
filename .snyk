@@ -10,4 +10,4 @@ exclude:
     - workdocs/**
     - gulpfile.js
     - eslint.config.js
-    - jest.config.ts
+    - vitest.config.ts

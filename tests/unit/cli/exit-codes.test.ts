@@ -13,7 +13,7 @@ interface CapturedCli {
 
 /**
  * Runs `runCli` while capturing both process streams so Commander help,
- * version output, usage errors and decaf logging never leak into the Jest
+ * version output, usage errors and decaf logging never leak into the Vitest
  * report and cannot race the assertions.
  */
 async function captureCli(argv: string[]): Promise<CapturedCli> {

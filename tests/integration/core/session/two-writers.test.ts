@@ -26,9 +26,11 @@ describe("integration: two writers of one session log", () => {
   test("fs: many appends at the same time never replace an event", async () => {
     const alias = `writers-${randomUUID()}`;
     const first = await writer("fs", alias);
+    // A second process open on an empty cache: it must discover what the first
+    // process creates after it started.
+    const second = await writer("fs", alias);
     const { sessionId } = await first.createSession({ title: "kept" });
     await first.append(sessionId, "user/message", { n: "seed" });
-    const second = await writer("fs", alias);
     await second.append(sessionId, "user/message", { n: "second-seed" });
 
     const names = Array.from({ length: 20 }, (_, n) => `n${n}`);

@@ -26,9 +26,8 @@ const originalResolveFilename = (Module as unknown as {
   );
 };
 
-// Mirrors `tests/jest.temp-roots.cjs`: a booted harness whose workspace root
-// is the checkout creates its attachment folder there: point it at a temporary
-// folder unless a suite chose one.
+// A booted harness whose workspace root is the checkout creates its attachment
+// folder there: point it at a temporary folder unless a suite chose one.
 process.env.HARNESS__ATTACHMENTS__ROOT ||= join(
   tmpdir(),
   "harness-vitest-attachments"
@@ -42,11 +41,10 @@ process.env.HARNESS__HOME ||= mkdtempSync(
   join(process.env.HARNESS_VITEST_HOMES || tmpdir(), "harness-vitest-home-")
 );
 
-// The Jest runner evaluates the harness ESM modules in import order, where
-// `@decaf-ts/core/ram` follows `@decaf-ts/core/fs` and leaves the RAM adapter
-// as the default flavour. Vite resolves external imports concurrently, so an
-// integration or parity suite can start with no default adapter; set the same
-// default the Jest runner left before those suites boot their servers.
+// Importing `@decaf-ts/core/ram` after `@decaf-ts/core/fs` leaves the RAM
+// adapter as the default flavour. Vite resolves external imports concurrently,
+// so an integration or parity suite can start with no default adapter; set the
+// RAM default before those suites boot their servers.
 beforeAll(async () => {
   const testPath = expect.getState().testPath ?? "";
   if (!/[\\/]tests[\\/](integration|parity)[\\/]/.test(testPath)) return;
