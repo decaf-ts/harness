@@ -120,6 +120,7 @@ Preconfigured Vitest-based testing:
 - `npm run test:dist` – re-runs the suite against the compiled `lib` and `dist` outputs.
 - `npm run test:circular` – checks for circular dependencies.
 - `npm run coverage` – stores coverage and test reports under `workdocs/reports`.
+- The HTML test report (`workdocs/reports/html/test-report.html`) loads assets as ES modules; open it over HTTP with `npx vite preview --outDir workdocs/reports/html` (opening from `file://` shows a blank page).
 - Coverage and test results become part of the exported docs.
 - Ignores `cli.ts` from coverage since that is an executable file.
 - Uses `vitest.config.ts` as the base config.
@@ -339,12 +340,6 @@ To access and run them:
 
 For **WebStorm** users, everything comes integrated right out of the box 🎉  
 Common commands for builds, tests, and documentation generation are available in the **Run/Debug configurations** dropdown for quick access and execution via:
-
- - Vitest integration:
-   - `tests/Unit Tests` - Runs all unit tests (analog to `test:unit`)
-   - `tests/Integration Tests` - Runs all integration tests (analog to `test:integration`)
-   - `tests/Bundling Tests` - Runs the dist checks for compiled artifacts (analog to `test:dist`)
-   - `All Tests` - Runs all tests (analog to `test:all`)
 
  - Node integration:
    - `repo/docs` - Builds documentation (analog to `docs`)
