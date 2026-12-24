@@ -24,9 +24,11 @@ allowlist.
 - `src/backend/` — prompt sections, the two model tools, the bundled skill
   provider, the action/asset/fence-feedback services, the `/genui` controller,
   and the `genuiBundle` registration for the imperative seams.
-- `src/ui/` — the client-facing entry; re-exports the shared decorated model and
-  the pure spec surface so the client contribution plane can resolve
-  `genui.settings` by manifest id.
+- `src/ui/` — the client side: `plugin.ts` and `shell.ts` (what the application
+  loads at start, no component), `public-api.ts` (`/ui`), the components
+  `block`, `fence`, `panel-dock`, `action-provenance` and `node`, and
+  `helpers/terminal-classes.ts`. The other renderers, the services and the
+  runtime of the screen are still in `src/ui/gen-ui` (`@harness/gen-ui`).
 - `scripts/build-assets.mjs` — build step that copies the installed lazy engine
   packages into `dist/assets` under the route names the client loader requests
   (`echarts.js`, `mermaid.js`, `three.js`, `maplibre.js`); uninstalled engines
@@ -50,8 +52,7 @@ allowlist.
   `for-angular/gen-ui`.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
   `ToolRegistry`, `SystemPromptService`, `SkillRegistryService`,
-  `SessionsApiService`). The Angular renderer lives in `for-angular/src/gen-ui`
-  (`@decaf-ts/for-angular/gen-ui`) and consumes the parses this package owns.
+  `SessionsApiService`). The renderer consumes the parses this package owns.
 - `harness/upstream/plugins/**` is reference-only. Never modify it, never
   import from it, and never reference `upstream/` from shipped code.
 

@@ -640,12 +640,15 @@ keeps the user's plain `@path` prose.
 - Activation posture: a default plugin (`DEFAULT_ENABLED_PLUGINS` in
   `src/backend/core/config.ts`), enabled on every boot unless `PLUGINS__DISABLED__N`
   turns it off; `PLUGINS__ENABLED__N` entries add to the defaults and an
-  explicit `enabledPlugins` boot option replaces them. The client renderer
-  lives in `src/ui/gen-ui` (`@harness/gen-ui`;
-  `src/ui` is the only copy, per `AGENTS.md`). The web app bootstrap provides
+  explicit `enabledPlugins` boot option replaces them. The client renderer is
+  moving into the plugin: the block, fence, panel dock, action provenance and
+  node components live in `plugins/gen-ui/src/ui` (`@decaf-ts/harness-genui/ui`)
+  and draw cards, progress, charts, code and diffs with `for-angular` components;
+  the other renderers, the services and the runtime are still in `src/ui/gen-ui`
+  (`@harness/gen-ui`). The web app bootstrap provides
   `actionUrl` and `assetBaseUrl` from `resolveHarnessApiBase()` (`/genui/actions`
   and `/genui/assets`), the chat message passes the chat `sessionId` into the
-  GenUI context, and each `GenuiBlockComponent` provides its own
+  GenUI context, and each `DcfHarnessGenUiBlockComponent` provides its own
   `GenuiActionService` so action status/provenance is per block. The
   plugin `ui/` entry re-exports the shared decorated model so the client
   contribution plane resolves it by manifest id.

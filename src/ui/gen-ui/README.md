@@ -1,4 +1,8 @@
-# `@decaf-ts/for-angular/gen-ui`
+# `@harness/gen-ui`
+
+The block, fence, panel dock, action provenance and node components are in
+`plugins/gen-ui/src/ui` (`@decaf-ts/harness-genui/ui`); this folder keeps the other renderers,
+the services and the runtime of the screen until they move.
 
 Browser renderer for the decaf harness GenUI plugin. It renders the repaired
 `GenuiSpec` produced by `@decaf-ts/harness-genui` from a ```decaf-ui fence or a
@@ -27,17 +31,17 @@ export class AppModule {}
 
 The `agent` entry point uses `ngx-decaf-harness-gen-ui-fence` for text parts and
 `ngx-decaf-harness-gen-ui-block` for `meta.presentationMeta` on `render_ui` tool rows.
-`ngx-decaf-harness-gen-ui-fence` is rendered by `DcfHarnessGenUiFenceComponent` (`components/genui-fence/`), which
+`ngx-decaf-harness-gen-ui-fence` is rendered by `DcfHarnessGenUiFenceComponent` (`plugins/gen-ui/src/ui/components/fence/`), which
 splits the message and re-emits each inline block's outputs; every block node is rendered by
-`DcfHarnessGenUiNodeComponent` (`components/genui-node/`), the switch over the whole node vocabulary.
+`DcfHarnessGenUiNodeComponent` (`plugins/gen-ui/src/ui/components/node/`), the switch over the whole node vocabulary.
 `DcfHarnessGenUiFenceComponent` derives one render context per GenUI fence segment through the exported
 `genuiSegmentContext` helper (`render-context.ts`): a single-fence part keeps its base
 `blockId`/`specId`, while a multi-fence part suffixes `specId` with the segment index so each
 block persists and relays its own identity.
 
-The block renderer is `DcfHarnessGenUiBlockComponent` (`components/genui-block/`); it owns the block
+The block renderer is `DcfHarnessGenUiBlockComponent` (`plugins/gen-ui/src/ui/components/block/`); it owns the block
 interaction state and always closes with the action-provenance line rendered by
-`DcfHarnessGenUiActionProvenanceComponent` (`components/genui-action-provenance/`). Both are exported
+`DcfHarnessGenUiActionProvenanceComponent` (`plugins/gen-ui/src/ui/components/action-provenance/`). Both are exported
 from the entry point, carry `@Dynamic()` and the `IDecafComponent` surface, take their class
 hooks from their folder `theme.ts`, compile the `_genui-palette.scss` dark mixin, and each has a
 dedicated story set under `src/stories/gen-ui/`.
@@ -150,8 +154,8 @@ hooks from their folder `theme.ts`, keep their stylesheets layout-only, compile 
 `_genui-palette.scss` dark mixin, and toggle `dcf-palette-dark` from the media service through
 `@Dynamic()`/`IDecafComponent`.
 
-The fence and node renderers follow it too: `DcfHarnessGenUiFenceComponent` (`components/genui-fence/`) and
-`DcfHarnessGenUiNodeComponent` (`components/genui-node/`) take their class hooks from their folder `theme.ts`
+The fence and node renderers follow it too: `DcfHarnessGenUiFenceComponent` (`plugins/gen-ui/src/ui/components/fence/`) and
+`DcfHarnessGenUiNodeComponent` (`plugins/gen-ui/src/ui/components/node/`) take their class hooks from their folder `theme.ts`
 (four fence slots, three node slots), resolve every colour through the same token chain with the
 `_genui-palette.scss` mixin compiled in, and keep the per-type node hooks as rendering vocabulary.
 GenUI table cells share `TABLE_CELL_BASE`, which carries the `hover:bg-gray-50 dark:hover:bg-white/5`
