@@ -56,4 +56,27 @@ describe('HarnessApiClient approvals', () => {
     expect(request.request.body).toEqual({ answer: { approved: false }, reason: 'use pnpm' });
     request.flush({});
   });
+
+  it('reads and answers a core question through /interactions without a credential', async () => {
+    void api.pendingInteractions('s1');
+    await tick();
+    const list = one('/interactions?sessionId=s1');
+    expect(list.request.method).toBe('GET');
+    list.flush([]);
+
+    void api.answerInteraction('q1', { answers: [{ selected: ['yes'] }] });
+    await tick();
+    const answer = one('/interactions/q1/answer');
+    expect(answer.request.method).toBe('POST');
+    expect(answer.request.headers.has('x-harness-approval-token')).toBe(false);
+    expect(answer.request.body).toEqual({ answer: { answers: [{ selected: ['yes'] }] } });
+    answer.flush({});
+
+    void api.cancelInteraction('q2', undefined, { kind: 'question', quiet: true });
+    await tick();
+    const cancel = one('/interactions/q2/cancel');
+    expect(cancel.request.method).toBe('POST');
+    expect(cancel.request.headers.has('x-harness-approval-token')).toBe(false);
+    cancel.flush({});
+  });
 });

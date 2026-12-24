@@ -76,6 +76,7 @@ import {
 } from './session-fixture';
 import type { HarnessCostRow } from '../../harness/ai/types';
 import type { CostTotals, HarnessSession, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
+import { openTurnStart } from '../../harness/workspaces/harness-session-transcript';
 
 type GitSettingsValues = { -readonly [K in keyof typeof DEFAULT_GIT_SETTINGS]: (typeof DEFAULT_GIT_SETTINGS)[K] };
 type BrowserSettingsValues = IBrowserSettings & { id: string };
@@ -141,6 +142,7 @@ interface PendingInteraction {
   snapshot: TerminalInteractionSnapshot;
   turnId: string;
   call: { id: string; name: string; args: Record<string, unknown> };
+  prefix: 'terminal' | 'interaction';
 }
 
 interface GenuiActionReceipt {
@@ -305,14 +307,18 @@ export class WorkspaceMockServer extends MockServer {
     return null;
   }
 
-  /** Durable frames carry the `<session>:<seq>` id a client resumes from, as the server sends them. */
+  /**
+   * Frames of a session carry an id, as the server sends them: a durable one the `<session>:<seq>` a client
+   * resumes from, a live one its channel and a value that can be a timestamp.
+   */
   protected override sendFrame(entry: OpenStream, channel: string, data: unknown): void {
-    if (channel !== 'session/event') {
+    if (!entry.sessionId) {
       super.sendFrame(entry, channel, data);
       return;
     }
     try {
-      const id = (data as HarnessSessionEvent).id;
+      const { id: own, turnId } = recordOf(data);
+      const id = channel === 'session/event' ? own : `${channel}:${own ?? turnId ?? Date.now()}`;
       entry.controller.enqueue(entry.encoder.encode(`id: ${id}\nevent: ${channel}\ndata: ${JSON.stringify(data)}\n\n`));
     } catch {
       this.streams.delete(entry);
@@ -412,8 +418,23 @@ export class WorkspaceMockServer extends MockServer {
     };
   }
 
+  /** What the server tells of a session besides its row: a turn the log leaves open runs. */
+  protected activityOf(sessionId: string): Pick<HarnessSession, 'running' | 'pendingMessages'> {
+    return { running: !!openTurnStart(this.sessionEventsOf(sessionId)), pendingMessages: [] };
+  }
+
   private sessionRoutes(): MockRoute[] {
     return [
+      {
+        method: 'GET',
+        // The routes of a page are matched first, so a fixed path of the base server must not be taken for an id.
+        pattern: /^\/sessions\/(?!last-used-models$)([^/]+)$/,
+        handler: (match) => {
+          const id = decodeURIComponent(match[1] ?? '');
+          const row = this.sessionRow(id);
+          return row ? { ...row, ...this.activityOf(id) } : json({ message: 'Session not found' }, 404);
+        },
+      },
       {
         method: 'GET',
         pattern: /^\/sessions\/([^/]+)\/graph$/,
@@ -1702,52 +1723,59 @@ export class WorkspaceMockServer extends MockServer {
           });
           continue;
         }
-        if (event.type !== 'terminal/approval' && event.type !== 'terminal/question') continue;
+        if (
+          event.type !== 'terminal/approval' &&
+          event.type !== 'terminal/question' &&
+          event.type !== 'interaction/approval' &&
+          event.type !== 'interaction/question'
+        ) {
+          continue;
+        }
         const snapshot = payload['interaction'];
         if (!isInteractionSnapshot(snapshot) || snapshot.status !== 'pending') continue;
         const request = recordOf(snapshot.payload);
-        const expectedName = snapshot.kind === 'question' ? 'ask_user_question' : textOf(request['toolName']);
         const expectedArgs =
           snapshot.kind === 'question'
             ? { questions: Array.isArray(request['questions']) ? request['questions'] : [] }
             : recordOf(request['arguments']);
         const matched = [...calls.values()].find(
-          (call) => call.name === expectedName && JSON.stringify(call.args) === JSON.stringify(expectedArgs)
+          (call) =>
+            (snapshot.kind === 'question'
+              ? call.name === 'ask_user' || call.name === 'ask_user_question'
+              : call.name === textOf(request['toolName'])) &&
+            JSON.stringify(call.args) === JSON.stringify(expectedArgs)
         );
         if (!matched) continue;
         this.interactions.set(snapshot.id, {
           snapshot,
           turnId: matched.turnId,
           call: { id: matched.id, name: matched.name, args: matched.args },
+          prefix: event.type.startsWith('interaction/') ? 'interaction' : 'terminal',
         });
       }
     }
   }
 
   private interactionRoutes(): MockRoute[] {
+    const pending = (_match: RegExpMatchArray | null, { url }: { url: URL }): TerminalInteractionSnapshot[] => {
+      this.seedInteractions();
+      const sessionId = url.searchParams.get('sessionId');
+      return [...this.interactions.values()]
+        .map((entry) => entry.snapshot)
+        .filter((snapshot) => snapshot.status === 'pending')
+        .filter((snapshot) => !sessionId || snapshot.sessionId === sessionId)
+        .sort((left, right) => left.createdAt - right.createdAt);
+    };
+    const snapshot = (match: RegExpMatchArray): unknown => {
+      this.seedInteractions();
+      const entry = this.interactions.get(decodeURIComponent(match[1] ?? ''));
+      return entry ? entry.snapshot : json({ message: 'Interaction not found' }, 404);
+    };
     return [
-      {
-        method: 'GET',
-        pattern: /^\/terminal\/interactions$/,
-        handler: (_match, { url }): TerminalInteractionSnapshot[] => {
-          this.seedInteractions();
-          const sessionId = url.searchParams.get('sessionId');
-          return [...this.interactions.values()]
-            .map((entry) => entry.snapshot)
-            .filter((snapshot) => snapshot.status === 'pending')
-            .filter((snapshot) => !sessionId || snapshot.sessionId === sessionId)
-            .sort((left, right) => left.createdAt - right.createdAt);
-        },
-      },
-      {
-        method: 'GET',
-        pattern: /^\/terminal\/interactions\/([^/]+)$/,
-        handler: (match) => {
-          this.seedInteractions();
-          const entry = this.interactions.get(decodeURIComponent(match[1] ?? ''));
-          return entry ? entry.snapshot : json({ message: 'Terminal interaction not found' }, 404);
-        },
-      },
+      { method: 'GET', pattern: /^\/terminal\/interactions$/, handler: pending },
+      { method: 'GET', pattern: /^\/interactions$/, handler: pending },
+      { method: 'GET', pattern: /^\/terminal\/interactions\/([^/]+)$/, handler: snapshot },
+      { method: 'GET', pattern: /^\/interactions\/([^/]+)$/, handler: snapshot },
       {
         method: 'POST',
         pattern: /^\/terminal\/interactions\/([^/]+)\/answer$/,
@@ -1755,7 +1783,17 @@ export class WorkspaceMockServer extends MockServer {
       },
       {
         method: 'POST',
+        pattern: /^\/interactions\/([^/]+)\/answer$/,
+        handler: (match, context) => this.answerInteraction(decodeURIComponent(match[1] ?? ''), context),
+      },
+      {
+        method: 'POST',
         pattern: /^\/terminal\/interactions\/([^/]+)\/cancel$/,
+        handler: (match, context) => this.cancelInteraction(decodeURIComponent(match[1] ?? ''), context),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/interactions\/([^/]+)\/cancel$/,
         handler: (match, context) => this.cancelInteraction(decodeURIComponent(match[1] ?? ''), context),
       },
     ];
@@ -1918,7 +1956,7 @@ export class WorkspaceMockServer extends MockServer {
       id: `${sessionId}:${seq}`,
       sessionId,
       seq,
-      type: snapshot.kind === 'approval' ? 'terminal/decision' : 'terminal/answer',
+      type: `${entry.prefix}/${snapshot.kind === 'approval' ? 'decision' : 'answer'}`,
       payload: { interaction: snapshot },
       ts: now,
     });

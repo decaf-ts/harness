@@ -243,6 +243,24 @@ export interface HarnessWorkspaceApi {
     body: { approved: boolean; reason?: string },
     access?: WorkspaceApprovalAccess
   ): Promise<unknown>;
+  /** List the pending core interactions, optionally for one session. */
+  pendingInteractions(
+    sessionId?: string,
+    options?: { quiet?: boolean }
+  ): Promise<TerminalInteractionSnapshot[]>;
+  /** Answer a core question or record a core approval decision. */
+  answerInteraction(
+    id: string,
+    answer: TerminalQuestionResult | TerminalApprovalDecision,
+    reason?: string,
+    options?: { quiet?: boolean } & WorkspaceApprovalAccess
+  ): Promise<TerminalInteractionSnapshot>;
+  /** Cancel a pending core interaction. */
+  cancelInteraction(
+    id: string,
+    reason?: string,
+    options?: { kind?: TerminalInteractionKind; quiet?: boolean }
+  ): Promise<TerminalInteractionSnapshot>;
   /** List the pending terminal interactions, optionally for one session. */
   terminalInteractions(
     sessionId?: string,

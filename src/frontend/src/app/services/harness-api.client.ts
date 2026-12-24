@@ -2553,6 +2553,92 @@ export class HarnessApiClient {
   }
 
   /**
+   * List the pending core interactions, optionally for one session.
+   * @summary Covers the questions of `ask_user` and `exit_plan_mode` and any
+   * approval opened on the core interaction service, independent of plugins.
+   */
+  async pendingInteractions(
+    sessionId?: string,
+    options: { quiet?: boolean } = {},
+  ): Promise<TerminalInteractionSnapshot[]> {
+    const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
+    const response = await this.request<TerminalInteractionSnapshot[]>(
+      "GET",
+      `/interactions${query}`,
+      undefined,
+      options,
+    );
+    return Array.isArray(response) ? response : [];
+  }
+
+  /** Read one core interaction snapshot. */
+  async interaction(id: string): Promise<TerminalInteractionSnapshot> {
+    return this.request<TerminalInteractionSnapshot>(
+      "GET",
+      `/interactions/${encodeURIComponent(id)}`,
+    );
+  }
+
+  /**
+   * @description Answer a core question or record a core approval decision
+   * @summary Approval-kind requests mint or reuse a human approval credential
+   * header; question answers are posted unchanged without a credential.
+   * @param {string} id The interaction id.
+   * @param {TerminalQuestionResult | TerminalApprovalDecision} answer The question answer or approval decision.
+   * @param {string} [reason] Optional reason recorded with the decision.
+   * @param {TerminalInteractionAccessInput} [access] Kind and optional credential override.
+   * @return {Promise<TerminalInteractionSnapshot>} the settled interaction snapshot.
+   */
+  async answerInteraction(
+    id: string,
+    answer: TerminalQuestionResult | TerminalApprovalDecision,
+    reason?: string,
+    access?: TerminalInteractionAccessInput & { quiet?: boolean },
+  ): Promise<TerminalInteractionSnapshot> {
+    const approval =
+      access?.kind === "approval" || isTerminalApprovalDecision(answer);
+    const headers = approval
+      ? await this.approvalAuthHeaders(access?.credential)
+      : undefined;
+    const payloadAnswer = approval
+      ? { approved: (answer as TerminalApprovalDecision).approved }
+      : answer;
+    return this.request<TerminalInteractionSnapshot>(
+      "POST",
+      `/interactions/${encodeURIComponent(id)}/answer`,
+      { answer: payloadAnswer, ...(reason ? { reason } : {}) },
+      { ...(headers ? { headers } : {}), quiet: access?.quiet },
+    );
+  }
+
+  /**
+   * @description Cancel a pending core interaction
+   * @summary Resolves the interaction kind from the snapshot when omitted,
+   * minting a human approval credential for approval-kind cancellations.
+   * @param {string} id The interaction id.
+   * @param {string} [reason] Optional cancellation reason.
+   * @param {TerminalInteractionAccessInput} [access] Kind and optional credential override.
+   * @return {Promise<TerminalInteractionSnapshot>} the cancelled interaction snapshot.
+   */
+  async cancelInteraction(
+    id: string,
+    reason?: string,
+    access?: TerminalInteractionAccessInput & { quiet?: boolean },
+  ): Promise<TerminalInteractionSnapshot> {
+    const kind = access?.kind ?? (await this.interaction(id)).kind;
+    const headers =
+      kind === "approval"
+        ? await this.approvalAuthHeaders(access?.credential)
+        : undefined;
+    return this.request<TerminalInteractionSnapshot>(
+      "POST",
+      `/interactions/${encodeURIComponent(id)}/cancel`,
+      reason ? { reason } : {},
+      { ...(headers ? { headers } : {}), quiet: access?.quiet },
+    );
+  }
+
+  /**
    * List the pending terminal interactions, optionally for one session.
    * @summary Pass `quiet` when the optional terminal plugin may be disabled so
    * an expected 404 is not logged.

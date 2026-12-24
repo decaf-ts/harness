@@ -412,6 +412,7 @@ export class MockServer implements MockServerContract {
       { method: 'GET', pattern: /^\/commands$/, handler: () => [] },
       { method: 'GET', pattern: /^\/skills$/, handler: () => [] },
       { method: 'GET', pattern: /^\/terminal\/interactions$/, handler: () => [] },
+      { method: 'GET', pattern: /^\/interactions$/, handler: () => [] },
       {
         method: 'POST',
         pattern: /^\/sessions\/([^/]+)\/messages$/,

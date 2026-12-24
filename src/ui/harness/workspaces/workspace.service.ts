@@ -152,6 +152,9 @@ function reasoningOf(efforts: readonly string[] | undefined): AgentChatModelReas
 /** Session-storage key of the approval token of this tab. */
 const APPROVAL_TOKEN_KEY = 'dcf-harness-approval-token';
 
+/** Origin of a pending interaction: the core service or the terminal plugin. */
+type InteractionSource = 'core' | 'terminal';
+
 /** A refused decision, and how to send it again with what was typed. */
 interface WaitingApproval {
   sessionId: string;
@@ -303,6 +306,8 @@ export class WorkspaceService {
   readonly approvalPinLength = signal(0);
   /** Ids of the pending approvals that come from the tool approval broker. */
   private brokerApprovalIds = new Set<string>();
+  /** Which source owns each pending interaction id. */
+  private readonly interactionSources = new Map<string, InteractionSource>();
   /** The refused decision or mode change that the typed secret repeats. */
   private waiting: WaitingApproval | null = null;
   /** Mode a new conversation starts in, or `null` for the one of the server. */
@@ -507,6 +512,7 @@ export class WorkspaceService {
       untracked(() => {
         // Every conversation opened asks once: the plugin may have been turned on.
         this.terminalOffFor = null;
+        this.interactionSources.clear();
         this.pendingApprovals.set([]);
         this.pendingQuestions.set([]);
         this.approvalRefreshSeq += 1;
@@ -589,6 +595,16 @@ export class WorkspaceService {
     }
   }
 
+  /** Interactions of the core `InteractionService`, or `null` when the request failed. */
+  private async coreInteractions(sessionId: string): Promise<TerminalInteractionSnapshot[] | null> {
+    try {
+      return await this.api.pendingInteractions(sessionId, { quiet: true });
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === 404) return [];
+      return null;
+    }
+  }
+
   /**
    * Reload the pending approvals and questions of the active session.
    * @summary Requests the terminal interactions quietly; a disabled terminal plugin (404), a
@@ -603,10 +619,12 @@ export class WorkspaceService {
       this.pendingQuestions.set([]);
       return;
     }
-    // Two sources: the approval broker, and the terminal plugin when it is on.
-    const [requests, interactions] = await Promise.all([
+    // Three sources: the approval broker, the core interaction service, and the
+    // terminal plugin when it is on (its approvals and legacy question rows).
+    const [requests, terminal, core] = await Promise.all([
       this.api.sessionApprovals(sessionId).catch(() => []),
       this.terminalInteractions(sessionId),
+      this.coreInteractions(sessionId),
     ]);
     if (seq !== this.approvalRefreshSeq || this.activeSessionId() !== sessionId) return;
     const broker = (Array.isArray(requests) ? requests : []).map(
@@ -625,19 +643,27 @@ export class WorkspaceService {
       })
     );
     this.brokerApprovalIds = new Set(broker.map((entry) => entry.id));
-    const terminal = (Array.isArray(interactions) ? interactions : []).filter(
-      (entry) =>
-        entry &&
-        entry.sessionId === sessionId &&
-        entry.status === 'pending'
-    );
+    const pendingOf = (list: TerminalInteractionSnapshot[] | null, source: InteractionSource) =>
+      (Array.isArray(list) ? list : [])
+        .filter((entry) => entry && entry.sessionId === sessionId && entry.status === 'pending')
+        .map((entry) => {
+          this.interactionSources.set(entry.id, source);
+          return entry;
+        });
+    const terminalList = pendingOf(terminal, 'terminal');
+    const coreList = pendingOf(core, 'core');
+    const byId = new Map<string, TerminalInteractionSnapshot>();
+    for (const entry of [...terminalList, ...coreList]) {
+      if (!byId.has(entry.id)) byId.set(entry.id, entry);
+    }
+    const interactions = [...byId.values()];
     const oldestFirst = (left: TerminalInteractionSnapshot, right: TerminalInteractionSnapshot) =>
       (left.createdAt ?? 0) - (right.createdAt ?? 0);
     this.pendingApprovals.set(
-      [...broker, ...terminal.filter((entry) => entry.kind === 'approval')].sort(oldestFirst)
+      [...broker, ...interactions.filter((entry) => entry.kind === 'approval')].sort(oldestFirst)
     );
-    if (interactions) {
-      this.pendingQuestions.set(terminal.filter((entry) => entry.kind === 'question').sort(oldestFirst));
+    if (terminal || core) {
+      this.pendingQuestions.set(interactions.filter((entry) => entry.kind === 'question').sort(oldestFirst));
     }
     const answering = this.waiting?.interactionId;
     if (answering && !this.pendingApprovals().some((entry) => entry.id === answering)) {
@@ -767,6 +793,8 @@ export class WorkspaceService {
           ...(reason ? { reason: reason.slice(0, APPROVAL_REASON_MAX_CHARS) } : {}),
         };
         await (access ? this.api.respondApproval(id, body, access) : this.api.respondApproval(id, body));
+      } else if (this.interactionSources.get(id) === 'core') {
+        await this.api.answerInteraction(id, { approved }, reason, { quiet: true, ...access });
       } else {
         await this.api.answerTerminalInteraction(id, { approved }, reason, { quiet: true, ...access });
       }
@@ -790,18 +818,25 @@ export class WorkspaceService {
 
   /**
    * @description Send the answers of a question of the agent, or cancel it
-   * @summary Goes to the terminal plugin, which asks no credential for a question. A taken answer takes the
-   * question off the list at once. After a refusal the list is read again, so a question that timed out or was
-   * settled elsewhere leaves.
+   * @summary Goes to the source that owns the interaction: the core routes for
+   * `ask_user` and `exit_plan_mode`, the terminal plugin for a legacy pending
+   * question. Either asks no credential for a question. A taken answer takes
+   * the question off the list at once. After a refusal the list is read again,
+   * so a question that timed out or was settled elsewhere leaves.
    * @param {string} id - interaction id.
    * @param {TerminalQuestionResult | null} answer - one answer per question in order, or `null` to cancel.
    * @return {Promise<void>} resolves once the server took it; rejects with its error.
    */
   async answerQuestion(id: string, answer: TerminalQuestionResult | null): Promise<void> {
+    const core = this.interactionSources.get(id) === 'core';
     try {
       await (answer
-        ? this.api.answerTerminalInteraction(id, answer, undefined, { quiet: true })
-        : this.api.cancelTerminalInteraction(id, undefined, { kind: 'question', quiet: true }));
+        ? core
+          ? this.api.answerInteraction(id, answer, undefined, { quiet: true })
+          : this.api.answerTerminalInteraction(id, answer, undefined, { quiet: true })
+        : core
+          ? this.api.cancelInteraction(id, undefined, { kind: 'question', quiet: true })
+          : this.api.cancelTerminalInteraction(id, undefined, { kind: 'question', quiet: true }));
       this.pendingQuestions.update((list) => list.filter((entry) => entry.id !== id));
     } finally {
       void this.refreshPendingApprovals();
@@ -1433,6 +1468,9 @@ export class WorkspaceService {
     const event = durableEventFromFrame(frame);
     if (!event || event.sessionId !== sessionId) return;
     this.turnEvents.update((events) => mergeTurnEvent(events, event));
+    if (event.type.startsWith('interaction/') || event.type.startsWith('terminal/')) {
+      void this.refreshPendingApprovals();
+    }
     if (!followed || followed.ended) return;
     if (event.type === 'turn/start') {
       followed.startSeq ??= event.seq;

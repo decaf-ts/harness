@@ -36,6 +36,9 @@ describe('WorkspaceService fork and rewind', () => {
     listSessions: vi.fn(),
     history: vi.fn(),
     branch: vi.fn(),
+    pendingInteractions: vi.fn(),
+    answerInteraction: vi.fn(),
+    cancelInteraction: vi.fn(),
     terminalInteractions: vi.fn(),
     answerTerminalInteraction: vi.fn(),
     cancelTerminalInteraction: vi.fn(),
@@ -58,6 +61,9 @@ describe('WorkspaceService fork and rewind', () => {
       { id: 'source:5', sessionId: 'source', seq: 5, type: 'user/message', payload: { id: 'user-2' }, ts: 5 },
     ]);
     api.branch.mockReset().mockResolvedValue({ branch: null });
+    api.pendingInteractions.mockReset().mockResolvedValue([]);
+    api.answerInteraction.mockReset().mockResolvedValue({});
+    api.cancelInteraction.mockReset().mockResolvedValue({});
     api.terminalInteractions.mockReset().mockResolvedValue([]);
     api.sessionPermission.mockReset().mockResolvedValue({ mode: 'edits', enforced: true });
     api.selectSessionPermission.mockReset();
@@ -304,6 +310,39 @@ describe('WorkspaceService fork and rewind', () => {
     });
   });
 
+  describe('core question of the agent', () => {
+    const question = { id: 'core-q1', sessionId: 'source', kind: 'question', status: 'pending', payload: { questions: [{ question: 'Core?' }] }, createdAt: 1, updatedAt: 1 };
+    const second = { ...question, id: 'core-q2', createdAt: 2, updatedAt: 2 };
+    const answer = { answers: [{ selected: [], custom: 'core answer' }] };
+
+    beforeEach(async () => {
+      api.pendingInteractions.mockResolvedValue([question, second]);
+      api.answerInteraction.mockReset().mockResolvedValue({});
+      api.cancelInteraction.mockReset().mockResolvedValue({});
+      TestBed.tick();
+      await vi.waitFor(() => expect(service.pendingQuestion()?.id).toBe('core-q1'));
+    });
+
+    it('is read from the core source and answered and cancelled through the core routes', async () => {
+      expect(api.pendingInteractions).toHaveBeenCalledWith('source', { quiet: true });
+      await service.answerQuestion('core-q1', answer);
+      expect(api.answerInteraction).toHaveBeenCalledExactlyOnceWith('core-q1', answer, undefined, { quiet: true });
+      expect(api.answerTerminalInteraction).not.toHaveBeenCalled();
+
+      await service.answerQuestion('core-q2', null);
+      expect(api.cancelInteraction).toHaveBeenCalledExactlyOnceWith('core-q2', undefined, { kind: 'question', quiet: true });
+    });
+
+    it('stays after a failed answer, and leaves when the server no longer has it', async () => {
+      api.answerInteraction.mockRejectedValue(new Error('offline'));
+      await expect(service.answerQuestion('core-q1', answer)).rejects.toThrow('offline');
+      expect(service.pendingQuestion()?.id).toBe('core-q1');
+      api.pendingInteractions.mockResolvedValue([]);
+      await expect(service.answerQuestion('core-q1', answer)).rejects.toThrow('offline');
+      await vi.waitFor(() => expect(service.pendingQuestion()).toBeNull());
+    });
+  });
+
   it('opens a fork in its own tab and switches to it', async () => {
     await expect(service.forkFromMessage('source', 'message')).resolves.toBe('child');
 
@@ -497,6 +536,9 @@ describe('WorkspaceService and the chat engine', () => {
     history: vi.fn(),
     startEventStream: vi.fn(),
     branch: vi.fn(async () => ({ branch: null })),
+    pendingInteractions: vi.fn(async () => []),
+    answerInteraction: vi.fn(async () => ({})),
+    cancelInteraction: vi.fn(async () => ({})),
     terminalInteractions: vi.fn(async () => []),
     sessionPermission: vi.fn(async () => ({ mode: 'edits', enforced: true })),
     sessionApprovals: vi.fn(async () => []),

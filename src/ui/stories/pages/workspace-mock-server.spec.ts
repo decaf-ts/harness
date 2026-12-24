@@ -128,6 +128,43 @@ describe('WorkspaceMockServer', () => {
     });
   });
 
+  it('answers the core interaction routes for a pending question', async () => {
+    interface PendingInteractionView {
+      id: string;
+      kind: string;
+      status?: string;
+      reason?: string;
+    }
+    server = makeServer();
+    const pending = await get<PendingInteractionView[]>(
+      server,
+      '/interactions?sessionId=waiting-for-permission'
+    );
+    expect(pending.map((entry) => entry.kind)).toEqual(['approval', 'approval', 'question']);
+    const question = pending.find((entry) => entry.kind === 'question')!;
+    const answered = await post<PendingInteractionView>(server, `/interactions/${question.id}/answer`, {
+      answer: { answers: [{ selected: ['Tonight at 23:00'] }] },
+    });
+    expect(answered.status).toBe('answered');
+    const after = await get<PendingInteractionView[]>(
+      server,
+      '/interactions?sessionId=waiting-for-permission'
+    );
+    expect(after.some((entry) => entry.id === question.id)).toBe(false);
+
+    server.stop();
+    server = makeServer();
+    const fresh = await get<PendingInteractionView[]>(
+      server,
+      '/interactions?sessionId=waiting-for-permission'
+    );
+    const second = fresh.find((entry) => entry.kind === 'question')!;
+    const cancelled = await post<PendingInteractionView>(server, `/interactions/${second.id}/cancel`, {
+      reason: 'dismissed in story',
+    });
+    expect(cancelled).toMatchObject({ status: 'cancelled', reason: 'dismissed in story' });
+  });
+
   it('prints the terminal ready line before its prompt', async () => {
     server = makeServer();
     const stream = await server.fetch(`${BASE}/terminal/live/client-1`, { headers: { accept: 'text/event-stream' } });
