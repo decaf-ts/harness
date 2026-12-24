@@ -205,9 +205,7 @@ export class TurnTrackingService extends Service {
   protected sessions!: SessionLogService;
 
   private readonly inProgress = new Set<string>();
-  private detachBus?: () => void;
-  private bus?: TurnTrackingBus;
-  private attachments = 0;
+  private readonly subscriptions = new Set<() => void>();
 
   constructor() {
     super();
@@ -216,9 +214,9 @@ export class TurnTrackingService extends Service {
   /**
    * @description Subscribe to durable session events
    * @summary Registers one `emit` handler on `session/event` that records the
-   * start and end of each turn. The server and a plugin attach the same bus: they
-   * share one subscription, which ends with the last disposer. Another bus takes the
-   * place of the previous one.
+   * start and end of each turn. The server and a plugin can both attach, each through its
+   * own view of the bus: every call has its own subscription, and the disposer of
+   * one leaves the others. The state is forgotten with the last one.
    * @param {TurnTrackingBus} bus - the harness event bus.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {function(): void} a disposer that removes the subscription.
@@ -227,22 +225,9 @@ export class TurnTrackingService extends Service {
    */
   attach(bus: TurnTrackingBus, ...args: MaybeContextualArg<any>): () => void {
     const { log } = this.logCtx(withHarnessContext(args), this.attach);
-    const dispose = (): (() => void) => {
-      let disposed = false;
-      return () => {
-        if (disposed || this.bus !== bus) return;
-        disposed = true;
-        this.attachments -= 1;
-        if (this.attachments === 0) this.detach();
-      };
-    };
-    if (this.detachBus && this.bus === bus) {
-      this.attachments += 1;
-      return dispose();
-    }
-    this.detach();
+    let unsubscribe: () => void;
     try {
-      this.detachBus = bus.register(
+      unsubscribe = bus.register(
         "session/event",
         "emit",
         (event: SessionEvent) => this.onSessionEvent(event),
@@ -256,24 +241,23 @@ export class TurnTrackingService extends Service {
       );
     }
     log.debug("Turn tracking attached to session events");
-    this.bus = bus;
-    this.attachments = 1;
-    return dispose();
+    this.subscriptions.add(unsubscribe);
+    return () => {
+      if (!this.subscriptions.delete(unsubscribe)) return;
+      unsubscribe();
+      if (this.subscriptions.size === 0) this.inProgress.clear();
+    };
   }
 
   /**
-   * @description Remove the session-event subscription
+   * @description Remove every session-event subscription
    * @returns {void}
    * @method
    * @memberOf TurnTrackingService
    */
   detach(): void {
-    if (this.detachBus) {
-      this.detachBus();
-      this.detachBus = undefined;
-    }
-    this.bus = undefined;
-    this.attachments = 0;
+    for (const unsubscribe of this.subscriptions) unsubscribe();
+    this.subscriptions.clear();
     this.inProgress.clear();
   }
 

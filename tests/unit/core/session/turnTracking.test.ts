@@ -229,7 +229,8 @@ describe("turn tracking against a real RAM session log", () => {
     const session = await sessions.createSession({ title: "Shared" });
     const server = tracking.attach(bus);
     await sessions.append(session.sessionId, "turn/start", {});
-    const plugin = tracking.attach(bus);
+    // A plugin attaches its own view of the bus, not the bus of the server.
+    const plugin = tracking.attach({ register: bus.register.bind(bus) } as typeof bus);
     expect(tracking.isTurnInProgress(session.sessionId)).toBe(true);
     plugin();
     plugin();

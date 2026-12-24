@@ -119,6 +119,16 @@ describe("harness server integration: allowlisted session auto-resume plugin", (
       enabledHandlers
     );
 
+    // The tracker is shared with the server, which goes on telling whether a turn runs.
+    const { sessionId } = (await postJson<{ sessionId: string }>(`${baseUrl}/sessions`, { title: "Tracked" })).body;
+    const { sessions } = server as unknown as {
+      sessions: { append(id: string, type: string, payload: Record<string, unknown>): Promise<unknown> };
+    };
+    await sessions.append(sessionId, "turn/start", { turnId: "tracked", sessionId });
+    const tracked = await request<{ running?: boolean }>(`${baseUrl}/sessions/${sessionId}`);
+    expect(tracked.body.running).toBe(true);
+    await sessions.append(sessionId, "turn/end", { turnId: "tracked", sessionId, status: "done" });
+
     const reEnabled = await toggle("enable");
     expect(reEnabled.status).toBe(201);
     expect((reEnabled.body as { enabled?: boolean }).enabled).toBe(true);
