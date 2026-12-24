@@ -274,6 +274,12 @@ describe('DcfHarnessGenUiGanttComponent', () => {
     expect(host(fixture).querySelector('ngx-gantt')).toBeNull();
   });
 
+  it('dates the library misreads show a message and never mount it', async () => {
+    const fixture = await mount({ type: 'gantt', rows: [{ label: 'a', start: '2000-01-01', end: '2000-01-05' }] });
+    expect(host(fixture).querySelector('[data-slot="misread"]')!.textContent).toContain('table');
+    expect(libraries(fixture)).toHaveLength(0);
+  });
+
   it('GU22: `tone` gives the kit colour, and `color` wins over it', async () => {
     const tones = ['accent', 'success', 'warning', 'danger', 'muted', 'nope'];
     const rows = tones.map((tone) => ({ label: tone, start: '2026-11-01', end: '2026-11-02', tone }));

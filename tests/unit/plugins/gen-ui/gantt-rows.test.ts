@@ -93,3 +93,15 @@ describe("gantt rows", () => {
     expect(ganttRows({ rows: [{ label: "a", start: "08:00", end: "24:00" }] }).rows[0].end).toEqual(new Date(2024, 0, 2));
   });
 });
+
+describe("gantt dates the library misreads", () => {
+  const rows = (start: string, end = start) => ({ rows: [{ label: "a", start, end }] });
+
+  it.each(["1930-01-01", "1965-01-01", "1966-10-23", "2001-09-17", "2002-01-01", "08:00"])("draws %s", (day) => {
+    expect(ganttRows(rows(day)).misread).toBe(false);
+  });
+
+  it.each(["1966-10-24", "1967-01-01", "2000-01-01", "2001-09-12", "2001-09-16 08:00"])("does not draw %s", (day) => {
+    expect(ganttRows(rows(day)).misread).toBe(true);
+  });
+});

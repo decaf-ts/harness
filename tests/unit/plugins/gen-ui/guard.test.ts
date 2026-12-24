@@ -230,3 +230,18 @@ describe("the span of a gantt", () => {
     expect(errors(spec)).toEqual([expect.stringMatching(/^items\[0\] spans more than 100 years \(\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\)/)]);
   });
 });
+
+describe("gantt dates the library misreads", () => {
+  const spec = (start: string, end = start) => ({ items: [{ type: "gantt", rows: [{ label: "a", start, end }] }] });
+
+  it.each(["1930-01-01", "1965-01-01", "1966-10-23", "2001-09-17", "2002-01-01 08:00"])("accepts %s", (day) => {
+    expect(validateGenuiSpec(spec(day)).errors).toEqual([]);
+  });
+
+  it.each(["1966-10-24", "1967-01-01", "2000-01-01 08:00", "2001-09-12", "2001-09-16"])("refuses %s, naming it", (day) => {
+    const named = day.slice(0, 10);
+    expect(validateGenuiSpec(spec(day)).errors).toEqual([
+      expect.stringMatching(new RegExp(`^items\\[0\\] has dates the chart cannot draw \\(${named} to ${named}\\).*use a table`)),
+    ]);
+  });
+});
