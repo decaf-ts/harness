@@ -78,9 +78,9 @@
     "build:prod": "build-scripts --prod --buildMode build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:all",
-    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
-    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
-    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:unit": "vitest run --root ../.. plugins/workspaces/tests/unit --passWithNoTests --maxWorkers=16",
+    "test:integration": "vitest run --root ../.. plugins/workspaces/tests/integration --passWithNoTests --maxWorkers=16",
+    "test:all": "vitest run --root ../.. plugins/workspaces/tests --passWithNoTests --maxWorkers=16",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""

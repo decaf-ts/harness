@@ -40,8 +40,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs",
-    "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
+    "test": "vitest run --root ../.. plugins/skills/tests --passWithNoTests --maxWorkers=16",
+    "test:unit": "vitest run --root ../.. plugins/skills/tests/unit --passWithNoTests --maxWorkers=16",
     "lint": "eslint ."
   },
   "keywords": [
