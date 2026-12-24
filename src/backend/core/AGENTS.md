@@ -146,6 +146,24 @@ values only.
 - A request of a saved provider whose host moved, or whose key reference is being replaced, since
   its service was made is refused (`LlmServiceConfig.addressCurrent`).
 
+## Secret answer invariants
+
+- The answer of a question with `secret: true` goes from `submit` to `SessionSecretService`
+  (`harness-session-secrets`, `interaction/SessionSecretService.ts`), in memory only, before anything is
+  persisted. The row, the events, the tool result and its `meta` hold `{ selected: [], secret: true,
+  variable }`. `ask_user` and `ask_user_question` use this one store. A new way to answer a question
+  must call `capture` first.
+- The value leaves only as the environment variable `HARNESS_SECRET_<n>` of a command the agent starts in
+  the same session (`shell`, `job_create`, `bash_persistent`, `pty`, `terminal_create`). Never in an
+  argument, a prompt or a log. Not a child session, a user terminal, a plugin process, a hook or an MCP
+  server. A new command tool of the agent adds `environment(sessionId)` and scrubs its output with
+  `scrubberFor(env)`.
+- Output is scrubbed at the process (`secretScrubber.ts`, also across chunks) and again in
+  `ToolRegistry`, before `tools/post-execute`. It hides the value and its common encodings. It protects
+  against accidents, not against a command that transforms the value.
+- Values are dropped when the session is archived and when the server stops; at most 20 per session, the
+  oldest first. A number is never reused in a session. A value of fewer than 4 characters is not kept.
+
 ## Tool pipeline invariants
 
 - `tools/pre-execute` is a `bail` channel; the guard listener is the first

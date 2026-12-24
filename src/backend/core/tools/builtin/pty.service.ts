@@ -1,6 +1,8 @@
 import "reflect-metadata";
+import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { Service, service } from "@decaf-ts/core";
 import { HarnessError } from "../../../../shared/errors";
+import { scrubberFor, scrubStream } from "../../interaction/secretScrubber";
 
 /** Status of a persistent PTY session. */
 export type PtySessionStatusLike =
@@ -96,7 +98,15 @@ export interface PtyRuntimeLike {
 /** Factory shape exported by the packaged integrations module. */
 export interface PtyModuleLike {
   PtySessionService: new (backend?: unknown) => PtyRuntimeLike;
-  createShellPtyBackend?: () => unknown;
+  createShellPtyBackend?: (type?: string, spawnFn?: typeof spawnScrubbed) => unknown;
+}
+
+/** Starts a program with the session secrets of its environment hidden in its output. */
+function spawnScrubbed(program: string, args: string[], options: SpawnOptions): ChildProcess {
+  const child = spawn(program, args, options);
+  scrubStream(child.stdout, scrubberFor(options.env));
+  scrubStream(child.stderr, scrubberFor(options.env));
+  return child;
 }
 
 export type PtyModuleLoader = () => Promise<PtyRuntimeLike>;
@@ -131,7 +141,12 @@ export async function loadPackagedPtyRuntime(): Promise<PtyRuntimeLike> {
   }
   const factory = module.createShellPtyBackend;
   const backend =
-    typeof factory === "function" ? (factory as () => unknown)() : undefined;
+    typeof factory === "function"
+      ? (factory as NonNullable<PtyModuleLike["createShellPtyBackend"]>)(
+          undefined,
+          spawnScrubbed
+        )
+      : undefined;
   return new (Constructor as PtyModuleLike["PtySessionService"])(backend);
 }
 

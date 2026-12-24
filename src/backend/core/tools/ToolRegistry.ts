@@ -4,6 +4,7 @@ import { LoggedEnvironment } from "@decaf-ts/logging";
 import { withHarnessContext } from "../context";
 import { asHarnessError, HarnessError } from "../../../shared/errors";
 import { EventBus } from "../events/EventBus";
+import { SessionSecretService } from "../interaction/SessionSecretService";
 import { SessionLogService } from "../session/SessionLogService";
 import {
   deniedToolResult,
@@ -221,6 +222,13 @@ export class ToolRegistry extends Service {
    */
   @service("harness-sessions")
   protected sessions!: SessionLogService;
+
+  /**
+   * @description Secret answers of the session, hidden in every tool result
+   * @summary Injected by the decaf service container under `harness-session-secrets`.
+   */
+  @service("harness-session-secrets")
+  protected secrets!: SessionSecretService;
 
   private readonly tools = new Map<string, Tool>();
   private config: ToolRegistryConfig = defaultToolRegistryConfig();
@@ -548,6 +556,14 @@ export class ToolRegistry extends Service {
         result = this.errorResult(call, error, started);
       }
     }
+    // Before the listeners: they spill, record and hand the result to hooks.
+    const { content, error, meta } = result;
+    result = {
+      ...result,
+      content: this.secrets.redact(sessionId, content),
+      ...(error ? { error: this.secrets.redact(sessionId, error) } : {}),
+      ...(meta ? { meta: this.secrets.redact(sessionId, meta) } : {}),
+    };
 
     try {
       const post = await this.bus.dispatch<ToolPostExecutionContext>(

@@ -19,6 +19,7 @@ import {
   INTERACTION_LIVE_CHANNEL,
   interactionEventType,
 } from "../events/interaction-events";
+import { SessionSecretService } from "./SessionSecretService";
 import { asHarnessError } from "../../../shared/errors";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { ToolApprovalRequest } from "../tools/pipeline";
@@ -102,6 +103,9 @@ export class InteractionService extends Service {
 
   @service("harness-sessions")
   protected sessions!: SessionLogService;
+
+  @service("harness-session-secrets")
+  protected secrets!: SessionSecretService;
 
   private config: InteractionServiceConfig = {};
   private adapter?: Adapter<any, any, any, any>;
@@ -280,7 +284,12 @@ export class InteractionService extends Service {
       storedAnswer = { approved: answer.approved };
     } else {
       const questions = row.payload?.questions ?? [];
-      const answers = validateQuestionAnswers(questions, answer.answers);
+      const answers = await this.secrets.capture(
+        row.sessionId,
+        questions,
+        validateQuestionAnswers(questions, answer.answers),
+        ...args
+      );
       status = "answered";
       storedAnswer = { answers };
     }

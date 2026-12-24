@@ -1,4 +1,5 @@
 import type { Context } from "@decaf-ts/core";
+import type { TerminalQuestionAnswer, TerminalQuestionItem } from "./interactions";
 import type {
   TerminalAttachRequest,
   TerminalInfo,
@@ -67,6 +68,31 @@ export interface TerminalSessionLog {
     payload?: Record<string, any>,
     ...args: any[]
   ): Promise<any>;
+}
+
+/**
+ * @description The secret answers of the sessions, kept by the harness in memory
+ * @summary The core service `harness-session-secrets`. The plugin keeps no copy.
+ * @interface TerminalSessionSecrets
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export interface TerminalSessionSecrets {
+  /** Keeps the secret answers and returns the answers that may be stored. */
+  capture(
+    sessionId: string,
+    questions: readonly TerminalQuestionItem[],
+    answers: readonly TerminalQuestionAnswer[],
+    ...args: any[]
+  ): Promise<TerminalQuestionAnswer[]>;
+  /** What to tell the model about the secret answers; empty when none is. */
+  note(answers: readonly TerminalQuestionAnswer[]): string;
+  /** The variables of a session, for the environment of a command of its agent. */
+  environment(sessionId: string): Record<string, string>;
+  /** Hides those variables in the output of one process. */
+  scrubber(
+    environment: Record<string, string>
+  ): { push(text: string): string; flush(): string } | undefined;
 }
 
 /**

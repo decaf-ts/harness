@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Service, service } from "@decaf-ts/core";
 import { HarnessError } from "../../../../shared/errors";
+import { scrubberFor } from "../../interaction/secretScrubber";
 
 export type JobStatusLike =
   | "running"
@@ -179,6 +180,38 @@ export async function loadPackagedJobModule(): Promise<JobModuleLike> {
   };
 }
 
+/**
+ * The same job with the session secrets of its environment hidden in its output, before the
+ * registry keeps it or publishes it.
+ */
+function scrubbedSpec(spec: JobSpecLike, env?: NodeJS.ProcessEnv): JobSpecLike {
+  const stdout = scrubberFor(env);
+  const stderr = scrubberFor(env);
+  if (!stdout || !stderr) return spec;
+  return {
+    ...spec,
+    run(job) {
+      const append = (text: string, options?: { channel?: string; gapBefore?: true }): void => {
+        if (text.length > 0) job.append(text, options);
+      };
+      const hooks = spec.run({
+        id: job.id,
+        append: (text, options) =>
+          append((options?.channel === "stderr" ? stderr : stdout).push(text), options),
+        updateProgress: (line) => job.updateProgress(line),
+      });
+      return {
+        cancel: (reason) => hooks.cancel(reason),
+        done: hooks.done.then((outcome) => {
+          append(stdout.flush(), { channel: "stdout" });
+          append(stderr.flush(), { channel: "stderr" });
+          return outcome;
+        }),
+      };
+    },
+  };
+}
+
 @service("harness-jobs")
 export class HarnessJobService extends Service {
   private readonly loader: JobModuleLoader;
@@ -211,7 +244,7 @@ export class HarnessJobService extends Service {
       ...input,
       owner: input.owner ?? caller,
     });
-    return registry.create(spec);
+    return registry.create(scrubbedSpec(spec, input.env));
   }
 
   async list(caller?: string): Promise<JobViewLike[]> {

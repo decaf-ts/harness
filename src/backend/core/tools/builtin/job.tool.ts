@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { mkdir, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
+import { sessionSecrets } from "../../interaction/SessionSecretService";
 import { normalizeStringArray } from "../string-array";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 import { isPathInside } from "./fs.tool";
@@ -314,7 +315,10 @@ export class JobCreateTool extends Tool {
       {
         argv: spawnArgv,
         cwd,
-        env: scrubbedEnvironment(DEFAULT_SHELL_ENV_ALLOWLIST),
+        env: {
+          ...scrubbedEnvironment(DEFAULT_SHELL_ENV_ALLOWLIST),
+          ...sessionSecrets().environment(context.sessionId),
+        },
         label:
           typeof args.label === "string" && args.label.trim().length > 0
             ? args.label

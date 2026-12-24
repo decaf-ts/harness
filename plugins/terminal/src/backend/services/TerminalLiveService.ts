@@ -8,6 +8,7 @@ import {
 } from "@decaf-ts/core";
 import { PtySessionService } from "@decaf-ts/integrations";
 import { TerminalEnvironment } from "../config";
+import type { TerminalSessionSecrets } from "../../shared/contracts";
 import { TERMINAL_LIVE_LIMITS, isBottomTerminal } from "../../shared/live";
 import type {
   TerminalAttachRequest,
@@ -268,6 +269,8 @@ interface LiveTerminalRecord {
   paused: boolean;
   disposed: boolean;
   disposeBinding?: () => void;
+  /** Hides the session secrets an agent terminal started with. */
+  scrubber?: ReturnType<TerminalSessionSecrets["scrubber"]>;
 }
 
 /** Options replaced by tests through {@link TerminalLiveService.configure}. */
@@ -1007,7 +1010,11 @@ export class TerminalLiveService extends Service {
       argv = [shell.executable, ...shell.args];
       shellName = shell.shellName;
     }
-    const env = buildTerminalEnvironment(process.env, {}, spec.kind);
+    // Only a terminal of the agent, and only the secrets of its own session.
+    const secrets =
+      spec.kind === "agent" && spec.sessionId ? this.sessionSecrets() : undefined;
+    const variables = secrets?.environment(spec.sessionId as string) ?? {};
+    const env = buildTerminalEnvironment(process.env, variables, spec.kind);
     this.assertStarting(start);
     let ptyId: string;
     try {
@@ -1049,6 +1056,7 @@ export class TerminalLiveService extends Service {
       createdAt: spec.createdAt,
       paused: false,
       disposed: false,
+      scrubber: secrets?.scrubber(variables),
     };
     if (start.cancelled) {
       await registry.kill(record.owner, ptyId, "closed while starting");
@@ -1076,12 +1084,26 @@ export class TerminalLiveService extends Service {
     return record;
   }
 
+  private sessionSecrets(): TerminalSessionSecrets | undefined {
+    try {
+      return Service.get<TerminalSessionSecrets & Service>("harness-session-secrets");
+    } catch {
+      // No store in this process, so no secret either.
+      return undefined;
+    }
+  }
+
   private sessionKey(sessionId: string | null, workspaceId: string | null) {
     return sessionId ?? `workspace:${workspaceId ?? ""}`;
   }
 
-  private handleData(record: LiveTerminalRecord, data: string): void {
+  private handleData(record: LiveTerminalRecord, output: string): void {
     if (record.disposed) return;
+    const data = record.scrubber ? record.scrubber.push(output) : output;
+    if (data.length > 0) this.publishData(record, data);
+  }
+
+  private publishData(record: LiveTerminalRecord, data: string): void {
     record.transcript = trimTranscript(
       record.transcript + data,
       this.limits().transcriptBytes
@@ -1101,6 +1123,8 @@ export class TerminalLiveService extends Service {
     signal: string | null
   ): void {
     if (record.disposed) return;
+    const rest = record.scrubber?.flush();
+    if (rest) this.publishData(record, rest);
     record.state = "exited";
     record.exitCode = exitCode;
     record.signal = signal;

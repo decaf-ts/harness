@@ -160,7 +160,9 @@ export function validateQuestionAnswers(
       for (const value of item.selected as string[]) {
         if (!labels.has(value)) {
           throw new InteractionValidationError(
-            `answer ${index} selected "${value}" is not a valid option`
+            question.secret
+              ? `answer ${index} selected a value that is not a valid option`
+              : `answer ${index} selected "${value}" is not a valid option`
           );
         }
       }

@@ -1,6 +1,7 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
+import { sessionSecrets } from "../../interaction/SessionSecretService";
 import {
   Tool,
   type JsonSchema,
@@ -335,6 +336,7 @@ export class PtyTool extends Tool {
     const session = await this.pty.spawn(owner, {
       ...(spawnArgv ? { argv: spawnArgv } : {}),
       cwd,
+      env: sessionSecrets().environment(context.sessionId),
       ...(typeof args.name === "string" && args.name.length > 0
         ? { name: args.name }
         : {}),

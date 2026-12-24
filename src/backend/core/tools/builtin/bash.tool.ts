@@ -1,6 +1,7 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
+import { sessionSecrets } from "../../interaction/SessionSecretService";
 import {
   Tool,
   type JsonSchema,
@@ -167,6 +168,8 @@ export class PersistentBashTool extends Tool {
   private readonly sessions = new Map<string, string>();
   /** Sandbox mode each shell was confined with. */
   private readonly modes = new Map<string, string>();
+  /** Names of the session secrets each shell started with. */
+  private readonly secretNames = new Map<string, string>();
   private readonly sessionRoots = new Map<string, string>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private descriptorCache: ShellDescriptor | undefined;
@@ -326,7 +329,7 @@ export class PersistentBashTool extends Tool {
     }
     this.sessionRoots.set(owner, workspaceRoot);
     const cwd = await this.resolveCwd(context, undefined, workspaceRoot);
-    const marker = shellMarkers("HARNESS_BASH");
+    const marker = this.markersFor(owner);
     const startedAt = Date.now();
     let session = await this.ensureSession(owner, cwd, context);
     session = await this.writeCommand(
@@ -504,6 +507,8 @@ export class PersistentBashTool extends Tool {
     context: ToolExecutionContext
   ): Promise<PtySessionViewLike> {
     const descriptor = this.descriptor();
+    const secrets = sessionSecrets().environment(owner);
+    const secretNames = Object.keys(secrets).join();
     const existing = this.sessions.get(owner);
     if (existing !== undefined) {
       const sessions = await this.pty.list(owner);
@@ -511,15 +516,21 @@ export class PersistentBashTool extends Tool {
         (item) =>
           item.sessionId === existing && item.status.kind === "running"
       );
-      // A shell keeps the confinement it started with: end it when the mode changed.
+      // A shell keeps the confinement and the secrets it started with: end it when one changed.
       const mode = resolveConfiguredSandbox(this.sandbox)?.resolve({
         sessionId: owner,
         workspaceRoot: this.effectiveRoot(context),
       }).mode;
-      if (live !== undefined && mode === this.modes.get(owner)) return live;
+      if (
+        live !== undefined &&
+        mode === this.modes.get(owner) &&
+        secretNames === this.secretNames.get(owner)
+      ) {
+        return live;
+      }
       if (live !== undefined) {
         await this.pty
-          .kill(owner, existing, "bash_persistent sandbox mode changed")
+          .kill(owner, existing, "bash_persistent sandbox mode or secrets changed")
           .catch(() => false);
       }
       this.sessions.delete(owner);
@@ -562,10 +573,12 @@ export class PersistentBashTool extends Tool {
         GIT_PAGER: "cat",
         NO_COLOR: "1",
         BASH_SILENCE_DEPRECATION_WARNING: "1",
+        ...secrets,
       }),
       ...(context.signal ? { signal: context.signal } : {}),
     });
     this.sessions.set(owner, spawned.sessionId);
+    this.secretNames.set(owner, secretNames);
     const startup = this.shell.startupScript(descriptor, {
       cwd: restoreCwd,
       env: retained.env,
@@ -574,6 +587,18 @@ export class PersistentBashTool extends Tool {
       await this.pty.write(owner, spawned.sessionId, `${startup}\n`);
     }
     return spawned;
+  }
+
+  /** Markers that the scrubbing of the session secrets leaves whole. */
+  private markersFor(owner: string): ShellMarkers {
+    const secrets = sessionSecrets();
+    let marker = shellMarkers("HARNESS_BASH");
+    // A short secret can be part of the random text; one inside the fixed text never fits.
+    for (let tries = 0; tries < 20; tries += 1) {
+      if (Object.values(secrets.redact(owner, marker)).join() === Object.values(marker).join()) break;
+      marker = shellMarkers("HARNESS_BASH");
+    }
+    return marker;
   }
 
   private async readScrollback(owner: string, id: string): Promise<string> {

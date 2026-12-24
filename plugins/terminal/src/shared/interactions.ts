@@ -31,7 +31,10 @@ export interface TerminalQuestionItem {
   options?: TerminalQuestionOption[];
   /** Whether more than one option may be selected. */
   multiSelect?: boolean;
-  /** Whether the answer is secret and must not be echoed back. */
+  /**
+   * Whether the answer is secret: it is never stored, shown or sent to the model, which only gets
+   * the name of an environment variable.
+   */
   secret?: boolean;
 }
 
@@ -46,6 +49,12 @@ export interface TerminalQuestionAnswer {
   selected: string[];
   /** Free-text answer supplied alongside or instead of options. */
   custom?: string;
+  /** The question was secret: the value is not here. */
+  secret?: true;
+  /** Environment variable that holds the secret in the agent's commands of the session. */
+  variable?: string;
+  /** The secret was too short to hide, so it was not kept. */
+  tooShort?: true;
 }
 
 /**

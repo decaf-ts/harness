@@ -135,6 +135,29 @@ Live and replayable events are appended to the session log with
 `type` values `terminal/question`, `terminal/approval`, `terminal/answer`, and
 `terminal/decision`; each payload carries `{ "interaction": <snapshot> }`.
 
+### Secret answers
+
+The answer of a question with `secret: true` never reaches the model, the session log, the interaction row,
+the event stream or the logs. The harness keeps it in memory for that session (core service
+`harness-session-secrets`, shared with the core tool `ask_user`) and the stored answer is
+`{ "selected": [], "secret": true, "variable": "HARNESS_SECRET_1" }`. The other answers of the same form are
+stored as given.
+
+- The commands the agent starts in that session (`shell`, `job_create`, `bash_persistent`, `pty`,
+  `terminal_create`) receive the variable in their environment, also inside the sandbox runner. Other
+  sessions, child sessions, the terminals of the user, hooks and MCP servers do not.
+- A terminal that was already open does not have it. The `bash_persistent` shell starts again in the same
+  folder and loses the variables it had exported.
+- The output of those commands shows `***` in place of the value, of its base64, of its URL encoding and of
+  the forms a shell prints when it quotes it. **This protects against accidents, not against a hostile
+  command**: one that transforms the value in another way (reverses it, prints it in parts, sends it over
+  the network) is not stopped. The approval of the command is the protection there.
+- An answer of fewer than 4 characters cannot be hidden without damaging every output, so it is not kept:
+  the model is told that there is no variable. One with a NUL character or more than 32 KiB is refused (`400`).
+- The value is gone when the server stops, when the session is archived, and after 20 newer ones. The variable
+  is then empty and the model has to ask again.
+- Sessions answered before this change keep the value they stored: the log is append-only and is not rewritten.
+
 ### Live terminal routes, settings and agent tools
 
 `node-pty` (`^1.1.0`) is an optional peer loaded by a literal dynamic import. When it cannot load
@@ -176,7 +199,8 @@ any terminal.
 
 A terminal of the **agent** also loses every variable named `*_API_KEY`, `*_TOKEN`, `*_SECRET`,
 `*PASSWORD*`, `*_CREDENTIALS` or a connection string, any URL that carries a password, and their
-values under other names. The user's own startup files still set what they set.
+values under other names. The user's own startup files still set what they set. The only secrets it
+receives are the [secret answers](#secret-answers) of its own session.
 
 This is not an isolation boundary. A shell runs as the server's user, so it can still read what that
 user can read, the server's own process environment included. A secret that reaches the server

@@ -60,6 +60,12 @@ export interface InteractionAnswer {
   id?: string;
   selected: string[];
   custom?: string;
+  /** The question was secret: the value is not here. */
+  secret?: true;
+  /** Environment variable that holds the secret in the commands of the session. */
+  variable?: string;
+  /** The secret was too short to hide, so it was not kept. */
+  tooShort?: true;
 }
 
 /**

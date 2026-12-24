@@ -16,6 +16,7 @@ import {
 import type {
   TerminalEventBus,
   TerminalSessionLog,
+  TerminalSessionSecrets,
 } from "../../shared/contracts";
 import {
   TerminalInteraction,
@@ -363,13 +364,23 @@ export class TerminalInteractionService extends Service {
       }
       status = "answered";
     }
+    let stored = row.kind === "approval" ? { approved: answer.approved } : answer;
+    const questions = Array.isArray(row.payload?.questions) ? row.payload.questions : [];
+    if (row.kind === "question" && questions.some((question) => question?.secret)) {
+      // Only the answers: any other field of the body could repeat the value.
+      stored = {
+        answers: await Service.get<TerminalSessionSecrets & Service>(
+          "harness-session-secrets"
+        ).capture(row.sessionId, questions, answer.answers, ...args),
+      };
+    }
     if (!isTerminalInteractionStatus(status)) {
       throw new TerminalError(
         `Invalid terminal interaction status "${String(status)}"`
       );
     }
     row.status = status;
-    row.answer = row.kind === "approval" ? { approved: answer.approved } : answer;
+    row.answer = stored;
     if (submission.reason) row.reason = submission.reason;
     if (row.kind === "approval" && authorization) {
       const actor =

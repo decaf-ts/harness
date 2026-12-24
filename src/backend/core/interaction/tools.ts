@@ -1,6 +1,7 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../tools/Tool";
 import { InteractionService } from "./InteractionService";
+import { sessionSecrets } from "./SessionSecretService";
 import { PermissionPresetService } from "./PermissionPresetService";
 import {
   InteractionCancelledError,
@@ -30,7 +31,11 @@ export class AskUserQuestionTool extends Tool {
             header: { type: "string" },
             multiSelect: { type: "boolean" },
             multi_select: { type: "boolean" },
-            secret: { type: "boolean" },
+            secret: {
+              type: "boolean",
+              description:
+                "For a password, token or key. You never receive the value, only the name of an environment variable that holds it in the shell commands of this session.",
+            },
             options: {
               type: "array",
               items: {
@@ -75,7 +80,7 @@ export class AskUserQuestionTool extends Tool {
         ...ctxArgs
       );
       return {
-        content: JSON.stringify(result, null, 2),
+        content: `${JSON.stringify(result, null, 2)}${sessionSecrets().note(result.answers)}`,
         meta: { answers: result.answers },
       };
     } catch (error: unknown) {

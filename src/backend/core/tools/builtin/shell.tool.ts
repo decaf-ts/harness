@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { mkdir, realpath } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
+import { sessionSecrets } from "../../interaction/SessionSecretService";
+import { scrubberFor, scrubStream } from "../../interaction/secretScrubber";
 import { isPathInside } from "./fs.tool";
 import { normalizeStringArray } from "../string-array";
 import {
@@ -261,6 +263,9 @@ function runProcess(
       stdio: ["ignore", "pipe", "pipe"],
     });
 
+    scrubStream(child.stdout, scrubberFor(environment));
+    scrubStream(child.stderr, scrubberFor(environment));
+
     let stdout = "";
     let stderr = "";
     let truncated = false;
@@ -492,7 +497,10 @@ export class ShellTool extends Tool {
       cwd,
       timeoutMs,
       this.config.maxOutputBytes,
-      scrubbedEnvironment(this.config.envAllowlist),
+      {
+        ...scrubbedEnvironment(this.config.envAllowlist),
+        ...sessionSecrets().environment(context.sessionId),
+      },
       context.signal,
       confined ? argv[0] : undefined
     );

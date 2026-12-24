@@ -106,7 +106,11 @@ import "../../core/goal/GoalService";
 import type { GoalRoundDriverService } from "../../core/goal/GoalRoundDriverService";
 import "../../core/goal/GoalRoundDriverService";
 import { ScheduleService } from "../../core/schedule/ScheduleService";
-import { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
+import { sessionSecrets } from "../../core/interaction/SessionSecretService";
+import {
+  WORKSPACE_SESSION_ARCHIVED_CHANNEL,
+  WorkspaceRegistry,
+} from "../../core/workspace/WorkspaceRegistry";
 import { WorkspaceFiles } from "../../core/workspace/WorkspaceFiles";
 import { AttachmentService } from "../../core/attachment/AttachmentService";
 import { DeliverableService } from "../../core/deliverables/DeliverableService";
@@ -595,6 +599,21 @@ export const baseBundle: HarnessBundle = {
     ctx.effect(() => processes.dispose());
 
     ctx.effect(registerBuiltinTools(tools, { webFetch: false }, ctx.context));
+
+    const secrets = sessionSecrets();
+    ctx.effect(() => secrets.forget());
+    ctx.effect(
+      ctx.bus.register(
+        WORKSPACE_SESSION_ARCHIVED_CHANNEL,
+        "parallel",
+        (payload: { sessionId?: unknown }) => {
+          if (typeof payload?.sessionId === "string") {
+            secrets.forget(payload.sessionId);
+          }
+        },
+        ctx.context
+      )
+    );
 
     const jobs = Service.get<HarnessJobService>("harness-jobs");
     const jobToolsConfig = {

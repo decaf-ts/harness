@@ -1,6 +1,7 @@
 import type { JsonSchema } from "./types";
 import type { TerminalExecution } from "./types";
-import type { MaybeContextualArg } from "@decaf-ts/core";
+import { Service, type MaybeContextualArg } from "@decaf-ts/core";
+import type { TerminalSessionSecrets } from "../../shared/contracts";
 import type {
   TerminalQuestionItem,
   TerminalQuestionResult,
@@ -114,7 +115,11 @@ export class AskUserQuestionTool {
             question: { type: "string" },
             header: { type: "string" },
             multiSelect: { type: "boolean" },
-            secret: { type: "boolean" },
+            secret: {
+              type: "boolean",
+              description:
+                "For a password, token or key. You never receive the value, only the name of an environment variable that holds it in the shell commands of this session.",
+            },
             options: {
               type: "array",
               items: {
@@ -234,8 +239,11 @@ export class AskUserQuestionTool {
   }
 
   private format(result: TerminalQuestionResult): TerminalQuestionToolOutput {
+    const note = result.answers.some((answer) => answer?.secret)
+      ? Service.get<TerminalSessionSecrets & Service>("harness-session-secrets").note(result.answers)
+      : "";
     return {
-      content: JSON.stringify(result, null, 2),
+      content: `${JSON.stringify(result, null, 2)}${note}`,
       meta: { answers: result.answers },
     };
   }
