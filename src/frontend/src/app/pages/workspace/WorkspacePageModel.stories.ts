@@ -6,12 +6,13 @@
  */
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { mockPage, type MockAppComponent } from '@harness/stories/pages/mock-app';
+import { WorkspaceMockServer } from '@harness/stories/pages/workspace-mock-server';
 import { WorkspacePageModel } from './WorkspacePageModel';
 
 const meta: Meta<unknown> = {
   title: 'Pages/Workspace',
   component: WorkspacePageModel,
-  ...(mockPage() as Partial<Meta<unknown>>),
+  ...(mockPage(WorkspaceMockServer) as Partial<Meta<unknown>>),
 };
 export default meta;
 

@@ -17,15 +17,19 @@ import {
   input,
   provideEnvironmentInitializer,
 } from '@angular/core';
-import { Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
+import { NavigationStart, Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
+import { provideIonicAngular } from '@ionic/angular';
 import { applicationConfig, moduleMetadata, type Meta } from '@storybook/angular-vite';
 import { AppComponent } from '../../../frontend/src/app/app.component';
 import { appConfig } from '../../../frontend/src/app/app.config';
 import { HARNESS_PLUGINS } from '../../../frontend/src/app/plugins/plugins.generated';
 import { resolveHarnessApiBase } from '../../../frontend/src/app/services/harness-api.client';
-import { createMockServer } from './mock-server';
+import { MockServer, type MockServerConstructor } from './mock-server';
 import { SESSIONS } from './sessions';
 import type { MockSession } from './session-fixture';
+
+/** Storage key of the sidebar choice; the story clears it so every run starts expanded. */
+const SIDEBAR_STATE_KEY = 'harness.shell-sidebar.v1';
 
 /**
  * @description Host component of every page story: navigates the real application to an address.
@@ -45,6 +49,13 @@ export class MockAppComponent {
 
   constructor() {
     const router = inject(Router);
+    const destroyRef = inject(DestroyRef);
+    // The application stores the library's auto-collapse after Settings (BUG-24-12-2026-09);
+    // the story drops it on each navigation so the Workspace rail stays expanded and listed.
+    const subscription = router.events.subscribe((event) => {
+      if (event instanceof NavigationStart) clearSidebarState();
+    });
+    destroyRef.onDestroy(() => subscription.unsubscribe());
     effect(() => void router.navigateByUrl(this.url()));
   }
 }
@@ -52,16 +63,21 @@ export class MockAppComponent {
 /**
  * @description Providers of the mock environment: the real application and the fake API server.
  * @param {readonly MockSession[]} [sessions=SESSIONS] - mock sessions served by the fake server.
+ * @param {MockServerConstructor} [Server=MockServer] - fake server class the page story uses.
  * @return {(Provider | EnvironmentProviders)[]} providers for a story or a test bootstrap.
  * @function mockAppProviders
  * @memberOf module:stories/pages/mock-app
  */
-export function mockAppProviders(sessions: readonly MockSession[] = SESSIONS): (Provider | EnvironmentProviders)[] {
+export function mockAppProviders(
+  sessions: readonly MockSession[] = SESSIONS,
+  Server: MockServerConstructor = MockServer
+): (Provider | EnvironmentProviders)[] {
   return [
     provideEnvironmentInitializer(() => {
+      clearSidebarState();
       // Before the app initializers, which already fetch.
       const real = globalThis.fetch;
-      const server = createMockServer(
+      const server = new Server(
         resolveHarnessApiBase(),
         sessions,
         HARNESS_PLUGINS.map(({ id }) => id),
@@ -74,23 +90,35 @@ export function mockAppProviders(sessions: readonly MockSession[] = SESSIONS): (
       });
     }),
     provideRouter([], withDisabledInitialNavigation()),
+    // Storybook compiles the application and the library as separate modules, so the Ionic input
+    // binding that `ion-router-outlet` needs to bind route data comes from this copy (as in preview.ts).
+    provideIonicAngular(),
     ...appConfig.providers,
     provideHttpClient(withFetch()),
     { provide: LocationStrategy, useClass: HashLocationStrategy },
   ];
 }
 
+function clearSidebarState(): void {
+  try {
+    localStorage.removeItem(SIDEBAR_STATE_KEY);
+  } catch {
+    // Storage is unavailable; the story starts clean anyway.
+  }
+}
+
 /**
  * @description Story meta of a page story: the mock environment applied around `<harness-mock-app>`.
+ * @param {MockServerConstructor} [Server=MockServer] - fake server class the page story uses.
  * @return {Partial<Meta<MockAppComponent>>} the decorators and render function of the page story.
  * @function mockPage
  * @memberOf module:stories/pages/mock-app
  */
-export function mockPage(): Partial<Meta<MockAppComponent>> {
+export function mockPage(Server: MockServerConstructor = MockServer): Partial<Meta<MockAppComponent>> {
   return {
     tags: ['!autodocs'],
     decorators: [
-      applicationConfig({ providers: mockAppProviders() }),
+      applicationConfig({ providers: mockAppProviders(SESSIONS, Server) }),
       moduleMetadata({ imports: [MockAppComponent] }),
     ],
     render: (args) => ({

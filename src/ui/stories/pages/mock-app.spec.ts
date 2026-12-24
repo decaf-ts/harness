@@ -4,9 +4,13 @@
  */
 import { ApplicationRef, Component } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
+import { NgxMenuService } from '@decaf-ts/for-angular';
+import { WorkspaceService } from '@harness/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appEn from '../../../frontend/src/assets/i18n/en.json';
 import { MockAppComponent, mockAppProviders } from './mock-app';
+import { SESSIONS } from './sessions';
+import { WorkspaceMockServer } from './workspace-mock-server';
 
 @Component({
   selector: 'harness-test-host',
@@ -47,8 +51,41 @@ async function mount(): Promise<{ appRef: ApplicationRef; stub: ReturnType<typeo
   const stub = stubFetch();
   const host = document.createElement('harness-test-host');
   document.body.appendChild(host);
-  const appRef = await bootstrapApplication(HostComponent, { providers: mockAppProviders() });
+  const appRef = await bootstrapApplication(HostComponent, { providers: mockAppProviders(SESSIONS, WorkspaceMockServer) });
   return { appRef, stub, host };
+}
+
+async function openSession(appRef: ApplicationRef, sessionId: string, title: string): Promise<void> {
+  const workspaces = appRef.injector.get(WorkspaceService);
+  let row: Element | null = null;
+  let expanded = false;
+  // Wait for the page data load to finish too: a click before it completes is overwritten by the
+  // initial route selection, which starts a draft session.
+  await vi.waitFor(
+    () => {
+      expect(workspaces.loading()).toBe(false);
+      expect(workspaces.activeWorkspaceId()).toBe('ws-ops');
+      row = document.querySelector(`[data-testid="sessions-list-session-${sessionId}"]`);
+      if (!row && !expanded) {
+        // The list folds past five sessions; the overflow button shows the rest.
+        const overflow = document.querySelector<HTMLButtonElement>('[data-testid="sessions-list-overflow"] button');
+        if (overflow) {
+          expanded = true;
+          overflow.click();
+        }
+      }
+      expect(row?.textContent).toContain(title);
+    },
+    { timeout: 15000 }
+  );
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const button = row!.querySelector('button');
+  expect(button).not.toBeNull();
+  button!.click();
+}
+
+async function openSalesReport(appRef: ApplicationRef): Promise<void> {
+  await openSession(appRef, 'sales-report', 'Sales report');
 }
 
 function clearBrowserState(): void {
@@ -71,16 +108,317 @@ describe('mock application', () => {
 
   it('boots the workspace page and lists the Sales report session', async () => {
     ({ appRef, host } = await mount());
-    let row: Element | null = null;
+    await openSalesReport(appRef);
+  });
+
+  it('opens the Sales report and draws its charts and table', async () => {
+    ({ appRef, host } = await mount());
+    await openSalesReport(appRef);
     await vi.waitFor(
       () => {
-        row = document.querySelector('[data-testid="sessions-list-session-sales-report"]');
-        expect(row?.textContent).toContain('Sales report');
+        // jsdom has no canvas, so ApexCharts cannot draw; the Gen UI chart nodes and the table
+        // prove the blocks reached the renderer. The apex elements are proven in Storybook.
+        expect(document.querySelectorAll('[data-testid="genui-echart"]')).toHaveLength(3);
+        expect(document.querySelectorAll('ngx-decaf-harness-gen-ui-chart')).toHaveLength(3);
+        expect(document.querySelectorAll('[data-testid="genui-table"]')).toHaveLength(1);
+        expect(document.body.textContent).toContain('Net revenue');
+        expect(document.body.textContent).toContain('Net revenue by month (thousand $)');
+        expect(document.body.textContent).toContain('Wireless headphones');
       },
       { timeout: 15000 }
     );
-    const button = row!.querySelector('button');
-    expect(button).not.toBeNull();
-    button!.click();
+  });
+
+  it('streams the matching answer for a typed message', async () => {
+    ({ appRef, host } = await mount());
+    await openSalesReport(appRef);
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-testid="genui-echart"]')).toHaveLength(3), {
+      timeout: 15000,
+    });
+    const textarea = document.querySelector<HTMLTextAreaElement>('[data-testid="chat-composer-input"] textarea')!;
+    textarea.value = 'show me the trend';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await vi.waitFor(
+      () => {
+        expect(document.querySelectorAll('[data-testid="genui-echart"]')).toHaveLength(4);
+        expect(document.body.textContent?.split('Online and store revenue (thousand $)')).toHaveLength(3);
+        expect(document.querySelector('[data-testid="workspace-chat-error"]')).toBeNull();
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('starts the Workspace clean when storage holds a collapsed sidebar choice', async () => {
+    localStorage.setItem('harness.shell-sidebar.v1', JSON.stringify({ collapsed: true, fixed: false }));
+    ({ appRef, host } = await mount());
+    await openSalesReport(appRef);
+    const menu = appRef.injector.get(NgxMenuService);
+    expect(menu.collapsed()).toBe(false);
+    expect(menu.fixed()).toBe(true);
+  });
+
+  it('restores the stubbed fetch when the application is destroyed', async () => {
+    const mounted = await mount();
+    appRef = mounted.appRef;
+    host = mounted.host;
+    expect(globalThis.fetch).not.toBe(mounted.stub);
+    appRef.destroy();
+    appRef = null;
+    expect(globalThis.fetch).toBe(mounted.stub);
+  });
+
+  it('opens the Project plan with its Gantt, task table and progress', async () => {
+    ({ appRef, host } = await mount());
+    await openSession(appRef, 'project-plan', 'Project plan');
+    await vi.waitFor(
+      () => {
+        expect(document.querySelectorAll('[data-testid="genui-gantt"]')).toHaveLength(1);
+        expect(document.querySelector('[data-testid="genui-gantt"] [data-slot="title"]')?.textContent).toContain(
+          'Billing portal rollout'
+        );
+        expect(document.querySelectorAll('[data-testid="genui-table"]')).toHaveLength(1);
+        expect(document.body.textContent).toContain('Invoicing service');
+        expect(document.body.textContent).toContain('Plan completion');
+        // jsdom has no layout width, so the library Gantt cannot draw its bars here; the title and
+        // the task table carry the plan, and the bars are proven in Storybook.
+        expect(document.querySelector('[data-testid="genui-gantt"] [data-slot="now"]')?.textContent).toContain(
+          'Today: 2027-01-08'
+        );
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('submits the Customer registration form through the action route and shows the answer', async () => {
+    ({ appRef, host } = await mount());
+    await openSession(appRef, 'customer-registration', 'Customer registration');
+    const submitButton = (): HTMLButtonElement =>
+      document.querySelector<HTMLButtonElement>('[data-testid="genui-submit-button"] button')!;
+    await vi.waitFor(() => expect(submitButton()).not.toBeNull(), { timeout: 15000 });
+    expect(submitButton().disabled).toBe(true);
+
+    const typeInto = (input: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const nameInput = document.querySelector<HTMLInputElement>('[data-testid="genui-input"] input[placeholder="Ada Lovelace"]');
+    const emailInput = document.querySelector<HTMLInputElement>(
+      '[data-testid="genui-input"] input[placeholder="ada@example.com"]'
+    );
+    expect(nameInput).not.toBeNull();
+    expect(emailInput).not.toBeNull();
+    typeInto(nameInput!, 'Grace Hopper');
+    typeInto(emailInput!, 'grace@example.com');
+    const dateInput = document.querySelector<HTMLInputElement>('[data-testid="genui-date"] input');
+    expect(dateInput).not.toBeNull();
+    typeInto(dateInput!, '2027-03-01');
+    const planButton = (label: string): HTMLButtonElement =>
+      [...document.querySelectorAll<HTMLButtonElement>('ngx-decaf-button button')].find(
+        (button) => button.textContent?.trim() === label
+      )!;
+    planButton('Growth').click();
+    // The conditional tax field shows only for the Enterprise plan and is not required for Growth.
+    expect(document.querySelector('[data-testid="genui-input"] input[placeholder="EU-123456789"]')).toBeNull();
+    planButton('Enterprise').click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="genui-input"] input[placeholder="EU-123456789"]')).not.toBeNull()
+    );
+    planButton('Growth').click();
+    const checkbox = document.querySelector<HTMLInputElement>('[data-testid="genui-checkbox"] input[type="checkbox"]');
+    expect(checkbox).not.toBeNull();
+    checkbox!.checked = true;
+    checkbox!.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => expect(submitButton().disabled).toBe(false), { timeout: 15000 });
+    submitButton().click();
+    await vi.waitFor(
+      () => {
+        expect(document.body.textContent).toContain('customer CUST-1042 was created');
+        expect(document.body.textContent).toContain('[genui-action] register_customer');
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('opens the Bug fix session with its tool rows, diff and final code answer', async () => {
+    ({ appRef, host } = await mount());
+    await openSession(appRef, 'bug-fix', 'Bug fix');
+    await vi.waitFor(() => expect(document.querySelector('button[data-slot="tool-group-trigger"]')).not.toBeNull(), {
+      timeout: 15000,
+    });
+    document.querySelector<HTMLButtonElement>('button[data-slot="tool-group-trigger"]')!.click();
+    await vi.waitFor(
+      () => {
+        expect(document.querySelectorAll('ngx-decaf-harness-chat-tool')).toHaveLength(4);
+        expect(document.body.textContent).toContain('src/sales/invoice.ts');
+        expect(document.body.textContent).toContain('quantity > 10');
+        expect(document.body.textContent).toContain('npm test -- src/sales/invoice.spec.ts');
+        const editRow = [...document.querySelectorAll<HTMLElement>('ngx-decaf-harness-chat-tool')].find((row) =>
+          row.querySelector('[data-kind="edit"]')
+        );
+        expect(editRow?.textContent).toContain('src/sales/invoice.ts');
+        expect(editRow?.textContent).toContain('-2');
+        editRow!.querySelector<HTMLButtonElement>('button[data-slot="trigger"]')!.click();
+      },
+      { timeout: 15000 }
+    );
+    await vi.waitFor(
+      () => {
+        expect(document.querySelector('[data-diff="added"]')?.textContent).toContain('const tax = Math.round(subtotal * taxRate);');
+        expect(document.querySelector('[data-diff="removed"]')?.textContent).toContain('if (quantity > 10) return subtotal;');
+        expect(document.querySelector('ngx-decaf-harness-chat-code-block [data-slot="code"]')?.textContent).toContain(
+          'export function lineTotal'
+        );
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('opens the Waiting for permission session and continues after Allow, Deny and the answer', async () => {
+    ({ appRef, host } = await mount());
+    await openSession(appRef, 'waiting-for-permission', 'Waiting for permission');
+    await vi.waitFor(
+      () => {
+        expect(document.querySelector('[data-testid="workspace-approval-dock"]')?.textContent).toContain(
+          'npm run db:migrate -- --env staging'
+        );
+        // The open turn starts about two minutes before now, not at the fixed session date.
+        const timer = document.querySelector('[data-testid="turn-label"]')?.textContent ?? '';
+        const seconds = Number(/Working for (\d+)s/.exec(timer)?.[1] ?? Number.NaN);
+        expect(seconds).toBeGreaterThanOrEqual(100);
+        expect(seconds).toBeLessThan(300);
+      },
+      { timeout: 15000 }
+    );
+    const chooseApproval = (label: string): void => {
+      const option = [...document.querySelectorAll<HTMLElement>('[data-terminal-approval-option]')].find((entry) =>
+        entry.textContent?.includes(label)
+      );
+      expect(option).toBeDefined();
+      option!.click();
+      const confirm = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="workspace-approval-dock"] button')].find(
+        (button) => button.textContent?.includes('Confirm')
+      );
+      expect(confirm).toBeDefined();
+      confirm!.click();
+    };
+    chooseApproval('Allow');
+    await vi.waitFor(
+      () => expect(document.querySelector('[data-testid="workspace-approval-dock"]')?.textContent).toContain('fs_write'),
+      { timeout: 15000 }
+    );
+    chooseApproval('Deny');
+    await vi.waitFor(
+      () =>
+        expect(document.querySelector('[data-testid="workspace-question-dock"]')?.textContent).toContain(
+          'When should the first invoice run start?'
+        ),
+      { timeout: 15000 }
+    );
+    const answer = [...document.querySelectorAll<HTMLElement>('[data-terminal-question-option]')].find((entry) =>
+      entry.textContent?.includes('Tonight at 23:00')
+    );
+    expect(answer).toBeDefined();
+    answer!.click();
+    const submitAnswer = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="workspace-question-dock"] button')].find(
+      (button) => button.textContent?.includes('Submit answer')
+    );
+    expect(submitAnswer).toBeDefined();
+    submitAnswer!.click();
+    await vi.waitFor(
+      () => {
+        expect(document.querySelector('[data-testid="workspace-question-dock"]')).toBeNull();
+        expect(document.querySelector('[data-testid="workspace-approval-dock"]')).toBeNull();
+      },
+      { timeout: 15000 }
+    );
+    // The page has no live stream on a reopened session, so the continuation written after the
+    // three decisions shows when the session is opened again.
+    await openSession(appRef, 'sales-report', 'Sales report');
+    await openSession(appRef, 'waiting-for-permission', 'Waiting for permission');
+    await vi.waitFor(
+      () => expect(document.body.textContent).toContain('Staging is ready: the migration ran'),
+      { timeout: 15000 }
+    );
+  });
+
+  it('opens the Map and diagrams session with the map fallback, Mermaid, diagram and SVG', async () => {
+    ({ appRef, host } = await mount());
+    await openSession(appRef, 'map-and-diagrams', 'Map and diagrams');
+    await vi.waitFor(
+      () => {
+        // The page renders the map without an engine URL, so the offline coordinate map shows.
+        expect(document.querySelector('[data-testid="genui-map-note"]')?.textContent).toContain('Offline coordinate map');
+        expect(document.querySelectorAll('[data-testid="genui-map-marker"]')).toHaveLength(4);
+        // jsdom does not load the Mermaid script tag, so the block stays in its loading state here;
+        // the rendered graph is proven in Storybook.
+        expect(document.querySelector('ngx-decaf-harness-gen-ui-mermaid')).not.toBeNull();
+        const diagram = document.querySelector('ngx-decaf-harness-gen-ui-diagram svg[role="img"]');
+        expect(diagram).not.toBeNull();
+        expect(diagram?.querySelectorAll('[data-slot="node"]')).toHaveLength(5);
+        expect(document.querySelector('ngx-decaf-harness-gen-ui-svg [data-slot="frame"] svg')).not.toBeNull();
+        expect(document.body.textContent).toContain('Dispatch windows');
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('opens the With problems session with the failed tool, error turn, cancelled turn and refused block', async () => {
+    ({ appRef, host } = await mount());
+    await openSession(appRef, 'with-problems', 'With problems');
+    await vi.waitFor(
+      () => {
+        expect(document.querySelector('[data-testid="workspace-error-turn"]')?.textContent).toContain(
+          'The provider closed the connection before the answer completed.'
+        );
+        expect(document.querySelector('[data-testid="genui-fallback"]')?.textContent).toContain(
+          'Unsupported component: sparkline'
+        );
+        expect(
+          [...document.querySelectorAll('ngx-decaf-harness-chat-telemetry')].some((entry) =>
+            entry.textContent?.includes('Stopped')
+          )
+        ).toBe(true);
+        expect(document.body.textContent).toContain('The pricing suite fails on the discount rounding check');
+      },
+      { timeout: 15000 }
+    );
+    const failedTool = document.querySelector<HTMLElement>('ngx-decaf-harness-chat-tool');
+    expect(failedTool).not.toBeNull();
+    failedTool!.querySelector<HTMLButtonElement>('button[data-slot="trigger"]')!.click();
+    await vi.waitFor(
+      () => {
+        expect(failedTool!.textContent).toContain('Failed');
+        expect(failedTool!.textContent).toContain('Tests: 1 failed, 1 total');
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('opens the Long conversation with its forty turns, message index and charts', async () => {
+    ({ appRef, host } = await mount());
+    await openSession(appRef, 'long-conversation', 'Long conversation');
+    await vi.waitFor(
+      () => {
+        expect(document.querySelectorAll('[data-nav-id]')).toHaveLength(40);
+        expect(document.body.textContent).toContain('Tomorrow starts with the offline queue test');
+        expect(document.querySelectorAll('[data-testid="genui-echart"]')).toHaveLength(5);
+        expect(document.querySelector('ngx-decaf-harness-chat-navigation')).not.toBeNull();
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('opens the Empty session with the greeting and no message', async () => {
+    ({ appRef, host } = await mount());
+    await openSession(appRef, 'empty', 'Empty');
+    await vi.waitFor(
+      () => {
+        expect(document.querySelector('ngx-decaf-harness-chat-greeting')).not.toBeNull();
+        expect(document.querySelectorAll('[data-nav-id]')).toHaveLength(0);
+        expect(document.querySelector('[data-testid="chat-composer-input"] textarea')).not.toBeNull();
+      },
+      { timeout: 15000 }
+    );
   });
 });
