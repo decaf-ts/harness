@@ -11,6 +11,8 @@ The page of a plugin with one form is its settings model: the plugin gives it as
 
 ## Shape
 
+Decorators the file takes: skill `harness-plugin`, [decorators](../../harness-plugin/references/decorators.md).
+
 From `plugins/browser/src/shared/models/BrowserSettings.ts`, with `plugins/browser/src/shared/settings.ts`:
 
 ```ts

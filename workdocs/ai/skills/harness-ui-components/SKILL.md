@@ -14,6 +14,7 @@ Owner rule (`workdocs/ai/project/instructions.md`, Decisions): **a plugin owns i
 | Write any component | [which-component](./references/which-component.md): what we already have, when to wrap, when a new one is allowed |
 | Add a menu, a selector, a confirmation or a large panel | [menus-and-dialogs](./references/menus-and-dialogs.md) |
 | Load or save data | [transport](./references/transport.md) |
+| Write a component, a layout or a handler: its decorators | skill `harness-plugin`, [decorators](../harness-plugin/references/decorators.md) |
 | Attach a panel to a slot | skill `harness-plugin`, "Where each side registers" |
 | Show or edit something the server keeps | skill `harness-plugin`, `references/feature-end-to-end.md`: the model is the one in `src/shared`, never another one here |
 

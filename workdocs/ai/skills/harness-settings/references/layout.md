@@ -2,7 +2,7 @@
 
 A screen with parts that work together: here, the providers as tabs, the form of the selected one and its models. For one form alone, give the model instead: [model](./model.md).
 
-A layout is a model too. It extends `HarnessLayoutModel` and fills positions with `@uislot`, which takes a model of parts or one component. `HarnessLayoutModel` and `uislot` come from `@harness/slots`. It has no template and no logic. It lives in `src/ui/layout/` of the plugin, is exported from `src/ui/public-api.ts`, and the plugin gives its loader as `layout` (SKILL, section 2). No page class and no page file in `src/frontend`.
+A layout is a model too. It extends `HarnessLayoutModel` and fills positions with `@uislot`, which takes a model of parts or one component. `HarnessLayoutModel` and `uislot` come from `@harness/slots`. Which decorators each class takes: skill `harness-plugin`, [decorators](../../harness-plugin/references/decorators.md). It has no template and no logic. It lives in `src/ui/layout/` of the plugin, is exported from `src/ui/public-api.ts`, and the plugin gives its loader as `layout` (SKILL, section 2). No page class and no page file in `src/frontend`.
 
 | Part of the example | File |
 |:--|:--|
@@ -45,8 +45,8 @@ With a width and no props write `@uislot(X, {}, { layout: 1 })`: after an `undef
 The inner models extend `Model`. A routed page of the application extends `HarnessPageModel` instead: there only `main`
 is drawn, and every other position is a region of the whole application (`shell.top`, ...). Never use it in a plugin section.
 
-The old form (`@uichild` for a position, `@uislot(X, "main")`) still works; the commands layout still
-has it (TICKET-23-12-2026-03). Do not copy it.
+The old form of a layout (`@uichild` for a position of the class that extends `HarnessLayoutModel`, `@uislot(X, "main")`) still draws,
+but `settings-layouts.test.ts` refuses it. Do not write it.
 
 ## Skeleton to copy
 

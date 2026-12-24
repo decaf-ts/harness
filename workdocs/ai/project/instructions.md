@@ -28,3 +28,6 @@ subject is `DECAF-895 <summary>`.
   renamed gradually. Rule and examples: skill `harness-ui-components`, Folder and names.
 - Plugins that can never be turned off (2026-12-22): `LOCKED_PLUGINS` in `src/backend/core/config.ts`, today the core,
   workspaces and chat plugins. They show no switch; every other plugin keeps its own. A new name there needs the owner's word.
+- One contract of decorators per kind of file in a plugin (2026-12-23): the class that extends `HarnessLayoutModel` has only `@uislot`;
+  its inner classes take `@uielement`, `@uislot` or `@uichild`; a position has one of them. The table and the reasons:
+  skill `harness-plugin`, `references/decorators.md`.

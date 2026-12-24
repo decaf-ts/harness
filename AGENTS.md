@@ -377,6 +377,8 @@ Hard rules (from the library contract):
   writes the list the application uses (`src/frontend/src/app/plugins/plugins.generated.ts`, never edited by hand). The plugins
   of that list work this way, and the dummy, which is a reference and not in it; the other plugins still register one by one. A plugin that draws
   the panels of others declares its slots (`registerPanelSlots`): the workspaces plugin owns those of the Workspace page, the providers plugin the tabs of its settings.
+- **Decorators per kind of file** of a plugin (model, layout, panel, component, handler):
+  `workdocs/ai/skills/harness-plugin/references/decorators.md`.
 - New frontend components extend or compose library components; a library
   template copied into the app is re-synced by hand and must say so in its JSDoc.
 

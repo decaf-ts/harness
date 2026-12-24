@@ -23,6 +23,8 @@ not have a generated route gets it from the bundle: `expose("never")(TheModel)`
 ([persistence](./persistence.md), Choices). It does not move to `backend/models/` for that, and its fields
 are not written twice.
 
+Decorators of each kind of file: [decorators](./decorators.md).
+
 ## Order of work
 
 1. Search: does a plugin already own this subject? Build on it. Does it have a settings model? A new

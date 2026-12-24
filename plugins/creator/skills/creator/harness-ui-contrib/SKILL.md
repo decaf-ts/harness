@@ -8,7 +8,7 @@ description: Give a decaf harness plugin a screen - a panel, a settings page, te
 A screen is compiled with the application, from `plugins/<id>/src/ui/plugin.ts`. **A plugin outside the repository has
 no screen**; loading one at run time does not exist. Say so instead of writing UI that nothing draws.
 
-Smallest example, to copy: `plugins/dummy/src/ui/`. Rules: repository skills `harness-plugin` (slots, wiring),
+Smallest example, to copy: `plugins/dummy/src/ui/`. Rules: repository skills `harness-plugin` (slots, wiring, decorators of each file),
 `harness-settings` (settings pages) and `harness-ui-components` (components), in `workdocs/ai/skills/`.
 
 | File in `src/ui/` | Holds |
