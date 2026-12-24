@@ -71,6 +71,12 @@ const config: StorybookConfig = {
       },
       // The application reads this from `src/frontend/.postcssrc.json`, outside the root of Vite.
       css: { postcss: { plugins: [tailwindcss()] } },
+      // Other runs create tests and scaffold folders under `.claude/` and at the checkout root; watching them reloads the open page.
+      server: {
+        watch: {
+          ignored: ['**/node_modules/**', '**/.git/**', '**/.claude/**', '**/.creator-scaffold-*'],
+        },
+      },
       resolve: {
         dedupe: ['@angular/core', '@decaf-ts/for-angular', '@ionic/angular', '@ngx-translate/core'],
         alias: [{ find: /^pdf-parse$/, replacement: root('.storybook/stubs/pdf-parse.ts') }, ...appAliases()],
