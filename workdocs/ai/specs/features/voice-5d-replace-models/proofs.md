@@ -1,6 +1,6 @@
 # voice-5d-replace-models proofs
 
-**HEAD**: df224f2d
+**HEAD**: a736dde4
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 10 pass, 0 fail
@@ -23,21 +23,21 @@
 `Run ui` - exit 0
 
 ```
- ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P7 lists five engines 88ms
- ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P8 says why the browser is used 242ms
- ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P8 reads the health again after the engine or the Whisper model is saved 239ms
- ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P9 dictates with the browser in its place 163ms
- ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P10 says when nothing can recognise 144ms
- ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > shows a Whisper model as active only while Whisper is chosen 384ms
- ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > says the failure of a local engine once, in the language of the application 354ms
+ ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P7 lists five engines 79ms
+ ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P8 says why the browser is used 232ms
+ ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P8 reads the health again after the engine or the Whisper model is saved 220ms
+ ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P9 dictates with the browser in its place 150ms
+ ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > P10 says when nothing can recognise 128ms
+ ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > shows a Whisper model as active only while Whisper is chosen 367ms
+ ✓ |harness-client| ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > says the failure of a local engine once, in the language of the application 325ms
 
  Test Files  5 passed (5)
-      Tests  89 passed (89)
-   Start at  22:34:06
-   Duration  17.27s (transform 5.95s, setup 1.01s, import 12.29s, tests 18.57s, environment 1.49s)
+      Tests  90 passed (90)
+   Start at  22:50:03
+   Duration  18.87s (transform 5.48s, setup 942ms, import 11.57s, tests 20.09s, environment 1.47s)
 
 
-vite-runner memory (8 workers): min: 0.7 GB, avg: 3.4 GB, max: 5.6 GB
+vite-runner memory (8 workers): min: 0.8 GB, avg: 3.6 GB, max: 5.7 GB
 ```
 
 `Run server` - exit 0
@@ -46,16 +46,16 @@ vite-runner memory (8 workers): min: 0.7 GB, avg: 3.4 GB, max: 5.6 GB
     ✓ allows the loopback address ::ffff:127.0.0.1
     ✓ refuses 192.168.0.10 with the machine-only reason
     ✓ refuses 10.0.0.2 with the machine-only reason
-    ✓ refuses ::2 with the machine-only reason (1 ms)
-    ✓ refuses ::ffff:192.168.0.10 with the machine-only reason
+    ✓ refuses ::2 with the machine-only reason
+    ✓ refuses ::ffff:192.168.0.10 with the machine-only reason (1 ms)
     ✓ refuses  with the machine-only reason
     ✓ refuses    with the machine-only reason
     ✓ refuses undefined with the machine-only reason
     ✓ refuses null with the machine-only reason
 
 Test Suites: 9 passed, 9 total
-Tests:       97 passed, 97 total
+Tests:       100 passed, 100 total
 Snapshots:   0 total
-Time:        10.772 s, estimated 11 s
+Time:        10.795 s, estimated 11 s
 Ran all test suites matching /tests/unit.
 ```
