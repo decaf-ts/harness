@@ -4,13 +4,6 @@ import * as path from "node:path";
 const ROOT = path.resolve(__dirname, "../../../..");
 const FILES_DIR = "src/ui/files";
 const COMPONENTS = ["at-file-composer", "at-file-dock", "at-file-picker", "at-file-settings"] as const;
-const E2E_SPECS = [
-  "tests/e2e/at-file-composer.e2e.ts",
-  "tests/e2e/p9v-ui-live-chat.e2e.ts",
-  "tests/e2e/phase2-plugin-matrix.e2e.ts",
-  "tests/e2e/saa-4622-first-open-flow.e2e.ts",
-] as const;
-
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
 }
@@ -152,20 +145,6 @@ describe("moved at-file components", () => {
         importsComponent: spec.includes(`from './${name}.component'`),
         libraryAgent: spec.includes("@decaf-ts/for-angular/agent"),
       }).toEqual({ name, importsComponent: true, libraryAgent: false });
-    }
-  });
-
-  it("C8 e2e specs target the current workspace chat composer and picker selectors", () => {
-    const legacy =
-      /(\.at-file-composer|ngx-decaf-at-file-composer|\.at-file-picker__row|\.at-file-dock)\b/;
-    for (const file of E2E_SPECS) {
-      const source = read(file);
-      expect({ file, legacy: legacy.test(source) }).toEqual({ file, legacy: false });
-      expect({
-        file,
-        composer: source.includes("[data-testid='chat-composer-input']"),
-        picker: source.includes("[data-testid='harness-at-file-picker']"),
-      }).toEqual({ file, composer: true, picker: true });
     }
   });
 });

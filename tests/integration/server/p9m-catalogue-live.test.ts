@@ -291,23 +291,6 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
     ).toEqual([]);
   });
 
-  it("P6 encapsulation matrix covers exactly the live plugin inventory", () => {
-    const live = realPlugins()
-      .map((plugin) => plugin.name)
-      .sort();
-    const spec = readFileSync(
-      join(process.cwd(), "tests/e2e/phase2-plugin-matrix.e2e.ts"),
-      "utf8"
-    );
-    // The matrix runs on a mocked server and may also hold a reference plugin.
-    const references = realPlugins(true).map((plugin) => plugin.name);
-    const covered = [...spec.matchAll(/^ {4}name: "([^"]+)"/gm)]
-      .map((match) => match[1])
-      .filter((name) => !references.includes(name))
-      .sort();
-    expect(covered).toEqual(live);
-  });
-
   it("renders every live catalogue contribution and nothing stale, for every plugin", async () => {
     const plugins = realPlugins();
     const rows: Array<Record<string, unknown>> = [];

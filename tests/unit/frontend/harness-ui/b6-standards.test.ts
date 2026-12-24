@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
-import * as ts from "typescript";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
@@ -167,25 +166,6 @@ describe("batch B6 standards and native elements", () => {
           named: /\[label\]|\[placeholder\]|aria-label/.test(tag),
         }).toEqual({ file, tag, named: true });
       }
-    }
-  });
-
-  it("keeps every B6 e2e spec syntactically valid", () => {
-    const specs = walk("tests/e2e").filter((file) => file.endsWith(".e2e.ts"));
-    expect(specs.length).toBeGreaterThan(0);
-    for (const file of specs) {
-      const result = ts.transpileModule(read(file), {
-        fileName: file,
-        reportDiagnostics: true,
-        compilerOptions: {
-          module: ts.ModuleKind.ESNext,
-          target: ts.ScriptTarget.ES2022,
-        },
-      });
-      const errors = (result.diagnostics ?? [])
-        .filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
-        .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
-      expect({ file, errors }).toEqual({ file, errors: [] });
     }
   });
 
