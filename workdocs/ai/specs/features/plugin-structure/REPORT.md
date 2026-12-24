@@ -64,6 +64,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer chat: not available
 - implementer providers: not available
 - reviewer providers: not available
+- implementer close: not available
 
 ## S1 - workspaces
 
@@ -698,6 +699,23 @@ DECISION FLAGGED FOR REVIEW: the scripts' secret hit is a note vs a refusal - th
 ## S12 - the end of the queue
 
 ### Implementer
+
+Proof only, at head `544bec55`. No product file, spec or test changed.
+
+Commits: the report commit of this slice (`REPORT.md`, `checks.md`, the two `STATUS-providers-*.md`).
+
+Checks:
+
+- C72: the `PENDING` shell proof exit 0 (only `voice`); run struct `✓ every plugin of the folder follows the rules, but for the pending ones`, `Tests: 111 passed, 111 total`.
+- C73: `git diff --quiet 88a5f661 -- tests/unit/structure/plugin-rules.ts` exit 0.
+- C74: `git diff --quiet 88a5f661 -- plugins/voice` exit 0.
+- C75: run outside `Test Files 6 passed (6)`, `Tests 125 passed (125)`, with tests of `places.spec.ts`, `plugin-settings.registry.spec.ts` and `main.component.spec.ts`.
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`, the known `usage plugin structure > C48`.
+- Build: root `tsc`, frontend app and spec `tsc`, `eslint` (line of `checks.md`): all exit 0.
+
+No new spec, so no line was broken. Flagged decisions: none. Bugs filed: none. Documented symbols: none (no code changed).
+
+Left as found: under this section, the `### Reviewer` text holds two reviews of earlier slices (commands, head `891723de`, while the S9 `### Reviewer` is empty; providers round 2). Sections of other roles are not moved. `evidence/FIX-chat.md` and `evidence/FIX-providers.md` stay untracked: the dispatch asks to commit the `STATUS-*.md` files only.
 
 ### Reviewer
 

@@ -319,6 +319,6 @@ Proof: run outside | ✓ main.component.spec.ts
 
 - **Settled mid-build:** none
 - **Dispatched:** none yet
-- **Boundary:** workspaces: C1 closed at `43889f2b`; memory: C2 to C5 closed at `1333e091`; skills: C6 to C11 closed at `684a3bd2`; git: C12 to C18 closed at `e16a56cd`; core: C19 to C24 closed at `d226c085`; creator: C25 to C28 closed at `08078af7`; browser: C29 to C31 closed at `2894e4c9`; files: C32 to C34 closed at `502f2b4a`; commands: C35 to C44 closed at `1e86bca3`; chat: C45 to C55 closed at `60203518` (C55 completed at `a421994e`); providers: C56 to C71 closed at `51d65462` (C71 completed at `e67662b0`); each implementer writes here the checks it closed and the sha
+- **Boundary:** workspaces: C1 closed at `43889f2b`; memory: C2 to C5 closed at `1333e091`; skills: C6 to C11 closed at `684a3bd2`; git: C12 to C18 closed at `e16a56cd`; core: C19 to C24 closed at `d226c085`; creator: C25 to C28 closed at `08078af7`; browser: C29 to C31 closed at `2894e4c9`; files: C32 to C34 closed at `502f2b4a`; commands: C35 to C44 closed at `1e86bca3`; chat: C45 to C55 closed at `60203518` (C55 completed at `a421994e`); providers: C56 to C71 closed at `51d65462` (C71 completed at `e67662b0`); close: C72 to C75 proven at `544bec55`; each implementer writes here the checks it closed and the sha
 - **Abandoned:** none
 - **Walked:** not by an agent - the owner validates each plugin in the application
