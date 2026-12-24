@@ -55,6 +55,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer creator: not available
 
 - implementer browser: not available
+- reviewer browser: not available
 
 ## S1 - workspaces
 
@@ -434,6 +435,22 @@ Proofs:
 Flagged decisions: none. Bugs filed: none. Documented symbols: none (no symbol added or changed). Simpler: one entry name across plugins, one pending row less.
 
 ### Reviewer
+
+**Verdict: APPROVED** (head `ba1f3ae7`, slice `2894e4c9`). No refusing finding.
+
+- C29: `browser` out of `PENDING` (exit 0); run struct: `✓ every plugin of the folder follows the rules, but for the pending ones`, 111/111.
+- C30: `✓ [C67] keeps the agreed tree and reports what does not match it`, 12/12; `sources["ui/public-api.ts"]` present.
+- C31: no tracked file outside `workdocs/ai` names `plugins/browser/src/ui/index`; run browser 12 files, 89/89, `chrome-install.component.spec.ts` included.
+- Run outside: 6 files, 125/125. `tests/unit/structure/`: 284/285, only the known `usage > C48`.
+- Pin: no pin commit; the existing suites give the counts of `BASELINE.md` (struct 111, browsertree 12, browser 89, outside 125).
+- Build: root `tsc`, frontend `tsc` app, spec and browser-app, `eslint` (line of `checks.md` plus `tests/unit/plugins/browser`): all 0.
+- Diff: `index.ts` renamed to `public-api.ts` at 100% similarity, so the exports are the ones before; no `index.ts` left; three tsconfigs and the plugin test follow. `plugin-rules.ts` and `plugins/voice` equal to `88a5f661`; only the `browser` entry left `PENDING`.
+- Can it fail (no new spec): the `chrome-install` export removed from `public-api.ts`; `[C67]` and `every plugin of the folder follows the rules` went red (2 failed of 97); restored with `git checkout`.
+- Sensitive data: manual scan of the diff, nothing. No AI attribution in the slice commits. `code-reviewer` scripts: 100/100, Approve, 0 issues.
+
+DOC FIXED: none.
+
+Refusing findings: none. Notes: none. Flagged decisions for the owner: the planner's one for this slice (`index.ts` renamed to `public-api.ts`, no second entry).
 
 ## S8 - files
 
