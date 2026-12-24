@@ -46,6 +46,12 @@ export class Interaction extends Model {
   reason?: string;
 
   @prop()
+  actor?: string;
+
+  @prop()
+  credentialSource?: string;
+
+  @prop()
   createdAt!: number;
 
   @prop()
@@ -84,6 +90,10 @@ export function toInteractionSnapshot(
     payload: row.payload ?? {},
     ...(row.answer ? { answer: row.answer } : {}),
     ...(row.reason ? { reason: row.reason } : {}),
+    ...(row.actor ? { actor: row.actor } : {}),
+    ...(row.credentialSource
+      ? { credentialSource: row.credentialSource }
+      : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     ...(row.expiresAt ? { expiresAt: row.expiresAt } : {}),

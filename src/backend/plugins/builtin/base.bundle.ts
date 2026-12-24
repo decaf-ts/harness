@@ -911,6 +911,13 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       "harness-permissions"
     );
     ctx.effect(registerInteractionEventTypes());
+    // Questions and approvals share the adapter of the session log, so a reload
+    // still finds a pending interaction.
+    await interactions.initialize(
+      { alias: ctx.sessions.adapterAlias },
+      ctx.context
+    );
+    ctx.effect(() => interactions.dispose());
     // One default for the sandbox and the presets; selections are stored by the
     // adapter of the session log.
     await permissionPresets.initialize(

@@ -39,6 +39,7 @@ import {
   INTERACTION_KINDS,
   type ApprovalDecision,
   type ApprovalRequestInput,
+  type InteractionAuthorization,
   type InteractionCreateInput,
   type InteractionKind,
   type InteractionQuestion,
@@ -109,6 +110,8 @@ export class InteractionService extends Service {
 
   private config: InteractionServiceConfig = {};
   private adapter?: Adapter<any, any, any, any>;
+  /** Whether the caller named an adapter kind; an existing alias keeps its own flavour otherwise. */
+  private adapterRequested = false;
   private ownsAdapter = false;
   private persistence?: ModelService<Interaction>;
   private initializing?: Promise<void>;
@@ -128,6 +131,7 @@ export class InteractionService extends Service {
       this.initialize
     );
     this.config = { ...this.config, ...config };
+    this.adapterRequested = config.adapter !== undefined;
     this.releasePersistence();
     log.info("Initializing harness interaction service", {
       adapter: this.config.adapter ?? DEFAULT_INTERACTION_CONFIG.adapter,
@@ -302,6 +306,17 @@ export class InteractionService extends Service {
       }
       status = answer.approved ? "approved" : "rejected";
       storedAnswer = { approved: answer.approved };
+      const authorization = submission?.authorization;
+      if (authorization) {
+        const actor = authorization.actor.trim();
+        if (!actor) {
+          throw new InteractionValidationError(
+            `Approval interaction "${id}" requires a verified actor`
+          );
+        }
+        row.actor = actor;
+        row.credentialSource = authorization.credentialSource;
+      }
     } else {
       const questions = row.payload?.questions ?? [];
       const answers = await this.secrets.capture(
@@ -331,10 +346,37 @@ export class InteractionService extends Service {
     reason: string = "cancelled",
     ...args: MaybeContextualArg<any>
   ): Promise<InteractionSnapshot> {
+    return this.cancelWith(id, reason, undefined, ...args);
+  }
+
+  /**
+   * @description Cancel a pending interaction, recording the human authorization of an approval
+   * @param {string} id - the interaction id.
+   * @param {string} [reason="cancelled"] - the cancellation reason.
+   * @param {InteractionAuthorization} [authorization] - verified human identity for an approval cancellation.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<InteractionSnapshot>} the cancelled snapshot.
+   */
+  async cancelWith(
+    id: string,
+    reason: string = "cancelled",
+    authorization?: InteractionAuthorization,
+    ...args: MaybeContextualArg<any>
+  ): Promise<InteractionSnapshot> {
     const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
     const row = await this.read(id, ...args);
     if (row.status !== "pending") {
       return toInteractionSnapshot(row);
+    }
+    if (row.kind === "approval" && authorization) {
+      const actor = authorization.actor.trim();
+      if (!actor) {
+        throw new InteractionValidationError(
+          `Approval interaction "${id}" requires a verified actor`
+        );
+      }
+      row.actor = actor;
+      row.credentialSource = authorization.credentialSource;
     }
     row.status = "cancelled";
     row.reason = reason;
@@ -392,7 +434,7 @@ export class InteractionService extends Service {
       const settled = await this.wait(interaction.id, options, ...args);
       if (settled.status === "cancelled") {
         throw new InteractionCancelledError(
-          `Harness question interaction "${interaction.id}" was cancelled`
+          `Harness question interaction "${interaction.id}" ended: ${settled.reason ?? "cancelled"}`
         );
       }
       const answers = Array.isArray(settled.answer?.answers)
@@ -650,7 +692,11 @@ export class InteractionService extends Service {
     } catch {
       adapter = undefined;
     }
-    if (adapter && adapter.flavour !== config.adapter) {
+    if (
+      adapter &&
+      this.adapterRequested &&
+      adapter.flavour !== config.adapter
+    ) {
       throw new InteractionError(
         `Adapter alias "${config.alias}" is already bound to flavour "${adapter.flavour}", not "${config.adapter}"`,
         "InteractionConfigError",

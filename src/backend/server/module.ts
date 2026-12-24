@@ -10,6 +10,7 @@ import {
 import { Session, SessionEvent } from "../../shared/session/models";
 import { PluginsController } from "./controllers/plugins.controller";
 import { ApprovalsController } from "./controllers/approvals.controller";
+import { InteractionsController } from "./controllers/interactions.controller";
 import "../core/tools/ApprovalBrokerService";
 import "./auth/approval-access";
 import { SessionsController } from "./controllers/sessions.controller";
@@ -215,6 +216,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     SkillsController,
     PluginsController,
     ApprovalsController,
+    InteractionsController,
     JobsController,
     WorkspaceController,
     WorkspaceFilesController,

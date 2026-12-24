@@ -97,6 +97,10 @@ export interface InteractionSnapshot {
   payload: InteractionPayload;
   answer?: Record<string, any>;
   reason?: string;
+  /** Verified human actor recorded on an approval decision. */
+  actor?: string;
+  /** Credential source that authorized an approval decision. */
+  credentialSource?: string;
   createdAt: number;
   updatedAt: number;
   expiresAt?: number;
@@ -115,11 +119,21 @@ export interface InteractionCreateInput {
 }
 
 /**
+ * Server-derived human authorization recorded with an approval decision.
+ */
+export interface InteractionAuthorization {
+  actor: string;
+  credentialSource?: string;
+}
+
+/**
  * An answer submitted for a pending interaction.
  */
 export interface InteractionSubmission {
   answer: Record<string, any>;
   reason?: string;
+  /** Verified human identity for approval-kind submissions only. */
+  authorization?: InteractionAuthorization;
 }
 
 /**
