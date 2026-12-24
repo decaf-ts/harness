@@ -77,6 +77,11 @@ function parse(value: unknown): { date: Date; format: TimeScale } | null {
   return { date, format };
 }
 
+/** The palette colour of a tone, `null` for any other value (`toString` included). */
+function toneColor(tone: unknown): string | null {
+  return Object.prototype.hasOwnProperty.call(TONE_COLORS, String(tone)) ? TONE_COLORS[tone as ScheduleTone] : null;
+}
+
 /** Calendar days from `start` to `end`, both counted. */
 function days(start: Date, end: Date): number {
   const utc = (d: Date): number => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
@@ -154,7 +159,7 @@ export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttS
       end: last.date,
       progress: typeof progress === "number" && Number.isFinite(progress) ? Math.min(100, Math.max(0, progress)) / 100 : null,
       milestone,
-      color: safeScheduleColor(event["color"]) ?? TONE_COLORS[event["tone"] as ScheduleTone] ?? null,
+      color: safeScheduleColor(event["color"]) ?? toneColor(event["tone"]),
       action: typeof event["action"] === "string" ? event["action"] : null,
       hint: typeof event["hint"] === "string" ? event["hint"] : null,
       source: { start: String(from), end: String(to) },
