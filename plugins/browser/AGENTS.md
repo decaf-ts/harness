@@ -85,7 +85,7 @@ The tree and the imports of each folder are checked by
 ## Tests
 
 - Pure shared modules: `tests/unit/plugins/browser/**/*.test.ts` in the root
-  jest tree (`.test.ts`, never `.spec.ts`).
+  Vitest tree (`.test.ts`, never `.spec.ts`).
 - Plugin-local tests: `plugins/browser/tests/unit/**/*.test.ts`.
 - Angular UI specs live beside their source as `*.spec.ts` and run through the
   frontend test runner:

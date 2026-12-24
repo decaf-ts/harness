@@ -421,7 +421,10 @@ plus the plugin context types; the public shared subpath is
 - `npm run build:plugins` — builds `harness-plugin-sdk` and every `plugins/*`
   package; required before booting with a plugin allowlisted (`npm start` builds
   what is missing or older than its source by itself; `--no-build` skips that)
-- `npm run test:unit` / `npm run test:integration`
+- `npm run test:unit` / `npm run test:integration` — Node tests run on Vitest
+  from the root `vitest.config.ts`; a plugin package runs its `tests/` through
+  the root configuration with `npm test` (or `test:unit`, `test:integration`,
+  `test:all`) and keeps no Jest configuration of its own
 - `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:ui`
   / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);
   `PARITY.md` §4.2 documents the evidence layout, negative proof and CI wiring

@@ -36,5 +36,5 @@ at the root enforces this (`no-restricted-imports`).
 - `npm run start:web`: `ng serve --port 4220` from this folder.
 - `cd src/frontend && ng test`: Angular unit specs.
 - `npm run test:frontend`: vite runner for the frontend specs.
-- `npm run test:unit` (root): jest, including the specs under `src/frontend/src/`.
+- `npm run test:unit` (root): Vitest for the Node unit suites (the Angular specs under `src/frontend/src/` run with `test:frontend`).
 - Typecheck: `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`.

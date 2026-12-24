@@ -13,7 +13,7 @@ right-sidebar panel (`BrowserPanelComponent`), the browser discovery and the in-
 | `src/ui/components/` | `chrome-install/`: the screen shown while the server has no browser; `panel/`: the Browser tab |
 | `src/ui/transport/` | Feed of the views, clients of the install and of the settings menu; the composer of the picks |
 | `src/ui/helpers/` | Frame codec, input mapping, reconnect plan, client URL policy, dev-fixture guard, install flow, feed spec (+ `*.spec.ts`) |
-| `tests/` | Plugin-local jest test placeholder; shared tests live in `tests/unit/plugins/browser/` |
+| `tests/` | Plugin-local Vitest test placeholder; shared tests live in `tests/unit/plugins/browser/` |
 
 ## HTTP routes
 
