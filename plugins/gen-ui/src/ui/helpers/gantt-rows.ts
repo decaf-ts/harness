@@ -4,7 +4,7 @@
  * @summary Pure conversion, no Angular. Clock times (`HH:mm`) have no day, so they are placed on one fixed
  * day; a `YYYY-MM-DD` value stays a local calendar day, whose end day the library counts inclusively.
  */
-import { safeScheduleColor } from "../../shared/genui/schedule-data";
+import { detectTimeScale, safeScheduleColor, type TimeScale } from "../../shared/genui/schedule-data";
 
 /** Scales of the library Gantt this node uses. */
 export type GanttScale = "hour" | "day" | "week" | "month";
@@ -28,14 +28,21 @@ export interface IGanttTaskRow {
 
 /** `@worktile/gantt` reads a number of fewer than 13 digits as seconds, so the day is one after 2001-09-09. */
 const CLOCK_DAY = [2024, 0, 1] as const;
-const TIME_RE = /^(?:(\d{4})-(\d{2})-(\d{2}))?(?:(?:^|[ T])(\d{2}):(\d{2}))?$/;
 const MS_PER_DAY = 86_400_000;
 
-function parse(value: unknown): Date | null {
-  const m = typeof value === "string" ? TIME_RE.exec(value) : null;
-  if (!m || (m[1] === undefined && m[4] === undefined)) return null;
-  const [year, month, day] = m[1] === undefined ? CLOCK_DAY : [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
-  return new Date(year, month, day, Number(m[4] ?? 0), Number(m[5] ?? 0));
+/**
+ * A `HH:mm`, `YYYY-MM-DD` or `YYYY-MM-DD HH:mm` value and its format; `null` for any other text and for parts
+ * that name no instant (`2026-02-31`, `25:00`). `24:00` is the end of its day.
+ */
+function parse(value: unknown): { date: Date; format: TimeScale } | null {
+  const format = detectTimeScale(value);
+  if (!format) return null;
+  const text = value as string;
+  const date = new Date(...CLOCK_DAY);
+  // `setFullYear`: the constructor reads a year below 100 as 1900 and on.
+  if (format !== "clock") date.setFullYear(Number(text.slice(0, 4)), Number(text.slice(5, 7)) - 1, Number(text.slice(8, 10)));
+  if (format !== "date") date.setHours(Number(text.slice(-5, -3)), Number(text.slice(-2)));
+  return { date, format };
 }
 
 /** Calendar days from `start` to `end`, both counted. */
@@ -53,8 +60,8 @@ function days(start: Date, end: Date): number {
  * @return {GanttScale} The scale.
  */
 export function ganttScale(start: string, end: string): GanttScale {
-  const from = parse(start);
-  const to = parse(end);
+  const from = parse(start)?.date;
+  const to = parse(end)?.date;
   if (!from || !to) return "day";
   const timed = start.includes(":") && end.includes(":");
   const span = days(from, timed ? new Date(to.getTime() - 1) : to);
@@ -65,7 +72,7 @@ export function ganttScale(start: string, end: string): GanttScale {
 
 /**
  * @description Convert the rows of a `gantt` node.
- * @summary A task without a readable start is left out; a milestone without an end ends where it starts.
+ * @summary A task without a valid start and end of one time format is left out; a milestone without an end ends where it starts.
  * @param {unknown} node - The validated `gantt` node.
  * @return {{ rows: IGanttTaskRow[], scale: GanttScale }} The tasks, empty when none has a valid date, and the
  * scale of the authored axis, else of the tasks.
@@ -78,9 +85,11 @@ export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttS
     const milestone = event["milestone"] === true;
     const from = event["start"];
     const to = event["end"] ?? (milestone ? from : undefined);
-    const start = parse(from);
-    const end = parse(to);
-    if (!start || !end || end < start) return;
+    const first = parse(from);
+    const last = parse(to);
+    if (!first || !last || first.format !== last.format || last.date < first.date) return;
+    const start = first.date;
+    const end = last.date;
     const progress = event["progress"];
     rows.push({
       id: String(rows.length),
