@@ -54,6 +54,8 @@ import { type OpenWithAppsResponse, type OpenWithLaunchResponse } from '@decaf-t
 import {
   DEFAULT_TERMINAL_SETTINGS,
   type TerminalInfo,
+  type TerminalInteractionSnapshot,
+  type TerminalQuestionAnswer,
   type TerminalSettingsData,
   type TerminalStatus,
 } from '@decaf-ts/harness-terminal/shared';
@@ -65,6 +67,13 @@ import {
   type VoiceStatusView,
 } from '@decaf-ts/harness-voice/shared';
 import { type OpenStream, MockServer, json, type MockRoute, type MockRouteContext } from './mock-server';
+import {
+  closingTurnEvents,
+  toolResultEvent,
+  type MockApproval,
+  type MockCallOutcome,
+  type MockSession,
+} from './session-fixture';
 import type { HarnessCostRow } from '../../harness/ai/types';
 import type { CostTotals, HarnessSession, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
 
@@ -128,6 +137,12 @@ interface AttachmentView {
   url: string;
 }
 
+interface PendingInteraction {
+  snapshot: TerminalInteractionSnapshot;
+  turnId: string;
+  call: { id: string; name: string; args: Record<string, unknown> };
+}
+
 interface GenuiActionReceipt {
   accepted: true;
   sessionId: string;
@@ -136,6 +151,20 @@ interface GenuiActionReceipt {
 }
 
 const GENUI_ACTION_SOURCE = 'plugin:@decaf-ts/harness-genui';
+
+function isInteractionSnapshot(value: unknown): value is TerminalInteractionSnapshot {
+  const record = recordOf(value);
+  return (
+    typeof record['id'] === 'string' &&
+    typeof record['sessionId'] === 'string' &&
+    (record['kind'] === 'approval' || record['kind'] === 'question') &&
+    typeof record['status'] === 'string' &&
+    typeof record['createdAt'] === 'number' &&
+    typeof record['updatedAt'] === 'number' &&
+    record['payload'] !== null &&
+    typeof record['payload'] === 'object'
+  );
+}
 
 function isPlainPayload(value: unknown): value is Record<string, unknown> | unknown[] {
   return Array.isArray(value) || (value !== null && typeof value === 'object');
@@ -213,6 +242,9 @@ export class WorkspaceMockServer extends MockServer {
   private readonly quotes = new Map<string, FileQuote[]>();
   private readonly terminalStreams = new Map<string, OpenStream>();
   private readonly terminals = new Map<string, Map<string, TerminalInfo>>();
+  private readonly interactions = new Map<string, PendingInteraction>();
+  private readonly turnOutcomes = new Map<string, Map<string, MockCallOutcome>>();
+  private interactionsSeeded = false;
   private gitBranch = 'main';
   private gitSettings: GitSettingsValues = { ...DEFAULT_GIT_SETTINGS };
   private browserSettings: BrowserSettingsValues = { ...DEFAULT_BROWSER_SETTINGS };
@@ -271,6 +303,9 @@ export class WorkspaceMockServer extends MockServer {
   protected override stopExtra(): void {
     this.terminalStreams.clear();
     this.terminals.clear();
+    this.interactions.clear();
+    this.turnOutcomes.clear();
+    this.interactionsSeeded = false;
   }
 
   protected override routes(): MockRoute[] {
@@ -284,6 +319,7 @@ export class WorkspaceMockServer extends MockServer {
       ...this.terminalRoutes(),
       ...this.openWithRoutes(),
       ...this.budgetRoutes(),
+      ...this.interactionRoutes(),
       ...this.genuiRoutes(),
     ];
   }
@@ -1587,6 +1623,91 @@ export class WorkspaceMockServer extends MockServer {
       },
     ];
   }
+
+  /**
+   * Seeds the pending approvals and questions the session events carry.
+   * @summary Each `terminal/approval` and `terminal/question` event names the pending
+   * interaction; it is paired with the unresolved `tool/call` of the same turn by tool
+   * name and arguments, so the answer closes the matching call.
+   */
+  private seedInteractions(): void {
+    if (this.interactionsSeeded) return;
+    this.interactionsSeeded = true;
+    for (const session of this.sessions) {
+      const calls = new Map<string, PendingInteraction['call'] & { turnId: string }>();
+      for (const event of this.sessionEventsOf(session.id)) {
+        const payload = recordOf(event.payload);
+        if (event.type === 'tool/call') {
+          const call = recordOf(payload['call']);
+          const id = textOf(call['id']);
+          if (!id) continue;
+          calls.set(id, {
+            id,
+            name: textOf(call['name'], 'tool'),
+            args: recordOf(call['args']),
+            turnId: textOf(payload['turnId']),
+          });
+          continue;
+        }
+        if (event.type !== 'terminal/approval' && event.type !== 'terminal/question') continue;
+        const snapshot = payload['interaction'];
+        if (!isInteractionSnapshot(snapshot) || snapshot.status !== 'pending') continue;
+        const request = recordOf(snapshot.payload);
+        const expectedName = snapshot.kind === 'question' ? 'ask_user_question' : textOf(request['toolName']);
+        const expectedArgs =
+          snapshot.kind === 'question'
+            ? { questions: Array.isArray(request['questions']) ? request['questions'] : [] }
+            : recordOf(request['arguments']);
+        const matched = [...calls.values()].find(
+          (call) => call.name === expectedName && JSON.stringify(call.args) === JSON.stringify(expectedArgs)
+        );
+        if (!matched) continue;
+        this.interactions.set(snapshot.id, {
+          snapshot,
+          turnId: matched.turnId,
+          call: { id: matched.id, name: matched.name, args: matched.args },
+        });
+      }
+    }
+  }
+
+  private interactionRoutes(): MockRoute[] {
+    return [
+      {
+        method: 'GET',
+        pattern: /^\/terminal\/interactions$/,
+        handler: (_match, { url }): TerminalInteractionSnapshot[] => {
+          this.seedInteractions();
+          const sessionId = url.searchParams.get('sessionId');
+          return [...this.interactions.values()]
+            .map((entry) => entry.snapshot)
+            .filter((snapshot) => snapshot.status === 'pending')
+            .filter((snapshot) => !sessionId || snapshot.sessionId === sessionId)
+            .sort((left, right) => left.createdAt - right.createdAt);
+        },
+      },
+      {
+        method: 'GET',
+        pattern: /^\/terminal\/interactions\/([^/]+)$/,
+        handler: (match) => {
+          this.seedInteractions();
+          const entry = this.interactions.get(decodeURIComponent(match[1] ?? ''));
+          return entry ? entry.snapshot : json({ message: 'Terminal interaction not found' }, 404);
+        },
+      },
+      {
+        method: 'POST',
+        pattern: /^\/terminal\/interactions\/([^/]+)\/answer$/,
+        handler: (match, context) => this.answerInteraction(decodeURIComponent(match[1] ?? ''), context),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/terminal\/interactions\/([^/]+)\/cancel$/,
+        handler: (match, context) => this.cancelInteraction(decodeURIComponent(match[1] ?? ''), context),
+      },
+    ];
+  }
+
   private genuiRoutes(): MockRoute[] {
     return [
       {
@@ -1644,4 +1765,198 @@ export class WorkspaceMockServer extends MockServer {
     const receipt: GenuiActionReceipt = { accepted: true, sessionId, name, queuedAt: Date.now() };
     return receipt;
   }
+
+  private answerInteraction(id: string, context: MockRouteContext): unknown {
+    this.seedInteractions();
+    const entry = this.interactions.get(id);
+    if (!entry) return json({ message: 'Terminal interaction not found' }, 404);
+    if (entry.snapshot.status !== 'pending') {
+      return json({ message: `Terminal interaction "${id}" is already ${entry.snapshot.status}` }, 409);
+    }
+    const body = recordOf(context.body);
+    const answer = recordOf(body['answer']);
+    const reason = typeof body['reason'] === 'string' ? body['reason'] : undefined;
+    if (entry.snapshot.kind === 'approval') {
+      if (typeof answer['approved'] !== 'boolean') {
+        return json({ message: `Approval interaction "${id}" requires a boolean answer.approved` }, 400);
+      }
+      const approved = answer['approved'];
+      const settled = this.settleInteraction(entry, approved ? 'approved' : 'rejected', { approved }, reason);
+      this.recordOutcome(entry, approved ? this.allowedOutcome(entry) : this.deniedOutcome(entry, reason));
+      return settled;
+    }
+    const rawAnswers = answer['answers'];
+    const answers: TerminalQuestionAnswer[] = [];
+    if (Array.isArray(rawAnswers)) {
+      for (const item of rawAnswers) {
+        const record = recordOf(item);
+        const selected = record['selected'];
+        if (!Array.isArray(selected) || !selected.every((value) => typeof value === 'string')) {
+          answers.length = 0;
+          break;
+        }
+        const custom = typeof record['custom'] === 'string' ? record['custom'] : undefined;
+        answers.push({ selected, ...(custom !== undefined ? { custom } : {}) });
+      }
+    }
+    if (!Array.isArray(rawAnswers) || answers.length !== rawAnswers.length) {
+      return json({ message: `Question interaction "${id}" requires answer.answers to be an array of { selected: string[] }` }, 400);
+    }
+    const settled = this.settleInteraction(entry, 'answered', { answers }, reason);
+    this.recordOutcome(entry, {
+      callId: entry.call.id,
+      name: entry.call.name,
+      args: entry.call.args,
+      content: JSON.stringify({ answers }, null, 2),
+      durationMs: 800,
+    });
+    return settled;
+  }
+
+  private cancelInteraction(id: string, context: MockRouteContext): unknown {
+    this.seedInteractions();
+    const entry = this.interactions.get(id);
+    if (!entry) return json({ message: 'Terminal interaction not found' }, 404);
+    if (entry.snapshot.status !== 'pending') return entry.snapshot;
+    const reason = textOf(recordOf(context.body)['reason'], 'cancelled');
+    this.settleInteraction(entry, 'cancelled', { cancelled: true }, reason);
+    if (entry.snapshot.kind === 'approval') {
+      this.recordOutcome(entry, {
+        callId: entry.call.id,
+        name: entry.call.name,
+        args: entry.call.args,
+        content: `Tool "${entry.call.name}" was denied: ${reason}`,
+        isError: true,
+        error: { name: 'ApprovalError', code: 'APPROVAL_UNAVAILABLE', message: reason },
+        durationMs: 0,
+      });
+    } else {
+      this.recordOutcome(entry, {
+        callId: entry.call.id,
+        name: entry.call.name,
+        args: entry.call.args,
+        content: 'The user cancelled the question.',
+        isError: true,
+        error: { name: 'UserQuestionError', code: 'ASK_CANCELLED', message: 'The question was cancelled.' },
+        durationMs: 0,
+      });
+    }
+    return entry.snapshot;
+  }
+
+  private settleInteraction(
+    entry: PendingInteraction,
+    status: TerminalInteractionSnapshot['status'],
+    answer: Record<string, unknown>,
+    reason?: string
+  ): TerminalInteractionSnapshot {
+    const now = Date.now();
+    const snapshot: TerminalInteractionSnapshot = {
+      ...entry.snapshot,
+      status,
+      answer,
+      ...(reason ? { reason } : {}),
+      updatedAt: now,
+    };
+    entry.snapshot = snapshot;
+    const sessionId = snapshot.sessionId;
+    const seq = this.sessionEventsOf(sessionId).length;
+    this.appendEvent(sessionId, {
+      id: `${sessionId}:${seq}`,
+      sessionId,
+      seq,
+      type: snapshot.kind === 'approval' ? 'terminal/decision' : 'terminal/answer',
+      payload: { interaction: snapshot },
+      ts: now,
+    });
+    return snapshot;
+  }
+
+  private recordOutcome(entry: PendingInteraction, outcome: MockCallOutcome): void {
+    const sessionId = entry.snapshot.sessionId;
+    const seq = this.sessionEventsOf(sessionId).length;
+    this.appendEvent(sessionId, toolResultEvent(sessionId, seq, outcome, Date.now()));
+    const outcomes = this.turnOutcomes.get(entry.turnId) ?? new Map<string, MockCallOutcome>();
+    outcomes.set(outcome.callId, outcome);
+    this.turnOutcomes.set(entry.turnId, outcomes);
+    const pending = [...this.interactions.values()].some(
+      (other) => other.turnId === entry.turnId && other.snapshot.status === 'pending'
+    );
+    if (!pending) this.closePendingTurn(entry, outcomes);
+  }
+
+  /** Closes the open turn once every call of its pending interaction settled. */
+  private closePendingTurn(entry: PendingInteraction, outcomes: Map<string, MockCallOutcome>): void {
+    const sessionId = entry.snapshot.sessionId;
+    const events = this.sessionEventsOf(sessionId);
+    const ordered = events
+      .filter((event) => event.type === 'tool/call' && textOf(recordOf(event.payload)['turnId']) === entry.turnId)
+      .map((event) => textOf(recordOf(recordOf(event.payload)['call'])['id']))
+      .map((id) => outcomes.get(id))
+      .filter((outcome): outcome is MockCallOutcome => outcome !== undefined);
+    if (ordered.length !== outcomes.size) return;
+    const ask = this.openTurnAsk(events, entry.turnId);
+    const answer = this.turnAnswerFor(sessionId, ask);
+    const closing = closingTurnEvents(sessionId, events.length, entry.turnId, ask, ordered, answer, Date.now());
+    for (const event of closing) this.appendEvent(sessionId, event);
+    this.turnOutcomes.delete(entry.turnId);
+  }
+
+  private openTurnAsk(events: readonly HarnessSessionEvent[], turnId: string): string {
+    const start = events.findIndex((event) => event.type === 'turn/start' && textOf(recordOf(event.payload)['turnId']) === turnId);
+    if (start < 0) return '';
+    for (const event of events.slice(start + 1)) {
+      if (event.type === 'turn/start') break;
+      if (event.type !== 'user/message') continue;
+      const content = recordOf(event.payload)['content'];
+      if (typeof content === 'string') return content;
+    }
+    return '';
+  }
+
+  private turnAnswerFor(sessionId: string, ask: string): string {
+    const session: MockSession | undefined = this.sessions.find((item) => item.id === sessionId);
+    return session?.turns.find((turn) => turn.ask === ask)?.answer ?? '';
+  }
+
+  private approvalOf(entry: PendingInteraction): MockApproval | undefined {
+    const session = this.sessions.find((item) => item.id === entry.snapshot.sessionId);
+    const request = recordOf(entry.snapshot.payload);
+    const toolName = textOf(request['toolName']);
+    const args = recordOf(request['arguments']);
+    for (const turn of session?.turns ?? []) {
+      for (const approval of turn.approvals ?? []) {
+        if (approval.toolName === toolName && JSON.stringify(approval.arguments ?? {}) === JSON.stringify(args)) {
+          return approval;
+        }
+      }
+    }
+    return undefined;
+  }
+
+  private allowedOutcome(entry: PendingInteraction): MockCallOutcome {
+    const approval = this.approvalOf(entry);
+    return {
+      callId: entry.call.id,
+      name: entry.call.name,
+      args: entry.call.args,
+      content: approval?.allow ?? `${entry.call.name} completed.`,
+      durationMs: 1800,
+    };
+  }
+
+  private deniedOutcome(entry: PendingInteraction, reason?: string): MockCallOutcome {
+    const approval = this.approvalOf(entry);
+    const message = reason ?? approval?.deny ?? 'tool execution was denied';
+    return {
+      callId: entry.call.id,
+      name: entry.call.name,
+      args: entry.call.args,
+      content: `Tool "${entry.call.name}" was denied: ${message}`,
+      isError: true,
+      error: { name: 'ApprovalError', code: 'APPROVAL_REJECTED', message },
+      durationMs: 0,
+    };
+  }
 }
+

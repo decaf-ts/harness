@@ -8,6 +8,7 @@ import { bugFix } from './bug-fix';
 import { customerRegistration } from './customer-registration';
 import { projectPlan } from './project-plan';
 import { salesReport } from './sales-report';
+import { waitingForPermission } from './waiting-for-permission';
 
 /**
  * @description Every mock session shown in the story sidebar.
@@ -19,4 +20,5 @@ export const SESSIONS: readonly MockSession[] = [
   projectPlan,
   customerRegistration,
   bugFix,
+  waitingForPermission,
 ];
