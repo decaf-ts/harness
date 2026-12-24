@@ -442,9 +442,9 @@ composes these libraries and owns routing, shell layout, and transport.
   parts with `@uislot(Component, slot?, props?, options?)`
   (`src/ui/slots/layout-model.ts`). Five region names map onto the root shell:
   `top`, `left`, `main`, `right`, `bottom` (plus `footer`/`absolute` on the
-  shell itself). For `main`, the decorator adds the model metadata (`@uielement`
-  + `@uilayoutprop` with the slot as layout) so the decaf rendering engine draws
-  the page body; the other regions are recorded and published at runtime by
+  shell itself). For `main`, the decorator writes `@uielement` (or `@uichild` for
+  a model), with the width in its props, so the decaf rendering engine draws the
+  page body; the other regions are recorded and published at runtime by
   `PageSlotsService` (`app/services/page-slots.service.ts`), which reads the
   active routed model on `NavigationEnd`, registers each component into
   `SLOT_REGISTRY` under `shell.<region>`, publishes a `left` part through

@@ -2,10 +2,10 @@
 
 | File | Class | Property |
 |:--|:--|:--|
-| `src/shared/models/`: data a screen shows | `@table`, `@panel` (form page), `@uimodel`, `@model` | `@pk`, `@prop`, `@required`, validators (own ones too), `@readonly`, `@hideOn`, `@hidden`, `@uielement`. Never `@uislot`: the server imports the file and `@uislot` takes an Angular class |
-| `src/backend/models/`: data no screen sees | `@table`, `@model` | `@pk`, `@prop`, `@required`; nothing of the screen |
+| `src/shared/models/`: data a screen shows | `@table`, `@panel` (form page), `@uimodel`, `@model` | any data decorator (`@pk`, `@prop`, `@required`, `@list`, `@column`, `@transient`, validators, own ones); of the screen, `@readonly`, `@hideOn`, `@hidden`, `@uielement`. Never `@uislot`: the server imports the file and `@uislot` takes an Angular class |
+| `src/backend/models/`: data no screen sees | `@table`, `@model`, `@expose("never")`: without it a generated CRUD route writes the row around the checks of the service | `@pk`, `@prop`, `@required`; nothing of the screen |
 | `src/ui/layout/`, class that extends `HarnessLayoutModel` | `@uilayout`, `@model` | only `@uislot` |
-| `src/ui/layout/`, inner class that extends `Model` | `@uilayout`, `@model` | `@uielement`, `@uislot` or `@uichild`; `@uionclick` and `@uionrender` may go with it |
+| `src/ui/layout/`, inner class that extends `Model` | `@uilayout`, `@model` | `@uielement`, `@uislot` or `@uichild`; `@uionclick` and `@uionrender` may go with it, and `@uilayoutprop` with `@uielement` |
 | `src/ui/plugin.ts` | `@panel`, only when the page is a layout (a form page has it on the model) | none |
 | `src/ui/panels.ts` | `@panel` | none |
 | `src/ui/components/` | `@Dynamic`, `@Component` | nothing of Decaf |
@@ -36,8 +36,9 @@ One of `@uislot`, `@uielement`, `@uichild` per position, counting what the base 
   the props of the old one: write each. One that changes a prop with `@uislot(Component)` gets the default row and width again.
 - `@uislot(Model, props)` merges with the `@uilayout` of the model and the position wins. `@uichild` does not read that
   `@uilayout`: repeat its options by hand.
-
-`tests/unit/structure/settings-layouts.test.ts` checks the layouts. It still refuses `@uichild` in an inner class too: `@uislot(Model)` passes.
+- `@uilayoutprop` gives the width of a part drawn by `@uielement`, unless its props have `col`. On `@uislot(Component)` it has no
+  effect: the width goes in the options, `@uislot(X, {}, { layout: 1 })`.
+- `tests/unit/structure/settings-layouts.test.ts` checks the layouts.
 
 ## One example per file, shortened
 
@@ -46,8 +47,9 @@ One of `@uislot`, `@uielement`, `@uichild` per position, counting what the base 
 | `@decaf-ts/core` | `pk`, `table` |
 | `@decaf-ts/decoration` | `prop` |
 | `@decaf-ts/decorator-validation` | `Model`, `model`, `required`, `type ModelArg` |
-| `@decaf-ts/ui-decorators` | `uimodel`, `uielement`, `hidden`, `uilayout`, `uichild`, `uionclick`, `uionrender` |
+| `@decaf-ts/ui-decorators` | `uimodel`, `uielement`, `hidden`, `uilayout`, `uilayoutprop`, `uichild`, `uionclick`, `uionrender` |
 | `@decaf-ts/ui-decorators/plugin` | `panel` |
+| `@decaf-ts/for-nest` (only in `src/backend`) | `expose` |
 | `@harness/slots` | `HarnessLayoutModel`, `uislot` |
 | `@decaf-ts/for-angular` | `Dynamic`, `NgxEventHandler` |
 | `@angular/core` | `Component` |
@@ -67,9 +69,10 @@ export class DummySettings extends Model {
   @required() @prop() @uielement("ngx-decaf-harness-settings-item", { label: "dummy.settings.reply", type: "text" }) reply!: string;
 }
 
-// plugins/files/src/backend/models/SessionQuotes.ts (with `@expose("never")`: persistence.md)
+// plugins/files/src/backend/models/SessionQuotes.ts
 @table(FILES_SESSION_QUOTES_TABLE)
 @model()
+@expose("never")
 export class SessionQuotes extends Model {
   constructor(data?: ModelArg<SessionQuotes>) { super(data); }
 
