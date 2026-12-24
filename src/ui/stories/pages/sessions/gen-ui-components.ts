@@ -454,7 +454,7 @@ const EXAMPLES: ReadonlyArray<readonly [string, string, GenuiSpec['items']]> = [
     { type: 'row', wrap: true, items: Array.from({ length: 16 }, (_, index) => tag(`Wrapped item ${index + 1}`)) },
     { type: 'row', spacer: true, items: [tag('Before the spacer')] },
   ]],
-  ['scene3d', 'A 3D scene with each shape.', [
+  ['scene3d', 'A 3D scene with each shape; no engine is installed here, so it shows its error text.', [
     {
       type: 'scene3d',
       title: 'Shapes',
