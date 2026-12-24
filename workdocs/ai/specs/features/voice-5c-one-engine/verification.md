@@ -25,13 +25,17 @@
 
 | Finding | Evidence | Fix | Closed |
 | --- | --- | --- | --- |
-| Major: with Whisper chosen, a model that was downloaded but not activated still shows "O modelo não está instalado. Usando o reconhecimento do navegador." under the engine, in the test and in the tooltip. The sentence is false, and the user who just downloaded it is not told to press "Ativar" | `resolver.ts` `whisper: !whisperModel ? "noModel"`, also true for an empty `whisperModel`. Temporary server test: `downloaded: modelReady(turbo)=true engineReady=true resolved=browser fallback=voice.engine.noModel`; `activated: resolved=whisper`. Temporary screen test, the real resolver behind the fake server: the row reads "Ativar Remover" while the three places say that the model is not installed | a reason of its own when no model is active, for example `noActiveModel`, "Nenhum modelo do Whisper está ativo. Baixe ou ative um em Modelos.", in the two languages; the case in P2 with the model ready and `whisperModel` empty | |
+| Major: with Whisper chosen, a model that was downloaded but not activated still shows "O modelo não está instalado. Usando o reconhecimento do navegador." under the engine, in the test and in the tooltip. The sentence is false, and the user who just downloaded it is not told to press "Ativar" | `resolver.ts` `whisper: !whisperModel ? "noModel"`, also true for an empty `whisperModel`. The base has the line, but this change puts its sentence under the choice and in the test row, and C8 makes the reason the purpose of the feature. Temporary server test: `downloaded: modelReady(turbo)=true engineReady=true resolved=browser fallback=voice.engine.noModel`; `activated: resolved=whisper`. Temporary screen test, the real resolver behind the fake server: the row reads "Ativar Remover" while the three places say that the model is not installed | a reason of its own when no model is active, for example `noActiveModel`, "Nenhum modelo do Whisper está ativo. Baixe ou ative um em Modelos.", in the two languages; the case in P2 with the model ready and `whisperModel` empty. Or, if the owner prefers, activate the downloaded model when Whisper is chosen and none is active | |
 
 ## Notes, not refusing
 
 - `models.component.ts` `active` and `activate`: with the browser or OpenAI chosen, a Whisper model reads "Ativo" and has no "Ativar"; pressing "Ativar" there changes no
   engine. The base has it and the models card is out of scope. Without `auto` the rule can be: active only with `backend: "whisper"`, and activating always chooses Whisper.
-- The message of a failed engine is English inside a Portuguese sentence; the Portuguese reason follows it in the tooltip.
+- `VoiceModelsService.healthRows` `active`: with for-os (now the default), the browser or OpenAI chosen, Saúde warns "Nenhum modelo baixado para o mecanismo escolhido.",
+  though these engines need none. The base has the rule. Temporary server test: `native`, `browser`, `remote` all answer `model ok:false voice.health.model.missing`.
+- The message of a failed engine is English inside a Portuguese sentence; the Portuguese reason follows it in the tooltip. Worth a small fix: send a translation key in place of the
+  English frame, as "is not usable" already does, and keep only the technical detail in English.
+- `VoiceTranscriptionService.ts` `!signal.aborted`: no test falls without it. A cancel normally ends with `499`, which is not left out anyway.
 - Two rules no test holds: the language of a browser is not part of what clears a failed engine (`resolver.ts`, `installs`), and the answer about
   another engine is ignored (`settings.service.ts`, `current`). Both are right at HEAD; breaking them leaves every test green.
 

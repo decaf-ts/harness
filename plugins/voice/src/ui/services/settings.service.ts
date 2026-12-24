@@ -37,7 +37,7 @@ export class DcfHarnessVoiceSettingsService {
   /** Goes up when something was installed or removed, so the other cards read again. */
   readonly installs = signal(0);
 
-  /** What the server answered about the saved row; `null` while it is asked. */
+  /** What the server answered about the saved row; `null` until the first answer. The last one stays while it is asked again. */
   private readonly answer = signal<VoiceStatusView | null>(null);
   /** The answer while it is about the choice on the screen. */
   private readonly current = computed(() => {
@@ -76,7 +76,7 @@ export class DcfHarnessVoiceSettingsService {
       const answer = await withinLimit(this.transport.status());
       if (turn === this.asked) this.answer.set(answer);
     } catch {
-      // Without an answer the chosen engine stays named; a test says what failed.
+      // Without an answer the last one about this engine stays, else the chosen engine is named; a test says what failed.
     }
   }
 
