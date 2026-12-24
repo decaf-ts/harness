@@ -221,7 +221,13 @@ export class AgentChatEnvelopeChunkProducer {
     }
     if (delta.length > 0) {
       if (!this.textStarted) {
-        chunks.push({ type: 'text-start', id: this.textId });
+        // A replayed text that comes whole was written before: it is not shown as text being written.
+        const whole = this.replay && !streaming;
+        chunks.push({
+          type: 'text-start',
+          id: this.textId,
+          ...(whole ? { providerMetadata: { decaf: { whole } } } : {}),
+        });
         this.textStarted = true;
       }
       chunks.push({ type: 'text-delta', id: this.textId, delta });

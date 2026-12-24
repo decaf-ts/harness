@@ -1,5 +1,4 @@
 import type { UIMessage } from "ai";
-import type { HarnessChatEngine } from "./chat-engine";
 import { projectSessionCommands } from "@decaf-ts/harness/shared";
 import type {
   SessionCommandProjection,
@@ -274,38 +273,13 @@ export function mergeCommandTranscript(
 }
 
 /**
- * @description Show a reopened session's durable history in an agent chat
- * @summary Writes the transcript into the chat and keeps re-reading it while a
- * turn started before the page opened is still unfinished. Stops as soon as the
- * chat is no longer current or the user changed the transcript.
- * @param {HarnessChatEngine} chat - freshly created chat.
- * @param {function(): Promise<HarnessSessionEvent[]>} history - durable log read.
- * @param {function(): boolean} current - whether `chat` is still on screen.
- * @param {number} [intervalMs] - delay between reads of an unfinished turn.
- * @return {Promise<void>}
- * @function restoreSessionHistory
+ * @description Find the start of the turn that a session log leaves open
+ * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
+ * @return {HarnessSessionEvent | undefined} the last `turn/start`, or `undefined` when a `turn/end` follows it.
+ * @function openTurnStart
  * @category Client
  */
-export async function restoreSessionHistory(
-  chat: HarnessChatEngine,
-  history: () => Promise<HarnessSessionEvent[]>,
-  current: () => boolean,
-  intervalMs = 2000
-): Promise<void> {
-  // The chat exposes no public way to load a transcript, and its `replay`
-  // drops every envelope emitted before the transport's `replay` resolves.
-  const sdk = chat.transcript();
-  if (!sdk) return;
-  let shown = sdk.messages;
-  if (shown.length) return;
-  // ponytail: polls for 5 minutes at most, because a failed turn never writes
-  // `turn/end`. Follow `/events/stream` instead if live tokens are needed here.
-  for (let reads = 0; reads < 150; reads++) {
-    const { messages, pending } = sessionTranscript(await history());
-    if (!current() || chat.running() || sdk.messages !== shown) return;
-    sdk.messages = messages;
-    shown = sdk.messages;
-    if (!pending) return;
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
-  }
+export function openTurnStart(events: HarnessSessionEvent[]): HarnessSessionEvent | undefined {
+  const last = events.filter((event) => event.type === "turn/start" || event.type === "turn/end").pop();
+  return last?.type === "turn/start" ? last : undefined;
 }

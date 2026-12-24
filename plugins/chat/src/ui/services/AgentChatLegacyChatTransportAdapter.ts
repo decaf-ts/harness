@@ -103,6 +103,11 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
     await this.legacy.cancel(runId);
   }
 
+  /** Stops reading the runs of the legacy transport, which go on in the backend. */
+  detach(): void {
+    this.legacy.detach?.();
+  }
+
   /** Releases the legacy transport when it exposes a `close` hook. */
   close(): void {
     const closable = this.legacy as { close?: () => void };
@@ -123,6 +128,8 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
     let lastSequence = 0;
     let closed = false;
     let controllerRef: ReadableStreamDefaultController<UIMessageChunk> | undefined;
+    /** Envelopes that came before the run had a producer. */
+    const early: Array<() => void> = [];
 
     const enqueue = (chunks: UIMessageChunk[]): void => {
       if (!controllerRef || closed) return;
@@ -162,11 +169,19 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
           try {
             const handlers: AgentChatTransportHandlers = {
               onEvent: (envelope) => {
+                if (!producer) {
+                  early.push(() => handlers.onEvent(envelope));
+                  return;
+                }
                 if (envelope.sequence <= lastSequence) return;
                 lastSequence = envelope.sequence;
                 enqueue(producer?.push(envelope) ?? []);
               },
               onTerminal: (envelope) => {
+                if (!producer) {
+                  early.push(() => handlers.onTerminal(envelope));
+                  return;
+                }
                 if (envelope.sequence > lastSequence) {
                   lastSequence = envelope.sequence;
                   enqueue(producer?.push(envelope) ?? []);
@@ -193,6 +208,7 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
               handlers: sideChannel,
             });
             enqueue(producer.start());
+            for (const deliver of early.splice(0)) deliver();
           } catch (err) {
             sideChannel?.onError?.(err);
             producer = new AgentChatEnvelopeChunkProducer({

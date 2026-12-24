@@ -5,10 +5,11 @@
 import { ApplicationRef, Component } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { NgxMenuService } from '@decaf-ts/for-angular';
-import { WorkspaceService } from '@harness/ui';
+import { HARNESS_CHAT_ENGINE, WorkspaceService } from '@harness/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appEn from '../../../frontend/src/assets/i18n/en.json';
 import { MockAppComponent, mockAppProviders } from './mock-app';
+import { turnEvents } from './session-fixture';
 import { SESSIONS } from './sessions';
 import { WorkspaceMockServer } from './workspace-mock-server';
 
@@ -46,12 +47,12 @@ function stubViewport(): void {
   }));
 }
 
-async function mount(): Promise<{ appRef: ApplicationRef; stub: ReturnType<typeof stubFetch>; host: Element }> {
+async function mount(Server = WorkspaceMockServer): Promise<{ appRef: ApplicationRef; stub: ReturnType<typeof stubFetch>; host: Element }> {
   stubViewport();
   const stub = stubFetch();
   const host = document.createElement('harness-test-host');
   document.body.appendChild(host);
-  const appRef = await bootstrapApplication(HostComponent, { providers: mockAppProviders(SESSIONS, WorkspaceMockServer) });
+  const appRef = await bootstrapApplication(HostComponent, { providers: mockAppProviders(SESSIONS, Server) });
   return { appRef, stub, host };
 }
 
@@ -332,14 +333,49 @@ describe('mock application', () => {
       },
       { timeout: 15000 }
     );
-    // The page has no live stream on a reopened session, so the continuation written after the
-    // three decisions shows when the session is opened again.
-    await openSession(appRef, 'sales-report', 'Sales report');
-    await openSession(appRef, 'waiting-for-permission', 'Waiting for permission');
+    // The turn that was open when the session opened goes on by itself: nothing is opened again.
     await vi.waitFor(
-      () => expect(document.body.textContent).toContain('Staging is ready: the migration ran'),
+      () => {
+        expect(document.body.textContent?.split('Staging is ready: the migration ran')).toHaveLength(2);
+        expect(appRef!.injector.get(HARNESS_CHAT_ENGINE).running()).toBe(false);
+      },
       { timeout: 15000 }
     );
+    const tools = appRef.injector
+      .get(HARNESS_CHAT_ENGINE)
+      .transcript()!
+      .messages.flatMap((message) => message.parts.filter((part) => part.type.startsWith('tool-')));
+    expect(tools.map((tool) => [tool.type, (tool as { state?: string }).state])).toEqual([
+      ['tool-shell', 'output-available'],
+      ['tool-fs_write', 'output-error'],
+      ['tool-ask_user_question', 'output-available'],
+    ]);
+    expect(document.querySelectorAll('ngx-decaf-harness-chat-tool')).toHaveLength(3);
+  });
+
+  it('draws the text already written of a running turn without the fade of new text', async () => {
+    const written = 'I read the files and now I run the tests.';
+    class RunningTurnServer extends WorkspaceMockServer {
+      constructor(...args: ConstructorParameters<typeof WorkspaceMockServer>) {
+        super(...args);
+        // Up to the message of the first step: the turn goes on.
+        const turn = { ask: 'Check it', answer: written };
+        for (const event of turnEvents('empty', 0, 'empty:user:0', turn, Date.now()).slice(0, 4)) {
+          this.appendEvent('empty', event);
+        }
+      }
+    }
+    ({ appRef, host } = await mount(RunningTurnServer));
+    let fades = 0;
+    const observer = new MutationObserver(() => {
+      fades += document.querySelectorAll('[data-slot="fade"]').length;
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await openSession(appRef, 'empty', 'Empty');
+    await vi.waitFor(() => expect(document.body.textContent?.split(written)).toHaveLength(2), { timeout: 15000 });
+    expect(appRef.injector.get(HARNESS_CHAT_ENGINE).running()).toBe(true);
+    observer.disconnect();
+    expect(fades).toBe(0);
   });
 
   it('opens the Map and diagrams session with the map fallback, Mermaid, diagram and SVG', async () => {

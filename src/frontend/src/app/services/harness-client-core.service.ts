@@ -1,4 +1,4 @@
-import { Injectable, inject } from "@angular/core";
+import { Injectable } from "@angular/core";
 import { LocaleRuntime, LocaleLoader } from "../runtime/locale";
 import { ResourceRegistry } from "../runtime/resources";
 import { ScriptRealmRegistry } from "../runtime/script-realm";
@@ -11,29 +11,13 @@ import type {
   ShortcutConfigSnapshot,
   ShortcutFixedInput,
 } from "../runtime/shortcuts";
-import {
-  ReconnectingSseStream,
-  type ConnectionRecoveryConfig,
-  type ConnectionState,
-  type SseFrame,
-} from "../runtime/connection";
-import { HarnessApiClient } from "./harness-api.client";
-
-export interface HarnessSessionStreamHandlers {
-  onFrame(frame: SseFrame): void;
-  onError?(error: unknown): void;
-  onStateChange?(state: ConnectionState): void;
-  onConnected?(cursor: number | undefined): void;
-}
 
 export interface HarnessClientCoreOptions {
-  readonly recovery?: ConnectionRecoveryConfig;
   readonly onShortcutInput?: (input: ShortcutFixedInput) => void;
 }
 
 @Injectable({ providedIn: "root" })
 export class HarnessClientCoreService {
-  private readonly api = inject(HarnessApiClient);
   readonly locale: LocaleRuntime;
   readonly localeLoader: LocaleLoader;
   readonly shortcuts: ShortcutRegistry;
@@ -72,22 +56,4 @@ export class HarnessClientCoreService {
       options.onShortcutInput,
     );
   }
-
-  openSessionStream(
-    sessionId: string,
-    handlers: HarnessSessionStreamHandlers,
-    options: HarnessClientCoreOptions = {},
-  ): ReconnectingSseStream {
-    const stream = new ReconnectingSseStream({
-      open: ({ cursor, signal }) =>
-        this.api.openSessionStream(sessionId, cursor, signal),
-      onFrame: handlers.onFrame,
-      onError: handlers.onError,
-      onStateChange: handlers.onStateChange,
-      onConnected: handlers.onConnected,
-      recovery: options.recovery,
-    });
-    return stream;
-  }
-
 }

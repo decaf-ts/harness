@@ -650,4 +650,52 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
       }
     }
   );
+
+  void itReportsOnFailure(
+    "STEP 9 - leaving while the message is on its way still sends it, and cancels nothing",
+    async () => {
+      const report = new ReportExpect();
+      server.behavior = { sessionExists: true, frames: completedTurnFrames(), closeStreamAfterFrames: false };
+      const { injector, transport } = createInjector(server.baseUrl);
+      const seen = collector();
+      try {
+        const sending = transport.send(request(), seen.handlers);
+        transport.detach();
+        await sending;
+        await delay(30);
+        const paths = server.requests.map((entry) => `${entry.method} ${entry.path}`);
+        report.assertToBe(true, paths.includes(`POST /sessions/${SESSION_ID}/messages`), "the message is sent");
+        report.assertToBe(false, paths.some((path) => path.endsWith("/cancel")), "the turn is not cancelled");
+        report.assertToBe(0, seen.events.length + seen.terminals.length + seen.errors.length, "nobody reads it here");
+        await submit(report, { paths });
+      } finally {
+        injector.destroy();
+      }
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 10 - a server that refuses the stream of a running turn ends the run with one error",
+    async () => {
+      const report = new ReportExpect();
+      // The loopback server has no `/sessions/:id/stream`: it answers 404.
+      server.behavior = { history: durableEvents().slice(0, 3) };
+      const { injector, transport } = createInjector(server.baseUrl);
+      const seen = collector();
+      try {
+        await transport.replay(
+          { runId: "follow", eventsUrl: `/events/stream?sessionId=${SESSION_ID}&after=-1` },
+          seen.handlers
+        );
+        const terminal = await seen.terminal;
+        await delay(700);
+        const streams = server.requests.filter((entry) => entry.path.startsWith(`/sessions/${SESSION_ID}/stream`));
+        report.assertToBe(GraphExecutionEventType.WORKFLOW_FAILED, terminal.type, "the run ends as failed");
+        report.assertToEqual([`/sessions/${SESSION_ID}/stream?after=2`], streams.map((entry) => entry.path), "asked once, after the last event read");
+        await submit(report, { terminal: terminal.type });
+      } finally {
+        injector.destroy();
+      }
+    }
+  );
 });

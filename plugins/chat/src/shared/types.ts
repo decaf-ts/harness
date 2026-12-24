@@ -595,7 +595,10 @@ export interface AgentChatSideChannelSource {
  * legacy `AgentChatTransport` implementations are bridged through
  * {@link AgentChatLegacyChatTransportAdapter}.
  */
-export interface AgentChatSdkTransport extends ChatTransport<AgentChatUIMessage>, AgentChatSideChannelSource {}
+export interface AgentChatSdkTransport extends ChatTransport<AgentChatUIMessage>, AgentChatSideChannelSource {
+  /** Stops reading every run without cancelling any of them in the backend. */
+  detach?(): void;
+}
 
 /** Callbacks a transport invokes while streaming a run's envelopes. */
 export interface AgentChatTransportHandlers {
@@ -623,10 +626,15 @@ export interface AgentChatTransport {
    * the backend accepts it; envelope streaming continues in the background.
    */
   send(request: AgentChatSendRequest, handlers: AgentChatTransportHandlers): Promise<AgentChatRunDescriptor>;
-  /** Re-streams a previously created run's recorded events from sequence zero. */
+  /**
+   * Re-streams a previously created run's recorded events, from sequence zero or from the start its
+   * descriptor names. A transport may go on with the live events of a run that has not ended.
+   */
   replay(descriptor: AgentChatRunDescriptor, handlers: AgentChatTransportHandlers): Promise<void>;
   /** Requests cancellation of a live run (idempotent for terminal runs). */
   cancel(runId: string): Promise<void>;
+  /** Stops reading every run without cancelling any of them in the backend; their handlers are not called again. */
+  detach?(): void;
 }
 
 /** Component-provided defaults consumed by {@link AgentChatService}. */

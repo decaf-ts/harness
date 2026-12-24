@@ -10,6 +10,7 @@ import type {
 } from "@decaf-ts/harness-chat/shared";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { WorkspaceService } from "@harness/ui";
+import { ReconnectingSseStream } from "../runtime/connection";
 import { HarnessApiClient } from "../services/harness-api.client";
 import type { HarnessSessionEvent, HarnessSseFrame } from "../services/harness-api.client";
 import { HarnessTurnFolder } from "./harness-event-mapping";
@@ -33,7 +34,8 @@ interface ActiveHarnessRun {
  * `turn/start` of the sent message on are folded.
  * The durable ids of the sent user message and of the assistant message come from
  * the `session/event` frames of the same stream.
- * `replay` reads the durable session log and re-streams it. `cancel` posts the
+ * `replay` reads the durable session log, re-streams it and, while the turn has no end, goes on with
+ * the live session stream. `detach` closes every stream and cancels nothing. `cancel` posts the
  * server turn-cancel route, naming the sent message, before aborting the live stream and settling the
  * roundtrip locally; a failed server call is logged and the local terminal
  * still settles.
@@ -96,13 +98,18 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     active.controller = stream.controller;
 
     try {
-      await stream.ready;
+      await stream.ready.catch((error: unknown) => {
+        // Left while it connected: the message is still sent.
+        if (!active.terminal) throw error;
+      });
       messageId = await this.api.sendMessage(
         sessionId,
         request.message,
         request.modelSelection,
         request.attachments,
       );
+      // Left while the message was on its way: it is sent, and nobody reads the answer here.
+      if (active.terminal) active.controller.abort();
       active.messageId = messageId;
       held.forEach(receive);
       held = null;
@@ -118,12 +125,24 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     };
   }
 
-  /** Re-stream a session's durable events as run envelopes. */
+  /**
+   * Re-stream a session's durable events as run envelopes, and follow the turn that has not ended.
+   * @summary The descriptor names the session and, with `after`, the event before the turn. When the log
+   * has the end of the turn no stream is opened. Otherwise the session stream goes on from the last event
+   * read, and again from the last one received after a drop. Resolves once the log was read.
+   *
+   * Every durable event comes as `session/event` and, live, once more in its own channel: only the first is
+   * folded, once per sequence. The text deltas are not durable, so they are folded only for a step whose start
+   * came live in the present connection; the text of any other step comes whole with its message.
+   * @param {AgentChatRunDescriptor} descriptor - run id, and the address with `sessionId` and `after`.
+   * @param {AgentChatTransportHandlers} handlers - envelope callbacks.
+   * @return {Promise<void>}
+   */
   async replay(
     descriptor: AgentChatRunDescriptor,
     handlers: AgentChatTransportHandlers,
   ): Promise<void> {
-    const sessionId = sessionIdOfDescriptor(descriptor);
+    const { sessionId, after } = targetOfDescriptor(descriptor);
     if (!sessionId) {
       handlers.onError(
         new HarnessError(
@@ -134,17 +153,106 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       );
       return;
     }
-    const events = await this.api.history(sessionId);
-    const folder = new HarnessTurnFolder(descriptor.runId);
-    let terminal: GraphRunEventEnvelope | null = null;
-    for (const event of events) {
-      const folded = folder.foldSessionEvent(event);
-      for (const envelope of folded.envelopes) {
-        handlers.onEvent(envelope);
-        if (isGraphRunTerminalEventType(envelope.type)) terminal = envelope;
+    const { runId } = descriptor;
+    const active: ActiveHarnessRun = {
+      sessionId,
+      controller: new AbortController(),
+      handlers,
+      folder: new HarnessTurnFolder(runId),
+      terminal: false,
+    };
+    this.runs.set(runId, active);
+
+    const seen = new Set<number>();
+    let last = after;
+    let turnId: unknown;
+    let liveStep: unknown;
+    let answeredStep: unknown;
+    const foldDurable = (event: HarnessSessionEvent): void => {
+      if (active.terminal || event.seq <= after || seen.has(event.seq)) return;
+      seen.add(event.seq);
+      last = Math.max(last, event.seq);
+      if (event.type === "turn/start") {
+        if (turnId !== undefined && turnId !== event.payload["turnId"]) {
+          // The server stopped in the middle of the turn and another one began.
+          const envelope = active.folder.failureEnvelope("harness.workspace.chat.error.interrupted");
+          this.consume(active, { envelopes: [envelope], terminal: envelope });
+          return;
+        }
+        turnId = event.payload["turnId"] ?? null;
+        active.messageId = event.payload["inputId"];
       }
+      if (turnId === undefined) return;
+      if (event.type === "assistant/message") answeredStep = event.payload["stepId"];
+      this.consume(active, active.folder.foldSessionEvent(event));
+    };
+
+    try {
+      for (const event of await this.api.history(sessionId)) {
+        if (active.terminal) break;
+        if (event.seq > after) {
+          this.workspace()?.recordLiveFrame({ kind: "session", channel: "session/event", sessionId, data: event });
+        }
+        foldDurable(event);
+      }
+    } catch (error) {
+      this.finish(runId, active);
+      throw error;
     }
-    if (terminal) handlers.onTerminal(terminal);
+    if (active.terminal) {
+      this.finish(runId, active);
+      return;
+    }
+
+    // PERSISTENT-CONNECTION: one, for the open session, only while its turn runs.
+    const stream = new ReconnectingSseStream({
+      initialCursor: last < 0 ? undefined : last,
+      open: ({ cursor, signal }) => this.api.openSessionStream(sessionId, cursor, signal),
+      onConnected: () => {
+        liveStep = undefined;
+      },
+      onFrame: (frame) => {
+        const data = frame.data;
+        if (active.terminal || data["sessionId"] !== sessionId) return;
+        this.workspace()?.recordLiveFrame({ channel: frame.channel, sessionId, data });
+        if (frame.channel === "session/event") {
+          foldDurable(data as HarnessSessionEvent);
+        } else if (frame.channel === "step/start") {
+          liveStep = data["stepId"];
+        } else if (
+          frame.channel === "llm/stream" &&
+          turnId !== undefined &&
+          data["stepId"] === liveStep &&
+          data["stepId"] !== answeredStep
+        ) {
+          this.consume(active, active.folder.foldFrame(frame));
+        }
+      },
+      onError: (error) => {
+        // A drop is retried; a refusal of the server is not going to change.
+        const code = error instanceof HarnessError ? error.code : 0;
+        if (code < 400 || code >= 500 || active.terminal) return;
+        const envelope = active.folder.failureEnvelope((error as HarnessError).message);
+        this.consume(active, { envelopes: [envelope], terminal: envelope });
+      },
+    });
+    active.controller.signal.addEventListener(
+      "abort",
+      () => {
+        stream.stop();
+        this.finish(runId, active);
+      },
+      { once: true },
+    );
+    stream.start();
+  }
+
+  /** Close the stream of every run; the turns go on in the server and their handlers are not called again. */
+  detach(): void {
+    for (const [runId, active] of [...this.runs]) {
+      this.finish(runId, active);
+      active.controller.abort();
+    }
   }
 
   /**
@@ -253,13 +361,8 @@ function titleOf(message: string): string {
   return trimmed.length > 48 ? `${trimmed.slice(0, 47)}…` : trimmed;
 }
 
-/** Extract the session id from a descriptor produced by this transport. */
-function sessionIdOfDescriptor(descriptor: AgentChatRunDescriptor): string | null {
-  try {
-    const url = new URL(descriptor.eventsUrl, "http://harness.local");
-    return url.searchParams.get("sessionId");
-  } catch {
-    const match = /sessionId=([^&]+)/.exec(descriptor.eventsUrl);
-    return match ? decodeURIComponent(match[1]) : null;
-  }
+/** Session of a descriptor, and the sequence its events come after (`-1` for all of them). */
+function targetOfDescriptor(descriptor: AgentChatRunDescriptor): { sessionId: string | null; after: number } {
+  const params = new URL(descriptor.eventsUrl, "http://harness.local").searchParams;
+  return { sessionId: params.get("sessionId"), after: Number(params.get("after") ?? -1) };
 }

@@ -290,14 +290,67 @@ export class WorkspaceMockServer extends MockServer {
 
   protected override openPluginStream(
     path: string,
-    _url: URL,
+    url: URL,
     method: string,
     signal?: AbortSignal | null
   ): Response | null {
+    const session = /^\/sessions\/([^/]+)\/stream$/.exec(path);
+    if (method === 'GET' && session) {
+      const after = Number(url.searchParams.get('after') ?? -1);
+      return this.openSessionStream(decodeURIComponent(session[1] ?? ''), after, signal);
+    }
     const terminal = /^\/terminal\/live\/([^/]+)$/.exec(path);
     if (method === 'GET' && terminal) return this.openTerminalStream(decodeURIComponent(terminal[1] ?? ''), signal);
     if (method === 'GET' && /^\/browser\/view\/[^/]+\/stream$/.test(path)) return this.openNoChromeStream();
     return null;
+  }
+
+  /** Durable frames carry the `<session>:<seq>` id a client resumes from, as the server sends them. */
+  protected override sendFrame(entry: OpenStream, channel: string, data: unknown): void {
+    if (channel !== 'session/event') {
+      super.sendFrame(entry, channel, data);
+      return;
+    }
+    try {
+      const id = (data as HarnessSessionEvent).id;
+      entry.controller.enqueue(entry.encoder.encode(`id: ${id}\nevent: ${channel}\ndata: ${JSON.stringify(data)}\n\n`));
+    } catch {
+      this.streams.delete(entry);
+    }
+  }
+
+  /** The session stream of the server: the durable events after the cursor, then what happens live. */
+  private openSessionStream(sessionId: string, after: number, signal?: AbortSignal | null): Response {
+    let entry: OpenStream | null = null;
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        const current: OpenStream = { sessionId, controller, encoder: new TextEncoder() };
+        entry = current;
+        for (const event of this.sessionEventsOf(sessionId)) {
+          if (event.seq > after) this.sendFrame(current, 'session/event', event);
+        }
+        this.streams.add(current);
+        signal?.addEventListener(
+          'abort',
+          () => {
+            this.streams.delete(current);
+            try {
+              controller.error(signal.reason);
+            } catch {
+              // The stream is already closed.
+            }
+          },
+          { once: true }
+        );
+      },
+      cancel: () => {
+        if (entry) this.streams.delete(entry);
+      },
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
+    });
   }
 
   protected override stopExtra(): void {

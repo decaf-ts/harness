@@ -22,7 +22,7 @@
  * service falls back to `getOnWindow('loggedUser')` and sends `null` when no
  * user is logged in.
  */
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Chat } from '@ai-sdk/angular';
 import { getOnWindow } from '@decaf-ts/for-angular';
 import { GraphBackendUnavailableError } from '@decaf-ts/for-angular/diagrams';
@@ -89,14 +89,16 @@ export class AgentChatService {
     ? this.injectedTransport
     : new AgentChatLegacyChatTransportAdapter(this.injectedTransport);
 
+  /** Decaf side-channel of the present chat, fed by the transport alongside the chunk stream. */
+  private sideChannel!: AgentChatSideChannelHandlers;
+
+  /** The present chat; {@link detach} replaces it, so a run left behind never writes on screen. */
+  private readonly chatState = signal(this.createChat());
+
   /** @ai-sdk Angular chat state machine — the message/streaming/tool-approval owner. */
-  private readonly chat = new Chat<AgentChatUIMessage>({
-    id: this.sessionId,
-    transport: this.transport,
-    onError: (error) => {
-      this.error.set(errorTextOf(error));
-    },
-  });
+  private get chat(): Chat<AgentChatUIMessage> {
+    return this.chatState();
+  }
 
   /** Transcript messages projected from the SDK `UIMessage` list. */
   readonly messages = computed<AgentChatMessageView[]>(() => agentChatMessagesFromUI(this.chat.messages));
@@ -116,16 +118,8 @@ export class AgentChatService {
   /** Tri-state backend availability: `null` unknown, `false` after a {@link GraphBackendUnavailableError}. */
   readonly backendAvailable = signal<boolean | null>(null);
 
-  /** Decaf side-channel fed by the transport alongside the chunk stream. */
-  private readonly sideChannel: AgentChatSideChannelHandlers = {
-    onTelemetry: (telemetry) => this.mergeTelemetry(telemetry),
-    onStructuredObject: (view) => this.structuredObject.set(view),
-    onError: (error) => this.surfaceStreamError(error),
-    onUserMessageStored: (messageId, durableId) => this.setDurableId(messageId, durableId),
-    onBackendAvailable: (available) => this.backendAvailable.set(available),
-  };
-
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.transport.detach?.());
     effect(() => {
       const message = this.chat.error?.message;
       if (message) this.error.set(message);
@@ -150,6 +144,27 @@ export class AgentChatService {
    */
   transcript(): Chat<AgentChatUIMessage> {
     return this.chat;
+  }
+
+  /** Creates a chat and its side channel; both go quiet once another chat takes its place. */
+  private createChat(messages: AgentChatUIMessage[] = []): Chat<AgentChatUIMessage> {
+    const chat: Chat<AgentChatUIMessage> = new Chat<AgentChatUIMessage>({
+      id: this.sessionId,
+      messages,
+      transport: this.transport,
+      onError: (error) => whenPresent(() => this.error.set(errorTextOf(error))),
+    });
+    const whenPresent = (apply: () => void): void => {
+      if (this.chat === chat) apply();
+    };
+    this.sideChannel = {
+      onTelemetry: (telemetry) => whenPresent(() => this.mergeTelemetry(telemetry)),
+      onStructuredObject: (view) => whenPresent(() => this.structuredObject.set(view)),
+      onError: (error) => whenPresent(() => this.surfaceStreamError(error)),
+      onUserMessageStored: (messageId, durableId) => whenPresent(() => this.setDurableId(messageId, durableId)),
+      onBackendAvailable: (available) => whenPresent(() => this.backendAvailable.set(available)),
+    };
+    return chat;
   }
 
   /** Active session id: the configured one, or a generated `agent-chat-<epoch>-<seq>`. */
@@ -292,13 +307,23 @@ export class AgentChatService {
     this.chat.messages = messages;
   }
 
-  /** Clears all conversation state and the decaf-owned signals.
+  /**
+   * Leaves the run in flight without cancelling it in the backend; the transcript stays as it is.
+   *
+   * @returns Nothing.
+   */
+  detach(): void {
+    this.transport.detach?.();
+    this.chatState.set(this.createChat(this.chat.messages));
+  }
+
+  /** Clears all conversation state and the decaf-owned signals. A run in flight goes on in the backend.
    *
    * @returns Nothing.
    */
   reset(): void {
+    this.detach();
     this.chat.messages = [];
-    this.chat.clearError();
     this.roundtrips.set([]);
     this.structuredObject.set(null);
     this.activeRunId.set(null);
@@ -411,7 +436,7 @@ export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentCh
       .join('');
     const parts = role === 'assistant' || role === 'command' || role === 'error' ? projectParts(message.parts) : undefined;
     const streaming = message.parts.some(
-      (part) => (part.type === 'text' || part.type === 'reasoning') && 'state' in part && part.state === 'streaming'
+      (part) => (part.type === 'text' || part.type === 'reasoning') && isBeingWritten(part)
     );
     return {
       id: message.id,
@@ -431,6 +456,11 @@ export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentCh
   });
 }
 
+/** Whether a part is still growing; a replayed text that came whole never is. */
+function isBeingWritten(part: { state?: unknown; providerMetadata?: Record<string, Record<string, unknown>> }): boolean {
+  return part.state === 'streaming' && part.providerMetadata?.['decaf']?.['whole'] !== true;
+}
+
 /** Projects SDK message parts into decaf nested parts. */
 function projectParts(parts: AgentChatUIMessage['parts']): AgentChatMessagePart[] {
   const projected: AgentChatMessagePart[] = [];
@@ -442,7 +472,7 @@ function projectParts(parts: AgentChatUIMessage['parts']): AgentChatMessagePart[
           id: `text:${index}`,
           kind: 'text',
           text: typeof record['text'] === 'string' ? (record['text'] as string) : '',
-          ...(record['state'] === 'streaming' ? { streaming: true } : {}),
+          ...(isBeingWritten(record) ? { streaming: true } : {}),
         });
         break;
       case 'reasoning':

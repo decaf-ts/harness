@@ -30,7 +30,13 @@ import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor, SessionEvent,
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import type { TerminalInteractionSnapshot, TerminalQuestionResult } from '@decaf-ts/for-angular/terminal';
-import { mergeActionTranscript, mergeCommandTranscript, nextUserMessageId, sessionTranscript } from './harness-session-transcript';
+import {
+  mergeActionTranscript,
+  mergeCommandTranscript,
+  nextUserMessageId,
+  openTurnStart,
+  sessionTranscript,
+} from './harness-session-transcript';
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
@@ -152,6 +158,21 @@ interface WaitingApproval {
   /** Pending interaction it answers; absent for a mode change. */
   interactionId?: string;
   retry: (access?: WorkspaceApprovalAccess) => void;
+}
+
+/** The turn of the open session that this page did not start and shows live. */
+interface FollowedTurn {
+  sessionId: string;
+  /** Id of the message that shows the turn. */
+  messageId: string;
+  /** The server sent something live, so the turn is running and was not cut by a server stop. */
+  alive: boolean;
+  /** The chat showed it as running. */
+  started: boolean;
+  /** Its `turn/end` arrived. */
+  ended: boolean;
+  /** A GenUI action was accepted meanwhile: its turn comes next. */
+  action: boolean;
 }
 
 function isUnauthorized(error: unknown): boolean {
@@ -389,6 +410,9 @@ export class WorkspaceService {
   private redirectingUnknown = false;
   private genuiStream: WorkspaceEventStream | null = null;
   private genuiActionSeq = 0;
+  private following: FollowedTurn | null = null;
+  /** Transcript read in flight; the queue waits for it, because it tells whether a turn is running. */
+  private loadingTranscript: number | null = null;
   private approvalRefreshSeq = 0;
   private approvalTimer: ReturnType<typeof setTimeout> | null = null;
   private queuedSessionId: string | null = null;
@@ -408,13 +432,21 @@ export class WorkspaceService {
     effect(() => {
       const running = this.chat.running();
       untracked(() => {
+        const followed = this.following;
+        if (followed && running) followed.started = true;
         if (this.wasRunning && !running) {
           void this.loadLastUsed();
           void this.loadSessions().then(() => {
             this.syncTabTitles();
             return this.refreshContextReading();
           });
-          this.flushQueued();
+          if (followed?.started) this.following = null;
+          if (followed?.started && followed.action && followed.sessionId === this.activeSessionId()) {
+            const last = this.turnEvents().at(-1)?.seq ?? -1;
+            this.followTurn(followed.sessionId, last, true);
+          } else {
+            this.flushQueued();
+          }
           // The model can have narrowed or, with approval, widened it.
           void this.loadPermission(this.activeSessionId());
           void this.refreshPendingApprovals();
@@ -500,7 +532,7 @@ export class WorkspaceService {
     saveQueue(this.queueStorage(), sessionId, list);
   }
 
-  /** Restores one session's persisted queued messages and arms the idle flush. */
+  /** Restores one session's persisted queued messages; {@link armRestoredQueue} sends them. */
   private restoreQueue(sessionId: string | null): void {
     this.clearRestoredQueueTimer();
     this.queuedSessionId = sessionId;
@@ -508,7 +540,12 @@ export class WorkspaceService {
       ? loadQueue(this.queueStorage(), sessionId)
       : [];
     this.queued.set(restored);
-    if (sessionId && restored.length > 0 && !this.chat.running()) {
+  }
+
+  /** Arms the idle flush of the restored messages, once it is known that no turn is running. */
+  private armRestoredQueue(sessionId: string): void {
+    this.clearRestoredQueueTimer();
+    if (this.queued().length > 0 && !this.following && !this.chat.running()) {
       this.restoredQueueTimer = setTimeout(() => {
         this.restoredQueueTimer = null;
         if (this.activeSessionId() !== sessionId) return;
@@ -778,6 +815,11 @@ export class WorkspaceService {
   private followGenuiAction(notification: GenuiActionNotification): void {
     const sessionId = this.activeSessionId();
     if (!sessionId || notification.sessionId !== sessionId) return;
+    if (this.following && !this.following.ended) {
+      // One stream at a time: the turn of the action starts after the one on screen.
+      this.following.action = true;
+      return;
+    }
     this.closeGenuiStream();
     let stream: WorkspaceEventStream | null = null;
     let closed = false;
@@ -1137,13 +1179,19 @@ export class WorkspaceService {
    * session, adds its tab and mirrors `?sessionId=` in the route before sending so a reload
    * reopens the conversation. A message sent while a turn runs is queued and persisted under
    * the session-scoped queue key. With `interrupt` it goes to the head of the queue and the turn is
-   * stopped, so it is the next one sent.
+   * stopped, so it is the next one sent. A turn that the log leaves open and that gave no sign of life
+   * (the server stopped in the middle of it) holds no message back: the server runs one turn at a time.
    */
   async sendMessage(
     message: string,
     attachments: AgentChatStagedAttachment[] = [],
     interrupt = false
   ): Promise<void> {
+    const running = this.chat.running();
+    const cut =
+      running && !!this.following && !this.following.alive && !this.pendingApproval() && !this.pendingQuestion();
+    if (cut && !interrupt) this.chat.detach();
+    if (!running || (cut && !interrupt)) this.following = null;
     if (this.chat.running()) {
       const entry: WorkspaceQueuedMessage = {
         id: `queued:${++this.queuedSequence}`,
@@ -1291,7 +1339,8 @@ export class WorkspaceService {
 
   /** Starts the next queued message once the chat is idle, updating the stored queue. */
   private flushQueued(): void {
-    if (this.chat.running()) return;
+    const opening = this.loadingTranscript !== null || (!!this.following && !this.following.ended);
+    if (this.chat.running() || opening) return;
     const current = this.queued();
     const [next, ...rest] = current;
     if (!next) return;
@@ -1326,6 +1375,7 @@ export class WorkspaceService {
       this.turnEvents.set([]);
       this.chat.configure({ sessionId });
       await this.loadTranscript(sessionId);
+      if (this.activeSessionId() === sessionId && this.loadingTranscript === null) this.armRestoredQueue(sessionId);
     }
     if (navigate) await this.navigateToRoute(this.activeWorkspaceId(), sessionId);
   }
@@ -1361,12 +1411,52 @@ export class WorkspaceService {
    * Folds one live SSE frame of the active session into the turn log.
    * @summary Only durable `session/event` frames are folded, deduplicated by sequence, so durable-only
    * events (`context/latest-reminder`, `skills/catalog-update`, ...) render live exactly as reopened.
+   * The user message of a followed turn goes on screen from here when the transcript did not have it yet.
    * @param {WorkspaceLiveFrame} frame - SSE frame (`kind`, `channel`, `sessionId`, `data`).
    */
   recordLiveFrame(frame: WorkspaceLiveFrame): void {
+    const sessionId = this.activeSessionId();
+    const followed = this.following?.sessionId === sessionId ? this.following : null;
+    // What is replayed comes only as `session/event`; any other channel is live.
+    if (followed && frame.channel !== 'session/event' && frame.sessionId === sessionId) followed.alive = true;
     const event = durableEventFromFrame(frame);
-    if (!event || event.sessionId !== this.activeSessionId()) return;
+    if (!event || event.sessionId !== sessionId) return;
     this.turnEvents.update((events) => mergeTurnEvent(events, event));
+    if (!followed || followed.ended) return;
+    if (event.type === 'turn/end') followed.ended = true;
+    if (event.type === 'user/message') this.showFollowedInput(event, followed.messageId);
+  }
+
+  /** Puts the user message of the followed turn before its answer, once. */
+  private showFollowedInput(event: HarnessSessionEvent, answerId: string): void {
+    const sdk = this.chat.transcript();
+    const [message] = sessionTranscript([event]).messages;
+    if (!sdk || !message || sdk.messages.some((entry) => entry.id === message.id)) return;
+    const answer = sdk.messages.findIndex((entry) => entry.id === answerId);
+    const at = answer < 0 ? sdk.messages.length : answer;
+    sdk.messages = [...sdk.messages.slice(0, at), message, ...sdk.messages.slice(at)];
+  }
+
+  /**
+   * Shows live a turn that this page did not start, as one it sent: running, with Stop and the queue.
+   * @param {string} sessionId - the open session.
+   * @param {number} after - sequence of the event before the turn.
+   * @param {boolean} [alive] - whether the turn is known to run.
+   */
+  private followTurn(sessionId: string, after: number, alive = false): void {
+    const runId = `harness:${sessionId}:after:${after}`;
+    this.following = {
+      sessionId,
+      messageId: `${runId}:assistant`,
+      alive,
+      started: false,
+      ended: false,
+      action: false,
+    };
+    void this.chat.replay({
+      runId,
+      eventsUrl: `/events/stream?sessionId=${encodeURIComponent(sessionId)}&after=${after}`,
+    });
   }
 
   private async loadBranch(workspaceId: string | null): Promise<void> {
@@ -1611,8 +1701,11 @@ export class WorkspaceService {
     }
   }
 
+  /** Reads the log of a session just opened, and follows its turn when the log leaves one open. */
   private async loadTranscript(sessionId: string): Promise<void> {
     const seq = ++this.transcriptSeq;
+    this.loadingTranscript = seq;
+    this.following = null;
     try {
       const events = await this.api.history(sessionId);
       if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
@@ -1621,14 +1714,23 @@ export class WorkspaceService {
       this.turnEvents.update((current) =>
         list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
       );
-      const { messages } = sessionTranscript(list);
+      const start = openTurnStart(list);
+      // The followed turn draws its own answer, from its start.
+      const shown = start
+        ? list.filter((event) => event.seq < start.seq || event.type !== 'assistant/message')
+        : list;
       const sdk = this.chat.transcript();
-      if (sdk && !this.chat.running()) sdk.messages = messages;
+      if (sdk && !this.chat.running()) {
+        sdk.messages = sessionTranscript(shown).messages;
+        if (start) this.followTurn(sessionId, start.seq - 1);
+      }
     } catch (error) {
       if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
       if (this.sessions().some((session) => session.sessionId === sessionId)) {
         this.chat.error.set(errorMessageOf(error));
       }
+    } finally {
+      if (this.loadingTranscript === seq) this.loadingTranscript = null;
     }
   }
 }

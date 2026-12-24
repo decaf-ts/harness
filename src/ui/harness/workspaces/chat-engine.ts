@@ -11,6 +11,7 @@ import type {
   AgentChatAttachment,
   AgentChatConfiguration,
   AgentChatModelSelection,
+  AgentChatRunDescriptor,
 } from "@decaf-ts/harness-chat/shared";
 import type { UIMessage } from "ai";
 
@@ -33,7 +34,11 @@ export interface HarnessChatEngine {
   ): Promise<void>;
   /** Stops the turn in flight. */
   cancel(): Promise<void>;
-  /** Empties the conversation. */
+  /** Shows a run from its recorded start and goes on with it live; no-op while a turn is in flight. */
+  replay(descriptor: AgentChatRunDescriptor): Promise<void>;
+  /** Leaves the turn in flight without stopping it; what is on screen stays. */
+  detach(): void;
+  /** Empties the conversation and leaves the turn in flight without stopping it. */
   reset(): void;
   /**
    * The conversation as the SDK holds it, to show a durable transcript. Writing `messages`

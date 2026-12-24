@@ -140,9 +140,10 @@ export class ReconnectingSseStream {
   }
 
   private consumeFrame(frame: SseFrame): void {
-    if (frame.id !== undefined) {
+    // Only durable frames carry a sequence; the id of a live one can end in a timestamp.
+    if (frame.id !== undefined && frame.channel === "session/event") {
       const cursor = cursorOfFrameId(frame.id);
-      if (cursor !== undefined) this.cursor = cursor;
+      if (cursor !== undefined) this.cursor = Math.max(cursor, this.cursor ?? cursor);
     }
     try {
       this.options.onFrame(frame);
