@@ -6,8 +6,8 @@
    see that looks like what you need. Find its component from the page: the custom tag in the
    inspector (`ngx-decaf-...`), or its text in `src/frontend/src/assets/i18n/en.json` and then the key in
    the templates.
-2. **In the harness.** `plugins/*/src/ui` and `src/ui` (`@harness/ui`, `@harness/files`,
-   `@harness/gen-ui`; `plugins/core` also holds the slots, `@decaf-ts/harness-core/ui/slots`):
+2. **In the harness.** `plugins/*/src/ui` and `src/ui` (`@harness/ui`, `@harness/files`;
+   `plugins/core` also holds the slots, `@decaf-ts/harness-core/ui/slots`):
 
 ```bash
 grep -rhoE 'selector: ?["'"'"'][^"'"'"']+' src/ui plugins/*/src/ui --include=*.component.ts | sort -u

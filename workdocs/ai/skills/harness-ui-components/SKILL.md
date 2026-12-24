@@ -96,7 +96,7 @@ Example of what a plugin owns: the chat. `plugins/chat` holds every element of t
 
 ## What has not moved yet: `src/ui`
 
-Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/public-api.ts`), `@harness/files` and `@harness/gen-ui`, never through `@decaf-ts/for-angular/...`. Change it where it is. Do not add a new capability there, do not move it unless a task asks, and do not import a plugin from it. A new root entry needs the owner's word.
+Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/public-api.ts`), and `@harness/files`, never through `@decaf-ts/for-angular/...`. Change it where it is. Do not add a new capability there, do not move it unless a task asks, and do not import a plugin from it. A new root entry needs the owner's word.
 
 ## Styling
 
