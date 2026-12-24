@@ -32,3 +32,41 @@ belongs to a page, so it can instead open only when the page shows a terminal.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes
 it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
+
+## Update 2026-12-24: investigation and owner decisions
+
+Reproduced in the owner's Chrome: with 7 harness tabs, Settings > General stayed on "Loading..." and the Workspace group
+was not drawn at all (a group below the first one is hidden while it loads, with no indicator). 6 connections from
+Chrome to the API were in use; `curl` answered at once. With one tab the page loaded.
+
+Still open after 14 s on Settings General: `/catalog/stream`, `/terminal/live/:client` (the two permanent ones), plus
+`/plugins`, `/plugins/ui-contributions` and `/settings`, plain requests that never got an answer, most likely queued.
+
+### Owner decisions (binding for the fix)
+
+- Entering a page, it queries. Nothing stays connected asking the API without need.
+- One read for everybody: no part of the screen asks again what another one already asked.
+- Whatever has to stay connected is marked in the code, so it can all be removed at once (suggested comment tag:
+  `PERSISTENT-CONNECTION`).
+- The owner expects the responsibility to sit in the plugin code, not in the application shell.
+
+### What opens what
+
+| Connection or request | Where |
+| --- | --- |
+| Catalog stream, every tab | `src/frontend/src/app/plugins/plugin-activity.provider.ts` (started at `app.config.ts`) |
+| Second catalog stream, Workspace page (command menu) | `src/frontend/src/app/transport/harness-agent-command.transport.ts` |
+| Terminal stream, every tab | `plugins/terminal/src/ui/plugin.ts` `start()` builds `DcfHarnessTerminalPanelService`, which watches |
+| Files extras stream | `plugins/files/src/ui/transport/extras.client.ts` |
+| `GET /plugins`, asked by several parts | activity provider, `settings-menu.component.ts`, `main.component.ts`, `plugins/files/src/ui/helpers/settings-section.ts`, two hooks components, webhook client |
+
+The common settings handler (`plugins/core/src/ui/handlers/settings.handler.ts`) and the plugin layout models open no
+connection.
+
+### Direction discussed, not yet ordered
+
+A service in `plugins/core` (locked, always on; `HarnessPlugin` already calls the API with address and token) reads the
+plugin statuses once per page entered, and the plugins and the application ask it through
+`@decaf-ts/harness-core/ui/shell`.
+
+An implementation attempt of 2026-12-24 was discarded by the owner before review; nothing of it was committed.
