@@ -11,13 +11,7 @@ import { checkPlugins, compare, readRepository, RULES, type Pending, type Proble
 import { describe, it, expect } from "vitest";
 
 /** What fails today, by plugin, rule and what has the problem. It only goes down: correct the plugin, then take the name out. */
-const PENDING: Pending = {
-  voice: {
-    "public-api": ["DcfHarnessVoiceAccelerationComponent", "DcfHarnessVoiceCaptureTestComponent", "DcfHarnessVoiceHealthComponent", "DcfHarnessVoiceMicrophoneComponent", "DcfHarnessVoiceModelsComponent", "DcfHarnessVoiceRecognitionComponent", "DcfHarnessVoiceShortcutComponent", "DcfHarnessVoiceStateComponent"],
-    "component-spec": ["DcfHarnessVoiceAccelerationComponent", "DcfHarnessVoiceCaptureTestComponent", "DcfHarnessVoiceHealthComponent", "DcfHarnessVoiceMicrophoneComponent", "DcfHarnessVoiceModelsComponent", "DcfHarnessVoiceRecognitionComponent", "DcfHarnessVoiceShortcutComponent", "DcfHarnessVoiceStateComponent"],
-    "component-dynamic": ["DcfHarnessVoiceCaptureBarComponent"],
-  },
-};
+const PENDING: Pending = {};
 
 type Files = Record<string, string | undefined>;
 
