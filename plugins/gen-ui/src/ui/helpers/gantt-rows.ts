@@ -5,6 +5,7 @@
  * day; a `YYYY-MM-DD` value stays a local calendar day, whose end day the library counts inclusively.
  */
 import { detectTimeScale, ganttSpanExcess, safeScheduleColor, type TimeScale } from "../../shared/genui/schedule-data";
+import type { ScheduleTone } from "../components/schedule/theme";
 
 /** Scales of the library Gantt this node uses. */
 export type GanttScale = "hour" | "day" | "week" | "month";
@@ -48,6 +49,18 @@ type Axis = { start: string; end: string };
 /** `@worktile/gantt` reads a number of fewer than 13 digits as seconds, so the day is one after 2001-09-09. */
 const CLOCK_DAY = [2024, 0, 1] as const;
 const MS_PER_DAY = 86_400_000;
+
+/**
+ * The palette colour of each event tone, the one `schedule` paints it with in light mode. The library Gantt takes
+ * one CSS colour per task, so there is no dark shade.
+ */
+const TONE_COLORS: Record<ScheduleTone, string> = {
+  accent: "var(--color-secondary-light-500)",
+  success: "var(--color-success-700)",
+  warning: "var(--color-warning-700)",
+  danger: "var(--color-error-500)",
+  muted: "var(--color-gray-500)",
+};
 
 /**
  * A `HH:mm`, `YYYY-MM-DD` or `YYYY-MM-DD HH:mm` value and its format; `null` for any other text and for parts
@@ -141,7 +154,7 @@ export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttS
       end: last.date,
       progress: typeof progress === "number" && Number.isFinite(progress) ? Math.min(100, Math.max(0, progress)) / 100 : null,
       milestone,
-      color: safeScheduleColor(event["color"]) ?? null,
+      color: safeScheduleColor(event["color"]) ?? TONE_COLORS[event["tone"] as ScheduleTone] ?? null,
       action: typeof event["action"] === "string" ? event["action"] : null,
       hint: typeof event["hint"] === "string" ? event["hint"] : null,
       source: { start: String(from), end: String(to) },

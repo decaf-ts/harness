@@ -16,5 +16,9 @@ Draws the `gantt` node of a generated block with the library Gantt (`ngx-decaf-g
 - Selecting a task with `action` sends `{ type: 'gantt', label, start, end, group? }`; a task without one shows its
   `hint` under the chart.
 - With no row holding a valid date the library empty state shows.
-- The library Gantt has no tone, no `now` marker and no own axis per group: `tone`, `now`, `nowLabel` and a group
-  `axis` are accepted and not drawn.
+- `color` paints a task, else its `tone` does with the palette colour of that tone.
+- One chart per time format (`HH:mm`, date, date and time): a group whose format differs from the main one is drawn
+  apart, with its own scale, and named after its groups.
+- `now`/`nowLabel` are text lines under the charts, `<label>: <instant>`; the today marks of the browser are then off
+  (the library takes no authored instant).
+- Dates spanning more than 100 years (`GENUI_LIMITS.maxGanttSpanYears`) show a message and mount no chart.
