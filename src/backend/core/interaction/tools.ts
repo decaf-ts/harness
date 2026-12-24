@@ -34,7 +34,7 @@ export class AskUserQuestionTool extends Tool {
             secret: {
               type: "boolean",
               description:
-                "For a password, token or key. You never receive the value, only the name of an environment variable that holds it in the shell commands of this session.",
+                "For a password, token or key. You never receive the value, only the name of an environment variable that holds it in the shell commands of this session. Not together with options: the user types it.",
             },
             options: {
               type: "array",

@@ -146,16 +146,26 @@ stored as given.
 - The commands the agent starts in that session (`shell`, `job_create`, `bash_persistent`, `pty`,
   `terminal_create`) receive the variable in their environment, also inside the sandbox runner. Other
   sessions, child sessions, the terminals of the user, hooks and MCP servers do not.
+- `secret` and `options` do not go together: the model wrote the labels, so it knows them. Such a question is
+  refused.
 - A terminal that was already open does not have it. The `bash_persistent` shell starts again in the same
-  folder and loses the variables it had exported.
-- The output of those commands shows `***` in place of the value, of its base64, of its URL encoding and of
-  the forms a shell prints when it quotes it. **This protects against accidents, not against a hostile
+  folder: it loses the variables it had exported, and **the processes it had left in the background end**.
+- Every tool result, job output and agent terminal shows `***` in place of the value, of its base64 (also
+  inside a longer text, as in a `Basic` header), of its URL encoding and of the forms a shell prints when it
+  quotes it. Each line of 8 or more characters of a secret of several lines, such as a private key, is hidden
+  alone too. A base64 text whose line break falls inside the secret is not recognised.
+- That holds for the whole family of the session (parents, children, forks and rewinds) and until the server
+  stops, also when the variable is gone; the last 100 values of a family are hidden. A session of another
+  family that reads a file with the value sees it, and after a restart every session does.
+- A file that holds the value reads as `***`. `fs_write`, `fs_edit`, `str_replace` and `apply_patch` refuse to
+  change such a file with a text that has `***` (`SECRET_MASKED`), because the value would be lost: a command
+  that uses the variable changes it. A new file written with `***` gets those three characters. **This protects against accidents, not against a hostile
   command**: one that transforms the value in another way (reverses it, prints it in parts, sends it over
   the network) is not stopped. Where the approval mode asks, the person who approves the command is the
   protection; a mode that runs commands without asking has none.
 - An answer of fewer than 4 characters cannot be hidden without damaging every output, so it is not kept:
   the model is told that there is no variable. One with a NUL character or more than 32 KiB is refused (`400`).
-- The value is gone when the server stops, when the session is archived, and after 20 newer ones. The variable
+- The variable is gone when the server stops, when the session is archived, and after 20 newer ones. It
   is then empty and the model has to ask again.
 - Sessions answered before this change keep the value they stored: the log is append-only and is not rewritten.
 

@@ -118,7 +118,7 @@ export class AskUserQuestionTool {
             secret: {
               type: "boolean",
               description:
-                "For a password, token or key. You never receive the value, only the name of an environment variable that holds it in the shell commands of this session.",
+                "For a password, token or key. You never receive the value, only the name of an environment variable that holds it in the shell commands of this session. Not together with options: the user types it.",
             },
             options: {
               type: "array",
@@ -192,6 +192,15 @@ export class AskUserQuestionTool {
           code: "INVALID_QUESTION",
           message: "Invalid ask_user_question arguments",
         },
+      };
+    }
+    const both = questions.findIndex((question) => question.secret && question.options?.length);
+    if (both >= 0) {
+      const message = `question ${both} cannot be secret and have options: you already know the labels. Ask for the secret as free text, without options`;
+      return {
+        content: message,
+        isError: true,
+        error: { name: "QuestionValidationError", code: "INVALID_QUESTION", message },
       };
     }
     try {

@@ -6,8 +6,6 @@ export const SECRET_MASK = "***";
 /** Shortest secret that is kept: a shorter one shows up by chance in any output. */
 export const SECRET_MIN_CHARS = 4;
 
-const SECRET_VARIABLE = /^HARNESS_SECRET_\d+$/;
-
 /** Longest secret whose {@link cutForms} are looked for. */
 const CUT_FORMS_MAX_BYTES = 256;
 
@@ -27,38 +25,124 @@ function cutForms(value: string): string[] {
   return forms;
 }
 
-/** The forms of one secret that a command prints by accident. */
-function formsOf(secret: string): string[] {
-  const forms: string[] = [];
-  for (const value of new Set([secret, secret.trim()])) {
-    forms.push(
-      value,
-      value.replace(/\r?\n/g, "\r\n"),
-      JSON.stringify(value).slice(1, -1),
-      // `export -p` and `set -x`.
-      value.replace(/[\\"$`]/g, "\\$&"),
-      value.replace(/'/g, "'\\''")
-    );
-    try {
-      const url = encodeURIComponent(value);
-      forms.push(url, url.replace(/%20/g, "+"));
-    } catch {
-      // A lone surrogate has no URL form.
-    }
-    forms.push(...cutForms(value));
-    // With the newline that `echo` adds. Without padding, so both forms match.
-    for (const text of [value, `${value}\n`]) {
-      const base64 = Buffer.from(text, "utf8").toString("base64").replace(/=+$/, "");
-      forms.push(
-        base64,
-        base64.replace(/\+/g, "-").replace(/\//g, "_"),
-        // The `base64` command wraps its lines.
-        base64.replace(/.{76}(?=.)/g, "$&\n"),
-        base64.replace(/.{76}(?=.)/g, "$&\r\n")
-      );
-    }
+/** The forms of a text that a command prints by accident. */
+function textForms(value: string): string[] {
+  const forms = [
+    value,
+    value.replace(/\r?\n/g, "\r\n"),
+    JSON.stringify(value).slice(1, -1),
+    // `export -p` and `set -x`.
+    value.replace(/[\\"$`]/g, "\\$&"),
+    value.replace(/'/g, "'\\''"),
+    ...cutForms(value),
+  ];
+  try {
+    const url = encodeURIComponent(value);
+    forms.push(url, url.replace(/%20/g, "+"));
+  } catch {
+    // A lone surrogate has no URL form.
   }
   return forms;
+}
+
+/** The base64 of a value, alone and inside a longer text, as in a Basic header. */
+function base64Forms(value: string): string[] {
+  const bytes = Buffer.from(value, "utf8");
+  const forms = [bytes, Buffer.concat([bytes, Buffer.from("\n")])].flatMap((text) => {
+    // Without padding, so that the padded form matches too.
+    const base64 = text.toString("base64").replace(/=+$/, "");
+    // The `base64` command wraps its lines.
+    return [
+      base64,
+      base64.replace(/.{76}(?=.)/g, "$&\n"),
+      base64.replace(/.{76}(?=.)/g, "$&\r\n"),
+    ];
+  });
+  for (const before of [0, 1, 2]) {
+    // Only the characters that hold no bit of what surrounds the value.
+    forms.push(
+      Buffer.concat([Buffer.alloc(before), bytes])
+        .toString("base64")
+        .slice(before && before + 1, Math.floor(((before + bytes.length) * 4) / 3))
+    );
+  }
+  return forms.flatMap((form) => [form, form.replace(/\+/g, "-").replace(/\//g, "_")]);
+}
+
+/** Shortest line of a secret of several lines that is hidden alone. */
+const LINE_MIN_CHARS = 8;
+
+function formsOf(secret: string): string[] {
+  const lines = secret
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length >= LINE_MIN_CHARS && !/^-----(BEGIN|END)\b/.test(line));
+  return [
+    ...[secret, secret.trim()].flatMap((value) => [...textForms(value), ...base64Forms(value)]),
+    ...lines.flatMap(textForms),
+  ].filter((form) => form.length >= SECRET_MIN_CHARS);
+}
+
+/** Values hidden for one family of sessions; the oldest one leaves first. */
+const MAX_MASKED = 100;
+
+/**
+ * @description The values to hide for one family of sessions, and the forms they are looked for in
+ * @summary A scrubber reads it at every piece, so a process that is running hides also what is
+ * added after it started.
+ * @class SecretNeedles
+ * @category Interaction
+ */
+export class SecretNeedles {
+  private readonly values = new Map<string, string[]>();
+  /** Forms by their first {@link SECRET_MIN_CHARS} characters, longest first. */
+  private index = new Map<string, string[]>();
+  private starts = new Set<string>();
+  /** Length of the longest form. */
+  longest = 0;
+
+  /** @param {string} secret - a value to hide from now on. */
+  add(secret: string): void {
+    this.values.delete(secret);
+    this.values.set(secret, formsOf(secret));
+    if (this.values.size > MAX_MASKED) {
+      this.values.delete(this.values.keys().next().value as string);
+    }
+    this.index = new Map();
+    for (const form of new Set([...this.values.values()].flat())) {
+      const key = form.slice(0, SECRET_MIN_CHARS);
+      const same = this.index.get(key);
+      if (same) same.push(form);
+      else this.index.set(key, [form]);
+    }
+    this.longest = 0;
+    for (const forms of this.index.values()) {
+      forms.sort((left, right) => right.length - left.length);
+      this.longest = Math.max(this.longest, forms[0].length);
+    }
+    this.starts = new Set([...this.index.keys()].map((key) => key[0]));
+  }
+
+  /** The longest form that is whole at `at`. */
+  at(text: string, at: number): string | undefined {
+    if (!this.starts.has(text[at])) return undefined;
+    return this.index
+      .get(text.slice(at, at + SECRET_MIN_CHARS))
+      ?.find((form) => text.startsWith(form, at));
+  }
+
+  /** Whether a form starts at `at` and goes past the end of the text. */
+  cutAt(text: string, at: number): boolean {
+    if (!this.starts.has(text[at])) return false;
+    const rest = text.slice(at);
+    if (rest.length < SECRET_MIN_CHARS) {
+      return [...this.index.keys()].some((key) => key.startsWith(rest));
+    }
+    return !!this.index
+      .get(rest.slice(0, SECRET_MIN_CHARS))
+      ?.some((form) => form.length > rest.length && form.startsWith(rest));
+  }
 }
 
 /**
@@ -70,19 +154,12 @@ function formsOf(secret: string): string[] {
  * @category Interaction
  */
 export class SecretScrubber {
-  private readonly needles: string[];
-  private readonly starts: Set<string>;
-  private readonly longest: number;
   private held = "";
+  /** Whether a secret was found so far. */
+  found = false;
 
-  /** @param {Iterable<string>} secrets - the values to hide. */
-  constructor(secrets: Iterable<string>) {
-    this.needles = [...new Set([...secrets].flatMap(formsOf))]
-      .filter((needle) => needle.length >= SECRET_MIN_CHARS)
-      .sort((left, right) => right.length - left.length);
-    this.starts = new Set(this.needles.map((needle) => needle[0]));
-    this.longest = this.needles[0]?.length ?? 0;
-  }
+  /** @param {SecretNeedles} needles - the values to hide. */
+  constructor(private readonly needles: SecretNeedles) {}
 
   /**
    * @description Scrub the next piece
@@ -104,26 +181,25 @@ export class SecretScrubber {
   private scan(text: string, last: boolean): string {
     const input = this.held + text;
     this.held = "";
+    if (this.needles.longest === 0) return input;
     let output = "";
     let from = 0;
     let at = 0;
     while (at < input.length) {
-      if (!this.starts.has(input[at])) {
-        at += 1;
-        continue;
+      if (
+        !last &&
+        input.length - at < this.needles.longest &&
+        this.needles.cutAt(input, at)
+      ) {
+        this.held = input.slice(at);
+        return output + input.slice(from, at);
       }
-      if (!last && input.length - at < this.longest) {
-        const rest = input.slice(at);
-        if (this.needles.some((item) => item.length > rest.length && item.startsWith(rest))) {
-          this.held = rest;
-          return output + input.slice(from, at);
-        }
-      }
-      const needle = this.needles.find((item) => input.startsWith(item, at));
+      const needle = this.needles.at(input, at);
       if (needle === undefined) {
         at += 1;
         continue;
       }
+      this.found = true;
       output += input.slice(from, at) + SECRET_MASK;
       at += needle.length;
       from = at;
@@ -133,33 +209,18 @@ export class SecretScrubber {
 }
 
 /**
- * @description The scrubber for the output of a process, from the environment it starts with
- * @summary The values stay with the process, so its output is still scrubbed after the store let them go.
- * @param {NodeJS.ProcessEnv} [environment] - environment of the process.
- * @returns {SecretScrubber | undefined} `undefined` when it carries no session secret.
- * @function scrubberFor
- * @category Interaction
- */
-export function scrubberFor(environment?: NodeJS.ProcessEnv): SecretScrubber | undefined {
-  const secrets = Object.entries(environment ?? {}).flatMap(([name, value]) =>
-    value !== undefined && SECRET_VARIABLE.test(name) ? [value] : []
-  );
-  return secrets.length > 0 ? new SecretScrubber(secrets) : undefined;
-}
-
-/**
  * @description Scrub an output stream in place, before any of its listeners reads it
  * @param {NodeJS.ReadableStream | null} stream - standard output or error of a process.
- * @param {SecretScrubber} [scrubber] - from {@link scrubberFor}; without one nothing changes.
+ * @param {SecretScrubber} scrubber - one for this stream alone.
  * @returns {void}
  * @function scrubStream
  * @category Interaction
  */
 export function scrubStream(
   stream: NodeJS.ReadableStream | null,
-  scrubber: SecretScrubber | undefined
+  scrubber: SecretScrubber
 ): void {
-  if (!stream || !scrubber) return;
+  if (!stream) return;
   const decoder = new StringDecoder("utf8");
   const emit = stream.emit.bind(stream);
   const send = (text: string): void => {

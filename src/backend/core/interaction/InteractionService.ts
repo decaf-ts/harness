@@ -113,6 +113,8 @@ export class InteractionService extends Service {
   private persistence?: ModelService<Interaction>;
   private initializing?: Promise<void>;
   private readonly pending = new Map<string, PendingInteraction>();
+  /** Interactions with an answer on its way to the store. */
+  private readonly submitting = new Set<string>();
 
   constructor() {
     super();
@@ -264,6 +266,24 @@ export class InteractionService extends Service {
     submission: InteractionSubmission,
     ...args: MaybeContextualArg<any>
   ): Promise<InteractionSnapshot> {
+    if (this.submitting.has(id)) {
+      throw new InteractionConflictError(
+        `Harness interaction "${id}" is already being answered`
+      );
+    }
+    this.submitting.add(id);
+    try {
+      return await this.settleWith(id, submission, ...args);
+    } finally {
+      this.submitting.delete(id);
+    }
+  }
+
+  private async settleWith(
+    id: string,
+    submission: InteractionSubmission,
+    ...args: MaybeContextualArg<any>
+  ): Promise<InteractionSnapshot> {
     const { log } = (await this.logCtx(args, "submit", true)).for(this.submit);
     const row = await this.read(id, ...args);
     if (row.status !== "pending") {
@@ -295,7 +315,9 @@ export class InteractionService extends Service {
     }
     row.status = status;
     row.answer = storedAnswer;
-    if (submission?.reason) row.reason = submission.reason;
+    // It could repeat the value.
+    const secret = row.payload?.questions?.some((question) => question.secret);
+    if (submission?.reason && !secret) row.reason = submission.reason;
     row.updatedAt = Date.now();
     const updated = await this.repo().update(row, ...args);
     await this.record(updated, ...args);

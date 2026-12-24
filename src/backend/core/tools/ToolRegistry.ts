@@ -573,13 +573,20 @@ export class ToolRegistry extends Service {
       }
     }
     // Before the listeners: they spill, record and hand the result to hooks.
-    const { content, error, meta } = result;
-    result = {
-      ...result,
-      content: this.secrets.redact(sessionId, content),
-      ...(error ? { error: this.secrets.redact(sessionId, error) } : {}),
-      ...(meta ? { meta: this.secrets.redact(sessionId, meta) } : {}),
-    };
+    try {
+      const { content, error, meta } = result;
+      result = {
+        ...result,
+        ...(await this.secrets.redact(
+          sessionId,
+          { content, ...(error ? { error } : {}), ...(meta ? { meta } : {}) },
+          ...args
+        )),
+      };
+    } catch (error: unknown) {
+      // What to hide is unknown, so nothing is shown.
+      result = this.errorResult(call, error, started);
+    }
 
     try {
       const post = await this.bus.dispatch<ToolPostExecutionContext>(

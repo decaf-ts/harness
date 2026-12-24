@@ -89,10 +89,8 @@ export interface TerminalSessionSecrets {
   note(answers: readonly TerminalQuestionAnswer[]): string;
   /** The variables of a session, for the environment of a command of its agent. */
   environment(sessionId: string): Record<string, string>;
-  /** Hides those variables in the output of one process. */
-  scrubber(
-    environment: Record<string, string>
-  ): { push(text: string): string; flush(): string } | undefined;
+  /** Hides the secrets of the session, and of the sessions related to it, in the output of one process. */
+  scrubber(sessionId: string): Promise<{ push(text: string): string; flush(): string }>;
 }
 
 /**

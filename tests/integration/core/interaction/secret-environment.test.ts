@@ -4,7 +4,7 @@
  */
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BwrapSandboxProvider } from "../../../../plugins/sandbox-bwrap/src/backend/BwrapSandboxProvider";
@@ -21,8 +21,12 @@ import { JobCreateTool, JobOutputTool } from "../../../../src/backend/core/tools
 import { HarnessPtyService } from "../../../../src/backend/core/tools/builtin/pty.service";
 import { PtyTool } from "../../../../src/backend/core/tools/builtin/pty.tool";
 import { ShellTool } from "../../../../src/backend/core/tools/builtin/shell.tool";
-import { FsReadTool } from "../../../../src/backend/core/tools/builtin/fs.tool";
+import { FsEditTool, FsReadTool, FsWriteTool } from "../../../../src/backend/core/tools/builtin/fs.tool";
+import { PatchTool } from "../../../../src/backend/core/tools/builtin/patch.tool";
+import { StrReplaceTool } from "../../../../src/backend/core/tools/builtin/str-replace.tool";
+import { ShellService } from "../../../../src/backend/core/tools/shell.service";
 import { waitFor } from "../../../unit/core/tools/support";
+import { resetInjectableInstance } from "../../../unit/plugins/terminal/support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
@@ -266,8 +270,135 @@ describe.skipIf(process.platform === "win32")("secret answers in the commands of
       for (const argv of argvs) expect(argv[0]).toBe("bwrap");
       expect(JSON.stringify(argvs)).not.toContain(VALUE);
     } finally {
+      resetInjectableInstance("harness-sandbox-policy");
       for (const each of dispose) each();
     }
+  });
+
+  /** The value a variable never gave to the session, in every way its family can meet it. */
+  it("hides it for the whole family, also after the archive and the eviction, and not for others", async () => {
+    const dispose = [
+      registry.register(new FsReadTool({ workspaceRoot: root })),
+      registry.register(new ShellTool({ workspaceRoot: root, allowedCommands: ["cat"] })),
+      registry.register(new PersistentBashTool(pty, { workspaceRoot: root })),
+      registry.register(new JobCreateTool(jobs, { workspaceRoot: root, allowedCommands: ["cat"] })),
+      registry.register(new JobOutputTool(jobs)),
+    ];
+    const events: unknown[] = [];
+    const stop = await jobs.subscribe({ owners: "all" }, (event) => events.push(event));
+    try {
+      const open = async (parent?: string, origin?: string) =>
+        (await sessions.createSession({ title: "x", parentSessionId: parent, origin } as any)).sessionId;
+      const child = await open(session, "subagent");
+      const grandchild = await open(child, "subagent");
+      const rewind = await open(session, "rewind");
+      const stranger = await open();
+      await answer(VALUE, child);
+      await writeFile(join(root, ".env"), `PASS=${VALUE}\n`);
+      const read = async (id: string) => (await run("fs_read", { path: ".env" }, id)).content;
+      for (const id of [session, child, grandchild, rewind]) {
+        expect(await read(id)).toContain("PASS=***");
+        expect(secrets.environment(id)[NAME]).toBe(id === child ? VALUE : undefined);
+      }
+      const bash = await run("bash_persistent", { command: `cat ${root}/.env` }, rewind);
+      expect(bash.content).toContain("PASS=***");
+      const job = await run("job_create", { argv: ["cat", ".env"], cwd: "../../.." }, grandchild);
+      const output = await run("job_output", { job_id: job.meta?.jobId, wait: true }, grandchild);
+      expect(output.content).toContain("PASS=***");
+      expect(JSON.stringify(events)).not.toContain(VALUE);
+      expect(await read(stranger)).toContain(VALUE);
+
+      for (let index = 0; index < 20; index += 1) await answer(`fake-other-${index}`, child);
+      expect(secrets.environment(child)[NAME]).toBeUndefined();
+      expect(await read(child)).toContain("PASS=***");
+      secrets.forget(child);
+      expect(secrets.environment(child)).toEqual({});
+      expect(await read(child)).toContain("PASS=***");
+      expect(await read(session)).toContain("PASS=***");
+    } finally {
+      stop();
+      for (const each of dispose) each();
+    }
+  });
+
+  it("the tools that write refuse to put the mask in place of a secret", async () => {
+    const dispose = [
+      new FsWriteTool({ workspaceRoot: root }),
+      new FsEditTool({ workspaceRoot: root }),
+      new StrReplaceTool({ workspaceRoot: root }),
+      new PatchTool({ workspaceRoot: root }),
+    ].map((tool) => registry.register(tool));
+    const file = join(root, ".env");
+    const held = `USER=a\nPASS=${VALUE}\nPORT=1\n`;
+    const patch = (from: string, to: string) =>
+      `*** Begin Patch\n*** Update File: .env\n@@\n-${from}\n+${to}\n*** End Patch`;
+    try {
+      const child = (await sessions.createSession({ title: "c", parentSessionId: session } as any)).sessionId;
+      await answer(VALUE);
+      await writeFile(file, held);
+      for (const [name, args] of [
+        ["fs_write", { path: ".env", content: "USER=b\nPASS=***\nPORT=1\n" }],
+        ["fs_edit", { path: ".env", old_string: "PORT=1", new_string: "PASS=***\nPORT=2" }],
+        ["str_replace", { path: ".env", old_str: "PORT=1", new_str: "PASS=***\nPORT=2" }],
+        ["apply_patch", { input: patch("PORT=1", "PASS=***") }],
+        ["apply_patch", { input: `*** Begin Patch\n*** Add File: .env\n+PASS=***\n*** End Patch` }],
+      ] as const) {
+        for (const id of [session, child]) {
+          const result = await run(name, args, id);
+          expect(result.isError, name).toBe(true);
+          expect(result.content, name).toContain("environment variable");
+          expect(await readFile(file, "utf8"), name).toBe(held);
+        }
+      }
+      // Other lines, and files without a secret, change as before.
+      expect((await run("fs_edit", { path: ".env", old_string: "PORT=1", new_string: "PORT=2" })).isError).toBe(false);
+      expect((await run("str_replace", { path: ".env", old_str: "PORT=2", new_str: "PORT=3" })).isError).toBe(false);
+      expect((await run("apply_patch", { input: patch("PORT=3", "PORT=4") })).isError).toBe(false);
+      expect(await readFile(file, "utf8")).toBe(held.replace("PORT=1", "PORT=4"));
+      await writeFile(join(root, "note.md"), "text\n");
+      expect((await run("fs_write", { path: "note.md", content: "a\n\n***\n" })).isError).toBe(false);
+    } finally {
+      for (const each of dispose) each();
+    }
+  });
+
+  it("bash_persistent: a secret made of the old marker text does no harm", async () => {
+    const dispose = registry.register(new PersistentBashTool(pty, { workspaceRoot: root }));
+    try {
+      for (const value of ["HARNESS_BASH", "HARNESS", "START"]) await answer(value);
+      const result = await run("bash_persistent", { command: "echo in", timeout_ms: 3000 });
+      expect(result.content).toBe("in\n[Command finished with exit code 0]");
+    } finally {
+      dispose();
+    }
+  });
+
+  it("bash_persistent: never remembers a folder whose name hides a secret", async () => {
+    const shell = new ShellService();
+    const dispose = registry.register(new PersistentBashTool(pty, { workspaceRoot: root }, shell));
+    try {
+      await answer("secret-folder");
+      await run("bash_persistent", { command: "mkdir -p sub/secret-folder && cd sub" });
+      expect(shell.state(session).cwd).toMatch(/\/sub$/);
+      await run("bash_persistent", { command: "cd secret-folder" });
+      expect(shell.state(session).cwd).toMatch(/\/sub$/);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("tells the model what it loses", async () => {
+    const note = secrets.note(await answer(VALUE));
+    expect(note).toContain("the processes it had left in the background");
+    expect(note).toContain("Never write *** to a file");
+  });
+
+  it("keeps the names of the fields of a result", async () => {
+    await answer("exitCode");
+    expect(await secrets.redact(session, { exitCode: 1, text: "exitCode" })).toEqual({
+      exitCode: 1,
+      text: "***",
+    });
   });
 
   it("does not keep a value that is too short, and refuses one the system cannot pass", async () => {

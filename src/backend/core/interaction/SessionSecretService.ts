@@ -1,8 +1,15 @@
 import "reflect-metadata";
+import { createReadStream } from "node:fs";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { SessionLogService } from "../session/SessionLogService";
 import { InteractionValidationError } from "./errors";
-import { scrubberFor, SECRET_MIN_CHARS, SecretScrubber } from "./secretScrubber";
+import {
+  SECRET_MASK,
+  SECRET_MIN_CHARS,
+  SecretNeedles,
+  SecretScrubber,
+} from "./secretScrubber";
 import type { InteractionAnswer, InteractionQuestion } from "./types";
 
 const VARIABLE_PREFIX = "HARNESS_SECRET_";
@@ -23,7 +30,9 @@ interface SessionSecrets {
  * @description The answers of secret questions, in memory only
  * @summary A value enters through {@link capture} and leaves only as an environment variable of the
  * commands the agent runs in the same session. It is never persisted nor logged, and it is gone when
- * the server stops or the session is archived. A child session does not get it.
+ * the server stops or the session is archived. A child session does not get it. The value stays hidden
+ * for the whole family of the session (parents, children, forks and rewinds) until the server stops,
+ * also after its variable is gone.
  * @class SessionSecretService
  * @extends Service
  * @category Interaction
@@ -34,6 +43,8 @@ export class SessionSecretService extends Service {
   protected sessions!: SessionLogService;
 
   private readonly store = new Map<string, SessionSecrets>();
+  /** Values to hide, by the first session of each family. */
+  private readonly families = new Map<string, SecretNeedles>();
 
   constructor() {
     super();
@@ -82,6 +93,7 @@ export class SessionSecretService extends Service {
     const found = this.store.get(sessionId)?.last ?? (await this.lastInLog(sessionId, ...args));
     const own = this.store.get(sessionId) ?? { last: found, values: new Map<string, string>() };
     this.store.set(sessionId, own);
+    const family = await this.family(sessionId, ...args);
     return answers.map((answer, index) => {
       const value = values[index];
       if (value === undefined) return answer;
@@ -96,6 +108,7 @@ export class SessionSecretService extends Service {
       own.last += 1;
       const variable = `${VARIABLE_PREFIX}${own.last}`;
       own.values.set(variable, value);
+      family.add(value);
       if (own.values.size > MAX_SECRETS) {
         own.values.delete(own.values.keys().next().value as string);
       }
@@ -125,8 +138,8 @@ export class SessionSecretService extends Service {
     const variable = answers.find((answer) => answer?.variable)?.variable;
     if (variable) {
       lines.push(
-        `You cannot read the value: it is hidden as *** in every output. Use it in shell commands only, by name. A shell expands it, as "$${variable}" in bash_persistent, pty or terminal_create. The tools shell and job_create start no shell and do not expand it: the program has to read ${variable} from its environment.`,
-        "Terminals opened before this answer do not have it: open a new one. The bash_persistent shell starts again in the same folder, without the variables it had exported. If the variable is empty, it is gone: ask the user again."
+        `You cannot read the value: it is hidden as *** in every output. Use it in shell commands only, by name. Never write *** to a file in its place: change such a file with a command that uses the variable. A shell expands it, as "$${variable}" in bash_persistent, pty or terminal_create. The tools shell and job_create start no shell and do not expand it: the program has to read ${variable} from its environment.`,
+        "Terminals opened before this answer do not have it: open a new one. The bash_persistent shell starts again in the same folder, without the variables it had exported and without the processes it had left in the background. If the variable is empty, it is gone: ask the user again."
       );
     }
     return lines.length > 0 ? `\n\n${lines.join("\n")}` : "";
@@ -143,33 +156,32 @@ export class SessionSecretService extends Service {
   }
 
   /**
-   * @description Hide the variables of {@link environment} in the output of one process
-   * @summary For a plugin, which cannot import {@link scrubberFor}.
-   * @param {Record<string, string>} environment - what the process starts with.
-   * @returns {SecretScrubber | undefined} `undefined` when there is nothing to hide.
+   * @description Hide the secrets of a family of sessions in the output of one process
+   * @param {string} sessionId - session that starts the process.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<SecretScrubber>} one scrubber, for one stream.
    */
-  scrubber(environment: Record<string, string>): SecretScrubber | undefined {
-    return scrubberFor(environment);
+  async scrubber(sessionId: string, ...args: MaybeContextualArg<any>): Promise<SecretScrubber> {
+    return new SecretScrubber(await this.family(sessionId, ...args));
   }
 
   /**
-   * @description Hide the secrets of a session in a whole value
-   * @param {string} sessionId - session of the value.
+   * @description Hide the secrets of a family of sessions in a whole value
+   * @summary The keys of an object stay: they are names of the harness.
+   * @param {string} sessionId - session that receives the value.
    * @param {T} value - text, or plain objects and lists that hold text.
-   * @returns {T} a copy without the secrets; the same value when the session has none.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<T>} a copy without the secrets; the same value when there is none to hide.
    * @template T
    */
-  redact<T>(sessionId: string, value: T): T {
-    const secrets = this.store.get(sessionId)?.values;
-    if (!secrets?.size) return value;
-    const scrubber = new SecretScrubber(secrets.values());
+  async redact<T>(sessionId: string, value: T, ...args: MaybeContextualArg<any>): Promise<T> {
+    if (this.families.size === 0) return value;
+    const scrubber = await this.scrubber(sessionId, ...args);
     const visit = (item: unknown): unknown => {
       if (typeof item === "string") return scrubber.push(item) + scrubber.flush();
       if (Array.isArray(item)) return item.map(visit);
       if (item && typeof item === "object" && isPlain(item)) {
-        return Object.fromEntries(
-          Object.entries(item).map(([key, entry]) => [visit(key), visit(entry)])
-        );
+        return Object.fromEntries(Object.entries(item).map(([key, entry]) => [key, visit(entry)]));
       }
       return item;
     };
@@ -177,13 +189,69 @@ export class SessionSecretService extends Service {
   }
 
   /**
+   * @description Refuse text that would replace a secret of a file with its mask
+   * @summary The model reads `***` where the file holds the value, so writing back what it read
+   * would destroy it. Every tool that changes a file from text of the model calls this first.
+   * @param {string} sessionId - session of the call.
+   * @param {string} path - absolute path of the file, as it is now.
+   * @param {string} text - what the model wants to put in it.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<void>} resolves when the text may be written.
+   * @throws {HarnessError} `SECRET_MASKED` (409) when the file holds a secret and the text its mask.
+   */
+  async assertUnmasked(
+    sessionId: string,
+    path: string,
+    text: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (this.families.size === 0 || !text.includes(SECRET_MASK)) return;
+    const scrubber = await this.scrubber(sessionId, ...args);
+    try {
+      for await (const chunk of createReadStream(path, "utf8")) {
+        scrubber.push(String(chunk));
+        if (scrubber.found) break;
+      }
+      scrubber.flush();
+    } catch {
+      // No file to damage, or one the tool cannot read either.
+    }
+    if (scrubber.found) {
+      throw new HarnessError(
+        `${JSON.stringify(path)} holds a secret that you see as ${SECRET_MASK}, and the new text has ${SECRET_MASK}: writing it could replace the secret. Nothing was changed. Change this file with a command that uses the environment variable of the secret, or edit only other lines, without ${SECRET_MASK} in the text.`,
+        "SECRET_MASKED",
+        409
+      );
+    }
+  }
+
+  /**
    * @description Drop the secrets of one session, or of all
+   * @summary The values of one session stay hidden; without a session nothing is left.
    * @param {string} [sessionId] - the session; all of them when absent.
    * @returns {void}
    */
   forget(sessionId?: string): void {
-    if (sessionId === undefined) this.store.clear();
-    else this.store.get(sessionId)?.values.clear();
+    if (sessionId === undefined) {
+      this.store.clear();
+      this.families.clear();
+    } else this.store.get(sessionId)?.values.clear();
+  }
+
+  /** The values hidden for the sessions that share the first session of this one. */
+  private async family(sessionId: string, ...args: MaybeContextualArg<any>): Promise<SecretNeedles> {
+    let root = sessionId;
+    for (const seen = new Set<string>(); !seen.has(root); ) {
+      seen.add(root);
+      try {
+        root = (await this.sessions.getSession(root, ...args)).parentSessionId || root;
+      } catch (error: unknown) {
+        if (!(error instanceof SessionNotFoundError)) throw error;
+      }
+    }
+    let needles = this.families.get(root);
+    if (!needles) this.families.set(root, (needles = new SecretNeedles()));
+    return needles;
   }
 
   /**

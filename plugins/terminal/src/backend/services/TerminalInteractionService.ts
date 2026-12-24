@@ -130,6 +130,8 @@ export class TerminalInteractionService extends Service {
 
   private persistence?: ModelService<TerminalInteraction>;
   private readonly pending = new Map<string, PendingInteraction>();
+  /** Interactions with an answer on its way to the store. */
+  private readonly submitting = new Set<string>();
   private config: TerminalInteractionServiceConfig = {
     questionTimeoutMs: 300_000,
     approvalTimeoutMs: 300_000,
@@ -329,6 +331,27 @@ export class TerminalInteractionService extends Service {
     authorization?: TerminalApprovalAuthorization,
     ...args: MaybeContextualArg<any>
   ): Promise<TerminalInteractionSnapshot> {
+    if (this.submitting.has(id)) {
+      throw new TerminalError(
+        `Terminal interaction "${id}" is already being answered`,
+        "TerminalInteractionConflictError",
+        409
+      );
+    }
+    this.submitting.add(id);
+    try {
+      return await this.settleWith(id, submission, authorization, ...args);
+    } finally {
+      this.submitting.delete(id);
+    }
+  }
+
+  private async settleWith(
+    id: string,
+    submission: TerminalInteractionSubmission,
+    authorization?: TerminalApprovalAuthorization,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TerminalInteractionSnapshot> {
     const { log } = (await this.logCtx(args, "submit", true)).for(this.submit);
     const row = await this.read(id, ...args);
     if (row.status !== "pending") {
@@ -366,8 +389,10 @@ export class TerminalInteractionService extends Service {
     }
     let stored = row.kind === "approval" ? { approved: answer.approved } : answer;
     const questions = Array.isArray(row.payload?.questions) ? row.payload.questions : [];
-    if (row.kind === "question" && questions.some((question) => question?.secret)) {
-      // Only the answers: any other field of the body could repeat the value.
+    const secret =
+      row.kind === "question" && questions.some((question) => question?.secret);
+    if (secret) {
+      // Only the answers: any other field of the body, `reason` too, could repeat the value.
       stored = {
         answers: await Service.get<TerminalSessionSecrets & Service>(
           "harness-session-secrets"
@@ -381,7 +406,7 @@ export class TerminalInteractionService extends Service {
     }
     row.status = status;
     row.answer = stored;
-    if (submission.reason) row.reason = submission.reason;
+    if (submission.reason && !secret) row.reason = submission.reason;
     if (row.kind === "approval" && authorization) {
       const actor =
         typeof authorization.actor === "string"

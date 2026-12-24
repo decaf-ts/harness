@@ -5,6 +5,7 @@ import {
   assertSandboxWrite,
   type SandboxWriteTarget,
 } from "../sandboxWrite";
+import { sessionSecrets } from "../../interaction/SessionSecretService";
 import {
   Tool,
   type JsonSchema,
@@ -416,6 +417,15 @@ export class PatchTool extends Tool {
       { sessionId: context.sessionId, workspaceRoot },
       patchWriteTargets(parsed, workspaceRoot)
     );
+    for (const operation of Array.isArray(parsed) ? parsed : []) {
+      for (const target of patchWriteTargets([operation], workspaceRoot) ?? []) {
+        await sessionSecrets().assertUnmasked(
+          context.sessionId,
+          target.path,
+          JSON.stringify(operation)
+        );
+      }
+    }
 
     if (this.observationPolicy) {
       const verdict = await this.observationPolicy.check(

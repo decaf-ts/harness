@@ -5,6 +5,7 @@ import {
 } from "../FileSystemService";
 import type { SandboxPolicyResolver } from "../SandboxPolicy";
 import { assertSandboxWrite } from "../sandboxWrite";
+import { sessionSecrets } from "../../interaction/SessionSecretService";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 
 export {
@@ -362,6 +363,7 @@ export class FsWriteTool extends Tool {
     );
     const files = approved ? service.forApproved(approved) : service;
     const content = typeof args.content === "string" ? args.content : "";
+    await sessionSecrets().assertUnmasked(context.sessionId, approved ?? target, content);
     const result = await files.write(approved ?? requested, content);
     return {
       content: `Wrote ${result.bytes} byte(s) to ${approved ?? result.relativePath}`,
@@ -576,6 +578,11 @@ export class FsEditTool extends Tool {
       },
       [{ path: target, subject: `"${requested}"` }],
       context.writeGrant
+    );
+    await sessionSecrets().assertUnmasked(
+      context.sessionId,
+      approved ?? target,
+      String(args.new_string ?? "")
     );
     const files = approved ? service.forApproved(approved) : service;
     const result = await files.edit(approved ?? requested, {

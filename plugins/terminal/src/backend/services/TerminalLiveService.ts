@@ -269,8 +269,8 @@ interface LiveTerminalRecord {
   paused: boolean;
   disposed: boolean;
   disposeBinding?: () => void;
-  /** Hides the session secrets an agent terminal started with. */
-  scrubber?: ReturnType<TerminalSessionSecrets["scrubber"]>;
+  /** Hides the secrets of the session in the output of an agent terminal. */
+  scrubber?: Awaited<ReturnType<TerminalSessionSecrets["scrubber"]>>;
 }
 
 /** Options replaced by tests through {@link TerminalLiveService.configure}. */
@@ -1013,6 +1013,7 @@ export class TerminalLiveService extends Service {
     // Only a terminal of the agent, and only the secrets of its own session.
     const secrets =
       spec.kind === "agent" && spec.sessionId ? this.sessionSecrets() : undefined;
+    const scrubber = await secrets?.scrubber(spec.sessionId as string);
     const variables = secrets?.environment(spec.sessionId as string) ?? {};
     const env = buildTerminalEnvironment(process.env, variables, spec.kind);
     this.assertStarting(start);
@@ -1056,7 +1057,7 @@ export class TerminalLiveService extends Service {
       createdAt: spec.createdAt,
       paused: false,
       disposed: false,
-      scrubber: secrets?.scrubber(variables),
+      scrubber,
     };
     if (start.cancelled) {
       await registry.kill(record.owner, ptyId, "closed while starting");

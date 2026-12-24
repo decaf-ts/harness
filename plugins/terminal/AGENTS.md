@@ -100,8 +100,8 @@ SAA-2194): nothing here imports or reads it at runtime.
 - No route starts or restarts an agent terminal's process; only `terminal_create` starts one. The
   user may type in one and close it.
 - A secret answer goes to the core store (`harness-session-secrets`) before the row is saved; the plugin keeps
-  no copy. Only an agent terminal gets the variables of its session, and `handleData` scrubs them before
-  the transcript and the stream.
+  no copy. Only an agent terminal gets the variables of its session, and `handleData` scrubs the secrets of
+  the family of the session before the transcript and the stream.
 - An agent shell carries no secret of the server (`isSecretVariable`), a user shell none of the
   harness's own or the model providers' keys, and a close ends the
   shell's whole session, never anything outside it.

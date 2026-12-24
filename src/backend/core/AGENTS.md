@@ -156,13 +156,18 @@ values only.
 - The value leaves only as the environment variable `HARNESS_SECRET_<n>` of a command the agent starts in
   the same session (`shell`, `job_create`, `bash_persistent`, `pty`, `terminal_create`). Never in an
   argument, a prompt or a log. Not a child session, a user terminal, a plugin process, a hook or an MCP
-  server. A new command tool of the agent adds `environment(sessionId)` and scrubs its output with
-  `scrubberFor(env)`.
+  server. A new command tool of the agent adds `environment(sessionId)` and scrubs each output stream with
+  `scrubber(sessionId)`.
 - Output is scrubbed at the process (`secretScrubber.ts`, also across chunks) and again in
-  `ToolRegistry`, before `tools/post-execute`. It hides the value and its common encodings. It protects
+  `ToolRegistry`, before `tools/post-execute`, with the secrets of the whole family of the session (the
+  sessions with the same first `parentSessionId`). It hides the value and its common encodings. It protects
   against accidents, not against a command that transforms the value.
-- Values are dropped when the session is archived and when the server stops; at most 20 per session, the
-  oldest first. A number is never reused in a session. A value of fewer than 4 characters is not kept.
+- A tool that changes a file from text of the model calls `assertUnmasked` before it writes, or `***` would
+  replace the secret the file holds.
+- The variable is dropped when the session is archived and when the server stops; at most 20 per session, the
+  oldest first. The value stays hidden for the family until the server stops, at most 100 per family. A
+  number is never reused in a session. A value of fewer than 4 characters is not kept, and a secret question
+  has no options.
 
 ## Tool pipeline invariants
 

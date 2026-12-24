@@ -1,6 +1,8 @@
+import { randomBytes } from "node:crypto";
 import { mkdir, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
+import { SECRET_MASK } from "../../interaction/secretScrubber";
 import { sessionSecrets } from "../../interaction/SessionSecretService";
 import {
   Tool,
@@ -19,7 +21,6 @@ import { HarnessPtyService, type PtySessionViewLike } from "./pty.service";
 import {
   ShellService,
   buildShellCommand,
-  shellMarkers,
   type ShellDescriptor,
   type ShellMarkers,
 } from "../shell.service";
@@ -69,6 +70,13 @@ interface CapturedOutput {
   exitCode?: number;
   /** Working directory reported by the completion marker, when present. */
   cwd?: string;
+}
+
+/** Letters only: a PIN never matches them. */
+function randomMark(): string {
+  return Array.from(randomBytes(32), (byte) =>
+    String.fromCharCode((byte & 32) + 65 + (byte % 26))
+  ).join("");
 }
 
 function captureCwd(
@@ -329,7 +337,7 @@ export class PersistentBashTool extends Tool {
     }
     this.sessionRoots.set(owner, workspaceRoot);
     const cwd = await this.resolveCwd(context, undefined, workspaceRoot);
-    const marker = this.markersFor(owner);
+    const marker = await this.markersFor(owner);
     const startedAt = Date.now();
     let session = await this.ensureSession(owner, cwd, context);
     session = await this.writeCommand(
@@ -358,7 +366,7 @@ export class PersistentBashTool extends Tool {
         // The shell died before reporting completion; surface what it produced.
         this.sessions.delete(owner);
         const remainder = capture(snapshot, marker);
-        if (remainder?.cwd !== undefined) this.shell.setCwd(owner, remainder.cwd);
+        this.saveCwd(owner, remainder?.cwd);
         return this.render(
           remainder ?? partialCapture(snapshot, marker),
           status,
@@ -394,7 +402,7 @@ export class PersistentBashTool extends Tool {
         { timedOut: true }
       );
     }
-    if (captured.cwd !== undefined) this.shell.setCwd(owner, captured.cwd);
+    this.saveCwd(owner, captured.cwd);
     return this.render(captured, session, { timedOut: false });
   }
 
@@ -589,16 +597,18 @@ export class PersistentBashTool extends Tool {
     return spawned;
   }
 
-  /** Markers that the scrubbing of the session secrets leaves whole. */
-  private markersFor(owner: string): ShellMarkers {
-    const secrets = sessionSecrets();
-    let marker = shellMarkers("HARNESS_BASH");
-    // A short secret can be part of the random text; one inside the fixed text never fits.
-    for (let tries = 0; tries < 20; tries += 1) {
-      if (Object.values(secrets.redact(owner, marker)).join() === Object.values(marker).join()) break;
-      marker = shellMarkers("HARNESS_BASH");
+  /** Random markers with nothing fixed in them, drawn again while a secret matches one. */
+  private async markersFor(owner: string): Promise<ShellMarkers> {
+    for (;;) {
+      const marker = { start: randomMark(), end: `${randomMark()}:`, cwd: `${randomMark()}:` };
+      const shown = await sessionSecrets().redact(owner, marker);
+      if (Object.values(shown).join() === Object.values(marker).join()) return marker;
     }
-    return marker;
+  }
+
+  /** Remembers where the shell is, unless the name it reported hides a secret. */
+  private saveCwd(owner: string, cwd: string | undefined): void {
+    if (cwd !== undefined && !cwd.includes(SECRET_MASK)) this.shell.setCwd(owner, cwd);
   }
 
   private async readScrollback(owner: string, id: string): Promise<string> {

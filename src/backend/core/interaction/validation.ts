@@ -94,6 +94,11 @@ export function normalizeQuestions(raw: unknown): InteractionQuestion[] {
       );
     }
     const options = normalizeOptions(item.options, index);
+    if (item.secret && options) {
+      throw new InteractionValidationError(
+        `question ${index} cannot be secret and have options: you already know the labels. Ask for the secret as free text, without options`
+      );
+    }
     return {
       ...(item.id !== undefined ? { id: item.id } : {}),
       question: item.question,
@@ -160,9 +165,7 @@ export function validateQuestionAnswers(
       for (const value of item.selected as string[]) {
         if (!labels.has(value)) {
           throw new InteractionValidationError(
-            question.secret
-              ? `answer ${index} selected a value that is not a valid option`
-              : `answer ${index} selected "${value}" is not a valid option`
+            `answer ${index} selected "${value}" is not a valid option`
           );
         }
       }

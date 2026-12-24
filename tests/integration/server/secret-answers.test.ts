@@ -207,21 +207,42 @@ describe("harness server integration: a secret answer", () => {
     }
   });
 
-  it("does not repeat a wrong secret choice in the error", async () => {
+  it.each(["ask_user", "ask_user_question"])("%s refuses a secret question with options", async (tool) => {
     const sessionId = (await postJson<any>(`${base}/sessions`, { title: "choice" })).body.sessionId as string;
-    const interactions = Service.get<InteractionService>("harness-interactions");
-    const asked = await interactions.create({
-      sessionId,
-      kind: "question",
-      payload: { questions: [{ question: "Which?", secret: true, options: [{ label: "one" }] }] },
-    });
-    const error = await interactions
-      .submit(asked.id, { answer: { answers: [{ selected: [VALUE] }] } })
-      .then(() => undefined, (failure: Error) => failure);
-    expect(error?.message).toContain("not a valid option");
-    expect(error?.message).not.toContain(VALUE);
-    await interactions.cancel(asked.id);
+    const [result] = await Service.get<ToolRegistry>("harness-tools").execute(sessionId, [
+      {
+        id: "ask-options",
+        name: tool,
+        args: { questions: [{ question: "Which?", secret: true, options: [{ label: "one" }] }] },
+      },
+    ]);
+    expect(result.isError).toBe(true);
+    expect(result.error?.code).toBe("INVALID_QUESTION");
+    expect(result.content).toContain("cannot be secret and have options");
+    expect(await pendingOf[tool](sessionId)).toEqual([]);
   });
+
+  it.each(["harness-interactions", "harness-terminal-interactions"])(
+    "%s takes one of two answers sent together, and never keeps the reason",
+    async (key) => {
+      const sessionId = (await postJson<any>(`${base}/sessions`, { title: "twice" })).body.sessionId as string;
+      const interactions = Service.get<any>(key);
+      const asked = await interactions.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Password?", secret: true }] },
+      });
+      const submission = { answer: { answers: [{ selected: [], custom: VALUE }] }, reason: `it is ${VALUE}` };
+      const settled = await Promise.allSettled([
+        interactions.submit(asked.id, submission),
+        interactions.submit(asked.id, submission),
+      ]);
+      expect(settled.map((each) => each.status).sort()).toEqual(["fulfilled", "rejected"]);
+      expect(Object.keys(Service.get<any>("harness-session-secrets").environment(sessionId))).toHaveLength(1);
+      expect((await interactions.read(asked.id)).reason).toBeUndefined();
+      expect(contentsOf(root)).not.toContain(VALUE);
+    }
+  );
 
   it("is gone after an archive or a restart, and the next one gets another name", async () => {
     const secrets = Service.get<any>("harness-session-secrets");

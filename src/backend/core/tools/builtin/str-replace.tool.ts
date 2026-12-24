@@ -11,6 +11,7 @@ import {
 } from "../Tool";
 import type { SandboxPolicyResolver } from "../SandboxPolicy";
 import { assertSandboxWrite } from "../sandboxWrite";
+import { sessionSecrets } from "../../interaction/SessionSecretService";
 
 /**
  * @description Configuration for {@link StrReplaceTool}
@@ -154,6 +155,11 @@ export class StrReplaceTool extends Tool {
       },
       [{ path: service.resolve(requested), subject: `"${requested}"` }],
       context.writeGrant
+    );
+    await sessionSecrets().assertUnmasked(
+      context.sessionId,
+      approved ?? service.resolve(requested),
+      String(args.new_str ?? "")
     );
     const files = approved ? service.forApproved(approved) : service;
     const result = await files.edit(approved ?? requested, {

@@ -1,8 +1,9 @@
 import "reflect-metadata";
-import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import { spawn, type SpawnOptions } from "node:child_process";
 import { Service, service } from "@decaf-ts/core";
 import { HarnessError } from "../../../../shared/errors";
-import { scrubberFor, scrubStream } from "../../interaction/secretScrubber";
+import { sessionSecrets } from "../../interaction/SessionSecretService";
+import { scrubStream } from "../../interaction/secretScrubber";
 
 /** Status of a persistent PTY session. */
 export type PtySessionStatusLike =
@@ -98,15 +99,31 @@ export interface PtyRuntimeLike {
 /** Factory shape exported by the packaged integrations module. */
 export interface PtyModuleLike {
   PtySessionService: new (backend?: unknown) => PtyRuntimeLike;
-  createShellPtyBackend?: (type?: string, spawnFn?: typeof spawnScrubbed) => unknown;
+  createShellPtyBackend?: PtyBackendFactory;
 }
 
-/** Starts a program with the session secrets of its environment hidden in its output. */
-function spawnScrubbed(program: string, args: string[], options: SpawnOptions): ChildProcess {
-  const child = spawn(program, args, options);
-  scrubStream(child.stdout, scrubberFor(options.env));
-  scrubStream(child.stderr, scrubberFor(options.env));
-  return child;
+type PtyBackendFactory = (
+  type?: string,
+  spawnFn?: typeof spawn
+) => { type: string; spawn(spec: { owner: string }): Promise<unknown> };
+
+/** The packaged backend with the secrets of the owner hidden in the output of each program. */
+function scrubbedBackend(factory: PtyBackendFactory): ReturnType<PtyBackendFactory> {
+  return {
+    type: factory().type,
+    async spawn(spec) {
+      const secrets = sessionSecrets();
+      const stdout = await secrets.scrubber(spec.owner);
+      const stderr = await secrets.scrubber(spec.owner);
+      const start = (program: string, args: string[], options: SpawnOptions) => {
+        const child = spawn(program, args, options);
+        scrubStream(child.stdout, stdout);
+        scrubStream(child.stderr, stderr);
+        return child;
+      };
+      return factory(undefined, start as typeof spawn).spawn(spec);
+    },
+  };
 }
 
 export type PtyModuleLoader = () => Promise<PtyRuntimeLike>;
@@ -142,10 +159,7 @@ export async function loadPackagedPtyRuntime(): Promise<PtyRuntimeLike> {
   const factory = module.createShellPtyBackend;
   const backend =
     typeof factory === "function"
-      ? (factory as NonNullable<PtyModuleLike["createShellPtyBackend"]>)(
-          undefined,
-          spawnScrubbed
-        )
+      ? scrubbedBackend(factory as PtyBackendFactory)
       : undefined;
   return new (Constructor as PtyModuleLike["PtySessionService"])(backend);
 }

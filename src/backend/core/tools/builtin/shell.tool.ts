@@ -3,7 +3,7 @@ import { mkdir, realpath } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
 import { sessionSecrets } from "../../interaction/SessionSecretService";
-import { scrubberFor, scrubStream } from "../../interaction/secretScrubber";
+import { scrubStream, type SecretScrubber } from "../../interaction/secretScrubber";
 import { isPathInside } from "./fs.tool";
 import { normalizeStringArray } from "../string-array";
 import {
@@ -251,6 +251,7 @@ function runProcess(
   timeoutMs: number,
   maxOutputBytes: number,
   environment: NodeJS.ProcessEnv,
+  scrubbers: { stdout: SecretScrubber; stderr: SecretScrubber },
   signal?: AbortSignal,
   original?: string
 ): Promise<ShellRunResult> {
@@ -263,8 +264,8 @@ function runProcess(
       stdio: ["ignore", "pipe", "pipe"],
     });
 
-    scrubStream(child.stdout, scrubberFor(environment));
-    scrubStream(child.stderr, scrubberFor(environment));
+    scrubStream(child.stdout, scrubbers.stdout);
+    scrubStream(child.stderr, scrubbers.stderr);
 
     let stdout = "";
     let stderr = "";
@@ -500,6 +501,10 @@ export class ShellTool extends Tool {
       {
         ...scrubbedEnvironment(this.config.envAllowlist),
         ...sessionSecrets().environment(context.sessionId),
+      },
+      {
+        stdout: await sessionSecrets().scrubber(context.sessionId),
+        stderr: await sessionSecrets().scrubber(context.sessionId),
       },
       context.signal,
       confined ? argv[0] : undefined

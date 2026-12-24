@@ -1,7 +1,8 @@
 import "reflect-metadata";
 import { Service, service } from "@decaf-ts/core";
 import { HarnessError } from "../../../../shared/errors";
-import { scrubberFor } from "../../interaction/secretScrubber";
+import { sessionSecrets } from "../../interaction/SessionSecretService";
+import type { SecretScrubber } from "../../interaction/secretScrubber";
 
 export type JobStatusLike =
   | "running"
@@ -181,13 +182,14 @@ export async function loadPackagedJobModule(): Promise<JobModuleLike> {
 }
 
 /**
- * The same job with the session secrets of its environment hidden in its output, before the
- * registry keeps it or publishes it.
+ * The same job with the secrets of its owner hidden in its output, before the registry keeps it or
+ * publishes it.
  */
-function scrubbedSpec(spec: JobSpecLike, env?: NodeJS.ProcessEnv): JobSpecLike {
-  const stdout = scrubberFor(env);
-  const stderr = scrubberFor(env);
-  if (!stdout || !stderr) return spec;
+function scrubbedSpec(
+  spec: JobSpecLike,
+  stdout: SecretScrubber,
+  stderr: SecretScrubber
+): JobSpecLike {
   return {
     ...spec,
     run(job) {
@@ -240,11 +242,13 @@ export class HarnessJobService extends Service {
     caller?: string
   ): Promise<JobViewLike> {
     const { registry, createCommandSpec } = await this.resolved();
-    const spec = createCommandSpec({
-      ...input,
-      owner: input.owner ?? caller,
-    });
-    return registry.create(scrubbedSpec(spec, input.env));
+    const owner = input.owner ?? caller;
+    const spec = createCommandSpec({ ...input, owner });
+    if (owner === undefined) return registry.create(spec);
+    const secrets = sessionSecrets();
+    return registry.create(
+      scrubbedSpec(spec, await secrets.scrubber(owner), await secrets.scrubber(owner))
+    );
   }
 
   async list(caller?: string): Promise<JobViewLike[]> {
