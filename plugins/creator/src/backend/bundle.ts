@@ -24,7 +24,8 @@ import {
   CREATOR_PIPELINE_SERVICE_KEY,
   CreatorPipelineService,
 } from "./console/CreatorPipelineService.js";
-import { CreatorAuditEvent, CreatorRequest } from "./console/models.js";
+import { CreatorAuditEvent } from "./models/CreatorAuditEvent.js";
+import { CreatorRequest } from "./models/CreatorRequest.js";
 import type { CreatorPluginOperations } from "./console/types.js";
 import { createHarnessImproveTool } from "./tools/harness-improve.tool.js";
 
