@@ -5,6 +5,8 @@ description: Create, wire and enable a v2 plugin in the decaf harness (backend s
 
 # Harness plugin: create and use
 
+**Mandatory order**, root `AGENTS.md`, "Creating or changing a plugin": this skill before any file, then `references/decorators.md`, and the structure test when done.
+
 **This skill answers: what is a plugin and how does it declare itself?** How to make a component: `harness-ui-components`.
 How to make a settings page: `harness-settings`.
 

@@ -5,6 +5,8 @@ description: Build the settings page of a harness plugin - choose a model form o
 
 # Harness settings pages
 
+**Mandatory order**, root `AGENTS.md`, "Creating or changing a plugin": this skill before any file, then `../harness-plugin/references/decorators.md`, and the structure test when done.
+
 **This skill answers: how do I make a settings page?** What a plugin is and how it declares itself: `harness-plugin`. How to make a component: `harness-ui-components`.
 
 ## 1. Model or layout

@@ -130,10 +130,24 @@ Project-local skills live in `workdocs/ai/skills/<name>/SKILL.md`, next to the
 global skills (`<global-ai>/skills/`). Invoke them via the `Skill` tool; on
 "Unknown skill", read the `SKILL.md` at that path. **Project-local skills are
 mandatory:** always invoke the matching one before touching its area; its rules
-override the global skills where they differ. **Creating or changing a plugin always
-starts with `harness-plugin`; any screen or panel, with `harness-ui-components`; a
-feature with data and a screen, with both; a settings page or settings model, also with `harness-settings`.** The whole skill table is under
+override the global skills where they differ. The whole skill table is under
 [Frontend](#frontend-srcfrontend-rebuild-in-progress).
+
+### Creating or changing a plugin (mandatory, every time)
+
+Holds for a plugin, component, layout, model, panel or handler, new or existing, however small the change, and for delegated
+work: put these three steps in the prompt.
+
+1. **Before writing any file**, load the skill: `harness-plugin` always; `harness-ui-components` too for a component, screen
+   or panel; `harness-settings` too for a settings page or settings model. Then read
+   `workdocs/ai/skills/harness-plugin/references/decorators.md`: which decorators each file takes.
+2. **While writing**, never break the contract. Where it does not fit, stop and ask the owner. Never loosen a rule of the
+   test, nor add to its table of pending work, to make it pass.
+3. **When done**, run the structure test. It takes seconds, and the work is not done until it passes; the report says the result.
+
+```bash
+NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="structure/(plugin-structure|settings-layouts)"
+```
 
 ## Skills setup (creator plugin)
 

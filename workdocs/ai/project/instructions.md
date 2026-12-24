@@ -31,3 +31,5 @@ subject is `DECAF-895 <summary>`.
 - One contract of decorators per kind of file in a plugin (2026-12-23): the class that extends `HarnessLayoutModel` has only `@uislot`;
   its inner classes take `@uielement`, `@uislot` or `@uichild`; a position has one of them. The table and the reasons:
   skill `harness-plugin`, `references/decorators.md`.
+- Skill before, structure test after, for every change in a plugin (2026-12-23), delegated work included. The contract is never
+  broken: where it does not fit, ask the owner. The three steps: root `AGENTS.md`, "Creating or changing a plugin".
