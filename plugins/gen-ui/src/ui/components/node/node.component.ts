@@ -591,13 +591,15 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   }
 
   /**
-   * @description What the field named by the `filter` of a chart, a table or a list holds, in lower case; `''` for nothing
-   * to filter.
+   * @description What the field named by the `filter` of a chart, a table or a list shows, in lower case: its value, or its
+   * preset when it is empty, as the control does; `''` for nothing to filter.
    */
   readonly filterText = computed(() => {
     const id = (this.node() as { filter?: unknown }).filter;
     const fields = this.state().fields();
-    return typeof id === 'string' && Object.hasOwn(fields, id) ? String(fields[id]).trim().toLowerCase() : '';
+    if (typeof id !== 'string') return '';
+    const written = Object.hasOwn(fields, id) ? fields[id] : '';
+    return String(written || (this.state().presets().get(id) ?? '')).trim().toLowerCase();
   });
   /** @description Series colours of the kit in the current scheme. */
   private readonly chartKit = computed(
@@ -653,9 +655,11 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
       return { config: { nameField: 'label', valueField: 'value', donut: true }, colors: markColors(colors, kit) };
     }
     const axes = { xField: 'label', yField: 'value' };
-    // A line has one colour; the ones of its points are listed under it.
+    // A line has one colour; the ones of its points are listed under it, and so is a point alone, which has no line.
     if (raw.kind === 'line') {
-      const keys = rows.filter((row) => Boolean(row.color)).map((row) => ({ ...row, label: row.label.trim() }));
+      const keys = rows
+        .filter((row) => Boolean(row.color) || rows.length === 1)
+        .map((row) => ({ label: row.label.trim(), value: row.value, color: row.color ?? palette[0] ?? kit[0] }));
       return { config: { ...axes, area: true }, colors: palette.length ? [palette[0]!] : undefined, keys };
     }
     if (palette.length && !rows.some((row) => row.color)) {

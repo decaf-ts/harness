@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 import type { GenuiSpec as SharedSpec } from '../../shared/genui/spec';
 import { evaluateComputed } from '../../shared/genui/computed';
+import { walkGenuiNodes } from '../../shared/genui/walk-spec';
 import type { GenuiConditionState } from '../../shared/genui/conditions';
 import type { GenuiComputedCell, GenuiComputedRef, GenuiSpec } from './types';
 
@@ -142,6 +143,18 @@ export class GenuiBlockState {
     answers: this.answers(),
     multiAnswers: this.multiAnswers(),
   }));
+
+  /** What each control of the spec shows before the user changes it, by field id; never a password. */
+  readonly presets = computed<ReadonlyMap<string, string>>(() => {
+    const presets = new Map<string, string>();
+    walkGenuiNodes(this.spec() as unknown as SharedSpec, (node) => {
+      const { type, id, value, inputType, options, selected } = node as unknown as Record<string, unknown>;
+      if (typeof id !== 'string' || inputType === 'password') return;
+      if (type === 'select' && Array.isArray(options)) presets.set(id, String(options[selected as number] ?? ''));
+      else if (['input', 'textarea', 'segmented-control', 'slider'].includes(String(type))) presets.set(id, String(value ?? ''));
+    });
+    return presets;
+  });
 
   private readonly evaluation = computed(() => evaluateComputed(this.spec() as unknown as SharedSpec, { ...this.fields(), ...this.numericValues() }));
 

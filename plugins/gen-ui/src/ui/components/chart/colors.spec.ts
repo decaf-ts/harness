@@ -208,6 +208,18 @@ describe('the colours a spec gives its data', () => {
     expect((await draw({ type: 'chart', kind: 'line', data: PLAIN })).options.chart.type).toBe('area');
   });
 
+  it('lists the only point of a line with only data', async () => {
+    const texts = (root: HTMLElement) =>
+      [...root.querySelectorAll<HTMLElement>('[data-slot="keys"] li')].map((key) => [
+        key.textContent!.trim(),
+        key.querySelector('span')!.style.backgroundColor,
+      ]);
+    const data = PLAIN.slice(0, 1);
+    expect(texts((await draw({ type: 'chart', kind: 'line', data, palette: [BLUE] })).root)).toEqual([['A: 1', BLUE]]);
+    expect(texts((await draw({ type: 'chart', kind: 'line', data })).root).map(([text]) => text)).toEqual(['A: 1']);
+    expect(texts((await draw({ type: 'chart', kind: 'line', data: PLAIN })).root)).toEqual([]);
+  });
+
   it('filters the data of a chart by the text of its field, and an unknown or empty field keeps all', async () => {
     const node = { type: 'chart', kind: 'donut', data: PLAIN, filter: 'q' };
     expect((await draw(node, { q: 'b' })).options.labels).toEqual(['B']);

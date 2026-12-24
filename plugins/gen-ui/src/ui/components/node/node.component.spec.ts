@@ -442,6 +442,35 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect(rows(all)).toHaveLength(3);
   });
 
+  it.each([
+    ['select', { type: 'select', id: 'q', options: ['Porto', 'Lisboa'], selected: 0 }],
+    ['input', { type: 'input', id: 'q', value: 'Porto' }],
+    ['segmented control', { type: 'segmented-control', id: 'q', options: ['Porto', 'Lisboa'], value: 'Porto' }],
+  ])('filters from the start by the preset of a %s, until the user changes it', (_name, control) => {
+    const table = { type: 'table', columns: ['City'], rows: [['Porto'], ['Lisboa']], filter: 'q' } as unknown as GenuiNode;
+    const state = new GenuiBlockState();
+    state.configure(
+      { items: [{ type: 'row', items: [control as unknown as GenuiNode] }, table] },
+      { sessionId: 's', blockId: 'b', specId: '1' },
+      new Set()
+    );
+    const fixture = mountNode(table, state);
+    const rows = () => [...el(fixture).querySelectorAll('tbody tr')].map((row) => row.textContent!.trim());
+    expect(rows()).toEqual(['Porto']);
+
+    state.setField('q', 'Lisboa');
+    fixture.detectChanges();
+    expect(rows()).toEqual(['Lisboa']);
+  });
+
+  it('never filters by the preset of a password', () => {
+    const list = { type: 'list', items: ['a', 'b'], filter: 'q' } as unknown as GenuiNode;
+    const state = new GenuiBlockState();
+    const secret = { type: 'input', id: 'q', inputType: 'password', value: 'a' } as unknown as GenuiNode;
+    state.configure({ items: [secret, list] }, { sessionId: 's', blockId: 'b', specId: '1' }, new Set(['q']));
+    expect(el(mountNode(list, state)).querySelectorAll('li')).toHaveLength(2);
+  });
+
   it('draws an icon node with the icon component', async () => {
     const root = await drawn({ type: 'icon', name: 'Check', tone: 'success', size: 24, tile: true, label: 'Done' });
     const icon = root.querySelector('ngx-decaf-harness-gen-ui-icon [role="img"]')!;

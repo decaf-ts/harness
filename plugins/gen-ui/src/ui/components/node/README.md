@@ -86,7 +86,7 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
   several have not. A point with a gap at both sides has no line and no marker, so it is listed under the chart
   (`chartKeys`). A donut reads only `data`. With only `data`, `palette` gives a colour by slice, and its first one to the bars
   or the line. The table for screen readers is the one of the library: it stops at 200 rows and its caption says so.
-- **Filter:** `filter` of a chart, a table or a list names a field of the block. Only what has its text stays: a category, a
+- **Filter:** `filter` of a chart, a table or a list names a field of the block; a control with a preset filters from the start. Only what has its text stays: a category, a
   row (`filterColumn` for one column) or an entry. The total and the copy of a table follow it; tables and lists say how
   many are left in a `role="status"` line.
 - **Icons:** the `icon` node goes to `ngx-decaf-harness-gen-ui-icon`; `button.icon` and `badge.icon` are a text or an
