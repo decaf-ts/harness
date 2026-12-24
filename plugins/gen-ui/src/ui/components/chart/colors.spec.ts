@@ -185,4 +185,74 @@ describe('the colours a spec gives its data', () => {
       ['C: 3', BLUE],
     ]);
   });
+
+  describe('chart with series', () => {
+    const Q = (...points: [string, unknown][]) => points.map(([label, value]) => ({ label, value }));
+    const SERIES = [
+      { label: 'Plan', data: Q(['Q1', 1], ['Q3', 3]) },
+      { label: 'Done', data: Q(['Q1', 4], ['Q2', 5], ['Q3', 6], ['Q4', 7]) },
+    ];
+    const DRAWN = [
+      { name: 'Plan', data: [1, null, 3, null] },
+      { name: 'Done', data: [4, 5, 6, 7] },
+    ];
+    type Full = Built & { legend: { show: boolean }; plotOptions?: { bar: { horizontal: boolean } } };
+
+    it.each([
+      ['grouped', {}, false, false],
+      ['stacked', { stacked: true }, true, false],
+      ['horizontal', { horizontal: true }, false, true],
+      ['stacked and horizontal', { stacked: true, horizontal: true }, true, true],
+    ])('draws %s bars with every category in order, and a legend', async (_name, flags, stacked, horizontal) => {
+      const options = (await draw({ type: 'chart', kind: 'bars', data: [], series: SERIES, ...flags })).options as Full;
+
+      expect(options.series).toEqual(DRAWN);
+      expect(options.xaxis!.categories).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+      expect([options.chart.stacked, options.plotOptions!.bar.horizontal, options.legend.show]).toEqual([stacked, horizontal, true]);
+    });
+
+    it('draws one line by series without `data`, with a legend from two on and no fill', async () => {
+      const several = (await draw({ type: 'chart', kind: 'line', series: SERIES, stacked: true })).options as Full;
+      expect([several.series, several.chart.type, several.legend.show]).toEqual([DRAWN, 'line', true]);
+
+      const one = (await draw({ type: 'chart', kind: 'line', series: [SERIES[1]] })).options as Full;
+      expect(one.legend.show).toBe(false);
+    });
+
+    it('takes the colour of the series, then of the palette, then of the kit', async () => {
+      const coloured = [{ ...SERIES[0], color: RED }, SERIES[1]];
+      expect((await draw({ type: 'chart', series: coloured, palette: ['x', BLUE] })).options.colors).toEqual([RED, BLUE]);
+      expect((await draw({ type: 'chart', series: coloured })).options.colors).toEqual([RED, KIT_SERIES.light[1]]);
+    });
+
+    it('leaves a gap for a value it cannot read, resolves a computed one and keeps repeated names apart', async () => {
+      const series = [
+        { label: 'S', data: Q(['a', null], ['b', 'x'], ['c', { $computed: 'none' }], ['c', 2]) },
+        { label: 'S', data: [null, { value: 3 }] },
+        null,
+        { label: 'T' },
+      ];
+      const { options } = await draw({ type: 'chart', series });
+      const drawn = options.series as { name: string; data: (number | null)[] }[];
+
+      expect(drawn.map((entry) => entry.name.trim())).toEqual(['S', 'S', 'T']);
+      expect(drawn.map((entry) => entry.data)).toEqual([
+        [null, null, null, 2, null],
+        [null, null, null, null, 3],
+        [null, null, null, null, null],
+      ]);
+    });
+
+    it('lists every value in the table for screen readers', async () => {
+      const { root } = await draw({ type: 'chart', series: SERIES });
+      const cells = [...root.querySelectorAll('tbody tr')].map((row) => [...row.children].map((cell) => cell.textContent!.trim()));
+      expect(cells).toContainEqual(['Q2', '5', 'Done']);
+      expect(cells).toHaveLength(8);
+    });
+
+    it('a donut ignores the series', async () => {
+      const { options } = await draw({ type: 'chart', kind: 'donut', data: PLAIN, series: SERIES });
+      expect(options.series).toEqual([1, 2, 3]);
+    });
+  });
 });

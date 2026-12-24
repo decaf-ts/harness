@@ -136,12 +136,30 @@ const EXAMPLES: ReadonlyArray<readonly [string, string, GenuiSpec['items']]> = [
       ],
     },
   ]],
-  // No `series` or `stacked` here: the `chart` node draws only `data`, so a series-only chart is empty.
-  ['chart', 'Charts: bars, horizontal bars, a line and a donut.', [
+  ['chart', 'Charts: bars, horizontal bars, a line and a donut; then grouped bars, stacked bars and several lines.', [
     { type: 'chart', kind: 'bars', data: WEEK, palette: ['#3b5bdb', '#2b8a3e'] },
     { type: 'chart', kind: 'bars', horizontal: true, data: WEEK },
     { type: 'chart', kind: 'line', data: WEEK.map((point) => (point.label === 'Thu' ? { ...point, color: '#e8590c' } : point)) },
     { type: 'chart', kind: 'donut', data: WEEK },
+    note('Grouped bars'),
+    { type: 'chart', kind: 'bars', data: [], series: TWO_SERIES },
+    note('Grouped horizontal bars with a palette'),
+    { type: 'chart', kind: 'bars', horizontal: true, data: [], series: TWO_SERIES, palette: ['#3b5bdb', '#2b8a3e'] },
+    note('Stacked bars'),
+    { type: 'chart', kind: 'bars', stacked: true, data: [], series: TWO_SERIES },
+    note('Stacked horizontal bars'),
+    { type: 'chart', kind: 'bars', stacked: true, horizontal: true, data: [], series: TWO_SERIES },
+    note('Lines; the store is closed on Tuesday and opens on Friday'),
+    {
+      type: 'chart',
+      kind: 'line',
+      data: [],
+      series: [
+        { label: 'Online', data: WEEK },
+        { label: 'Store', data: [{ label: 'Mon', value: 9 }, { label: 'Wed', value: 14 }, { label: 'Thu', value: 11 }, { label: 'Fri', value: 20 }] },
+        { label: 'Phone', color: '#e8590c', data: WEEK.map(({ label, value }) => ({ label, value: Math.round(value / 3) })) },
+      ],
+    },
   ]],
   ['checkbox', 'A checked and an unchecked checkbox.', [
     { type: 'checkbox', label: 'Send the receipt', checked: true },

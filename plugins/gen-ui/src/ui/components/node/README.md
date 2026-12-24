@@ -37,7 +37,7 @@ media service's dark palette; its stylesheet keeps only the `:host` geometry.
 | `copied`          | `null`    | Signal; key of the most recently copied value.                                    |
 | `localRadio`      | `null`    | Signal; ungrouped radio selection.                                                |
 | `chartFailed` | `false` | Signal; the chart or ring of the node failed to load or draw and shows `chart.failed`. |
-| `chartRows`, `chartColors`, `chartConfig`, `ringRows` | Computed | Inputs of the Apex charts of the node. Series colours are given when the spec colours a datum (`chart-view`, `markColors`); `chartKeys` lists the point colours of a line. |
+| `chartRows`, `chartColors`, `chartConfig`, `ringRows` | Computed | Inputs of the Apex charts of the node. Series colours are given when the spec colours a datum (`chart-view`, `markColors`); `chartKeys` lists the point colours of a line. With `series` the rows are one by category and series. |
 | `uid`             | Generated | `dcf-genui-node-<random>` `IDecafComponent` instance id.                          |
 | `className`       | `''`      | Caller classes appended to the root slot.                                         |
 | `elementClass`    | Computed  | Root slot plus caller classes, bound on the root `div`.                           |
@@ -79,6 +79,10 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 - **Submit:** the persisted payload excludes secret (`inputType: "password"`) field ids; a grouped
   radio/choice question is gradeable only as a single choice.
 - **Quiz:** grading is local (`gradeQuiz`), never persisted.
+- **Charts:** a non-empty `series` wins over `data` and draws grouped bars, stacked ones with `stacked`, or one line by
+  series (`seriesRows` of `chart-view`). Series may have different categories: they are merged in order and a missing
+  value is a gap, never a zero. Colour: the one of the series, else of its place in `palette`, else the kit. Bars always
+  show the legend, lines from two on. A donut reads only `data`. The table for screen readers is the one of the library.
 - **Icons:** the `icon` node goes to `ngx-decaf-harness-gen-ui-icon`; `button.icon` and `badge.icon` are a text or an
   emoji drawn before the label and hidden from assistive technology.
 - **Unknown type:** renders the localized `block.fallback` message carrying the type.

@@ -42,6 +42,9 @@ A `panel: true` fence publishes its spec to `GenuiPanelService` instead of rende
 The `file-tree` kind is rendered by `DcfHarnessGenUiFileTreeComponent` (`components/file-tree/`), exported from the
 entry point: folders that open and close with local state, with the look of the tree of the Files tab.
 
+The `chart` kind stays in the node renderer, over the Apex charts of the library: `data` for one series or a donut,
+`series` for grouped bars, stacked bars (`stacked`) or several lines, `horizontal` for bars.
+
 The `icon` kind is rendered by `DcfHarnessGenUiIconComponent` (`components/icon/`): 64 icons come with the entry point, the
 whole set of 749 loads on first use, and an unknown name draws a dot. The names are in `skills/genui/ICON-NAMES.md`.
 

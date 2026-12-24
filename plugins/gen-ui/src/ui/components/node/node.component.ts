@@ -52,11 +52,11 @@ import type {
 } from './theme';
 import { genuiNodeTheme } from './theme';
 import { GenuiI18nService } from '../../services/genui-i18n';
-import { distinctLabels, KIT_SERIES, markColors, paintRows } from '../../helpers/chart-view';
+import { distinctLabels, KIT_SERIES, markColors, paintRows, seriesRows } from '../../helpers/chart-view';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
 import { type GenuiBlockState } from '../../helpers/render-context';
 import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
-import { type GenuiChartDatum, type GenuiNode, type GenuiQuizOption, type TableCellType } from '../../helpers/types';
+import { type GenuiChartDatum, type GenuiComputedRef, type GenuiNode, type GenuiQuizOption, type TableCellType } from '../../helpers/types';
 import { DcfHarnessGenUiDiagramComponent } from '../diagram/diagram.component';
 import { DcfHarnessGenUiFileTreeComponent } from '../file-tree/file-tree.component';
 import { DcfHarnessGenUiIconComponent } from '../icon/icon.component';
@@ -588,8 +588,23 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
     return this.loose(node).mode === 'stack' ? this.theme.compareStack : this.theme.compareSide;
   }
 
-  /** @description Rows of the chart node, a category each, stable while its data and computed values do not change. */
-  readonly chartRows = computed(() => {
+  /** @description Series colours of the kit in the current scheme. */
+  private readonly chartKit = computed(
+    () => KIT_SERIES[this.enableDarkMode() && this.mediaService.isDarkModeSignal() ? 'dark' : 'light']
+  );
+  /** @description The series of a chart of bars or lines, `null` for one that has only `data`; a donut never has series. */
+  private readonly chartSeries = computed(() => {
+    const raw = this.loose(this.node()) as LooseNode & { kind?: string; series?: unknown; palette?: unknown };
+    if (raw.kind === 'donut' || !Array.isArray(raw.series) || raw.series.length === 0) return null;
+    return seriesRows(raw.series, raw.palette, (value) => this.chartValue(value), this.chartKit());
+  });
+  /**
+   * @description Rows of the chart node, a category each (one by series when it has `series`), stable while its data and
+   * computed values do not change.
+   */
+  readonly chartRows = computed((): { label: string; value: number | null; color?: string; series?: string }[] => {
+    const series = this.chartSeries();
+    if (series) return series.rows;
     const rows = this.chartData(this.node());
     // A slice is drawn by row; a bar or a point is drawn by category, so each row needs its own.
     if ((this.loose(this.node()) as LooseNode & { kind?: string }).kind === 'donut') return rows;
@@ -598,10 +613,17 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   });
   /** @description Configuration and colours of the chart node, the colours the spec gives included. */
   private readonly chartDrawing = computed(() => {
-    const raw = this.loose(this.node()) as LooseNode & { kind?: string };
+    const raw = this.loose(this.node()) as LooseNode & { kind?: string; stacked?: boolean };
+    const series = this.chartSeries();
+    if (series) {
+      const line = raw.kind === 'line';
+      const shape = line ? { area: false } : { horizontal: raw.horizontal === true, stack: raw.stacked === true };
+      const legend = !line || series.count > 1;
+      return { config: { xField: 'label', yField: 'value', seriesField: 'series', legend, ...shape }, colors: series.colors };
+    }
     const rows = this.chartRows();
     const colors = rows.map((row) => row.color);
-    const kit = KIT_SERIES[this.enableDarkMode() && this.mediaService.isDarkModeSignal() ? 'dark' : 'light'];
+    const kit = this.chartKit();
     if (raw.kind === 'donut') {
       return { config: { nameField: 'label', valueField: 'value', donut: true }, colors: markColors(colors, kit) };
     }
@@ -1203,6 +1225,16 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
     const points = this.sparkPoints(values);
     if (points === '') return '';
     return `M 0,24 L ${points.split(' ').join(' L ')} L 96,24 Z`;
+  }
+
+  /**
+   * @description Read one value of a series
+   * @param {unknown} value The authored value, or a computed ref.
+   * @returns {number|null} The number, or `null` for a gap when there is none.
+   */
+  private chartValue(value: unknown): number | null {
+    const read = value !== null && typeof value === 'object' ? this.state().resolveComputedRef(value as GenuiComputedRef) : value;
+    return read === null || read === undefined || !Number.isFinite(Number(read)) ? null : Number(read);
   }
 
   /**

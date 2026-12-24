@@ -4,6 +4,7 @@
  * @summary Pure conversion, no Angular and no chart engine. The node keeps the type name `echart`, which saved
  * conversations hold.
  */
+import { GENUI_LIMITS } from "../../shared/genui/runtime/limits";
 
 /** Apex chart family of `@decaf-ts/for-angular/charts` used for a preset. */
 export type ChartFamily = "bar" | "line" | "pie" | "radar" | "radial" | "scatter" | "funnel" | "heatmap" | "treemap";
@@ -99,6 +100,66 @@ export function paintRows(
   return {
     config: { seriesField: field, stack: true, legend: false },
     colors: markColors([...byCategory.values()], kit) as string[],
+  };
+}
+
+/** One row of a chart of several series; a series without the category has no value there. */
+export interface ISeriesRow {
+  label: string;
+  value: number | null;
+  series: string;
+}
+
+/**
+ * @description One list of categories for series that do not all have the same ones.
+ * @summary A category goes before the next one of its own series that is already placed, else after the previous one, so
+ * Q1, Q3 and Q1, Q2, Q3 give Q1, Q2, Q3.
+ * @param {string[][]} lists - The categories of each series, in order, with none repeated inside a series.
+ * @return {string[]} Every category once.
+ */
+function mergeCategories(lists: string[][]): string[] {
+  const merged: string[] = [];
+  for (const list of lists) {
+    list.forEach((label, index) => {
+      if (merged.includes(label)) return;
+      const next = list.slice(index + 1).find((later) => merged.includes(later));
+      if (next !== undefined) merged.splice(merged.indexOf(next), 0, label);
+      else if (index > 0) merged.splice(merged.indexOf(list[index - 1]!) + 1, 0, label);
+      else merged.push(label);
+    });
+  }
+  return merged;
+}
+
+/**
+ * @description The rows and colours of the `series` of a `chart` node.
+ * @summary Every series has a row for every category, so that the library keeps the order of both. The colour of a series
+ * wins over the one of its place in `palette`, which wins over the kit.
+ * @param {unknown} series - The series as written.
+ * @param {unknown} palette - The palette as written.
+ * @param {function(unknown): number|null} value - Reads an authored value, computed references included.
+ * @param {string[]} kit - The series colours of the kit in the current scheme.
+ * @return {Object} The rows, how many series they have and the colours, `undefined` for those of the kit.
+ */
+export function seriesRows(
+  series: unknown,
+  palette: unknown,
+  value: (raw: unknown) => number | null,
+  kit: readonly string[]
+): { rows: ISeriesRow[]; count: number; colors: string[] | undefined } {
+  const drawn = records<{ label?: string; color?: string; data?: unknown }>(series).slice(0, GENUI_LIMITS.maxPlotSeries);
+  const names = distinctLabels(drawn.map((entry) => entry.label ?? ""));
+  const points = drawn.map((entry) => datums(entry.data).slice(0, GENUI_LIMITS.maxChartPoints));
+  const labels = points.map((data) => distinctLabels(data.map((datum) => datum.label)));
+  const values = points.map((data, index) => new Map(data.map((datum, at) => [labels[index]![at], value(datum.value)])));
+  const categories = mergeCategories(labels);
+  const listed: string[] = Array.isArray(palette) ? palette : [];
+  return {
+    rows: names.flatMap((name, index) =>
+      categories.map((label) => ({ label, value: values[index]!.get(label) ?? null, series: name }))
+    ),
+    count: names.length,
+    colors: markColors(drawn.map((entry, index) => entry.color ?? listed[index % listed.length]), kit),
   };
 }
 
