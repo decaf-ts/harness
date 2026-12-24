@@ -127,7 +127,7 @@ describe('DcfHarnessProvidersQuotaComponent', () => {
       [{ status: 'unsupported' }, text.quotaUnsupported],
       [{ status: 'unauthorized' }, text.quotaUnauthorized],
       [{ status: 'unavailable' }, text.quotaUnavailable],
-      [{ status: 'ok', stale: true }, text.quotaStale],
+      [{ status: 'ok', stale: true, windows: [{ kind: '5h', usedPercent: 40 }] }, text.quotaStale],
     ] as const;
     expect(new Set(answers.map(([, message]) => message)).size).toBe(4);
     for (const [answer, message] of answers) {
@@ -137,5 +137,12 @@ describe('DcfHarnessProvidersQuotaComponent', () => {
       await until(() => expect(status()).toBe(message));
       expect(cli['usage']).toHaveBeenLastCalledWith('claude', true);
     }
+    // A stale answer keeps its windows under the note.
+    expect(root().querySelectorAll('[data-testid="cli-quota-row"]')).toHaveLength(1);
+
+    cli['get'].mockResolvedValue({ ...view, signedIn: false });
+    await TestBed.inject(DcfHarnessProvidersCliService).load();
+    await until(() => expect(status()).toBe(text.quotaSignIn));
+    expect(find('[data-testid="cli-quota-row"]')).toBeNull();
   });
 });
