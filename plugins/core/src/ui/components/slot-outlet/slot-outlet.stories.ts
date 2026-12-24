@@ -50,6 +50,8 @@ function populatedRegistry(): SlotRegistry {
 const meta: Meta<DcfHarnessSlotOutletComponent> = {
   title: 'Libraries/Slots/Outlet',
   component: DcfHarnessSlotOutletComponent,
+  // The payload class of the outlet is exported for the spec beside this file, not a story.
+  excludeStories: ['StorySlotEntryComponent'],
   ...getStoryMeta([StorySlotEntryComponent], [{ provide: SLOT_REGISTRY, useFactory: populatedRegistry }], {
     args: {
       name: 'chat.composer.toolbar',

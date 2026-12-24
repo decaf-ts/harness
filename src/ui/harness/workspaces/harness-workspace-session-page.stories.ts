@@ -91,12 +91,12 @@ export const SessionSwitch: Story = {
   name: 'Session switch',
   play: async ({ canvasElement }) => {
     const second = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="workspace-session-session-ops-2"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="workspace-session-session-ops-2"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     await userEvent.click(second);
-    await waitFor(() => expect(second.classList.contains('is-active')).toBe(true));
+    await waitFor(() => expect(second.getAttribute('aria-current')).toBe('true'));
   },
 };
 
@@ -106,9 +106,9 @@ export const GraphTab: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('ngx-decaf-run-graph-mini')).not.toBeNull()
     );
-    expect(canvasElement.querySelector('[data-testid="workspace-session-tab-graph"]')?.classList.contains('is-active')).toBe(
-      true
-    );
+    expect(
+      canvasElement.querySelector('[data-testid="workspace-session-tab-graph"] button')?.getAttribute('aria-selected')
+    ).toBe('true');
   },
 };
 
@@ -123,14 +123,14 @@ export const FilesAndChecksTabs: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-testid="workspace-session-tool-apply_patch"]')).not.toBeNull()
     );
-    await userEvent.click(canvasElement.querySelector('[data-testid="workspace-session-tab-files"]') as HTMLButtonElement);
+    await userEvent.click(canvasElement.querySelector('[data-testid="workspace-session-tab-files"] button') as HTMLButtonElement);
     await waitFor(() => {
       const changed = canvasElement.querySelector('[data-testid="workspace-session-changed"]');
       expect(changed?.textContent).toContain('src/app.ts');
       expect(changed?.textContent).toContain('+1');
       expect(changed?.textContent).toContain('-1');
     });
-    await userEvent.click(canvasElement.querySelector('[data-testid="workspace-session-tab-checks"]') as HTMLButtonElement);
+    await userEvent.click(canvasElement.querySelector('[data-testid="workspace-session-tab-checks"] button') as HTMLButtonElement);
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-testid="workspace-session-check"]')?.textContent).toContain('npm test')
     );
@@ -141,7 +141,7 @@ export const UsageTab: Story = {
   name: 'Usage tab',
   play: async ({ canvasElement }) => {
     const tab = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="workspace-session-tab-usage"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="workspace-session-tab-usage"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });

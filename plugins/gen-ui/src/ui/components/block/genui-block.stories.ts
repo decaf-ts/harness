@@ -72,11 +72,11 @@ type Story = StoryObj<DcfHarnessGenUiBlockComponent>;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    expect(canvasElement.querySelector('.genui-block__header')).not.toBeNull();
-    expect(canvasElement.querySelector('.genui-block__badge')?.textContent?.trim()).toBe('Panel');
-    expect(canvasElement.querySelector('.genui-block__title')?.textContent).toContain('Release overview');
-    expect(canvasElement.querySelector('.genui-text')).not.toBeNull();
-    expect(canvasElement.querySelector('.genui-provenance')).toBeNull();
+    expect(canvasElement.querySelector('[data-slot="header"]')).not.toBeNull();
+    expect(canvasElement.querySelector('[data-slot="header"] [data-slot="badge"]')?.textContent?.trim()).toBe('Panel');
+    expect(canvasElement.querySelector('[data-slot="header"] [data-slot="title"]')?.textContent).toContain('Release overview');
+    expect(canvasElement.querySelector('[data-testid="genui-text"]')).not.toBeNull();
+    expect(canvasElement.querySelector('ngx-decaf-harness-gen-ui-action-provenance [data-slot="root"]')).toBeNull();
   },
 };
 
@@ -86,11 +86,11 @@ export const Panel: Story = {
     spec: PANEL_SPEC,
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.genui-block__panel-hint')).not.toBeNull());
-    expect(canvasElement.querySelector('.genui-block__panel-hint')?.textContent).toContain(
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="panel-hint"]')).not.toBeNull());
+    expect(canvasElement.querySelector('[data-slot="panel-hint"]')?.textContent).toContain(
       'This block is rendered in the session panel.'
     );
-    expect(canvasElement.querySelector('.genui-block__items')).toBeNull();
+    expect(canvasElement.querySelector('[data-slot="items"]')).toBeNull();
     expect(canvasElement.querySelector('ngx-decaf-harness-gen-ui-node')).toBeNull();
   },
 };
@@ -101,7 +101,7 @@ export const ActionProvenance: Story = {
     spec: ACTION_SPEC,
   },
   play: async ({ canvasElement }) => {
-    const button = canvasElement.querySelector('.genui-button') as HTMLButtonElement | null;
+    const button = canvasElement.querySelector('[data-testid="genui-button"] button') as HTMLButtonElement | null;
     expect(button).not.toBeNull();
     const guard = (event: Event): void => event.preventDefault();
     canvasElement.addEventListener('click', guard, true);
@@ -111,9 +111,9 @@ export const ActionProvenance: Story = {
       canvasElement.removeEventListener('click', guard, true);
     }
     await waitFor(() =>
-      expect(canvasElement.querySelector('.genui-provenance')?.getAttribute('data-status')).toBe('sent')
+      expect(canvasElement.querySelector('ngx-decaf-harness-gen-ui-action-provenance [data-slot="root"]')?.getAttribute('data-status')).toBe('sent')
     );
-    expect(canvasElement.querySelector('.genui-provenance__name')?.textContent?.trim()).toBe('approve');
+    expect(canvasElement.querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('approve');
     await waitFor(() => expect(action).toHaveBeenCalled());
   },
 };
@@ -124,7 +124,7 @@ export const Empty: Story = {
     spec: EMPTY_SPEC,
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.genui-block__items')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="items"]')).not.toBeNull());
     expect(canvasElement.querySelectorAll('ngx-decaf-harness-gen-ui-node')).toHaveLength(0);
   },
 };

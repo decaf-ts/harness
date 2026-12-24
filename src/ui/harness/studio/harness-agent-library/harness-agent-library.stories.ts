@@ -39,14 +39,14 @@ export const Selection: Story = {
   name: 'Selection',
   play: async ({ canvasElement }) => {
     const card = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="studio-agent-ops-triage"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="studio-agent-ops-triage"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     await userEvent.click(card);
     await waitFor(() => {
       expect(card.getAttribute('aria-pressed')).toBe('true');
-      const name = canvasElement.querySelector('[data-testid="agent-name-input"]') as HTMLInputElement | null;
+      const name = canvasElement.querySelector('[data-testid="agent-name-input"] input') as HTMLInputElement | null;
       expect(name?.value).toBe('Ops Triage Specialist');
     });
   },
@@ -56,7 +56,7 @@ export const Filter: Story = {
   name: 'Filter agents',
   play: async ({ canvasElement }) => {
     const search = await waitFor(() => {
-      const input = canvasElement.querySelector('[data-testid="studio-agent-search"]') as HTMLInputElement | null;
+      const input = canvasElement.querySelector('[data-testid="studio-agent-search"] input') as HTMLInputElement | null;
       expect(input).not.toBeNull();
       return input as HTMLInputElement;
     });
@@ -72,15 +72,15 @@ export const NewProfile: Story = {
   name: 'New profile',
   play: async ({ canvasElement }) => {
     const trigger = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="studio-agent-new"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="studio-agent-new"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     await userEvent.click(trigger);
     await waitFor(() => {
-      const name = canvasElement.querySelector('[data-testid="agent-name-input"]') as HTMLInputElement | null;
+      const name = canvasElement.querySelector('[data-testid="agent-name-input"] input') as HTMLInputElement | null;
       expect(name?.value).toBe('');
-      const run = canvasElement.querySelector('[data-testid="agent-test-run"]') as HTMLButtonElement | null;
+      const run = canvasElement.querySelector('[data-testid="agent-test-run"] button') as HTMLButtonElement | null;
       expect(run?.disabled).toBe(true);
     });
   },
@@ -90,13 +90,13 @@ export const Save: Story = {
   name: 'Save',
   play: async ({ canvasElement }) => {
     const name = await waitFor(() => {
-      const input = canvasElement.querySelector('[data-testid="agent-name-input"]') as HTMLInputElement | null;
+      const input = canvasElement.querySelector('[data-testid="agent-name-input"] input') as HTMLInputElement | null;
       expect(input?.value).toBe('Ops Orchestrator');
       return input as HTMLInputElement;
     });
     await userEvent.clear(name);
     await userEvent.type(name, 'Ops Orchestrator v2');
-    const save = canvasElement.querySelector('[data-testid="agent-save"]') as HTMLButtonElement;
+    const save = canvasElement.querySelector('[data-testid="agent-save"] button') as HTMLButtonElement;
     await userEvent.click(save);
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-testid="studio-agent-status"]')?.textContent).toContain('Saved')
@@ -108,7 +108,7 @@ export const Publish: Story = {
   name: 'Publish',
   play: async ({ canvasElement }) => {
     const publish = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="agent-publish"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="agent-publish"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });

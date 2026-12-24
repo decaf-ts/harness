@@ -57,9 +57,9 @@ export const Validation: Story = {
   name: 'Validation',
   args: { agent: undefined },
   play: async ({ canvasElement, args }) => {
-    const publish = canvasElement.querySelector('[data-testid="agent-publish"]') as HTMLButtonElement;
+    const publish = canvasElement.querySelector('[data-testid="agent-publish"] button') as HTMLButtonElement;
     expect(publish.disabled).toBe(true);
-    await userEvent.click(canvasElement.querySelector('[data-testid="agent-save"]') as HTMLButtonElement);
+    await userEvent.click(canvasElement.querySelector('[data-testid="agent-save"] button') as HTMLButtonElement);
     await waitFor(() => expect(args.save).toHaveBeenCalled());
   },
 };
@@ -67,10 +67,10 @@ export const Validation: Story = {
 export const Save: Story = {
   name: 'Save',
   play: async ({ canvasElement, args }) => {
-    const nameInput = canvasElement.querySelector('[data-testid="agent-name-input"]') as HTMLInputElement;
+    const nameInput = canvasElement.querySelector('[data-testid="agent-name-input"] input') as HTMLInputElement;
     await userEvent.clear(nameInput);
     await userEvent.type(nameInput, 'Ops Orchestrator Updated');
-    await userEvent.click(canvasElement.querySelector('[data-testid="agent-save"]') as HTMLButtonElement);
+    await userEvent.click(canvasElement.querySelector('[data-testid="agent-save"] button') as HTMLButtonElement);
     await waitFor(() => expect(args.save).toHaveBeenCalled());
     expect(nameInput.value).toBe('Ops Orchestrator Updated');
   },
@@ -79,7 +79,7 @@ export const Save: Story = {
 export const Publish: Story = {
   name: 'Publish',
   play: async ({ canvasElement, args }) => {
-    const publish = canvasElement.querySelector('[data-testid="agent-publish"]') as HTMLButtonElement;
+    const publish = canvasElement.querySelector('[data-testid="agent-publish"] button') as HTMLButtonElement;
     await userEvent.click(publish);
     await waitFor(() => expect(args.publish).toHaveBeenCalled());
   },

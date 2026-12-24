@@ -61,7 +61,7 @@ type Story = StoryObj<DcfHarnessGenUiMermaidComponent>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const figure = canvasElement.querySelector('figure.genui-mermaid') as HTMLElement | null;
+      const figure = canvasElement.querySelector('figure[data-slot="root"]') as HTMLElement | null;
       expect(figure).not.toBeNull();
       expect(figure?.querySelector('svg')).not.toBeNull();
       expect(figure?.textContent).toContain('Storybook Mermaid stub');

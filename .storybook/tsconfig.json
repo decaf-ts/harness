@@ -6,7 +6,7 @@
     "rootDir": "..",
     "types": ["node", "vite/client"]
   },
-  "files": ["./preview.ts", "./typings.d.ts"],
+  "files": ["./preview.ts", "./setup.ts", "./typings.d.ts"],
   "include": [
     "../src/ui/**/*.stories.ts",
     "../plugins/*/src/ui/**/*.stories.ts",

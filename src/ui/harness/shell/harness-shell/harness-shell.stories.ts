@@ -115,12 +115,12 @@ export const MobileDrawer: Story = {
   name: 'Mobile drawer',
   render: (args) => renderShell(args),
   play: async ({ canvasElement }) => {
-    const toggle = canvasElement.querySelector('[data-testid="inspector-toggle"]') as HTMLButtonElement;
+    const toggle = canvasElement.querySelector('[data-testid="inspector-toggle"] button') as HTMLButtonElement;
     const shell = canvasElement.querySelector('[data-testid="harness-shell"]') as HTMLElement;
     await userEvent.click(toggle);
     await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'));
     expect(shell.getAttribute('data-drawer')).toBe('open');
-    await userEvent.click(canvasElement.querySelector('[data-testid="harness-shell-inspector-close"]') as HTMLButtonElement);
+    await userEvent.click(canvasElement.querySelector('[data-testid="harness-shell-inspector-close"] button') as HTMLButtonElement);
     await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
     expect(shell.getAttribute('data-drawer')).toBe('closed');
   },

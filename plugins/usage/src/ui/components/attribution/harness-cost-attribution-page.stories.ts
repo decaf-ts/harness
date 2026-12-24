@@ -9,7 +9,7 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 
 /**
  * @module stories/harness-cost-attribution-page
- * @description Storybook stories for `DcfHarnessUsageAttributionComponent` (`ngx-decaf-harness-cost-page`).
+ * @description Storybook stories for `DcfHarnessUsageAttributionComponent` (`ngx-decaf-harness-usage-attribution`).
  * @summary Covers the populated cost rows with budget, provider limits and guardrails, both
  * scenario datasets, the hard-stop budget threshold, missing budget/limits/guardrails, disabled
  * guardrail flags, warn/fail provider limit meters, breakdown scope switching, error and empty
@@ -115,10 +115,10 @@ export const Empty: Story = {
 export const BreakdownScope: Story = {
   name: 'Breakdown scope',
   play: async ({ canvasElement }) => {
-    const month = canvasElement.querySelector('[data-testid="usage-cost-scope-month"]') as HTMLButtonElement;
+    const month = canvasElement.querySelector('[data-testid="usage-cost-scope-month"] button') as HTMLButtonElement;
     await userEvent.click(month);
     await waitFor(() => expect(month.getAttribute('aria-pressed')).toBe('true'));
-    const quarter = canvasElement.querySelector('[data-testid="usage-cost-scope-quarter"]') as HTMLButtonElement;
+    const quarter = canvasElement.querySelector('[data-testid="usage-cost-scope-quarter"] button') as HTMLButtonElement;
     await userEvent.click(quarter);
     await waitFor(() => expect(quarter.getAttribute('aria-pressed')).toBe('true'));
   },
@@ -138,7 +138,7 @@ export const DarkMode: Story = {
   render: (args) => ({
     props: args,
     template: darkModeTemplate(
-      '<ngx-decaf-harness-cost-page [rows]="rows" [error]="error" [budget]="budget" [providerLimits]="providerLimits" [guardrails]="guardrails"></ngx-decaf-harness-cost-page>',
+      '<ngx-decaf-harness-usage-attribution [rows]="rows" [error]="error" [budget]="budget" [providerLimits]="providerLimits" [guardrails]="guardrails"></ngx-decaf-harness-usage-attribution>',
       'Cost Attribution Theme Colors'
     ).template,
   }),

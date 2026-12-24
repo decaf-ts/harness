@@ -8,10 +8,10 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 /**
  * @module stories/gen-ui/genui-gantt
  * @description Storybook stories for `DcfHarnessGenUiGanttComponent` (`ngx-decaf-harness-gen-ui-gantt`).
- * @summary Covers the date roadmap with a progress group, a milestone, a now marker and a bare
- * action task wired to `fn()`, the group collapse with its summary bracket, a group with its own
- * clock axis and now marker, the empty state, and the closing `Dark mode` story — it enters in
- * dark and carries the in-canvas theme toggle.
+ * @summary Covers the date roadmap drawn by the Gantt of the library, with a task group, a milestone, the
+ * now line written under the chart and an action task wired to `fn()`, a group on a clock scale with its
+ * own now line, the empty state, and the closing `Dark mode` story — it enters in dark and carries the
+ * in-canvas theme toggle.
  */
 const action = fn();
 
@@ -76,11 +76,15 @@ type Story = StoryObj<DcfHarnessGenUiGanttComponent>;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    const publish = Array.from(canvasElement.querySelectorAll('.genui-gantt__bar')).find((bar) =>
-      bar.getAttribute('aria-label')?.startsWith('Publish notes')
-    ) as HTMLButtonElement | undefined;
-    expect(publish).not.toBeUndefined();
-    await userEvent.click(publish as HTMLButtonElement);
+    await waitFor(() => expect(canvasElement.querySelector('[role="region"][aria-label="Release roadmap"]')).not.toBeNull());
+    expect(canvasElement.querySelector('[data-slot="now"]')?.textContent?.trim()).toBe('Today: 2026-11-03');
+    // The library draws a bar only when the timeline has a width.
+    const publish = await waitFor(() => {
+      const bar = canvasElement.querySelector<HTMLElement>('[data-gantt-task-id][aria-label^="Publish notes"]');
+      expect(bar).not.toBeNull();
+      return bar as HTMLElement;
+    });
+    await userEvent.click(publish);
     await waitFor(() =>
       expect(action).toHaveBeenCalledWith('publish-notes', {
         type: 'gantt',
@@ -89,13 +93,6 @@ export const Default: Story = {
         end: '2026-11-06',
       })
     );
-
-    expect(canvasElement.querySelector('.genui-gantt__summary-bracket')).toBeNull();
-    const toggle = canvasElement.querySelector('.genui-gantt__group-toggle') as HTMLButtonElement | null;
-    expect(toggle).not.toBeNull();
-    await userEvent.click(toggle as HTMLButtonElement);
-    await waitFor(() => expect(canvasElement.querySelector('.genui-gantt__summary-bracket')).not.toBeNull());
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
   },
 };
 
@@ -105,8 +102,9 @@ export const GroupedAxis: Story = {
     node: NIGHTLY as GenuiNode,
   },
   play: async ({ canvasElement }) => {
-    expect(canvasElement.querySelector('.genui-gantt__group-axis-row')).not.toBeNull();
-    expect(canvasElement.querySelectorAll('.genui-gantt__now-line').length).toBeGreaterThan(0);
+    await waitFor(() => expect(canvasElement.querySelector('ngx-decaf-gantt [role="region"]')).not.toBeNull());
+    expect(canvasElement.querySelector('[data-slot="now"]')?.textContent?.trim()).toBe('Nightly · Current run: 23:00');
+    expect(canvasElement.querySelector('[data-slot="misread"], [data-slot="too-wide"]')).toBeNull();
   },
 };
 

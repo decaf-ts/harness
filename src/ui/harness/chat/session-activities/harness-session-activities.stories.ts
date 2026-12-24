@@ -129,7 +129,7 @@ export const HiddenSections: Story = {
 export const Collapsed: Story = {
   name: 'Collapsed',
   play: async ({ canvasElement }) => {
-    const toggle = canvasElement.querySelector('[data-testid="session-activities-toggle"]') as HTMLElement;
+    const toggle = canvasElement.querySelector('[data-testid="session-activities-toggle"] button') as HTMLElement;
     await userEvent.click(toggle);
     await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
   },

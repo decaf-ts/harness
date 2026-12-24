@@ -74,13 +74,13 @@ export const WorkspaceSwitch: Story = {
   name: 'Workspace switch',
   play: async ({ canvasElement }) => {
     const hr = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="workspace-ws-hr"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="workspace-ws-hr"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     await userEvent.click(hr);
     await waitFor(() => {
-      expect(canvasElement.querySelector('[data-testid="workspace-ws-hr"]')?.getAttribute('aria-current')).toBe('true');
+      expect(canvasElement.querySelector('[data-testid="workspace-ws-hr"] button')?.getAttribute('aria-current')).toBe('true');
       expect(canvasElement.querySelector('[data-testid="workspace-session-session-hr-1"]')).not.toBeNull();
     });
   },
@@ -203,13 +203,13 @@ export const NewWorkspaceDialog: Story = {
   name: 'New workspace dialog',
   play: async ({ canvasElement }) => {
     const open = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="new-workspace-open"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="new-workspace-open"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     await userEvent.click(open);
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="new-workspace-form"]')).not.toBeNull());
-    const browse = canvasElement.querySelector('[data-testid="new-workspace-browse"]') as HTMLButtonElement;
+    const browse = canvasElement.querySelector('[data-testid="new-workspace-browse"] button') as HTMLButtonElement;
     await userEvent.click(browse);
     await waitFor(() => {
       expect(canvasElement.querySelector('[data-testid="new-workspace-browser"]')).not.toBeNull();
@@ -222,17 +222,17 @@ export const CreateWorkspace: Story = {
   name: 'Create workspace',
   play: async ({ canvasElement }) => {
     const open = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="new-workspace-open"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="new-workspace-open"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     await userEvent.click(open);
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="new-workspace-form"]')).not.toBeNull());
-    const path = canvasElement.querySelector('[data-testid="new-workspace-path"]') as HTMLInputElement;
-    const title = canvasElement.querySelector('[data-testid="new-workspace-title"]') as HTMLInputElement;
+    const path = canvasElement.querySelector('[data-testid="new-workspace-path"] input') as HTMLInputElement;
+    const title = canvasElement.querySelector('[data-testid="new-workspace-title"] input') as HTMLInputElement;
     await userEvent.type(path, '/workspaces/ops-sandbox');
     await userEvent.type(title, 'Ops Sandbox');
-    const submit = canvasElement.querySelector('[data-testid="new-workspace-submit"]') as HTMLButtonElement;
+    const submit = canvasElement.querySelector('[data-testid="new-workspace-submit"] button') as HTMLButtonElement;
     await waitFor(() => expect(submit.disabled).toBe(false));
     await userEvent.click(submit);
     await waitFor(() => {

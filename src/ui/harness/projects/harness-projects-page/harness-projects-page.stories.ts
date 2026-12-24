@@ -37,7 +37,7 @@ export const Default: Story = {};
 export const Selection: Story = {
   name: 'Selection',
   play: async ({ canvasElement }) => {
-    const nav = canvasElement.querySelector('[data-testid="project-nav-project-hr"]') as HTMLButtonElement | null;
+    const nav = canvasElement.querySelector('[data-testid="project-nav-project-hr"] button') as HTMLButtonElement | null;
     expect(nav).not.toBeNull();
     await userEvent.click(nav as HTMLButtonElement);
     await waitFor(() => expect(nav?.getAttribute('aria-current')).toBe('true'));
@@ -47,7 +47,7 @@ export const Selection: Story = {
 export const CreateDialog: Story = {
   name: 'Create dialog',
   play: async ({ canvasElement }) => {
-    const trigger = canvasElement.querySelector('[data-testid="projects-new"]') as HTMLButtonElement | null;
+    const trigger = canvasElement.querySelector('[data-testid="projects-new"] button') as HTMLButtonElement | null;
     expect(trigger).not.toBeNull();
     await userEvent.click(trigger as HTMLButtonElement);
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="project-form"]')).not.toBeNull());
@@ -57,11 +57,11 @@ export const CreateDialog: Story = {
 export const EditDialog: Story = {
   name: 'Edit dialog',
   play: async ({ canvasElement }) => {
-    const trigger = canvasElement.querySelector('[data-testid="project-edit-project-ops"]') as HTMLButtonElement | null;
+    const trigger = canvasElement.querySelector('[data-testid="project-edit-project-ops"] button') as HTMLButtonElement | null;
     expect(trigger).not.toBeNull();
     await userEvent.click(trigger as HTMLButtonElement);
     await waitFor(() => {
-      const name = canvasElement.querySelector('[data-testid="project-form-name"]') as HTMLInputElement | null;
+      const name = canvasElement.querySelector('[data-testid="project-form-name"] input') as HTMLInputElement | null;
       expect(name?.value).toBe('Operations Hub');
     });
   },

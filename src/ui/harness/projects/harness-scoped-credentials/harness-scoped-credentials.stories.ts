@@ -63,7 +63,7 @@ export const NoScope: Story = {
 export const AddForm: Story = {
   name: 'Add form',
   play: async ({ canvasElement }) => {
-    const trigger = canvasElement.querySelector('[data-testid="credential-add"]') as HTMLButtonElement | null;
+    const trigger = canvasElement.querySelector('[data-testid="credential-add"] button') as HTMLButtonElement | null;
     expect(trigger).not.toBeNull();
     await userEvent.click(trigger as HTMLButtonElement);
     await waitFor(() =>
@@ -75,10 +75,10 @@ export const AddForm: Story = {
 export const ValidationError: Story = {
   name: 'Validation error',
   play: async ({ canvasElement }) => {
-    const trigger = canvasElement.querySelector('[data-testid="credential-add"]') as HTMLButtonElement | null;
+    const trigger = canvasElement.querySelector('[data-testid="credential-add"] button') as HTMLButtonElement | null;
     expect(trigger).not.toBeNull();
     await userEvent.click(trigger as HTMLButtonElement);
-    const save = canvasElement.querySelector('[data-testid="credential-save"]') as HTMLButtonElement | null;
+    const save = canvasElement.querySelector('[data-testid="credential-save"] button') as HTMLButtonElement | null;
     expect(save).not.toBeNull();
     await userEvent.click(save as HTMLButtonElement);
     await waitFor(() =>

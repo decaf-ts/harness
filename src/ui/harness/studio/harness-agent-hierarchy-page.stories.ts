@@ -45,15 +45,32 @@ const meta: Meta<HarnessAgentHierarchyPage> = {
 export default meta;
 type Story = StoryObj<HarnessAgentHierarchyPage>;
 
+/** Picks an option of a select of the library, by its label. */
+async function choose(select: Element, label: string): Promise<void> {
+  await userEvent.click(select);
+  const option = await waitFor(() => {
+    const found = Array.from(select.ownerDocument.querySelectorAll('[role="option"]')).find(
+      (element) => element.textContent?.trim() === label
+    );
+    expect(found).toBeDefined();
+    return found as HTMLElement;
+  });
+  await userEvent.click(option);
+}
+
+/** A story that writes gets its own data: the pages keep what was written, across stories. */
+const ownData = (overrides: Parameters<typeof createHarnessStoryApi>[0] = {}) =>
+  applicationConfig({ providers: harnessStoryProviders(createHarnessStoryApi(overrides)) });
+
 async function selectAddableAgent(canvasElement: HTMLElement): Promise<HTMLButtonElement> {
   const select = await waitFor(() => {
-    const element = canvasElement.querySelector('[data-testid="hierarchy-add-agent"]') as HTMLSelectElement | null;
+    const element = canvasElement.querySelector('[data-testid="hierarchy-add-agent"] [role="combobox"]');
     expect(element).not.toBeNull();
-    return element as HTMLSelectElement;
+    return element as Element;
   });
-  await userEvent.selectOptions(select, 'hr-benefits');
+  await choose(select, 'HR Benefits Specialist');
   return waitFor(() => {
-    const button = canvasElement.querySelector('[data-testid="hierarchy-add-child"]') as HTMLButtonElement | null;
+    const button = canvasElement.querySelector('[data-testid="hierarchy-add-child"] button') as HTMLButtonElement | null;
     expect(button?.disabled).toBe(false);
     return button as HTMLButtonElement;
   });
@@ -73,7 +90,7 @@ export const SelectHierarchy: Story = {
     });
     await userEvent.click(hr);
     await waitFor(() => {
-      const name = canvasElement.querySelector('[data-testid="hierarchy-name"]') as HTMLInputElement | null;
+      const name = canvasElement.querySelector('[data-testid="hierarchy-name"] input') as HTMLInputElement | null;
       expect(name?.value).toBe('People Pod');
     });
   },
@@ -118,7 +135,7 @@ export const ReorderNode: Story = {
     await userEvent.click(node);
     const up = await waitFor(() => {
       const button = canvasElement.querySelector(
-        '[data-testid="hierarchy-node-up"][data-node-id="hierarchy-ops-analyst"]'
+        '[data-testid="hierarchy-node-up"][data-node-id="hierarchy-ops-analyst"] button'
       ) as HTMLButtonElement | null;
       expect(button?.disabled).toBe(false);
       return button as HTMLButtonElement;
@@ -127,7 +144,7 @@ export const ReorderNode: Story = {
     await waitFor(() =>
       expect(
         (canvasElement.querySelector(
-          '[data-testid="hierarchy-node-up"][data-node-id="hierarchy-ops-analyst"]'
+          '[data-testid="hierarchy-node-up"][data-node-id="hierarchy-ops-analyst"] button'
         ) as HTMLButtonElement | null)?.disabled
       ).toBe(true)
     );
@@ -136,6 +153,7 @@ export const ReorderNode: Story = {
 
 export const AddChild: Story = {
   name: 'Add child',
+  decorators: [ownData()],
   play: async ({ canvasElement }) => {
     const add = await selectAddableAgent(canvasElement);
     await userEvent.click(add);
@@ -149,6 +167,7 @@ export const AddChild: Story = {
 
 export const EditInstructions: Story = {
   name: 'Edit instructions',
+  decorators: [ownData()],
   play: async ({ canvasElement }) => {
     const node = await waitFor(() => {
       const element = canvasElement.querySelector(
@@ -160,7 +179,7 @@ export const EditInstructions: Story = {
     await userEvent.click(node);
     const edit = await waitFor(() => {
       const button = canvasElement.querySelector(
-        '[data-testid="hierarchy-node-instructions"][data-node-id="hierarchy-ops-analyst"]'
+        '[data-testid="hierarchy-node-instructions"][data-node-id="hierarchy-ops-analyst"] button'
       ) as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
@@ -168,7 +187,7 @@ export const EditInstructions: Story = {
     await userEvent.click(edit);
     const input = await waitFor(() => {
       const textarea = canvasElement.querySelector(
-        '[data-testid="hierarchy-node-instructions-input"][data-node-id="hierarchy-ops-analyst"]'
+        '[data-testid="hierarchy-node-instructions-input"][data-node-id="hierarchy-ops-analyst"] textarea'
       ) as HTMLTextAreaElement | null;
       expect(textarea).not.toBeNull();
       return textarea as HTMLTextAreaElement;
@@ -176,7 +195,7 @@ export const EditInstructions: Story = {
     await userEvent.clear(input);
     await userEvent.type(input, 'Keep the digest concise.');
     const save = canvasElement.querySelector(
-      '[data-testid="hierarchy-node-save"][data-node-id="hierarchy-ops-analyst"]'
+      '[data-testid="hierarchy-node-save"][data-node-id="hierarchy-ops-analyst"] button'
     ) as HTMLButtonElement;
     await userEvent.click(save);
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="hierarchy-status"]')).not.toBeNull());
@@ -214,28 +233,33 @@ export const ValidationIssues: Story = {
 
 export const CreateHierarchy: Story = {
   name: 'Create hierarchy',
+  decorators: [ownData()],
   play: async ({ canvasElement }) => {
     const open = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="hierarchy-new"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="hierarchy-new"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     await userEvent.click(open);
     const name = await waitFor(() => {
       const input = canvasElement.querySelector(
-        '[data-testid="hierarchy-create-panel"] [data-testid="hierarchy-name"]'
+        '[data-testid="hierarchy-create-panel"] [data-testid="hierarchy-name"] input'
       ) as HTMLInputElement | null;
       expect(input).not.toBeNull();
       return input as HTMLInputElement;
     });
     await userEvent.type(name, 'Support Pod');
-    const create = canvasElement.querySelector('[data-testid="hierarchy-create"]') as HTMLButtonElement;
+    await choose(
+      canvasElement.querySelector('[data-testid="hierarchy-create-panel"] [role="combobox"]') as Element,
+      'Ops Orchestrator'
+    );
+    const create = canvasElement.querySelector('[data-testid="hierarchy-create"] button') as HTMLButtonElement;
     await waitFor(() => expect(create.disabled).toBe(false));
     await userEvent.click(create);
     await waitFor(() => {
       const metadata = canvasElement.querySelector('[data-testid="hierarchy-metadata"]');
       expect(metadata).not.toBeNull();
-      const metadataName = metadata?.querySelector('[data-testid="hierarchy-name"]') as HTMLInputElement | null;
+      const metadataName = metadata?.querySelector('[data-testid="hierarchy-name"] input') as HTMLInputElement | null;
       expect(metadataName?.value).toBe('Support Pod');
     });
   },
@@ -243,21 +267,22 @@ export const CreateHierarchy: Story = {
 
 export const DeleteHierarchy: Story = {
   name: 'Delete hierarchy',
+  decorators: [ownData()],
   play: async ({ canvasElement }) => {
     const remove = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="hierarchy-delete"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="hierarchy-delete"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     await userEvent.click(remove);
     const confirm = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="hierarchy-delete-confirm"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="hierarchy-delete-confirm"] button') as HTMLButtonElement | null;
       expect(button).not.toBeNull();
       return button as HTMLButtonElement;
     });
     await userEvent.click(confirm);
     await waitFor(() => {
-      const name = canvasElement.querySelector('[data-testid="hierarchy-name"]') as HTMLInputElement | null;
+      const name = canvasElement.querySelector('[data-testid="hierarchy-name"] input') as HTMLInputElement | null;
       expect(name?.value).toBe('People Pod');
     });
   },

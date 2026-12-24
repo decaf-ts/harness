@@ -35,7 +35,7 @@ describe('genui-echart.stories — Storybook contract', () => {
 
   it('wires the per-story args, the Default play and disposal', () => {
     expect(argsOf(Options).node.option.series[0].type).toBe('line');
-    expect((ErrorStory as any).decorators).toHaveLength(1);
+    expect(argsOf(ErrorStory).node.data).toEqual([]);
     expect(typeof (Presets as any).render).toBe('function');
     expect(typeof (Dispose as any).render).toBe('function');
     expect(typeof (Dispose as any).play).toBe('function');
