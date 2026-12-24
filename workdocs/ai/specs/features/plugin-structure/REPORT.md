@@ -42,6 +42,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 
 - planner: not available
 - implementer workspaces: not available
+- reviewer workspaces: not available
 
 ## S1 - workspaces
 
@@ -68,6 +69,28 @@ Flagged:
 Bugs filed: none. Simpler: one entry less in `PENDING`. Documented symbols: `workspacesBundle`.
 
 ### Reviewer
+
+**Verdict: APPROVED** (head `3c5d1393`, plus the documentation commit `bc13fdab`).
+
+Checks, run at `3c5d1393`:
+
+- C1: `workspaces` not in `PENDING`: ok; run struct: `✓ every plugin of the folder follows the rules, but for the pending ones`, 111/111; `AGENTS.md` present: ok.
+- Build: root `tsc`, frontend `tsc` app and spec, `eslint` of the 11 plugins and tests of the line: exit 0.
+- Pin: `tests/unit/structure/` with `tests/unit/plugins/workspaces`: 299/300, only the known `usage > C48`; `plugins/workspaces/src/ui` specs: 64/64.
+- `plugin-rules.ts` and `plugins/voice` are the ones of the base; only the `workspaces` entry left `PENDING`.
+- `AGENTS.md` read against bundle, controller, service, slots, plugin, shell, section helper and the approval check of the server: nothing invented.
+- Can it fail: no new spec. With `plugins/workspaces/AGENTS.md` moved away, `plugin-structure.test.ts` went red (`workspaces: agents`, 1 failed of 95); put back.
+- No sensitive data in the diff. `code-reviewer` scripts skipped: the slice changes 4 files; no score.
+
+DOC FIXED: `plugins/workspaces/README.md:25` - the list of slots left out the composer microphone (`eslint plugins/workspaces` and root `tsc` rerun: exit 0).
+
+Refusing findings: none.
+
+Notes:
+
+- `plugins/workspaces/package.json` still says "files inspector contributions" in `description` (and `board` in `keywords`); the plugin contributes neither. Same text at the base.
+
+Flagged for the owner: the implementer's, JSDoc of `bundle.ts` corrected outside `Files to change`. Checked: the bundle contributes no Files tab, the new text is right.
 
 ## S2 - memory
 
