@@ -47,6 +47,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer memory: not available
 - implementer skills: not available
 - reviewer skills: not available
+- implementer git: not available
 
 ## S1 - workspaces
 
@@ -239,6 +240,41 @@ Flagged for the owner: none.
 ## S4 - git
 
 ### Implementer
+
+Commits: `e16a56cd` (slice).
+
+Files:
+- `plugins/git/src/ui/components/commit-rows/commit-rows.component.spec.ts`: new; C13 to C15, the component mounted alone over its inputs with the real `en.json` texts.
+- `plugins/git/src/ui/components/session/session.component.spec.ts`: new; C16 to C18, the component mounted alone over its inputs with the real `en.json` texts.
+- `plugins/git/src/ui/components/commit-rows/README.md`, `plugins/git/src/ui/components/session/README.md`: `Spec` line points to each component spec.
+- `tests/unit/structure/plugin-structure.test.ts`: `git` left `PENDING`.
+
+Checks:
+
+- C12: `git` not in `PENDING` (command exit 0); run struct: `✓ every plugin of the folder follows the rules, but for the pending ones (996 ms)`, `Tests: 111 passed, 111 total`.
+- C13 to C18, run git (`Test Files 11 passed (11)`, `Tests 73 passed (73)`):
+
+```
+✓ commit-rows.component.spec.ts > DcfHarnessGitCommitRowsComponent > C13 lists the commits and emits the one pressed
+✓ commit-rows.component.spec.ts > DcfHarnessGitCommitRowsComponent > C14 names the refs
+✓ commit-rows.component.spec.ts > DcfHarnessGitCommitRowsComponent > C15 gives every row the same rails and an age
+✓ session.component.spec.ts > DcfHarnessGitSessionComponent > C16 groups the operations by file with their size
+✓ session.component.spec.ts > DcfHarnessGitSessionComponent > C17 filters by kind
+✓ session.component.spec.ts > DcfHarnessGitSessionComponent > C18 tells its states apart and emits the operation pressed
+```
+
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`; the one is the known `usage plugin structure > C48`.
+- Build: root `tsc` exit 0; frontend `tsc` app and spec exit 0 (local `../../node_modules/.bin/tsc`, 6.0.3); the `eslint` line of `checks.md` with `./node_modules/.bin/eslint`: exit 0 (the `npx eslint` run printed a proxy summary `201 errors`; the binary on the same paths reports none). `eslint plugins/git/src tests/unit/structure/plugin-structure.test.ts`: No issues found, exit 0.
+
+Can it fail (component file put back cleaned after each; `git diff` of both components empty before the commit):
+- C13: `[attr.aria-pressed]="selected() === row.entry.hashFull"` changed to `"true"` in `commit-rows.component.html` → C13 red (`expected 'true' to be 'false'`), 1 failed of 3.
+- C14: `.filter((ref) => ref !== "HEAD")` changed to `.filter(() => true)` in `commit-rows.component.ts` → C14 red (`expected '…HEAD author…' not to contain 'HEAD'`), 1 failed of 3.
+- C15: `width: Math.max(28, laneX(row.laneCount) + 2)` changed to `width: 28` in `commit-rows.component.ts` → C15 red (`expected 28 to be greater than 28`), 1 failed of 3.
+- C16: `if (op.kind === "read" || op.isError) return undefined;` changed to `if (op.kind === "read") return undefined;` in `session.component.ts` → C16 red (`expected 'Editerror13 Bjust now' not to match`), 1 failed of 3.
+- C17: `[ariaPressed]="filter() === entry.value"` changed to `"false"` in `session.component.html` → C17 red (`expected 'false' to be 'true'`), 1 failed of 3.
+- C18: `harness.git.session.filterEmpty` changed to `harness.git.session.empty` in `session.component.html` → C18 red (the filter text became the empty text), 1 failed of 3.
+
+Deviations: none. Flagged decisions: none. `PARITY.md` searched for `commit-rows`, `components/session`, `DcfHarnessGitCommitRows`, `DcfHarnessGitSession`: the slice adds specs and README lines only, nothing stale. `plugins/git/AGENTS.md` Tests section already says Angular specs live beside their source; nothing stale. Simpler: one entry less in `PENDING`; the commit rows and the session side are guarded on their own. Documented symbols: module JSDoc of both spec files; no component comment changed.
 
 ### Reviewer
 
