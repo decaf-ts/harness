@@ -7,6 +7,7 @@ import {
   forwardRef,
   inject,
   input,
+  linkedSignal,
   model,
   signal,
   untracked,
@@ -626,6 +627,9 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
     const raw = this.loose(this.node());
     return [{ name: String(raw.label ?? 'progress'), value: Number(raw.value ?? 0) }];
   });
+
+  /** @description Whether the Apex chart or ring of the current node failed to draw. */
+  readonly chartFailed = linkedSignal({ source: this.node, computation: () => false });
 
   /** @description Active tab index for tabs/radio nodes. */
   readonly tabIndex = signal(0);

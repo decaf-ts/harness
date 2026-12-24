@@ -102,6 +102,22 @@ describe('DcfHarnessGenUiChartComponent', () => {
   });
 
   describe('inside a block', () => {
+    it.each([
+      ['chart', { type: 'chart', kind: 'bars', data: DATA }, 'bar'],
+      ['progress ring', { type: 'progress', variant: 'ring', value: 40 }, 'radial'],
+    ])('GU33: a %s node that fails to draw shows the error state and keeps the other items', async (_name, node, family) => {
+      await configure();
+      const fixture = mountCard([node, { type: 'text', content: 'still here' }]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css(`ngx-decaf-apex-${family}-chart`)).componentInstance.chartErrorEvent.emit(new globalThis.Error('boom'));
+      fixture.detectChanges();
+
+      expect(host(fixture).textContent).toContain('Chart could not be rendered');
+      expect(host(fixture).textContent).toContain('still here');
+    });
+
     function mountCard(items: unknown[]): ComponentFixture<DcfHarnessGenUiNodeComponent> {
       const fixture = TestBed.createComponent(DcfHarnessGenUiNodeComponent);
       fixture.componentRef.setInput('node', { type: 'col', items } as unknown as GenuiNode);

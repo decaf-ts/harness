@@ -36,6 +36,7 @@ media service's dark palette; its stylesheet keeps only the `:host` geometry.
 | `openPanels`      | `Set()`   | Signal; open accordion/detail panels by index.                                    |
 | `copied`          | `null`    | Signal; key of the most recently copied value.                                    |
 | `localRadio`      | `null`    | Signal; ungrouped radio selection.                                                |
+| `chartFailed` | `false` | Signal; the chart or ring of the node failed to load or draw and shows `chart.failed`. |
 | `chartRows`, `chartColors`, `chartConfig`, `ringRows` | Computed | Inputs of the Apex charts of the node. Series colours are given only when the spec colours every datum. |
 | `uid`             | Generated | `dcf-genui-node-<random>` `IDecafComponent` instance id.                          |
 | `className`       | `''`      | Caller classes appended to the root slot.                                         |

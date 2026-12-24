@@ -135,8 +135,14 @@
         @case ("progress") {
           @if (n().variant === "ring") {
             <div [class]="theme.progressRing">
-              @defer (on immediate) {
-                <ngx-decaf-apex-radial-chart [data]="ringRows()" [height]="160" />
+              @if (chartFailed()) {
+                <p [class]="theme.empty">{{ t("chart.failed") }}</p>
+              } @else {
+                @defer (on immediate) {
+                  <ngx-decaf-apex-radial-chart [data]="ringRows()" [height]="160" (chartErrorEvent)="chartFailed.set(true)" />
+                } @error {
+                  <p [class]="theme.empty">{{ t("chart.failed") }}</p>
+                }
               }
               @if (n().valueLabel) { <span [class]="theme.progressValue">{{ n().valueLabel }}</span> }
             </div>
@@ -311,15 +317,19 @@
         @case ("chart") {
           @if (chartRows().length === 0) {
             <p [class]="theme.empty">{{ t("chart.empty") }}</p>
+          } @else if (chartFailed()) {
+            <p [class]="theme.empty">{{ t("chart.failed") }}</p>
           } @else {
             @defer (on immediate) {
               @if (n().kind === "donut") {
-                <ngx-decaf-apex-pie-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" />
+                <ngx-decaf-apex-pie-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" (chartErrorEvent)="chartFailed.set(true)" />
               } @else if (n().kind === "line") {
-                <ngx-decaf-apex-line-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" />
+                <ngx-decaf-apex-line-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" (chartErrorEvent)="chartFailed.set(true)" />
               } @else {
-                <ngx-decaf-apex-bar-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" />
+                <ngx-decaf-apex-bar-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" (chartErrorEvent)="chartFailed.set(true)" />
               }
+            } @error {
+              <p [class]="theme.empty">{{ t("chart.failed") }}</p>
             }
           }
         }
