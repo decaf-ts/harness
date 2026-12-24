@@ -4,6 +4,8 @@
  */
 export { DcfHarnessVoiceMicButtonComponent } from "./components/mic-button/mic-button.component";
 export { DcfHarnessVoiceCaptureBarComponent } from "./components/capture-bar/capture-bar.component";
+export { DcfHarnessVoiceEngineBadgesComponent } from "./components/engine-badges/engine-badges.component";
+export { DcfHarnessVoiceSectionComponent } from "./components/section/section.component";
 export { VoiceLayoutModel } from "./layout/VoiceLayoutModel";
 export { DictationRun } from "./helpers/dictation";
 export type { DictationOptions, DictationPhase, DictationResult, DictationSettings } from "./helpers/dictation";

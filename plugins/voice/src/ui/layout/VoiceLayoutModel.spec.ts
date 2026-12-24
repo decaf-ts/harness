@@ -10,9 +10,9 @@ import { DcfHarnessComposerInsertService, HARNESS_UI_API_BASE, workspaceComposer
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceHealthRow } from "../../shared/health";
-import { DEFAULT_VOICE_SETTINGS, VOICE_OPTION_ENGINES } from "../../shared/models/VoiceSettings";
+import { VOICE_OPTION_ENGINES } from "../../shared/models/VoiceSettings";
 import { DcfHarnessVoiceMicButtonComponent } from "../components/mic-button/mic-button.component";
-import { fakeBrowser, type FakeBrowser } from "../helpers/fakes";
+import { fakeBrowser, model, server, type FakeBrowser } from "../helpers/fakes";
 import en from "../i18n/en.json";
 import pt from "../i18n/pt.json";
 import { VoicePlugin } from "../plugin";
@@ -45,59 +45,6 @@ const settle = async (): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve));
   }
 };
-
-const model = (name: string, state = "absent", more: object = {}) => ({
-  id: name,
-  engine: name.startsWith("parakeet") ? "parakeet" : "whisper",
-  bytes: 487_601_967,
-  params: 244_000_000,
-  license: "MIT",
-  state: { id: name, state },
-  recommended: false,
-  active: false,
-  ...more,
-});
-
-function server() {
-  let stored: Record<string, unknown> = { ...DEFAULT_VOICE_SETTINGS };
-  const api = {
-    /** Empty follows the chosen engine. */
-    resolved: "whisper",
-    fallback: "",
-    card: null as object | null,
-    gpuView: { variants: ["cuda", "vulkan"], enabled: false, variant: "", state: "absent", failures: [] } as object,
-    items: [model("small"), model("parakeet-tdt-0.6b-v3")] as ReturnType<typeof model>[],
-    rows: [] as VoiceHealthRow[],
-    stored: () => stored,
-    engines: [] as { id: string; usable: boolean; reason?: string }[],
-    status: vi.fn(async () => ({
-      enabled: true,
-      backend: stored["backend"],
-      resolved: api.resolved || stored["backend"],
-      ...(api.fallback && { fallback: api.fallback }),
-      engines: api.engines,
-      shortcut: stored["shortcut"],
-      shortcutMode: stored["shortcutMode"],
-    })),
-    settings: vi.fn(async () => ({ ...stored })),
-    save: vi.fn(async (patch: object) => ({ ...(stored = { ...stored, ...patch }) })),
-    gpu: vi.fn(async () => ({ card: api.card, ...api.gpuView })),
-    setGpu: vi.fn<(on: boolean) => Promise<object>>(async () => ({})),
-    models: vi.fn(async () => api.items),
-    installModel: vi.fn<(id: string, replace?: string[]) => Promise<object>>(async () => ({})),
-    cancelModel: vi.fn<(id: string) => Promise<object>>(async () => ({})),
-    removeModel: vi.fn<(id: string) => Promise<object>>(async () => ({})),
-    health: vi.fn(async () => ({ os: "linux", items: api.rows })),
-    fix: vi.fn<(id: string) => Promise<object>>(async () => ({})),
-    cancelFix: vi.fn<(id: string) => Promise<object>>(async () => ({})),
-    transcribe: vi.fn<(samples: Int16Array, signal?: AbortSignal) => Promise<{ text: string; engine: string }>>(async () => ({
-      text: "olá mundo",
-      engine: "whisper",
-    })),
-    set: (patch: object) => (stored = { ...stored, ...patch }),
-  };
-  return api;
-}
 
 async function draw(api = server(), language = "pt") {
   TestBed.resetTestingModule();
