@@ -123,7 +123,7 @@
     "parity:ui": "PARITY_CAPTURE_RUN=1 npm run parity:ui:capture && PARITY_CAPTURE_RUN=1 npm run parity:ui:validate && PARITY_CAPTURE_RUN=2 npm run parity:ui:capture && PARITY_CAPTURE_RUN=2 npm run parity:ui:validate && npm run parity:ui:negative && npm run parity:ui:repeat",
     "parity:all": "npm run parity:transcript && npm run parity:contract && npm run parity:ui",
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\"",
-    "coverage": "rimraf ./workdocs/reports/data/*.json && NODE_OPTIONS=\"--preserve-symlinks --max-old-space-size=12288\" vitest run --config vitest.coverage.config.ts --maxWorkers=25%",
+    "coverage": "rimraf ./workdocs/reports/data/*.json && NODE_OPTIONS=\"--preserve-symlinks --max-old-space-size=12288\" vitest run --config vitest.coverage.config.ts --maxWorkers=20%",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
     "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",
