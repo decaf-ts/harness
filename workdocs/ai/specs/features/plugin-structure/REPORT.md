@@ -46,6 +46,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer memory: not available
 - reviewer memory: not available
 - implementer skills: not available
+- reviewer skills: not available
 
 ## S1 - workspaces
 
@@ -210,6 +211,30 @@ Stderr of the run, not failures: Angular's "disabled attribute with a reactive f
 Deviations: none. Flagged decisions: none. Bugs filed: none. `PARITY.md` searched for the skills preferences: the slice adds a spec only, nothing stale. Simpler: one entry less in `PENDING`. Documented symbols: none new (module comment of the spec).
 
 ### Reviewer
+
+**Verdict: APPROVED** (head `02d5c4ca`, commits `684a3bd2`, `02d5c4ca`).
+
+Checks, run at `02d5c4ca`:
+
+- C6: `skills` not in `PENDING` (exit 0); run struct: `✓ every plugin of the folder follows the rules, but for the pending ones`, 111/111.
+- C7 to C11: run skills 3 files, 16/16, the five lines `✓` (baseline 11, plus the 5 new).
+- Pin: the suites that existed (list, layout) are green; `tests/unit/structure/` 284/285, only the known `usage > C48`.
+- Build: root `tsc`, frontend `tsc` app and spec, full `eslint` line of `checks.md`: exit 0.
+- Each test against its criterion (AC 7 to 11): asserts the written values, types into the fields and presses the Retry button.
+- `git diff 88a5f661..HEAD` of `plugins/skills`: the spec and the README, no component. `plugin-rules.ts` and `plugins/voice` are the ones of the base; only the `skills` entry left `PENDING` in this slice. README matches the component.
+- Can it fail: the "nothing changed" guard of `commit` disabled turned C7 red (and C9), 2 failed of 16; a save merging the loaded `excludedSkills` instead of the server's turned C8 red, 1 failed of 16. Both restored, component clean.
+- Sensitive data: manual scan of the added lines, nothing. No AI attribution in the commits. `code-reviewer` scripts skipped: the slice changes 3 files of code and README; no score.
+
+DOC FIXED: none.
+
+Refusing findings: none.
+
+Notes:
+
+- The `settle` helper of the spec waits eight macrotask turns, where `decaf-angular-testing` asks for `vi.waitFor` on a condition; it guards the "nothing sent" assertions, and C7 did go red with the guard broken.
+- The three `NG0953` on stderr are not failures; the component declares no output, so it does not emit them.
+
+Flagged for the owner: none.
 
 ## S4 - git
 
