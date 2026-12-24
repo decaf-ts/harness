@@ -746,11 +746,6 @@ authenticates through the configured `HARNESS_API_TOKEN` interceptor.
   `<workspace-reference path="…" kind="file|directory" />` markers; file bytes
   are never inlined by the mention rewrite.
 
-The pre-merge first-open flow end-to-end gate lives at
-`tests/e2e/saa-4622-first-open-flow.e2e.ts` (config
-`tests/e2e/playwright.saa-4622-first-open.config.ts`); it targets the previous
-client routes and is not part of the merged shell's route set.
-
 ### Terminal surfaces
 
 The terminal plugin exposes pending `TerminalInteraction` rows (model questions

@@ -16,7 +16,7 @@ the listed edits the three `tsc` passed; the frontend suite had only the 3 `path
 on the baseline `C48`, on the missing `decaf-naming` entry (now listed above) and on 7 assertions of `b14`, `b15` and
 `b16` that read deleted files: remove them with their folders.
 
-No `tests/e2e`, `tests/parity` or `tests/fixtures` file leaves: none names these parts.
+No `tests/parity` or `tests/fixtures` file leaves: none names these parts.
 
 ## Order
 
@@ -25,7 +25,7 @@ No `tests/e2e`, `tests/parity` or `tests/fixtures` file leaves: none names these
 - `src/ui/files/components/at-file-composer`
   - For: A composer that wraps the chat composer with the `@file` picker and dock. The chat has its own `@file` search (`at-file.controller.ts`), so no screen draws this one.
   - Imported by: `src/ui/files/index.ts` (export line).
-  - Leaves with it: its line in `src/ui/files/index.ts`; the `file composer` case and import of `src/ui/harness/workspaces/fallback-pipe.spec.ts`; `at-file-composer` in `COMPONENTS` and the composer assertions of C5 and C6 in `tests/unit/frontend/harness-ui/at-file-migration.test.ts`; its path in the `frozen` list of C12 (`tests/unit/structure/chat-move.test.ts`) and in the `ignores` of `eslint.config.js`; the mentions in `README.md`, `plugins/files/README.md`, `plugins/files/workdocs/4-Description.md`, `workdocs/5-HowToUse.md` and the README of `at-file-dock` and `at-file-picker`; the doc comment of `AtFileService`. No i18n key. `tests/e2e/at-file-composer.e2e.ts` drives the screen, not this component: keep it.
+  - Leaves with it: its line in `src/ui/files/index.ts`; the `file composer` case and import of `src/ui/harness/workspaces/fallback-pipe.spec.ts`; `at-file-composer` in `COMPONENTS` and the composer assertions of C5 and C6 in `tests/unit/frontend/harness-ui/at-file-migration.test.ts`; its path in the `frozen` list of C12 (`tests/unit/structure/chat-move.test.ts`) and in the `ignores` of `eslint.config.js`; the mentions in `README.md`, `plugins/files/README.md`, `plugins/files/workdocs/4-Description.md`, `workdocs/5-HowToUse.md` and the README of `at-file-dock` and `at-file-picker`; the doc comment of `AtFileService`. No i18n key.
 
 ### Step 2 - the old chat screen
 
