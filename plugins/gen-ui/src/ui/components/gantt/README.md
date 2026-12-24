@@ -12,6 +12,8 @@ Draws the `gantt` node of a generated block with the library Gantt (`ngx-decaf-g
 | `state` | block state that sends the task actions |
 
 - Rows and scale come from the pure `ganttRows` of `../../helpers/gantt-rows`.
+- The scale of each chart comes from what it spans: its tasks together with the root `axis` (main chart) or with the
+  axes of its groups (any other chart).
 - No toolbar, no visible help, height by rows (the library maximum, then inner scroll).
 - Selecting a task with `action` sends `{ type: 'gantt', label, start, end, group? }`; a task without one shows its
   `hint` under the chart.

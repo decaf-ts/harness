@@ -122,8 +122,9 @@ function extent(axes: Axis[]): Axis | undefined {
  * @description Convert the rows of a `gantt` node.
  * @summary A task without a valid start and end of one time format is left out; a milestone without an end ends
  * where it starts. Clock times have no day, so each time format is a chart of its own. The first chart is the
- * main one: the format of the root axis, else of the first task outside a group with its own axis. It takes its
- * scale from the root axis, any other chart from the axes of its groups, and both from their tasks otherwise.
+ * main one: the format of the root axis, else of the first task outside a group with its own axis. The scale of
+ * a chart comes from what it spans: its tasks together with the root axis (main chart) or with the axes of its
+ * groups (any other chart).
  * @param {unknown} node - The validated `gantt` node.
  * @return {{ rows: IGanttTaskRow[], scale: GanttScale, charts: IGanttChart[], nows: IGanttNow[], tooWide: boolean }} All the tasks,
  * the scale of the main chart, the charts (one empty chart when no task has a valid date), the authored
@@ -184,11 +185,11 @@ export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttS
     const tasks = rows.filter((row) => row.format === format);
     const authored =
       spec.axis && detectTimeScale(spec.axis.start) === format
-        ? spec.axis
+        ? [spec.axis]
         : format === rootFormat
-          ? undefined
-          : extent(groupAxes.filter((axis) => detectTimeScale(axis.start) === format));
-    const axis = authored ?? extent(tasks.map((task) => task.source))!;
+          ? []
+          : groupAxes.filter((axis) => detectTimeScale(axis.start) === format);
+    const axis = extent([...authored, ...tasks.map((task) => task.source)])!;
     return { format, scale: ganttScale(axis.start, axis.end), rows: tasks };
   });
   if (!charts.length) {

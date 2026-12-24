@@ -81,7 +81,8 @@ other node, and route author avatars and attached images through the shared
 
 The `schedule` kind is rendered by `DcfHarnessGenUiScheduleComponent` (`components/schedule/`) and the `gantt`
 kind by `DcfHarnessGenUiGanttComponent` (`components/gantt/`, on the library Gantt, read-only; the `tone`, `now`,
-`nowLabel` and group `axis` members are accepted and not drawn there). Both are exported from the entry point.
+`nowLabel` and group `axis` members are accepted and not drawn there; an `axis` only counts, with the tasks, for
+the scale of its chart). Both are exported from the entry point.
 
 The `x-post` and `linkedin-post` kinds are rendered by `DcfHarnessGenUiSocialPostComponent`
 (`components/social-post/`), exported from the entry point with `@Dynamic()`,
