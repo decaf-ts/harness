@@ -64,8 +64,6 @@ export class DcfHarnessSettingsPageComponent implements IDecafComponent {
 
   /** Heading of the page, as text or translation key; with tabs only screen readers get it. */
   readonly title = input<string | undefined>();
-  /** Content width, as an `ngx-decaf-container` size; the application shell defines it. */
-  readonly size = input.required<ReturnType<DcfContainerComponent["size"]>>();
   /** Name of the page, in its `dcf-page-<name>` class. */
   readonly page = input("settings");
   /** Tabs of the section; without them the template is drawn once. */

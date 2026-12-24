@@ -64,7 +64,7 @@ import { normalizeShellLayout, shellLayoutStore } from './store/shell-layout.sto
 import { loadSidebarState, saveSidebarState } from './store/sidebar-state';
 import type { ShellHeaderBackground } from './header/theme';
 import type { IRootShellTheme } from './theme';
-import { rootShellTheme, SHELL_CONTENT_ID, SHELL_CONTENT_SIZE, shellTheme as libraryShellTheme } from './theme';
+import { rootShellTheme, SHELL_CONTENT_ID, shellTheme as libraryShellTheme } from './theme';
 import { ShellTopComponent } from './top/top.component';
 import { MenuService } from '../../services/menu.service';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types';
@@ -433,25 +433,13 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   /** Whether the viewport is below the split-pane breakpoint, where the sidebar is a drawer. */
   protected readonly compact = signal(false);
 
-  /** Whether the header is wanted regardless of the sidebar: narrow or compact viewport, or enabled. */
-  private readonly headerWanted = computed(() => this.narrow() || this.compact() || this.headerEnabled());
-
-  /**
-   * Whether the header renders. A hidden sidebar also brings it up on a page without a top region,
-   * to hold the logo button.
-   */
+  /** Whether the header renders: below the split-pane breakpoint, or wider when explicitly enabled. */
   protected readonly headerOn = computed(
     () =>
       !this.minimal() &&
       this.menuService.headerVisible() &&
-      (this.headerWanted() || (this.sidebarHidden() && !this.hasSlot('top'))),
+      (this.narrow() || this.compact() || this.headerEnabled()),
   );
-
-  /** Header search box; a header shown only for the logo has none. */
-  protected readonly searchOn = computed(() => this.headerWanted() && this.shellModel().header.showSearch);
-
-  /** Header content width; a page with a top region (Workspace) keeps the full width. */
-  protected readonly headerContentSize = computed(() => (this.hasSlot('top') ? 'expand' : SHELL_CONTENT_SIZE));
 
   /**
    * @description Reports whether content was projected into a region slot.

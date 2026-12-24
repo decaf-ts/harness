@@ -46,20 +46,6 @@ class HostComponent {}
 
 @Component({
   standalone: true,
-  imports: [RootShellComponent, ShellSlotDirective],
-  template: `<app-root-shell><div top>top</div><section main>main</section></app-root-shell>`,
-})
-class TopOnlyHostComponent {}
-
-@Component({
-  standalone: true,
-  imports: [RootShellComponent, ShellSlotDirective],
-  template: `<app-root-shell><section main>main</section></app-root-shell>`,
-})
-class MainOnlyHostComponent {}
-
-@Component({
-  standalone: true,
   selector: 'app-test-left-part',
   template: `<div data-testid="page-left-header">left</div>`,
 })
@@ -655,47 +641,6 @@ describe('RootShellComponent', () => {
       window.matchMedia = originalMatchMedia;
       vi.useRealTimers();
     }
-  });
-
-  describe('hidden sidebar logo', () => {
-    function hide(host: typeof HostComponent | typeof TopOnlyHostComponent | typeof MainOnlyHostComponent) {
-      stubViewport(1400);
-      const fixture = TestBed.createComponent(host);
-      fixture.detectChanges();
-      const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
-      const prefs = TestBed.inject(HarnessPreferencesService);
-      prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse: 'hidden' });
-      menu.fixed.set(false);
-      menu.collapsed.set(true);
-      fixture.detectChanges();
-      return { fixture, el: fixture.nativeElement as HTMLElement };
-    }
-    const container = (el: HTMLElement) => q(el, 'root-shell-header')!.querySelector('.dcf-container')!;
-
-    it('is the first item of the header, which then keeps the full width on a page with a top region', () => {
-      const { el } = hide(HostComponent);
-      const logo = q(el, 'root-shell-expand-sidebar')!;
-      expect(container(el).querySelector('button')!.closest('[data-testid="root-shell-expand-sidebar"]')).toBe(logo);
-      expect(container(el).classList).toContain('dcf-container-expand');
-    });
-
-    it('starts the top region when the header is off', () => {
-      const { el } = hide(TopOnlyHostComponent);
-      expect(q(el, 'root-shell-header')).toBeNull();
-      expect(q(el, 'root-shell-top')!.firstElementChild!.contains(q(el, 'root-shell-expand-sidebar'))).toBe(true);
-    });
-
-    it('brings a header without search on a page without a top region, and reopens the sidebar', () => {
-      const { fixture, el } = hide(MainOnlyHostComponent);
-      expect(container(el).classList).toContain('dcf-container-small');
-      expect(q(el, 'root-shell-header')!.querySelector('ngx-decaf-searchbar')).toBeNull();
-      const button = btn(el, 'root-shell-expand-sidebar');
-      expect(button.getAttribute('aria-label')).toBe('shell.expandSidebar');
-      button.click();
-      fixture.detectChanges();
-      expect(q(el, 'root-shell-expand-sidebar')).toBeNull();
-      expect(q(el, 'root-shell-header')).toBeNull();
-    });
   });
 
   describe('sidebar of a page with a left part', () => {

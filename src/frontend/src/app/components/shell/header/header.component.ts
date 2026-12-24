@@ -5,7 +5,7 @@
  * toggle via `NgxMenuService`, back button, title, search with `searchBreakpoint`, and the
  * `className`/`uid`/`menuId`/`backButtonLink` inputs. Theme and language controls live in the
  * shell menu footer, not in the header. The template is our own (not a copy of the library
- * template): three zones `left`, `main` and `right` with `[left]`, `[main]` and `[right]` (and `[start]`, before all)
+ * template): three zones `left`, `main` and `right` with `[left]`, `[main]` and `[right]`
  * projection points, a configurable background (`transparent` or `theme`), plus the shell's
  * footer and right-sidebar toggles, each behind a `model()` so a page can turn them off.
  * Open/closed state stays owned by the root shell; the header only emits `footerToggleEvent`
@@ -18,7 +18,6 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   DcfButtonComponent,
-  DcfContainerComponent,
   DcfHeaderComponent,
   DcfIconComponent,
   DcfSearchbarComponent,
@@ -39,7 +38,6 @@ import { shellHeaderTheme } from './theme';
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfContainerComponent,
     DcfIconComponent,
     DcfSearchbarComponent,
     TranslatePipe,
@@ -109,11 +107,6 @@ export class ShellHeaderComponent extends DcfHeaderComponent {
 
   /** Header background variant: `transparent` (no border) or `theme` (shell surface). */
   readonly background = input<ShellHeaderBackground>('transparent');
-
-  /** Width of the header content, as an `ngx-decaf-container` size. */
-  readonly contentSize = input<ReturnType<DcfContainerComponent['size']>>('expand');
-  /** Whether the menu toggle is left out, because the sidebar it opens is not rendered. */
-  readonly hideMenuButton = input(false);
 
   /** Whether the footer toggle renders. */
   readonly showFooterToggle = model<boolean>(true);
