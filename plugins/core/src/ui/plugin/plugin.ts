@@ -8,12 +8,18 @@ import { HarnessError } from "@decaf-ts/harness/shared";
 import { failureReason, isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import type { TranslationObject } from "@ngx-translate/core";
 import type { PluginPanelClass } from "./panels";
+import type { HarnessPluginStatusView } from "../services/notices.service";
 
 /** Where the requests of a plugin go. */
 export interface HarnessPluginApi {
   readonly baseUrl: string;
   /** Bearer token, when configured. */
   readonly token?: string;
+  /**
+   * Reads the plugin statuses through the shared core service, when one is available. A client
+   * that reads the plugin status uses it instead of asking `GET /plugins` itself.
+   */
+  readonly pluginStatuses?: () => Promise<readonly HarnessPluginStatusView[]>;
 }
 
 /** Values of a settings form, by field. */

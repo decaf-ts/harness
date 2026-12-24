@@ -10,3 +10,15 @@ export type { HarnessPluginApi, HarnessPluginSettings } from "./plugin/plugin";
 export { registerPanelSlots, registerPluginPanels } from "./plugin/panels";
 export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels";
 export { provideHarnessPlugins } from "./plugin/provide";
+export {
+  DcfHarnessNoticesService,
+  applyPluginStatuses,
+  NOTICE_DEBOUNCE_MS,
+  NOTICE_HIDE_DELAY_MS,
+  NOTICE_RECONNECT_MAX_MS,
+  NOTICE_RECONNECT_MIN_MS,
+} from "./services/notices.service";
+export type {
+  HarnessPluginStatusView,
+  HarnessSettingsSectionView,
+} from "./services/notices.service";

@@ -15,6 +15,7 @@ import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
+  HARNESS_WORKSPACE_NOTICES,
   ThemePaletteService,
   requestRightPanelEntry,
 } from '@harness/ui';
@@ -22,7 +23,9 @@ import { provideHarnessFiles } from '@decaf-ts/harness-files/ui/shell';
 import { provideHarnessProviders } from '@decaf-ts/harness-providers/ui/shell';
 import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_PLUGINS } from './plugins/plugins.generated';
-import { DcfHarnessPluginActivity } from './plugins/plugin-activity.provider';
+import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { provideGenui } from '@decaf-ts/harness-genui/ui/shell';
 import { SLOT_REGISTRY } from '@decaf-ts/harness-core/ui/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
@@ -67,6 +70,7 @@ export const appConfig: ApplicationConfig = {
       assetBaseUrl: `${resolveHarnessApiBase()}/genui/assets`,
     }),
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
+    { provide: HARNESS_WORKSPACE_NOTICES, useExisting: DcfHarnessNoticesService },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
     // Loaded with the first preview that holds a mermaid block.
     {
@@ -81,8 +85,15 @@ export const appConfig: ApplicationConfig = {
       skills: HarnessApiClient,
       openSkill: (name) => requestRightPanelEntry('skill.source', { name }),
     }),
-    // Built at start, so the right panel knows which plugins are off before a card opens.
-    provideAppInitializer(() => void inject(DcfHarnessPluginActivity)),
+    // Built at start, so the right panel knows which plugins are off before a card opens, and the
+    // one notice stream of the tab runs while it is visible.
+    provideAppInitializer(() => {
+      const notices = inject(DcfHarnessNoticesService);
+      notices.start();
+      inject(Router).events
+        .pipe(filter((event) => event instanceof NavigationEnd))
+        .subscribe(() => void notices.pageEntered());
+    }),
     provideHarnessPlugins(HARNESS_PLUGINS),
   ],
 };

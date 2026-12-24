@@ -42,6 +42,7 @@ import type {
 } from "@decaf-ts/harness/shared";
 import type { AtFileSettings, AtFileSettingsUpdate } from "@decaf-ts/harness-files/ui";
 import { generalSettingsValues } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
 import type { GeneralSettingsValues } from "@decaf-ts/harness-core/ui";
 import { workspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui";
 import type { WorkspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui";
@@ -1140,6 +1141,7 @@ function approvalCredentialHeaders(
 export class HarnessApiClient {
   private readonly http = inject(HttpClient);
   private readonly log = Logging.for("HarnessApiClient");
+  private readonly notices = inject(DcfHarnessNoticesService, { optional: true });
   private pluginStatusesPromise: Promise<HarnessPluginStatus[]> | null = null;
   readonly baseUrl = resolveHarnessApiBase();
   /** Defaults of the core plugin, for the core screens (`HarnessPreferencesApi`). */
@@ -1590,6 +1592,7 @@ export class HarnessApiClient {
    * @return {HarnessEventStream} the started stream and its ready promise.
    * @method
    */
+    // PERSISTENT-CONNECTION: one, for the recovery card of the session, until the card closes.
   startRecoveryStream(
     handlers: HarnessRecoveryStreamHandlers,
   ): HarnessEventStream {
@@ -1753,51 +1756,6 @@ export class HarnessApiClient {
     return { filename, blob: await response.blob(), contentType };
   }
 
-  /**
-   * @description Open the live plugin catalog SSE stream
-   * @summary Consumes `GET /catalog/stream` with the client's bearer token and
-   * emits each `plugin.catalog` frame to the handler.
-   * @param {{ onFrame?: (frame: HarnessSseFrame) => void; onError?: (error: unknown) => void; onClose?: () => void }} handlers - frame callbacks.
-   * @return {HarnessEventStream} stream controller and readiness promise.
-   * @method
-   */
-  startCatalogStream(handlers: {
-    onFrame?: (frame: HarnessSseFrame) => void;
-    onError?: (error: unknown) => void;
-    onClose?: () => void;
-  }): HarnessEventStream {
-    const controller = new AbortController();
-    const url = `${this.baseUrl}/catalog/stream`;
-    let settle: { resolve: () => void; reject: (error: unknown) => void } | null =
-      null;
-    const ready = new Promise<void>((resolve, reject) => {
-      settle = {
-        resolve: () => {
-          if (!settle) return;
-          settle = null;
-          resolve();
-        },
-        reject: (error) => {
-          if (!settle) return;
-          settle = null;
-          reject(error);
-        },
-      };
-    });
-    void this.consumeStream(
-      url,
-      controller,
-      {
-        onFrame: (frame) => handlers.onFrame?.(frame),
-        onError: (error) => handlers.onError?.(error),
-        onClose: handlers.onClose,
-      },
-      () => settle?.resolve(),
-      (error) => settle?.reject(error),
-    );
-    return { controller, ready };
-  }
-
   /** Read a session's durable event history. */
   async history(sessionId: string): Promise<HarnessSessionEvent[]> {
     return this.request<HarnessSessionEvent[]>(
@@ -1880,6 +1838,9 @@ export class HarnessApiClient {
    * soon as it settles, so a later navigation sees enable/disable changes.
    */
   async pluginStatuses(): Promise<HarnessPluginStatus[]> {
+    if (this.notices) {
+      return (await this.notices.pluginStatuses()) as HarnessPluginStatus[];
+    }
     if (!this.pluginStatusesPromise) {
       const pending = this.plugins({ quiet: true });
       this.pluginStatusesPromise = pending;
@@ -1932,6 +1893,9 @@ export class HarnessApiClient {
 
   /** Enable or disable one plugin. */
   async setPluginEnabled(id: string, enabled: boolean): Promise<HarnessPluginStatus> {
+    if (this.notices) {
+      return (await this.notices.setPluginEnabled(id, enabled)) as HarnessPluginStatus;
+    }
     return this.request<HarnessPluginStatus>(
       "POST",
       `/plugins/${encodeURIComponent(id)}/${enabled ? "enable" : "disable"}`,
@@ -2737,6 +2701,7 @@ export class HarnessApiClient {
    * `Authorization: Bearer`; an authenticated server also requires the
    * `sessionId` query parameter, which is omitted only for an unfiltered stream.
    */
+    // PERSISTENT-CONNECTION: one, for the open session, only while its turn runs.
   startEventStream(
     sessionId: string | undefined,
     handlers: HarnessEventStreamHandlers,
@@ -2771,6 +2736,7 @@ export class HarnessApiClient {
    * @return {HarnessEventStream} stream controller and readiness promise.
    * @method
    */
+    // PERSISTENT-CONNECTION: one, for the open session, only while its approvals are watched.
   startApprovalStream(
     handlers: HarnessApprovalStreamHandlers,
   ): HarnessEventStream {
@@ -2822,6 +2788,7 @@ export class HarnessApiClient {
    * The server replays durable events after `after` and then follows live
    * traffic, so a reconnecting client resumes without duplication or loss.
    */
+    // PERSISTENT-CONNECTION: one, for the open session, only while its turn runs.
   async openSessionStream(
     sessionId: string,
     cursor: number | undefined,
