@@ -156,6 +156,20 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 (globalThis as { STORYBOOK_ANGULAR_OPTIONS?: object }).STORYBOOK_ANGULAR_OPTIONS = { zoneless: false };
+
+// jsdom has no ResizeObserver; the Gantt of the library subscribes to one when a story mounts it.
+class NoopResizeObserver {
+  observe(): void {
+    // no-op
+  }
+  unobserve(): void {
+    // no-op
+  }
+  disconnect(): void {
+    // no-op
+  }
+}
+(globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= NoopResizeObserver;
 /**
  * Declares `meta.component` for the story. The renderer finds it by the decorator annotations, which only a
  * JIT build (Storybook) keeps; the AOT build of the specs does not.
