@@ -330,9 +330,10 @@ export class ToolRegistry extends Service {
 
   /**
    * @description Register a tool and return its disposer
-   * @summary Adds the tool under its `name` and idempotently removes exactly
-   * that instance when the disposer is called. Re-registering a name that is
-   * still held by another tool throws.
+   * @summary Adds the tool under its `name` and each of its hidden `aliases`,
+   * and idempotently removes exactly that instance and its aliases when the
+   * disposer is called. Re-registering a name or alias that is still held by
+   * another tool throws.
    * @param {Tool} tool - the tool instance to register.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {function(): void} an idempotent disposer for this registration.
@@ -386,8 +387,8 @@ export class ToolRegistry extends Service {
   }
 
   /**
-   * @description Whether a tool name is currently registered
-   * @param {string} name - the tool name.
+   * @description Whether a tool name or alias is currently registered
+   * @param {string} name - the tool name or alias.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {boolean} true when a tool is registered under the name.
    */
@@ -399,8 +400,8 @@ export class ToolRegistry extends Service {
   }
 
   /**
-   * @description Resolve a registered tool by name
-   * @param {string} name - the tool name.
+   * @description Resolve a registered tool by name or alias
+   * @param {string} name - the tool name or alias.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Tool | undefined} the tool instance, or undefined when absent.
    */
@@ -412,8 +413,8 @@ export class ToolRegistry extends Service {
 
   /**
    * @description List definitions of every registered tool
-   * @summary Order follows insertion order of the underlying map. Suitable for
-   * building the LLM tool schema list.
+   * @summary Order follows insertion order of the underlying map; hidden
+   * aliases are not listed. Suitable for building the LLM tool schema list.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Array<ToolDefinition>} one definition per registered tool.
    */
