@@ -38,7 +38,7 @@ the parity gates live under `npm run parity:*`. New behaviour needs a test in
 The Node suites run on Vitest from a standalone `harness` checkout: they import the
 published `@decaf-ts/*` packages (`@decaf-ts/integrations`,
 `@decaf-ts/for-angular` subpaths) instead of sibling source trees, and
-`jest-environment-jsdom` is a declared dev dependency, so `test:all` needs no
+`jsdom` is a declared dev dependency, so `test:all` needs no
 umbrella workspace or sibling build. The workflow upstream pin/parity
 assertions are skipped when the reference-only `upstream/` tree is absent, which
 is the normal standalone and CI case.
