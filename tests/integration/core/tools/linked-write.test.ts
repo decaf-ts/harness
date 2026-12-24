@@ -233,11 +233,27 @@ describe("integration: a write through a link that leaves the workspace", () => 
     }
   });
 
-  it("refuses the data of the server behind a link without asking", async () => {
+  it("writes to the place that was shown also when the mode became full meanwhile", async () => {
+    await link(join(outside, "new"), "link");
+    const call = write("link");
+    await asked();
+    await presets.select(sessionId, "danger-full-access");
+    await answer(true);
+    expect((await call).isError).toBe(false);
+    expect(readFileSync(join(outside, "new"), "utf8")).toBe("new");
+    expect((await lstat(at("link"))).isSymbolicLink()).toBe(true);
+  });
+
+  it("refuses the data of the server behind a link, and a loop, without asking in any mode", async () => {
     await link(join(data, "new"), "dangling");
     await link(data, "folder");
-    await refused(write("dangling"));
-    await refused(write("folder/file"));
+    await link(at("loop"), "loop");
+    for (const preset of ["ask", "workspace-write", "auto"]) {
+      await presets.select(sessionId, preset);
+      expect((await refused(write("dangling"))).isError).toBe(true);
+      expect((await refused(write("folder/file"))).isError).toBe(true);
+      expect((await refused(write("loop"))).content).toContain("too many links");
+    }
     expect(await readdir(data)).toEqual([]);
   });
 

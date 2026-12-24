@@ -182,25 +182,37 @@ async function refusalOf(
 }
 
 /**
- * @description Where a link takes a write that the user may still allow
- * @summary Only for `workspace-write`, a path inside the writable roots and a
- * link on it that leads out of them. Data of the server, a loop of links and a
- * path written outside give `undefined`: they are refused without a question.
+ * @description What to do about a write before anybody is asked
+ * @summary Only for `workspace-write` and a path inside the writable roots. A
+ * link that leads out of them gives the real place, to show and to approve. Data
+ * of the server and a loop of links give the refusal, so that nobody is asked to
+ * allow what the tool refuses. Every other write is left to the tool.
  * @param {SandboxExecutionPolicy} policy - the resolved policy.
- * @param {string} path - absolute path the tool was given.
- * @returns {Promise<string | undefined>} the real path to show and to approve.
- * @function linkedOutside
+ * @param {SandboxWriteTarget} target - path the tool was given.
+ * @returns {Promise<object | undefined>} `outside`, `refusal` or `undefined`.
+ * @function judgeLinkedWrite
  * @category Tools
  */
-export async function linkedOutside(
+export async function judgeLinkedWrite(
   policy: SandboxExecutionPolicy,
-  path: string
-): Promise<string | undefined> {
-  if (policy.mode !== "workspace-write") return undefined;
-  const refusal = await refusalOf(policy, { path, subject: path }).catch(
-    () => undefined
-  );
-  return refusal?.outside;
+  target: SandboxWriteTarget
+): Promise<{ outside: string } | { refusal: string } | undefined> {
+  const roots = [policy.workspaceRoot, ...(policy.additionalWritableRoots ?? [])];
+  if (
+    policy.mode !== "workspace-write" ||
+    !roots.some((root) => isPathInside(root, target.path))
+  ) {
+    return undefined;
+  }
+  try {
+    const refused = await refusalOf(policy, target);
+    if (!refused) return undefined;
+    return refused.outside === undefined
+      ? { refusal: refused.error.message }
+      : { outside: refused.outside };
+  } catch (error: unknown) {
+    return { refusal: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 /**
@@ -238,7 +250,10 @@ export async function assertSandboxWrite(
     sessionId: request.sessionId,
     workspaceRoot: request.workspaceRoot,
   });
-  if (policy.mode === "danger-full-access") return undefined;
+  // An approved place stays the only one, also when the mode was widened meanwhile.
+  if (policy.mode === "danger-full-access" && approved === undefined) {
+    return undefined;
+  }
   if (policy.mode === "read-only") {
     const subject = targets?.[0]?.subject ?? "the workspace";
     throw denied("read-only", `${subject} is not writable in read-only mode`);

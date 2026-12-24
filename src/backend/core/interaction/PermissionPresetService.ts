@@ -26,7 +26,7 @@ import {
   SandboxPolicyService,
   type SandboxMode,
 } from "../tools/SandboxPolicy";
-import { linkedOutside } from "../tools/sandboxWrite";
+import { judgeLinkedWrite } from "../tools/sandboxWrite";
 import { PermissionPresetError } from "./errors";
 import { PermissionSelection } from "./models";
 import {
@@ -488,8 +488,8 @@ export class PermissionPresetService extends Service {
 
   /**
    * Judges a write that a link takes out of the workspace: the user is asked for
-   * the real place. Every other write is left to the tool, which refuses what the
-   * sandbox does not allow.
+   * the real place, and data of the server or a loop is refused at once. Every
+   * other write is left to the tool.
    */
   private async linkedWriteOf(
     sessionId: string,
@@ -503,11 +503,12 @@ export class PermissionPresetService extends Service {
     if (!workspaceRoot || typeof path !== "string" || !path) return undefined;
     const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
     if (!sandbox.isConfigured()) return undefined;
-    const target = await linkedOutside(
+    const judged = await judgeLinkedWrite(
       sandbox.resolve({ sessionId, workspaceRoot }),
-      resolvePath(workspaceRoot, path)
+      { path: resolvePath(workspaceRoot, path), subject: JSON.stringify(path) }
     );
-    if (target === undefined) return undefined;
+    if (!judged || "refusal" in judged) return judged;
+    const target = judged.outside;
     const exists = await stat(target).then(
       () => true,
       () => false
