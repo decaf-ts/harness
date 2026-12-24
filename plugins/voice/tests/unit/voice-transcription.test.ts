@@ -1,5 +1,6 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from "vitest";
 import "reflect-metadata";
-import { statSync, existsSync } from "node:fs";
+import { statSync, existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { dirname } from "node:path";
 import type { AddressInfo } from "node:net";
@@ -95,13 +96,13 @@ describe("voice choice of the engine", () => {
     await stack.settings.update({ whisperModel: "small" });
     expect(await used()).toEqual(browser("noModel"));
     await stack.settings.update({ whisperModel: "turbo" });
-    const engine = jest.spyOn(stack.models, "engineReady").mockResolvedValue(false);
+    const engine = vi.spyOn(stack.models, "engineReady").mockResolvedValue(false);
     expect(await used()).toEqual(browser("noEngine"));
     await stack.settings.update({ backend: "parakeet" });
     expect(await used()).toEqual(browser("noEngine"));
     engine.mockRestore();
     expect(await used()).toEqual(["parakeet"]);
-    const model = jest.spyOn(stack.models, "modelReady").mockResolvedValue(false);
+    const model = vi.spyOn(stack.models, "modelReady").mockResolvedValue(false);
     expect(await used()).toEqual(browser("noModel"));
     model.mockRestore();
 
@@ -232,7 +233,6 @@ describe("voice choice of the engine", () => {
         prepare: async () => undefined,
         dispose: async () => undefined,
         transcript: async (_context: unknown, session: { file: string }) => {
-          const { readFileSync } = jest.requireActual<typeof import("node:fs")>("node:fs");
           seen.push({
             file: session.file,
             mode: statSync(dirname(session.file)).mode & 0o777,
@@ -270,9 +270,9 @@ describe("voice choice of the engine", () => {
     const lines: string[] = [];
     const keep = (...parts: unknown[]) => void lines.push(parts.map((part) => JSON.stringify(part) ?? "").join(" "));
     const spies = (["log", "info", "debug", "warn", "error", "trace"] as const).map((name) =>
-      jest.spyOn(console, name).mockImplementation(keep)
+      vi.spyOn(console, name).mockImplementation(keep)
     );
-    const out = jest.spyOn(process.stdout, "write").mockImplementation((chunk) => (keep(String(chunk)), true));
+    const out = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => (keep(String(chunk)), true));
     Logging.setConfig({ level: LogLevel.silly });
     try {
       said = "segredo falado";
@@ -327,7 +327,7 @@ describe("voice choice of the engine", () => {
 
       // A row that cannot be saved leaves no new key beside the old host.
       const repo = (stack.settings as any).repo();
-      const failing = jest.spyOn(repo, "update").mockRejectedValueOnce(new Error("disk full"));
+      const failing = vi.spyOn(repo, "update").mockRejectedValueOnce(new Error("disk full"));
       await expect(stack.settings.update({ endpoint: second.url, credential: "key-of-second" })).rejects.toThrow();
       failing.mockRestore();
       expect(stack.secrets.stored.get("HARNESS_VOICE_API_KEY")).toBe("key-of-first");
@@ -363,7 +363,6 @@ describe("voice choice of the engine", () => {
 
   /** for-os that notes the seconds of each file it gets. */
   function lightModel(heard: number[]) {
-    const { readFileSync } = jest.requireActual<typeof import("node:fs")>("node:fs");
     return {
       createEngine: () => ({
         prepare: async () => undefined,

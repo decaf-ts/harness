@@ -7,6 +7,7 @@
  * is the local `../../src/skills` implementation.
  */
 
+import { describe, expect } from "vitest";
 import * as sdk from "@decaf-ts/integrations/plugins/sdk";
 import * as plugins from "@decaf-ts/integrations/plugins";
 import * as backend from "../../src/backend";

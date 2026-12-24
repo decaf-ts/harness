@@ -19,9 +19,20 @@ function convertedToVitest(dir, out = []) {
   return out;
 }
 
-const vitestTests = convertedToVitest(path.join(__dirname, "tests")).map(
-  (file) => `^${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`
-);
+// Test roots converted to Vitest: the root suites, every plugin package and
+// the plugin SDK. A worktree copy under `.claude/` is not a test root.
+const vitestTestRoots = [
+  path.join(__dirname, "tests"),
+  path.join(__dirname, "harness-plugin-sdk", "tests"),
+  ...fs
+    .readdirSync(path.join(__dirname, "plugins"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(__dirname, "plugins", entry.name, "tests"))
+    .filter((dir) => fs.existsSync(dir)),
+];
+const vitestTests = vitestTestRoots
+  .flatMap((dir) => convertedToVitest(dir))
+  .map((file) => `^${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 
 const config = {
   verbose: true,

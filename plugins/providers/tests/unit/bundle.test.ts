@@ -1,4 +1,5 @@
-jest.mock("@nestjs/common", () => {
+import { describe, expect, vi } from "vitest";
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property: string,
@@ -16,7 +17,7 @@ jest.mock("@nestjs/common", () => {
   };
 });
 
-jest.mock("@decaf-ts/for-nest", () => ({
+vi.mock("@decaf-ts/for-nest", () => ({
   DecafRequestContext: class DecafRequestContext {},
   expose: () => () => undefined,
 }));

@@ -8,7 +8,7 @@ export interface FakeAnswers {
 }
 
 /**
- * An implementation of `query` for `jest.mock`: it answers the two questions and keeps the options of
+ * An implementation of `query` for `vi.mock`: it answers the two questions and keeps the options of
  * each start. With `program`, it also starts that program through the spawner it was given.
  */
 export function fakeQuery(answers: FakeAnswers, program?: { command: string; args: string[] }) {

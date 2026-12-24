@@ -1,3 +1,4 @@
+import { describe, expect } from "vitest";
 import { decideVoiceAccess } from "../../src/backend/loopback.js";
 
 describe("the local-only recording decision", () => {

@@ -1,3 +1,4 @@
+import { describe, expect } from "vitest";
 import { composeProviderAddress, providerAddress } from "../../src/shared/address";
 
 describe("the address of a provider", () => {

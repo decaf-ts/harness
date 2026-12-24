@@ -3,6 +3,7 @@
  * @summary Unit coverage for the Bubblewrap profile argv builders and the
  * denial/runner-failure classification contracts.
  */
+import { beforeAll, describe, expect } from "vitest";
 import "reflect-metadata";
 import {
   itReportsOnFailure,

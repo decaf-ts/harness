@@ -5,6 +5,7 @@
  * newest-first reads, filters, counts, and the 404 mapping for unknown ids.
  */
 
+import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter, Service } from "@decaf-ts/core";

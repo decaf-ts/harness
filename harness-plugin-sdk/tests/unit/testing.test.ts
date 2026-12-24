@@ -5,6 +5,7 @@
  * cleanup), the mock context lifecycle, and the plugin/bundle runners.
  */
 
+import { describe, expect, vi } from "vitest";
 import {
   defineBundle,
   definePlugin,
@@ -207,7 +208,7 @@ describe("InMemoryEventBus", () => {
 
   it("cleans up listeners via the returned disposer", () => {
     const bus = new InMemoryEventBus();
-    const handler = jest.fn();
+    const handler = vi.fn();
     const dispose = bus.on("count", handler);
 
     bus.emit("count", 1);
@@ -221,7 +222,7 @@ describe("InMemoryEventBus", () => {
 
   it("removes listeners with off and is idempotent", () => {
     const bus = new InMemoryEventBus();
-    const handler = jest.fn();
+    const handler = vi.fn();
     bus.on("count", handler);
 
     bus.off("count", handler);

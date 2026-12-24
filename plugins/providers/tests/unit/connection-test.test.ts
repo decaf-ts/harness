@@ -1,3 +1,4 @@
+import { describe, expect } from "vitest";
 import "reflect-metadata";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";

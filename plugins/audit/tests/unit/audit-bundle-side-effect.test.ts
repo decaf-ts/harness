@@ -8,7 +8,8 @@
  * dropped, plugin enablement hard-fails in `bundle.register()`.
  */
 
-jest.mock("@nestjs/common", () => {
+import { describe, expect, vi } from "vitest";
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property: string,
@@ -23,7 +24,7 @@ jest.mock("@nestjs/common", () => {
   };
 });
 
-jest.mock("@decaf-ts/for-nest", () => ({
+vi.mock("@decaf-ts/for-nest", () => ({
   DecafRequestContext: class DecafRequestContext {},
 }));
 
@@ -33,7 +34,8 @@ const SERVICE_KEY = "harness-audit-projection";
 
 describe("audit bundle side-effect registration", () => {
   it("registers the projection service when only the bundle is imported", async () => {
-    await jest.isolateModulesAsync(async () => {
+    vi.resetModules();
+    await (async () => {
       const { Service } = await import("@decaf-ts/core");
 
       expect(() => Service.get(SERVICE_KEY)).toThrow(
@@ -44,6 +46,6 @@ describe("audit bundle side-effect registration", () => {
 
       expect(auditBundle.name).toBe("audit");
       expect(Service.get(SERVICE_KEY)).toBeDefined();
-    });
+    })();
   });
 });

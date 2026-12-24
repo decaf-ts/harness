@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe } from "vitest";
 import "reflect-metadata";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

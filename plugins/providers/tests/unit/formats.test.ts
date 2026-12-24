@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
@@ -358,7 +359,7 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
 
   it("does not run a tool call the token limit cut, and says why", async () => {
     if (format === "google-generative-ai") return; // its calls arrive whole
-    const executed = jest.spyOn(PingTool.prototype, "execute");
+    const executed = vi.spyOn(PingTool.prototype, "execute");
     // also a call cut before its first argument
     for (const fragments of [['{"word":"h'], []]) {
       executed.mockClear();

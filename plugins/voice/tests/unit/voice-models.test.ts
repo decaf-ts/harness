@@ -1,5 +1,5 @@
+import { afterEach, beforeAll, describe, expect, vi } from "vitest";
 import "reflect-metadata";
-import { jest } from "@jest/globals";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { VoiceModelsController } from "../../src/backend/http/VoiceModelsController.js";
@@ -213,7 +213,7 @@ describe("voice models", () => {
       await replacing(active);
       const updates: unknown[] = [];
       const update = stack.settings.update.bind(stack.settings);
-      jest.spyOn(stack.settings, "update").mockImplementation((patch: any, ...args: any[]) => {
+      vi.spyOn(stack.settings, "update").mockImplementation((patch: any, ...args: any[]) => {
         updates.push([patch.whisperModel, existsSync(folder("base"))]);
         return update(patch, ...args);
       });
@@ -288,9 +288,9 @@ describe("voice models", () => {
     const remove = stack.models.remove.bind(stack.models);
     const logged: string[] = [];
     const spies = (["log", "warn", "error", "info", "debug"] as const).map((level) =>
-      jest.spyOn(console, level).mockImplementation((...parts: unknown[]) => void logged.push(parts.join(" ")))
+      vi.spyOn(console, level).mockImplementation((...parts: unknown[]) => void logged.push(parts.join(" ")))
     );
-    jest.spyOn(stack.models, "remove").mockImplementation(async (id: string, ...args: any[]) => {
+    vi.spyOn(stack.models, "remove").mockImplementation(async (id: string, ...args: any[]) => {
       if (id === "base") throw new Error("EACCES");
       return remove(id, ...args);
     });
@@ -308,7 +308,7 @@ describe("voice models", () => {
     await stack.models.install("turbo", ["base"]);
     await end();
     await until(async () => (await state("turbo")) === "ready");
-    const remove = jest.spyOn(stack.models, "remove");
+    const remove = vi.spyOn(stack.models, "remove");
     await stack.close();
     await later();
     remove.mockClear();

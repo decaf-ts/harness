@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import type { ChildProcess } from "node:child_process";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -147,7 +148,7 @@ describe("a conversation kept open", () => {
     asked = [];
   });
   afterEach(async () => {
-    jest.useRealTimers();
+    vi.useRealTimers();
     await bench?.close();
     bench = undefined;
   });
@@ -202,11 +203,11 @@ describe("a conversation kept open", () => {
 
   it("C37 ends an idle process and resumes", async () => {
     const service = await open();
-    jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "process.hrtime", "captureStackTrace", "requestAnimationFrame", "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback", "performance", "Date"] });
     await send(first());
-    await jest.advanceTimersByTimeAsync(10 * 60_000 - 1);
+    await vi.advanceTimersByTimeAsync(10 * 60_000 - 1);
     expect(running()).toHaveLength(1);
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
     await gone();
     expect(service.processes.size).toBe(0);
     await send(second());

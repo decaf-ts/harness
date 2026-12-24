@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { expireLogin, fakeQuery, type FakeAnswers } from "./fake-query";
@@ -8,7 +9,7 @@ import {
   type FakeClaude,
 } from "../../../../../tests/integration/server/fixtures/fake-claude";
 
-jest.mock("@anthropic-ai/claude-agent-sdk", () => ({ query: jest.fn() }));
+vi.mock("@anthropic-ai/claude-agent-sdk", () => ({ query: vi.fn() }));
 
 describe("the quota of a CLI", () => {
   let bench: CliBench;
@@ -27,7 +28,7 @@ describe("the quota of a CLI", () => {
       },
       program
     );
-    jest.mocked(query).mockImplementation(made.implementation as never);
+    vi.mocked(query).mockImplementation(made.implementation as never);
     return made;
   };
   const read = (refresh = false) => bench.service.quota.read("claude", { refresh });
@@ -41,9 +42,9 @@ describe("the quota of a CLI", () => {
     sdk();
   });
   afterEach(async () => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
-    jest.mocked(query).mockReset();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.mocked(query).mockReset();
     await bench.close();
   });
 
@@ -69,7 +70,7 @@ describe("the quota of a CLI", () => {
 
   it("C14 reuses the quota for five minutes", async () => {
     let now = 1_000_000;
-    jest.spyOn(Date, "now").mockImplementation(() => now);
+    vi.spyOn(Date, "now").mockImplementation(() => now);
     await read();
     now += 5 * 60_000 - 1000;
     await read();
@@ -85,14 +86,14 @@ describe("the quota of a CLI", () => {
     const hanging = sdk({ command: "/bin/sleep", args: ["300"] });
     usage = () => new Promise(() => undefined);
     const late = async () => {
-      jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "process.hrtime", "captureStackTrace", "requestAnimationFrame", "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback", "performance", "Date"] });
       const started = hanging.pids.length;
       const answer = read(true);
       // The login is read and the version asked for real before the question starts.
       while (hanging.pids.length === started) await new Promise((resolve) => setImmediate(resolve));
-      await jest.advanceTimersByTimeAsync(30_000);
+      await vi.advanceTimersByTimeAsync(30_000);
       const given = await answer;
-      jest.useRealTimers();
+      vi.useRealTimers();
       return given;
     };
     expect(await late()).toEqual({ status: "unavailable", windows: [], stale: true });
@@ -127,7 +128,7 @@ describe("the quota of a CLI", () => {
     const good = await read();
     expireLogin(bench.root);
     fake.forget();
-    jest.mocked(query).mockClear();
+    vi.mocked(query).mockClear();
 
     expect(await bench.service.get("claude")).toMatchObject({
       signedIn: true,
@@ -148,14 +149,14 @@ describe("the quota of a CLI", () => {
     const [first, second] = await Promise.all([read(), read()]);
     expect(second).toEqual(first);
     expect(asked).toBe(1);
-    expect(jest.mocked(query)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(query)).toHaveBeenCalledTimes(1);
   });
 
   it("a CLI that is off starts no process for its quota", async () => {
     const good = await read();
     await bench.service.update("claude", { on: false });
     fake.forget();
-    jest.mocked(query).mockClear();
+    vi.mocked(query).mockClear();
 
     expect(await read(true)).toEqual({ ...good, stale: true });
     await expect(bench.service.models.fetch("claude")).rejects.toMatchObject({ code: 409 });

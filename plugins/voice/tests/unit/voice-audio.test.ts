@@ -1,3 +1,4 @@
+import { describe, expect } from "vitest";
 import { cutAtPauses, dropSilenceArtifact, joinPieces, type AudioPiece } from "../../src/shared/audio/index.js";
 
 const RATE = 16_000;

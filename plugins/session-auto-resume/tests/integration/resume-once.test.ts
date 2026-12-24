@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe } from "vitest";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";

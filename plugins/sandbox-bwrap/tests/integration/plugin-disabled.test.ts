@@ -6,6 +6,7 @@
  * fails closed instead of running logical-only, and resets the provider
  * availability probe cache.
  */
+import { afterEach, beforeAll, beforeEach, describe, vi } from "vitest";
 import "reflect-metadata";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,10 +56,10 @@ describe("SAA-4357-T - sandbox-bwrap plugin disable proof", () => {
     "STEP-1 - the bundle contributes only its runner and disposal, and disabling it removes the runner and fails closed",
     async () => {
       const report = new ReportExpect();
-      const probe = jest.fn(() => true);
+      const probe = vi.fn(() => true);
       const providers: BwrapSandboxProvider[] = [];
       const originalRegister = service.registerProvider.bind(service);
-      const registerSpy = jest
+      const registerSpy = vi
         .spyOn(service, "registerProvider")
         .mockImplementation(
           ((provider: unknown, options?: unknown, ...args: unknown[]) => {

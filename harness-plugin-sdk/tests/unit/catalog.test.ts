@@ -5,6 +5,7 @@
  * catalog default.
  */
 
+import { describe, expect } from "vitest";
 import type {
   OpenContribution,
   PluginContribution,

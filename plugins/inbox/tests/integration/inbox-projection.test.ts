@@ -5,6 +5,7 @@
  * reversible read state, badge counts, workflow and team-task mapping.
  */
 
+import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter, Service } from "@decaf-ts/core";

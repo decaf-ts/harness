@@ -5,6 +5,7 @@
  * count exceeds `HARNESS_AUDIT_MAX_ROWS`, without breaking `list`/`count`.
  */
 
+import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter, Service } from "@decaf-ts/core";
