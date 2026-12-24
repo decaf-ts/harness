@@ -4,10 +4,12 @@ import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
-import { GenuiActionService } from '../../genui-action.service';
-import type { GenuiActionProvenance } from '../../genui-action.service';
-import { GenuiI18nService } from '../../i18n/genui-i18n';
-import { GenuiActionProvenanceComponent } from './genui-action-provenance.component';
+import {
+  GenuiActionService,
+  type GenuiActionProvenance,
+  GenuiI18nService,
+} from '@harness/gen-ui';
+import { DcfHarnessGenUiActionProvenanceComponent } from './action-provenance.component';
 import { genuiActionProvenanceTheme } from './theme';
 
 let mediaDark: WritableSignal<boolean>;
@@ -25,22 +27,22 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
   };
 }
 
-function mount(): ComponentFixture<GenuiActionProvenanceComponent> {
-  const fixture = TestBed.createComponent(GenuiActionProvenanceComponent);
+function mount(): ComponentFixture<DcfHarnessGenUiActionProvenanceComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessGenUiActionProvenanceComponent);
   fixture.detectChanges();
   return fixture;
 }
 
-function el(fixture: ComponentFixture<GenuiActionProvenanceComponent>): HTMLElement {
+function el(fixture: ComponentFixture<DcfHarnessGenUiActionProvenanceComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
-function text(fixture: ComponentFixture<GenuiActionProvenanceComponent>, selector: string): string {
+function text(fixture: ComponentFixture<DcfHarnessGenUiActionProvenanceComponent>, selector: string): string {
   return el(fixture).querySelector(selector)?.textContent?.trim() ?? '';
 }
 
 /** Asserts that ONE rendered element carries every token of a theme slot. */
-function expectSlotRendered(fixture: ComponentFixture<GenuiActionProvenanceComponent>, classes: string): void {
+function expectSlotRendered(fixture: ComponentFixture<DcfHarnessGenUiActionProvenanceComponent>, classes: string): void {
   const tokens = classes.split(' ').filter(Boolean);
   const match = Array.from(el(fixture).querySelectorAll('*')).find((node) =>
     tokens.every((token) => node.classList.contains(token))
@@ -62,10 +64,10 @@ function setRecord(patch: Partial<GenuiActionProvenance> = {}): GenuiActionProve
   return record;
 }
 
-describe('GenuiActionProvenanceComponent', () => {
+describe('DcfHarnessGenUiActionProvenanceComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [GenuiActionProvenanceComponent],
+      imports: [DcfHarnessGenUiActionProvenanceComponent],
       providers: [provideHttpClient(), provideHttpClientTesting(), mediaProvider()],
     });
   });
@@ -113,6 +115,16 @@ describe('GenuiActionProvenanceComponent', () => {
     expect(text(fixture, `[data-slot="label"]`)).toBe('Action:');
     expect(text(fixture, `[data-slot="name"]`)).toBe('approve');
     expect(text(fixture, `[data-slot="json"]`)).toBe('{\n  "label": "Approve"\n}');
+  });
+
+  it('GU13: shows the sent payload in the inner block of the terminal look', () => {
+    setRecord();
+    const fixture = mount();
+    const payload = el(fixture).querySelector('[data-slot="json"]')!;
+
+    for (const token of 'rounded-md border bg-gray-50 px-3 py-2 font-mono'.split(' ')) {
+      expect(payload.classList.contains(token), token).toBe(true);
+    }
   });
 
   it('truncates a long payload summary at 157 characters plus an ellipsis', () => {
@@ -200,8 +212,8 @@ describe('GenuiActionProvenanceComponent', () => {
   });
 
   it('registers with the rendering engine under its selector', () => {
-    expect(NgxRenderingEngine.components('ngx-decaf-genui-action-provenance').constructor).toBe(
-      GenuiActionProvenanceComponent
+    expect(NgxRenderingEngine.components('ngx-decaf-harness-gen-ui-action-provenance').constructor).toBe(
+      DcfHarnessGenUiActionProvenanceComponent
     );
   });
 });

@@ -1,22 +1,22 @@
-# GenuiPanelDockComponent (`ngx-decaf-genui-panel-dock`)
+# DcfHarnessGenUiPanelDockComponent (`ngx-decaf-harness-gen-ui-panel-dock`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or
 touching the component internals.
 
 ## What it is
 
-The session panel dock of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/gen-ui`). A fence
+The session panel dock of the gen-ui entry (`plugins/gen-ui/src/ui`, `@decaf-ts/harness-genui/ui`). A fence
 whose spec carries `panel: true` publishes that spec to `GenuiPanelService` instead of rendering it
 inline; the dock reads the published spec for its `context.sessionId` and renders it through
-`GenuiBlockComponent`, with a header (badge, title, close button) and a localized empty state. The
+`DcfHarnessGenUiBlockComponent`, with a header (badge, title, close button) and a localized empty state. The
 component takes its Tailwind class slots from `genuiPanelDockTheme` (`theme.ts`), implements
 `IDecafComponent`, carries `@Dynamic()` and follows the media service's dark palette; its
-stylesheet keeps only the host geometry and compiles the entry's `_genui-palette.scss` dark mixin.
+stylesheet keeps only the host geometry.
 
 ## Consumer API
 
 ```html
-<ngx-decaf-genui-panel-dock
+<ngx-decaf-harness-gen-ui-panel-dock
   [context]="context"           <!-- GenuiRenderContext; default EMPTY_GENUI_CONTEXT -->
   (action)="onAction($event)"   <!-- GenuiActionRequest -->
   (openLink)="onLink($event)"   <!-- GenuiOpenLinkEvent -->
@@ -45,7 +45,7 @@ stylesheet keeps only the host geometry and compiles the entry's `_genui-palette
 
 ## Behavior contract (do not weaken)
 
-- **Published vs empty:** a published panel renders `<ngx-decaf-genui-block>` inside the body and
+- **Published vs empty:** a published panel renders `<ngx-decaf-harness-gen-ui-block>` inside the body and
   re-emits both of its outputs upward. With no published panel the body renders the localized
   `emptyText` paragraph instead, never an error.
 - **Title fallback:** the heading renders `spec()?.title ?? title`, so a spec without a title shows
@@ -73,16 +73,12 @@ selected through a stable `data-slot` attribute (no BEM/state class hooks).
 | `empty`           | `data-slot="empty"`   | Localized empty paragraph.                                    |
 
 The badge and close button take their look from their library themes; colours in `theme.ts` are
-palette utilities with `dark:` pairs, and the stylesheet keeps only host geometry plus the
-`_genui-palette.scss` mixin.
+palette utilities with `dark:` pairs, and the stylesheet keeps only host geometry.
 
 ## Dark palette
 
-The stylesheet starts with `@use "../genui-palette";` and compiles
-`@include genui-palette.dark-palette;`, so the published package carries the dark `--decaf-*`
-vocabulary with no extra consumer `styles` entry. The `IDecafComponent` effect toggles
-`dcf-palette-dark` on the host from `NgxMediaService.isDarkModeSignal()` inside `untracked`, and
-`enableDarkMode` can opt a surface out.
+The `IDecafComponent` effect toggles `dcf-palette-dark` on the host from
+`NgxMediaService.isDarkModeSignal()` inside `untracked`; the `dark:` variants of the theme follow it.
 
 ## Gotchas
 
@@ -95,19 +91,15 @@ vocabulary with no extra consumer `styles` entry. The `IDecafComponent` effect t
   decides to unmount.
 - **A stale `context.sessionId` finds no panel.** That renders the localized empty state, never an
   error; `close()` on an empty session still emits `closed`.
-- **Colors live as palette utilities in `theme.ts`.** Every colour utility comes from palette
-  tokens with its `dark:` pair; a literal hex is a palette violation and the palette contract spec
-  will fail.
+- **The frame and the text colours are the terminal look** (`ui/helpers/terminal-classes.ts`), used by `theme.ts`.
 
 ## Spec
 
 ```bash
-npm run test:fast -- --include='**/genui-panel-dock*.spec.ts' --include='**/genui-visual-wiring*.spec.ts' --include='**/genui-palette.spec.ts'
+npm run test:fast -- --include='**/panel-dock.component.spec.ts' --include='**/genui-visual-wiring*.spec.ts'
 ```
 
-`genui-panel-dock.component.spec.ts` proves the empty and published states, the title fallback, the
+`panel-dock.component.spec.ts` proves the empty and published states, the title fallback, the
 close clearing and emission, every theme slot through the DOM, the `IDecafComponent` surface and uid
 default, the caller-class merge, the media-signal dark toggle, the engine registration and the
-Portuguese labels. The dedicated story set under `src/stories/gen-ui/` pins the meta, args, exports
-and plays; `genui-palette.spec.ts` proves this component's compiled stylesheet defines all 12 dark
-`--decaf-*` tokens under `.dcf-palette-dark` and none outside it.
+Portuguese labels. The dedicated story set under `src/stories/gen-ui/` pins the meta, args, exports.

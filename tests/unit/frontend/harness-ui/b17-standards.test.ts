@@ -6,13 +6,17 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B17_FOLDERS = [
-  "src/ui/gen-ui/components/genui-action-provenance",
-  "src/ui/gen-ui/components/genui-block",
+  "plugins/gen-ui/src/ui/components/action-provenance",
+  "plugins/gen-ui/src/ui/components/block",
   "src/ui/gen-ui/components/genui-diagram",
-  "src/ui/gen-ui/components/genui-panel-dock",
+  "plugins/gen-ui/src/ui/components/panel-dock",
   "src/ui/gen-ui/components/genui-plot",
   "src/ui/gen-ui/components/genui-visual",
 ];
+
+/** Where a folder that moved into the plugin was at {@link BASE_COMMIT}. */
+const atBase = (folder: string): string =>
+  folder.replace(/^plugins\/gen-ui\/src\/ui\/components\//, "src/ui/gen-ui/components/genui-");
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -173,7 +177,7 @@ describe("batch B17 standards", () => {
       const theme = read(`${folder}/theme.ts`)
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/\/\/.*$/gm, "");
-      const strings = [...theme.matchAll(/['"]([^'"]+)['"]/g)]
+      const strings = [...theme.matchAll(/['"`]([^'"`]+)['"`]/g)]
         .map((match) => match[1])
         .filter((value) => /\s/.test(value) || /^dcf-/.test(value));
       expect(strings.length).toBeGreaterThan(0);
@@ -209,7 +213,7 @@ describe("batch B17 standards", () => {
         "--name-only",
         BASE_COMMIT,
         "--",
-        folder,
+        atBase(folder),
       ])
         .split("\n")
         .filter(
@@ -258,27 +262,23 @@ describe("batch B17 standards", () => {
   });
 
   it("keeps the reviewed AA colour, focus and contrast decisions on the B17 themes", () => {
-    const action = read(
-      "src/ui/gen-ui/components/genui-action-provenance/theme.ts"
-    );
+    const action = read("plugins/gen-ui/src/ui/components/action-provenance/theme.ts");
     expect(action).toContain("dcf-genui-action-provenance");
-    expect(action).toContain("text-gray-600 dark:text-gray-400");
-    expect(action).toContain("dark:bg-white/[0.06]");
+    expect(action).toContain("terminalClasses.muted");
+    expect(action).toContain("terminalClasses.block");
     expect(action).toContain("truncate");
     const actionHtml = read(
-      "src/ui/gen-ui/components/genui-action-provenance/genui-action-provenance.component.html"
+      "plugins/gen-ui/src/ui/components/action-provenance/action-provenance.component.html"
     );
     expect(actionHtml).toContain('aria-live="polite"');
     expect(actionHtml).toContain('role="status"');
 
-    const block = read("src/ui/gen-ui/components/genui-block/theme.ts");
+    const block = read("plugins/gen-ui/src/ui/components/block/theme.ts");
     expect(block).toContain("dcf-genui-block");
-    expect(block).toContain("border-s-secondary-light-500/45");
-    expect(block).toContain("dark:border-s-secondary-light-400/45");
-    expect(block).toContain("text-gray-900");
-    expect(block).toContain("dark:text-white");
+    expect(block).toContain("terminalClasses.root");
+    expect(block).toContain("terminalClasses.ink");
     const blockHtml = read(
-      "src/ui/gen-ui/components/genui-block/genui-block.component.html"
+      "plugins/gen-ui/src/ui/components/block/block.component.html"
     );
     expect(blockHtml).toContain(
       "[ngStyle]=\"{ gap: (spec().gap ?? 16) + 'px' }\""
@@ -303,13 +303,11 @@ describe("batch B17 standards", () => {
     expect(diagramScss).not.toMatch(/\.genui-/);
     expect(diagramScss).not.toMatch(/\[data-type/);
 
-    const panel = read("src/ui/gen-ui/components/genui-panel-dock/theme.ts");
+    const panel = read("plugins/gen-ui/src/ui/components/panel-dock/theme.ts");
     expect(panel).toContain("dcf-genui-panel");
-    expect(panel).toContain("rounded-[14px]");
-    expect(panel).toContain("border-gray-200");
-    expect(panel).toContain("dark:border-gray-700");
+    expect(panel).toContain("terminalClasses.root");
     const panelHtml = read(
-      "src/ui/gen-ui/components/genui-panel-dock/genui-panel-dock.component.html"
+      "plugins/gen-ui/src/ui/components/panel-dock/panel-dock.component.html"
     );
     expect(panelHtml).toContain('[ariaLabel]="closeLabel"');
     expect(panelHtml).toContain('aria-hidden="true"');

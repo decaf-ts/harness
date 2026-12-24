@@ -23,9 +23,10 @@
   </header>
   <div [class]="theme.body" data-slot="body">
     @if (spec(); as panelSpec) {
-      <ngx-decaf-genui-block
+      <ngx-decaf-harness-gen-ui-block
         [spec]="panelSpec"
         [context]="context()"
+        [docked]="true"
         (action)="action.emit($event)"
         (openLink)="openLink.emit($event)"
       />

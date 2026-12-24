@@ -151,6 +151,6 @@ npm run test:fast -- --include='**/genui-social-post*.spec.ts' --include='**/gen
 summary, LinkedIn fold and device switch, the media sanitizer, the avatar token palette and
 contrast floor, every theme slot through the DOM, the `IDecafComponent` surface, the dark palette
 reaction, the fold-bar error ink pair, the palette-only stylesheet and the
-`GenuiBlockComponent` dispatch. `genui-palette.spec.ts`
+`DcfHarnessGenUiBlockComponent` dispatch. `genui-palette.spec.ts`
 proves this component's compiled stylesheet defines all 12 dark `--decaf-*` tokens under
 `.dcf-palette-dark` and none outside it.

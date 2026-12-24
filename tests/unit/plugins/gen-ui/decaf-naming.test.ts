@@ -58,7 +58,7 @@ const DOCUMENTATION_FILES = [
   "workdocs/ui-ux-proposal/mockups/extensions.html",
   "src/ui/agent/README.md",
   "src/ui/gen-ui/README.md",
-  "src/ui/gen-ui/components/genui-fence/README.md",
+  "plugins/gen-ui/src/ui/components/fence/README.md",
 ];
 
 describe("decaf-ui naming contract", () => {

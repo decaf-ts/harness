@@ -9,8 +9,10 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IGenuiActionProvenanceTheme } from './theme';
 import { genuiActionProvenanceTheme } from './theme';
-import { GenuiActionService } from '../../genui-action.service';
-import { GenuiI18nService } from '../../i18n/genui-i18n';
+import {
+  GenuiActionService,
+  GenuiI18nService,
+} from '@harness/gen-ui';
 
 /**
  * @description Shows the delivery status of the last relayed GenUI action
@@ -25,19 +27,18 @@ import { GenuiI18nService } from '../../i18n/genui-i18n';
  * render it by tag, and follows the media service's dark palette through
  * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The status label renders through
  * the library `ngx-decaf-badge`, whose theme supplies the fill and its dark
- * palette for each delivery status; the stylesheet keeps only the host geometry
- * and compiles the `_genui-palette.scss` dark mixin.
- * @class GenuiActionProvenanceComponent
+ * palette for each delivery status; the stylesheet keeps only the host geometry.
+ * @class DcfHarnessGenUiActionProvenanceComponent
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-genui-action-provenance',
-  templateUrl: './genui-action-provenance.component.html',
-  styleUrl: './genui-action-provenance.component.scss',
+  selector: 'ngx-decaf-harness-gen-ui-action-provenance',
+  templateUrl: './action-provenance.component.html',
+  styleUrl: './action-provenance.component.scss',
   imports: [DcfBadgeComponent],
   standalone: true,
 })
-export class GenuiActionProvenanceComponent implements IDecafComponent {
+export class DcfHarnessGenUiActionProvenanceComponent implements IDecafComponent {
   /** Theme slots (Tailwind class strings) of the provenance renderer. */
   readonly theme: IGenuiActionProvenanceTheme = genuiActionProvenanceTheme;
   private readonly actions = inject(GenuiActionService);

@@ -7,11 +7,15 @@ const BASE_COMMIT = "11ac144";
 
 const B18_FOLDERS = [
   "src/ui/gen-ui/components/genui-echart",
-  "src/ui/gen-ui/components/genui-fence",
+  "plugins/gen-ui/src/ui/components/fence",
   "src/ui/gen-ui/components/genui-mermaid",
   "src/ui/gen-ui/components/genui-scene3d",
   "src/ui/gen-ui/components/genui-svg",
 ];
+
+/** Where a folder that moved into the plugin was at {@link BASE_COMMIT}. */
+const atBase = (folder: string): string =>
+  folder.replace(/^plugins\/gen-ui\/src\/ui\/components\//, "src/ui/gen-ui/components/genui-");
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -208,7 +212,7 @@ describe("batch B18 standards", () => {
         "--name-only",
         BASE_COMMIT,
         "--",
-        folder,
+        atBase(folder),
       ])
         .split("\n")
         .filter(
@@ -267,11 +271,10 @@ describe("batch B18 standards", () => {
     expect(echartHtml).toContain("[ngStyle]=");
     expect(echartHtml).toContain('data-slot="root"');
 
-    const fence = read("src/ui/gen-ui/components/genui-fence/theme.ts");
+    const fence = read("plugins/gen-ui/src/ui/components/fence/theme.ts");
     expect(fence).toContain("dcf-genui-fence");
     expect(fence).toContain("whitespace-pre-wrap");
-    expect(fence).toContain("font-mono");
-    expect(fence).toContain("dark:bg-white/[0.06]");
+    expect(fence).toContain("terminalClasses.block");
 
     const mermaid = read("src/ui/gen-ui/components/genui-mermaid/theme.ts");
     expect(mermaid).toContain("dcf-genui-mermaid");

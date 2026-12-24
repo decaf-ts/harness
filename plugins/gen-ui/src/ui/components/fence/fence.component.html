@@ -7,7 +7,7 @@
     } @else if (segment.spec !== null && segment.spec.panel === true) {
       <span [class]="theme.panel" data-slot="panel">{{ panelHint }}</span>
     } @else if (segment.spec !== null) {
-      <ngx-decaf-genui-block
+      <ngx-decaf-harness-gen-ui-block
         [spec]="segment.spec"
         [context]="segmentContexts()[$index]"
         (action)="action.emit($event)"

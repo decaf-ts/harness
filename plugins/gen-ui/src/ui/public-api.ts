@@ -5,4 +5,8 @@
  */
 // Still in `src/ui/gen-ui` until its slice moves it.
 export { GenuiMermaidComponent } from "@harness/gen-ui";
+export { DcfHarnessGenUiBlockComponent } from "./components/block/block.component";
+export { DcfHarnessGenUiFenceComponent } from "./components/fence/fence.component";
+export { DcfHarnessGenUiPanelDockComponent } from "./components/panel-dock/panel-dock.component";
+export { DcfHarnessGenUiActionProvenanceComponent } from "./components/action-provenance/action-provenance.component";
 export { GenuiPlugin } from "./plugin";

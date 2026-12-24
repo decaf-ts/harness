@@ -596,7 +596,7 @@ describe('DcfHarnessChatMessageComponent', () => {
       ],
     };
 
-    it('renders a decaf-ui fence in a text part through ngx-decaf-genui-fence', () => {
+    it('renders a decaf-ui fence in a text part through ngx-decaf-harness-gen-ui-fence', () => {
       const fence = ['```decaf-ui', JSON.stringify(CALLOUT), '```'].join('\n');
       const fixture = mount({
         sessionId: 'session-genui',
@@ -610,15 +610,15 @@ describe('DcfHarnessChatMessageComponent', () => {
       });
       const html = element(fixture);
 
-      const fenceElement = html.querySelector('[data-slot="text"] ngx-decaf-genui-fence');
+      const fenceElement = html.querySelector('[data-slot="text"] ngx-decaf-harness-gen-ui-fence');
       expect(fenceElement).not.toBeNull();
-      expect(html.querySelector('ngx-decaf-genui-block')).not.toBeNull();
+      expect(html.querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
       expect(html.querySelector('ngx-decaf-alert')?.textContent).toContain('Pipeline is green.');
-      expect(html.querySelector('ngx-decaf-genui-fence [data-slot="text"]')?.textContent?.trim()).toBe('Status:');
+      expect(html.querySelector('ngx-decaf-harness-gen-ui-fence [data-slot="text"]')?.textContent?.trim()).toBe('Status:');
       expect(html.querySelector('[data-slot="text"] > p')).toBeNull();
     });
 
-    it('renders a legacy dsh-ui fence in a text part through ngx-decaf-genui-fence', () => {
+    it('renders a legacy dsh-ui fence in a text part through ngx-decaf-harness-gen-ui-fence', () => {
       const fence = ['```dsh-ui', JSON.stringify(CALLOUT), '```'].join('\n');
       const fixture = mount({
         sessionId: 'session-genui',
@@ -632,12 +632,12 @@ describe('DcfHarnessChatMessageComponent', () => {
       });
       const html = element(fixture);
 
-      expect(html.querySelector('[data-slot="text"] ngx-decaf-genui-fence')).not.toBeNull();
-      expect(html.querySelector('ngx-decaf-genui-block')).not.toBeNull();
+      expect(html.querySelector('[data-slot="text"] ngx-decaf-harness-gen-ui-fence')).not.toBeNull();
+      expect(html.querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
       expect(html.querySelector('ngx-decaf-alert')?.textContent).toContain('Pipeline is green.');
     });
 
-    it('renders a tool part carrying meta.presentationMeta through ngx-decaf-genui-block', () => {
+    it('renders a tool part carrying meta.presentationMeta through ngx-decaf-harness-gen-ui-block', () => {
       const fixture = mount({
         sessionId: 'session-genui',
         parts: [
@@ -652,7 +652,7 @@ describe('DcfHarnessChatMessageComponent', () => {
       });
       const html = element(fixture);
 
-      const block = html.querySelector('[data-slot="tool"] ngx-decaf-genui-block');
+      const block = html.querySelector('[data-slot="tool"] ngx-decaf-harness-gen-ui-block');
       expect(block).not.toBeNull();
       const alert = block?.querySelector('ngx-decaf-alert');
       expect(alert?.textContent).toContain('Heads up');
@@ -672,7 +672,7 @@ describe('DcfHarnessChatMessageComponent', () => {
         ],
       });
 
-      expect(element(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
+      expect(element(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
     });
 
     it('keeps a plain text part as the existing [data-slot="text"] <p>', () => {
@@ -681,8 +681,8 @@ describe('DcfHarnessChatMessageComponent', () => {
       });
       const html = element(fixture);
 
-      expect(html.querySelector('ngx-decaf-genui-fence')).toBeNull();
-      expect(html.querySelector('ngx-decaf-genui-block')).toBeNull();
+      expect(html.querySelector('ngx-decaf-harness-gen-ui-fence')).toBeNull();
+      expect(html.querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
       expect(html.querySelector('p[data-slot="text"]')?.textContent?.trim()).toBe('Just text');
     });
   });

@@ -23,7 +23,7 @@ export interface GenuiRenderContext {
 /**
  * @description Action emitted by a rendered block
  * @summary Carries the model-defined action name and the collected payload,
- * plus the block/spec identity. {@link GenuiBlockComponent} forwards it to both
+ * plus the block/spec identity. {@link DcfHarnessGenUiBlockComponent} forwards it to both
  * the host `action` output and, unless auto-relay is disabled, the harness.
  * @typedef {Object} GenuiActionRequest
  * @property {string} name The model-defined action name.
@@ -299,7 +299,7 @@ export class GenuiBlockState {
   /**
    * @description Emit an action through the configured callback
    * @summary Ignores empty/whitespace action names; the callback is supplied by
-   * {@link GenuiBlockComponent} and fans out to the host output and relay.
+   * {@link DcfHarnessGenUiBlockComponent} and fans out to the host output and relay.
    * @param {string|undefined} name The action name.
    * @param {Record<string, unknown>} payload Collected values.
    * @returns {void}

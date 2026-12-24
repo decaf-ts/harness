@@ -1,11 +1,11 @@
-# GenuiBlockComponent (`ngx-decaf-genui-block`)
+# DcfHarnessGenUiBlockComponent (`ngx-decaf-harness-gen-ui-block`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or
 touching the component internals.
 
 ## What it is
 
-The block renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/gen-ui`). A block
+The block renderer of the gen-ui entry (`plugins/gen-ui/src/ui`, `@decaf-ts/harness-genui/ui`). A block
 wraps one repaired `GenuiSpec` in a titled section and renders its `items` as a
 `GenuiNodeComponent` tree at depth 0. It owns the interaction state of that tree
 (`GenuiBlockState`): it configures the state from the spec and context, hydrates it once per
@@ -14,13 +14,12 @@ wraps one repaired `GenuiSpec` in a titled section and renders its `items` as a
 host `action` output plus `GenuiActionService.relay`. A panel-scoped spec renders the localized
 `block.panelFallback` line instead of the tree. The component takes its Tailwind class slots from
 `genuiBlockTheme` (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()` and follows the
-media service's dark palette; its stylesheet keeps only the host geometry and compiles the entry's
-`_genui-palette.scss` dark mixin.
+media service's dark palette; its stylesheet keeps only the host geometry.
 
 ## Consumer API
 
 ```html
-<ngx-decaf-genui-block
+<ngx-decaf-harness-gen-ui-block
   [spec]="spec"                    <!-- GenuiSpec; required -->
   [context]="context"              <!-- GenuiRenderContext; default EMPTY_GENUI_CONTEXT -->
   [stateKey]="null"                <!-- string | null; default null -->
@@ -46,6 +45,7 @@ media service's dark palette; its stylesheet keeps only the host geometry and co
 | `locale`         | `''`                    | Shared `IDecafComponent` locale model.                                            |
 | `refreshing`     | `false`                 | Shared `IDecafComponent` refresh model.                                           |
 | `enableDarkMode` | `true`                  | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| `docked`         | `false`                 | Input of the block: the host draws the frame and the title.                       |
 
 ## Behavior contracts (do not regress)
 
@@ -59,7 +59,7 @@ media service's dark palette; its stylesheet keeps only the host geometry and co
 - The title header renders only when `spec.title` is set; a `panel: true` spec renders the
   `block.panelFallback` paragraph and no items; the items container binds the data-driven gap through
   `[ngStyle]="{ gap: (spec().gap ?? 16) + 'px' }"` (not `[style.*]`).
-- The template always ends with `<ngx-decaf-genui-action-provenance />`.
+- The template always ends with `<ngx-decaf-harness-gen-ui-action-provenance />`.
 
 ## Class and data hook contract (do not regress)
 
@@ -69,7 +69,7 @@ selected through a stable `data-slot` attribute (no BEM/state class hooks).
 | Slot (`theme.ts`) | Hook / data attribute | Element                                                       |
 | ----------------- | --------------------- | ------------------------------------------------------------- |
 | `root`            | `dcf-genui-block` + `data-slot="root"` | Section root, joined with `className`.      |
-| `header`          | `data-slot="header"`  | Optional title header with its accent rail.                  |
+| `header`          | `data-slot="header"`  | Optional title header.                  |
 | -                 | `data-slot="badge"`   | Localized `panel.badge` label (`ngx-decaf-badge` host).      |
 | `title`           | `data-slot="title"`   | `spec.title` heading.                                        |
 | `items`           | `data-slot="items"`   | Items container holding the node tree.                       |
@@ -79,28 +79,22 @@ selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
 - **Keep the root hook and `data-slot` attributes stable.** Specs and consumers select on
   `dcf-genui-block` and the `data-slot` values.
-- **Colors live as palette utilities in `theme.ts`.** Every colour utility comes from the palette
-  tokens with its `dark:` pair; the stylesheet keeps only host geometry and compiles
-  `_genui-palette.scss` for the dark token vocabulary. A literal hex outside pure white/black is a
-  palette violation.
-- **The block surface radius is `--dcf-radius-md` (12px).** The old `--decaf-radius-lg`/14px was a
-  token defined nowhere; the 2px difference is not visible.
+- **The frame and the text colours are the terminal look** (`ui/helpers/terminal-classes.ts`), used by `theme.ts`.
+- **A docked block (`docked`) draws no frame and no title**: the panel dock draws them.
 - **Secret password fields never persist, submit or reach provenance.** They are collected from the
   spec and forwarded to both state helpers and the relay; do not bypass `collectSecretIds`.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
-  carries the dark `--decaf-*` vocabulary.
+  `dcf-palette-dark` on the host; the utility `dark:` variants follow it.
 - **No `ChangeDetectionStrategy` here.** The component is an existing one and the port policy keeps
   its change detection as delivered.
 
 ## Spec
 
 ```bash
-npm run test:fast -- --include='**/genui-block*.spec.ts' --include='**/genui-palette.spec.ts'
+npm run test:fast -- --include='**/block.component.spec.ts'
 ```
 
-`genui-block.component.spec.ts` proves the node tree, the visibility/gate/computed/limit behavior,
+`block.component.spec.ts` proves the node tree, the visibility/gate/computed/limit behavior,
 the action emit and relay, secret filtering in storage and provenance, the title/panel/gap
 branches, every theme slot through the DOM, the `IDecafComponent` surface, the dark palette
-reaction and the engine registration. `genui-palette.spec.ts` proves this component's compiled
-stylesheet defines all 12 dark `--decaf-*` tokens under `.dcf-palette-dark` and none outside it.
+reaction and the engine registration.

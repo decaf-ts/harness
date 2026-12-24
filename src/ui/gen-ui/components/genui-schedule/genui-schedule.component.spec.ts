@@ -13,7 +13,7 @@ import { GENUI_LIMITS } from "../../limits";
 import { GenuiBlockState } from "../../render-context";
 import { repairSchedule } from "../../schedule-data";
 import type { GenuiNode } from "../../types";
-import { GenuiBlockComponent } from "../genui-block/genui-block.component";
+import { DcfHarnessGenUiBlockComponent } from '@decaf-ts/harness-genui/ui';
 import { GenuiScheduleComponent } from "./genui-schedule.component";
 import { genuiScheduleTheme } from "./theme";
 
@@ -459,17 +459,17 @@ describe("GenuiScheduleComponent", () => {
     expect(host.classList.contains("dcf-palette-dark")).toBe(false);
   });
 
-  it("dispatches through GenuiBlockComponent without the fallback text", () => {
+  it("dispatches through DcfHarnessGenUiBlockComponent without the fallback text", () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      imports: [GenuiBlockComponent, TranslateModule.forRoot()],
+      imports: [DcfHarnessGenUiBlockComponent, TranslateModule.forRoot()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         mediaProvider(),
       ],
     });
-    const fixture = TestBed.createComponent(GenuiBlockComponent);
+    const fixture = TestBed.createComponent(DcfHarnessGenUiBlockComponent);
     fixture.componentRef.setInput("spec", {
       items: [repairSchedule(WEEK_SPEC)],
     });

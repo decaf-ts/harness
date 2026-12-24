@@ -3,11 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideGenui } from '../genui.config';
-import { GenuiActionProvenanceComponent } from './genui-action-provenance/genui-action-provenance.component';
-import { GenuiBlockComponent } from './genui-block/genui-block.component';
-import { GenuiFenceComponent } from './genui-fence/genui-fence.component';
 import { GenuiNodeComponent } from './genui-node/genui-node.component';
-import { GenuiPanelDockComponent } from './genui-panel-dock/genui-panel-dock.component';
 import { GenuiVisualComponent } from './genui-visual/genui-visual.component';
 import { GenuiDiagramComponent } from './genui-diagram/genui-diagram.component';
 import { GenuiEchartComponent } from './genui-echart/genui-echart.component';
@@ -41,11 +37,7 @@ const DARK_TOKENS = [
 ];
 
 const COMPONENTS: Array<[string, Type<unknown>]> = [
-  ['GenuiActionProvenanceComponent', GenuiActionProvenanceComponent],
-  ['GenuiBlockComponent', GenuiBlockComponent],
-  ['GenuiFenceComponent', GenuiFenceComponent],
   ['GenuiNodeComponent', GenuiNodeComponent],
-  ['GenuiPanelDockComponent', GenuiPanelDockComponent],
   ['GenuiVisualComponent', GenuiVisualComponent],
   ['GenuiGanttComponent', GenuiGanttComponent],
   ['GenuiDiagramComponent', GenuiDiagramComponent],
@@ -85,14 +77,13 @@ describe('gen-ui dark palette', () => {
     }
   });
 
-  it('the block host resolves the dark surface only when <html> carries dcf-palette-dark', async () => {
+  it('a renderer host resolves the dark surface only when <html> carries dcf-palette-dark', async () => {
     TestBed.configureTestingModule({
-      imports: [GenuiBlockComponent],
+      imports: [GenuiSvgComponent],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideGenui({ autoRelay: false })],
     });
-    const fixture = TestBed.createComponent(GenuiBlockComponent);
-    fixture.componentRef.setInput('spec', { items: [] });
-    fixture.componentRef.setInput('context', { sessionId: 's', blockId: 'b', specId: 'p' });
+    const fixture = TestBed.createComponent(GenuiSvgComponent);
+    fixture.componentRef.setInput('code', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
 

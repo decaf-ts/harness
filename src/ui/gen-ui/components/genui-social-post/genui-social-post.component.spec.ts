@@ -14,7 +14,7 @@ import { join } from "path";
 import { GenuiBlockState } from "../../render-context";
 import { X_POST_LIMIT } from "../../social-text";
 import type { GenuiNode } from "../../types";
-import { GenuiBlockComponent } from "../genui-block/genui-block.component";
+import { DcfHarnessGenUiBlockComponent } from '@decaf-ts/harness-genui/ui';
 import { GenuiSocialPostComponent } from "./genui-social-post.component";
 import { genuiSocialPostTheme } from "./theme";
 
@@ -611,14 +611,14 @@ describe("GenuiSocialPostComponent", () => {
   it("dispatches all four additive kinds without the fallback text", () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      imports: [GenuiBlockComponent, TranslateModule.forRoot()],
+      imports: [DcfHarnessGenUiBlockComponent, TranslateModule.forRoot()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         mediaProvider(),
       ],
     });
-    const fixture = TestBed.createComponent(GenuiBlockComponent);
+    const fixture = TestBed.createComponent(DcfHarnessGenUiBlockComponent);
     fixture.componentRef.setInput("spec", {
       items: [
         {

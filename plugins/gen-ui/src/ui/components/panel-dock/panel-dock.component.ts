@@ -11,45 +11,43 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IGenuiPanelDockTheme } from './theme';
 import { genuiPanelDockTheme } from './theme';
-import { GenuiI18nService } from '../../i18n/genui-i18n';
-import { GenuiPanelService } from '../../genui-panel.service';
 import {
+  GenuiI18nService,
+  GenuiPanelService,
   EMPTY_GENUI_CONTEXT,
   type GenuiActionRequest,
   type GenuiOpenLinkEvent,
   type GenuiRenderContext,
-} from '../../render-context';
-import { GenuiBlockComponent } from '../genui-block/genui-block.component';
+} from '@harness/gen-ui';
+import { DcfHarnessGenUiBlockComponent } from '../block/block.component';
 
 /**
  * @description Session panel dock showing the spec published by fences
  * @summary Reads the active spec for `context.sessionId` from
  * {@link GenuiPanelService} and renders it in a block. Closing the dock clears
- * the session panel and emits {@link GenuiPanelDockComponent.closed}.
+ * the session panel and emits {@link DcfHarnessGenUiPanelDockComponent.closed}.
  *
  * The component renders through an external template and stylesheet, takes its
  * Tailwind class slots from {@link genuiPanelDockTheme}, implements
  * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
  * render it by tag, and follows the media service's dark palette through
  * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
- * host geometry and compiles the `_genui-palette.scss` dark mixin, so the
- * published package carries the dark `--decaf-*` vocabulary with no extra
- * consumer `styles` entry.
- * @class GenuiPanelDockComponent
+ * host geometry.
+ * @class DcfHarnessGenUiPanelDockComponent
  * @example
  * ```html
- * <ngx-decaf-genui-panel-dock [context]="context" (closed)="hidePanel()" />
+ * <ngx-decaf-harness-gen-ui-panel-dock [context]="context" (closed)="hidePanel()" />
  * ```
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-genui-panel-dock',
-  templateUrl: './genui-panel-dock.component.html',
-  styleUrl: './genui-panel-dock.component.scss',
-  imports: [DcfBadgeComponent, DcfButtonComponent, DcfIconComponent, GenuiBlockComponent],
+  selector: 'ngx-decaf-harness-gen-ui-panel-dock',
+  templateUrl: './panel-dock.component.html',
+  styleUrl: './panel-dock.component.scss',
+  imports: [DcfBadgeComponent, DcfButtonComponent, DcfIconComponent, DcfHarnessGenUiBlockComponent],
   standalone: true,
 })
-export class GenuiPanelDockComponent implements IDecafComponent {
+export class DcfHarnessGenUiPanelDockComponent implements IDecafComponent {
   /** Theme slots (Tailwind class strings) of the session panel dock. */
   readonly theme: IGenuiPanelDockTheme = genuiPanelDockTheme;
   private readonly panels = inject(GenuiPanelService);

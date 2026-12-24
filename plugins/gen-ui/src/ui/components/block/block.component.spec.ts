@@ -6,12 +6,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
-import { GenuiActionService } from '../../genui-action.service';
-import { DEFAULT_GENUI_CONFIG, GENUI_CONFIG, provideGenui } from '../../genui.config';
-import { GENUI_LIMITS } from '../../limits';
-import { collectSecretIds, type GenuiRenderContext } from '../../render-context';
-import type { GenuiNode, GenuiSpec } from '../../types';
-import { GenuiBlockComponent } from './genui-block.component';
+import {
+  GenuiActionService,
+  DEFAULT_GENUI_CONFIG,
+  GENUI_CONFIG,
+  provideGenui,
+  GENUI_LIMITS,
+  collectSecretIds,
+  type GenuiRenderContext,
+  type GenuiNode,
+  type GenuiSpec,
+} from '@harness/gen-ui';
+import { DcfHarnessGenUiBlockComponent } from './block.component';
 import { genuiBlockTheme } from './theme';
 
 const CONTEXT: GenuiRenderContext = {
@@ -40,8 +46,8 @@ function mount(
   spec: GenuiSpec,
   context: GenuiRenderContext = CONTEXT,
   persist = false
-): ComponentFixture<GenuiBlockComponent> {
-  const fixture = TestBed.createComponent(GenuiBlockComponent);
+): ComponentFixture<DcfHarnessGenUiBlockComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessGenUiBlockComponent);
   fixture.componentRef.setInput('spec', spec);
   fixture.componentRef.setInput('context', context);
   fixture.componentRef.setInput('persist', persist);
@@ -50,16 +56,16 @@ function mount(
   return fixture;
 }
 
-function el(fixture: ComponentFixture<GenuiBlockComponent>): HTMLElement {
+function el(fixture: ComponentFixture<DcfHarnessGenUiBlockComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
-function text(fixture: ComponentFixture<GenuiBlockComponent>, selector: string): string {
+function text(fixture: ComponentFixture<DcfHarnessGenUiBlockComponent>, selector: string): string {
   return el(fixture).querySelector(selector)?.textContent?.trim() ?? '';
 }
 
 /** Asserts that ONE rendered element carries every token of a theme slot. */
-function expectSlotRendered(fixture: ComponentFixture<GenuiBlockComponent>, classes: string): void {
+function expectSlotRendered(fixture: ComponentFixture<DcfHarnessGenUiBlockComponent>, classes: string): void {
   const tokens = classes.split(' ').filter(Boolean);
   const match = Array.from(el(fixture).querySelectorAll('*')).find((node) =>
     tokens.every((token) => node.classList.contains(token))
@@ -137,11 +143,11 @@ const RENDER_SPEC: GenuiSpec = {
   ],
 };
 
-describe('GenuiBlockComponent', () => {
+describe('DcfHarnessGenUiBlockComponent', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      imports: [GenuiBlockComponent, TranslateModule.forRoot()],
+      imports: [DcfHarnessGenUiBlockComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         provideHttpClient(),
@@ -221,6 +227,35 @@ describe('GenuiBlockComponent', () => {
     fixture.detectChanges();
     expect(text(fixture, '[data-testid="genui-quiz-result"]')).toBe('Correct');
     expect(text(fixture, '[data-testid="genui-quiz-explanation"]')).toBe('Four.');
+  });
+
+  it('GU11: draws the frame and the title of the terminal look on its own elements, with no wrapper', () => {
+    const fixture = mount({ title: 'Totals', items: [] });
+    const root = el(fixture).firstElementChild!;
+
+    expect(root.getAttribute('data-slot')).toBe('root');
+    for (const token of 'rounded-lg border border-gray-200 px-4 py-3 dark:border-gray-700'.split(' ')) {
+      expect(root.classList.contains(token), token).toBe(true);
+    }
+    const title = root.querySelector(':scope > header > h3')!;
+    for (const token of 'm-0 font-semibold text-gray-900 dark:text-white'.split(' ')) {
+      expect(title.classList.contains(token), token).toBe(true);
+    }
+  });
+
+  it('GU14: a button with an action sends it with the block identity and shows its status', async () => {
+    useRelay();
+    const fixture = mount({ items: [{ type: 'button', label: 'Go', action: 'go' }] });
+    httpMock = TestBed.inject(HttpTestingController);
+    (el(fixture).querySelector('[data-testid="genui-button"] button') as HTMLButtonElement).click();
+
+    const request = httpMock.expectOne(DEFAULT_GENUI_CONFIG.actionUrl);
+    expect(request.request.body).toMatchObject({ sessionId: 'session-1', blockId: 'block-1', specId: 'spec-1', name: 'go' });
+    request.flush({ accepted: true });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-action-provenance [data-slot="root"]')?.getAttribute('data-status')).toBe('sent');
   });
 
   it('renders the visible fallback for an unknown type and never throws', () => {
@@ -360,9 +395,9 @@ describe('GenuiBlockComponent', () => {
     const provenance = fixture.debugElement.injector.get(GenuiActionService).provenance();
     expect(provenance?.status).toBe('sent');
     expect(provenance?.name).toBe('approve');
-    expect(text(fixture, 'ngx-decaf-genui-action-provenance [data-slot="name"]')).toBe('approve');
-    expect(el(fixture).querySelector('ngx-decaf-genui-action-provenance [data-slot="root"]')?.getAttribute('data-status')).toBe('sent');
-    expect(el(fixture).querySelector('ngx-decaf-genui-action-provenance [data-slot="json"]')?.textContent).toContain('"label": "Approve"');
+    expect(text(fixture, 'ngx-decaf-harness-gen-ui-action-provenance [data-slot="name"]')).toBe('approve');
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-action-provenance [data-slot="root"]')?.getAttribute('data-status')).toBe('sent');
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-action-provenance [data-slot="json"]')?.textContent).toContain('"label": "Approve"');
   });
 
   it('keeps a password input value out of localStorage, the submit payload and provenance', async () => {
@@ -490,6 +525,6 @@ describe('GenuiBlockComponent', () => {
   });
 
   it('registers with the rendering engine under its selector', () => {
-    expect(NgxRenderingEngine.components('ngx-decaf-genui-block').constructor).toBe(GenuiBlockComponent);
+    expect(NgxRenderingEngine.components('ngx-decaf-harness-gen-ui-block').constructor).toBe(DcfHarnessGenUiBlockComponent);
   });
 });

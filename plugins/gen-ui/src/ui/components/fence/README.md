@@ -1,22 +1,21 @@
-# GenuiFenceComponent (`ngx-decaf-genui-fence`)
+# DcfHarnessGenUiFenceComponent (`ngx-decaf-harness-gen-ui-fence`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or
 touching the component internals.
 
 ## What it is
 
-The assistant-message renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/gen-ui`).
+The assistant-message renderer of the gen-ui entry (`plugins/gen-ui/src/ui`, `@decaf-ts/harness-genui/ui`).
 It splits a message's `text` through `splitGenuiFences` into plain text and GenUI segments, renders
-inline specs through `GenuiBlockComponent`, and publishes `panel: true` specs once per session to
+inline specs through `DcfHarnessGenUiBlockComponent`, and publishes `panel: true` specs once per session to
 `GenuiPanelService` instead of rendering them inline. The component takes its Tailwind class slots from
 `genuiFenceTheme` (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()` and follows the
-media service's dark palette; its stylesheet keeps only the host geometry and compiles the entry's
-`_genui-palette.scss` dark mixin.
+media service's dark palette; its stylesheet keeps only the host geometry.
 
 ## Consumer API
 
 ```html
-<ngx-decaf-genui-fence
+<ngx-decaf-harness-gen-ui-fence
   [text]="message.content"      <!-- required string -->
   [context]="context"           <!-- GenuiRenderContext; default EMPTY_GENUI_CONTEXT -->
   (action)="onAction($event)"   <!-- GenuiActionRequest -->
@@ -50,7 +49,7 @@ media service's dark palette; its stylesheet keeps only the host geometry and co
   `${sessionId}:${append|replace}:${JSON.stringify(spec)}` fingerprint. The hint span shows
   `panelHint` in its place.
 - An unresolved GenUI spec renders a `<pre>` holding the raw fence body instead of crashing.
-- Any other resolved spec renders `<ngx-decaf-genui-block>` and both of its outputs are re-emitted
+- Any other resolved spec renders `<ngx-decaf-harness-gen-ui-block>` and both of its outputs are re-emitted
   upward.
 - Each inline block receives its own context from `genuiSegmentContext` (`render-context.ts`): a
   part with a single GenUI fence keeps `blockId = part.id` and `specId = ${part.id}:inline`, while
@@ -77,21 +76,17 @@ selected through a stable `data-slot` attribute (no BEM/state class hooks).
   owns that content.
 - **The root keeps the only class hook.** All other structure is exposed through `data-slot`
   attributes; these selectors and their `data-slot` values are the contract.
-- **Colors live as palette utilities in `theme.ts`.** Every colour utility comes from palette
-  tokens with its `dark:` pair; the monospace family is the `font-mono` utility and the stylesheet
-  keeps only host geometry plus `_genui-palette.scss`. A literal hex is a palette violation.
+- **The frame and the text colours are the terminal look** (`ui/helpers/terminal-classes.ts`), used by `theme.ts`.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
-  carries the dark `--decaf-*` vocabulary.
+  `dcf-palette-dark` on the host; the utility `dark:` variants follow it.
 - **A non-GenUI fence stays text.** Only a `decaf-ui` fence is parsed; everything else is prose.
 
 ## Spec
 
 ```bash
-npm run test:fast -- --include='**/genui-fence*.spec.ts' --include='**/genui-palette.spec.ts'
+npm run test:fast -- --include='**/fence.component.spec.ts'
 ```
 
-`genui-fence.component.spec.ts` proves the seven splitting behaviors, the four theme slots through
+`fence.component.spec.ts` proves the seven splitting behaviors, the four theme slots through
 the DOM, the `IDecafComponent` surface and uid default, the caller-class merge, the dark palette
-reaction and the engine registration. `genui-palette.spec.ts` proves this component's compiled
-stylesheet defines all 12 dark `--decaf-*` tokens under `.dcf-palette-dark` and none outside it.
+reaction and the engine registration.

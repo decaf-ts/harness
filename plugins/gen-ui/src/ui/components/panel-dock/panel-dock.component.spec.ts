@@ -6,11 +6,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
-import { GenuiI18nService } from '../../i18n/genui-i18n';
-import { provideGenui } from '../../genui.config';
-import { GenuiPanelService } from '../../genui-panel.service';
-import type { GenuiRenderContext } from '../../render-context';
-import { GenuiPanelDockComponent } from './genui-panel-dock.component';
+import {
+  GenuiI18nService,
+  provideGenui,
+  GenuiPanelService,
+  type GenuiRenderContext,
+} from '@harness/gen-ui';
+import { DcfHarnessGenUiPanelDockComponent } from './panel-dock.component';
 import { genuiPanelDockTheme } from './theme';
 
 const CONTEXT: GenuiRenderContext = {
@@ -19,15 +21,15 @@ const CONTEXT: GenuiRenderContext = {
   specId: 'spec-1',
 };
 
-function mount(context: GenuiRenderContext = CONTEXT): ComponentFixture<GenuiPanelDockComponent> {
-  const fixture = TestBed.createComponent(GenuiPanelDockComponent);
+function mount(context: GenuiRenderContext = CONTEXT): ComponentFixture<DcfHarnessGenUiPanelDockComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessGenUiPanelDockComponent);
   fixture.componentRef.setInput('context', context);
   fixture.detectChanges();
   fixture.detectChanges();
   return fixture;
 }
 
-function el(fixture: ComponentFixture<GenuiPanelDockComponent>): HTMLElement {
+function el(fixture: ComponentFixture<DcfHarnessGenUiPanelDockComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
@@ -46,12 +48,12 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
   };
 }
 
-describe('GenuiPanelDockComponent', () => {
+describe('DcfHarnessGenUiPanelDockComponent', () => {
   let panels: GenuiPanelService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [GenuiPanelDockComponent, TranslateModule.forRoot()],
+      imports: [DcfHarnessGenUiPanelDockComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         provideHttpClient(),
@@ -71,7 +73,7 @@ describe('GenuiPanelDockComponent', () => {
     const fixture = mount();
 
     expect(el(fixture).querySelector('[data-slot="empty"]')).not.toBeNull();
-    expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
   });
 
   it('renders the published panel title and body', () => {
@@ -82,7 +84,7 @@ describe('GenuiPanelDockComponent', () => {
     const fixture = mount();
 
     expect(el(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Session panel');
-    expect(el(fixture).querySelector('ngx-decaf-genui-block')).not.toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
     expect(el(fixture).querySelector('ngx-decaf-alert')?.textContent).toContain('panel body');
   });
 
@@ -147,6 +149,19 @@ describe('GenuiPanelDockComponent', () => {
       }
     });
 
+    it('GU12: a docked block draws one frame and one title, those of the dock', () => {
+      panels.publish(CONTEXT.sessionId, { title: 'Session panel', items: [{ type: 'text', content: 'panel body' }] });
+      const fixture = mount();
+      const framed = Array.from(el(fixture).querySelectorAll('[data-slot="root"]')).filter((node) =>
+        node.classList.contains('border')
+      );
+
+      expect(framed.map((node) => node.tagName.toLowerCase())).toEqual(['aside']);
+      const titles = Array.from(el(fixture).querySelectorAll('[data-slot="title"]'));
+      expect(titles.map((node) => node.textContent?.trim())).toEqual(['Session panel']);
+      expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block [data-slot="header"]')).toBeNull();
+    });
+
     it('names the close control with the localized close label', () => {
       const fixture = mount();
 
@@ -161,7 +176,7 @@ describe('GenuiPanelDockComponent', () => {
       const body = el(fixture).querySelector(`[data-slot="body"]`);
 
       expect(body).not.toBeNull();
-      expect(body?.querySelector('ngx-decaf-genui-block')).not.toBeNull();
+      expect(body?.querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
       expect(el(fixture).querySelector(`[data-slot="empty"]`)).toBeNull();
     });
 
@@ -197,8 +212,8 @@ describe('GenuiPanelDockComponent', () => {
     });
 
     it('registers with the rendering engine under its tag', () => {
-      expect(NgxRenderingEngine.components('ngx-decaf-genui-panel-dock').constructor).toBe(
-        GenuiPanelDockComponent
+      expect(NgxRenderingEngine.components('ngx-decaf-harness-gen-ui-panel-dock').constructor).toBe(
+        DcfHarnessGenUiPanelDockComponent
       );
     });
 

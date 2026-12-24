@@ -98,11 +98,11 @@ instead of throwing.
   `bodyState` therefore replace `theme.body` instead of adding to it; only `pending`
   (`border-dashed`) is additive. Same rule for `rolePending`, which replaces `theme.role`.
 - Tool content is serialized with `stringify`, never rendered as HTML; a `render_ui` tool result
-  with a repaired spec goes through `ngx-decaf-genui-block`, not through an inline stand-in.
+  with a repaired spec goes through `ngx-decaf-harness-gen-ui-block`, not through an inline stand-in.
 - The GenUI fence seam is chosen per text part (`hasGenui`); a plain text part must keep rendering
   the `p[data-slot="text"]` element the spec selects.
 - Inline GenUI blocks take their base context from `genuiContext(part)` (`blockId = part.id`,
-  `specId = ${part.id}:inline`); `ngx-decaf-genui-fence` suffixes `specId` with the fence segment
+  `specId = ${part.id}:inline`); `ngx-decaf-harness-gen-ui-fence` suffixes `specId` with the fence segment
   index when a part has more than one GenUI fence, so every block keeps its own state and action
   identity.
 - A skill tool part is delegated to `ngx-decaf-harness-chat-skill-row` and never renders the generic tool

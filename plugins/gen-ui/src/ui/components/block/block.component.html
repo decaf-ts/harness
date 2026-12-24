@@ -4,7 +4,7 @@
   [attr.data-genui-block]="state.context().blockId"
   [attr.data-genui-spec]="state.context().specId"
 >
-  @if (spec().title) {
+  @if (spec().title && !docked()) {
     <header [class]="theme.header" data-slot="header">
       <ngx-decaf-badge
         data-slot="badge"
@@ -25,5 +25,5 @@
     </div>
   }
 
-  <ngx-decaf-genui-action-provenance />
+  <ngx-decaf-harness-gen-ui-action-provenance />
 </section>

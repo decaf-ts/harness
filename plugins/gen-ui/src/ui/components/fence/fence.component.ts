@@ -3,17 +3,17 @@ import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IGenuiFenceTheme } from './theme';
 import { genuiFenceTheme } from './theme';
-import { splitGenuiFences } from '../../fence';
-import { GenuiI18nService } from '../../i18n/genui-i18n';
-import { GenuiPanelService } from '../../genui-panel.service';
 import {
+  splitGenuiFences,
+  GenuiI18nService,
+  GenuiPanelService,
   EMPTY_GENUI_CONTEXT,
   genuiSegmentContext,
   type GenuiActionRequest,
   type GenuiOpenLinkEvent,
   type GenuiRenderContext,
-} from '../../render-context';
-import { GenuiBlockComponent } from '../genui-block/genui-block.component';
+} from '@harness/gen-ui';
+import { DcfHarnessGenUiBlockComponent } from '../block/block.component';
 
 /**
  * @description Renders assistant markdown, expanding embedded GenUI fences
@@ -28,24 +28,22 @@ import { GenuiBlockComponent } from '../genui-block/genui-block.component';
  * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
  * render it by tag, and follows the media service's dark palette through
  * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
- * host geometry and compiles the `_genui-palette.scss` dark mixin, so the
- * published package carries the dark `--decaf-*` vocabulary with no extra
- * consumer `styles` entry.
- * @class GenuiFenceComponent
+ * host geometry.
+ * @class DcfHarnessGenUiFenceComponent
  * @example
  * ```html
- * <ngx-decaf-genui-fence [text]="message.content" [context]="context" />
+ * <ngx-decaf-harness-gen-ui-fence [text]="message.content" [context]="context" />
  * ```
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-genui-fence',
-  templateUrl: './genui-fence.component.html',
-  styleUrl: './genui-fence.component.scss',
-  imports: [GenuiBlockComponent],
+  selector: 'ngx-decaf-harness-gen-ui-fence',
+  templateUrl: './fence.component.html',
+  styleUrl: './fence.component.scss',
+  imports: [DcfHarnessGenUiBlockComponent],
   standalone: true,
 })
-export class GenuiFenceComponent implements IDecafComponent {
+export class DcfHarnessGenUiFenceComponent implements IDecafComponent {
   /** Theme slots (Tailwind class strings) of the fence renderer. */
   readonly theme: IGenuiFenceTheme = genuiFenceTheme;
   private readonly panels = inject(GenuiPanelService);
@@ -75,7 +73,7 @@ export class GenuiFenceComponent implements IDecafComponent {
     () => this.segments().filter((segment) => segment.kind === 'genui').length,
   );
 
-  /** @description Render context aligned with {@link GenuiFenceComponent.segments}; multi-fence parts get one distinct identity per fence. */
+  /** @description Render context aligned with {@link DcfHarnessGenUiFenceComponent.segments}; multi-fence parts get one distinct identity per fence. */
   readonly segmentContexts = computed<GenuiRenderContext[]>(() => {
     const base = this.context();
     const total = this.genuiSegmentCount();

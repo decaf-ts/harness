@@ -8,8 +8,8 @@ import { GenuiPanelService } from '../../genui-panel.service';
 import { GENUI_LIMITS } from '../../limits';
 import type { GenuiRenderContext } from '../../render-context';
 import type { GenuiSpec } from '../../types';
-import { GenuiBlockComponent } from '../genui-block/genui-block.component';
-import { GenuiPanelDockComponent } from '../genui-panel-dock/genui-panel-dock.component';
+import { DcfHarnessGenUiBlockComponent } from '@decaf-ts/harness-genui/ui';
+import { DcfHarnessGenUiPanelDockComponent } from '@decaf-ts/harness-genui/ui';
 
 // jsdom's global `getComputedStyle` stub has no `getPropertyValue`, so the
 // iframe `load` theme relay would throw during the async load event; stubbing
@@ -29,8 +29,8 @@ function innerDocument(frame: HTMLIFrameElement): Document {
   return new DOMParser().parseFromString(inner, 'text/html');
 }
 
-function mountBlock(spec: GenuiSpec): ComponentFixture<GenuiBlockComponent> {
-  const fixture = TestBed.createComponent(GenuiBlockComponent);
+function mountBlock(spec: GenuiSpec): ComponentFixture<DcfHarnessGenUiBlockComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessGenUiBlockComponent);
   fixture.componentRef.setInput('spec', spec);
   fixture.componentRef.setInput('context', CONTEXT);
   fixture.detectChanges();
@@ -38,8 +38,8 @@ function mountBlock(spec: GenuiSpec): ComponentFixture<GenuiBlockComponent> {
   return fixture;
 }
 
-function mountPanel(): ComponentFixture<GenuiPanelDockComponent> {
-  const fixture = TestBed.createComponent(GenuiPanelDockComponent);
+function mountPanel(): ComponentFixture<DcfHarnessGenUiPanelDockComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessGenUiPanelDockComponent);
   fixture.componentRef.setInput('context', CONTEXT);
   fixture.detectChanges();
   fixture.detectChanges();
@@ -107,7 +107,7 @@ describe('visual node wiring', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Visual panel');
-    expect(host.querySelector('ngx-decaf-genui-block')).not.toBeNull();
+    expect(host.querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
     const frame = host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]') as HTMLIFrameElement | null;
     expect(frame).not.toBeNull();
     expect(innerDocument(frame!).querySelector('p')?.textContent).toBe('panel visual');

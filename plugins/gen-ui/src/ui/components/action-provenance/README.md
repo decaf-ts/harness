@@ -1,11 +1,11 @@
-# GenuiActionProvenanceComponent (`ngx-decaf-genui-action-provenance`)
+# DcfHarnessGenUiActionProvenanceComponent (`ngx-decaf-harness-gen-ui-action-provenance`)
 
 Guide for LLM agents using this component. Read this before writing consumer code or
 touching the component internals.
 
 ## What it is
 
-The action-provenance renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/gen-ui`).
+The action-provenance renderer of the gen-ui entry (`plugins/gen-ui/src/ui`, `@decaf-ts/harness-genui/ui`).
 It reads `GenuiActionService.provenance`, the audit record of the last relayed GenUI action
 (name, sanitized payload, block/spec ids, status, timestamp, optional error), and renders a compact
 `role="status"` line with the localized action-name label, the action name, the localized status
@@ -14,14 +14,14 @@ to 157 characters plus `…` above 160 characters, and an unserializable payload
 localized `block.noPayload` text. Nothing renders before the first action. The component takes its
 Tailwind class slots from `genuiActionProvenanceTheme` (`theme.ts`), implements `IDecafComponent`,
 carries `@Dynamic()` and follows the media service's dark palette; its stylesheet keeps only the
-host geometry and compiles the entry's `_genui-palette.scss` dark mixin, and the status fill (and
+host geometry, and the status fill (and
 its dark counterpart) comes from the badge theme through `badgeColor()`: `sent` → `success`,
 `pending` → `warning`, `failed` → `error`.
 
 ## Consumer API
 
 ```html
-<ngx-decaf-genui-action-provenance></ngx-decaf-genui-action-provenance>
+<ngx-decaf-harness-gen-ui-action-provenance></ngx-decaf-harness-gen-ui-action-provenance>
 ```
 
 The component takes no data input: it is driven entirely by the shared `GenuiActionService`. The
@@ -85,20 +85,17 @@ element is selected through a stable `data-slot` attribute (no BEM/state class h
 - **Do not add a class to the details `<summary>`.** The element is deliberately unclassed; the
   parent `<details>` element (`data-slot="details"`) is the stable selector.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
-  carries the dark `--decaf-*` vocabulary.
+  `dcf-palette-dark` on the host; the utility `dark:` variants follow it.
 - **No `ChangeDetectionStrategy` here.** The component is an existing one and the port policy keeps
   its change detection as delivered.
 
 ## Spec
 
 ```bash
-npm run test:fast -- --include='**/genui-action-provenance*.spec.ts' --include='**/genui-palette.spec.ts'
+npm run test:fast -- --include='**/action-provenance.component.spec.ts'
 ```
 
-`genui-action-provenance.component.spec.ts` proves the null state, the three status labels and
+`action-provenance.component.spec.ts` proves the null state, the three status labels and
 `data-status` values, the name/label/pretty details, the 157-plus-`…` truncation, the circular
 payload fallback, the Portuguese locale, every theme slot through the DOM, the `IDecafComponent`
-surface, the dark palette reaction and the engine registration. `genui-palette.spec.ts` proves this
-component's compiled stylesheet defines all 12 dark `--decaf-*` tokens under `.dcf-palette-dark`
-and none outside it.
+surface, the dark palette reaction and the engine registration.

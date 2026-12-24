@@ -4,20 +4,21 @@ import { AngularEngineKeys, DcfBadgeComponent, Dynamic, NgxMediaService, generat
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IGenuiBlockTheme } from './theme';
 import { genuiBlockTheme } from './theme';
-import { GenuiActionService } from '../../genui-action.service';
-import { GenuiI18nService } from '../../i18n/genui-i18n';
-import { loadBlockState, saveBlockState } from '../../interaction-store';
 import {
+  GenuiActionService,
+  GenuiI18nService,
+  loadBlockState,
+  saveBlockState,
   EMPTY_GENUI_CONTEXT,
   GenuiBlockState,
   collectSecretIds,
   type GenuiActionRequest,
   type GenuiOpenLinkEvent,
   type GenuiRenderContext,
-} from '../../render-context';
-import type { GenuiSpec } from '../../types';
-import { GenuiActionProvenanceComponent } from '../genui-action-provenance/genui-action-provenance.component';
-import { GenuiNodeComponent } from '../genui-node/genui-node.component';
+  type GenuiSpec,
+  GenuiNodeComponent,
+} from '@harness/gen-ui';
+import { DcfHarnessGenUiActionProvenanceComponent } from '../action-provenance/action-provenance.component';
 
 /**
  * @description Renders one GenUI spec and owns its interaction state
@@ -34,25 +35,23 @@ import { GenuiNodeComponent } from '../genui-node/genui-node.component';
  * carries `@Dynamic()` so the engine registry can render it by tag, and follows
  * the media service's dark palette through
  * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the host
- * geometry and compiles the `_genui-palette.scss` dark mixin, so the published
- * package carries the dark `--decaf-*` vocabulary with no extra consumer `styles`
- * entry.
- * @class GenuiBlockComponent
+ * geometry.
+ * @class DcfHarnessGenUiBlockComponent
  * @example
  * ```html
- * <ngx-decaf-genui-block [spec]="spec" [context]="context" (action)="onAction($event)" />
+ * <ngx-decaf-harness-gen-ui-block [spec]="spec" [context]="context" (action)="onAction($event)" />
  * ```
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-genui-block',
-  templateUrl: './genui-block.component.html',
-  styleUrl: './genui-block.component.scss',
-  imports: [NgStyle, DcfBadgeComponent, GenuiNodeComponent, GenuiActionProvenanceComponent],
+  selector: 'ngx-decaf-harness-gen-ui-block',
+  templateUrl: './block.component.html',
+  styleUrl: './block.component.scss',
+  imports: [NgStyle, DcfBadgeComponent, GenuiNodeComponent, DcfHarnessGenUiActionProvenanceComponent],
   providers: [GenuiActionService],
   standalone: true,
 })
-export class GenuiBlockComponent implements IDecafComponent {
+export class DcfHarnessGenUiBlockComponent implements IDecafComponent {
   /** Theme slots (Tailwind class strings) of the block renderer. */
   readonly theme: IGenuiBlockTheme = genuiBlockTheme;
   private readonly actions = inject(GenuiActionService);
@@ -66,6 +65,8 @@ export class GenuiBlockComponent implements IDecafComponent {
   readonly context = input<GenuiRenderContext>(EMPTY_GENUI_CONTEXT);
   /** @description Optional external key hint for persisted state. */
   readonly stateKey = input<string | null>(null);
+  /** @description The host draws the frame and the title, so the block draws none. */
+  readonly docked = input<boolean>(false);
   /** @description Persist interaction state to `localStorage` (default `true`). */
   readonly persist = input<boolean>(true);
 
@@ -91,7 +92,9 @@ export class GenuiBlockComponent implements IDecafComponent {
   readonly enableDarkMode = input(true);
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.docked() ? this.theme.docked : this.theme.root} ${this.className()}`.trim()
+  );
 
   private configuredKey: string | null = null;
 

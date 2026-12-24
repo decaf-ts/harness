@@ -6,10 +6,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
-import { GenuiPanelService } from '../../genui-panel.service';
-import { provideGenui } from '../../genui.config';
-import type { GenuiRenderContext } from '../../render-context';
-import { GenuiFenceComponent } from './genui-fence.component';
+import {
+  GenuiPanelService,
+  provideGenui,
+  type GenuiRenderContext,
+} from '@harness/gen-ui';
+import { DcfHarnessGenUiFenceComponent } from './fence.component';
 import { genuiFenceTheme } from './theme';
 
 const CONTEXT: GenuiRenderContext = {
@@ -18,8 +20,8 @@ const CONTEXT: GenuiRenderContext = {
   specId: 'spec-1',
 };
 
-function mount(value: string, context: GenuiRenderContext = CONTEXT): ComponentFixture<GenuiFenceComponent> {
-  const fixture = TestBed.createComponent(GenuiFenceComponent);
+function mount(value: string, context: GenuiRenderContext = CONTEXT): ComponentFixture<DcfHarnessGenUiFenceComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessGenUiFenceComponent);
   fixture.componentRef.setInput('text', value);
   fixture.componentRef.setInput('context', context);
   fixture.detectChanges();
@@ -27,7 +29,7 @@ function mount(value: string, context: GenuiRenderContext = CONTEXT): ComponentF
   return fixture;
 }
 
-function el(fixture: ComponentFixture<GenuiFenceComponent>): HTMLElement {
+function el(fixture: ComponentFixture<DcfHarnessGenUiFenceComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
@@ -46,10 +48,10 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
   };
 }
 
-describe('GenuiFenceComponent', () => {
+describe('DcfHarnessGenUiFenceComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [GenuiFenceComponent, TranslateModule.forRoot()],
+      imports: [DcfHarnessGenUiFenceComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         provideHttpClient(),
@@ -68,7 +70,7 @@ describe('GenuiFenceComponent', () => {
     const fixture = mount('just some text');
 
     expect(el(fixture).querySelector('[data-slot="text"]')?.textContent?.trim()).toBe('just some text');
-    expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
   });
 
   it('renders a GenUI spec found inside a decaf-ui fence', () => {
@@ -76,7 +78,7 @@ describe('GenuiFenceComponent', () => {
       ['Before', '```decaf-ui', '{"items":[{"type":"callout","content":"from the fence"}]}', '```'].join('\n')
     );
 
-    expect(el(fixture).querySelector('ngx-decaf-genui-block')).not.toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
     expect(el(fixture).querySelector('ngx-decaf-alert')?.textContent).toContain('from the fence');
   });
 
@@ -85,7 +87,7 @@ describe('GenuiFenceComponent', () => {
       ['Before', '```dsh-ui', '{"items":[{"type":"callout","content":"from the legacy fence"}]}', '```'].join('\n')
     );
 
-    expect(el(fixture).querySelector('ngx-decaf-genui-block')).not.toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
     expect(el(fixture).querySelector('ngx-decaf-alert')?.textContent).toContain('from the legacy fence');
   });
 
@@ -93,7 +95,7 @@ describe('GenuiFenceComponent', () => {
     const value = '```json\n{"a":1}\n```';
     const fixture = mount(value);
 
-    expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
     expect(el(fixture).querySelector('[data-slot="text"]')?.textContent).toContain('```json');
   });
 
@@ -104,7 +106,17 @@ describe('GenuiFenceComponent', () => {
     expect(fallback).not.toBeNull();
     expect(fallback?.tagName.toLowerCase()).toBe('pre');
     expect(fallback?.textContent).toContain('definitely not json');
-    expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
+  });
+
+  it('GU15: shows the raw text while an invalid spec streams and the unresolved state after it ends', () => {
+    const streaming = mount('```decaf-ui\ndefinitely not json');
+    expect(el(streaming).querySelector('[data-slot="root"]')?.textContent).toContain('definitely not json');
+    expect(el(streaming).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
+
+    const ended = mount('```decaf-ui\ndefinitely not json\n```');
+    expect(el(ended).querySelector('[data-slot="fallback"]')?.textContent).toContain('definitely not json');
+    expect(el(ended).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
   });
 
   it('publishes a panel spec to the session panel and shows the panel hint', () => {
@@ -118,7 +130,7 @@ describe('GenuiFenceComponent', () => {
     );
 
     expect(el(fixture).querySelector('[data-slot="panel"]')).not.toBeNull();
-    expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
     expect(panels.forSession(CONTEXT.sessionId)).toMatchObject({
       title: 'Session panel',
       items: [{ type: 'text', content: 'panel body' }],
@@ -144,7 +156,7 @@ describe('GenuiFenceComponent', () => {
       node.textContent?.trim()
     );
     expect(textSegments).toEqual(['lead-in', 'tail']);
-    expect(el(fixture).querySelector('ngx-decaf-genui-block')).not.toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
   });
 
   describe('component contract', () => {
@@ -219,7 +231,7 @@ describe('GenuiFenceComponent', () => {
     });
 
     it('registers with the rendering engine under its tag', () => {
-      expect(NgxRenderingEngine.components('ngx-decaf-genui-fence').constructor).toBe(GenuiFenceComponent);
+      expect(NgxRenderingEngine.components('ngx-decaf-harness-gen-ui-fence').constructor).toBe(DcfHarnessGenUiFenceComponent);
     });
   });
 });
