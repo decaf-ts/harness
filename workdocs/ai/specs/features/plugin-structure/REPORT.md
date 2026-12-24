@@ -58,6 +58,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer files: not available
 - reviewer browser: not available
 - reviewer files: not available
+- implementer commands: not available
 
 ## S1 - workspaces
 
@@ -504,6 +505,28 @@ Refusing findings: none. Notes: none. Flagged decisions for the owner: the plann
 ## S9 - commands
 
 ### Implementer
+
+Commit `1e86bca3` (product).
+
+What changed:
+
+- `plugins/commands/src/ui/public-api.ts`: exports `DcfHarnessCommandsFormComponent` and `DcfHarnessCommandsImportComponent`.
+- New specs beside `form`, `import` and `list`: each mounts its component alone, over the real `DcfHarnessCommandsService` and a fake transport.
+- The three component READMEs: the "Spec" line.
+- `tests/unit/structure/plugin-structure.test.ts`: `commands` left `PENDING`.
+
+No component, template or layout source changed; `CommandsLayoutModel.ts` untouched. `PARITY.md` searched (`harness-commands`, `commands/src/ui`): nothing stale. The Tests section of the plugin `AGENTS.md` already covers the specs of `src/ui`.
+
+Proofs:
+
+- C35: `commands` out of `PENDING` (`C35-ok`); struct `✓ every plugin of the folder follows the rules, but for the pending ones`, `Tests: 111 passed, 111 total`.
+- C36 to C44: run commands `Test Files 4 passed (4)`, `Tests 20 passed (20)`, with `✓ C36 opens empty and cancels`, `✓ C37 refuses a field until it changes`, `✓ C38 deletes only what was confirmed`, `✓ C39 lists the programs closed`, `✓ C40 selects what can be imported`, `✓ C41 imports as a link and reports`, `✓ C42 tells its states apart`, `✓ C43 offers what each row can do`, `✓ C44 deletes a link and says why it failed`.
+- Run outside: `Test Files 6 passed (6)`, `Tests 125 passed (125)`.
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`, the known `usage plugin structure > C48`. `plugin-ui-exports` with `tests/unit/plugins/commands/`: 23/23.
+- Build: root `tsc`, frontend app and spec `tsc`, `eslint` (line of `checks.md`): all 0.
+- Can it fail, three lines broken in one run and put back with `git checkout` (3 failed, 6 passed): `form.component.html` `(clickEvent)="state.remove(confirmDelete)"` replaced, C38 red; `import.component.html` `[disabled]="!candidate.importable"` set to `false`, C40 red; `list.component.html` `[disabled]` of the row delete set to `false`, C43 red.
+
+Flagged decisions: none. Bugs filed: none. Documented symbols: none new (the two exported classes already had their headers; each spec has its module header). Simpler: one pending row less. The run of commands prints one `NG0953` from the existing `CommandsLayoutModel.spec.ts` ("lists another scope..."), not from the new specs.
 
 ### Reviewer
 
