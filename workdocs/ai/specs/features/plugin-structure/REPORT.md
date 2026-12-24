@@ -1,0 +1,115 @@
+# Report: plugin structure
+
+**Base commit:** 88a5f661afe0a196b63d8b4e9f0e4a9fb901960d
+
+## Playbook
+
+`refactoring`, as far as it fits: structure changes and behaviour does not.
+
+- Pin: the specs and tests that exist, per plugin (`checks.md`, `Run` lines). In the slices that only add specs, the new specs are the pin.
+- Subtraction list: empty. Nothing dead was found in what the slices touch; the renamed `index.ts` of browser and files is not kept.
+- Equivalence proof: the pin before and after. No script is needed: S2 and S6 move bodies without changing them.
+
+## Decision
+
+One shape is obvious in each slice, so no fix proposals were written.
+
+- DECISION FLAGGED FOR REVIEW: `digestJson` and `newMemoryId` leave `@decaf-ts/harness-memory/shared` and stay in the root and `/backend` vs keeping both names in `shared` with a SHA-256 written by hand - nobody in the repository imports them from `shared`, and hand-written hashing is code to maintain for no one.
+- DECISION FLAGGED FOR REVIEW: `src/ui/index.ts` of browser and files is renamed to `public-api.ts` vs a second file that exports the first - two entries drift, and only three tsconfigs, one test and the READMEs name the old path.
+- DECISION FLAGGED FOR REVIEW: the creator models go to `src/backend/models/`, one file each, with `@expose("never")` on the class and `@decaf-ts/for-nest` as an optional peer vs a call `expose("never")(Row)` in the bundle - the decorator is what browser, files, commands and hooks do on a backend model; both ways need the same line in the tests that simulate Nest.
+- DECISION FLAGGED FOR REVIEW: `package-lock.json` gets the new optional peer by hand vs leaving it out of step until the next install - no install is allowed here, and `npm ci` compares the two files.
+- DECISION FLAGGED FOR REVIEW: the orchestrator's reviewer replaces the Verifier and `check_proofs.py` of `spec-lean` vs running both - the script reads `.specs/`, which does not exist here, and the flow already has an independent reviewer.
+- DECISION FLAGGED FOR REVIEW: `prompt-frontend.md` is not attached vs attaching it - no component, template, style or text changes; the owner forbids the browser, which is most of what it asks for.
+
+Order: sequential, one plugin at a time, in the order of the handoff. Not in parallel: every slice edits `PENDING`, and the owner answers after each.
+
+## Baseline gates
+
+`evidence/BASELINE.md`. Two runs are red before any change and stay as they are: `core` exits 1 with 91 of 91 tests passing (3 unhandled errors
+from `section.component.spec.ts`), and `usage plugin structure > C48`. No implementer measures the baseline again.
+
+## Complexity
+
+- Score: 7
+- Justification: 75 checks in 12 slices, 17 new specs, 3 one-way doors, more than one agent; each slice alone is a 2 to 5, the widest being `providers` (5 components, 1,200 lines to read).
+
+## Regression test
+
+required: the specs of `checks.md`, one for each of the 17 components that have none, and `tests/unit/plugins/memory/identity.test.ts` for the
+digest and the ids. They guard behaviour nothing guards at the level of the component today. For S6 to S8 the existing suites are the guard.
+
+## Tokens
+
+- planner: not available
+
+## S1 - workspaces
+
+### Implementer
+
+### Reviewer
+
+## S2 - memory
+
+### Implementer
+
+### Reviewer
+
+## S3 - skills
+
+### Implementer
+
+### Reviewer
+
+## S4 - git
+
+### Implementer
+
+### Reviewer
+
+## S5 - core
+
+### Implementer
+
+### Reviewer
+
+## S6 - creator
+
+### Implementer
+
+### Reviewer
+
+## S7 - browser
+
+### Implementer
+
+### Reviewer
+
+## S8 - files
+
+### Implementer
+
+### Reviewer
+
+## S9 - commands
+
+### Implementer
+
+### Reviewer
+
+## S10 - chat
+
+### Implementer
+
+### Reviewer
+
+## S11 - providers
+
+### Implementer
+
+### Reviewer
+
+## S12 - the end of the queue
+
+### Implementer
+
+### Reviewer
