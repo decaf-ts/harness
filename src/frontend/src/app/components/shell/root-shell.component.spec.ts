@@ -46,6 +46,13 @@ class HostComponent {}
 
 @Component({
   standalone: true,
+  imports: [RootShellComponent, ShellSlotDirective],
+  template: `<app-root-shell><section main>main</section></app-root-shell>`,
+})
+class MainOnlyHostComponent {}
+
+@Component({
+  standalone: true,
   selector: 'app-test-left-part',
   template: `<div data-testid="page-left-header">left</div>`,
 })
@@ -641,6 +648,30 @@ describe('RootShellComponent', () => {
       window.matchMedia = originalMatchMedia;
       vi.useRealTimers();
     }
+  });
+
+  it.each([
+    ['the first item of the top bar', HostComponent, true],
+    ['alone, without bringing up a header, on a page without one', MainOnlyHostComponent, false],
+  ])('shows the logo of the hidden sidebar as %s', (_, host, inTopBar) => {
+    stubViewport(1400);
+    const fixture = TestBed.createComponent(host);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
+    const prefs = TestBed.inject(HarnessPreferencesService);
+    prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse: 'hidden' });
+    menu.fixed.set(false);
+    menu.collapsed.set(true);
+    fixture.detectChanges();
+    const button = q(el, 'root-shell-expand-sidebar')!;
+    expect(button.querySelector('ngx-decaf-logo')).not.toBeNull();
+    expect(btn(el, 'root-shell-expand-sidebar').getAttribute('aria-label')).toBe('shell.expandSidebar');
+    expect(!!q(el, 'root-shell-top')?.firstElementChild?.contains(button)).toBe(inTopBar);
+    if (!inTopBar) expect(q(el, 'root-shell-header')).toBeNull();
+    btn(el, 'root-shell-expand-sidebar').click();
+    fixture.detectChanges();
+    expect(q(el, 'root-shell-expand-sidebar')).toBeNull();
   });
 
   describe('sidebar of a page with a left part', () => {

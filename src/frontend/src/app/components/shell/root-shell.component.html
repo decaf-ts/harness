@@ -173,18 +173,32 @@
       [style]="gridVars()"
       data-testid="root-shell-grid"
     >
-      @if (sidebarHidden()) {
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="shellTheme.expandSidebarButton"
-          [ariaLabel]="'shell.expandSidebar' | translate"
-          [ngx-decaf-tooltip]="'shell.expandSidebar' | translate"
-          data-testid="root-shell-expand-sidebar"
-          (clickEvent)="handleExpandSidebar()"
-        >
-          <ngx-decaf-icon name="ti-layout-sidebar-left-expand" aria-hidden="true" />
-        </ngx-decaf-button>
+      <!-- Hidden sidebar: the logo reopens it. First item of the top bar where there is one, alone at the corner otherwise. -->
+      <ng-template #expandSidebar let-cellClass>
+        <div [class]="cellClass">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="shellTheme.expandSidebarButton"
+            [ariaLabel]="'shell.expandSidebar' | translate"
+            [ngx-decaf-tooltip]="'shell.expandSidebar' | translate"
+            data-testid="root-shell-expand-sidebar"
+            (clickEvent)="handleExpandSidebar()"
+          >
+            <ngx-decaf-logo
+              [collapsed]="true"
+              [iconSrc]="logoIconSrc()"
+              [logoSrc]="logoLightSrc()"
+              [logoSrcDark]="logoDarkSrc()"
+              [iconSize]="shellModel().logo.iconSize"
+              [alt]="logoText(shellModel().logo.alt || ('shell.menuActions.brand' | translate))"
+            />
+          </ngx-decaf-button>
+        </div>
+      </ng-template>
+
+      @if (sidebarHidden() && !expandInTopBar()) {
+        <ng-container *ngTemplateOutlet="expandSidebar; context: { $implicit: shellTheme.expandSidebarFloating }" />
       }
 
       <!-- The expanded right panel covers the whole grid; the header would paint over its bar. -->
@@ -209,6 +223,9 @@
 
       @if (hasSlot('top') && !minimal()) {
         <app-shell-top [layoutHidden]="expanded()" [(visibility)]="topVisibility">
+          @if (sidebarHidden() && expandInTopBar()) {
+            <ng-container *ngTemplateOutlet="expandSidebar; context: { $implicit: shellTheme.expandSidebarStart }" />
+          }
           <ng-content select="[top]"></ng-content>
           @if ((footerToggleOn() || showRightToggle()) && !headerOn()) {
             <div [class]="shellTheme.topToggle">

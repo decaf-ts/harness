@@ -71,7 +71,9 @@ export const SHELL_CONTENT_ID = 'dcf-shell-main';
  * @property {string} menuActionsRail - Collapsed rail actions area stacked 4px below the logo/toggle slot.
  * @property {string} menuPinButton - Collapsed-sidebar toggle on the expanded logo line at the row end; no colour transition, so the palette swaps with the sidebar in the same frame.
  * @property {string} menuPinButtonRail - Collapse/pin button overlaid on the 36px rail logo slot: hidden at rest, revealed on group hover and keyboard focus.
- * @property {string} expandSidebarButton - Icon-only button at the top-left of the content shown while the collapsed sidebar is hidden.
+ * @property {string} expandSidebarButton - Logo button, without a box, shown while the collapsed sidebar is hidden.
+ * @property {string} expandSidebarFloating - Cell of that button on a page without a top bar: alone at the top-left corner.
+ * @property {string} expandSidebarStart - Cell of that button as the first item of the top bar.
  * @interface IRootShellTheme
  * @memberOf module:components/root-shell/theme
  */
@@ -88,6 +90,8 @@ export interface IRootShellTheme {
   readonly menuPinButton: string;
   readonly menuPinButtonRail: string;
   readonly expandSidebarButton: string;
+  readonly expandSidebarFloating: string;
+  readonly expandSidebarStart: string;
   readonly topToggle: string;
   readonly topToggleButton: string;
 }
@@ -113,7 +117,9 @@ export const rootShellTheme = {
   menuPinButtonRail:
     'absolute inset-0 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-transparent text-[var(--dcf-harness-fg-muted)] opacity-0 hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-alias-border-focus)] group-hover/brand:opacity-100',
   expandSidebarButton:
-    'absolute left-3 top-3 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg-muted)] shadow-theme-xs hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  expandSidebarFloating: 'absolute left-3 top-3 z-20',
+  expandSidebarStart: 'flex h-[var(--dcf-harness-size-session-topbar)] shrink-0 items-center border-b border-[var(--dcf-harness-color-border)] ps-2',
   topToggle: 'flex gap-1 h-[var(--dcf-harness-size-session-topbar)] shrink-0 items-center border-b border-[var(--dcf-harness-color-border)] pe-2',
   topToggleButton:
     'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',

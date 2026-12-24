@@ -441,6 +441,11 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       (this.narrow() || this.compact() || this.headerEnabled()),
   );
 
+  /** Whether a top bar is on screen to hold the expand-sidebar button as its first item. */
+  protected readonly expandInTopBar = computed(
+    () => this.hasSlot('top') && !this.minimal() && this.topVisibility() && !this.expanded(),
+  );
+
   /**
    * @description Reports whether content was projected into a region slot.
    * @param {ShellSlot} slot - Region slot attribute to check.
