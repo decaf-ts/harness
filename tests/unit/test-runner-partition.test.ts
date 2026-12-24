@@ -65,26 +65,6 @@ const JEST_FILE_EXCEPTIONS: ReadonlyArray<{ file: string; reason: string }> = [
     file: "src/ui/harness/workspaces/workspace-session-model.ts",
     reason: "command-word regex mentions jest as a literal; src is not changed by this task",
   },
-  {
-    file: ".idea/runConfigurations/All Tests.run.xml",
-    reason: "JetBrains Jest run configuration; not run by tests or CI",
-  },
-  {
-    file: ".idea/runConfigurations/All_Tests.xml",
-    reason: "JetBrains Jest run configuration; not run by tests or CI",
-  },
-  {
-    file: ".idea/runConfigurations/Bundling_Tests.run.xml",
-    reason: "JetBrains Jest run configuration; not run by tests or CI",
-  },
-  {
-    file: ".idea/runConfigurations/Integration_Tests.run.xml",
-    reason: "JetBrains Jest run configuration; not run by tests or CI",
-  },
-  {
-    file: ".idea/runConfigurations/Unit Tests.run.xml",
-    reason: "JetBrains Jest run configuration; not run by tests or CI",
-  },
 ];
 
 /** Directories outside the repository's own test/runtime code, with reasons. */
