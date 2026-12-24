@@ -53,7 +53,7 @@ const TREE: Record<string, readonly string[]> = {
   "backend/models/": ["BrowserTabRecord.ts"],
   "backend/install/": ["installer.ts", "playwright-installer.ts", "privilege-runner.ts"],
   "ui/": [
-    "index.ts",
+    "public-api.ts",
     "components/",
     "transport/",
     "helpers/",
@@ -139,7 +139,7 @@ function treeProblems(sources: Sources): string[] {
     if (!new RegExp(`export class ${className}\\b`).test(sources[`${folder}/${name}.component.ts`] ?? "")) {
       problems.add(`${folder}: misses the class ${className}`);
     }
-    if (!(sources["ui/index.ts"] ?? "").includes(className)) problems.add(`ui/index.ts: does not export ${className}`);
+    if (!(sources["ui/public-api.ts"] ?? "").includes(className)) problems.add(`ui/public-api.ts: does not export ${className}`);
   }
   return [...problems];
 }
@@ -180,7 +180,7 @@ describe("browser plugin structure", () => {
     const synthetic: Sources = {
       "ui/foo.component.ts": "",
       "shared/platform.ts": "",
-      "ui/index.ts": "export { DcfHarnessBrowserSampleComponent } from './x';",
+      "ui/public-api.ts": "export { DcfHarnessBrowserSampleComponent } from './x';",
       [`${folder}/${name}.component.ts`]: "export class DcfHarnessBrowserSampleComponent {}",
       [`${folder}/${name}.component.html`]: "",
       [`${folder}/${name}.component.scss`]: "",
