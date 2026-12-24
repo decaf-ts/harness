@@ -16,7 +16,7 @@ import {
   output,
   signal,
 } from "@angular/core";
-import { DcfButtonComponent, DcfIconComponent, DcfTranslatePipe } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
 import { voiceCaptureBarTheme } from "./theme";
 
 const BARS = 80;
@@ -26,6 +26,7 @@ const EVERY_MS = 50;
 const half = (level: number): number => 1 + Math.min(1, level * 5) * 17;
 
 /** Cancel, live bars and stop of one recording. */
+@Dynamic()
 @Component({
   selector: "ngx-decaf-harness-voice-capture-bar",
   standalone: true,
