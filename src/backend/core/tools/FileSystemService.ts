@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { constants as fsConstants } from "node:fs";
+import { constants as fsConstants, realpathSync } from "node:fs";
 import {
   chmod,
   mkdir,
@@ -455,11 +455,17 @@ export class FileSystemService {
     return service;
   }
 
-  /** Path of a written file as a result shows it: absolute when it is outside. */
+  /** Path of a written file as a result shows it: relative to the root, also when the root is a link; absolute when it is outside. */
   private shown(target: string): string {
-    return isPathInside(this.shownRoot, target)
-      ? relative(this.shownRoot, target)
-      : target;
+    const roots = [this.shownRoot];
+    try {
+      const real = realpathSync(this.shownRoot);
+      if (real !== this.shownRoot) roots.push(real);
+    } catch {
+      // A missing root keeps the configured spelling only.
+    }
+    const root = roots.find((candidate) => isPathInside(candidate, target));
+    return root === undefined ? target : relative(root, target);
   }
 
   private async resolveExisting(requested: string): Promise<string> {

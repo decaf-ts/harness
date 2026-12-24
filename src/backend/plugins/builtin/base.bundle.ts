@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { COMMAND_NAME_PATTERN } from "../../../shared/commands/parse-command";
 import { Adapter, Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { stat } from "node:fs/promises";
+import { mkdir, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { registerContextLoaders } from "../../core/context/wiring";
@@ -539,6 +539,11 @@ export const baseBundle: HarnessBundle = {
     );
 
     const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
+    // The home must exist before the policy protects it: bwrap's --ro-bind-try
+    // silently skips a missing folder, so a confined command inside the workspace
+    // could create it and plant the patch file there.
+    const harnessHome = resolveHarnessHome();
+    await mkdir(harnessHome, { recursive: true, mode: 0o700 });
     // The data of the server holds the modes and the session log, and its home the
     // vault key, the plugins and the patch file: no confined tool or command writes
     // them. A CLI with full access writes the home. The RAM adapter has no folder.
@@ -551,7 +556,7 @@ export const baseBundle: HarnessBundle = {
       {
         defaultMode: resolveSandboxMode(),
         workspaceRoot,
-        protectedRoots: [resolveHarnessHome()],
+        protectedRoots: [harnessHome],
         ...(dataRoot ? { persistenceRoot: resolve(dataRoot) } : {}),
       },
       ctx.context

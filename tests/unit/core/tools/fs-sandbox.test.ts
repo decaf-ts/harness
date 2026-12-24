@@ -140,6 +140,42 @@ describe("filesystem tools enforce the resolved sandbox policy", () => {
     expect(await exists(outside)).toBe(false);
   });
 
+  it("workspace-write keeps relative result paths when the workspace root itself is a link", async () => {
+    const realRoot = join(workspaceRoot, "real-workspace");
+    await mkdir(realRoot, { recursive: true });
+    const linkedRoot = join(workspaceRoot, "linked-workspace");
+    await symlink(realRoot, linkedRoot);
+    const resolver = policyResolver({
+      mode: "workspace-write",
+      workspaceRoot: linkedRoot,
+    });
+    const linkedContext: ToolExecutionContext = {
+      ...context,
+      workspaceRoot: linkedRoot,
+      workingDirectory: join(
+        linkedRoot,
+        ".harness/sessions/fs-sandbox-session"
+      ),
+    };
+    const writer = new FsWriteTool({ workspaceRoot: linkedRoot, sandbox: resolver });
+    const editor = new FsEditTool({ workspaceRoot: linkedRoot, sandbox: resolver });
+
+    const written = await writer.execute(
+      { path: "notes/linked.txt", content: "alpha" },
+      linkedContext
+    );
+    expect(written.meta?.relativePath).toBe("notes/linked.txt");
+
+    const edited = await editor.execute(
+      { path: "notes/linked.txt", old_string: "alpha", new_string: "beta" },
+      linkedContext
+    );
+    expect(edited.meta?.relativePath).toBe("notes/linked.txt");
+    expect(await readFile(join(realRoot, "notes/linked.txt"), "utf8")).toBe(
+      "beta"
+    );
+  });
+
   it("workspace-write enforces the policy workspace root and additional writable roots", async () => {
     const writableA = join(workspaceRoot, "a");
     const writableB = join(workspaceRoot, "b");
