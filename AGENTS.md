@@ -230,7 +230,7 @@ src/
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
-    server/      for-nest module, controllers, SSE bridge, command dispatcher,
+    server/      for-nest module, controllers, SSE bridge (session streams and the one notice stream), command dispatcher,
                  feedback and SessionExportService, bootstrap
     acp/         ACP JSON-RPC server/client over the SDK runtime
     sdk/         SDK JSON-RPC protocol, server runtime and client
@@ -254,7 +254,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   browser/     agent browser tools, live screencast panel, site permissions and the browser settings section
   chat/        the chat plugin, on and locked: the chat component `ngx-decaf-harness-chat` with its parts, services and tokens (`plugins/chat/src/ui`, `@decaf-ts/harness-chat/ui`, `.../ui/shell`), the `shared` contracts (`@decaf-ts/harness-chat/shared`) and an empty server bundle
   commands/    custom slash commands: the command files of the user and of each workspace, their switches, the import from other agents, the `/custom-commands` routes and the settings layout (`plugins/commands/src/ui`, `@decaf-ts/harness-commands/ui`); the dispatcher and the built-in commands stay in core
-  core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`) and the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`) and the slot contract: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and its outlet `ngx-decaf-harness-slot-outlet`, all in `@decaf-ts/harness-core/ui/slots`
+  core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`), the shared notices service that keeps the tab's single notice stream open while visible and holds the plugin statuses and settings sections (`DcfHarnessNoticesService`, `plugins/core/src/ui/services/notices.service.ts`), the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`) and the slot contract: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and its outlet `ngx-decaf-harness-slot-outlet`, all in `@decaf-ts/harness-core/ui/slots`
   usage/       what the AI calls cost and what is left at each provider: the two screens, their widgets, `/usage/accounts` with one reader by host, on by default
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
   dummy/       reference only, never installed (`decaf.plugin.reference`): the smallest complete plugin, to copy: a route, a tab of the right panel, a command and settings

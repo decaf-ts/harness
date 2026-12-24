@@ -75,14 +75,14 @@ export class SseController {
   }
 
   /**
-   * @description Stream plugin catalog changes
-   * @return {Observable<MessageEvent>} the `plugin.catalog` frame stream.
+   * @description Stream short application notices
+   * @return {Observable<MessageEvent>} the `notice` frame stream.
    * @method
    * @memberOf SseController
    */
-  @Sse("catalog/stream")
-  catalog(): Observable<MessageEvent> {
-    return this.bridge.catalogStream(this.context);
+  @Sse("notices/stream")
+  notices(): Observable<MessageEvent> {
+    return this.bridge.noticeStream(this.context);
   }
 
   /**
@@ -144,14 +144,14 @@ export class RootSseController {
   }
 
   /**
-   * @description Stream plugin catalog changes
-   * @return {Observable<MessageEvent>} the `plugin.catalog` frame stream.
+   * @description Stream short application notices
+   * @return {Observable<MessageEvent>} the `notice` frame stream.
    * @method
    * @memberOf RootSseController
    */
-  @Sse("catalog/stream")
-  catalog(): Observable<MessageEvent> {
-    return this.bridge.catalogStream(this.context);
+  @Sse("notices/stream")
+  notices(): Observable<MessageEvent> {
+    return this.bridge.noticeStream(this.context);
   }
 
   /**

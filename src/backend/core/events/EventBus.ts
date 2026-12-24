@@ -57,6 +57,28 @@ type EventChannel<C = any> = {
 export const SESSION_EVENT_CHANNEL = "session/event";
 
 /**
+ * @description Live event name published whenever a session row is created, changed or archived
+ * @summary The notice stream maps it to short notices; it carries no session data beyond the id and
+ * what changed. Unlike {@link SESSION_EVENT_CHANNEL} it is not a durable log event.
+ * @const SESSION_CHANGE_CHANNEL
+ * @category EventBus
+ */
+export const SESSION_CHANGE_CHANNEL = "session/change";
+
+/**
+ * @description Payload of one {@link SESSION_CHANGE_CHANNEL} dispatch
+ * @summary `created` and `restored` put a session back in the list, `removed` takes it out, and
+ * `updated` with `titleChanged` says the title moved.
+ * @interface SessionChange
+ * @category EventBus
+ */
+export interface SessionChange {
+  readonly type: "created" | "updated" | "removed" | "restored";
+  readonly sessionId: string;
+  readonly titleChanged?: boolean;
+}
+
+/**
  * @description Cordis-style event bus for the harness runtime
  * @summary Replaces Cordis' five dispatch modes with a decaf service. Every
  * registration is a reversible effect: `register(...)` returns a disposer that

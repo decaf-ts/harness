@@ -6,9 +6,16 @@ import { filter, map } from "rxjs/operators";
 import { withHarnessContext } from "../../core/context";
 import {
   EventBus,
+  SESSION_CHANGE_CHANNEL,
   SESSION_EVENT_CHANNEL,
 } from "../../core/events/EventBus";
+import { INTERACTION_LIVE_CHANNEL } from "../../core/events/interaction-events";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
+import type { HarnessNotice } from "../../../shared/notices";
+import {
+  noticeOf,
+  toNoticeMessageEvent,
+} from "./notices";
 import { HarnessError } from "../../../shared/errors";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import {
@@ -242,25 +249,36 @@ export class SseBridgeService extends Service {
   }
 
   /**
-   * @description The live plugin catalog stream
-   * @summary Streams only `plugin.catalog` frames, so a client can subscribe to
-   * catalog/contribution changes without the chat/agent vocabulary.
+   * @description The live notice stream of the application
+   * @summary Streams only short {@link HarnessNotice} frames (the plugin
+   * catalogue changed, a session was created, removed, changed its title,
+   * started or ended a turn, waits for the person) and never the data behind
+   * them. One stream per browser tab, kept open only while the tab is visible.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Observable<MessageEvent>} the catalog frame stream.
+   * @return {Observable<MessageEvent>} the notice frame stream.
    * @throws {HarnessError} 503 when the bridge is disabled.
    * @method
    * @memberOf SseBridgeService
    */
-  catalogStream(
+  noticeStream(
     ...args: MaybeContextualArg<any>
   ): Observable<MessageEvent> {
-    const { log } = this.logCtx(withHarnessContext(args), this.catalogStream);
+    const { log } = this.logCtx(withHarnessContext(args), this.noticeStream);
     this.assertEnabled();
-    log.debug("Opening plugin catalog SSE stream");
-    return this.bus.observable<Record<string, any>>(PLUGIN_CATALOG_CHANNEL).pipe(
-      map((data) =>
-        toMessageEvent(
-          liveFrame(PLUGIN_CATALOG_CHANNEL, data) as HarnessSseFrame
+    log.debug("Opening notice SSE stream");
+    const channels = [
+      PLUGIN_CATALOG_CHANNEL,
+      SESSION_CHANGE_CHANNEL,
+      SESSION_EVENT_CHANNEL,
+      INTERACTION_LIVE_CHANNEL,
+    ];
+    let seq = 0;
+    return merge(
+      ...channels.map((channel) =>
+        this.bus.observable<unknown>(channel).pipe(
+          map((data) => noticeOf(channel, data)),
+          filter((notice): notice is HarnessNotice => notice !== undefined),
+          map((notice) => toNoticeMessageEvent(notice, ++seq))
         )
       )
     );

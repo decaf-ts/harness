@@ -17,6 +17,7 @@ import type { Constructor } from "@decaf-ts/decoration";
 import { Model } from "@decaf-ts/decorator-validation";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { withHarnessContext } from "../context";
+import { SESSION_CHANGE_CHANNEL } from "../events/EventBus";
 import { WorkspaceError } from "./errors";
 import { WorkspaceRecord, WorkspaceRegistryState } from "./models";
 import {
@@ -706,6 +707,9 @@ export class WorkspaceRegistry extends Service {
         pinnedSessionIds,
       });
       this.publish({ type: "archived", archivedSessionIds });
+      void this.deps.bus
+        ?.dispatch(SESSION_CHANGE_CHANNEL, { type: "removed", sessionId: session })
+        .catch(() => undefined);
       if (pinnedSessionIds.length !== snapshot.pinnedSessionIds.length) {
         this.publish({ type: "pinned", pinnedSessionIds });
       }
@@ -782,6 +786,11 @@ export class WorkspaceRegistry extends Service {
         pinnedSessionIds,
       });
       this.publish({ type: "archived", archivedSessionIds });
+      for (const sessionId of candidates) {
+        void this.deps.bus
+          ?.dispatch(SESSION_CHANGE_CHANNEL, { type: "removed", sessionId })
+          .catch(() => undefined);
+      }
       if (pinnedSessionIds.length !== snapshot.pinnedSessionIds.length) {
         this.publish({ type: "pinned", pinnedSessionIds });
       }
@@ -820,6 +829,9 @@ export class WorkspaceRegistry extends Service {
       );
       await this.persistSnapshot({ ...snapshot, archivedSessionIds });
       this.publish({ type: "archived", archivedSessionIds });
+      void this.deps.bus
+        ?.dispatch(SESSION_CHANGE_CHANNEL, { type: "restored", sessionId: session })
+        .catch(() => undefined);
       log.debug(`Unarchived session "${session}"`);
       return { archivedSessionIds: [...archivedSessionIds] };
     });

@@ -775,7 +775,7 @@ async function mockHarness(
     }
     if (
       path === "/events/stream" ||
-      path === "/sse/catalog/stream" ||
+      path === "/sse/notices/stream" ||
       path === "/sse/events/stream"
     ) {
       return route.fulfill({

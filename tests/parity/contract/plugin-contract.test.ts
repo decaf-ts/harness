@@ -96,7 +96,7 @@ describe("phase-8 per-plugin REST/SSE contract parity", () => {
         });
       }
 
-      const stream = await openSseStream(`${baseUrl}/sse/catalog/stream`);
+      const stream = await openSseStream(`${baseUrl}/sse/events/stream`);
       try {
         expect(stream.response.status).toBe(200);
         const before = (await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`))

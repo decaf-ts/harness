@@ -666,7 +666,7 @@ describe("SAA-3800 live route coverage (real built backend, all plugins)", () =>
 
   it("drives SSE streams", async () => {
     await sse("API-SseController-56", "/sse/events/stream");
-    await sse("API-SseController-57", "/sse/catalog/stream");
+    await sse("API-SseController-57", "/sse/notices/stream");
     await sse("API-SseController-58", "/sse/interactions/stream");
     await sse("API-RootSseController-59", "/events/stream");
     await sse("API-RootSseController-60", "/interactions/stream");

@@ -139,7 +139,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
     async () => {
       const report = newReport();
       const catalogStream = await openSseStream(
-        `${baseUrl}/sse/catalog/stream`
+        `${baseUrl}/sse/notices/stream`
       );
       const eventsStream = await openSseStream(
         `${baseUrl}/sse/events/stream`
@@ -171,8 +171,17 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         );
         report.assertToBe(201, disabled.status, "disable status");
 
-        const removed = await waitForSseFrame(
+        const pluginNotice = await waitForSseFrame(
           catalogStream.frames,
+          (frame) => frame.event === "notice" && frame.data?.type === "plugins"
+        );
+        report.assertToBe(
+          "plugins",
+          pluginNotice.data?.type,
+          "disable emits a short plugins notice"
+        );
+        const removed = await waitForSseFrame(
+          eventsStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
             (frame.data?.ids?.removed ?? []).includes(`${CATALOG_FIXTURE}:panel:fixture-panel`)
@@ -192,7 +201,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         report.assertToBeDefined(removedChange.ts, "removed change timestamp");
 
         const removedPage = await waitForSseFrame(
-          catalogStream.frames,
+          eventsStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
             (frame.data?.ids?.removed ?? []).includes(`${CATALOG_FIXTURE}:page:fixture-page`)
@@ -237,7 +246,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         report.assertToBe(201, enabled.status, "enable status");
 
         const added = await waitForSseFrame(
-          catalogStream.frames,
+          eventsStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
             (frame.data?.ids?.added ?? []).includes(`${CATALOG_FIXTURE}:panel:fixture-panel`)
@@ -299,7 +308,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
     async () => {
       const report = newReport();
       const catalogStream = await openSseStream(
-        `${baseUrl}/sse/catalog/stream`
+        `${baseUrl}/sse/events/stream`
       );
       try {
         report.assertToBe(

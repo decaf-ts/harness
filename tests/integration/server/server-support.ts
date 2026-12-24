@@ -280,10 +280,13 @@ function parseSseFrame(raw: string): SseFrame | undefined {
  * Opens the harness SSE endpoint over real loopback HTTP and incrementally
  * parses frames. Callers must `close()` the stream.
  */
-export async function openSseStream(url: string): Promise<SseStream> {
+export async function openSseStream(
+  url: string,
+  headers: Record<string, string> = {}
+): Promise<SseStream> {
   const controller = new AbortController();
   const response = await fetch(url, {
-    headers: { accept: "text/event-stream" },
+    headers: { accept: "text/event-stream", ...headers },
     signal: controller.signal,
   });
   const frames: SseFrame[] = [];

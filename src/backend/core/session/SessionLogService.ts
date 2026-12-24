@@ -22,6 +22,7 @@ import {
 } from "../../../shared/errors";
 import {
   EventBus,
+  SESSION_CHANGE_CHANNEL,
   SESSION_EVENT_CHANNEL,
 } from "../events/EventBus";
 import {
@@ -302,6 +303,12 @@ export class SessionLogService extends Service {
     );
     await this.ensureReady();
     const session = await this.persistSession(input, ...args);
+    await this.bus
+      .dispatch(SESSION_CHANGE_CHANNEL, {
+        type: "created",
+        sessionId: session.sessionId,
+      })
+      .catch(() => undefined);
     log.info(`Created harness session "${session.sessionId}"`);
     return session;
   }
@@ -403,6 +410,16 @@ export class SessionLogService extends Service {
         .override({ mergeForUpdate: false })
         .update(next, ...args);
       this.knownSessions.set(updated.sessionId, updated);
+      const archived = patch.status === "archived" && current.status !== "archived";
+      await this.bus
+        .dispatch(SESSION_CHANGE_CHANNEL, {
+          type: archived ? "removed" : "updated",
+          sessionId: updated.sessionId,
+          ...(patch.title !== undefined && patch.title !== current.title
+            ? { titleChanged: true }
+            : {}),
+        })
+        .catch(() => undefined);
       log.debug(`Updated harness session "${sessionId}"`);
       return updated as Session;
     } catch (error: unknown) {

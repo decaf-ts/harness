@@ -73,7 +73,7 @@ developer guide in `src/backend/plugins/AGENTS.md`:
 
 The loader v2 scan registers the collected contributions through the server
 `ContributionRegistry` and publishes the revisioned client-plane catalog at
-`GET /plugins/ui-contributions` (SSE channel `plugin.catalog`); §4.1 records
+`GET /plugins/ui-contributions` and `plugin.catalog` SSE frames on the merged stream; §4.1 records
 each ported plugin's decorator contribution.
 
 Cordis runtime lifecycle parity is tracked against the SAA-4800 comparison
@@ -1453,7 +1453,7 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 ## Server shutdown and settings of a plugin that is off
 
 - **Changed:** `HarnessServer.close()` ends every event stream before waiting and drops what is left after 5 s (`src/backend/server/shutdown.ts`); the Nest signal hooks are gone, so the host handles the signals.
-- **Added:** `RootSseController` serves `catalog/stream`, the path the web client reads.
+- **Added:** the single application notice stream at `GET /notices/stream` and `GET /sse/notices/stream` (`SseBridgeService.noticeStream`, `src/backend/server/events/notices.ts`, `src/shared/notices.ts`): short, data-free notices for the plugin catalogue, session created/removed/title, turn start/end/failed/cancelled and pending interactions. It replaces the removed `catalog/stream`; `plugin.catalog` stays on the merged `/events/stream`. One connection per browser tab, open only while the tab is visible (`DcfHarnessNoticesService` in `plugins/core/src/ui/services/notices.service.ts`), which also holds the shared plugin statuses and settings sections. Every client stream carries the `PERSISTENT-CONNECTION` tag, checked by `tests/unit/structure/persistent-connections.test.ts`.
 - **Changed (client):** the settings section of a disabled plugin shows its switch and reads nothing; confirmations close with Escape and give the focus back.
 - **Changed:** the catalogue says which settings sections exist, as upstream, first for the terminal plugin. `GET /plugins/ui-contributions` has a `settings`
   list (`PluginLoaderService.settingsSections()`) with the plugins whose manifest declares `decaf.plugin.settings`, on or off: the registered `@panel` gives
