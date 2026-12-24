@@ -44,6 +44,8 @@ export interface HarnessChatHost {
   readonly pendingQuestion: Signal<TerminalInteractionSnapshot | null>;
   /** Secret an answer to an approval still needs, or `null`. */
   readonly approvalSecret: Signal<"token" | "pin" | null>;
+  /** Digits of the PIN asked, `0` when they are not known. */
+  readonly approvalPinLength: Signal<number>;
 
   /** Sends one message, or queues it while a turn runs unless `interrupt`. Rejects when it is not taken. */
   sendMessage(message: string, attachments?: AgentChatStagedAttachment[], interrupt?: boolean): Promise<void>;

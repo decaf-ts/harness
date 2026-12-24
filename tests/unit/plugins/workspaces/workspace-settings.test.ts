@@ -21,6 +21,7 @@ const DEFAULTS = {
   workFolder: "workdocs/ai",
   turnRailThreshold: 5,
   defaultEditor: null,
+  approvalPinLength: 4,
 };
 
 function rejection(value: unknown): WorkspaceSettingsValidationError {
@@ -59,6 +60,7 @@ describe("workspace settings rules", () => {
       workFolder: "workdocs/ai",
       turnRailThreshold: 5,
       defaultEditor: null,
+      approvalPinLength: 4,
     });
   });
 
@@ -121,6 +123,7 @@ describe("workspace settings rules", () => {
       workFolder: "docs/ai",
       turnRailThreshold: 5,
       defaultEditor: null,
+      approvalPinLength: 4,
     });
     expect(() =>
       workspaceSettingsValues({ sidebarCollapse: "floating" })

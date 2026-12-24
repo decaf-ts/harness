@@ -1,7 +1,7 @@
 /**
  * @module harness-core/ui/components/settings/page
  * @description Page of the settings: the heading of the section and, when it has them, its tabs.
- * @summary It draws no card: each group in it brings its own. The application gives the content of the section, or of each tab, as one template.
+ * @summary What could not be saved shows over all of it (`failure`). It draws no card: each group in it brings its own. The application gives the content of the section, or of each tab, as one template.
  */
 import { NgTemplateOutlet } from "@angular/common";
 import {
@@ -27,6 +27,7 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsFailureComponent } from "../failure/failure.component";
 import { DcfHarnessSettingsTabsComponent } from "../tabs/tabs.component";
 import type { IHarnessSettingsTab } from "../tabs/tabs.component";
 import type { IHarnessSettingsPageTheme } from "./theme";
@@ -44,6 +45,7 @@ import { harnessSettingsPageTheme } from "./theme";
   imports: [
     DcfCardTitleComponent,
     DcfContainerComponent,
+    DcfHarnessSettingsFailureComponent,
     DcfHarnessSettingsTabsComponent,
     NgTemplateOutlet,
   ],

@@ -40,11 +40,6 @@
         "minimal": "Minimal",
         "off": "Off"
       }
-    },
-    "off": {
-      "about": {
-        "genui": "Lets the agent answer with interactive screens in the chat."
-      }
     }
   }
 }

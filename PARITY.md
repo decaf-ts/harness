@@ -212,7 +212,7 @@ registry):
 | `tool-skill` available-skills replacement (upstream per-step pre-check) | `skills/catalog-update` | role `user`; message read from `payload.message` — the payload also carries the catalog, its SHA-256 digest, the registry revision, `complete` and `initial` (older events without them replay as `complete: true`, `initial: false`); one initial catalog is appended before the first request of a session, then replacements mid-session when the catalog digest changes |
 | `model/selection` | derived model-selection snapshot on `Agent` (`LlmSelector` env resolution) — not a session event type | — |
 | `approval/asked`, `approval/decided`, `approval/policy` | plugin session events `terminal/question` / `terminal/approval` / `terminal/answer` / `terminal/decision` plus the guard pipeline (§4.1) | — |
-| approval answerer of the web surface | `ApprovalAccessService` over the approval broker: with no configured credential a loopback bind takes Allow/Deny and mode widening as they are, any other bind refuses; optional PIN (`x-harness-approval-pin`, hashed in the workspace settings, set in Settings > General); no token is created or printed | Owner decision: a click decides by default |
+| approval answerer of the web surface | `ApprovalAccessService` over the approval broker: with no configured credential a loopback bind takes Allow/Deny and mode widening as they are, any other bind refuses; optional PIN (`x-harness-approval-pin`, hash in the secret vault, rows of the Workspace card of Settings > General); no token is created or printed | Owner decision: a click decides by default |
 | `assistant/attempt`, `session/title`, `todo/write`, `llm/retry(-started)`, `session/end-seed` | Registered decaf session event types / service emissions (`session/titles.ts`, `session/checkpoints.ts`, `core/llm/LlmRetryPolicy.ts`) | Ported with their upstream areas (§2 rows) |
 | — (decaf-only; upstream marks a rewind child with `SessionOrigin: "rewind"` plus `session/end-seed`) | `session/rewind` | trace-only — appended to the source, it records the child id, retracted `user/message`, inclusive boundary, and archive outcome so a retried rewind replays the same result (§2 rewind row) |
 | Upstream event groups now ported: `compaction/*`, `goal/*`, `job/*`, `permission/preset`, `plan/mode`, `sandbox/mode`, `schedule/change`, `subagent/*`, `team/*`, `tool-workflow/*`, `web/*`, `working-directory/change`, `workspace/*`, `agent-preset/selected`, `deliverables/presented` | Emitted by the corresponding `src/backend/core/**` service and its event definitions (`core/session/compaction.ts`, `core/events/job-events.ts`, `core/events/interaction-events.ts`, `core/subagent/events.ts`, `core/plan/`, `core/schedule/`, `core/goal/`, `core/team/`, `plugins/workflow`, `core/tools/SandboxPolicy.ts`, `core/workspace/`, `core/preset/`, `core/deliverables/`) | Ported in the phases named in §2 |
@@ -1463,7 +1463,11 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 - **Changed (dummy, no upstream counterpart):** its panel left the server catalogue (slot `dock`, which nothing drew) for a tab of the Workspace right panel
   declared in `plugins/dummy/src/ui`; the bundle is in `src/backend/bundle.ts`. It is now only a reference: `decaf.plugin.reference` in its manifest keeps it out of
   every scanned folder (`PluginLoaderService.scanRoot`, `compiledSourcePluginDirs`, `bin/plugin-list.mjs`, `bin/mmpm.cjs`), and it left the root dependencies and the
-  marketplace catalog. It has a settings model (`harness_dummy_settings`), as the example of the settings page.
+  marketplace catalog. It has a settings model (`harness_dummy_settings`), as the example of the settings page,
+  which it draws as a layout with tabs and cards (`src/ui/layout`), and a list of records (`harness_dummy_notes`, `/dummy/notes`).
+- **Changed (settings pages, no upstream counterpart):** the page of a plugin that is off is drawn complete and disabled, reads and saves nothing, and its first row
+  switches the plugin; a locked plugin has no such row. Layouts opt in with `static drawnWhileOff` (the dummy); the others keep the page with the switch only.
+  Sections and layouts save through `HarnessSettingsHandler` of the core plugin.
 
 ## Workspace right panel: memory only, hooks and unsaved text
 

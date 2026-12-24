@@ -244,11 +244,19 @@ export class WorkspaceSettings extends Model {
   turnRailThreshold!: number;
 
   /**
-   * Salted hash of the confirmation PIN, empty while there is none. Never drawn, never answered:
-   * only `harness-workspace-settings` reads and writes it.
+   * Hash an earlier version kept here. `harness-workspace-settings` moves it to the secret vault and
+   * empties the field; nothing else writes it.
    */
   @prop()
   approvalPinHash!: string;
+
+  /** Whether approvals ask the PIN. Only the PIN route changes it: turning off asks the PIN. */
+  @prop()
+  approvalPinEnabled!: boolean;
+
+  /** Digits of the next PIN created; a saved PIN keeps the length it was created with. */
+  @prop()
+  approvalPinLength!: number;
 
   /** Millisecond timestamp of the last save. */
   @required()

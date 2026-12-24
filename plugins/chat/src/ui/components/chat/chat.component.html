@@ -247,16 +247,24 @@
       <form
         [class]="theme.secretForm"
         data-testid="workspace-approval-secret"
-        (submit)="$event.preventDefault(); host().submitApprovalSecret(secretInput.value)"
+        (submit)="$event.preventDefault(); host().submitApprovalSecret(secretPin()?.value() ?? secretInput()?.nativeElement?.value ?? '')"
       >
-        <label for="workspace-approval-secret" role="alert">{{ 'harness.workspace.approval.' + secret + '_label' | translate }}</label>
-        <input
-          #secretInput
-          id="workspace-approval-secret"
-          type="password"
-          autocomplete="off"
-          [class]="theme.secretInput"
-        />
+        @if (secret === 'pin') {
+          <ngx-decaf-harness-pin
+            name="workspace-approval-secret"
+            label="harness.workspace.approval.pin_label"
+            [length]="host().approvalPinLength()"
+          />
+        } @else {
+          <label for="workspace-approval-secret" role="alert">{{ 'harness.workspace.approval.' + secret + '_label' | translate }}</label>
+          <input
+            #secretInput
+            id="workspace-approval-secret"
+            type="password"
+            autocomplete="off"
+            [class]="theme.secretInput"
+          />
+        }
         <ngx-decaf-button type="submit" size="small">{{ 'harness.workspace.approval.' + secret + '_save' | translate }}</ngx-decaf-button>
       </form>
     }

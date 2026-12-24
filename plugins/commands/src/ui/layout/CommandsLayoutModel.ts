@@ -7,7 +7,6 @@
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import {
-  uichild,
   uielement,
   uilayout,
   uionclick,
@@ -102,10 +101,10 @@ export class CommandsTopModel extends Model {
     super(args);
   }
 
-  @uichild(CommandsHeadingModel.name, "ngx-decaf-section", { flexMode: true, breakpoint: "medium" })
+  @uislot(CommandsHeadingModel, { breakpoint: "medium" })
   top!: string;
 
-  @uichild(CommandsFilterModel.name, "ngx-decaf-section", { cols: 4, breakpoint: "medium" })
+  @uislot(CommandsFilterModel, { breakpoint: "medium" })
   bottom!: string;
 
   @uielement("ngx-decaf-card-description", { content: "" })
@@ -116,17 +115,17 @@ export class CommandsTopModel extends Model {
 /**
  * @description The rows, in their settings card
  * @class CommandsBodyModel
- * @extends Model
+ * @extends HarnessLayoutModel
  */
 @uilayout("ngx-decaf-section", 1)
 @model()
-export class CommandsBodyModel extends Model {
+export class CommandsBodyModel extends HarnessLayoutModel {
   constructor(args: ModelArg<CommandsBodyModel> = {}) {
     super(args);
   }
 
   @uislot(DcfHarnessCommandsListComponent, "main")
-  main!: string;
+  override main!: string;
 }
 
 /**
@@ -152,9 +151,9 @@ export class CommandsLayoutModel extends HarnessLayoutModel {
     super(args);
   }
 
-  @uichild(CommandsTopModel.name, "ngx-decaf-section", { breakpoint: "medium" })
+  @uislot(CommandsTopModel, { breakpoint: "medium" })
   override top!: string;
 
-  @uichild(CommandsBodyModel.name, "ngx-decaf-section", { padding: "blank", breakpoint: "medium" })
+  @uislot(CommandsBodyModel, { padding: "blank", breakpoint: "medium" })
   override main!: string;
 }

@@ -72,7 +72,7 @@ export const GRAPH_INITIAL = 200;
  */
 @Dynamic()
 @Component({
-  selector: "ngx-decaf-git-branch",
+  selector: "ngx-decaf-harness-git-branch",
   standalone: true,
   imports: [
     TranslatePipe,

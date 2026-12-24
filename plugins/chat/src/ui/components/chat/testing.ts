@@ -37,6 +37,7 @@ export function fakeHost(fn: typeof Vi.fn) {
     pendingApproval: signal<any>(null),
     pendingQuestion: signal<any>(null),
     approvalSecret: signal<'token' | 'pin' | null>(null),
+    approvalPinLength: signal(4),
     sendMessage: fn(async () => undefined),
     adoptSession: fn(async (): Promise<string | null> => 'adopted'),
     selectModel: fn(),

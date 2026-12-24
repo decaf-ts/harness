@@ -179,10 +179,25 @@ describe('DcfHarnessChatComponent with any host', () => {
     chat.host.approvalSecret.set(secret);
     await chat.flush();
     const form = root().querySelector<HTMLFormElement>('[data-testid="workspace-approval-secret"]')!;
-    expect(form.querySelector('label')?.textContent).toBeTruthy();
-    form.querySelector('input')!.value = 'secret';
+    expect(form.querySelector(secret === 'pin' ? 'ngx-decaf-harness-pin' : 'label')).toBeTruthy();
+    const input = form.querySelector('input')!;
+    input.value = '1234';
+    if (secret === 'pin') input.dispatchEvent(new Event('input', { bubbles: true }));
     form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(chat.host.submitApprovalSecret).toHaveBeenCalledExactlyOnceWith('secret');
+    expect(chat.host.submitApprovalSecret).toHaveBeenCalledExactlyOnceWith('1234');
+  });
+
+  it('takes a PIN of unknown length in a plain box', async () => {
+    chat.host.approvalPinLength.set(0);
+    chat.host.approvalSecret.set('pin');
+    await chat.flush();
+    const form = root().querySelector<HTMLFormElement>('[data-testid="workspace-approval-secret"]')!;
+    expect(form.querySelector('ngx-decaf-pin')).toBeNull();
+    const input = form.querySelector('input')!;
+    input.value = 'an old long PIN';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(chat.host.submitApprovalSecret).toHaveBeenCalledExactlyOnceWith('an old long PIN');
   });
 
   it('C29 every choice of the user calls its host action once', async () => {

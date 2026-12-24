@@ -70,6 +70,15 @@
     }
   },
   "harness": {
+    "pin": {
+      "current": "PIN atual",
+      "next": "Novo PIN",
+      "repeat": "Repita o novo PIN",
+      "continue": "Continuar",
+      "wrong": "PIN errado.",
+      "paused": "Muitos PINs errados; espere um minuto e tente de novo.",
+      "failed": "Não foi possível salvar o PIN."
+    },
     "commands": {
       "add": "Adicionar arquivos ou executar comandos",
       "popup": {
@@ -665,7 +674,6 @@
       },
       "saving": "A guardar…",
       "saved": "Configurações guardadas.",
-      "cancel": "Cancelar",
       "saveFailed": "Não foi possível guardar as configurações.",
       "retry": "Tentar novamente"
     },
@@ -1910,6 +1918,20 @@
     "expandSidebar": "Expandir barra lateral"
   },
   "settings": {
+    "active": {
+      "label": "Ativo",
+      "off": "Este plugin está desativado: as alterações não são salvas. O que já estava salvo volta quando ele for ativado."
+    },
+    "failure": {
+      "save": "Não foi possível salvar.",
+      "load": "Não foi possível ler as configurações de novo.",
+      "offline": "O servidor não respondeu."
+    },
+    "card": {
+      "failed": "Algo falhou.",
+      "loadFailed": "Não foi possível ler as configurações."
+    },
+    "cancel": "Cancelar",
     "theme": {
       "label": "Tema",
       "palette": "Paleta de cores",
@@ -1932,9 +1954,7 @@
       "hint": "Este plugin está desligado. Ligue-o para usá-lo e alterar suas configurações.",
       "switch": "Ligar",
       "about": {
-        "providers": "Cadastra os provedores de IA e envia as mensagens por eles.",
-        "git": "Mostra status, branches, alterações e worktrees de um repositório.",
-        "terminal": "Adiciona o painel de terminal, perguntas ao usuário e aprovações."
+        "providers": "Cadastra os provedores de IA e envia as mensagens por eles."
       }
     },
     "fields": {
@@ -1960,7 +1980,7 @@
       },
       "sidebarCollapse": {
         "label": "Barra lateral recolhida",
-        "description": "Aspeto da barra lateral quando está recolhida.",
+        "description": "Aspeto da barra lateral quando está recolhida. Aplica-se apenas à página Workspace.",
         "options": {
           "icons": "Ícones",
           "hidden": "Oculta"
@@ -1983,23 +2003,16 @@
         "description": "As marcas de turnos ao lado da conversa aparecem quando a sessão tem mais turnos do que este número. 0 mostra sempre."
       },
       "approvalPin": {
-        "heading": "PIN de aprovação",
-        "label": "Pedir PIN para aprovar",
-        "off": "Desligado: um clique em Permitir ou Negar decide.",
-        "on": "Ligado: aprovar, negar e ampliar o modo de aprovação pedem o PIN.",
+        "label": "Ativar PIN",
+        "help": "O PIN confirma que é você ao permitir ou negar o que o agente pede para executar, e ao ampliar o modo de aprovação.",
+        "lengthLabel": "Tamanho do PIN",
+        "lengthHelp": "Números do próximo PIN criado. Um PIN salvo mantém o tamanho dele.",
+        "pinLabel": "PIN de aprovação",
+        "saved": "Há um PIN salvo.",
+        "none": "Nenhum PIN salvo.",
         "create": "Criar PIN",
-        "change": "Trocar PIN",
-        "remove": "Remover PIN",
-        "current": "PIN atual",
-        "next": "Novo PIN (4 caracteres ou mais)",
-        "repeat": "Repita o novo PIN",
-        "save": "Salvar",
-        "cancel": "Cancelar",
-        "mismatch": "Os dois PINs novos são diferentes.",
-        "short": "O PIN precisa de 4 a 64 caracteres, sem espaço no começo ou no fim.",
-        "wrong": "O PIN atual está errado.",
-        "paused": "Muitos PINs errados; espere um minuto e tente de novo.",
-        "failed": "Não foi possível salvar o PIN."
+        "update": "Atualizar PIN",
+        "disable": "Desativar PIN"
       }
     },
     "branding": {

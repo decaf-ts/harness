@@ -5,6 +5,8 @@ description: Make any harness UI component - search before creating, pick the pl
 
 # Harness UI components
 
+**Mandatory order**, root `AGENTS.md`, "Creating or changing a plugin": this skill before any file, then `../harness-plugin/references/decorators.md`, and the structure test when done.
+
 **This skill answers: how do I make a component?** What a plugin is and how it declares itself: `harness-plugin`. How to make a settings page: `harness-settings`.
 
 Owner rule (`workdocs/ai/project/instructions.md`, Decisions): **a plugin owns its UI.** `src/frontend` is only the app shell. This wins over page or plugin skills that say otherwise.
@@ -14,6 +16,7 @@ Owner rule (`workdocs/ai/project/instructions.md`, Decisions): **a plugin owns i
 | Write any component | [which-component](./references/which-component.md): what we already have, when to wrap, when a new one is allowed |
 | Add a menu, a selector, a confirmation or a large panel | [menus-and-dialogs](./references/menus-and-dialogs.md) |
 | Load or save data | [transport](./references/transport.md) |
+| Write a component, a layout or a handler: its decorators | skill `harness-plugin`, [decorators](../harness-plugin/references/decorators.md) |
 | Attach a panel to a slot | skill `harness-plugin`, "Where each side registers" |
 | Show or edit something the server keeps | skill `harness-plugin`, `references/feature-end-to-end.md`: the model is the one in `src/shared`, never another one here |
 
@@ -70,11 +73,11 @@ Copy the structure of `plugins/core/src/ui/components/settings/tabs/`: `<name>.c
 | `plugins/providers/src/ui/components/list/list.component.ts` | `DcfHarnessProvidersListComponent` | `ngx-decaf-harness-providers-list` |
 | `plugins/core/src/ui/components/settings/card/card.component.ts` | `DcfHarnessSettingsCardComponent` | `ngx-decaf-harness-settings-card` |
 
-These rules apply to what is created now and win over the `decaf-*` skills for names. Older names stay: they are public API, so never rename them as a side task and never copy them.
+These rules apply to what is created now and win over the `decaf-*` skills for names. The selector of a component of a plugin always follows them, an older one too: the structure test refuses another. Other older names stay, as does what is still in `src/ui`: they are public API, so never rename them as a side task and never copy them.
 
 ## Wiring a new plugin `ui/`
 
-The app compiles the source. References: `plugins/dummy/src/ui` (the smallest; only an example, so it is not in the files below) and `plugins/terminal/src/ui`, imported as `@decaf-ts/harness-terminal/ui`, guarded by `tests/unit/structure/terminal-plugin-structure.test.ts`.
+The app compiles the source. References: `plugins/dummy/src/ui` (the smallest; only an example, so it is not in the files below) and `plugins/terminal/src/ui`, imported as `@decaf-ts/harness-terminal/ui`, guarded by `tests/unit/structure/plugin-structure.test.ts`.
 
 | File | Add |
 |:--|:--|
@@ -105,7 +108,9 @@ Much of the product is still there, imported as `@harness/ui` (`src/ui/harness/p
 ## Before reporting done
 
 - No model or interface repeats one of `src/shared`; no component repeats one we have; every new one was told to the owner.
-- It is in the folder above, exported from its entry and imported by its alias.
+- `tests/unit/structure/plugin-structure.test.ts` passes: export, template, spec, README, `@Dynamic`, selector and wiring of each
+  component. Its table of pending work only goes down, and a new plugin starts at zero. How to run only it: skill `harness-plugin`,
+  [decorators](../harness-plugin/references/decorators.md), The test.
 - The spec ran: check its name in the output of `npm run test:frontend`.
 - Frontend typecheck and `npm run lint` pass.
 - Looked at in the running application, light and dark, wide and 390 px; report it in words and delete the screenshot.

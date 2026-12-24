@@ -32,7 +32,7 @@ Worked example in the repository: `plugins/files/src/backend/models/SessionQuote
 1. Table name in `src/shared/constants/tables.ts`, prefixed with `harness_`.
 2. One model. In `src/shared/models/` when the screen shows or edits it, never a second one for the
    UI; in `src/backend/models/` only for a record the screen does not see as such (choice explained in
-   [feature-end-to-end](./feature-end-to-end.md)):
+   [feature-end-to-end](./feature-end-to-end.md); decorators of each in [decorators](./decorators.md)):
 
 ```ts
 @table(FILES_SESSION_QUOTES_TABLE)

@@ -1,7 +1,7 @@
 {
   "name": "@decaf-ts/harness-dummy",
   "version": "0.3.0",
-  "description": "Reference plugin, to read and copy: a route, a command, a tab of the right panel and a settings page",
+  "description": "Reference plugin, to read and to copy",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -71,22 +71,26 @@
     "@decaf-ts/core": "^1.1.0",
     "@decaf-ts/decoration": "^1.0.0",
     "@decaf-ts/decorator-validation": "^1.26.1",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.0",
     "@decaf-ts/ui-decorators": "^1.8.0",
     "reflect-metadata": "^0.2.2"
   },
   "peerDependencies": {
+    "@angular/common": "^21.2.17",
     "@angular/core": "^21.2.17",
     "@decaf-ts/db-decorators": "^1.0.0",
     "@decaf-ts/for-angular": "^1.7.2",
     "@decaf-ts/for-nest": "^1.2.0",
     "@decaf-ts/harness": "^0.5.0",
     "@decaf-ts/harness-core": "^0.1.0",
-    "@decaf-ts/harness-plugin-sdk": "^0.5.0",
     "@decaf-ts/integrations": "^1.8.0",
     "@nestjs/common": "^12.5.1",
     "@ngx-translate/core": "^17.0.0"
   },
   "peerDependenciesMeta": {
+    "@angular/common": {
+      "optional": true
+    },
     "@angular/core": {
       "optional": true
     },
@@ -103,9 +107,6 @@
       "optional": true
     },
     "@decaf-ts/harness-core": {
-      "optional": true
-    },
-    "@decaf-ts/harness-plugin-sdk": {
       "optional": true
     },
     "@decaf-ts/integrations": {

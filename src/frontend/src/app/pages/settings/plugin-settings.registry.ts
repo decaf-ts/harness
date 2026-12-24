@@ -57,7 +57,7 @@ export interface PluginSettingsEntry {
    * Files plugin), in a card of its own. It receives no inputs; it reaches the server through its own transport.
    */
   readonly below?: Type<unknown>;
-  /** Title over the card of {@link PluginSettingsEntry.below}. */
+  /** Title over a card of {@link PluginSettingsEntry.below}; without it, `below` is drawn in the card of the form. */
   readonly belowHeading?: string;
   /** Component rendered over the form of a model-backed section, in the same card and with no inputs. */
   readonly above?: Type<unknown>;
@@ -111,9 +111,8 @@ function providersOf(api: HarnessApiClient) {
 const WORKSPACE_BLOCK: PluginSettingsEntry = {
   ...WORKSPACE_SECTION,
   model: WORKSPACE_SECTION.model as unknown as PluginSettingsModel,
-  // The PIN of approvals is a secret: its own card and form, never a field of the autosaved model.
+  // The PIN of approvals has rows of its own in the card: turning it off asks the PIN, so autosave cannot do it.
   below: DcfHarnessWorkspacesApprovalPinComponent,
-  belowHeading: "settings.workspace.approvalPin.heading",
   load: (api) => {
     const providers = providersOf(api);
     return WORKSPACE_SECTION.load({

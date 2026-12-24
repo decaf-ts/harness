@@ -104,7 +104,7 @@ describe("panels a plugin declares", () => {
       "ngx-decaf-harness-git-changes",
       "ngx-decaf-harness-git-changes-title",
       "ngx-decaf-harness-git-diff",
-      "ngx-decaf-git-branch",
+      "ngx-decaf-harness-git-branch",
     ]);
   });
 
@@ -126,7 +126,7 @@ describe("panels a plugin declares", () => {
     // One tab per terminal: each pick has a key of its own.
     expect(entry.newInstance?.().key).not.toBe(entry.newInstance?.().key);
     const type = await entry.loadComponent?.();
-    expect(type && reflectComponentType(type)?.selector).toBe("ngx-decaf-terminal");
+    expect(type && reflectComponentType(type)?.selector).toBe("ngx-decaf-harness-terminal");
     expect(rightPanelEntries().some(({ id }) => id === "stub.terminal" || id === "terminal")).toBe(false);
     dispose();
     expect(entriesOf("terminal")).toEqual([]);
@@ -150,7 +150,7 @@ describe("panels a plugin declares", () => {
     expect(entry).toMatchObject(own);
     const type = await entry?.loadComponent?.();
     const mirror = type && reflectComponentType(type);
-    expect(mirror?.selector).toBe("ngx-decaf-terminal");
+    expect(mirror?.selector).toBe("ngx-decaf-harness-terminal");
     // Setting an input the component does not have is an error.
     expect(mirror?.inputs.map(({ templateName }) => templateName)).toEqual(expect.arrayContaining([...(entry?.hostInputs ?? [])]));
   });
@@ -172,7 +172,7 @@ describe("panels a plugin declares", () => {
     fixture.detectChanges();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector("ngx-decaf-terminal")).not.toBeNull();
+      expect(el.querySelector("ngx-decaf-harness-terminal")).not.toBeNull();
     }, 15_000);
     expect(el.querySelector('[data-testid="harness-right-panel-stub"]')).toBeNull();
     fixture.destroy();

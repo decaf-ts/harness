@@ -70,6 +70,15 @@
     }
   },
   "harness": {
+    "pin": {
+      "current": "Current PIN",
+      "next": "New PIN",
+      "repeat": "Repeat the new PIN",
+      "continue": "Continue",
+      "wrong": "Wrong PIN.",
+      "paused": "Too many wrong PINs; wait a minute and try again.",
+      "failed": "The PIN could not be saved."
+    },
     "commands": {
       "add": "Add files or run commands",
       "popup": {
@@ -665,7 +674,6 @@
       },
       "saving": "Saving…",
       "saved": "Settings saved.",
-      "cancel": "Cancel",
       "saveFailed": "Settings could not be saved.",
       "retry": "Retry"
     },
@@ -2005,6 +2013,20 @@
     "expandSidebar": "Expand sidebar"
   },
   "settings": {
+    "active": {
+      "label": "Active",
+      "off": "This plugin is off, so changes here are not saved. What was saved comes back when it is turned on."
+    },
+    "failure": {
+      "save": "Could not save.",
+      "load": "Could not read the settings again.",
+      "offline": "The server did not answer."
+    },
+    "card": {
+      "failed": "Something failed.",
+      "loadFailed": "The settings could not be read."
+    },
+    "cancel": "Cancel",
     "theme": {
       "label": "Theme",
       "palette": "Color palette",
@@ -2027,9 +2049,7 @@
       "hint": "This plugin is off. Turn it on to use it and to change its settings.",
       "switch": "Turn on",
       "about": {
-        "providers": "Registers the AI providers and runs the messages on them.",
-        "git": "Shows status, branches, changes and worktrees of a repository.",
-        "terminal": "Adds the terminal panel, questions to the user and approvals."
+        "providers": "Registers the AI providers and runs the messages on them."
       }
     },
     "fields": {
@@ -2055,7 +2075,7 @@
       },
       "sidebarCollapse": {
         "label": "Collapsed sidebar",
-        "description": "How the sidebar appears when collapsed.",
+        "description": "How the sidebar appears when collapsed. Applies to the Workspace page only.",
         "options": {
           "icons": "Icons",
           "hidden": "Hidden"
@@ -2078,23 +2098,16 @@
         "description": "The turn marks beside the chat show once a session has more turns than this. 0 always shows them."
       },
       "approvalPin": {
-        "heading": "Approval PIN",
-        "label": "Ask a PIN to approve",
-        "off": "Off: one click on Allow or Deny decides.",
-        "on": "On: approving, denying and widening the approval mode ask the PIN.",
+        "label": "Enable PIN",
+        "help": "The PIN confirms it is you when you allow or deny what the agent asks to run, and when you widen the approval mode.",
+        "lengthLabel": "PIN length",
+        "lengthHelp": "Digits of the next PIN you create. A saved PIN keeps its length.",
+        "pinLabel": "Approval PIN",
+        "saved": "A PIN is saved.",
+        "none": "No PIN saved.",
         "create": "Create PIN",
-        "change": "Change PIN",
-        "remove": "Remove PIN",
-        "current": "Current PIN",
-        "next": "New PIN (4 characters or more)",
-        "repeat": "Repeat the new PIN",
-        "save": "Save",
-        "cancel": "Cancel",
-        "mismatch": "The two new PINs differ.",
-        "short": "The PIN needs 4 to 64 characters, with no space at either end.",
-        "wrong": "The current PIN is wrong.",
-        "paused": "Too many wrong PINs; wait a minute and try again.",
-        "failed": "The PIN could not be saved."
+        "update": "Update PIN",
+        "disable": "Turn off PIN"
       }
     },
     "branding": {

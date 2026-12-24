@@ -94,7 +94,7 @@ function optional<T>(read: () => T): T | null {
 
 @Dynamic()
 @Component({
-  selector: "ngx-decaf-terminal",
+  selector: "ngx-decaf-harness-terminal",
   standalone: true,
   imports: [
     CommonModule,

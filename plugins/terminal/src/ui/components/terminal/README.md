@@ -1,6 +1,6 @@
 # Terminal
 
-`TerminalComponent` (`ngx-decaf-terminal`): one live terminal of the server, in a tab of the right panel or in the bottom part of the Workspace page, exported
+`TerminalComponent` (`ngx-decaf-harness-terminal`): one live terminal of the server, in a tab of the right panel or in the bottom part of the Workspace page, exported
 from `@decaf-ts/harness-terminal/ui`.
 
 ## Inputs

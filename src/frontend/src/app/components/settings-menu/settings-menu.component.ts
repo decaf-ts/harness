@@ -15,7 +15,7 @@
  * is mounted by each settings page and only starts it.
  * @memberOf module:app/components/settings-menu
  */
-import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, type Type, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -25,7 +25,7 @@ import type { Model } from '@decaf-ts/decorator-validation';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
 import { isPluginActive } from '@harness/ui';
 import { pluginIcon } from '@decaf-ts/harness/shared';
-import { SETTINGS_REQUEST_LIMIT_MS, withinLimit } from '@decaf-ts/harness-core/ui';
+import { SETTINGS_REQUEST_LIMIT_MS, settingsFailureReason, withinLimit } from '@decaf-ts/harness-core/ui';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
 import {
   PLUGIN_SETTINGS,
@@ -38,12 +38,17 @@ import { HarnessApiClient } from '../../services/harness-api.client';
 import type { HarnessPluginStatus } from '../../services/harness-api.client';
 import { MenuService } from '../../services/menu.service';
 import { PageService } from '../../services/page.service';
-import { asError } from '../../utils/errors';
 import { leavesOf } from '../../utils/settings-values';
+
+/** Whether a layout says it can be drawn while its plugin is off (`static drawnWhileOff`): nothing in it then calls the plugin. */
+const drawnWhileOff = (inputs?: Record<string, unknown>): boolean =>
+  (inputs?.['model']?.constructor as { drawnWhileOff?: boolean } | undefined)?.drawnWhileOff === true;
 
 /** Page-store properties owned by the settings main slot. */
 const MAIN_PROPS = [
   'model',
+  'switchable',
+  'unread',
   'title',
   'section',
   'plugin',
@@ -177,7 +182,7 @@ export class SettingsMenuService {
       untracked(() => this.syncMenu());
     });
     effect(() => {
-      for (const { pluginId } of this.activity.settingsSections()) isPluginActive(pluginId);
+      for (const { plugin } of this.entries()) isPluginActive(plugin);
       untracked(() => this.followPlugin());
     });
   }
@@ -188,9 +193,10 @@ export class SettingsMenuService {
    */
   private followPlugin(): void {
     const key = pluginFromUrl(this.router.url);
-    if (!this.activity.settingsSections().some(({ pluginId }) => pluginId === key)) return;
     const entry = findPluginSettings(key ?? null, this.entries());
     if (!entry?.plugin) return;
+    const layout = !!this.pageService.select<Type<unknown>>(PAGE, 'component')();
+    if (!layout && !this.activity.settingsSections().some(({ pluginId }) => pluginId === key)) return;
     const enabled = isPluginActive(entry.plugin);
     // With tabs, the form of the section is the one of its own tab.
     const page = entry.tabs ? tabPage(entry.key) : PAGE;
@@ -198,9 +204,17 @@ export class SettingsMenuService {
       if (enabled) void this.loadSection(entry, page, this.mainSeq);
       return;
     }
+    if (enabled && this.pageService.select<boolean>(page, 'unread')()) {
+      void this.loadSection(entry, page, this.mainSeq, true);
+      return;
+    }
     const model = this.pageService.select<Model>(page, 'model')();
     const plugin = this.pageService.select<HarnessPluginStatus>(page, 'plugin')();
-    if (!model || !plugin || plugin.enabled === enabled) return;
+    if (!plugin || plugin.enabled === enabled) return;
+    // A layout drawn while off too follows in place; another one stays as it is.
+    if (layout && this.pageService.select<boolean>(page, 'switchable')())
+      this.pageService.set(page, { plugin: { ...plugin, enabled } });
+    if (!model) return;
     this.pageService.set(page, {
       plugin: { ...plugin, enabled },
       toggled: { model, enabled } satisfies SettingsToggle,
@@ -270,7 +284,7 @@ export class SettingsMenuService {
         await this.activity.readSettingsSections();
       } catch (error) {
         if (seq === this.mainSeq)
-          this.pageService.set(PAGE, { state: 'error', error: asError(error).message, retry: () => this.loadMain(key) });
+          this.pageService.set(PAGE, { state: 'error', error: settingsFailureReason(error), retry: () => this.loadMain(key) });
         return;
       }
       if (seq !== this.mainSeq) return;
@@ -291,17 +305,18 @@ export class SettingsMenuService {
 
   /**
    * Loads one section, or one part of a tab, into its page-store key. A failed load is tried again only
-   * there, so the others keep what was typed.
+   * there, so the others keep what was typed. A `quiet` load leaves on screen what is there until it ends.
    */
   private async loadSection(
     entry: PluginSettingsEntry | undefined,
     page: string,
-    seq: number
+    seq: number,
+    quiet = false
   ): Promise<void> {
     const load = (this.loads.get(page) ?? 0) + 1;
     this.loads.set(page, load);
     const stale = (): boolean => seq !== this.mainSeq || load !== this.loads.get(page);
-    this.pageService.set(page, { state: 'loading' });
+    if (!quiet) this.pageService.set(page, { state: 'loading' });
     if (!entry) {
       this.pageService.set(page, { state: 'notFound' });
       return;
@@ -321,7 +336,12 @@ export class SettingsMenuService {
       if (stale()) return;
       const id = entry.plugin ?? entry.switches;
       const plugin = id ? statuses.find((status) => statusOfPlugin(status, id)) : undefined;
-      if (entry.plugin && plugin && !plugin.enabled) {
+      const off = !!entry.plugin && !!plugin && !plugin.enabled;
+      // A layout is code of the browser: loading it asks nothing to the server.
+      const layout = off && entry.component ? await entry.load?.(this.api) : undefined;
+      if (stale()) return;
+      const drawn = !!entry.model || drawnWhileOff(layout);
+      if (off && !drawn) {
         this.pageService.set(page, {
           state: 'off',
           about: `settings.off.about.${id}`,
@@ -329,13 +349,17 @@ export class SettingsMenuService {
         });
         return;
       }
-      const values = await (entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }));
+      // The routes of a plugin that is off do not exist: its form shows the defaults of the model.
+      const values: Record<string, unknown> = off
+        ? (layout ?? {})
+        : await (entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }));
       if (stale()) return;
       this.pageService.clear(page, 'state', 'error', 'retry');
       if (entry.component) {
         this.pageService.set(page, {
           component: entry.component,
           componentInputs: values,
+          switchable: drawnWhileOff(values),
           plugin,
         });
         return;
@@ -352,6 +376,8 @@ export class SettingsMenuService {
         fields: entry.fields,
         gate: entry.gate,
         switches: !!entry.switches,
+        switchable: !!entry.plugin,
+        unread: off,
         autosave: entry.autosave === true,
         below: entry.below,
         belowHeading: entry.belowHeading,
@@ -361,7 +387,7 @@ export class SettingsMenuService {
       if (stale()) return;
       this.pageService.set(page, {
         state: 'error',
-        error: asError(error).message,
+        error: settingsFailureReason(error),
         retry: () => this.loadSection(entry, page, seq),
       });
     }
@@ -382,6 +408,7 @@ export class SettingsMenuService {
     page: string
   ): Promise<void> {
     const model = this.pageService.select<Model>(page, 'model')();
+    if (this.pageService.select<boolean>(page, 'unread')()) return this.loadSection(entry, page, this.mainSeq, true);
     if (!model) {
       void this.loadSection(entry, page, this.mainSeq);
       // The other tab of the same plugin was off too.

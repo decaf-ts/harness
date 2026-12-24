@@ -5,6 +5,8 @@ description: Create, wire and enable a v2 plugin in the decaf harness (backend s
 
 # Harness plugin: create and use
 
+**Mandatory order**, root `AGENTS.md`, "Creating or changing a plugin": this skill before any file, then `references/decorators.md`, and the structure test when done.
+
 **This skill answers: what is a plugin and how does it declare itself?** How to make a component: `harness-ui-components`.
 How to make a settings page: `harness-settings`.
 
@@ -126,6 +128,7 @@ naming a plugin: the import of the host by the page model needs an exception the
 
 | You are about to | Create | Read first |
 |:--|:--|:--|
+| Write a model, layout, panel or handler | the file, with only the decorators it takes | [decorators](./references/decorators.md) |
 | Add a capability with server and screen | one plugin that owns both | [feature-end-to-end](./references/feature-end-to-end.md) |
 | Extend something that exists | nothing new: change the plugin that owns it | its `AGENTS.md` and README |
 | Keep settings, or draw their page | a field of the plugin's one settings model, no component | skill `harness-settings` |
@@ -168,7 +171,7 @@ plugins/<id>/
       models/<Name>.ts     decorated models; <Plugin>Settings.ts (s) has the defaults too
       constants/tables.ts  table names, prefixed with harness_ (s)
       index.ts
-    backend/          server only: services, controllers, tools
+    backend/          server only: services, controllers, tools; models/ for records no screen sees
       bundle.ts         defineBundle({ name, register })
       <name>.controller.ts  settings.controller.ts (s)  settings.service.ts (s)
       index.ts
@@ -178,6 +181,7 @@ plugins/<id>/
       shell.ts          the light entry: exports the plugin class
       public-api.ts     the ./ui entry: exports the components
       components/<name>/  transport/  i18n/{en,pt}.json
+      layout/  handlers/  only for a settings page made of parts
     index.ts          re-exports shared + backend
   theme/<id>.css      CSS-only theming (optional)
   assets/             images, fonts, locale files
@@ -212,8 +216,8 @@ Rules:
   A plugin with something to remember and no model is not started, however complete its routes and
   screens are. Before writing a model, say its name and what each row is; if that repeats one that
   exists, it is a field.
-- **A name used once.** A model is registered by its class name: grep `plugins` and `src` before naming a
-  class, a table or a service key. The files plugin already uses `AtFile*`.
+- **A name used once.** Grep `plugins` and `src` before naming a class, a table or a service key. Class names of models:
+  [decorators](./references/decorators.md).
 - **Export each service from `src/backend/index.ts`.** Imported only as a type, it is never registered and
   the plugin does not activate.
 - Services use core `@service("<key>")` with trailing contextual args resolved
@@ -389,9 +393,8 @@ Prefer the real `PluginLoaderService` over a built plugin; run
    Then write the list of what the plugin remembers: which items are fields of its settings model,
    which are a list of records, which are not kept. Put it in the plan or the report. "Nothing" is an
    answer to write down, not to assume.
-2. Put decorated models in `src/shared/`, server code in `src/backend/`, and
-   UI components in the plugin's `src/ui/components/<name>/`; `src/ui` never
-   imports `src/backend`.
+2. Put models a screen shows in `src/shared/models/`, the others in `src/backend/models/`, server code in `src/backend/`, and
+   UI components in the plugin's `src/ui/components/<name>/`.
 3. Pick a slot of the table "The slots that exist today" and declare the panel in `src/ui/panels.ts`; list it in the class of
    `src/ui/plugin.ts`, wire the `ui` and run `npm run plugin-list`.
 4. Register everything through `ctx.effect(...)`.
@@ -402,3 +405,6 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 5. Add the package to `build:plugins`.
 6. Build, add to `plugins.enabled`, check `GET /plugins` and look at the panel on its page, with the plugin on and off.
 7. Update `PARITY.md` (harness-change rule) and the plugin's `AGENTS.md`.
+8. `tests/unit/structure/plugin-structure.test.ts` passes: files, entries, wiring, components and decorators of every plugin. A new
+   plugin starts at zero, with no row in its table of pending work, which only goes down. How to run only it:
+   [decorators](./references/decorators.md), The test.

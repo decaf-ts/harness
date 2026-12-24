@@ -65,7 +65,7 @@ those live in `src/backend/core`. Current state only; no changelog.
   whose bind host is loopback (`bind`, called by `listen`) takes them as they
   are, unless `x-forwarded-for` names another computer; every other bind
   refuses. The owner accepts that a local process can then answer them. An
-  optional PIN (`x-harness-approval-pin`, hashed in the workspace settings,
+  optional PIN (`x-harness-approval-pin`, its hash in the secret vault,
   five wrong ones pause a minute) is then required, also for a request that
   carries only the API token. `GET /approvals/access` tells the page what to
   ask. With a credential configured they require `x-harness-approval-token` or `Authorization: Bearer` matching

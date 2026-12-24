@@ -13,11 +13,6 @@
       "maxBodyHint": "Raw body ceiling from 1024 to 26214400 bytes.",
       "rulesTitle": "Registered rules",
       "plugin": "Enabled"
-    },
-    "off": {
-      "about": {
-        "webhook": "Creates sessions from signed GitHub webhooks."
-      }
     }
   }
 }

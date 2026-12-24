@@ -25,7 +25,7 @@ SAA-2194): nothing here imports or reads it at runtime.
   `npm install node-pty@^1.1.0`, or `npm rebuild node-pty` when it is there and does not load.
 - `src/ui/` — the Angular client entry (`public-api.ts`), imported as
   `@decaf-ts/harness-terminal/ui`: `components/terminal/` (`TerminalComponent`,
-  `ngx-decaf-terminal`), `transport/` (`TERMINAL_PTY_TRANSPORT`,
+  `ngx-decaf-harness-terminal`), `transport/` (`TERMINAL_PTY_TRANSPORT`,
   `provideTerminalPtyTransport`, the default `TerminalPtyClient` and the page's one
   `TerminalLiveConnection`), `helpers/` (colours, font, keys, links, the emulator access) and `testing/` (xterm stub). It also re-exports the shared
   decorated models. What the application uses at start is the light `shell.ts` (`@decaf-ts/harness-terminal/ui/shell`):

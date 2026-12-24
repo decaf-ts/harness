@@ -53,5 +53,12 @@ export function clampNumber(value: number, min: number, max: number): number {
 /** Minimum width in pixels of the right sidebar. */
 export const SHELL_RIGHT_MIN_WIDTH = 300;
 
+/**
+ * @description Sidebar behaviour a page declares in its route, as `data: { sidebar }`.
+ * @summary `fixed`: always expanded, without collapse button. `setting`: follows the user's
+ * "Collapsed sidebar" option. Absent: the icon rail when collapsed, whatever the option says.
+ */
+export type RouteSidebar = 'fixed' | 'setting';
+
 /** Minimum height in pixels of the footer, which holds a terminal. */
 export const SHELL_FOOTER_MIN_HEIGHT = 120;

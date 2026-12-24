@@ -812,7 +812,9 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
         await flushAll();
         expect(box()).not.toBeNull();
       });
-      box()!.querySelector('input')!.value = '4821';
+      const typed = box()!.querySelector('input')!;
+      typed.value = '4821';
+      typed.dispatchEvent(new Event('input', { bubbles: true }));
       box()!.dispatchEvent(new Event('submit', { cancelable: true }));
       await flushAll();
       expect(api.respondApproval).toHaveBeenLastCalledWith('a1', { approved: true }, { credential: { pin: '4821' } });

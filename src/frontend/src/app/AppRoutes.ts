@@ -7,14 +7,19 @@ import type {
   DcfPageComponent,
   IDcfUiRouteConfig,
 } from "@decaf-ts/for-angular";
-import { uicanactivate, uicandeactivate, uipage, uiroutes } from "@decaf-ts/for-angular";
+import {
+  uicanactivate,
+  uicandeactivate,
+  uipage,
+  uiroutes,
+} from "@decaf-ts/for-angular";
 import { leaveWorkspaceGuard } from "@harness/ui";
 import { usageGuard } from "./guards/usage.guard";
 import { workspaceEntryGuard } from "./guards/workspace-entry.guard";
 
 @uiroutes()
 export class AppRoutes {
-  @uipage({ path: "", redirectTo: "login", pathMatch: "full" })
+  @uipage({ path: "", redirectTo: "home", pathMatch: "full" })
   root!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
@@ -54,6 +59,7 @@ export class AppRoutes {
     isCrud: false,
     title: "menu.workspace",
     page: { fullscreen: true, card: "blank" },
+    data: { sidebar: "setting" },
   })
   @uicandeactivate(leaveWorkspaceGuard)
   workspace!: IDcfUiRouteConfig;
@@ -78,6 +84,7 @@ export class AppRoutes {
     isCrud: false,
     title: "menu.settings",
     page: { fullscreen: true, card: "blank" },
+    data: { sidebar: "fixed" },
   })
   settings!: IDcfUiRouteConfig;
 
@@ -90,6 +97,7 @@ export class AppRoutes {
     isCrud: false,
     title: "menu.settings",
     page: { fullscreen: true, card: "blank" },
+    data: { sidebar: "fixed" },
   })
   settingsPlugin!: IDcfUiRouteConfig;
 }

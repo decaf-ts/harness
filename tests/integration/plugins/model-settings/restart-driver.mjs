@@ -159,7 +159,8 @@ if (phase === "save") {
   }));
   await item("dummy", async () => ({
     invalid: (await call("/dummy/settings", "PUT", { repeat: "2" })).status,
-    saved: (await call("/dummy/settings", "PUT", { reply: "kept", repeat: 2 })).status,
+    saved: (await call("/dummy/settings", "PUT", { reply: "kept", repeat: 2, letters: "upper", lines: true })).status,
+    note: (await call("/dummy/notes", "POST", { text: "kept" })).status,
   }));
   await item("skills", async () => (await call("/settings", "PUT", { skills: SKILLS })).status);
   await item("git", async () => {
@@ -181,7 +182,7 @@ if (phase === "read") {
   await item("git", async () => (await call(`${git}/config`)).body?.redactDiff);
   await item("general", async () => (await call("/general-settings")).body);
   await item("workspace", async () => (await call("/workspace-settings")).body);
-  await item("dummy", async () => (await call("/dummy/settings")).body);
+  await item("dummy", async () => ({ settings: (await call("/dummy/settings")).body, notes: (await call("/dummy/notes")).body }));
   await item("generated", async () => {
     const status = async (path) => (await call(path)).status;
     return {
@@ -192,6 +193,7 @@ if (phase === "read") {
       general: await status("/harness-general-settings/general"),
       workspace: await status("/harness-workspace-settings/workspace"),
       dummy: await status("/harness-dummy-settings/dummy"),
+      dummyNotes: await status("/harness-dummy-notes/kept"),
     };
   });
   // What an earlier version left: the group inside the general row, and no row of its own.

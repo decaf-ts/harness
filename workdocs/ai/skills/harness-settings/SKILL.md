@@ -5,6 +5,8 @@ description: Build the settings page of a harness plugin - choose a model form o
 
 # Harness settings pages
 
+**Mandatory order**, root `AGENTS.md`, "Creating or changing a plugin": this skill before any file, then `../harness-plugin/references/decorators.md`, and the structure test when done.
+
 **This skill answers: how do I make a settings page?** What a plugin is and how it declares itself: `harness-plugin`. How to make a component: `harness-ui-components`.
 
 ## 1. Model or layout
@@ -16,23 +18,24 @@ A plugin chooses by how much the page must be customised.
 | One form: fields, switches, selects | `settings`: the model | the model, no component | `dummy` (the smallest whole one), `terminal` (declaration), `browser` (a route with another answer: overrides) | [model](./references/model.md) |
 | Parts that work together: a list and the form of the selected item, models, buttons, windows | `layout`: a loader of a layout model | layout, components, a service | `providers` | [layout](./references/layout.md) |
 
-Start with the model. A section is not obliged to be a layout.
+Start with the model. A section is not obliged to be a layout. Before writing the model, the layout or `plugin.ts`, read which decorators
+each file takes: skill `harness-plugin`, [decorators](../harness-plugin/references/decorators.md).
 
 ### The contract of a settings page
 
-Before writing, load `decaf-angular`, `decaf-angular-renderer` (`references/decorators-engine-contract.md`: columns, `@uichild`) and `decaf-angular-pages` (`references/page-model-template.md`: sections, rows, handlers), and read the README of the library section and layout (`node_modules/@decaf-ts/for-angular/lib/components/`). Take decorators and components from them, **never property names**: their examples say `title`, `controls`, `content`; here only this contract names a property.
+Before writing, load `decaf-angular`, `decaf-angular-renderer` (`references/decorators-engine-contract.md`: columns, `@uichild`) and `decaf-angular-pages` (`references/page-model-template.md`: sections, rows, handlers), and read the README of the library section and layout (`node_modules/@decaf-ts/for-angular/lib/components/`). Take components and the arguments of a decorator from them, **never property names** (their examples say `title`, `controls`, `content`; here only this contract names a property) nor which decorator a file takes ([decorators](../harness-plugin/references/decorators.md)).
 
 1. One settings model per plugin. A page that is only one form gives `settings`, never `layout`.
 2. A layout extends `HarnessLayoutModel`. Its properties are only its positions, and the models inside it, which extend `Model`, use the same six names: `top` title, text and buttons; `left` list; `main` form or content; `right` last column or last button; `bottom` what follows the body; `footer` status.
 3. Columns are declared in the model: `cols` on the library section or layout, and the width on each part: `@uilayoutprop` on a `@uielement`, `{ layout: 1 }` or `col` in the props on a `@uislot`. No grid or flex class, `theme.ts` or SCSS arranges the page, and `ui/layout/` holds none.
-4. Title, text, button and card are library components: `@uielement`, `@uionclick` with a handler, `framed: true`. A component of ours is only for a part the library lacks, as a list with its own behaviour: one per part.
+4. Title, text, button and card are library components: `@uielement` and `@uionclick` with a handler, in an inner class only (the class that extends `HarnessLayoutModel` has only `@uislot`); the card is `framed: true`. A component of ours is only for a part the library lacks, as a list with its own behaviour: one per part.
 5. Tabs outside the cards, the title above its card, one card per group.
 
 | Wrong | Right |
 |:--|:--|
 | `heading`, `card`, `columns`, `providers`, `detail` | `top`, `main`, `left`, `main` of the model inside |
 | `class="grid grid-cols-4"` in a template or theme | `cols: 4` on the section, `{ layout: 1 }` on the list, `col: 3` on the detail |
-| `@uichild(Model.name, ...)` or `@uislot(X, "main")` on `top` | `@uislot(Model)`, `@uislot(X)` |
+| `@uielement`, `@uichild(Model.name, ...)` or `@uislot(X, "main")` on `top` of the layout | `@uislot(Model)`, `@uislot(X)` |
 | `main` = one component that draws title, buttons, card and rows | `top` = a model of library components, `main` = a framed section, our component draws only the rows |
 
 `tests/unit/structure/settings-layouts.test.ts` checks the names and the folder. Skeleton to copy: [layout](./references/layout.md).

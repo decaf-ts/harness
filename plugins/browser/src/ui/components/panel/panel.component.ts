@@ -1,6 +1,6 @@
 /**
  * @module harness-browser/ui/components/panel/panel.component
- * @description Live browser panel (`ngx-decaf-browser-panel`): tabs, toolbar, address pill,
+ * @description Live browser panel (`ngx-decaf-harness-browser-panel`): tabs, toolbar, address pill,
  * free-size presets, screencast canvas, overlays and the site-permissions modal.
  */
 import { CommonModule } from "@angular/common";
@@ -125,7 +125,7 @@ interface IFeedConfig {
  */
 @Dynamic()
 @Component({
-  selector: "ngx-decaf-browser-panel",
+  selector: "ngx-decaf-harness-browser-panel",
   standalone: true,
   imports: [
     CommonModule,

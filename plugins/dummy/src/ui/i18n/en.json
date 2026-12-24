@@ -11,13 +11,39 @@
       "description": "What the example plugin answers.",
       "id": "Id",
       "reply": "Answer",
-      "repeat": "Times it is written"
-    }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "dummy": "Example plugin: a button that calls its server side."
+      "repeat": "Times it is written",
+      "repeatHint": "From 1 to 10.",
+      "letters": "Letters",
+      "letterOptions": {
+        "asTyped": "As typed",
+        "upper": "Upper case"
+      },
+      "lines": "One per line",
+      "linesHint": "Each repetition goes in a line of its own."
+    },
+    "layout": {
+      "general": "General",
+      "notes": "Notes",
+      "answer": "Answer",
+      "card": {
+        "title": "Card of another plugin",
+        "label": "Ask the server",
+        "hint": "Calls the example route with the settings above."
+      }
+    },
+    "notes": {
+      "title": "Saved notes",
+      "new": "New note",
+      "newHint": "A short text the server keeps.",
+      "add": "Add",
+      "delete": "Delete note",
+      "empty": "No notes yet",
+      "emptyHint": "Write one above.",
+      "loadFailed": "The notes could not be read.",
+      "confirm": {
+        "title": "Delete this note?",
+        "body": "It is removed from the server and cannot be brought back.",
+        "delete": "Delete"
       }
     }
   }
