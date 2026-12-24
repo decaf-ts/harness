@@ -648,6 +648,14 @@ DECISION FLAGGED FOR REVIEW: the five READMEs and `AGENTS.md` got the spec menti
 
 Bugs filed: none. Documented symbols: none new (each spec has its module header). Simpler: one pending entry less; `PENDING` holds only `voice`.
 
+Fix round 1 (finding on C71): commit `e67662b0`, spec only.
+
+- `quota.component.spec.ts`: the `stale` answer has one window and the test asserts its `cli-quota-row`; a signed out CLI (the `get` of the transport) shows `quotaSignIn` and no row.
+- C71: `✓ quota.component.spec.ts C71 tells its states apart` in Run providers, `Test Files  10 passed (10)`, `Tests  83 passed (83)`.
+- Red, one line of `quota.component.html` broken at a time, restored with `git checkout`: `&& !usage()?.stale` on the rows -> C71 `expected  to have a length of 1 but got +0`; `quotaSignIn` text replaced by `BROKEN` -> C71 `expected 'BROKEN' to be 'Sign in to see the quota.'` (and `CliLayoutModel.spec.ts` C55).
+- Gates: struct 111/111; `tsc -p tsconfig.spec.json` 0; `eslint plugins/providers` 0. The other gates were not re-run: the only change is this spec.
+- Flagged decisions: none. Bugs filed: none. Documented symbols: none new. Tokens: not available.
+
 ### Reviewer
 
 Verdict: **CHANGES REQUESTED** (round 1), diff `2cba3d38..87256691`.
