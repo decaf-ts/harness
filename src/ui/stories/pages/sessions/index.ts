@@ -1,0 +1,14 @@
+/**
+ * @module stories/pages/sessions
+ * @description The mock sessions of the `Pages/Workspace` story, in list order.
+ * @summary A new session is one file here and one name added to {@link SESSIONS}.
+ */
+import type { MockSession } from '../session-fixture';
+import { salesReport } from './sales-report';
+
+/**
+ * @description Every mock session shown in the story sidebar.
+ * @const SESSIONS
+ * @memberOf module:stories/pages/sessions
+ */
+export const SESSIONS: readonly MockSession[] = [salesReport];
