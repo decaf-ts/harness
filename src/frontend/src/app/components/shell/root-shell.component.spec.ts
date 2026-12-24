@@ -441,7 +441,7 @@ describe('RootShellComponent', () => {
       menu.fixed.set(false);
       menu.collapsed.set(true);
       fixture.detectChanges();
-      expect(q(el, 'root-shell-menu-pin') !== null).toBe(sidebarCollapse === 'icons');
+      expect(q(el, 'root-shell-menu-pin')).toBeNull();
 
       const expectExpandedDrawer = () => {
         fixture.detectChanges();
