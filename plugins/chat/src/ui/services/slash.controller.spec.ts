@@ -3,11 +3,13 @@
  * @summary The `/` commands of the composer on a chat with a host written in the test.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
+import { BUILTIN_COMMAND_DEFINITION_IDS, CUSTOM_COMMAND_DEFINITION_ID } from '@decaf-ts/harness/shared';
 import { getNgxToast } from '@decaf-ts/for-angular';
 import { setupChat } from '../components/chat/testing';
 import { DcfHarnessCommandDirectoryService } from './harness-command-directory.service';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { DcfHarnessChatConversationComponent } from '../components/conversation/conversation.component';
 
 const builtin = (name: string, hint?: string) => {
   const definitionId = (BUILTIN_COMMAND_DEFINITION_IDS as unknown as Record<string, string>)[name];
@@ -25,7 +27,13 @@ describe('DcfHarnessChatSlashController', () => {
     vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
     chat = await setupChat({
       fn: vi.fn,
-      commands: [builtin('compact'), builtin('feedback', '<text>'), builtin('model', '<model>'), builtin('permission', '<preset>')],
+      commands: [
+        builtin('compact'),
+        builtin('feedback', '<text>'),
+        builtin('model', '<model>'),
+        builtin('permission', '<preset>'),
+        { id: 'custom-hello', name: 'hello', definitionId: CUSTOM_COMMAND_DEFINITION_ID, enabled: true, available: true },
+      ],
       host: (host) => host.models.set([{ id: 'm', name: 'M', providerId: 'p' }]),
     });
   });
@@ -93,6 +101,19 @@ describe('DcfHarnessChatSlashController', () => {
     expect(chat.transport.execute).toHaveBeenCalledExactlyOnceWith('adopted', { line: '/compact' });
     expect(chat.host.refreshCommandTranscript).toHaveBeenCalledWith('adopted');
     expect(chat.host.adoptSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('resumes following after a custom command sends its expanded prompt', async () => {
+    Object.assign(chat.transport, { expand: vi.fn(async () => ({ prompt: 'EXPANDED' })) });
+    const conversation = chat.fixture.debugElement.query(By.directive(DcfHarnessChatConversationComponent))
+      .componentInstance as DcfHarnessChatConversationComponent;
+    const follow = vi.spyOn(conversation, 'followLatest');
+    chat.type('/hello');
+    await chat.flush();
+    chat.key('Enter');
+    await chat.flush();
+    expect(chat.host.sendMessage).toHaveBeenCalledExactlyOnceWith('EXPANDED', []);
+    expect(follow).toHaveBeenCalledTimes(1);
   });
 
   it('reloads the catalogue when the session or the place of the page changes', async () => {

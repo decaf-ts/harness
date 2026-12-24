@@ -33,6 +33,11 @@ import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { chatConversationTheme } from './theme';
 import type { IChatConversationTheme } from './theme';
 
+/** Time after user scroll input during which automatic pinning stays paused. */
+const USER_GESTURE_SETTLE_MS = 150;
+/** Time after a layout size change before a scrollTop drop counts as a user scroll. */
+const LAYOUT_GRACE_MS = 100;
+
 /** Scrollable transcript container: renders the message list, empty state, configurable scroll-to-bottom affordance, and optional transcript download (markdown export). */
 @Dynamic()
 @Component({
@@ -63,6 +68,8 @@ export class DcfHarnessChatConversationComponent
   private readonly mediaService = inject(NgxMediaService);
   /** Messages rendered in the transcript. */
   readonly messages = input<AgentChatMessageView[]>([]);
+  /** Session id of the rendered messages; a change resets follow and unread state. */
+  readonly sessionId = input<string | null>(null);
   /** Whether a response is currently streaming (suppresses the empty state). */
   readonly running = input<boolean>(false);
   /** Whether the transcript follows new content automatically. */
@@ -111,12 +118,28 @@ export class DcfHarnessChatConversationComponent
   });
 
   private scrollPending = false;
-  private previousFirstId: string | null = null;
+  private gesturePinPending = false;
+  private userGesture = false;
+  private gestureTimer?: ReturnType<typeof setTimeout>;
+  private pointerDown = false;
+  private touchY: number | null = null;
+  private previousIds = new Set<string>();
   private previousLast: AgentChatMessageView | null = null;
+  private previousSessionId: string | null = null;
   private resizeObserver?: ResizeObserver;
   private lastScrollHeight = 0;
   private lastClientHeight = 0;
-  private lastScrollTop = 0;
+  private pinnedTop = 0;
+  private pinnedHeight = 0;
+  private lastObservedTop = 0;
+  private lastLayoutChangeAt = Number.NEGATIVE_INFINITY;
+  private lastBoxChangeAt = Number.NEGATIVE_INFINITY;
+
+  private readonly onPointerRelease = (): void => {
+    if (!this.pointerDown) return;
+    this.pointerDown = false;
+    this.beginUserGesture();
+  };
 
   constructor() {
     effect(() => {
@@ -128,13 +151,18 @@ export class DcfHarnessChatConversationComponent
       const messages = this.messages();
       const running = this.running();
       const autoscroll = this.autoscroll();
-      untracked(() => this.syncMessages(messages, running, autoscroll));
+      const sessionId = this.sessionId();
+      untracked(() => this.syncMessages(messages, running, autoscroll, sessionId));
     });
   }
 
   /** Applies a pending autoscroll after Angular renders new content. */
   ngAfterViewChecked(): void {
     if (!this.scrollPending) return;
+    if (this.userGesture) {
+      this.gesturePinPending = true;
+      return;
+    }
     this.scrollPending = false;
     this.scrollToBottom();
   }
@@ -146,37 +174,126 @@ export class DcfHarnessChatConversationComponent
     if (!transcript || !content || typeof ResizeObserver === 'undefined') return;
     this.lastScrollHeight = transcript.scrollHeight;
     this.lastClientHeight = transcript.clientHeight;
-    this.lastScrollTop = transcript.scrollTop;
+    this.pinnedTop = transcript.scrollTop;
+    this.lastObservedTop = transcript.scrollTop;
+    this.pinnedHeight = transcript.scrollHeight;
     this.resizeObserver = new ResizeObserver(() => this.handleTranscriptResize());
     this.resizeObserver.observe(content);
     this.resizeObserver.observe(transcript);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerup', this.onPointerRelease);
+      window.addEventListener('pointercancel', this.onPointerRelease);
+    }
   }
 
-  /** Stops watching the transcript content. */
+  /** Stops watching the transcript content and user gesture listeners. */
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
+    if (this.gestureTimer) clearTimeout(this.gestureTimer);
+    this.gestureTimer = undefined;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pointerup', this.onPointerRelease);
+      window.removeEventListener('pointercancel', this.onPointerRelease);
+    }
   }
 
   /**
    * Tracks whether the reader scrolled away from the bottom.
-   * @summary Only an upward scroll of `scrollTop` stops following, so content growth between two
-   * frames never turns it off; reaching the bottom clears the unread mark.
+   * @summary Reaching the bottom resumes following and clears the unread mark. An upward move falls
+   * back to a drop of scrollTop from the last pinned position when the content height is unchanged
+   * and no layout change just happened; user input events handle the usual paths.
    * @param event - Scroll event of the transcript.
    * @return {void}
    */
   handleScroll(event: Event): void {
     const element = event.target as HTMLElement;
     const top = element.scrollTop;
-    const movedUp = top < this.lastScrollTop - 1;
-    this.lastScrollTop = top;
+    const movedDown = top > this.lastObservedTop + 0.5;
+    this.lastObservedTop = top;
     const distance = element.scrollHeight - top - element.clientHeight;
+    const now = typeof performance === 'undefined' ? 0 : performance.now();
     if (distance <= this.scrollThreshold()) {
-      this.scrolledUp.set(false);
-      this.unread.set(false);
+      const boxMoved = now - this.lastBoxChangeAt <= LAYOUT_GRACE_MS;
+      // Reaching the bottom resumes following, but a small upward input scroll, or the box
+      // shifting because the jump button appeared, stays stopped.
+      if (!this.scrolledUp() || (!boxMoved && (movedDown || distance <= 0))) {
+        this.scrolledUp.set(false);
+        this.unread.set(false);
+      }
+      this.pinnedTop = top;
+      this.pinnedHeight = element.scrollHeight;
       return;
     }
-    if (movedUp) this.scrolledUp.set(true);
+    if (this.scrolledUp()) return;
+    if (
+      element.scrollHeight === this.pinnedHeight &&
+      this.pinnedTop - top > this.scrollThreshold() &&
+      now - this.lastLayoutChangeAt > LAYOUT_GRACE_MS
+    ) {
+      this.stopFollowing();
+    }
+  }
+
+  /**
+   * Stops following on an upward wheel scroll.
+   * @param event - Wheel event of the transcript.
+   * @return {void}
+   */
+  handleWheel(event: WheelEvent): void {
+    this.beginUserGesture();
+    if (event.deltaY < 0) this.stopFollowing();
+  }
+
+  /**
+   * Stops following on an upward keyboard scroll (PageUp, ArrowUp, Home, Shift+Space).
+   * @param event - Keydown event of the transcript.
+   * @return {void}
+   */
+  handleKeydown(event: KeyboardEvent): void {
+    const scrollUp =
+      event.key === 'PageUp' ||
+      event.key === 'ArrowUp' ||
+      event.key === 'Home' ||
+      (event.key === ' ' && event.shiftKey);
+    const scrollDown =
+      event.key === 'PageDown' || event.key === 'ArrowDown' || event.key === 'End' || event.key === ' ';
+    if (!scrollUp && !scrollDown) return;
+    this.beginUserGesture();
+    if (scrollUp) this.stopFollowing();
+  }
+
+  /**
+   * Records the starting touch position of a gesture.
+   * @param event - Touchstart event of the transcript.
+   * @return {void}
+   */
+  handleTouchStart(event: TouchEvent): void {
+    this.beginUserGesture();
+    this.touchY = event.touches[0]?.clientY ?? null;
+  }
+
+  /**
+   * Stops following when a touch drag scrolls toward the top.
+   * @param event - Touchmove event of the transcript.
+   * @return {void}
+   */
+  handleTouchMove(event: TouchEvent): void {
+    const y = event.touches[0]?.clientY;
+    if (y === undefined) return;
+    this.beginUserGesture();
+    if (this.touchY !== null && y > this.touchY) this.stopFollowing();
+    this.touchY = y;
+  }
+
+  /**
+   * Marks a pointer press (including scrollbar dragging) as a user scroll gesture.
+   * @param _event - Pointerdown event of the transcript.
+   * @return {void}
+   */
+  handlePointerDown(_event: PointerEvent): void {
+    this.pointerDown = true;
+    this.beginUserGesture();
   }
 
   /** Scrolls the transcript to the newest message. */
@@ -184,18 +301,25 @@ export class DcfHarnessChatConversationComponent
     const element = this.transcript()?.nativeElement;
     if (!element) return;
     element.scrollTop = element.scrollHeight;
-    this.lastScrollTop = element.scrollTop;
+    this.pinnedTop = element.scrollTop;
+    this.lastObservedTop = element.scrollTop;
+    this.pinnedHeight = element.scrollHeight;
     this.scrolledUp.set(false);
     this.unread.set(false);
   }
 
   /**
    * @description Resumes following the newest message after the user sends a message
-   * @summary Called from the composer send action, never inferred from message ids: a followed
+   * @summary Called from every composer send path, never inferred from message ids: a followed
    * turn can add a user message of another sender.
    * @return {void}
    */
   followLatest(): void {
+    if (this.gestureTimer) clearTimeout(this.gestureTimer);
+    this.gestureTimer = undefined;
+    this.userGesture = false;
+    this.pointerDown = false;
+    this.pendingFlagsClear();
     this.scrolledUp.set(false);
     this.unread.set(false);
     if (this.autoscroll()) this.scrollPending = true;
@@ -204,27 +328,30 @@ export class DcfHarnessChatConversationComponent
 
   /**
    * Updates follow and unread state from the new messages.
-   * @summary A replaced list (session switch or history load) resets to the end without marking
-   * unread. Only the last message is compared, and only its visible assistant text, so layout
-   * changes or streaming/pending flags do not mark unread. Assistant text that arrives or grows
-   * while the reader is scrolled up raises the unread mark; follow resumes from the composer send
-   * action ({@link followLatest}), reaching the end, or the jump button.
+   * @summary A changed session id or a list with no surviving id (history load, session switch)
+   * resets to the end without marking unread; durable ids replacing live ones keep the state.
+   * Only the last message is compared, and only its visible assistant text, so layout changes or
+   * streaming/pending flags do not mark unread. Assistant text that arrives or grows while the
+   * reader is scrolled up raises the unread mark; follow resumes from the composer send action
+   * ({@link followLatest}), reaching the end, or the jump button.
    * @param messages - Messages currently rendered.
    * @param running - Whether the assistant is answering.
    * @param autoscroll - Whether the transcript follows new content automatically.
+   * @param sessionId - Session id of the messages.
    * @return {void}
    */
-  private syncMessages(messages: AgentChatMessageView[], running: boolean, autoscroll: boolean): void {
-    const previousFirst = this.previousFirstId;
+  private syncMessages(
+    messages: AgentChatMessageView[],
+    running: boolean,
+    autoscroll: boolean,
+    sessionId: string | null
+  ): void {
     const previousLast = this.previousLast;
-    const previousLastId = previousLast?.id;
-    const replaced =
-      previousFirst !== null &&
-      !(
-        messages.some((message) => message.id === previousFirst) &&
-        (previousLastId === undefined || messages.some((message) => message.id === previousLastId))
-      );
-    if (previousFirst === null || replaced) {
+    const sessionChanged =
+      this.previousSessionId !== null && sessionId !== null && sessionId !== this.previousSessionId;
+    const noSurvivor = this.previousIds.size > 0 && !messages.some((message) => this.previousIds.has(message.id));
+    const initial = this.previousIds.size === 0 && messages.length > 0 && this.previousLast === null;
+    if (initial || sessionChanged || noSurvivor) {
       this.scrolledUp.set(false);
       this.unread.set(false);
       if (autoscroll) this.scrollPending = true;
@@ -238,26 +365,24 @@ export class DcfHarnessChatConversationComponent
         this.scrollPending = true;
       }
     }
-    this.previousFirstId = messages[0]?.id ?? null;
+    this.previousIds = new Set(messages.map((message) => message.id));
     this.previousLast = messages[messages.length - 1] ?? null;
+    this.previousSessionId = sessionId ?? this.previousSessionId;
   }
 
   /** Whether an assistant message now shows more text than the one before, or new text. */
   private assistantGrew(current: AgentChatMessageView, previous: AgentChatMessageView | null): boolean {
     const text = (current.content ?? '').trim();
     if (!text) return false;
-    const before =
-      previous && previous.id === current.id && previous.role === 'assistant'
-        ? (previous.content ?? '').trim()
-        : '';
+    const before = previous && previous.role === 'assistant' ? (previous.content ?? '').trim() : '';
     return text !== before;
   }
 
   /**
    * Keeps a following transcript at the end on late layout changes.
-   * @summary Content growth (charts, images, fonts) and a shorter transcript box (approval card,
-   * taller composer) scroll back to the end while following; a scrolled-up reader is never moved
-   * and is never marked here. The unread mark comes from visible assistant text only.
+   * @summary Content growth or shrinks (charts, images, fonts) and a shorter transcript box
+   * (approval card, taller composer) scroll back to the end while following, unless a user scroll
+   * gesture is under way. A scrolled-up reader is never moved and is never marked here.
    * @return {void}
    */
   private handleTranscriptResize(): void {
@@ -265,14 +390,52 @@ export class DcfHarnessChatConversationComponent
     if (!transcript) return;
     const height = transcript.scrollHeight;
     const client = transcript.clientHeight;
-    const grew = height > this.lastScrollHeight;
-    const shrank = client < this.lastClientHeight;
+    const heightChanged = height !== this.lastScrollHeight;
+    const changed = heightChanged || client !== this.lastClientHeight;
     this.lastScrollHeight = height;
     this.lastClientHeight = client;
-    if (this.scrolledUp()) return;
-    if ((grew || shrank) && this.autoscroll()) {
+    if (!changed) return;
+    const now = typeof performance === 'undefined' ? 0 : performance.now();
+    this.lastBoxChangeAt = now;
+    if (heightChanged) this.lastLayoutChangeAt = now;
+    if (this.scrolledUp() || !this.autoscroll()) return;
+    if (this.userGesture) {
+      this.gesturePinPending = true;
+      return;
+    }
+    this.scrollToBottom();
+  }
+
+  /** Starts or extends the pause on automatic pinning while the user scrolls. */
+  private beginUserGesture(): void {
+    this.userGesture = true;
+    if (this.gestureTimer) clearTimeout(this.gestureTimer);
+    if (this.pointerDown) return;
+    this.gestureTimer = setTimeout(() => this.endUserGesture(), USER_GESTURE_SETTLE_MS);
+  }
+
+  /** Ends the user scroll gesture and applies any pin held back meanwhile. */
+  private endUserGesture(): void {
+    if (this.pointerDown) return;
+    this.userGesture = false;
+    this.gestureTimer = undefined;
+    if (!this.scrolledUp() && this.autoscroll() && (this.scrollPending || this.gesturePinPending)) {
+      this.scrollPending = false;
+      this.gesturePinPending = false;
       this.scrollToBottom();
     }
+  }
+
+  /** Stops following while a user scrolls up. */
+  private stopFollowing(): void {
+    this.pendingFlagsClear();
+    this.scrolledUp.set(true);
+  }
+
+  /** Clears pending automatic scroll requests. */
+  private pendingFlagsClear(): void {
+    this.scrollPending = false;
+    this.gesturePinPending = false;
   }
 
   /** Emits and saves the transcript as markdown. */

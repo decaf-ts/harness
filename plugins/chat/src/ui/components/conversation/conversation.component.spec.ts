@@ -782,4 +782,199 @@ describe('DcfHarnessChatConversationComponent', () => {
     expect(chatConversationTheme.scroll).toContain('min-h-11');
     expect(chatConversationTheme.scroll).toContain('min-w-11');
   });
+
+  it('stops following on a one pixel upward wheel and never pulls the reader back', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Reply'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(500);
+
+    transcript.dispatchEvent(new WheelEvent('wheel', { deltaY: -1, bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+
+    metrics.height = 800;
+    triggerResize();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(500);
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+  });
+
+  it('escapes streaming growth on PageUp without being pinned back', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Par'),
+    ]);
+    fixture.componentRef.setInput('running', true);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    transcript.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+
+    for (let step = 1; step <= 5; step += 1) {
+      metrics.height = 500 + step * 30;
+      fixture.componentRef.setInput('messages', [
+        message('u-1', 'user', 'Question'),
+        message('a-1', 'assistant', `Par${'t'.repeat(step)}`),
+      ]);
+      triggerResize();
+      fixture.detectChanges();
+      expect(metrics.top).toBe(500);
+      expect(fixture.componentInstance.scrolledUp()).toBe(true);
+    }
+    expect(fixture.componentInstance.unread()).toBe(true);
+  });
+
+  it('stops following on a touch drag toward the top, even within the end threshold', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 1000, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('messages', [message('u-1', 'user', 'Question')]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(1000);
+    const touch = (type: string, y: number): TouchEvent => {
+      const event = new Event(type, { bubbles: true }) as TouchEvent;
+      Object.defineProperty(event, 'touches', { value: [{ clientY: y }] });
+      return event;
+    };
+    transcript.dispatchEvent(touch('touchstart', 100));
+    transcript.dispatchEvent(touch('touchmove', 120));
+    metrics.top = 760;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+  });
+
+  it('does not treat content that shrinks and grows again in one frame as an upward scroll', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('messages', [message('u-1', 'user', 'Question')]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(500);
+
+    metrics.height = 450;
+    metrics.top = 400;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    metrics.height = 500;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    triggerResize();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+    expect(fixture.componentInstance.unread()).toBe(false);
+    expect(metrics.top).toBe(500);
+  });
+
+  it('pauses automatic pinning during a user wheel gesture and pins once it settles', () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = mount();
+      const transcript = transcriptOf(fixture);
+      const metrics: ScrollMetrics = { height: 500, top: 0 };
+      defineScroll(transcript, metrics);
+      fixture.componentRef.setInput('messages', [message('u-1', 'user', 'Question')]);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      expect(metrics.top).toBe(500);
+
+      transcript.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
+      metrics.height = 800;
+      triggerResize();
+      expect(metrics.top).toBe(500);
+
+      vi.advanceTimersByTime(200);
+      expect(metrics.top).toBe(800);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps unread and position when durable ids replace live ids in the same session', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('sessionId', 'session-a');
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('live-a', 'assistant', 'Reply'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    metrics.top = 50;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('live-a', 'assistant', 'Reply more'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+    expect(fixture.componentInstance.unread()).toBe(true);
+
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('durable-a', 'assistant', 'Reply more'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+    expect(fixture.componentInstance.unread()).toBe(true);
+    expect(metrics.top).toBe(50);
+  });
+
+  it('resets follow and unread when the session id changes', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('sessionId', 'session-a');
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Reply'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    metrics.top = 40;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Reply more'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.unread()).toBe(true);
+
+    fixture.componentRef.setInput('sessionId', 'session-b');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+    expect(fixture.componentInstance.unread()).toBe(false);
+    expect(metrics.top).toBe(500);
+  });
 });

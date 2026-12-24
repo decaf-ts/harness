@@ -20,7 +20,7 @@ state.
 </ngx-decaf-harness-chat-conversation>
 ```
 
-Signal inputs: `messages`, `running`, `autoscroll`, `downloadFilename`, `downloadTitle`,
+Signal inputs: `messages`, `sessionId`, `running`, `autoscroll`, `downloadFilename`, `downloadTitle`,
 `downloadText`, `downloadEnabled`, `emptyMessage`, `showEmptyMessage`, `scrollThreshold`.
 The `download` output emits the filename and the generated markdown.
 `className`, `uid`, `locale`, `refreshing`, and `enableDarkMode` implement `IDecafComponent`.
@@ -31,16 +31,19 @@ The `download` output emits the filename and the generated markdown.
   reflects the streaming state in `aria-busy`.
 - The empty state renders while `isEmpty()` is true (no messages and not running); the projected
   `chatConversationEmpty` slot sits above the optional default message.
-- `autoscroll` follows new content unless the reader moved `scrollTop` upward away from
-  `scrollThreshold`; growth alone never stops following. A `ResizeObserver` on the content wrapper
-  and the transcript keeps a following transcript at the end when content grows after render
-  (charts, images, fonts) or the transcript box shrinks (approval card, taller composer); while
-  scrolled up it never pulls the reader back and never marks unread.
+- `autoscroll` follows new content unless the user scrolls up: wheel up, PageUp / ArrowUp / Home /
+  Shift+Space, a touch drag toward the top or a scrollbar drag stop following on the input itself;
+  a scrollTop drop from the last pinned position is the safety net. Automatic pinning pauses while
+  a user gesture is under way and applies once it settles. A `ResizeObserver` on the content
+  wrapper and the transcript keeps a following transcript at the end when content grows after
+  render (charts, images, fonts) or the transcript box shrinks (approval card, taller composer);
+  while scrolled up it never pulls the reader back and never marks unread.
 - `unread` is raised only when the last message is assistant and its visible text arrives or
   grows (`streaming`/`pending` flags and non-text parts do not count). Reaching the end, clicking
-  the jump button or calling `followLatest()` (the composer send action) clears the mark and
-  resumes following. A replaced message list (session switch or history load) resets both
-  `scrolledUp` and `unread` without treating the history as unread.
+  the jump button or calling `followLatest()` (every composer send path: direct send, retry and
+  custom commands) clears the mark and resumes following. A changed `sessionId` or a list with no
+  surviving id (history load, session switch) resets both `scrolledUp` and `unread` without
+  treating the history as unread; durable ids replacing live ids in the same session keep state.
 - The jump button renders in flow at the right edge above the composer: stacked arrow
   (`chevron-down`) and unread dot, and the kit `dots` glyph stacked in the same box with the
   accent colour and a pulse that is present only while `running()`. The accessible name reflects

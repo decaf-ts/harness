@@ -453,6 +453,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     translateText: (key, params) => this.translateText(key, params),
     showCommandError: (text) => this.showCommandError(text),
     sendChatMessage: (text) => this.sendChatMessage(text),
+    followLatest: () => this.conversationView()?.followLatest(),
   });
   /** The question of the agent in the dock above the composer. */
   protected readonly question = new DcfHarnessChatQuestionController({
@@ -702,9 +703,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
       opener === users.at(-1)
         ? this.chat.editMessage(opener.id, opener.content)
         : this.host().sendMessage(opener.content, opener.attachments);
-    void sent.catch((error: unknown) => {
-      this.chat.error.set(error instanceof Error ? error.message : String(error));
-    });
+    void sent
+      .then(() => this.conversationView()?.followLatest())
+      .catch((error: unknown) => {
+        this.chat.error.set(error instanceof Error ? error.message : String(error));
+      });
   }
   /**
    * @description Ask before rolling the conversation back to an assistant message

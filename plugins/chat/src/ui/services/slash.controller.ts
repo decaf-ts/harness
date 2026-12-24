@@ -47,6 +47,8 @@ export interface SlashView {
   translateText(key: string, params?: Record<string, unknown>): string;
   showCommandError(text: string): void;
   sendChatMessage(text: string): Promise<void>;
+  /** Resumes following the transcript after a command sends a chat message. */
+  followLatest?(): void;
 }
 
 /** A leading-input command claimed in the composer draft. */
@@ -501,6 +503,7 @@ export class DcfHarnessChatSlashController {
         // the expanded prompt goes through the chat, so the turn streams live
         const { prompt } = await this.commandTransport.expand(sessionId, line, row.id);
         await this.host().sendMessage(prompt, staged);
+        this.view.followLatest?.();
         return;
       }
       const execution = await this.commandTransport.execute(sessionId, {

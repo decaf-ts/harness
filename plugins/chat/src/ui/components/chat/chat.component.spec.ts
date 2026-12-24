@@ -18,6 +18,7 @@ import { AGENT_COMMAND_TRANSPORT } from '../../tokens/agent-chat.tokens';
 import { AgentChatService } from '../../services/AgentChatService';
 import type { AgentChatMessageView } from '../../../shared/types';
 import { DcfHarnessChatMessageActionsComponent } from '../message-actions/message-actions.component';
+import { DcfHarnessChatConversationComponent } from '../conversation/conversation.component';
 import { DcfHarnessChatModelSelectorComponent } from '../model-selector/model-selector.component';
 import { CHAT_WIDTH_STORAGE_KEY, DcfHarnessChatComponent } from './chat.component';
 import { setupChat } from './testing';
@@ -132,6 +133,9 @@ describe('DcfHarnessChatComponent with any host', () => {
 
   const createChat = () => chat.create();
   const root = () => chat.root();
+  const conversation = () =>
+    chat.fixture.debugElement.query(By.directive(DcfHarnessChatConversationComponent))
+      .componentInstance as DcfHarnessChatConversationComponent;
 
   it('C26 the chat renders and sends with any host', async () => {
     chat.sdkMessages.set([
@@ -148,6 +152,15 @@ describe('DcfHarnessChatComponent with any host', () => {
     await chat.flush();
     expect(chat.host.sendMessage).toHaveBeenCalledTimes(1);
     expect(chat.host.sendMessage).toHaveBeenCalledWith('hello', [], false);
+  });
+
+  it('resumes following after a composer send', async () => {
+    const follow = vi.spyOn(conversation(), 'followLatest');
+    chat.type('hello');
+    chat.key('Enter');
+    await chat.flush();
+    expect(chat.host.sendMessage).toHaveBeenCalledTimes(1);
+    expect(follow).toHaveBeenCalledTimes(1);
   });
 
   it('C27 approval answers: allow, deny with text, text kept across a poll', async () => {
@@ -640,6 +653,20 @@ describe('DcfHarnessChatComponent with any host', () => {
       expect(chat.service.editMessage).not.toHaveBeenCalled();
       retry(1);
       expect(chat.service.editMessage).toHaveBeenCalledExactlyOnceWith('u2', 'second');
+    });
+
+    it('resumes following after Retry for an older and the last failed turn', async () => {
+      await show(
+        [user('u1', 'first'), failure('e1', 'One'), user('u2', 'second'), failure('e2', 'Two')],
+        [turn('u1', 'failed', 'first', 'One'), turn('u2', 'failed', 'second', 'Two')]
+      );
+      const follow = vi.spyOn(conversation(), 'followLatest');
+      retry(0);
+      await chat.flush();
+      expect(follow).toHaveBeenCalledTimes(1);
+      retry(1);
+      await chat.flush();
+      expect(follow).toHaveBeenCalledTimes(2);
     });
 
     it('is told when only the session log knows it, and stays the same card when the transcript has it', async () => {
