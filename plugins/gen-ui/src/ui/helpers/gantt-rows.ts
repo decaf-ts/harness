@@ -84,7 +84,8 @@ function toneColor(tone: unknown): string | null {
 
 /** Calendar days from `start` to `end`, both counted. */
 function days(start: Date, end: Date): number {
-  const utc = (d: Date): number => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  // `setUTCFullYear`: `Date.UTC` reads a year below 100 as 1900 and on.
+  const utc = (d: Date): number => new Date(0).setUTCFullYear(d.getFullYear(), d.getMonth(), d.getDate());
   return (utc(end) - utc(start)) / MS_PER_DAY + 1;
 }
 

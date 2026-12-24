@@ -66,10 +66,12 @@ export const GENUI_LIMITS = {
    * First and last task day a `gantt` refuses. Works around a library bug,
    * `BUG-24-12-2026-01-gantt-misreads-instants-before-september-2001`: for-angular hands `@worktile/gantt`
    * milliseconds and a number of fewer than 13 characters is read as seconds, so an instant from 1966-10-31 to
-   * 2001-09-09 lands tens of thousands of years ahead and freezes the page. Widened by one week, the margin of the
-   * view. Remove the limit when the library is fixed.
+   * 2001-09-09 lands tens of thousands of years ahead and freezes the page. Widened by one week on each side, a
+   * safety margin that also covers time zones. Remove the limit when the library is fixed.
    */
   ganttMisreadDays: ['1966-10-24', '2001-09-16'],
+  /** First task day a `gantt` accepts: the library freezes the page, or draws another century, on the years before it. */
+  ganttMinDay: '0100-01-01',
   /** Maximum `file-tree` nesting. */
   maxTreeDepth: 6,
   /** Maximum `blocks` figure rows / cells per row. Cells are data, not nodes,

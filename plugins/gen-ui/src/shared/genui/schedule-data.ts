@@ -56,7 +56,8 @@ function utcDayNumber(isoDate: string): number {
   const y = Number(isoDate.slice(0, 4))
   const m = Number(isoDate.slice(5, 7))
   const d = Number(isoDate.slice(8, 10))
-  return Date.UTC(y, m - 1, d) / MS_PER_DAY
+  // `setUTCFullYear`: `Date.UTC` reads a year below 100 as 1900 and on.
+  return new Date(0).setUTCFullYear(y, m - 1, d) / MS_PER_DAY
 }
 
 /** Parse a validated timestamp into linear numeric coordinates for its scale. */
@@ -95,17 +96,17 @@ export function ganttSpanExcess(values: readonly unknown[]): [string, string] | 
 }
 
 /**
- * @description First and last of the dates the library Gantt misreads.
- * @summary Days within `ganttMisreadDays`, see there for the library bug; clock times and other values are ignored.
- * To be removed when the library is fixed.
+ * @description First and last of the dates the library Gantt cannot draw.
+ * @summary Days within `ganttMisreadDays` (see there for the library bug) or before `ganttMinDay`; clock times and
+ * other values are ignored. To be removed when the library is fixed.
  * @param {unknown[]} values - The starts and ends of the tasks of a `gantt`.
- * @return {string[]|null} `[first, last]` of the misread days, or `null` when there is none.
+ * @return {string[]|null} `[first, last]` of those days, or `null` when there is none.
  * @function ganttMisreadDates
  * @memberOf module:gen-ui
  */
 export function ganttMisreadDates(values: readonly unknown[]): [string, string] | null {
   const [from, to] = GENUI_LIMITS.ganttMisreadDays
-  const days = calendarDays(values).filter((day) => day >= from && day <= to)
+  const days = calendarDays(values).filter((day) => day < GENUI_LIMITS.ganttMinDay || (day >= from && day <= to))
   return days.length ? [days[0]!, days[days.length - 1]!] : null
 }
 
@@ -633,7 +634,7 @@ export function validateSchedule(value: Record<string, unknown>, at: string, err
   const misread = ganttMisreadDates(ends(tasks))
   if (misread !== null) {
     const [from, to] = GENUI_LIMITS.ganttMisreadDays
-    errors.push(`${at} has dates the chart cannot draw (${misread[0]} to ${misread[1]}), those from ${from} to ${to}; use a table instead`)
+    errors.push(`${at} has dates the chart cannot draw (${misread[0]} to ${misread[1]}), those before ${GENUI_LIMITS.ganttMinDay} or from ${from} to ${to}; use a table instead`)
   }
   value['rows'].forEach((entry, index) => {
     const row = obj(entry)
