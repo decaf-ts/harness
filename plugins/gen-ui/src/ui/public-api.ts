@@ -28,5 +28,6 @@ export { DcfHarnessGenUiFenceComponent } from "./components/fence/fence.componen
 export { DcfHarnessGenUiPanelDockComponent } from "./components/panel-dock/panel-dock.component";
 export { DcfHarnessGenUiActionProvenanceComponent } from "./components/action-provenance/action-provenance.component";
 export { DcfHarnessGenUiChartComponent } from "./components/chart/chart.component";
+export { DcfHarnessGenUiGanttComponent } from "./components/gantt/gantt.component";
 export { DcfHarnessGenUiNodeComponent } from "./components/node/node.component";
 export { GenuiPlugin } from "./plugin";

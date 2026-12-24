@@ -1,0 +1,5 @@
+/* Host geometry only: the visuals are those of the library Gantt and the Tailwind slots of theme.ts. */
+:host {
+  display: block;
+  min-width: 0;
+}

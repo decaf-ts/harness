@@ -20,7 +20,7 @@ const AUTHOR = { name: 'Ada', handle: 'ada', avatar: PIXEL };
 const OTHER_GROUP = 'g';
 const NOT_OFFERED = 'sankey';
 
-/** One full node per renderer. The Gantt is left out: its renderer is not part of this plugin yet. */
+/** One full node per renderer. */
 const NODES: Record<string, Record<string, unknown>> = {
   text: { type: 'text', content: 'x', size: 'h2', tone: 'muted', when: { field: 'a', op: 'eq', value: 'b' } },
   row: { type: 'row', items: [TEXT], justify: 'end' },
@@ -95,6 +95,13 @@ const NODES: Record<string, Record<string, unknown>> = {
     type: 'schedule', title: 't', axis: { start: '08:00', end: '12:00' }, now: '09:00',
     rows: [{ label: 'r', group: 'g', items: [{ label: 'e', start: '08:00', end: '09:00', hint: 'h', tone: 'accent', action: 'go' }] }],
   },
+  gantt: {
+    type: 'gantt', title: 't', axis: { start: '2026-01-01', end: '2026-01-31' }, now: '2026-01-02',
+    rows: [
+      { group: 'g', items: [{ label: 'e', start: '2026-01-01', end: '2026-01-05', progress: 40, color: 'red', hint: 'h', action: 'go' }] },
+      { label: 'm', start: '2026-01-10', milestone: true },
+    ],
+  },
   map: {
     type: 'map', title: 't', center: [0, 0], zoom: 3,
     locations: [{ id: 'a', label: 'A', coordinates: [1, 2], description: 'd' }, { id: 'b', label: 'B', coordinates: [2, 3] }],
@@ -167,8 +174,17 @@ async function thrown(body: unknown): Promise<string | null> {
   }
 }
 
+/** The observers jsdom lacks and the library Gantt reads. */
+class NoopObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
 describe('a spec with missing, null or wrongly typed members', () => {
   beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', NoopObserver);
+    vi.stubGlobal('IntersectionObserver', NoopObserver);
     TestBed.configureTestingModule({
       imports: [DcfHarnessGenUiBlockComponent, TranslateModule.forRoot()],
       providers: [
@@ -181,7 +197,10 @@ describe('a spec with missing, null or wrongly typed members', () => {
     });
   });
 
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
 
   it('keeps each row detail on its row, an entry that is no list opening nothing', () => {
     const table = { type: 'table', columns: ['a'], rows: [['x'], ['y'], ['z']], details: [null, TEXT, [null, TEXT]] };

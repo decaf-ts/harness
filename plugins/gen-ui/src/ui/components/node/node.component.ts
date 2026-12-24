@@ -65,7 +65,7 @@ import { DcfHarnessGenUiScene3dComponent } from '../scene3d/scene3d.component';
 import { DcfHarnessGenUiSvgComponent } from '../svg/svg.component';
 import { DcfHarnessGenUiVisualComponent } from '../visual/visual.component';
 import { isNodeEnabled, isNodeVisible } from '../../../shared/genui/conditions';
-import { GenuiGanttComponent } from '../../../../../../src/ui/gen-ui/components/genui-gantt/genui-gantt.component';
+import { DcfHarnessGenUiGanttComponent } from '../gantt/gantt.component';
 import { DcfHarnessGenUiScheduleComponent } from '../schedule/schedule.component';
 import { DcfHarnessGenUiSocialPostComponent } from '../social-post/social-post.component';
 import { DcfHarnessGenUiChartComponent } from '../chart/chart.component';
@@ -182,7 +182,7 @@ type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
     DcfHarnessGenUiSvgComponent,
     DcfHarnessGenUiVisualComponent,
     DcfHarnessGenUiScheduleComponent,
-    GenuiGanttComponent,
+    DcfHarnessGenUiGanttComponent,
     DcfHarnessGenUiSocialPostComponent,
   ],
   standalone: true,

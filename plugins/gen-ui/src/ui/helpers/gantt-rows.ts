@@ -26,7 +26,8 @@ export interface IGanttTaskRow {
   source: { start: string; end: string };
 }
 
-const CLOCK_DAY = [2000, 0, 1] as const;
+/** `@worktile/gantt` reads a number of fewer than 13 digits as seconds, so the day is one after 2001-09-09. */
+const CLOCK_DAY = [2024, 0, 1] as const;
 const TIME_RE = /^(?:(\d{4})-(\d{2})-(\d{2}))?(?:(?:^|[ T])(\d{2}):(\d{2}))?$/;
 const MS_PER_DAY = 86_400_000;
 
