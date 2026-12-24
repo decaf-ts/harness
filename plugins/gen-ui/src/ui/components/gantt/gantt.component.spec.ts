@@ -96,7 +96,11 @@ describe('DcfHarnessGenUiGanttComponent', () => {
     await TestBed.compileComponents();
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  // Destroy the fixtures first: a deferred chart drawn after the stubs leave throws `ResizeObserver is not defined`.
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
 
   it('GU22: a gantt node is the library Gantt, read-only and with no toolbar', async () => {
     const fixture = TestBed.createComponent(DcfHarnessGenUiNodeComponent);
