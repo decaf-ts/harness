@@ -59,6 +59,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer browser: not available
 - reviewer files: not available
 - implementer commands: not available
+- reviewer commands: not available
 
 ## S1 - workspaces
 
@@ -547,3 +548,27 @@ Flagged decisions: none. Bugs filed: none. Documented symbols: none new (the two
 ### Implementer
 
 ### Reviewer
+
+Verdict: **APPROVED**, head `891723de` (product `1e86bca3`).
+
+Checks:
+
+- C35: `commands` out of `PENDING` (`C35-ok`); struct 111/111, `every plugin of the folder follows the rules` green. No other entry changed; `plugin-rules.ts` and `plugins/voice` have no diff from `88a5f661`.
+- C36 to C44: run commands 4 files, 20/20 (11 of the baseline plus 9 new).
+- Run outside: 6 files, 125/125.
+- `tests/unit/structure/` with `plugins/commands/` and `plugin-ui-exports`: 307/308, the one red is the known `usage plugin structure > C48`.
+- Build: root `tsc`, frontend app and spec `tsc`, eslint: 0 (run through `rtk proxy`; the `rtk` wrapper alone gives a false `TS5103` and lints `lib/`).
+- Each new test against its criterion: values and examples asserted, controls pressed. No component, template or layout source in the diff; `CommandsLayoutModel.ts` untouched. READMEs, `AGENTS.md` and `PARITY.md` right. No sensitive data. No bug filed, none found.
+- `code-reviewer` scripts: 85/100, 0 critical, 0 high.
+
+Can it fail (lines other than the report's; restored with `git checkout`, `git status` clean of them):
+
+- `form.component.html` Cancel `state.form.set(null)` replaced: C36 red (`expected <div …> to be null`).
+- `import.component.html` link mode sent as `'copy'`: C41 red (`called once with arguments`).
+- `list.component.ts` `confirmDelete(false)`: C44 red (`called once with arguments: [ true ]`).
+
+Refusing findings: none. Flagged decisions: none.
+
+Notes:
+
+- C38 and C44 stand in for the confirmation window by replacing the component's `confirmDelete`; the real helper is exercised only by `CommandsLayoutModel.spec.ts`.
