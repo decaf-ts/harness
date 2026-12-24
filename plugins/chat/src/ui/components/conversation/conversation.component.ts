@@ -1,5 +1,6 @@
 import {
   AfterViewChecked,
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -8,6 +9,7 @@ import {
   effect,
   input,
   model,
+  OnDestroy,
   output,
   signal,
   untracked,
@@ -27,8 +29,19 @@ import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { agentChatTranscriptMarkdown } from '../../services/agentTranscriptMarkdown';
 import type { AgentChatMessageView, AgentChatTranscriptDownload } from '../../../shared/types';
 import { HarnessInnerAriaDirective } from '@harness/ui';
+import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { chatConversationTheme } from './theme';
 import type { IChatConversationTheme } from './theme';
+
+/** Snapshot of one rendered message used to tell an appended/grown message from a replaced history. */
+interface MessageSignature {
+  /** Message id. */
+  id: string;
+  /** Message role. */
+  role: AgentChatMessageView['role'];
+  /** Content, parts and streaming flags serialized for change detection. */
+  value: string;
+}
 
 /** Scrollable transcript container: renders the message list, empty state, configurable scroll-to-bottom affordance, and optional transcript download (markdown export). */
 @Dynamic()
@@ -36,11 +49,20 @@ import type { IChatConversationTheme } from './theme';
   selector: 'ngx-decaf-harness-chat-conversation',
   templateUrl: './conversation.component.html',
   styleUrl: './conversation.component.scss',
-  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, DcfTranslatePipe, HarnessInnerAriaDirective],
+  imports: [
+    CommonModule,
+    DcfButtonComponent,
+    DcfIconComponent,
+    DcfTranslatePipe,
+    HarnessInnerAriaDirective,
+    DcfHarnessChatIconComponent,
+  ],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessChatConversationComponent implements IDecafComponent, AfterViewChecked {
+export class DcfHarnessChatConversationComponent
+  implements IDecafComponent, AfterViewChecked, AfterViewInit, OnDestroy
+{
   /** Optional theme override merged over {@link chatConversationTheme}. */
   readonly theme = input<Partial<IChatConversationTheme>>();
   /** Effective theme map: component default merged with the `theme` override. */
@@ -82,13 +104,26 @@ export class DcfHarnessChatConversationComponent implements IDecafComponent, Aft
 
   /** Scroll container element. */
   readonly transcript = viewChild<ElementRef<HTMLElement>>('transcript');
+  /** Transcript content wrapper observed for late layout growth (charts, images, fonts). */
+  private readonly transcriptContent = viewChild<ElementRef<HTMLElement>>('content');
   /** Whether the user has scrolled away from the bottom. */
   readonly scrolledUp = signal(false);
+  /** Whether an assistant message arrived or grew while the reader was scrolled up. */
+  readonly unread = signal(false);
   /** Whether the transcript should render its empty state. */
   readonly isEmpty = computed(() => this.messages().length === 0 && !this.running());
   readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`.trim());
+  /** Accessible name of the jump button, reflecting whether the assistant is answering or new content is unread. */
+  protected readonly scrollAriaLabel = computed(() => {
+    if (this.running()) return 'component.agent.conversation.answering_jump_to_latest';
+    if (this.unread()) return 'component.agent.conversation.new_messages_jump_to_latest';
+    return this.scrollLabel() || 'component.agent.conversation.scroll_to_bottom';
+  });
 
   private scrollPending = false;
+  private previousSignatures: MessageSignature[] = [];
+  private resizeObserver?: ResizeObserver;
+  private lastScrollHeight = 0;
 
   constructor() {
     effect(() => {
@@ -97,9 +132,10 @@ export class DcfHarnessChatConversationComponent implements IDecafComponent, Aft
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, dark));
     });
     effect(() => {
-      this.messages();
-      this.running();
-      if (this.autoscroll()) this.scrollPending = true;
+      const messages = this.messages();
+      const running = this.running();
+      const autoscroll = this.autoscroll();
+      untracked(() => this.syncMessages(messages, running, autoscroll));
     });
   }
 
@@ -110,11 +146,29 @@ export class DcfHarnessChatConversationComponent implements IDecafComponent, Aft
     this.scrollToBottom();
   }
 
-  /** Tracks whether the container is scrolled away from the bottom. */
+  /** Starts watching the transcript content for size changes that happen after render. */
+  ngAfterViewInit(): void {
+    const transcript = this.transcript()?.nativeElement;
+    const content = this.transcriptContent()?.nativeElement;
+    if (!transcript || !content || typeof ResizeObserver === 'undefined') return;
+    this.lastScrollHeight = transcript.scrollHeight;
+    this.resizeObserver = new ResizeObserver(() => this.handleContentResize());
+    this.resizeObserver.observe(content);
+  }
+
+  /** Stops watching the transcript content. */
+  ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+  }
+
+  /** Tracks whether the container is scrolled away from the bottom; reaching it clears the unread mark. */
   handleScroll(event: Event): void {
     const element = event.target as HTMLElement;
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-    this.scrolledUp.set(distance > this.scrollThreshold());
+    const up = distance > this.scrollThreshold();
+    this.scrolledUp.set(up);
+    if (!up) this.unread.set(false);
   }
 
   /** Scrolls the transcript to the newest message. */
@@ -123,6 +177,79 @@ export class DcfHarnessChatConversationComponent implements IDecafComponent, Aft
     if (!element) return;
     element.scrollTop = element.scrollHeight;
     this.scrolledUp.set(false);
+    this.unread.set(false);
+  }
+
+  /**
+   * Updates follow and unread state from the new messages.
+   * @summary A replaced list (session switch or history load) resets to the end without marking
+   * unread; a new user message resumes following; assistant content that arrives or grows while
+   * the reader is scrolled up raises the unread mark instead of pulling the transcript.
+   * @param messages - Messages currently rendered.
+   * @param running - Whether the assistant is answering.
+   * @param autoscroll - Whether the transcript follows new content automatically.
+   * @return {void}
+   */
+  private syncMessages(messages: AgentChatMessageView[], running: boolean, autoscroll: boolean): void {
+    const previous = this.previousSignatures;
+    const previousIds = new Set(previous.map((entry) => entry.id));
+    const next = messages.map((message) => this.signatureOf(message));
+    const replaced = previous.length > 0 && !messages.some((message) => previousIds.has(message.id));
+    if (previous.length === 0 || replaced) {
+      this.scrolledUp.set(false);
+      this.unread.set(false);
+      if (autoscroll) this.scrollPending = true;
+      this.previousSignatures = next;
+      return;
+    }
+    const previousById = new Map(previous.map((entry) => [entry.id, entry]));
+    const userSent = messages.some((message) => message.role === 'user' && !previousById.has(message.id));
+    const assistantChanged = messages.some((message) => {
+      if (message.role !== 'assistant') return false;
+      const before = previousById.get(message.id);
+      return !before || before.value !== this.signatureOf(message).value;
+    });
+    this.previousSignatures = next;
+    if (userSent) {
+      this.scrolledUp.set(false);
+      this.unread.set(false);
+      if (autoscroll) this.scrollPending = true;
+      return;
+    }
+    if (assistantChanged) {
+      if (this.scrolledUp()) this.unread.set(true);
+      else if (autoscroll) this.scrollPending = true;
+      return;
+    }
+    if (!this.scrolledUp() && running) {
+      if (autoscroll) this.scrollPending = true;
+    }
+  }
+
+  /** Keeps the transcript at the end on content growth, or marks unread when the reader is scrolled up. */
+  private handleContentResize(): void {
+    const transcript = this.transcript()?.nativeElement;
+    if (!transcript) return;
+    const height = transcript.scrollHeight;
+    if (height <= this.lastScrollHeight) {
+      this.lastScrollHeight = height;
+      return;
+    }
+    this.lastScrollHeight = height;
+    if (this.scrolledUp()) {
+      this.unread.set(true);
+    } else if (this.autoscroll()) {
+      this.scrollToBottom();
+    }
+  }
+
+  /** Serializes one message for change detection, including its streaming parts. */
+  private signatureOf(message: AgentChatMessageView): MessageSignature {
+    return {
+      id: message.id,
+      role: message.role,
+      value: `${message.content}|${JSON.stringify(message.parts ?? [])}|${message.streaming ? 1 : 0}|${message.pending ? 1 : 0}`,
+    };
   }
 
   /** Emits and saves the transcript as markdown. */

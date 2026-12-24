@@ -21,6 +21,64 @@ const urlApi = URL as unknown as {
 const originalCreateObjectURL = urlApi.createObjectURL;
 const originalRevokeObjectURL = urlApi.revokeObjectURL;
 
+interface ResizeObserverRecord {
+  callback: ResizeObserverCallback;
+  targets: Element[];
+  disconnected: boolean;
+}
+
+const resizeObservers: ResizeObserverRecord[] = [];
+const originalResizeObserver = (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+
+class ResizeObserverStub {
+  private readonly record: ResizeObserverRecord;
+
+  constructor(callback: ResizeObserverCallback) {
+    this.record = { callback, targets: [], disconnected: false };
+    resizeObservers.push(this.record);
+  }
+
+  observe(target: Element): void {
+    this.record.targets.push(target);
+  }
+
+  unobserve(): void {}
+
+  disconnect(): void {
+    this.record.disconnected = true;
+  }
+}
+
+function triggerResize(): void {
+  for (const observer of resizeObservers) {
+    if (observer.disconnected) continue;
+    observer.callback([], observer as unknown as ResizeObserver);
+  }
+}
+
+interface ScrollMetrics {
+  height: number;
+  top: number;
+}
+
+function defineScroll(element: HTMLElement, metrics: ScrollMetrics, clientHeight = 200): void {
+  Object.defineProperty(element, 'scrollHeight', {
+    get: () => metrics.height,
+    configurable: true,
+  });
+  Object.defineProperty(element, 'clientHeight', {
+    value: clientHeight,
+    configurable: true,
+  });
+  Object.defineProperty(element, 'scrollTop', {
+    get: () => metrics.top,
+    set: (value: number) => {
+      metrics.top = value;
+    },
+    configurable: true,
+  });
+}
+
 @Component({
   standalone: true,
   imports: [DcfHarnessChatConversationComponent],
@@ -57,6 +115,9 @@ function providers(): unknown[] {
     'component.agent.conversation.aria': 'Conversation',
     'component.agent.conversation.empty': 'Start the conversation by sending a message.',
     'component.agent.conversation.scroll_to_bottom': 'Scroll to the newest message',
+    'component.agent.conversation.jump_to_latest': 'Jump to latest',
+    'component.agent.conversation.new_messages_jump_to_latest': 'New messages, jump to latest',
+    'component.agent.conversation.answering_jump_to_latest': 'The assistant is answering, jump to latest',
     'component.agent.conversation.download': 'Download transcript',
   };
   return [
@@ -108,12 +169,20 @@ function expectSlotRendered(root: HTMLElement, classes: string, message: string)
 
 describe('DcfHarnessChatConversationComponent', () => {
   beforeEach(() => {
+    resizeObservers.length = 0;
+    (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver =
+      ResizeObserverStub as unknown as typeof ResizeObserver;
     TestBed.configureTestingModule({ imports: [DcfHarnessChatConversationComponent], providers: providers() });
   });
 
   afterEach(() => {
     urlApi.createObjectURL = originalCreateObjectURL;
     urlApi.revokeObjectURL = originalRevokeObjectURL;
+    if (originalResizeObserver) {
+      (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver = originalResizeObserver;
+    } else {
+      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+    }
     TestBed.resetTestingModule();
   });
 
@@ -338,12 +407,15 @@ describe('DcfHarnessChatConversationComponent', () => {
   it('renders every theme slot by name through the DOM', () => {
     const fixture = mount();
     const host = element(fixture);
-    for (const slot of ['root', 'transcript', 'empty', 'emptyMessage', 'toolbar', 'download'] as const) {
+    for (const slot of ['root', 'transcript', 'content', 'empty', 'emptyMessage', 'toolbar', 'download'] as const) {
       expectSlotRendered(host, chatConversationTheme[slot], slot);
     }
     fixture.componentInstance.scrolledUp.set(true);
+    fixture.componentInstance.unread.set(true);
     fixture.detectChanges();
-    expectSlotRendered(host, chatConversationTheme.scroll, 'scroll');
+    for (const slot of ['scroll', 'scrollHost', 'scrollIcon', 'scrollArrow', 'scrollDots', 'unreadDot'] as const) {
+      expectSlotRendered(host, chatConversationTheme[slot], slot);
+    }
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
@@ -377,7 +449,7 @@ describe('DcfHarnessChatConversationComponent', () => {
     fixture.componentInstance.scrolledUp.set(true);
     fixture.detectChanges();
     expect(fixture.debugElement.queryAll(By.directive(DcfButtonComponent))).toHaveLength(2);
-    expect(fixture.debugElement.queryAll(By.directive(DcfIconComponent))).toHaveLength(2);
+    expect(fixture.debugElement.queryAll(By.directive(DcfIconComponent))).toHaveLength(3);
   });
 
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
@@ -410,5 +482,232 @@ describe('DcfHarnessChatConversationComponent', () => {
       expect(control.className).toContain('min-h-11');
       expect(control.className).toContain('min-w-11');
     }
+  });
+
+  it('stays at the end when the content grows after render while following', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+
+    fixture.componentRef.setInput('messages', [message('m-1'), message('m-2', 'assistant', 'Reply')]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(500);
+    expect(transcript.getAttribute('data-slot')).toBe('transcript');
+    expect(resizeObservers.length).toBeGreaterThan(0);
+    expect(resizeObservers[0].targets[0]?.getAttribute('data-slot')).toBe('content');
+
+    metrics.height = 800;
+    triggerResize();
+    expect(metrics.top).toBe(800);
+    expect(fixture.componentInstance.unread()).toBe(false);
+  });
+
+  it('does not pull a scrolled-up transcript when treating a late growth as unread', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('messages', [message('m-1')]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    metrics.top = 50;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    metrics.height = 800;
+    triggerResize();
+    fixture.detectChanges();
+
+    expect(metrics.top).toBe(50);
+    expect(fixture.componentInstance.unread()).toBe(true);
+    const button = element(fixture).querySelector('[data-slot="scroll"]') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('New messages, jump to latest');
+    expect(element(fixture).querySelector('[data-slot="unread"]')).not.toBeNull();
+  });
+
+  it('marks unread when an assistant message arrives or grows while scrolled up and clears it at the end', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('messages', [message('u-1', 'user', 'Question')]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    metrics.top = 50;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'First'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(metrics.top).toBe(50);
+    expect(fixture.componentInstance.unread()).toBe(true);
+    const button = element(fixture).querySelector('[data-slot="scroll"]') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('New messages, jump to latest');
+    expect(element(fixture).querySelector('[data-slot="unread"]')).not.toBeNull();
+
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'First, growing'),
+    ]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.unread()).toBe(true);
+
+    metrics.top = 500;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.unread()).toBe(false);
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+    expect(element(fixture).querySelector('[data-slot="scroll"]')).toBeNull();
+  });
+
+  it('does not mark unread when a history session opens and resets when the session changes', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+
+    fixture.componentRef.setInput('messages', [
+      message('a-u-1', 'user', 'Old question'),
+      message('a-a-1', 'assistant', 'Old reply'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.unread()).toBe(false);
+    expect(metrics.top).toBe(500);
+
+    metrics.top = 50;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    fixture.componentRef.setInput('messages', [
+      message('a-u-1', 'user', 'Old question'),
+      message('a-a-1', 'assistant', 'Old reply'),
+      message('a-a-2', 'assistant', 'Unread growth'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.unread()).toBe(true);
+
+    metrics.height = 700;
+    fixture.componentRef.setInput('messages', [
+      message('b-u-1', 'user', 'Other session'),
+      message('b-a-1', 'assistant', 'Other reply'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.unread()).toBe(false);
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+    expect(metrics.top).toBe(700);
+    expect(element(fixture).querySelector('[data-slot="scroll"]')).toBeNull();
+  });
+
+  it('resumes following when the user sends a message from a scrolled-up position', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'One'),
+      message('a-1', 'assistant', 'Answer'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    metrics.top = 40;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+
+    metrics.height = 650;
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'One'),
+      message('a-1', 'assistant', 'Answer'),
+      message('u-2', 'user', 'Two'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+    expect(fixture.componentInstance.unread()).toBe(false);
+    expect(metrics.top).toBe(650);
+    expect(element(fixture).querySelector('[data-slot="scroll"]')).toBeNull();
+  });
+
+  it('swaps the arrow for pulsing dots while running and shows the unread mark once finished', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics);
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Partial'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    metrics.top = 40;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    const arrow = (): HTMLElement => element(fixture).querySelector('[data-slot="scroll-arrow"]') as HTMLElement;
+    const dots = (): HTMLElement => element(fixture).querySelector('[data-slot="scroll-dots"]') as HTMLElement;
+    const glyphClass = (host: HTMLElement): string => Array.from(host.querySelectorAll('span')).map((node) => node.className).join(' ');
+    const button = (): HTMLButtonElement =>
+      element(fixture).querySelector('[data-slot="scroll"]') as HTMLButtonElement;
+
+    expect(arrow().querySelector('.tabler-icon-chevron-down')).not.toBeNull();
+    expect(dots().querySelector('.tabler-icon-dots')).not.toBeNull();
+    expect(glyphClass(arrow())).toContain('opacity-100');
+    expect(glyphClass(dots())).toContain('opacity-0');
+    expect(button().getAttribute('aria-label')).toBe('Scroll to the newest message');
+
+    fixture.componentRef.setInput('running', true);
+    fixture.detectChanges();
+    expect(glyphClass(arrow())).toContain('opacity-0');
+    expect(glyphClass(dots())).toContain('opacity-100');
+    expect(glyphClass(dots())).toContain('animate-pulse');
+    expect(glyphClass(dots())).toContain('motion-reduce:animate-none');
+    expect(glyphClass(dots())).toContain('text-[var(--dcf-harness-color-brand-primary)]');
+    expect(button().getAttribute('aria-label')).toBe('The assistant is answering, jump to latest');
+    expect(element(fixture).querySelector('[data-slot="unread"]')).toBeNull();
+
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Finished reply'),
+    ]);
+    fixture.componentRef.setInput('running', false);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(glyphClass(arrow())).toContain('opacity-100');
+    expect(glyphClass(dots())).toContain('opacity-0');
+    expect(button().getAttribute('aria-label')).toBe('New messages, jump to latest');
+    expect(element(fixture).querySelector('[data-slot="unread"]')).not.toBeNull();
+
+    button().click();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(500);
+    expect(fixture.componentInstance.unread()).toBe(false);
+    expect(element(fixture).querySelector('[data-slot="scroll"]')).toBeNull();
+  });
+
+  it('places the jump button at the right edge inside the conversation width', () => {
+    const fixture = mount();
+    fixture.componentInstance.scrolledUp.set(true);
+    fixture.detectChanges();
+    const host = (element(fixture).querySelector('[data-slot="scroll"]') as HTMLElement).closest(
+      'ngx-decaf-button'
+    ) as HTMLElement;
+    expect(host.className).toContain('justify-end');
+    expect(chatConversationTheme.scrollHost).not.toContain('justify-center');
+    expect(chatConversationTheme.scroll).toContain('min-h-11');
+    expect(chatConversationTheme.scroll).toContain('min-w-11');
   });
 });

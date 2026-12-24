@@ -2254,7 +2254,9 @@
         "label": "Thinking"
       },
       "conversation": {
-        "jump_to_latest": "Jump to latest"
+        "jump_to_latest": "Jump to latest",
+        "new_messages_jump_to_latest": "New messages, jump to latest",
+        "answering_jump_to_latest": "The assistant is answering, jump to latest"
       },
       "chat_telemetry": {
         "turn": {

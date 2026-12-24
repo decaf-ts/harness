@@ -1,19 +1,37 @@
 @let t = resolvedTheme();
 <section [ngClass]="elementClass()" [attr.aria-label]="'component.agent.conversation.aria' | translate">
   <div #transcript [ngClass]="t.transcript" data-slot="transcript" role="log" aria-live="polite" aria-relevant="additions" tabindex="0" [attr.aria-busy]="running()" (scroll)="handleScroll($event)">
-    @if (isEmpty()) {
-      <div [ngClass]="t.empty" data-slot="empty">
-        <ng-content select="ngx-decaf-harness-chat-greeting, [chatConversationEmpty]" />
-        @if (showEmptyMessage()) {
-          <p [ngClass]="t.emptyMessage" data-slot="empty-message">{{ emptyMessage() || ('component.agent.conversation.empty' | translate) }}</p>
-        }
-      </div>
-    }
-    <ng-content />
+    <div #content [ngClass]="t.content" data-slot="content">
+      @if (isEmpty()) {
+        <div [ngClass]="t.empty" data-slot="empty">
+          <ng-content select="ngx-decaf-harness-chat-greeting, [chatConversationEmpty]" />
+          @if (showEmptyMessage()) {
+            <p [ngClass]="t.emptyMessage" data-slot="empty-message">{{ emptyMessage() || ('component.agent.conversation.empty' | translate) }}</p>
+          }
+        </div>
+      }
+      <ng-content />
+    </div>
   </div>
   @if (scrolledUp()) {
-    <ngx-decaf-button [unstyled]="true" [class]="t.scrollHost" [className]="t.scroll" [harnessInnerAria]="{ 'data-slot': 'scroll' }" [aria-label]="(scrollLabel() || 'component.agent.conversation.scroll_to_bottom') | translate" (clickEvent)="scrollToBottom()">
-      <ngx-decaf-icon name="chevron-down" size="small" aria-hidden="true" />
+    <ngx-decaf-button [unstyled]="true" [class]="t.scrollHost" [className]="t.scroll" [harnessInnerAria]="{ 'data-slot': 'scroll' }" [aria-label]="scrollAriaLabel() | translate" (clickEvent)="scrollToBottom()">
+      <span [ngClass]="t.scrollIcon" data-slot="scroll-icon" aria-hidden="true">
+        <ngx-decaf-harness-chat-icon
+          name="chevron-down"
+          [size]="20"
+          data-slot="scroll-arrow"
+          [className]="t.scrollArrow + ' ' + (running() ? 'opacity-0' : 'opacity-100')"
+        />
+        <ngx-decaf-harness-chat-icon
+          name="more"
+          [size]="20"
+          data-slot="scroll-dots"
+          [className]="t.scrollDots + ' ' + (running() ? 'opacity-100' : 'opacity-0')"
+        />
+      </span>
+      @if (!running() && unread()) {
+        <span [ngClass]="t.unreadDot" data-slot="unread" aria-hidden="true"></span>
+      }
     </ngx-decaf-button>
   }
   @if (downloadEnabled()) {

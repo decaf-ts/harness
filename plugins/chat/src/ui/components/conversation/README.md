@@ -31,8 +31,16 @@ The `download` output emits the filename and the generated markdown.
   reflects the streaming state in `aria-busy`.
 - The empty state renders while `isEmpty()` is true (no messages and not running); the projected
   `chatConversationEmpty` slot sits above the optional default message.
-- `autoscroll` follows new content unless the reader scrolled above `scrollThreshold`; the
-  scroll-to-bottom button appears only when scrolled up and returns to the newest message.
+- `autoscroll` follows new content unless the reader scrolled above `scrollThreshold`. A
+  `ResizeObserver` on the content wrapper keeps a transcript at the end when content grows after
+  render (charts, images, fonts); while scrolled up it never pulls the reader back and raises the
+  `unread` mark instead. Reaching the end, clicking the jump button or sending a user message
+  clears the mark and resumes following. A replaced message list (session switch or history load)
+  resets both `scrolledUp` and `unread` without treating the history as unread.
+- The jump button renders in flow at the right edge above the composer: an arrow (`chevron-down`)
+  with an unread dot when new assistant content arrived, and the kit `dots` glyph with a soft
+  pulse and accent colour while `running()`. The accessible name reflects each state
+  (`new_messages_jump_to_latest`, `answering_jump_to_latest`).
 - `handleDownloadTranscript` emits `{ filename, markdown }`: `downloadText` wins over the
   `agentChatTranscriptMarkdown` generation of `messages`, and the object URL is revoked after the
   download click.
@@ -62,8 +70,9 @@ and every theme slot by name through the DOM.
 ## Theme and empty-state overrides
 
 `theme` accepts a partial `IChatConversationTheme` merged by `mergeTheme`, letting a host make the
-root transparent, adjust transcript padding/gap, restyle the scroll affordance (`scroll`) and place
-its host element (`scrollHost`). `scrollLabel`
+root transparent, adjust transcript padding/gap, restyle the scroll affordance (`scroll`,
+`scrollHost`, `scrollIcon`, `scrollArrow`, `scrollDots`, `unreadDot`) and the observed content
+wrapper (`content`). `scrollLabel`
 overrides the scroll-to-bottom accessible name (the workspace passes
 `component.agent.conversation.jump_to_latest`), `showEmptyMessage` hides the default empty copy,
 and `downloadEnabled` turns off the download toolbar. Projected empty content is still matched by

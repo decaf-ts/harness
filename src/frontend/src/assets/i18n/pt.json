@@ -2159,7 +2159,9 @@
         "label": "Pensando"
       },
       "conversation": {
-        "jump_to_latest": "Ir para o fim"
+        "jump_to_latest": "Ir para o fim",
+        "new_messages_jump_to_latest": "Novas mensagens, ir para o fim",
+        "answering_jump_to_latest": "O assistente está respondendo, ir para o fim"
       },
       "chat_telemetry": {
         "turn": {
