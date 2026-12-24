@@ -48,6 +48,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer skills: not available
 - reviewer skills: not available
 - implementer git: not available
+- reviewer git: not available
 
 ## S1 - workspaces
 
@@ -277,6 +278,30 @@ Can it fail (component file put back cleaned after each; `git diff` of both comp
 Deviations: none. Flagged decisions: none. `PARITY.md` searched for `commit-rows`, `components/session`, `DcfHarnessGitCommitRows`, `DcfHarnessGitSession`: the slice adds specs and README lines only, nothing stale. `plugins/git/AGENTS.md` Tests section already says Angular specs live beside their source; nothing stale. Simpler: one entry less in `PENDING`; the commit rows and the session side are guarded on their own. Documented symbols: module JSDoc of both spec files; no component comment changed.
 
 ### Reviewer
+
+**Verdict: APPROVED** (head `2f69a87c`, commits `e16a56cd`, `2f69a87c`).
+
+Checks, run at `2f69a87c`:
+
+- C12: `git` not in `PENDING` (exit 0); run struct: `✓ every plugin of the folder follows the rules, but for the pending ones`, 111/111.
+- C13 to C18: run git 11 files, 73/73 (baseline 67, plus the 6 new); the six titles `✓` in the two new specs.
+- Pin: the suites that existed are green at the head; `tests/unit/structure/`: 284/285, only the known `usage > C48`.
+- Build: root `tsc`, frontend `tsc` app and spec, full `eslint` line of `checks.md`: exit 0.
+- Each test against its criterion (AC 13 to 18): asserts the written values and presses the row, the filter and the pick control; real `en.json` texts.
+- `git diff 88a5f661..HEAD -- plugins/git`: only the two specs and the two README `Spec` lines, no component changed. `plugin-rules.ts` and `plugins/voice` are the ones of the base; only the `git` entry left `PENDING` in this slice. No AI attribution in the commits.
+- Can it fail: `[attr.aria-label]="label() || null"` changed to `"null"` in `commit-rows.component.html` → C13 red (1 failed of 3); `bytes < 1024` changed to `bytes < 4096` in `session.component.ts` → C16 red (`expected 'Edit2048 Bjust now' to contain '2.0 KB'`, 1 failed of 3). Both restored, components clean.
+- Sensitive data: manual scan of the added lines, nothing. `code-reviewer` scripts skipped: the slice changes 5 files of specs, READMEs and the table; no score.
+
+DOC FIXED: none.
+
+Refusing findings: none.
+
+Notes:
+
+- `mount` of `commit-rows.component.spec.ts` calls `TestBed.resetTestingModule()` without destroying the previous fixture first (`session.component.spec.ts` does); harmless here, both afterEach and within-suite remounts pass.
+- `2f69a87c` also carries the two skills `STATUS-*` files, left uncommitted by the skills slice; documentation only.
+
+Flagged for the owner: none.
 
 ## S5 - core
 
