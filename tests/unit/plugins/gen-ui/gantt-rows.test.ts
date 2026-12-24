@@ -61,4 +61,18 @@ describe("gantt rows", () => {
     expect(rows[1].end).toEqual(rows[1].start);
     expect(ganttRows({ rows: [{ label: "broken", start: "soon", end: "later" }] }).rows).toEqual([]);
   });
+
+  it.each([
+    ["2026-02-31", "2026-02-31"],
+    ["2026-13-45", "2026-13-46"],
+    ["25:00", "26:00"],
+    ["08:00", "08:60"],
+    ["08:00", "2026-01-02"],
+  ])("GU27: %s to %s is not a valid date", (start, end) => {
+    expect(ganttRows({ rows: [{ label: "a", start, end }] }).rows).toEqual([]);
+  });
+
+  it("GU27: keeps 24:00 as the end of a day", () => {
+    expect(ganttRows({ rows: [{ label: "a", start: "08:00", end: "24:00" }] }).rows[0].end).toEqual(new Date(2024, 0, 2));
+  });
 });
