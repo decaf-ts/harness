@@ -1517,6 +1517,8 @@ export interface SessionSummary {
   title: string;
   model?: string;
   status?: string;
+  /** Workspace the session is bound to, when any. */
+  workspaceId?: string;
   createdAt: number | string;
   updatedAt: number | string;
   parentSessionId?: string;

@@ -888,6 +888,19 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Read one durable session row
+   * @summary Used by the session list to patch a single line from a notice
+   * (a created session or a changed title) without reloading the whole list.
+   * @param {string} sessionId - the session id.
+   * @return {Observable<SessionSummary>}
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  session(sessionId: string): Observable<SessionSummary> {
+    return this.http.get<SessionSummary>(this.url(`/sessions/${encodeURIComponent(sessionId)}`));
+  }
+
+  /**
    * @description Read the durable event history of one session.
    * @summary Used to open a child conversation that is not present in the live
    * run frames (for example a run loaded after completion).
@@ -1216,6 +1229,7 @@ export class HarnessUiApi {
    * @memberOf HarnessUiApi
    */
   streamWorkflowRun(runId: string, options: WorkflowRunStreamOptions): Promise<void> {
+        // PERSISTENT-CONNECTION: one, for the watched workflow run, until it ends or the view leaves.
     return readSseStream(this.workflowRunStreamUrl(runId), {
       signal: options.signal,
       onOpen: options.onOpen,

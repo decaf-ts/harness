@@ -310,6 +310,13 @@ export { turnTelemetryByMessage } from "./workspaces/workspace-turn-state";
 export { HARNESS_CHAT_ENGINE } from "./workspaces/chat-engine";
 export type { HarnessChatEngine } from "./workspaces/chat-engine";
 export { HARNESS_WORKSPACE_API } from "./workspaces/workspace-api";
+export { HARNESS_WORKSPACE_NOTICES } from "./workspaces/workspace-notices";
+export type { WorkspaceNotices } from "./workspaces/workspace-notices";
+export {
+  applyLiveNotice,
+  noticeReadsSession,
+} from "./workspaces/workspace-session-notices";
+export type { SessionLiveStates } from "./workspaces/workspace-session-notices";
 export { HARNESS_PROVIDERS_API } from "./settings/harness-providers-api";
 export type { HarnessProvidersApi } from "./settings/harness-providers-api";
 export type {

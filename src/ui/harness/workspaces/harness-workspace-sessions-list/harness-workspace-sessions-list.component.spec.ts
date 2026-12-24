@@ -17,7 +17,7 @@ import { Subject, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
-import { HarnessUiApi, HarnessWorkspaceSessionsList } from '@harness/ui';
+import { HARNESS_WORKSPACE_NOTICES, HarnessUiApi, HarnessWorkspaceSessionsList } from '@harness/ui';
 import type { SessionSummary, WorkspaceView } from '../../api/types';
 import { createHarnessApi, sessionSummary, workspaceView } from '../../testing/harness-fixtures';
 import type { HarnessApiMethod } from '../../testing/harness-fixtures';
@@ -832,4 +832,117 @@ describe('HarnessWorkspaceSessionsList', () => {
     });
   });
 
+});
+
+describe('live notices', () => {
+  let api: Record<HarnessApiMethod, Mock>;
+  let notices: {
+    onNotice: (listener: (notice: { type: string; [key: string]: unknown }) => void) => () => void;
+    onConnected: (listener: () => void) => () => void;
+    emit: (notice: { type: string; [key: string]: unknown }) => void;
+    connect: () => void;
+  };
+
+  beforeEach(() => {
+    const noticeListeners = new Set<(notice: { type: string; [key: string]: unknown }) => void>();
+    const connectedListeners = new Set<() => void>();
+    notices = {
+      onNotice: (listener) => {
+        noticeListeners.add(listener);
+        return () => void noticeListeners.delete(listener);
+      },
+      onConnected: (listener) => {
+        connectedListeners.add(listener);
+        return () => void connectedListeners.delete(listener);
+      },
+      emit: (notice) => {
+        for (const listener of [...noticeListeners]) listener(notice);
+      },
+      connect: () => {
+        for (const listener of [...connectedListeners]) listener();
+      },
+    };
+    const rows = Array.from({ length: 20 }, (_, index) =>
+      sessionSummary({
+        sessionId: `s${index + 1}`,
+        title: `Session ${index + 1}`,
+        workspaceId: 'ws-live',
+        updatedAt: NOW - index * 60_000,
+      })
+    );
+    api = createFakeHarnessApi({
+      workspaces: vi.fn(() => of([workspaceView({ workspaceId: 'ws-live', title: 'Live', sessionIds: rows.map((row) => row.sessionId) })])),
+      sessions: vi.fn(() => of(rows)),
+      session: vi.fn((id: string) => of(rows.find((row) => row.sessionId === id) ?? sessionSummary({ sessionId: id, workspaceId: 'ws-live' }))),
+    });
+    TestBed.configureTestingModule({
+      imports: [HarnessWorkspaceSessionsList],
+      providers: [...testProviders(api), mediaProvider(), { provide: HARNESS_WORKSPACE_NOTICES, useValue: notices }],
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('lists 20 sessions and marks one that starts waiting for a permission', () => {
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    expect(fixture.componentInstance.groups()[0].rows).toHaveLength(20);
+    expect(fixture.componentInstance.groups()[0].rows.every((row) => row.status === 'idle')).toBe(true);
+
+    notices.emit({ type: 'session-waiting', sessionId: 's1', state: 'waiting' });
+    fixture.detectChanges();
+    const waiting = fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's1');
+    expect(waiting?.status).toBe('waiting');
+    expect(waiting?.waiting).toBe(true);
+    expect(waiting?.running).toBe(false);
+
+    notices.emit({ type: 'session-waiting', sessionId: 's1', state: 'resolved' });
+    notices.emit({ type: 'session-turn', sessionId: 's1', state: 'ended' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's1')?.status).toBe('idle');
+  });
+
+  it('marks a running session and drops the mark when its turn ends', () => {
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    notices.emit({ type: 'session-turn', sessionId: 's2', state: 'running' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's2')?.running).toBe(true);
+    notices.emit({ type: 'session-turn', sessionId: 's2', state: 'failed' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's2')?.status).toBe('idle');
+  });
+
+  it('patches one title from a single session read without reloading the list', () => {
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const listCalls = api.sessions.mock.calls.length;
+    api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's3', title: 'Renamed', workspaceId: 'ws-live' })));
+    notices.emit({ type: 'session-title', sessionId: 's3' });
+    fixture.detectChanges();
+
+    expect(api.session).toHaveBeenCalledWith('s3');
+    expect(api.sessions.mock.calls.length).toBe(listCalls);
+    expect(fixture.componentInstance.sessions().find((row) => row.sessionId === 's3')?.title).toBe('Renamed');
+  });
+
+  it('adds a created session and removes a removed one without reloading the list', () => {
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const listCalls = api.sessions.mock.calls.length;
+    api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's-new', title: 'New one', workspaceId: 'ws-live' })));
+    notices.emit({ type: 'session-created', sessionId: 's-new' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.groups()[0].rows.some((row) => row.sessionId === 's-new')).toBe(true);
+
+    notices.emit({ type: 'session-removed', sessionId: 's4' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.groups()[0].rows.some((row) => row.sessionId === 's4')).toBe(false);
+    expect(api.sessions.mock.calls.length).toBe(listCalls);
+  });
+
+  it('reads the list once when the notice stream comes back', () => {
+    mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const before = api.sessions.mock.calls.length;
+    notices.connect();
+    expect(api.sessions.mock.calls.length).toBe(before + 1);
+  });
 });

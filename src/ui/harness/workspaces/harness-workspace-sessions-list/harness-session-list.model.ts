@@ -73,6 +73,8 @@ export interface IDeriveGroupsInput {
   workspaceId?: string | null;
   pinnedSessionIds?: readonly string[];
   archivedSessionIds?: readonly string[];
+  /** Live status per session from the tab's notices; overrides the workspace activity snapshot. */
+  liveStatuses?: Readonly<Record<string, SessionRowStatus>>;
   orderBy?: SessionsListOrderBy;
 }
 
@@ -468,10 +470,16 @@ function buildGroup(
   };
 }
 
-function statusMapFor(workspace: WorkspaceView | null): Map<string, SessionRowStatus> {
+function statusMapFor(
+  workspace: WorkspaceView | null,
+  liveStatuses?: Readonly<Record<string, SessionRowStatus>>
+): Map<string, SessionRowStatus> {
   const statuses = new Map<string, SessionRowStatus>();
   for (const active of workspace?.activity?.activeSessions ?? []) {
     if (active?.sessionId) statuses.set(active.sessionId, statusOf(active.state));
+  }
+  for (const [sessionId, state] of Object.entries(liveStatuses ?? {})) {
+    if (sessionId) statuses.set(sessionId, state);
   }
   return statuses;
 }
@@ -512,7 +520,7 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       pinned,
       orderBy,
       manualOrder: workspace?.sessionIds ?? [],
-      statuses: statusMapFor(workspace),
+      statuses: statusMapFor(workspace, input.liveStatuses),
     });
     return [group];
   }
@@ -538,7 +546,7 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       pinned,
       orderBy,
       manualOrder: workspace.sessionIds ?? [],
-      statuses: statusMapFor(workspace),
+      statuses: statusMapFor(workspace, input.liveStatuses),
     });
     for (const row of group.rows) claimed.add(row.sessionId);
     groups.push(group);
@@ -556,7 +564,7 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
         pinned,
         orderBy: 'updated',
         manualOrder: [],
-        statuses: new Map(),
+        statuses: statusMapFor(null, input.liveStatuses),
       })
     );
   }

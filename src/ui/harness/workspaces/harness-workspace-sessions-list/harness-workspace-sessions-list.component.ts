@@ -47,6 +47,9 @@ import { TranslateService } from "@ngx-translate/core";
 import { forkJoin } from "rxjs";
 import { harnessErrorMessage } from "../../api/errors";
 import { HarnessUiApi } from "../../api/harness-api.service";
+import { HARNESS_WORKSPACE_NOTICES } from "../workspace-notices";
+import { applyLiveNotice, noticeReadsSession, type SessionLiveStates } from "../workspace-session-notices";
+import type { HarnessNotice } from "@decaf-ts/harness/shared";
 import type { WorkspaceView } from "../../api/types";
 import {
   collapseSessionRows,
@@ -119,6 +122,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -164,6 +168,8 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly workspaces = signal<WorkspaceView[]>([]);
   /** Session summaries loaded from the API. */
   readonly sessions = signal<IHarnessSessionListSession[]>([]);
+  /** Live status per session from the tab's notices, over the loaded workspace activity. */
+  private readonly liveStatuses = signal<SessionLiveStates>({});
   /** Pinned session ids (empty until the API exposes a baseline). */
   readonly pinnedSessionIds = signal<string[]>([]);
   /** Whether the initial or refresh load is in flight. */
@@ -217,6 +223,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
       sessions: this.sessions(),
       workspaceId: this.workspaceId(),
       pinnedSessionIds: this.pinnedSessionIds(),
+      liveStatuses: this.liveStatuses(),
       orderBy: "updated",
     })
   );
@@ -269,7 +276,51 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
         this.workspaceMenuOpen.set(false);
       });
     });
+    const offNotice = this.notices?.onNotice((notice) => this.applyNotice(notice));
+    const offConnected = this.notices?.onConnected(() => this.load(false));
+    this.destroyRef.onDestroy(() => {
+      offNotice?.();
+      offConnected?.();
+    });
     this.load(false);
+  }
+
+  /**
+   * @description Patch the list from one short notice
+   * @summary A turn or waiting notice changes the row's mark, a removed session
+   * leaves the list, and a created or renamed one is read alone so only that
+   * line changes; the whole list is never reloaded for one notice.
+   * @param {HarnessNotice} notice - the notice of the tab.
+   * @return {void}
+   * @method
+   */
+  private applyNotice(notice: HarnessNotice): void {
+    if (notice.type === "plugins") return;
+    if (notice.type === "session-removed") {
+      this.liveStatuses.update((current) => applyLiveNotice(current, notice));
+      this.sessions.update((list) => list.filter((session) => session.sessionId !== notice.sessionId));
+      return;
+    }
+    if (noticeReadsSession(notice)) {
+      this.api
+        .session(notice.sessionId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (session) => {
+            if (!session || typeof session.sessionId !== "string") return;
+            const row = session as IHarnessSessionListSession;
+            this.sessions.update((list) => {
+              const found = list.some((entry) => entry.sessionId === row.sessionId);
+              return found
+                ? list.map((entry) => (entry.sessionId === row.sessionId ? { ...entry, ...row } : entry))
+                : [row, ...list];
+            });
+          },
+          error: () => undefined,
+        });
+      return;
+    }
+    this.liveStatuses.update((current) => applyLiveNotice(current, notice));
   }
 
   /**
@@ -611,6 +662,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
               ? (sessions as IHarnessSessionListSession[])
               : []
           );
+          this.liveStatuses.set({});
           this.loading.set(false);
           if (emitDone) this.refreshDone.emit();
         },
