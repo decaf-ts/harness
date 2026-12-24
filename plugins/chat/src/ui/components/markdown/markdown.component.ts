@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   model,
   untracked,
 } from '@angular/core';
@@ -25,6 +26,7 @@ import {
 } from '../../../shared/markdown';
 import { DcfHarnessChatCodeBlockComponent } from '../code-block/code-block.component';
 import type { IChatCodeBlockTheme } from '../code-block/theme';
+import { nextFadeState, type ChatMarkdownFadeState } from './fade';
 import { chatMarkdownTheme } from './theme';
 import type { IChatMarkdownTheme } from './theme';
 
@@ -49,7 +51,7 @@ export class DcfHarnessChatMarkdownComponent implements IDecafComponent {
   readonly codeBlockTheme = input<Partial<IChatCodeBlockTheme>>();
   /** Markdown source text rendered by the component. */
   readonly text = input<string>('');
-  /** Whether the source is still streaming; an unterminated fence stays an open code block. */
+  /** Whether the source is still streaming; open inline syntax at its end is drawn as if it were closed. */
   readonly streaming = input<boolean>(false);
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
@@ -70,7 +72,16 @@ export class DcfHarnessChatMarkdownComponent implements IDecafComponent {
     mergeTheme<IChatMarkdownTheme>(chatMarkdownTheme, this.theme())
   );
   /** Parsed blocks for the current source text. */
-  readonly blocks = computed(() => parseChatMarkdown(this.text()));
+  readonly blocks = computed(() => parseChatMarkdown(this.text(), this.streaming()));
+  /** What fades in: the text added since the update before, while streaming. */
+  readonly fade = linkedSignal<
+    { text: string; blocks: ChatMarkdownBlock[]; streaming: boolean },
+    ChatMarkdownFadeState
+  >({
+    source: () => ({ text: this.text(), blocks: this.blocks(), streaming: this.streaming() }),
+    computation: ({ text, blocks, streaming }, previous) =>
+      nextFadeState(text, blocks, streaming, previous?.value),
+  }).asReadonly();
   /** Root classes joined with caller classes. */
   readonly elementClass = computed(
     () => `${this.resolvedTheme().root} ${this.className()}`.trim()

@@ -181,6 +181,78 @@ export function tokenizeChatMarkdownInline(text: string): ChatMarkdownInline[] {
   return tokens;
 }
 
+/** What a marker follows when it is ordinary text: a word, a path, a glob or another marker. */
+const NOT_BEFORE_OPENER = /[\p{Script=Latin}\d_*/\\.=@#$~+]/u;
+/** What an opening marker is never followed by. */
+const NOT_AFTER_OPENER = /[\s.,;:!?)\]}/]/;
+
+function opensEmphasis(text: string, index: number, size: number): boolean {
+  if (index > 0 && NOT_BEFORE_OPENER.test(text[index - 1])) return false;
+  return index + size === text.length || !NOT_AFTER_OPENER.test(text[index + size]);
+}
+
+/**
+ * Completes the inline syntax that is still open at the end of a text being streamed, so that
+ * {@link tokenizeChatMarkdownInline} formats it at once instead of showing its markers.
+ *
+ * @param text - Inline source text that is still growing.
+ * @returns The text with its open strong, emphasis or code closed, a marker with nothing after it
+ * removed, and an open link reduced to its label. A partial link target is never kept. Lone markers
+ * that are ordinary text (`2 * 3`, `snake_case`) stay as they are.
+ */
+export function completeChatMarkdownInline(text: string): string {
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index];
+    if (char === "`") {
+      const end = text.indexOf("`", index + 1);
+      if (end < 0) return index + 1 === text.length ? text.slice(0, index) : `${text}\``;
+      index = end + 1;
+      continue;
+    }
+    if (char === "[") {
+      // A link with no target is not safe, so the tokenizer turns it into its label.
+      const close = text.indexOf("]", index + 1);
+      if (close < 0) return `${text}]()`;
+      if (close + 1 === text.length) return `${text}()`;
+      if (text[close + 1] === "(") {
+        const end = text.indexOf(")", close + 2);
+        if (end < 0) return `${text.slice(0, close + 1)}()`;
+        index = end + 1;
+        continue;
+      }
+    }
+    if (char === "*" && text[index + 1] === "*") {
+      const end = text.indexOf("**", index + 2);
+      if (end >= 0) {
+        index = end + 2;
+        continue;
+      }
+      if (opensEmphasis(text, index, 2)) {
+        if (index + 2 === text.length) return text.slice(0, index);
+        return text + (text.endsWith("*") ? "*" : "**");
+      }
+    }
+    if (char === "*" || char === "_") {
+      const end = text.indexOf(char, index + 1);
+      if (end > index + 1) {
+        index = end + 1;
+        continue;
+      }
+      if (end < 0 && opensEmphasis(text, index, 1)) {
+        return index + 1 === text.length ? text.slice(0, index) : text + char;
+      }
+    }
+    index += 1;
+  }
+  return text;
+}
+
+/** Tokenizes a run of a growing source: one that may still grow has its open syntax completed. */
+function tokenizeRun(text: string, open: boolean): ChatMarkdownInline[] {
+  return tokenizeChatMarkdownInline(open ? completeChatMarkdownInline(text) : text);
+}
+
 interface ListLine {
   indent: number;
   ordered: boolean;
@@ -215,7 +287,7 @@ function isTableDelimiter(line: string): boolean {
   return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
 }
 
-function parseList(lines: string[], start: number): { block: ChatMarkdownListBlock; next: number } {
+function parseList(lines: string[], start: number, streaming: boolean): { block: ChatMarkdownListBlock; next: number } {
   const first = parseListLine(lines[start]);
   const root: ChatMarkdownListBlock = {
     type: "list",
@@ -246,7 +318,7 @@ function parseList(lines: string[], start: number): { block: ChatMarkdownListBlo
       }
     }
     top.list.items.push({
-      inline: tokenizeChatMarkdownInline(line.content),
+      inline: tokenizeRun(line.content, streaming && index === lines.length - 1),
       children: [],
     });
     index += 1;
@@ -258,19 +330,22 @@ function parseList(lines: string[], start: number): { block: ChatMarkdownListBlo
  * Parses markdown source into the conversation body's block model.
  *
  * @param source - Markdown source text; may end inside an open code fence while streaming.
+ * @param streaming - Whether the source is still growing: the inline syntax open at its end is then
+ * completed by {@link completeChatMarkdownInline}.
  * @returns Blocks in document order. Raw HTML is left as text and unsafe links become plain labels.
  */
-export function parseChatMarkdown(source: string): ChatMarkdownBlock[] {
+export function parseChatMarkdown(source: string, streaming = false): ChatMarkdownBlock[] {
   const lines = (source ?? "").replace(/\r\n?/g, "\n").split("\n");
   const blocks: ChatMarkdownBlock[] = [];
   let index = 0;
   const paragraph: string[] = [];
+  const last = lines.length - 1;
 
-  const flushParagraph = (): void => {
+  const flushParagraph = (open = false): void => {
     if (paragraph.length === 0) return;
     blocks.push({
       type: "paragraph",
-      inline: tokenizeChatMarkdownInline(paragraph.join(" ").trim()),
+      inline: tokenizeRun(paragraph.join(" ").trim(), open),
     });
     paragraph.length = 0;
   };
@@ -299,7 +374,7 @@ export function parseChatMarkdown(source: string): ChatMarkdownBlock[] {
     }
 
     if (trimmed === "") {
-      flushParagraph();
+      flushParagraph(streaming && index === last);
       index += 1;
       continue;
     }
@@ -318,7 +393,7 @@ export function parseChatMarkdown(source: string): ChatMarkdownBlock[] {
       blocks.push({
         type: "heading",
         level,
-        inline: tokenizeChatMarkdownInline(heading[2].trim()),
+        inline: tokenizeRun(heading[2].trim(), streaming && index === last),
       });
       index += 1;
       continue;
@@ -333,7 +408,10 @@ export function parseChatMarkdown(source: string): ChatMarkdownBlock[] {
       }
       blocks.push({
         type: "quote",
-        inline: tokenizeChatMarkdownInline(quote.join(" ").trim()),
+        inline: tokenizeRun(
+          quote.join(" ").trim(),
+          streaming && (index > last || (index === last && lines[index].trim() === ""))
+        ),
       });
       continue;
     }
@@ -350,8 +428,9 @@ export function parseChatMarkdown(source: string): ChatMarkdownBlock[] {
       const rows: ChatMarkdownInline[][][] = [];
       index += 2;
       while (index < lines.length && lines[index].trim() !== "" && lines[index].includes("|")) {
-        const cells = splitTableRow(lines[index]).map((cell) =>
-          tokenizeChatMarkdownInline(cell)
+        const open = streaming && index === last && !lines[index].trim().endsWith("|");
+        const cells = splitTableRow(lines[index]).map((cell, position, row) =>
+          tokenizeRun(cell, open && position === row.length - 1)
         );
         while (cells.length < header.length) cells.push([]);
         rows.push(cells.slice(0, header.length));
@@ -363,7 +442,7 @@ export function parseChatMarkdown(source: string): ChatMarkdownBlock[] {
 
     if (parseListLine(line)) {
       flushParagraph();
-      const parsed = parseList(lines, index);
+      const parsed = parseList(lines, index, streaming);
       blocks.push(parsed.block);
       index = parsed.next;
       continue;
@@ -373,6 +452,6 @@ export function parseChatMarkdown(source: string): ChatMarkdownBlock[] {
     index += 1;
   }
 
-  flushParagraph();
+  flushParagraph(streaming);
   return blocks;
 }

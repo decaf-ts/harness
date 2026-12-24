@@ -32,6 +32,7 @@
  * @property {string} link - Link classes.
  * @property {string} hr - Horizontal rule classes.
  * @property {string} caret - Inline streaming caret classes shown after the last block when streaming.
+ * @property {string} fade - Classes of the text added by the last updates while streaming (opacity only).
  * @interface IChatMarkdownTheme
  * @memberOf module:harness-chat/ui/components/markdown/theme
  */
@@ -59,7 +60,16 @@ export interface IChatMarkdownTheme {
   readonly link: string;
   readonly hr: string;
   readonly caret: string;
+  readonly fade: string;
 }
+
+/**
+ * @description Duration of the `fade` slot, in milliseconds: change both together.
+ * @const CHAT_MARKDOWN_FADE_MS
+ * @type {number}
+ * @memberOf module:harness-chat/ui/components/markdown/theme
+ */
+export const CHAT_MARKDOWN_FADE_MS = 200;
 
 /**
  * @description Default theme of the chat markdown renderer.
@@ -94,4 +104,5 @@ export const chatMarkdownTheme = {
   hr: 'my-2 border-0 border-t border-[var(--dcf-harness-color-border)]',
   caret:
     'ml-0.5 inline-block h-4 w-2 translate-y-0.5 animate-pulse rounded-sm bg-[var(--dcf-harness-color-primary)] align-middle motion-reduce:animate-none',
+  fade: 'animate-[dcfh-fade-in_200ms_ease-out] motion-reduce:animate-none',
 } as const satisfies IChatMarkdownTheme;
