@@ -15,7 +15,7 @@ const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 /** Their component left the harness with the old providers screen, before the stories came. */
 const GONE = ["harness-provider-manager.stories.ts", "harness-providers-page.stories.ts"];
 
-const uiFolders = ["src/ui", ...readdirSync(join(ROOT, "plugins")).map((id) => `plugins/${id}/src/ui`)].filter((folder) =>
+const uiFolders = ["src/ui", "src/frontend/src/app/pages", ...readdirSync(join(ROOT, "plugins")).map((id) => `plugins/${id}/src/ui`)].filter((folder) =>
   existsSync(join(ROOT, folder)),
 );
 const uiFiles = uiFolders.flatMap((folder) =>
@@ -45,8 +45,10 @@ describe("the Storybook of the harness", () => {
     expect(preview).toMatch(/colorScheme:[\s\S]*value: 'light'[\s\S]*value: 'dark'/);
   });
 
-  it("GU2: reads the stories of the plugins and of the core UI by pattern", () => {
-    expect(read(".storybook/main.ts")).toContain("stories: ['../src/ui/**/*.stories.ts', '../plugins/*/src/ui/**/*.stories.ts']");
+  it("GU2: reads the stories of the plugins, of the core UI and of the application pages by pattern", () => {
+    expect(read(".storybook/main.ts")).toContain(
+      "stories: ['../src/ui/**/*.stories.ts', '../plugins/*/src/ui/**/*.stories.ts', '../src/frontend/src/app/pages/**/*.stories.ts']",
+    );
     expect(stories.length).toBeGreaterThan(60);
   });
 
