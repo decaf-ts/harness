@@ -229,17 +229,15 @@ describe('DcfHarnessGenUiGanttComponent', () => {
     expect(new Set(helps).size).toBe(2);
 
     press(fixture, '1', 'Enter', 1);
-    expect(fired).toHaveBeenCalledWith('deploy', { type: 'gantt', label: 'Deploy', start: '09:00', end: '10:00', group: 'Launch day' });
+    expect(fired.mock.calls).toEqual([['deploy', { type: 'gantt', label: 'Deploy', start: '09:00', end: '10:00', group: 'Launch day' }]]);
     press(fixture, '2', 'Enter', 1);
     expect(host(fixture).querySelector('[data-slot="hint"]')!.textContent?.trim()).toBe('On call');
   });
 
   it('a group without an axis holding the other format is drawn apart too', async () => {
-    const rows = [
-      { label: 'a', start: '2026-11-01', end: '2026-11-02' },
-      { group: 'Day', items: [{ label: 'b', start: '09:00', end: '10:00' }] },
-    ];
-    expect(libraries(await mount({ type: 'gantt', rows })).map(titles)).toEqual([['a'], ['b']]);
+    const [main, day] = TWO_FORMATS.rows;
+    const rows = [main, { group: day!.group, items: day!.items }];
+    expect(libraries(await mount({ type: 'gantt', rows })).map(titles)).toEqual([['Freeze'], ['Deploy', 'Watch']]);
   });
 
   it('groups sharing the time format of the root stay in one chart', async () => {
@@ -270,8 +268,7 @@ describe('DcfHarnessGenUiGanttComponent', () => {
   });
 
   it('a span past 100 years shows a message and never mounts the library', async () => {
-    const rows = [{ label: 'a', start: '0226-01-01', end: '2026-01-05' }];
-    const fixture = await mount({ type: 'gantt', rows });
+    const fixture = await mount({ type: 'gantt', rows: [{ label: 'a', start: '0226-01-01', end: '2026-01-05' }] });
     expect(host(fixture).querySelector('[data-slot="too-wide"]')!.textContent).toContain('more than 100 years');
     expect(libraries(fixture)).toHaveLength(0);
     expect(host(fixture).querySelector('ngx-gantt')).toBeNull();

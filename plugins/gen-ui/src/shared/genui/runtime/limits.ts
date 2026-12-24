@@ -60,6 +60,8 @@ export const GENUI_LIMITS = {
   /** Maximum `schedule` / `gantt` top-level rows and items per group. */
   maxScheduleRows: 60,
   maxScheduleItemsPerGroup: 60,
+  /** Widest span of the dates of a `gantt`, inclusive: past it the chart draws so many ticks it freezes the page. */
+  maxGanttSpanYears: 100,
   /** Maximum `file-tree` nesting. */
   maxTreeDepth: 6,
   /** Maximum `blocks` figure rows / cells per row. Cells are data, not nodes,

@@ -71,11 +71,12 @@ export class DcfHarnessGenUiGanttComponent implements IDecafComponent {
   /**
    * @description One entry per library Gantt, with its accessible name; a chart past the first is named after its
    * groups. A clock chart also carries its first and last instant, so it shows its one day; else `null`, the
-   * library margin.
+   * library margin. None when the span is past what the library can draw.
    */
   readonly charts = computed(() => {
     const name = this.title() || this.t('block.gantt');
-    return this.data().charts.map((chart, index) => {
+    const { charts, tooWide } = this.data();
+    return (tooWide ? [] : charts).map((chart, index) => {
       const groups = [...new Set(chart.rows.flatMap((row) => row.group ?? []))].join(', ');
       const clock = chart.scale === 'hour' && chart.rows.length > 0;
       return {

@@ -66,6 +66,29 @@ export function parseTimeValue(value: string, scale: TimeScale): number {
   return utcDayNumber(value.slice(0, 10)) * 1440 + scheduleMinutes(value.slice(11))
 }
 
+/**
+ * @description First and last day of dates spanning more than `maxGanttSpanYears`.
+ * @summary Reads the `YYYY-MM-DD` and `YYYY-MM-DD HH:mm` values; clock times and other values are ignored.
+ * @param {unknown[]} values - The starts and ends of a `gantt`.
+ * @return {string[]|null} `[first, last]` when they are too far apart, else `null`.
+ * @function ganttSpanExcess
+ * @memberOf module:gen-ui
+ */
+export function ganttSpanExcess(values: readonly unknown[]): [string, string] | null {
+  const days = values
+    .flatMap((value) => {
+      const scale = detectTimeScale(value)
+      return scale === undefined || scale === 'clock' ? [] : [(value as string).slice(0, 10)]
+    })
+    .sort()
+  const first = days[0]
+  const last = days[days.length - 1]
+  if (first === undefined || last === undefined) return null
+  // As the number YYYYMMDD, one year is 10000.
+  const day = (iso: string): number => Number(iso.replace(/-/g, ''))
+  return day(last) - day(first) > GENUI_LIMITS.maxGanttSpanYears * 10_000 ? [first, last] : null
+}
+
 function formatClock(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
@@ -574,6 +597,15 @@ export function validateSchedule(value: Record<string, unknown>, at: string, err
   validateNowField(value['now'], rootAxis, at, errors)
 
   if (!Array.isArray(value['rows'])) return
+  const dated = [axisObj, ...value['rows'].flatMap((entry) => {
+    const row = obj(entry)
+    if (row === undefined) return []
+    return Array.isArray(row['items']) ? [obj(row['axis']), ...row['items'].map(obj)] : [row]
+  })].flatMap((range) => [range?.['start'], range?.['end']])
+  const excess = ganttSpanExcess(dated)
+  if (excess !== null) {
+    errors.push(`${at} spans more than ${GENUI_LIMITS.maxGanttSpanYears} years (${excess[0]} to ${excess[1]}); check the years`)
+  }
   value['rows'].forEach((entry, index) => {
     const row = obj(entry)
     if (row === undefined) return

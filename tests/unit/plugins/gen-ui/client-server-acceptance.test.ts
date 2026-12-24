@@ -101,6 +101,10 @@ const REFUSED_AND_SHOWN: { proves: string; spec: unknown }[] = [
     spec: { type: "gantt", rows: [{ label: "a", start: "soon", end: "later" }] },
   },
   {
+    proves: "a `gantt` spanning more than 100 years shows a message instead of the chart",
+    spec: { type: "gantt", rows: [{ label: "a", start: "0226-01-01", end: "2026-01-05" }] },
+  },
+  {
     proves: "unsafe input: a `schedule` colour that is not a literal is not applied",
     spec: { type: "schedule", axis: { start: "08:00", end: "12:00" }, rows: [{ label: "Unsafe", start: "09:00", end: "10:00", color: "expression(alert(1))" }] },
   },

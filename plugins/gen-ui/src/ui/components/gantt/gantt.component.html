@@ -2,6 +2,9 @@
   @if (title()) {
     <p [class]="theme.title" data-slot="title">{{ title() }}</p>
   }
+  @if (data().tooWide) {
+    <p [class]="theme.note" data-slot="too-wide" role="status">{{ t("block.gantt.tooWide") }}</p>
+  }
   @for (chart of charts(); track chart.format) {
     @defer (on immediate) {
       <ngx-decaf-gantt
