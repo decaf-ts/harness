@@ -8,19 +8,20 @@
  * before they are interpolated into the derived JQL.
  */
 
+import { Mock, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import * as dns from "node:dns/promises";
 import type { JiraServiceConfig } from "@decaf-ts/integrations/io/jira";
 import type { BoardIntakeScope } from "../../src/contracts.js";
 import { JiraBoardSourceProvider } from "../../src/provider.js";
 
-jest.mock("node:dns/promises", () => {
-  const actual = jest.requireActual("node:dns/promises");
-  return Object.assign({}, actual, { lookup: jest.fn(actual.lookup) });
+vi.mock("node:dns/promises", async () => {
+  const actual = await vi.importActual<typeof import("node:dns/promises")>("node:dns/promises");
+  return Object.assign({}, actual, { lookup: vi.fn(actual.lookup) });
 });
 
 const actualDns =
-  jest.requireActual<typeof import("node:dns/promises")>("node:dns/promises");
+  await vi.importActual<typeof import("node:dns/promises")>("node:dns/promises");
 
 const SECRET = "jira-hardening-token-value";
 
@@ -113,7 +114,7 @@ async function realLoopbackRecords(
 }
 
 function mockNextLookup(records: DnsRecord[]): void {
-  (dns.lookup as unknown as jest.Mock).mockResolvedValueOnce(records);
+  (dns.lookup as unknown as Mock).mockResolvedValueOnce(records);
 }
 
 const INVALID_PROJECT_KEYS = [

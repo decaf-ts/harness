@@ -7,19 +7,20 @@
  * link-local/metadata host, with explicit opt-in overrides.
  */
 
+import { Mock, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import * as dns from "node:dns/promises";
 import type { GithubServiceConfig } from "@decaf-ts/integrations/devops/github";
 import type { BoardIntakeScope } from "../../src/contracts.js";
 import { GithubBoardSourceProvider } from "../../src/provider.js";
 
-jest.mock("node:dns/promises", () => {
-  const actual = jest.requireActual("node:dns/promises");
-  return Object.assign({}, actual, { lookup: jest.fn(actual.lookup) });
+vi.mock("node:dns/promises", async () => {
+  const actual = await vi.importActual<typeof import("node:dns/promises")>("node:dns/promises");
+  return Object.assign({}, actual, { lookup: vi.fn(actual.lookup) });
 });
 
 const actualDns =
-  jest.requireActual<typeof import("node:dns/promises")>("node:dns/promises");
+  await vi.importActual<typeof import("node:dns/promises")>("node:dns/promises");
 
 const SECRET = "github-hardening-token-value";
 
@@ -112,7 +113,7 @@ async function realLoopbackRecords(
 }
 
 function mockNextLookup(records: DnsRecord[]): void {
-  (dns.lookup as unknown as jest.Mock).mockResolvedValueOnce(records);
+  (dns.lookup as unknown as Mock).mockResolvedValueOnce(records);
 }
 
 function scopedScope(

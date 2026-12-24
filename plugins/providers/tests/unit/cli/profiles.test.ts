@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect } from "vitest";
 import "reflect-metadata";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";

@@ -4,6 +4,7 @@
  * entry. That it loads and answers in the server: `tests/integration/server/creator-scaffold.test.ts`.
  */
 
+import { afterEach, beforeEach, describe, expect } from "vitest";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

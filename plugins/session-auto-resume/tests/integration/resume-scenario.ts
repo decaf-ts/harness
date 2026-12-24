@@ -1,3 +1,4 @@
+import { expect, vi } from "vitest";
 import "reflect-metadata";
 import { Context, ModelService } from "@decaf-ts/core";
 import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
@@ -133,7 +134,7 @@ export async function exerciseResumeRestart(
       ) as { sessionId: string; interrupted: boolean; state: TurnTailState };
     },
   };
-  const runTurn = jest.fn(
+  const runTurn = vi.fn(
     async (id: string, input: { content: string; message: Record<string, any> }) => {
       await sessions.append(id, "turn/start", { turnId: "continuation" });
       await sessions.append(id, "user/message", input.message);
@@ -205,7 +206,7 @@ export async function exerciseResumeRestart(
     dependency.bus.handlers.get(SESSION_AUTO_RESUME_EVENT_CHANNEL) ?? []
   ).toHaveLength(0);
 
-  const thirdRunTurn = jest.fn(async () => undefined);
+  const thirdRunTurn = vi.fn(async () => undefined);
   const thirdDependency: SessionAutoResumeDeps = {
     bus: new FakeBus(),
     sessions,

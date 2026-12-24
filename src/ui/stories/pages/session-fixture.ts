@@ -1,7 +1,7 @@
 /**
  * @module stories/pages/session-fixture
  * @description One mock session written as plain data: its turns and the durable events they produce.
- * @summary The fixtures are loaded by jest too, so this module imports only types and has no Angular.
+ * @summary The fixtures are loaded by the tests too, so this module imports only types and has no Angular.
  */
 import type { GenuiSpec } from '../../../../plugins/gen-ui/src/shared/genui/spec';
 import type {

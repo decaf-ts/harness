@@ -25,7 +25,12 @@ export default defineConfig({
           /function isCommonJsHost\(\)(?:: boolean)? \{[\s\S]*?\n\}/,
           "function isCommonJsHost() {\n    return false;\n}"
         );
-        return replaced === code ? null : { code: replaced, map: null };
+        if (replaced === code) {
+          throw new Error(
+            `decaf-esm-plugin-host: ${clean} matched, but the isCommonJsHost replacement found nothing; update the transform in vitest.config.ts`
+          );
+        }
+        return { code: replaced, map: null };
       },
     },
   ],
@@ -61,6 +66,8 @@ export default defineConfig({
       "tests/unit/**/*.test.ts",
       "tests/integration/**/*.test.ts",
       "tests/parity/**/*.test.ts",
+      "plugins/*/tests/**/*.test.ts",
+      "harness-plugin-sdk/tests/**/*.test.ts",
     ],
     exclude: [
       "**/node_modules/**",

@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -12,11 +13,11 @@ import { VoiceHealthService } from "../../src/backend/services/VoiceHealthServic
 import { captureEnvironment } from "../../src/backend/engines/for-os.js";
 import { resetVoiceServices } from "./support.js";
 
-jest.mock(
+vi.mock(
   "@decaf-ts/for-os/voice",
-  () => {
-    const fs = jest.requireActual("node:fs");
-    const path = jest.requireActual("node:path");
+  async () => {
+    const fs = await vi.importActual<typeof import("node:fs")>("node:fs");
+    const path = await vi.importActual<typeof import("node:path")>("node:path");
     return {
       createEngine: () => ({
         probe: async (context: { environment: NodeJS.ProcessEnv }) => ({
@@ -141,13 +142,14 @@ describe("voice health", () => {
     const before = process.env["PATH"];
     resetVoiceServices();
     attach(host(release(0)).request);
-    // The environment starts from the real PATH, which may hold an ffmpeg.
-    process.env["PATH"] = join(home, "empty");
-    const environment = captureEnvironment();
     try {
       expect((await ffmpegRow()).ok).toBe(false);
       await health.fix("ffmpeg");
       await settled();
+      // The install runs the system tar: the real PATH stays until it ends.
+      // The environment starts from the real PATH, which may hold an ffmpeg.
+      process.env["PATH"] = join(home, "empty");
+      const environment = captureEnvironment();
       expect((await ffmpegRow()).ok).toBe(true);
       expect(environment["PATH"]).toContain(join(home, "externals"));
       expect(process.env["PATH"]).toBe(join(home, "empty"));

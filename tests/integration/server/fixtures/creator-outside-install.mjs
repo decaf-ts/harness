@@ -1,6 +1,6 @@
 /**
  * The creator installs a scaffold under a data folder outside the repository, turns it on and calls it.
- * Plain Node, as the server runs: Jest does not follow the `node_modules` link to the packages of the harness.
+ * Plain Node, as the server runs: the test runner does not follow the `node_modules` link to the packages of the harness.
  * Arguments: the data folder and the scenario. `console` (default) runs the console requests; `break` installs and
  * then fails a `harness_plugins` update; `restarted`, a second process on the same folder, calls the plugin. Each
  * prints one JSON line.

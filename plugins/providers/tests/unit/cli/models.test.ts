@@ -1,15 +1,16 @@
+import { afterEach, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { ProviderModelRecord } from "../../../src/shared/models/CustomProviderModel";
 import { fakeQuery } from "./fake-query";
 import { openBench, otherDriver, type CliBench } from "./support";
 
-jest.mock("@anthropic-ai/claude-agent-sdk", () => ({ query: jest.fn() }));
+vi.mock("@anthropic-ai/claude-agent-sdk", () => ({ query: vi.fn() }));
 
 describe("the models of a CLI", () => {
   let bench: CliBench;
   afterEach(async () => {
-    jest.mocked(query).mockReset();
+    vi.mocked(query).mockReset();
     await bench.close();
   });
   const switches = (models: ProviderModelRecord[]) =>
@@ -35,7 +36,7 @@ describe("the models of a CLI", () => {
         { value: "small", displayName: "Small", supportsEffort: false },
       ],
     });
-    jest.mocked(query).mockImplementation(sdk.implementation as never);
+    vi.mocked(query).mockImplementation(sdk.implementation as never);
     const view = await bench.service.update("claude", { on: true });
     expect(view.models).toEqual([
       { id: "large", name: "Large", reasoningEfforts: ["low", "max"] },
@@ -56,7 +57,7 @@ describe("the models of a CLI", () => {
     bench = await openBench();
     bench.install();
     let models = async (): Promise<unknown> => [{ value: "large", displayName: "Large" }];
-    jest.mocked(query).mockImplementation(fakeQuery({ models: () => models() }).implementation as never);
+    vi.mocked(query).mockImplementation(fakeQuery({ models: () => models() }).implementation as never);
     await bench.service.update("claude", { on: true });
     const stored = (await bench.service.row("claude")).models;
 

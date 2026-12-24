@@ -1,3 +1,4 @@
+import { Mock, afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter, Context, ModelService } from "@decaf-ts/core";
@@ -80,7 +81,7 @@ function deps(
     },
     agents: {
       agentStatus: () => undefined,
-      runTurn: jest.fn(async () => undefined),
+      runTurn: vi.fn(async () => undefined),
     },
     turnTracking: interruptedTracking(),
     context: pluginContext(),
@@ -189,7 +190,7 @@ describe("session auto-resume service (unit)", () => {
     await seedState(false);
     await seedMarker(sessionId);
     const dependency = deps();
-    const runTurn = dependency.agents.runTurn as jest.Mock;
+    const runTurn = dependency.agents.runTurn as Mock;
     const instance = service();
     instance.attach(dependency);
 
@@ -211,7 +212,7 @@ describe("session auto-resume service (unit)", () => {
     await seedState(false);
     await seedMarker(sessionId);
     const dependency = deps();
-    const runTurn = dependency.agents.runTurn as jest.Mock;
+    const runTurn = dependency.agents.runTurn as Mock;
     const instance = service({ policy: "resume", unsettledPolicy: "off" });
     instance.attach(dependency);
 
@@ -224,7 +225,7 @@ describe("session auto-resume service (unit)", () => {
   });
 
   it("stays unsettled for the settle window and settles once it elapses", async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const instance = service({ settleMs: 5_000 });
       instance.attach(deps());
@@ -232,26 +233,26 @@ describe("session auto-resume service (unit)", () => {
       await instance.start();
       expect(await instance.settleState()).toBe(false);
 
-      await jest.advanceTimersByTimeAsync(4_999);
+      await vi.advanceTimersByTimeAsync(4_999);
       await (instance as unknown as { writeQueue: Promise<unknown> }).writeQueue;
       expect(await instance.settleState()).toBe(false);
 
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       await (instance as unknown as { writeQueue: Promise<unknown> }).writeQueue;
       expect(await instance.settleState()).toBe(true);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
   it("re-arms the settle window on a restoration started from a decision", async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const sessionId = "decided-session";
       await seedState(true);
       await seedMarker(sessionId);
       const dependency = deps();
-      const runTurn = dependency.agents.runTurn as jest.Mock;
+      const runTurn = dependency.agents.runTurn as Mock;
       const instance = service({
         policy: "ask",
         unsettledPolicy: "ask",
@@ -264,22 +265,22 @@ describe("session auto-resume service (unit)", () => {
         { sessionId, status: "awaiting-decision" },
       ]);
 
-      await jest.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(5_000);
       await (instance as unknown as { writeQueue: Promise<unknown> }).writeQueue;
       expect(await instance.settleState()).toBe(true);
 
       await instance.decide({ resume: [sessionId] });
-      await jest.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
       await (instance as unknown as { writeQueue: Promise<unknown> }).writeQueue;
 
       expect(await instance.settleState()).toBe(false);
       expect(runTurn).toHaveBeenCalledTimes(1);
 
-      await jest.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(5_000);
       await (instance as unknown as { writeQueue: Promise<unknown> }).writeQueue;
       expect(await instance.settleState()).toBe(true);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
@@ -290,7 +291,7 @@ describe("session auto-resume service (unit)", () => {
 
     let inFlight = 0;
     let maxInFlight = 0;
-    const runTurn = jest.fn(async () => {
+    const runTurn = vi.fn(async () => {
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
       await new Promise((resolve) => setTimeout(resolve, 25));

@@ -5,6 +5,7 @@
  * fails closed, an unavailable runner rejects before the process starts, and
  * the default (plugin-disabled) policy stays logical-only.
  */
+import { afterEach, beforeAll, beforeEach, describe } from "vitest";
 import "reflect-metadata";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";

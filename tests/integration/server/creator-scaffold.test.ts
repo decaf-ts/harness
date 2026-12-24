@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { scaffoldFiles } from "../../../plugins/creator/src/backend/console/scaffold";
+import { linkHostModules, scaffoldFiles } from "../../../plugins/creator/src/backend/console/scaffold";
 import { removeDir } from "../../unit/core/tools/support";
 import { postJson, request, SERVER_FIXTURES_ROOT, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
@@ -32,16 +32,20 @@ const PLUGINS = {
 const directory = (id: string) => join(root, "plugins", id);
 
 /** Runs a tool of the harness inside a generated package, with the output in the error when it fails. */
-function run(id: string, script: string, ...args: string[]): void {
+function runIn(cwd: string, label: string, script: string, ...args: string[]): void {
   try {
     execFileSync(process.execPath, [join(modules, script), ...args], {
-      cwd: directory(id),
-      env: { ...process.env, NODE_OPTIONS: "--experimental-vm-modules" },
+      cwd,
+      env: { ...process.env, NODE_OPTIONS: "" },
       stdio: "pipe",
     });
   } catch (error: any) {
-    throw new Error(`${id}: ${script}\n${error.stdout}\n${error.stderr}`, { cause: error });
+    throw new Error(`${label}: ${script}\n${error.stdout}\n${error.stderr}`, { cause: error });
   }
+}
+
+function run(id: string, script: string, ...args: string[]): void {
+  runIn(directory(id), id, script, ...args);
 }
 
 describe("harness server integration: a scaffolded plugin", () => {
@@ -66,7 +70,21 @@ describe("harness server integration: a scaffolded plugin", () => {
 
   it.each(Object.keys(PLUGINS))("%s typechecks, builds and passes its own tests", (id) => {
     run(id, "typescript/bin/tsc", "-p", "tsconfig.json");
-    run(id, "jest/bin/jest.js", "--config", "jest.config.cjs", "--runInBand");
+    run(id, "vitest/vitest.mjs", "run", "--config", "vitest.config.ts");
+  });
+
+  it("tests a scaffolded plugin outside the repository through the host modules link", async () => {
+    const outside = mkdtempSync(join(tmpdir(), "creator-scaffold-outside-"));
+    try {
+      for (const [path, content] of Object.entries(scaffoldFiles({ name: "outside-test", parts: PLUGINS.notes }))) {
+        mkdirSync(dirname(join(outside, path)), { recursive: true });
+        writeFileSync(join(outside, path), content);
+      }
+      await linkHostModules(outside);
+      runIn(outside, "outside-test", "vitest/vitest.mjs", "run", "--config", "vitest.config.ts");
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   /** One Node process of the fixture on a data folder outside the repository. */

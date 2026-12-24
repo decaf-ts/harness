@@ -41,8 +41,8 @@
     "build": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs --passWithNoTests",
-    "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
+    "test": "vitest run --root ../.. plugins/chat/tests --passWithNoTests --maxWorkers=16",
+    "test:unit": "vitest run --root ../.. plugins/chat/tests/unit --passWithNoTests --maxWorkers=16",
     "lint": "eslint ."
   },
   "keywords": [

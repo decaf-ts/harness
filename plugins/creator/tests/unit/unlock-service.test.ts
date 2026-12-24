@@ -6,6 +6,7 @@
  * provider replacement, rate limiting, and sentinel-key hygiene.
  */
 
+import { afterEach, beforeEach, describe, expect } from "vitest";
 import crypto from "node:crypto";
 import {
   CREATOR_UNLOCK_RATE_LIMIT,
@@ -159,7 +160,7 @@ describe("CreatorUnlockService environment boot", () => {
   it("logs one info line, stays locked, and never calls registerProvider when no key is present", async () => {
     configure(service, registry, { environment: {} });
     const logged: string[] = [];
-    const spy = jest
+    const spy = vi
       .spyOn(console, "log")
       .mockImplementation((...args: unknown[]) => {
         logged.push(args.map((entry) => String(entry)).join(" "));
@@ -274,12 +275,12 @@ describe("CreatorUnlockService runtime unlock and lock", () => {
   it("never writes a sentinel key to the log sink on a failed unlock", async () => {
     const sentinel = `SENTINEL_${crypto.randomBytes(18).toString("hex")}`;
     const captured: string[] = [];
-    const logSpy = jest
+    const logSpy = vi
       .spyOn(console, "log")
       .mockImplementation((...args: unknown[]) =>
         captured.push(args.map((entry) => String(entry)).join(" "))
       );
-    const warnSpy = jest
+    const warnSpy = vi
       .spyOn(console, "warn")
       .mockImplementation((...args: unknown[]) =>
         captured.push(args.map((entry) => String(entry)).join(" "))

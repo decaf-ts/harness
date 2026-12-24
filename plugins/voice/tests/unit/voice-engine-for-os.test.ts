@@ -1,3 +1,4 @@
+import { describe, expect } from "vitest";
 import "reflect-metadata";
 import { buildForOsConfig, captureEnvironment, transcribeWithForOs } from "../../src/backend/engines/for-os.js";
 import type { VoiceEngineInput } from "../../src/backend/engines/for-os.js";

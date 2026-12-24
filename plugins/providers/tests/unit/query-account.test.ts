@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { Adapter } from "@decaf-ts/core";
 import type { RamAdapter } from "@decaf-ts/core/ram";
@@ -20,7 +21,7 @@ import {
   resetProviderPersistenceCaches,
 } from "./support";
 
-jest.setTimeout(60_000);
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const KEY = "fake-key-1234567890";
 const NEW_KEY = "fake-key-0987654321";
@@ -57,7 +58,7 @@ describe("ProvidersService accounts", () => {
   /** Moves the clock without running any timer. */
   const clock = () => {
     const start = Date.now();
-    const now = jest.spyOn(Date, "now").mockReturnValue(start);
+    const now = vi.spyOn(Date, "now").mockReturnValue(start);
     return { start, at: (ms: number) => void now.mockReturnValue(start + ms) };
   };
 
@@ -72,7 +73,7 @@ describe("ProvidersService accounts", () => {
     service = new ProvidersService();
     await service.attach({ llm: newSelector(), bus: new FakeBus(), secrets });
     const binding = { id: "b1", key: SECRET, secretRef: `secretRef:${SECRET}`, provider: "acc" };
-    jest.spyOn(service as any, "credentialBindings").mockReturnValue({
+    vi.spyOn(service as any, "credentialBindings").mockReturnValue({
       list: async () => [],
       get: async () => binding,
       create: async () => binding,
@@ -88,8 +89,8 @@ describe("ProvidersService accounts", () => {
   });
 
   afterEach(async () => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     service.dispose();
     await provider.close();
     await adapter.shutdown();
@@ -153,7 +154,7 @@ describe("ProvidersService accounts", () => {
       };
       const timeouts: Array<() => void> = [];
       const real = globalThis.setTimeout;
-      const spy = jest.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms: number) =>
+      const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms: number) =>
         ms === 15_000 ? void timeouts.push(run) : real(run, ms)) as never);
       const before = provider.seen.length;
       const asked = service.queryAccount("acc", { path });
@@ -169,7 +170,7 @@ describe("ProvidersService accounts", () => {
   it("C15 never shows the key or the headers", async () => {
     const lines: string[] = [];
     for (const method of ["log", "info", "debug", "warn", "error", "trace"] as const) {
-      jest.spyOn(console, method).mockImplementation((...parts) => void lines.push(parts.map(String).join(" ")));
+      vi.spyOn(console, method).mockImplementation((...parts) => void lines.push(parts.map(String).join(" ")));
     }
     const level = Logging.getConfig().level;
     Logging.setConfig({ level: LogLevel.silly });

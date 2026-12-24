@@ -1,3 +1,4 @@
+import { beforeAll, beforeEach, describe, expect } from "vitest";
 import "reflect-metadata";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import manifest from "../../package.json";

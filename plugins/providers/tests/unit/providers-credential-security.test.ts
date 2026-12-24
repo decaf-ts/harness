@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
@@ -143,7 +144,7 @@ describe("ProvidersService credential binding security", () => {
     });
     const name = `HARNESS_PROVIDER_${Buffer.from(providerId).toString("hex").toUpperCase()}_API_KEY`;
     const binding = { id: "b1", key: name, secretRef: `secretRef:${name}`, provider: providerId };
-    jest.spyOn(service as any, "credentialBindings").mockReturnValue({
+    vi.spyOn(service as any, "credentialBindings").mockReturnValue({
       list: async () => [],
       get: async () => binding,
       create: async () => binding,
@@ -279,7 +280,7 @@ describe("ProvidersService credential binding security", () => {
       const repo = (service as any).repo();
       const write = repo.update.bind(repo);
       let writes = 0;
-      const update = jest.spyOn(repo, "update").mockImplementation((async (...args: unknown[]) => {
+      const update = vi.spyOn(repo, "update").mockImplementation((async (...args: unknown[]) => {
         writes += 1;
         if (step === "the row without its reference" && writes === 1) throw new Error("disk");
         if (step === "the row with the new address" && writes === 2) throw new Error("disk");
@@ -341,7 +342,7 @@ describe("ProvidersService credential binding security", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     let writes = 0;
-    jest.spyOn(repo, "update").mockImplementation((async (...args: unknown[]) => {
+    vi.spyOn(repo, "update").mockImplementation((async (...args: unknown[]) => {
       if (writes++ === 0) await held;
       return write(...args);
     }) as never);
@@ -383,7 +384,7 @@ describe("ProvidersService credential binding security", () => {
       ProviderValidationError
     );
 
-    const fetchImpl = jest.fn(
+    const fetchImpl = vi.fn(
       async () =>
         new Response(JSON.stringify({ data: [] }), {
           status: 200,
@@ -473,7 +474,7 @@ describe("ProvidersService credential binding security", () => {
     );
     expect(created.hasCredential).toBe(true);
 
-    const fetchImpl = jest.fn(
+    const fetchImpl = vi.fn(
       async () =>
         new Response(JSON.stringify({ data: [] }), {
           status: 200,
@@ -557,7 +558,7 @@ describe("ProvidersService credential binding security", () => {
       ProviderValidationError
     );
 
-    const fetchImpl = jest.fn(
+    const fetchImpl = vi.fn(
       async () =>
         new Response(JSON.stringify({ data: [] }), {
           status: 200,

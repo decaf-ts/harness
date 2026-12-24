@@ -1,5 +1,5 @@
+import { beforeAll, describe, expect, vi } from "vitest";
 import "reflect-metadata";
-import { jest } from "@jest/globals";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
 import manifest from "../../package.json";
@@ -88,7 +88,7 @@ describe("dummy settings", () => {
 
   it("fill the fields an older row does not have, and save them", async () => {
     const { repo } = settings as unknown as { repo(): { read(id: string): Promise<unknown> } };
-    const read = jest.spyOn(repo.call(settings), "read").mockResolvedValue({ id: "dummy", reply: "old", repeat: 2 });
+    const read = vi.spyOn(repo.call(settings), "read").mockResolvedValue({ id: "dummy", reply: "old", repeat: 2 });
     expect(await settings.get()).toMatchObject({ reply: "old", letters: "asTyped", lines: false });
     await settings.update({ repeat: 1 });
     read.mockRestore();

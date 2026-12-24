@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { describe, it, vi } from "vitest";
 import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -7,18 +8,18 @@ import { CostRow } from "../../../../src/backend/core/cost/CostRow";
 import { bootWorkflowUnit, type WorkflowUnit } from "./fs-support";
 
 /**
- * One side of the cross-process resume race. Executed by Jest in its own OS
- * process (the `jest.worker.config.cjs` config), so this worker's module-level
+ * One side of the cross-process resume race. Executed by Vitest in its own OS
+ * process (the `vitest.worker.config.ts` config), so this worker's module-level
  * `RESUME_LOCKS` map is a different instance from the other worker's. Both boot
  * the filesystem adapter on the same `PERSISTENCE__ROOT`.
  */
 // Generous for a CI runner that is simultaneously executing the rest of the
 // suite: the parent kills a stuck worker well before this, and the resume call
 // itself is bounded by RESUME_DEADLINE_MS so a real hang still records a result.
-jest.setTimeout(200000);
+vi.setConfig({ testTimeout: 200000, hookTimeout: 200000 });
 
 // Bound the shared-lock resume so a genuine cross-process deadlock writes a
-// terminal result file instead of letting Jest's own timeout abort the worker
+// terminal result file instead of letting Vitest's own timeout abort the worker
 // with no outcome for the parent to read.
 const RESUME_DEADLINE_MS = 150000;
 

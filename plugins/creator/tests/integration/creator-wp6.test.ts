@@ -1,3 +1,4 @@
+import { describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
@@ -215,7 +216,7 @@ const directSandbox = {
 };
 
 describe("creator WP6 pipeline", () => {
-  jest.setTimeout(120000);
+  vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
   it("materializes files proposals, persists only hashes, and builds them", async () => {
     const harness = await boot("files");

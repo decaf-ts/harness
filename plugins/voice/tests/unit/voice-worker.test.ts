@@ -1,3 +1,4 @@
+import { afterEach, beforeAll, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
@@ -14,7 +15,7 @@ describe("voice local engines", () => {
   });
 
   afterEach(async () => {
-    jest.useRealTimers();
+    vi.useRealTimers();
     await stack.close();
   });
 
@@ -67,16 +68,16 @@ describe("voice local engines", () => {
   it("C10 loads the model once for a dictation", async () => {
     await start({});
     stack.engines.control({ text: ["one", "two", "three"] });
-    jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "process.hrtime", "captureStackTrace", "requestAnimationFrame", "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback", "performance", "Date"] });
     const answers = await Promise.all([1, 2, 3].map(() => stack.transcription.transcribe(piece(), signal())));
     expect(answers.map((answer) => answer.text)).toEqual(["one", "two", "three"]);
     const pids = new Set(stack.engines.calls().map((call) => call.pid));
     expect([pids.size, loads().length]).toEqual([1, 1]);
     const [pid] = pids;
-    await jest.advanceTimersByTimeAsync(59_000);
+    await vi.advanceTimersByTimeAsync(59_000);
     expect(() => process.kill(pid!, 0)).not.toThrow();
-    await jest.advanceTimersByTimeAsync(1_000);
-    jest.useRealTimers();
+    await vi.advanceTimersByTimeAsync(1_000);
+    vi.useRealTimers();
     expect(await gone(pid!)).toBe(true);
   });
 

@@ -242,4 +242,4 @@ values only.
 and fs adapters rather than internal mocks. Reporting uses
 `@decaf-ts/utils/tests` (`itReportsOnFailure`/`ReportExpect`). Tool and skill
 suites use real fixture workspaces, real subprocesses, and real `fs.watch`; no
-`jest.mock` of internal units.
+`vi.mock` of internal units.

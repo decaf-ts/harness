@@ -6,6 +6,7 @@
  * `SKILL.md`.
  */
 
+import { afterEach, describe, expect } from "vitest";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

@@ -7,8 +7,9 @@
  * import boundary. Nest decorators are inert for this unit test.
  */
 
-jest.mock("@decaf-ts/for-nest", () => ({ expose: () => () => undefined }));
-jest.mock("@nestjs/common", () => {
+import { beforeEach, describe, expect, vi } from "vitest";
+vi.mock("@decaf-ts/for-nest", () => ({ expose: () => () => undefined }));
+vi.mock("@nestjs/common", () => {
   const methodDecorator =
     () =>
     (_target: unknown, _property: string, descriptor: PropertyDescriptor) =>

@@ -9,9 +9,10 @@
  * under test. No server is booted.
  */
 
-let mockCapturedModuleOptions: Record<string, any> | undefined;
+import { describe, expect, vi } from "vitest";
+const state = vi.hoisted(() => ({ options: undefined as Record<string, any> | undefined }));
 
-jest.mock("@nestjs/common", () => {
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property?: string,
@@ -48,7 +49,7 @@ jest.mock("@nestjs/common", () => {
   };
 });
 
-jest.mock("@decaf-ts/for-nest", () => {
+vi.mock("@decaf-ts/for-nest", () => {
   function Service(...args: any[]) {
     void args;
     return (target: unknown, key?: string, index?: number) => {
@@ -67,7 +68,7 @@ jest.mock("@decaf-ts/for-nest", () => {
     },
     getModuleFor: () => ({
       forRoot: (_flavour: string, options: Record<string, any>) => {
-        mockCapturedModuleOptions = options;
+        state.options = options;
         return {};
       },
     }),
@@ -81,15 +82,15 @@ import { createHarnessServerModule } from "../../../../src/backend/server/module
 
 describe("creator console generated-route exposure", () => {
   it("keeps CreatorRequest and CreatorAuditEvent off the generated CRUD routes", () => {
-    mockCapturedModuleOptions = undefined;
+    state.options = undefined;
 
     createHarnessServerModule({
       decaf: {} as any,
       flavour: "test",
     });
 
-    expect(mockCapturedModuleOptions).toBeDefined();
-    expect(mockCapturedModuleOptions?.controllerExposure).toMatchObject({
+    expect(state.options).toBeDefined();
+    expect(state.options?.controllerExposure).toMatchObject({
       CreatorRequest: false,
       CreatorAuditEvent: false,
     });

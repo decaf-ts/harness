@@ -5,6 +5,7 @@
  * merge, detail paths, and lookup by id / package name.
  */
 
+import { describe, expect } from "vitest";
 import {
   MARKETPLACE_CATALOG_ENTRIES,
   MARKETPLACE_CATALOG_REVISION,

@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect } from "vitest";
 import "reflect-metadata";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { DUMMY_NOTE_MAX_LENGTH, DUMMY_NOTES_LIMIT, DummyNotesService } from "../../src/index";

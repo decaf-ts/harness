@@ -1,3 +1,4 @@
+import { afterEach, describe, expect } from "vitest";
 import "reflect-metadata";
 import { ACCOUNT_VARIABLES, MODEL_VARIABLES } from "../../../src/cli/backend/claude/environment";
 import { openBench, type CliBench } from "./support";

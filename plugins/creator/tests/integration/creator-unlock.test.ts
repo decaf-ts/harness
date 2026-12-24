@@ -8,8 +8,9 @@
  * event or status leaks the key.
  */
 
-jest.mock("@decaf-ts/for-nest", () => ({ expose: () => () => undefined }));
-jest.mock("@nestjs/common", () => {
+import { afterEach, describe, expect, vi } from "vitest";
+vi.mock("@decaf-ts/for-nest", () => ({ expose: () => () => undefined }));
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property: string,
