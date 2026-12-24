@@ -319,6 +319,6 @@ Proof: run outside | ✓ main.component.spec.ts
 
 - **Settled mid-build:** none
 - **Dispatched:** none yet
-- **Boundary:** workspaces: C1 closed at `43889f2b`; memory: C2 to C5 closed at `1333e091`; skills: C6 to C11 closed at `684a3bd2`; git: C12 to C18 closed at `e16a56cd`; each implementer writes here the checks it closed and the sha
+- **Boundary:** workspaces: C1 closed at `43889f2b`; memory: C2 to C5 closed at `1333e091`; skills: C6 to C11 closed at `684a3bd2`; git: C12 to C18 closed at `e16a56cd`; core: C19 to C24 closed at `d226c085`; each implementer writes here the checks it closed and the sha
 - **Abandoned:** none
 - **Walked:** not by an agent - the owner validates each plugin in the application

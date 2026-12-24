@@ -49,6 +49,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer skills: not available
 - implementer git: not available
 - reviewer git: not available
+- implementer core: not available
 
 ## S1 - workspaces
 
@@ -306,6 +307,39 @@ Flagged for the owner: none.
 ## S5 - core
 
 ### Implementer
+
+Commits: `d226c085` (slice).
+
+Files:
+- `plugins/core/src/ui/components/settings/form/form.component.spec.ts`: new; C20 to C22, the form drawn by the renderer as the settings pages do, over a model of the spec.
+- `plugins/core/src/ui/components/settings/preview/preview.component.spec.ts`: new; C23 and C24, the preview mounted alone, one mount for each way of closing.
+- `plugins/core/src/ui/components/settings/form/README.md`, `.../preview/README.md`: the proof lines name the specs.
+- `tests/unit/structure/plugin-structure.test.ts`: `core` left `PENDING`.
+
+Checks:
+
+- C19: `core` not in `PENDING` (command exit 0); run struct: `✓ every plugin of the folder follows the rules, but for the pending ones (1033 ms)`, `Tests: 111 passed, 111 total`.
+- C20 to C24, run core: `Test Files 20 passed (20)`, `Tests 96 passed (96)`, `Errors 3 errors`, exit 1. The 3 errors are the known ones, all from `section.component.spec.ts`.
+
+```
+✓preview/preview.component.spec.ts > DcfHarnessSettingsPreviewComponent > C23 shows the source as text 62ms
+✓preview/preview.component.spec.ts > DcfHarnessSettingsPreviewComponent > C24 closes in three ways 37ms
+✓form/form.component.spec.ts > DcfHarnessSettingsFormComponent > C20 says when a value is ready 86ms
+✓form/form.component.spec.ts > DcfHarnessSettingsFormComponent > C21 keeps its button without autosave 27ms
+✓form/form.component.spec.ts > DcfHarnessSettingsFormComponent > C22 draws the fields asked for, behind their gate 17ms
+```
+
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`; the one is the known `usage plugin structure > C48`.
+- Build: root `tsc` 0, frontend `tsc` app 0 and spec 0, the `eslint` line of `checks.md` 0.
+
+Can it fail (component put back after each; no component file in the diff):
+- C20: `event.target instanceof HTMLInputElement` changed to `true` in `form.component.ts` → C20 red.
+- C21: `if (this.autosave()) this.commitEvent.emit();` changed to `this.commitEvent.emit();` in `form.component.ts` → C21 red.
+- C22: `[gate]="gate() ?? ''"` changed to `[gate]="''"` in `form.component.html` → C22 red. A first mutation (`return fields` to `return false` in `form.component.ts`) printed no test result and is not counted.
+- C23: `>{{ content() }}</pre>` changed to `[innerHTML]="content()"></pre>` in `preview.component.html` → C23 red.
+- C24: `(openChange)="closed.emit()"` removed from `preview.component.html` → C24 red.
+
+Deviations: none. Flagged decisions: none. Bugs filed: none. The run of the form specs prints the Angular forms warning about the `disabled` attribute on stderr; no test or component was changed for it. `PARITY.md` searched for `form.component`, `preview.component`, `settings/form`, `settings/preview`: nothing stale. `plugins/core/AGENTS.md` Tests section already says specs live beside the components. Simpler: one entry less in `PENDING`; the two components every settings page uses are guarded on their own. Documented symbols: module JSDoc of both spec files; no component comment changed.
 
 ### Reviewer
 
