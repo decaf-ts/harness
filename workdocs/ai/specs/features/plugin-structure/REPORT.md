@@ -50,6 +50,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer git: not available
 - reviewer git: not available
 - implementer core: not available
+- reviewer core: not available
 
 ## S1 - workspaces
 
@@ -342,6 +343,23 @@ Can it fail (component put back after each; no component file in the diff):
 Deviations: none. Flagged decisions: none. Bugs filed: none. The run of the form specs prints the Angular forms warning about the `disabled` attribute on stderr; no test or component was changed for it. `PARITY.md` searched for `form.component`, `preview.component`, `settings/form`, `settings/preview`: nothing stale. `plugins/core/AGENTS.md` Tests section already says specs live beside the components. Simpler: one entry less in `PENDING`; the two components every settings page uses are guarded on their own. Documented symbols: module JSDoc of both spec files; no component comment changed.
 
 ### Reviewer
+
+Verdict: APPROVED (first round). Reviewed `d226c085` and `da1dcefa`.
+
+- C19: command exit 0; struct 111/111.
+- C20 to C24: run core 96/96, `Test Files 20 passed (20)`, each named test green; exit 1 from the 3 known unhandled errors, all from `section.component.spec.ts`.
+- `tests/unit/structure/`: 284/285, only the known `usage plugin structure > C48`. `tsc` (root, app, spec) and the `eslint` line: 0.
+- Scope: `plugin-rules.ts` and `plugins/voice` unchanged since the base, only the `core` entry left `PENDING`, no component changed. No sensitive data.
+- `code-reviewer` scripts: 90/100, approve.
+- Can it fail, each restored with `git checkout`, none on the lines the implementer broke:
+  - `form.component.ts`, `fields` filter dropped: C22 red (`length of 2 but got 3`).
+  - `form.component.html`, `(keydown.enter)` removed: C20 red (`expected 1 to be 2`).
+  - `preview.component.html`, `[description]="path()"` removed: C23 red.
+  - `preview.component.html`, `(clickEvent)="closed.emit()"` removed: C24 red (`called 0 times`).
+
+Refusing findings: none. Flagged decisions: none.
+
+Notes: C20 stands for "leaving the field" with a synthetic `change` event, which is what a browser fires when an edited field is left.
 
 ## S6 - creator
 
