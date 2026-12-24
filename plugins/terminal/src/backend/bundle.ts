@@ -9,15 +9,8 @@ import type {
 import { TerminalInteraction } from "../shared/models/TerminalInteraction";
 import { TerminalSettings } from "../shared/models/TerminalSettings";
 import { TerminalInteractionService } from "./services/TerminalInteractionService";
-import {
-  TERMINAL_QUESTION_PROVIDER_ID,
-  TerminalQuestionsService,
-  tagVerifiedQuestionProvider,
-  type TerminalQuestionProvider,
-} from "./services/TerminalQuestionsService";
 import { TerminalApprovalService } from "./services/TerminalApprovalService";
 import { TerminalSurfaceService } from "./services/TerminalSurfaceService";
-import { AskUserQuestionTool } from "./tools/ask-user-question.tool";
 import { TerminalController } from "./http/TerminalController";
 import { TerminalSettingsController } from "./http/TerminalSettingsController";
 import { TerminalPtyService } from "./pty/TerminalPtyService";
@@ -27,7 +20,6 @@ import { createTerminalTools } from "./tools/terminal.tools";
 import { BOTTOM_TERMINAL_PREFIX } from "../shared/live";
 
 void TerminalInteractionService;
-void TerminalQuestionsService;
 void TerminalApprovalService;
 void TerminalSurfaceService;
 void TerminalPtyService;
@@ -73,9 +65,6 @@ export const terminalBundle: TerminalHarnessBundle = {
     const interactions = Service.get<TerminalInteractionService>(
       "harness-terminal-interactions"
     );
-    const questions = Service.get<TerminalQuestionsService>(
-      "harness-terminal-questions"
-    );
     const approvals = Service.get<TerminalApprovalService>(
       "harness-terminal-approvals"
     );
@@ -94,27 +83,6 @@ export const terminalBundle: TerminalHarnessBundle = {
 
     const stored = await storedSettings.get(ctx.context);
     storedSettings.applyLive(stored, ctx.context);
-
-    let seatAction = "disabled";
-    if (stored.questionsEnabled) {
-      ctx.effect(
-        ctx.tools.register(new AskUserQuestionTool(questions), ctx.context)
-      );
-      const provider: TerminalQuestionProvider = {
-        id: TERMINAL_QUESTION_PROVIDER_ID,
-        ask: (request, options, ...args) =>
-          questions.askAsProvider(request, options, ...args),
-      };
-      tagVerifiedQuestionProvider(provider);
-      const seat = questions.registerProvider(provider);
-      seatAction = seat.action;
-      if (!seat.claimed) {
-        log.error(
-          `Terminal user-question provider seat was not claimed; incumbent "${seat.incumbentId}" keeps answering model questions`,
-          { action: seat.action, verified: seat.verified }
-        );
-      }
-    }
 
     const previous = ctx.tools.settings(ctx.context);
     ctx.tools.configure(
@@ -206,10 +174,7 @@ export const terminalBundle: TerminalHarnessBundle = {
     }
 
     log.info("Registered terminal harness bundle", {
-      questions: stored.questionsEnabled,
-      questionTimeoutMs: stored.questionTimeoutMs,
       approvalTimeoutMs: stored.approvalTimeoutMs,
-      seat: seatAction,
     });
   },
 };

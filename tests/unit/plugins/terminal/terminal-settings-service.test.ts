@@ -62,8 +62,6 @@ describe("terminal settings service", () => {
     expect(initial).toEqual({
       id: "terminal",
       enabled: true,
-      questionsEnabled: true,
-      questionTimeoutMs: 300_000,
       approvalEnabled: true,
       approvalTimeoutMs: 300_000,
       surfaceEnabled: true,
@@ -80,8 +78,6 @@ describe("terminal settings service", () => {
     const dispose = settings.onChange((next) => listeners.push(next));
 
     const patch = {
-      questionsEnabled: false,
-      questionTimeoutMs: 1234,
       approvalEnabled: false,
       approvalTimeoutMs: 4321,
       surfaceEnabled: false,
@@ -106,14 +102,14 @@ describe("terminal settings service", () => {
     });
 
     expect(approvals.enabled).toBe(false);
-    const session = await openSession(context.sessions, "settings question");
+    const session = await openSession(context.sessions, "settings approval");
     const interaction = await interactions.create({
       sessionId: session.sessionId,
-      kind: "question",
-      payload: { questions: [{ question: "Timed?" }] },
+      kind: "approval",
+      payload: { toolName: "shell" },
     });
     expect(interaction.expiresAt).toBeDefined();
-    expect((interaction.expiresAt as number) - interaction.createdAt).toBe(1234);
+    expect((interaction.expiresAt as number) - interaction.createdAt).toBe(4321);
 
     for (const fontSize of [9, 21, 0, 12.5, "12"]) {
       await expect(settings.update({ fontSize } as any)).rejects.toMatchObject({
@@ -124,7 +120,7 @@ describe("terminal settings service", () => {
       settings.update({ unknownField: true } as any)
     ).rejects.toBeInstanceOf(TerminalError);
     await expect(
-      settings.update({ questionTimeoutMs: -1 })
+      settings.update({ approvalTimeoutMs: -1 })
     ).rejects.toMatchObject({ code: 400 });
   });
 

@@ -231,6 +231,7 @@ export class ToolRegistry extends Service {
   protected secrets!: SessionSecretService;
 
   private readonly tools = new Map<string, Tool>();
+  private readonly aliases = new Map<string, Tool>();
   private config: ToolRegistryConfig = defaultToolRegistryConfig();
   private guardDisposer?: () => void;
 
@@ -350,10 +351,25 @@ export class ToolRegistry extends Service {
         `Tool "${tool.name}" is already registered; dispose the previous registration first`
       );
     }
+    const aliases = [...new Set(tool.aliases ?? [])];
+    for (const alias of aliases) {
+      if (
+        !alias ||
+        alias === tool.name ||
+        this.tools.has(alias) ||
+        this.aliases.has(alias)
+      ) {
+        throw new HarnessError(
+          `Tool "${tool.name}" cannot register alias "${String(alias)}"`
+        );
+      }
+    }
     this.tools.set(tool.name, tool);
+    for (const alias of aliases) this.aliases.set(alias, tool);
     this.ensureGuard();
     log.debug(`Registered tool "${tool.name}"`, {
       requiresApproval: tool.requiresApproval === true,
+      ...(aliases.length ? { aliases } : {}),
     });
 
     let disposed = false;
@@ -362,6 +378,9 @@ export class ToolRegistry extends Service {
       disposed = true;
       if (this.tools.get(tool.name) === tool) {
         this.tools.delete(tool.name);
+      }
+      for (const alias of aliases) {
+        if (this.aliases.get(alias) === tool) this.aliases.delete(alias);
       }
     };
   }
@@ -374,7 +393,7 @@ export class ToolRegistry extends Service {
    */
   has(name: string, ...args: MaybeContextualArg<any>): boolean {
     const { log } = this.logCtx(withHarnessContext(args), this.has);
-    const present = this.tools.has(name);
+    const present = this.tools.has(name) || this.aliases.has(name);
     log.debug(`Tool "${name}" is ${present ? "registered" : "missing"}`);
     return present;
   }
@@ -388,7 +407,7 @@ export class ToolRegistry extends Service {
   get(name: string, ...args: MaybeContextualArg<any>): Tool | undefined {
     const { log } = this.logCtx(withHarnessContext(args), this.get);
     log.debug(`Resolving tool "${name}"`);
-    return this.tools.get(name);
+    return this.tools.get(name) ?? this.aliases.get(name);
   }
 
   /**
@@ -491,7 +510,7 @@ export class ToolRegistry extends Service {
     ...args: MaybeContextualArg<any>[]
   ): Promise<ToolResult> {
     const started = Date.now();
-    const tool = this.tools.get(call.name);
+    const tool = this.tools.get(call.name) ?? this.aliases.get(call.name);
     let result: ToolResult;
     let granted: ToolExecutionContext["sandboxGrant"];
     let writeGrant: ToolExecutionContext["writeGrant"];
@@ -810,6 +829,17 @@ export class ToolRegistry extends Service {
     ) {
       throw new HarnessError(
         `Tool "${tool.name}" requires a JSON schema parameter object`
+      );
+    }
+    if (
+      tool.aliases !== undefined &&
+      (!Array.isArray(tool.aliases) ||
+        !tool.aliases.every(
+          (alias) => typeof alias === "string" && alias.length > 0
+        ))
+    ) {
+      throw new HarnessError(
+        `Tool "${tool.name}" aliases must be non-empty strings`
       );
     }
   }

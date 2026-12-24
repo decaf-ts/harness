@@ -7,16 +7,9 @@ import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import { TerminalInteractionService } from "../../../plugins/terminal/src/backend/services/TerminalInteractionService";
-import {
-  TerminalQuestionsService,
-  type TerminalQuestionProvider,
-} from "../../../plugins/terminal/src/backend/services/TerminalQuestionsService";
-import { AskUserQuestionTool } from "../../../plugins/terminal/src/backend/tools/ask-user-question.tool";
 import type { EventBus } from "../../../src/backend/core/events/EventBus";
 import type { InteractionService } from "../../../src/backend/core/interaction/InteractionService";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
-import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import {
   bootHarness,
@@ -53,7 +46,6 @@ describe("harness server integration: a secret answer", () => {
   let server: Awaited<ReturnType<typeof bootHarness>>;
   let base = "";
   let logs = "";
-  let removeTool: () => void;
   const requests: unknown[] = [];
 
   async function boot(): Promise<void> {
@@ -66,14 +58,6 @@ describe("harness server integration: a secret answer", () => {
       enabledPlugins: [],
     });
     base = serverUrl(server);
-    const questions = new TerminalQuestionsService();
-    questions.registerProvider({
-      id: "harness-terminal",
-      ask: (asked, options, ...args) => questions.askAsProvider(asked, options, ...args),
-    } satisfies TerminalQuestionProvider);
-    removeTool = Service.get<ToolRegistry>("harness-tools").register(
-      new AskUserQuestionTool(questions) as any
-    );
     const llm = Service.get<MockLlmService>("harness-llm-mock");
     const stream = llm.stream.bind(llm);
     vi.spyOn(llm, "stream").mockImplementation((...args: any[]) => {
@@ -108,12 +92,13 @@ describe("harness server integration: a secret answer", () => {
 
   const pendingOf: Record<string, (id: string) => Promise<any[]>> = {
     ask_user: (id) => Service.get<InteractionService>("harness-interactions").listPending(id),
-    ask_user_question: async (id) => new TerminalInteractionService().pendingFor(id),
+    ask_user_question: (id) => Service.get<InteractionService>("harness-interactions").listPending(id),
   };
   const submitTo: Record<string, (id: string, answer: any) => Promise<any>> = {
     ask_user: (id, answer) =>
       Service.get<InteractionService>("harness-interactions").submit(id, { answer }),
-    ask_user_question: (id, answer) => new TerminalInteractionService().submit(id, { answer }),
+    ask_user_question: (id, answer) =>
+      Service.get<InteractionService>("harness-interactions").submit(id, { answer }),
   };
 
   async function turn(sessionId: string, content: string): Promise<void> {
@@ -189,9 +174,7 @@ describe("harness server integration: a secret answer", () => {
       expect(contentsOf(root)).toContain("a note");
       expect(logs).toContain("HARNESS_SECRET_1");
 
-      const read = Service.get<any>(
-        tool === "ask_user" ? "harness-interactions" : "harness-terminal-interactions"
-      );
+      const read = Service.get<any>("harness-interactions");
       for (const [place, text] of Object.entries({
         files: contentsOf(root) + contentsOf(workspaceRoot),
         events: JSON.stringify(events),
@@ -222,11 +205,11 @@ describe("harness server integration: a secret answer", () => {
     expect(await pendingOf[tool](sessionId)).toEqual([]);
   });
 
-  it.each(["harness-interactions", "harness-terminal-interactions"])(
-    "%s takes one of two answers sent together, and never keeps the reason",
-    async (key) => {
+  it(
+    "harness-interactions takes one of two answers sent together, and never keeps the reason",
+    async () => {
       const sessionId = (await postJson<any>(`${base}/sessions`, { title: "twice" })).body.sessionId as string;
-      const interactions = Service.get<any>(key);
+      const interactions = Service.get<any>("harness-interactions");
       const asked = await interactions.create({
         sessionId,
         kind: "question",
@@ -262,7 +245,6 @@ describe("harness server integration: a secret answer", () => {
     expect(secrets.environment(sessionId)).toEqual({});
     await ask();
     expect(secrets.environment(sessionId)).toEqual({ HARNESS_SECRET_2: VALUE });
-    removeTool();
     await server.close();
     expect(secrets.environment(sessionId)).toEqual({});
     vi.mocked(Service.get<MockLlmService>("harness-llm-mock").stream).mockRestore();

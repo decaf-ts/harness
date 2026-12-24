@@ -1084,7 +1084,7 @@ function repairStrings(v: unknown, cap: number, strCap: number, indices?: number
       out.push(item.slice(0, strCap))
       indices?.push(index)
     } else if (item !== null && typeof item === 'object') {
-      // 兼容模型误用对象数组（如把 ask_user_question 的 {label,description}
+      // 兼容模型误用对象数组（如把 ask_user 的 {label,description}
       // 格式错用到 select/radio 的 options）——提取可读字段，而不是静默丢
       // 掉整个选项，让用户看到「选项没列举出来」的空列表。
       const o = item as Record<string, unknown>

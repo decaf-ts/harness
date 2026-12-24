@@ -480,6 +480,9 @@ export const baseBundle: HarnessBundle = {
     const guardMode: ToolGuardMode = resolveToolGuardMode();
     const tools: ToolRegistry = ctx.tools;
 
+    ctx.effect(
+      Service.get<TurnTrackingService>("harness-turn-tracking").attach(ctx.bus)
+    );
     ctx.effect(registerCheckpointEventType());
     ctx.effect(registerWorkingDirectoryEventTypes());
     ctx.effect(registerSessionTitleEventType());
@@ -938,7 +941,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     );
     ctx.effect(
       tools.register(
-        new AskUserQuestionTool(interactions, { name: "ask_user" }),
+        new AskUserQuestionTool(interactions),
         ctx.context
       )
     );

@@ -133,8 +133,13 @@ describe("harness server integration: terminal plugin discovery, activation and 
 
       const registry = await libService<LibToolRegistry>("harness-tools");
       report.assertToBeDefined(
-        registry.get("ask_user_question"),
-        "ask_user_question tool registered"
+        registry.get("ask_user"),
+        "core ask_user tool registered"
+      );
+      report.assertToBe(
+        "ask_user",
+        (registry.get("ask_user") as { name?: string } | undefined)?.name,
+        "core ask_user tool name"
       );
 
       const surface = await request<Array<Record<string, any>>>(

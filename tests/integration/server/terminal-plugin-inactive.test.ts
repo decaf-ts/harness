@@ -79,10 +79,25 @@ describe("harness server integration: terminal plugin stays disabled when not al
       report.assertToBe(false, listed?.enabled, "GET /plugins shows disabled");
 
       const registry = await libService<LibToolRegistry>("harness-tools");
+      report.assertToBeDefined(
+        registry.get("ask_user"),
+        "core ask_user tool stays with the terminal plugin off"
+      );
       report.assertToBe(
-        undefined,
+        registry.get("ask_user"),
         registry.get("ask_user_question"),
-        "ask_user_question tool absent"
+        "ask_user_question resolves to the core tool"
+      );
+      const questionsMissing = await libService<Record<string, any>>(
+        "harness-terminal-questions"
+      ).then(
+        () => false,
+        () => true
+      );
+      report.assertToBe(
+        true,
+        questionsMissing,
+        "terminal questions service absent"
       );
 
       const surface = await request<Record<string, any>>(

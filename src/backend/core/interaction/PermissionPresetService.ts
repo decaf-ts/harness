@@ -146,7 +146,6 @@ const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "skill",
   "harness_inspect",
   "ask_user",
-  "ask_user_question",
   "job_list",
   "job_output",
   "team_task_list",

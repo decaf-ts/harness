@@ -1,6 +1,6 @@
 ### Description
 
-Terminal front-door surface for the decaf harness: model-facing user questions, interactive approvals, and the web terminal surface
+Terminal front-door surface for the decaf harness: interactive approvals, the web terminal surface and the PTY panel (agent questions live in the core)
 
 Harness plugin that ports the required capability surface of the upstream
 `@deepseek-harness-tui/dsh-tui` 0.20.2 terminal front-door to the decaf harness.
@@ -12,10 +12,9 @@ a capability-surface port only; this package implements that surface.
 
 | Upstream seam | decaf implementation |
 |:--|:--|
-| `ask_user_question` backend / `UserQuestionService` | `ask_user_question` tool + `TerminalQuestionsService` (`harness-terminal-questions`); the model-facing tool blocks on a persisted `TerminalInteraction` until the web surface answers. |
-| User-question provider seat guard | `TerminalQuestionsService.registerProvider` keeps the upstream seat semantics: one provider, a private verification tag for the host provider, and a loud alert instead of a silent replacement for an unverified incumbent (a live `terminal/seat` alert on the EventBus). |
+| User questions (`UserQuestionService` + legacy provider seat) | Moved to the core: `ask_user` (hidden alias `ask_user_question`) over `InteractionService` and the always-mounted `/interactions` routes. The terminal plugin keeps no question service, provider seat or question tool; legacy `terminal/question` rows still read and settle through the routes below. |
 | Approval service (sandbox-escalation answerer) | `TerminalApprovalService` (`harness-terminal-approvals`) is wired as the `ToolRegistry` approval handler and preserves the existing `auto` / `ask` / `never` guard modes, failing closed on timeout, abort, cancellation, or a missing interaction. When enabled it replaces the approval broker as the guard's handler, so guarded-tool approvals use approval-kind `/terminal/interactions/:id/{answer,cancel}` rather than `/approvals/:id`. |
-| Interactive terminal front-door surface | `TerminalSurfaceService` (`harness-terminal-surface`) + `TerminalController` (`/terminal/interactions`) expose pending questions and approvals and accept answers/decisions. Approval-kind answers and cancellations require a verified human credential or single-use nonce (`401` on loopback without one) and record a server-derived actor; question-kind answers/cancels remain unauthenticated. Durable `terminal/question`, `terminal/approval`, `terminal/answer`, and `terminal/decision` events ride the existing session event stream (and therefore SSE). |
+| Interactive terminal front-door surface | `TerminalSurfaceService` (`harness-terminal-surface`) + `TerminalController` (`/terminal/interactions`) expose pending approvals and legacy question rows and accept answers/decisions. Approval-kind answers and cancellations require a verified human credential or single-use nonce (`401` on loopback without one) and record a server-derived actor; legacy question-kind answers/cancels remain unauthenticated. Durable `terminal/approval`, `terminal/decision`, and legacy `terminal/question`/`terminal/answer` events ride the existing session event stream (and therefore SSE). |
 | Preset/patch and plugin admission invariants | Kept at the decaf layer instead of ported code: allowlist-gated activation (`PluginLoaderService`), reversible bundle effects, and the seat guard above. |
 
 The reusable web components for questions and approvals live in `for-angular`
@@ -54,8 +53,6 @@ Config is read with `Environment.accumulate` under `TERMINAL__...`:
 
 | Variable | Default | Meaning |
 |:--|:--|:--|
-| `TERMINAL__QUESTIONS__ENABLED` | `true` | Mount the user-question seam. |
-| `TERMINAL__QUESTIONS__TIMEOUT_MS` | `300000` | Question auto-cancel deadline. |
 | `TERMINAL__APPROVAL__ENABLED` | `true` | Mount the interactive approval answerer. |
 | `TERMINAL__APPROVAL__TIMEOUT_MS` | `300000` | Approval auto-cancel deadline (fails closed). |
 | `TERMINAL__SURFACE__ENABLED` | `true` | Mount the `/terminal` HTTP surface. |

@@ -56,9 +56,9 @@ export class HarnessTerminalClientError extends HarnessError {
   }
 }
 
-const NUMERIC_SETTINGS = ["questionTimeoutMs", "approvalTimeoutMs", "fontSize"] as const;
+const NUMERIC_SETTINGS = ["approvalTimeoutMs", "fontSize"] as const;
 const TEXT_SETTINGS = ["shell", "shellArgs", "fontFamily"] as const;
-const BOOLEAN_SETTINGS = ["enabled", "questionsEnabled", "approvalEnabled", "agentTools"] as const;
+const BOOLEAN_SETTINGS = ["enabled", "approvalEnabled", "agentTools"] as const;
 
 /**
  * @description Builds the settings patch from the values of the settings form

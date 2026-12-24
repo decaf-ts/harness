@@ -151,13 +151,14 @@ and previews update live while a reply streams.
   submit sends the same decision again. The PIN goes with that call only and is never stored. Decisions post
   `POST /terminal/interactions/:id/answer`, remove the dock on success and refocus the composer;
   a disabled terminal plugin (404) or failing request renders no dock and logs no console error.
-- **Question dock.** A question of the agent (`ask_user_question` of the terminal plugin: `kind: "question"` of
-  `GET /terminal/interactions`, `host.pendingQuestion`) renders in the same dock
+- **Question dock.** A question of the agent (`ask_user` and the `exit_plan_mode` plan review from the core
+  `/interactions` routes, and legacy `terminal/question` rows from `GET /terminal/interactions`;
+  `host.pendingQuestion`) renders in the same dock
   (`data-testid="workspace-question-dock"`) with `ngx-decaf-terminal-question`. One request is shown at a time: the
   oldest, and the approval when both came together. Submit sends all the answers and Dismiss (or Escape) cancels, through
-  `host.answerQuestion` (`POST /terminal/interactions/:id/answer` and `/cancel`), with no credential. While it is on its
-  way the card is disabled; a refusal shows a toast and keeps what was chosen. The core tools `ask_user` and
-  `exit_plan_mode` do not reach this dock: the server has no route to list or answer their questions.
+  `host.answerQuestion` (`POST /interactions/:id/answer` and `/cancel` for core rows, the matching terminal routes
+  for legacy rows), with no credential. While it is on its way the card is disabled; a refusal shows a toast and
+  keeps what was chosen. A timed-out question closes and its tool row reports it in the chat.
 - **Roll back to here / Fork.** Assistant action rows carry both labeled buttons
   (`component.agent.messageActions.rollback`/`.fork`); Roll back is disabled when no later user
   message exists. Roll back asks first, in the harness modal (`../rewind-dialog`, texts

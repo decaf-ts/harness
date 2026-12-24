@@ -70,12 +70,6 @@
       "enabled": {
         "label": "Ativado"
       },
-      "questionsEnabled": {
-        "label": "Perguntas ativadas"
-      },
-      "questionTimeoutMs": {
-        "label": "Tempo limite das perguntas (ms)"
-      },
       "approvalEnabled": {
         "label": "Aprovação ativada"
       },

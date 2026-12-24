@@ -38,7 +38,7 @@ import type {
  * @memberOf module:harness-terminal
  */
 export interface TerminalInteractionServiceConfig {
-  /** Default question wait timeout in milliseconds; `0` disables the timer. */
+  /** Default legacy question wait timeout in milliseconds; `0` disables the timer. */
   questionTimeoutMs: number;
   /** Default approval wait timeout in milliseconds; `0` disables the timer. */
   approvalTimeoutMs: number;

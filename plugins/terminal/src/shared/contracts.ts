@@ -106,8 +106,7 @@ export interface TerminalToolRegistrySettings {
 
 /**
  * @description Minimal tool-registry surface used by the terminal plugin
- * @summary The bundle registers {@link AskUserQuestionTool} and swaps the
- * approval handler through this surface.
+ * @summary The bundle swaps the approval handler through this surface.
  * @interface TerminalToolRegistry
  * @category Plugins
  * @memberOf module:harness-terminal

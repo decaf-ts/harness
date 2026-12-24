@@ -7,7 +7,6 @@ import type { Session } from "../../../../src/shared/session/models";
 
 const TERMINAL_SINGLETONS = [
   "harness-terminal-interactions",
-  "harness-terminal-questions",
   "harness-terminal-approvals",
   "harness-terminal-surface",
   "harness-terminal-live",

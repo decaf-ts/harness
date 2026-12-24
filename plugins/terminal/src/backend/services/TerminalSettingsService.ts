@@ -38,7 +38,6 @@ export type TerminalSettingsListener = (
 
 const BOOLEAN_FIELDS = [
   "enabled",
-  "questionsEnabled",
   "approvalEnabled",
   "surfaceEnabled",
   "agentTools",
@@ -46,7 +45,7 @@ const BOOLEAN_FIELDS = [
 
 const STRING_FIELDS = ["shell", "shellArgs", "fontFamily"] as const;
 
-const TIMEOUT_FIELDS = ["questionTimeoutMs", "approvalTimeoutMs"] as const;
+const TIMEOUT_FIELDS = ["approvalTimeoutMs"] as const;
 
 /**
  * @description Persisted terminal settings and their live application
@@ -148,7 +147,6 @@ export class TerminalSettingsService extends Service {
       );
       interactions.configure(
         {
-          questionTimeoutMs: settings.questionTimeoutMs,
           approvalTimeoutMs: settings.approvalTimeoutMs,
         },
         ...args
@@ -273,10 +271,8 @@ export class TerminalSettingsService extends Service {
 
   /** The row created when there is none: the only one that takes values of the environment. */
   private firstRow(): TerminalSettings {
-    const { questions, approval, surface } = TerminalEnvironment.terminal;
+    const { approval, surface } = TerminalEnvironment.terminal;
     return new TerminalSettings({
-      questionsEnabled: questions.enabled,
-      questionTimeoutMs: questions.timeoutMs,
       approvalEnabled: approval.enabled,
       approvalTimeoutMs: approval.timeoutMs,
       surfaceEnabled: surface.enabled,

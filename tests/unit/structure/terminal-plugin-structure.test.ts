@@ -39,10 +39,8 @@ const TREE = [
   "backend/services/TerminalApprovalService.ts",
   "backend/services/TerminalInteractionService.ts",
   "backend/services/TerminalLiveService.ts",
-  "backend/services/TerminalQuestionsService.ts",
   "backend/services/TerminalSettingsService.ts",
   "backend/services/TerminalSurfaceService.ts",
-  "backend/tools/ask-user-question.tool.ts",
   "backend/tools/terminal.tools.ts",
   "backend/tools/types.ts",
   "index.ts",
@@ -300,7 +298,6 @@ describe("terminal plugin structure", () => {
 
   it("the settings model and the environment share the same defaults", () => {
     expect(TERMINAL_DEFAULTS).toEqual({
-      questions: { enabled: true, timeoutMs: 300_000 },
       approval: { enabled: true, timeoutMs: 300_000 },
       surface: { enabled: true },
       live: {
@@ -313,10 +310,9 @@ describe("terminal plugin structure", () => {
       },
     });
     const environment = () => {
-      const { questions, approval, surface, live } =
+      const { approval, surface, live } =
         TerminalEnvironment.terminal;
       return {
-        questions: { enabled: questions.enabled, timeoutMs: questions.timeoutMs },
         approval: { enabled: approval.enabled, timeoutMs: approval.timeoutMs },
         surface: { enabled: surface.enabled },
         live,
@@ -326,7 +322,6 @@ describe("terminal plugin structure", () => {
     const settings = () => {
       const model = new TerminalSettings();
       return {
-        questions: { enabled: model.questionsEnabled, timeoutMs: model.questionTimeoutMs },
         approval: { enabled: model.approvalEnabled, timeoutMs: model.approvalTimeoutMs },
         surface: { enabled: model.surfaceEnabled },
         agentTools: model.agentTools,
@@ -337,7 +332,6 @@ describe("terminal plugin structure", () => {
       };
     };
     expect(settings()).toEqual({
-      questions: TERMINAL_DEFAULTS.questions,
       approval: TERMINAL_DEFAULTS.approval,
       surface: TERMINAL_DEFAULTS.surface,
       agentTools: false,
@@ -350,7 +344,6 @@ describe("terminal plugin structure", () => {
     process.env.TERMINAL__APPROVAL__TIMEOUT_MS = "80";
     try {
       expect(environment().approval.timeoutMs).toBe(80);
-      expect(settings().questions).toEqual(TERMINAL_DEFAULTS.questions);
       expect(settings().approval).toEqual(TERMINAL_DEFAULTS.approval);
       expect(settings().fontSize).toBe(TERMINAL_DEFAULTS.live.fontSize.default);
       expect(TERMINAL_DEFAULTS.approval.timeoutMs).toBe(300_000);

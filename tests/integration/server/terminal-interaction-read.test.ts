@@ -14,7 +14,6 @@ import { postJson, request, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   libService,
-  type LibQuestionsService,
 } from "./terminal-server-support";
 import { afterAll, beforeAll, describe, vi } from "vitest";
 
@@ -64,12 +63,14 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
       report.assertToBe(201, created.status, "session created");
       const sessionId = created.body.sessionId as string;
 
-      const questions = await libService<LibQuestionsService>(
-        "harness-terminal-questions"
-      );
-      const pending = questions
-        .ask(sessionId, { questions: [{ question: "Read the interaction?" }] })
-        .catch((error: unknown) => ({ answers: [], error }));
+      const interactions = await libService<{
+        create(input: Record<string, unknown>): Promise<Record<string, any>>;
+      }>("harness-terminal-interactions");
+      await interactions.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Read the interaction?" }] },
+      });
 
       const rows = await waitFor(
         async () =>
@@ -116,7 +117,6 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
       );
       report.assertToBe(201, answered.status, "answer status");
       report.assertToBe("answered", answered.body.status, "row answered");
-      await pending;
 
       const answeredRead = await request<Record<string, any>>(
         `${baseUrl}/terminal/interactions/${interactionId}`
@@ -129,9 +129,11 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
       );
       report.assertToBeDefined(answeredRead.body.answer, "answered read answer");
 
-      const secondAsk = questions
-        .ask(sessionId, { questions: [{ question: "Cancel the interaction?" }] })
-        .catch((error: unknown) => ({ answers: [], error }));
+      await interactions.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Cancel the interaction?" }] },
+      });
       const secondRows = await waitFor(
         async () =>
           (
@@ -150,7 +152,6 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
       );
       report.assertToBe(201, cancelled.status, "cancel status");
       report.assertToBe("cancelled", cancelled.body.status, "row cancelled");
-      await secondAsk;
 
       const cancelledRead = await request<Record<string, any>>(
         `${baseUrl}/terminal/interactions/${cancelledId}`

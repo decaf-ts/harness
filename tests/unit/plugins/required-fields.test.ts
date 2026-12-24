@@ -50,11 +50,9 @@ const cases: [string, any, string[]][] = [
   [
     "TerminalSettings",
     // `shell`, `shellArgs` and `fontFamily` are blank by default; zero turns a timer off.
-    new TerminalSettings({ questionTimeoutMs: 0, approvalTimeoutMs: 0 }),
+    new TerminalSettings({ approvalTimeoutMs: 0 }),
     [
       "enabled",
-      "questionsEnabled",
-      "questionTimeoutMs",
       "approvalEnabled",
       "approvalTimeoutMs",
       "surfaceEnabled",
@@ -208,14 +206,14 @@ describe("rows stored before the fields were required", () => {
     const terminalRow = () => ModelService.forModel(TerminalSettings).read("terminal");
     process.env.TERMINAL__APPROVAL__TIMEOUT_MS = "80";
     try {
-      const old = new TerminalSettings({ questionTimeoutMs: 0 });
-      for (const field of ["enabled", "approvalTimeoutMs", "agentTools", "shell", "fontSize"] as const) delete (old as any)[field];
+      const old = new TerminalSettings({ approvalTimeoutMs: 0 });
+      for (const field of ["enabled", "agentTools", "shell", "fontSize"] as const) delete (old as any)[field];
       await seed(old);
       const service = new TerminalSettingsService();
-      const expected = { ...DEFAULT_TERMINAL_SETTINGS, questionTimeoutMs: 0 };
+      const expected = { ...DEFAULT_TERMINAL_SETTINGS, approvalTimeoutMs: 0 };
       expect(await service.get()).toEqual(expected);
       expect(await service.update({ fontFamily: "Mono" })).toEqual({ ...expected, fontFamily: "Mono" });
-      expect(await terminalRow()).toMatchObject({ approvalTimeoutMs: 300_000, questionTimeoutMs: 0, fontSize: 12 });
+      expect(await terminalRow()).toMatchObject({ approvalTimeoutMs: 0, fontSize: 12 });
       await ModelService.forModel(TerminalSettings).delete("terminal");
 
       // Without a row, the first one takes the environment and keeps it.

@@ -18,8 +18,6 @@ import type { TerminalSettingsData } from "./live";
 export const DEFAULT_TERMINAL_SETTINGS: Readonly<TerminalSettingsData> = {
   id: "terminal",
   enabled: true,
-  questionsEnabled: true,
-  questionTimeoutMs: 300_000,
   approvalEnabled: true,
   approvalTimeoutMs: 300_000,
   surfaceEnabled: true,

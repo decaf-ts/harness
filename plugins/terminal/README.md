@@ -2,7 +2,7 @@
 
 # @decaf-ts/harness-terminal
 
-Terminal front-door surface for the decaf harness: model-facing user questions, interactive approvals, and the web terminal surface
+Terminal front-door surface for the decaf harness: interactive approvals, the web terminal surface and the PTY panel (agent questions live in the core)
 
 ![Licence](https://img.shields.io/github/license/decaf-ts/harness.svg?style=plastic)
 ![GitHub language count](https://img.shields.io/github/languages/count/decaf-ts/harness?style=plastic)
@@ -29,7 +29,7 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 
 ### Description
 
-Terminal front-door surface for the decaf harness: model-facing user questions, interactive approvals, and the web terminal surface
+Terminal front-door surface for the decaf harness: interactive approvals, the web terminal surface and the PTY panel (agent questions live in the core)
 
 Harness plugin that ports the required capability surface of the upstream
 `@deepseek-harness-tui/dsh-tui` 0.20.2 terminal front-door to the decaf harness.
@@ -41,10 +41,9 @@ a capability-surface port only; this package implements that surface.
 
 | Upstream seam | decaf implementation |
 |:--|:--|
-| `ask_user_question` backend / `UserQuestionService` | `ask_user_question` tool + `TerminalQuestionsService` (`harness-terminal-questions`); the model-facing tool blocks on a persisted `TerminalInteraction` until the web surface answers. |
-| User-question provider seat guard | `TerminalQuestionsService.registerProvider` keeps the upstream seat semantics: one provider, a private verification tag for the host provider, and a loud alert instead of a silent replacement for an unverified incumbent (a live `terminal/seat` alert on the EventBus). |
+| User questions (`UserQuestionService` + legacy provider seat) | Moved to the core: `ask_user` (hidden alias `ask_user_question`) over `InteractionService` and the always-mounted `/interactions` routes. The terminal plugin keeps no question service, provider seat or question tool; legacy `terminal/question` rows still read and settle through the routes below. |
 | Approval service (sandbox-escalation answerer) | `TerminalApprovalService` (`harness-terminal-approvals`) is wired as the `ToolRegistry` approval handler and preserves the existing `auto` / `ask` / `never` guard modes, failing closed on timeout, abort, cancellation, or a missing interaction. When enabled it replaces the approval broker as the guard's handler, so guarded-tool approvals use approval-kind `/terminal/interactions/:id/{answer,cancel}` rather than `/approvals/:id`. |
-| Interactive terminal front-door surface | `TerminalSurfaceService` (`harness-terminal-surface`) + `TerminalController` (`/terminal/interactions`) expose pending questions and approvals and accept answers/decisions. Approval-kind answers and cancellations require a verified human credential or single-use nonce (`401` on loopback without one) and record a server-derived actor; question-kind answers/cancels remain unauthenticated. Durable `terminal/question`, `terminal/approval`, `terminal/answer`, and `terminal/decision` events ride the existing session event stream (and therefore SSE). |
+| Interactive terminal front-door surface | `TerminalSurfaceService` (`harness-terminal-surface`) + `TerminalController` (`/terminal/interactions`) expose pending approvals and legacy question rows and accept answers/decisions. Approval-kind answers and cancellations require a verified human credential or single-use nonce (`401` on loopback without one) and record a server-derived actor; legacy question-kind answers/cancels remain unauthenticated. Durable `terminal/approval`, `terminal/decision`, and legacy `terminal/question`/`terminal/answer` events ride the existing session event stream (and therefore SSE). |
 | Preset/patch and plugin admission invariants | Kept at the decaf layer instead of ported code: allowlist-gated activation (`PluginLoaderService`), reversible bundle effects, and the seat guard above. |
 
 The reusable web components for questions and approvals live in `for-angular`
@@ -79,13 +78,11 @@ Operators can also toggle the plugin live through
 handler, and controller effects unwind in reverse, while model REST routes only
 exist for models registered before boot.
 
-Config is read with `Environment.accumulate` under `TERMINAL__...`. The question and approval values only
+Config is read with `Environment.accumulate` under `TERMINAL__...`. The approval values only
 fill the settings row the first time it is created: after that, the settings page decides.
 
 | Variable | Default | Meaning |
 |:--|:--|:--|
-| `TERMINAL__QUESTIONS__ENABLED` | `true` | Mount the user-question seam. |
-| `TERMINAL__QUESTIONS__TIMEOUT_MS` | `300000` | Question auto-cancel deadline. |
 | `TERMINAL__APPROVAL__ENABLED` | `true` | Mount the interactive approval answerer. |
 | `TERMINAL__APPROVAL__TIMEOUT_MS` | `300000` | Approval auto-cancel deadline (fails closed). |
 | `TERMINAL__SURFACE__ENABLED` | `true` | Mount the `/terminal` HTTP surface. |
@@ -99,10 +96,10 @@ All routes flow a decaf request context and use the persisted interaction rows.
 Read routes are loopback-usable; approval-kind mutations are human-authenticated
 even on loopback.
 
-- `GET /terminal/interactions?sessionId=<id>` — pending interactions.
+- `GET /terminal/interactions?sessionId=<id>` — pending terminal interactions.
 - `GET /terminal/interactions/:id` — one interaction snapshot.
 - `POST /terminal/interactions/:id/answer` — body `{ "answer": { ... }, "reason"?: string }`.
-  - Questions: `answer.answers` is the ordered answer array; answers stay unauthenticated.
+  - Legacy questions: `answer.answers` is the ordered answer array; answers stay unauthenticated.
   - Approvals: `answer.approved` is the decision boolean. Approval-kind answers
     require the verified human approval credential through
     `harness-approval-access`: a static credential in `x-harness-approval-token`
@@ -119,7 +116,7 @@ even on loopback.
     fails closed `401`.
 - `POST /terminal/interactions/:id/cancel` — body `{ "reason"?: string }`.
   Approval-kind cancellations require the same human credential/nonce contract
-  and record the server-derived actor; question-kind cancellations stay
+  and record the server-derived actor; legacy question-kind cancellations stay
   unauthenticated.
 
 When the plugin is enabled, `terminalBundle` installs `TerminalApprovalService`
@@ -132,14 +129,17 @@ and the reason the registry gives, which for a call asking for a wider sandbox
 mode says that it runs without isolation.
 
 Live and replayable events are appended to the session log with
-`type` values `terminal/question`, `terminal/approval`, `terminal/answer`, and
-`terminal/decision`; each payload carries `{ "interaction": <snapshot> }`.
+`type` values `terminal/approval`, `terminal/decision`, and the legacy
+`terminal/question`/`terminal/answer`; each payload carries
+`{ "interaction": <snapshot> }`. New user questions emit `interaction/question`,
+`interaction/answer` and `interaction/cancelled` from the core service and are
+served on `/interactions`.
 
 ### Secret answers
 
 The answer of a question with `secret: true` never reaches the model, the session log, the interaction row,
 the event stream or the logs. The harness keeps it in memory for that session (core service
-`harness-session-secrets`, shared with the core tool `ask_user`) and the stored answer is
+`harness-session-secrets`, used by the core tool `ask_user`, and kept here for legacy terminal question rows) and the stored answer is
 `{ "selected": [], "secret": true, "variable": "HARNESS_SECRET_1" }`. The other answers of the same form are
 stored as given.
 
@@ -187,7 +187,7 @@ on the pipes.
   `null`.
 - `GET /terminal/status`, `GET /terminal/settings`, `PUT /terminal/settings` — native backend
   availability, and the persisted `TerminalSettings` row (`shell`, `shellArgs`, `fontFamily`,
-  `fontSize` 10..20, `agentTools`, question/approval fields applied live; the surface switch is
+  `fontSize` 10..20, `agentTools`, approval fields applied live; the surface switch is
   stored but not rendered in the form). The settings routes keep answering after the plugin is turned off;
   a server that starts with it off does not have them.
 - Agent tools `terminal_create`, `terminal_list`, `terminal_send`, `terminal_read`,
@@ -310,7 +310,7 @@ runtime; the plugin has no dependency on `upstream/`.
 
 The harness usage guide (`workdocs/5-HowToUse.md`, "Shipped plugin" and
 "Terminal page" sections) walks through building, allowlisting, booting, and
-driving a question/approval round-trip end to end.
+driving an approval round-trip end to end; question round-trips use the core `/interactions` routes with the plugin off.
 
 
 ### How to Use

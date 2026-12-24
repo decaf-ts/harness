@@ -151,7 +151,7 @@ values only.
 - The answer of a question with `secret: true` goes from `submit` to `SessionSecretService`
   (`harness-session-secrets`, `interaction/SessionSecretService.ts`), in memory only, before anything is
   persisted. The row, the events, the tool result and its `meta` hold `{ selected: [], secret: true,
-  variable }`. `ask_user` and `ask_user_question` use this one store. A new way to answer a question
+  variable }`. `ask_user` (with the hidden alias `ask_user_question`) uses this one store. A new way to answer a question
   must call `capture` first.
 - The value leaves only as the environment variable `HARNESS_SECRET_<n>` of a command the agent starts in
   the same session (`shell`, `job_create`, `bash_persistent`, `pty`, `terminal_create`). Never in an

@@ -147,7 +147,7 @@ is dropped (§3).
 | Settings pages and visual polish (`plugin-settings.registry.ts`, `settings-menu.component.ts`, `main.component.*`, `PageService`, `WorkflowPlugin`, `global.scss`, `ShellHeaderComponent`) | Upstream's settings shell showed raw workflow preference keys, hung on loading for unknown sections/providers, and relied on library primary/switch styles that lost contrast in dark; the port translates the four workflow fields, loads/saves `restrictSubagentModels` and nested `checkpoint` through `GET`/`PUT /workflow/settings`, mounts the Providers section (`ProvidersLayoutModel` of `@decaf-ts/harness-providers/ui`: the `CustomProvider` form and the list), publishes loading/not-found/error states with Retry through `PageService`, keeps the form mounted after a save and refreshes only its values, tokenizes library primary solid buttons in `global.scss` (switches and settings labels keep the library theme), gives every settings section edge-to-edge rows in the one `MainComponent` card, and binds the header menu toggle `aria-label`/`aria-expanded` to the sidebar state. The model providers section draws its own title and card (`static ownCard` on its layout model): tabs per provider in two layout positions, the forms drawn from `CustomProvider` and `CustomProviderModel`, no save button. A provider may have no model; it is offered only with an enabled one. The autosave of the settings and of this section is one queue, `DcfHarnessSettingsSaveQueueService` of the core plugin. | `settings.menu.providers` and the four `harness.workflow.preferences.*` keys in both locales; `settings.notFound`/`notFoundHint`/`loadError`/`retry` reused; no API, schema or token value change; library untouched |
 | Per-session auto-compact and fast-tier catalogue | `settings.autoCompact` (`auto`/`200k`/`1m`) validated by `SessionsApiService.setSettings` and honoured by `CompactionService.decisionFor` (`min(200000\|1000000, contextWindow)`); `LlmProviderDescriptor.fastModels` declared by `@llmProvider` or detected from a custom provider's `/models` (`service_tiers` id `priority`/name `fast`, `additional_speed_tiers` `fast`) and stored on the providers plugin row; `AgentChatModelSelection.fastMode` travels in the message body (spec `harness-chat-pixel-parity`, AD-001/AD-004/AD-005) |
 | `workspace/workspace` | `src/backend/core/workspace/` — `WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`; `src/backend/server/controllers/workspace*.controller.ts` | Durable host-wide workspace registry + bounded file browse/pick surface; per-session working directory also lives in `src/backend/core/session/working-directory.ts` |
-| `interaction/tool-ask-user` | `src/backend/core/interaction/` — `InteractionService`, `PermissionPresetService`, `tools.ts` | Ask-user/permission interactions are a core service plus the tool guard `ask` mode (plan §3.6/§3.8) |
+| `interaction/tool-ask-user` | `src/backend/core/interaction/` — `InteractionService`, `PermissionPresetService`, `tools.ts`; `src/backend/server/controllers/interactions.controller.ts` | Ask-user/permission interactions are a core service plus the tool guard `ask` mode (plan §3.6/§3.8); `ask_user` (hidden alias `ask_user_question`) and `exit_plan_mode` reach the screen through the always-mounted `/interactions` routes |
 | `plan/plan-mode`, `goal`, `schedule`, `preset` | `src/backend/core/plan/`, `src/backend/core/goal/`, `src/backend/core/schedule/`, `src/backend/core/preset/` | Ported in Phases 4.4–4.7: logged plan state + tools, event-sourced same-session goal, durable host-wide schedules (kept across a restart; one scheduler per data root, chosen by a lease file, delivers them), and the per-agent preset registry |
 | `session/message-quotes`, `session/session-title-*`, `session/session-stats`, `session/session-projection(-cache)`, `session/checkpoint-policy`, `session/working-directory` | `src/backend/core/session/` — `SessionQueryService.ts`, `titles.ts`, `projections.ts`, `checkpoints.ts`, `working-directory.ts` | Session title/query/projection/stats, semantic checkpoints and the durable working-directory event are ported; the projection/State-Map seam is `stateMap.ts` + `projectionRegistry.ts` + `sessionData.ts` (§2.1); `session-telemetry(-otel)` and `session-turn-outline` remain dropped |
 | `core/session-data`, `session/session-projection`, `session/session-projection-cache`, `session/session-data-persisted` | `src/backend/core/session/stateMap.ts`, `projectionRegistry.ts`, `sessionData.ts`; `SessionLogService.sessionData` | Decaf-native State Map, projection drive/publication, and provider-owned session data seam; no line-for-line port (§2.1) |
@@ -390,8 +390,8 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
   `events`. Layout is `shared/` (persisted `TerminalInteraction`, decorated
   `TerminalSettings`, bundle contracts, PTY frames and `TerminalPtyTransport`,
-  defaults, errors), `backend/` (interaction, question, approval, surface and PTY
-  services, tool, controller, server config, bundle) and `ui/` (the Angular
+  defaults, errors), `backend/` (interaction, approval, surface and PTY
+  services, `terminal_*` tools, controller, server config, bundle) and `ui/` (the Angular
   terminal, its transport and the client model exports). `src/index.ts` is the only
   root file: there are no re-export shims, and `./bundle` maps to `backend/bundle`.
   `dependencies` holds only what `shared/` imports; backend-only and ui-only
@@ -400,8 +400,7 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   decorator on `TerminalSettings` replaces manual UI registration and the loader
   v2 entry scan publishes it to the server contribution catalog; the settings page takes its title and order from it.
   `DEFAULT_TERMINAL_SETTINGS` (`plugins/terminal/src/shared/settings.ts`) holds every default of the row; the `TERMINAL__*` settings
-  values only fill the first row, and `TERMINAL__SURFACE__ENABLED` also decides at each start whether the routes exist, `/terminal/settings` excepted. The persisted model, question tool and provider
-  seat, approval handler, controller and SSE surface remain imperative
+  values only fill the first row, and `TERMINAL__SURFACE__ENABLED` also decides at each start whether the routes exist, `/terminal/settings` excepted. The persisted model, approval handler, controller and SSE surface remain imperative
   registrations in the `terminalBundle` escape hatch.
 - Workspace bottom part: `TerminalBottomPanel` (`plugins/terminal/src/ui/panels.ts`, slot `workspace.dock.bottom`) puts one terminal per
   workspace in the shell `footer` region, hidden until its button in the top bar shows it and drawn by
@@ -465,9 +464,9 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
 
 | upstream dsh-tui surface | decaf replacement | What replaced what |
 |:--|:--|:--|
-| `UserQuestionService` + legacy provider seat (`src/dsh-adapter/plugin.ts:1289`, `providerGuard.ts`) | `TerminalQuestionsService` (`harness-terminal-questions`), `ask_user_question` tool | The model-facing tool blocks on a persisted `TerminalInteraction`; the seat keeps one provider and alerts on an unverified incumbent instead of silent replacement. A `secret` answer is not upstream behaviour: the model gets the name of an environment variable (`SessionSecretService`, `harness-session-secrets`, shared with the core `ask_user`), the commands of the agent in that session get the value, and their output is scrubbed (`src/backend/core/interaction/secretScrubber.ts`). |
+| `UserQuestionService` + legacy provider seat (`src/dsh-adapter/plugin.ts:1289`, `providerGuard.ts`) | Core `InteractionService` + `AskUserQuestionTool` (`ask_user`, hidden alias `ask_user_question`) + `/interactions` routes | Questions are core so no plugin switch hides them; the old name resolves to the same tool without being listed to the model. The terminal plugin no longer owns a question service or provider seat. A `secret` answer gives the model an environment variable name (`SessionSecretService`, `harness-session-secrets`), the commands of the agent in that session get the value, and their output is scrubbed (`src/backend/core/interaction/secretScrubber.ts`). A timed-out question ends visibly in the tool result instead of vanishing silently. |
 | `ApprovalStore` + `approval/request` answerer (`src/dsh-adapter/approvals.ts`) | `TerminalApprovalService` (`harness-terminal-approvals`) wired to the `ToolRegistry` guard handler | Existing `auto`/`ask`/`never` guard modes are unchanged; timeout/abort/cancel/missing interaction deny with `APPROVAL_UNAVAILABLE`. The reason, source facts, and deny default survive; Ink panels do not. |
-| Terminal front-door presentation (Ink `/settings`, transcripts, panels) | `TerminalSurfaceService` + `TerminalController` (`/terminal/interactions`) + session events `terminal/question\|approval\|answer\|decision` (durable, via the session log and SSE) and the live `terminal/seat` takeover alert (EventBus only) | The web terminal surface is for-angular (reusable components live in a dedicated `for-angular` export); the backend exposes pending interactions and decisions. |
+| Terminal front-door presentation (Ink `/settings`, transcripts, panels) | `TerminalSurfaceService` + `TerminalController` (`/terminal/interactions`) for approvals and legacy question rows, session events `terminal/approval\|decision\|question\|answer`, and the core `/interactions` + `interaction/*` events for questions | The web terminal surface is for-angular (reusable components live in a dedicated `for-angular` export); approvals stay in the terminal plugin and questions live in the core. |
 | Preset/patch layering + plugin-host admission (`cordis.yml`, `cordis.patch.yml`, `admission-loader`, `effect-ledger`) | Existing decaf `PluginLoaderService` allowlist, bundle effects, and the seat guard | The invariants are preserved at the decaf seam (allowlist activation, reversible effects, exclusive provider seat); the upstream Cordis code is not ported. |
 | `workspaces`, `command-trees`, `settings-sections`, `scenes`, `plugin-host`, `extensions` | **Dropped** | Not required by the audit inventory; the decaf harness owns those seams where needed. |
 | Ink screens/components/themes, self-updater (A-1), Windows installer/notify helper, migration adapters (A-4), Claude/Codex backends, usage stats, branding, IDE channel | **Dropped** | Out of the audited capability surface; the decaf UI is for-angular and the harness owns its LLM seam. |
@@ -1148,8 +1147,9 @@ upstream launcher/update plumbing, Ink chat/settings UI, optional timeline and
 exec-host bundle projections, an i18n sweep, and the upstream kernel move to
 DSH `0.3.0-rc.1`; the audited ported-capability files
 (`src/dsh-adapter/approvals.ts`, `providerGuard.ts`, `question-wait-notice.ts`)
-are unchanged, so the `TerminalQuestionsService` / `TerminalApprovalService` /
-`TerminalSurfaceService` surface is unaffected (§4.1). Old→new pins are in
+are unchanged; questions now belong to the core `InteractionService` and
+`/interactions`, while the `TerminalApprovalService` / `TerminalSurfaceService`
+approval surface is unaffected (§4.1). Old→new pins are in
 `UPSTREAM_REFS.md` (2026-12-13 entry). No `plugins/**` source, package, build,
 or release input changed.
 
@@ -1187,8 +1187,7 @@ archived in
   `cacheScope` setting, and question-wait/approval queued-state notices
   (`src/dsh-adapter/question-wait-notice.ts`, `approvals.ts`, `plugin.ts`). None
   of that changes the audited capability surface the port reimplements
-  (`TerminalQuestionsService`, `TerminalApprovalService`,
-  `TerminalSurfaceService`); the decaf interactions already emit durable state
+  (core questions, `TerminalApprovalService`, `TerminalSurfaceService`); the decaf interactions already emit durable state
   events. `providerGuard.ts` and the rest of the ported adapter contract are
   unchanged. No harness change.
 - workflow: the delta is entirely `frontend` manual-skill UI, governance
@@ -1516,6 +1515,6 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 - **Added:** `@decaf-ts/harness-chat` (`plugins/chat`, id `chat`, in `DEFAULT_ENABLED_PLUGINS` and `LOCKED_PLUGINS`) owns the chat that was ported from `client/ui-chat` and `ui-conversation`: `ngx-decaf-harness-chat` and its parts, `AgentChatService`, the event-envelope fold and the `AGENT_*` tokens. It has no table, route, tool or setting.
 - **Contracts:** `src/ui` imports only `@decaf-ts/harness-chat/shared`. `WorkspaceService` drives the running chat through `HARNESS_CHAT_ENGINE`; `provideHarnessChat` wires the application; `plugins/workspaces` binds the chat to the Workspace page through `HarnessChatHost`.
 - **Tool rows:** skill and tool calls share one borderless line, one `ngx-decaf-card` and one bounded text block (`plugins/chat/src/ui/theme/line.ts`). The card of `todo_write` and `todo_read` shows the plan as a table (`plugins/chat/src/ui/components/plan-table`).
-- **Questions:** `ask_user_question` is answered in the dock of the approvals, with `ngx-decaf-terminal-question`.
+- **Questions:** `ask_user` and the `exit_plan_mode` review are answered in the dock of the approvals through the core `/interactions` routes, with `ngx-decaf-terminal-question`; legacy `ask_user_question` rows read as before.
 - **Rewind:** "Roll back to here" asks in the harness modal before it calls the rewind route.
 - **Left behind:** `src/ui/agent` holds only components no screen draws (`src/ui/agent/UNUSED.md`).

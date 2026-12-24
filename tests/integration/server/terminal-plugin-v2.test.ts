@@ -106,17 +106,16 @@ describe("harness server integration: terminal plugin v2 contribution lifecycle"
         "harness-terminal-interactions exposes create()"
       );
 
-      const questions = await libService<Record<string, any>>(
+      const questionsMissing = await libService<Record<string, any>>(
         "harness-terminal-questions"
-      );
-      report.assertToBeDefined(
-        questions,
-        "harness-terminal-questions service resolved"
+      ).then(
+        () => false,
+        () => true
       );
       report.assertToBe(
-        "function",
-        typeof questions?.ask,
-        "harness-terminal-questions exposes ask()"
+        true,
+        questionsMissing,
+        "harness-terminal-questions no longer registered"
       );
 
       const approvals = await libService<Record<string, any>>(
@@ -146,15 +145,20 @@ describe("harness server integration: terminal plugin v2 contribution lifecycle"
       );
 
       const registry = await libService<LibToolRegistry>("harness-tools");
-      const tool = registry.get("ask_user_question") as
+      const tool = registry.get("ask_user") as
         | Record<string, any>
         | undefined;
-      report.assertToBeDefined(tool, "ask_user_question tool registered");
-      report.assertToBe("ask_user_question", tool?.name, "tool name");
+      report.assertToBeDefined(tool, "core ask_user tool registered");
+      report.assertToBe("ask_user", tool?.name, "tool name");
 
       const beforeDisable = catalog.body.catalogRevision;
       await server.loader.disable(TERMINAL_PLUGIN);
 
+      report.assertToBe(
+        tool,
+        registry.get("ask_user"),
+        "core ask_user tool stays after the terminal plugin is disabled"
+      );
       const after = await request<CatalogBody>(
         `${baseUrl}/plugins/ui-contributions`
       );

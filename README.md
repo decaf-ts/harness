@@ -429,10 +429,14 @@ With the default `web` profile the server exposes:
 | `/workflows/:id/run`, `/workflows/:id/runs` | `POST` / `GET` | Start a run / list a workflow's runs |
 | `/workflows/runs/:runId` | `GET` | Read one run |
 | `/workflows/runs/:runId/resume` | `POST` | Resume an `awaiting_human` run, body `{ decision, note? }`; approval is fail-closed (only a configured affirmative decision continues, everything else leaves the run `blocked`) and a concurrent second resume gets `409` |
-| `/terminal/interactions` | `GET` | Pending terminal interactions, optional `?sessionId=` (terminal plugin) |
+| `/interactions` | `GET` | Pending core interactions (questions of `ask_user`/`exit_plan_mode` and core approvals), optional `?sessionId=` |
+| `/interactions/:id` | `GET` | One core interaction snapshot |
+| `/interactions/:id/answer` | `POST` | Answer a core question or record an approval decision; approval-kind answers require a human credential/nonce |
+| `/interactions/:id/cancel` | `POST` | Cancel a pending core interaction; approval-kind cancels require the same human credential/nonce |
+| `/terminal/interactions` | `GET` | Pending terminal interactions (approvals and legacy question rows), optional `?sessionId=` (terminal plugin) |
 | `/terminal/interactions/:id` | `GET` | One terminal interaction snapshot (terminal plugin) |
-| `/terminal/interactions/:id/answer` | `POST` | Answer a question or record an approval decision (terminal plugin); approval-kind answers require a human credential/nonce |
-| `/terminal/interactions/:id/cancel` | `POST` | Cancel a pending interaction (terminal plugin); approval-kind cancels require the same human credential/nonce |
+| `/terminal/interactions/:id/answer` | `POST` | Answer a legacy terminal question or record an approval decision (terminal plugin); approval-kind answers require a human credential/nonce |
+| `/terminal/interactions/:id/cancel` | `POST` | Cancel a pending terminal interaction (terminal plugin); approval-kind cancels require the same human credential/nonce |
 | `/workflow/catalogue` | `GET` | Live model route catalogue, optional `?provider=` filter (workflow plugin) |
 | `/workflow/roles` | `GET` | Role manifest with configured routes and served effort annotations (workflow plugin) |
 | `/workflow/roles/:role` | `PUT` | Save one role's route list, body `{ "routes": [...] }` (workflow plugin) |
@@ -446,7 +450,8 @@ With the default `web` profile the server exposes:
 | `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames; `?sessionId=` filters one session and is required on authenticated streams — `400` without it the unfiltered merged stream is only served on a loopback bind without a token; see [Transport security](#transport-security) |
 | `/sse/catalog/stream` | `GET` | Live plugin-catalog frames (`plugin.catalog`); same bearer-token gate as the events streams, no `sessionId` required |
 
-The `/terminal/interactions` routes exist only while the terminal plugin is
+The `/interactions` routes belong to the core and are always mounted; the
+`/terminal/interactions` routes exist only while the terminal plugin is
 enabled (see [Shipped plugin](#shipped-plugin-decaf-ts-harness-terminal)); the
 `/workflow/*` routes exist only while the workflow plugin is enabled (see
 [Shipped plugin: `@decaf-ts/harness-workflow`](#shipped-plugin-decaf-ts-harness-workflow));
@@ -561,7 +566,7 @@ CORS is disabled by default (`origin: false`): no `Access-Control-Allow-Origin` 
 
 REST and live event streams share one bearer token. `HARNESS__AUTH__TOKEN` (`harness.auth.token`, empty by default) guards every REST request and `/events/stream` plus everything under `/sse` (stream matching is canonicalized — case-insensitive, trailing slashes normalized). When a token is configured, every request on those surfaces must carry `Authorization: Bearer <token>` (constant-time comparison; `401` otherwise). With no token configured, REST and streams are trusted only on a loopback bind: a non-loopback bind fails closed — boot logs a warning and every REST request and stream is rejected with `401` until `HARNESS__AUTH__TOKEN` is set. The `/host` surface keeps its own host auth (below), and CORS preflight `OPTIONS` requests pass through. On an authenticated event stream, `sessionId` is required (`400` without it): the unfiltered merged stream is only available on a loopback bind without a token. Binding to `0.0.0.0` remains an explicit opt-in and still requires network isolation; REST is no longer unauthenticated once a token is configured.
 
-Human approval mutations: with no credential configured, a server listening on loopback only accepts them as they are (so a local process can send them too), and any other bind refuses with `401`. An optional PIN, off by default and created in Settings > General > Approval PIN, is then required in `x-harness-approval-pin` (also when the request carries only the API bearer token). The approval broker (`POST /approvals/:id`), creator `approve`/`apply`/`rollback` (`POST /creator/requests/:id/approve|apply|rollback`), and approval-kind terminal interactions (`POST /terminal/interactions/:id/answer` and `/cancel`) require `x-harness-approval-token` or `Authorization: Bearer` matching `HARNESS__APPROVAL__TOKEN`, `HARNESS__AUTH__TOKEN`, or `HARNESS__HOST__TOKEN`, a `x-harness-desktop-secret` matching `HARNESS__HOST__DESKTOP_SECRET` or `HARNESS__HOST__DESKTOP__SECRET`, or a short-lived single-use nonce minted by authenticated `POST /approvals/session` and sent as `x-harness-approval-token` (or `Authorization: Bearer`). The recorded actor and credential source are server-derived (`HARNESS__APPROVAL__ACTOR`, default `human`, or the nonce principal), never a body-supplied `actor`; an approval answer is sanitized to `{ approved: boolean }`. Missing, invalid, expired, or reused credentials return `401` and leave the approval pending; Approval-kind terminal cancellation follows the same rule; question-kind terminal answer/cancel remains unauthenticated. Read-only `GET /approvals`, `GET /approvals/:id`, `GET /terminal/interactions`, and read-only creator/status routes stay usable on loopback.
+Human approval mutations: with no credential configured, a server listening on loopback only accepts them as they are (so a local process can send them too), and any other bind refuses with `401`. An optional PIN, off by default and created in Settings > General > Approval PIN, is then required in `x-harness-approval-pin` (also when the request carries only the API bearer token). The approval broker (`POST /approvals/:id`), creator `approve`/`apply`/`rollback` (`POST /creator/requests/:id/approve|apply|rollback`), approval-kind core interactions (`POST /interactions/:id/answer` and `/cancel`), and approval-kind terminal interactions (`POST /terminal/interactions/:id/answer` and `/cancel`) require `x-harness-approval-token` or `Authorization: Bearer` matching `HARNESS__APPROVAL__TOKEN`, `HARNESS__AUTH__TOKEN`, or `HARNESS__HOST__TOKEN`, a `x-harness-desktop-secret` matching `HARNESS__HOST__DESKTOP_SECRET` or `HARNESS__HOST__DESKTOP__SECRET`, or a short-lived single-use nonce minted by authenticated `POST /approvals/session` and sent as `x-harness-approval-token` (or `Authorization: Bearer`). The recorded actor and credential source are server-derived (`HARNESS__APPROVAL__ACTOR`, default `human`, or the nonce principal), never a body-supplied `actor`; an approval answer is sanitized to `{ approved: boolean }`. Missing, invalid, expired, or reused credentials return `401` and leave the approval pending; approval-kind core and terminal cancellation follows the same rule; question-kind core and legacy terminal answer/cancel remains unauthenticated. Read-only `GET /approvals`, `GET /approvals/:id`, `GET /interactions`, `GET /terminal/interactions`, and read-only creator/status routes stay usable on loopback.
 
 The server never creates or prints a token. The page asks for something only when a PIN is set, or when the operator configured `HARNESS__APPROVAL__TOKEN` or `HARNESS__HOST__TOKEN` without `HARNESS__AUTH__TOKEN`. The same check applies to widening the approval mode of a session (`POST /sessions/:id/permission`); narrowing needs none.
 
@@ -750,13 +755,20 @@ authenticates through the configured `HARNESS_API_TOKEN` interceptor.
 
 ### Terminal surfaces
 
-The terminal plugin exposes pending `TerminalInteraction` rows (model questions
-raised by `ask_user_question` and tool approvals raised by the guard's `ask`
-mode) over `GET /terminal/interactions` and the `session/event` stream (frames
-whose `type` starts with `terminal/`), and lets an operator answer or cancel
-them through `POST /terminal/interactions/:id/{answer,cancel}`. The pre-merge
-client's `/terminal` page is not mounted in the merged `AppRoutes`; drive the
-REST routes directly or from the `@decaf-ts/harness-chat/ui` chat composer, and use the
+The agent's questions live in the core: `ask_user` and the plan review of
+`exit_plan_mode` open interactions on `InteractionService`, exposed over
+`GET /interactions` and the `session/event` stream (frames whose `type` starts
+with `interaction/`), and answered or cancelled through
+`POST /interactions/:id/{answer,cancel}`. No plugin switch turns them off. A
+question keeps a five-minute limit (the former terminal setting) and its end is
+visible in the tool result (`The question timed out and was closed.`) and in the
+durable `interaction/cancelled` event, so it never disappears silently. The
+terminal plugin keeps pending `TerminalInteraction` rows for guarded-tool
+approvals raised by the guard's `ask` mode over `GET /terminal/interactions` and
+`POST /terminal/interactions/:id/{answer,cancel}`; legacy `terminal/question` and
+`terminal/answer` rows still read and settle as before. The pre-merge client's
+`/terminal` page is not mounted in the merged `AppRoutes`; drive the REST routes
+directly or from the `@decaf-ts/harness-chat/ui` chat composer, and use the
 `@decaf-ts/for-angular/terminal` secondary entry when building a dedicated
 terminal screen.
 
@@ -773,14 +785,14 @@ Demo flow with the offline mock provider (no network, no LLM key):
    ```
 
 2. Serve the client (`npm run start` or `ng serve` from `src/frontend`).
-3. Create a session and send a prompt that makes the model ask a question or
-   call an approval-requiring tool; the turn blocks while the pending
-   interaction waits, and `GET /terminal/interactions` (or the approved
-   terminal UI) shows it.
-4. Answer or cancel it (`POST /terminal/interactions/:id/answer` or `/cancel`)
-   — the turn resumes with the decision. `HARNESS__GUARD=never` denies approvals
-   without prompting; `auto` approves them silently and only questions still
-   surface.
+3. Create a session and send a prompt that makes the model call an
+   approval-requiring tool; the turn blocks while the pending approval waits,
+   and `GET /terminal/interactions` shows it. A question of `ask_user` or
+   `exit_plan_mode` is listed on `GET /interactions` even with the plugin off.
+4. Answer or cancel it (`POST /terminal/interactions/:id/answer` or
+   `/interactions/:id/answer`) — the turn resumes with the decision.
+   `HARNESS__GUARD=never` denies approvals without prompting; `auto` approves
+   them silently and only questions still surface.
 
 ## Tools and guard mode
 
@@ -1019,14 +1031,10 @@ and extensions packages (see the [plugin catalog](./plugin-catalog.md)).
 `@decaf-ts/harness-terminal` is the
 capability-surface port of the upstream `dsh-tui` terminal front-door (audit
 `SAA-1886`; the upstream→decaf map lives in `PARITY.md` §4.1, package docs in
-`plugins/terminal/README.md`). It adds three seams:
+`plugins/terminal/README.md`). It adds two seams; user questions moved to the
+core (`ask_user` and `exit_plan_mode` over `InteractionService`, `/interactions`,
+and the `interaction/*` session events), so no plugin switch controls them:
 
-- **User questions** — the `ask_user_question` tool + `TerminalQuestionsService`
-  (`harness-terminal-questions`). The model asks the human a question through a
-  persisted `TerminalInteraction` and blocks until the web surface answers,
-  the operator cancels, or the timeout fires. The provider seat is exclusive:
-  an unverified incumbent is alerted (live `terminal/seat` event), never
-  silently replaced.
 - **Approvals** — `TerminalApprovalService` (`harness-terminal-approvals`) is
   wired as the tool guard's `ask`-mode approval handler. The guard modes
   (`auto`/`ask`/`never`) are unchanged; a timeout, abort, cancellation, or
@@ -1036,13 +1044,14 @@ capability-surface port of the upstream `dsh-tui` terminal front-door (audit
   `/terminal/interactions/:id/answer` and `/cancel` rather than
   `/approvals/:id`; approval-kind answer/cancel require a verified human
   credential or single-use nonce (`401` on loopback without one) and record a
-  server-derived actor. Question answers/cancels stay unauthenticated.
+  server-derived actor. Legacy question rows stay answerable without a credential.
 - **Web surface** — `TerminalSurfaceService` (`harness-terminal-surface`) +
-  `TerminalController` mount the `/terminal/interactions` routes and append
-  durable `terminal/question`, `terminal/approval`, `terminal/answer`, and
-  `terminal/decision` session events (replayed from the log and live over
-  SSE). The reusable UI components live in the
-  `@decaf-ts/for-angular/terminal` entry point (see [Running the client](#running-the-client)).
+  `TerminalController` mount the `/terminal/interactions` routes for approvals
+  and legacy question rows and append durable `terminal/approval`,
+  `terminal/decision`, and legacy `terminal/question`/`terminal/answer` session
+  events (replayed from the log and live over SSE). The reusable UI components
+  live in the `@decaf-ts/for-angular/terminal` entry point (see
+  [Running the client](#running-the-client)).
 
 Activation is allowlist-only, like every plugin:
 
@@ -1058,40 +1067,33 @@ Plugin behavior is configured with `Environment.accumulate` under `TERMINAL__…
 
 | Variable | Default | Meaning |
 |:--|:--|:--|
-| `TERMINAL__QUESTIONS__ENABLED` | `true` | Mount the user-question seam. |
-| `TERMINAL__QUESTIONS__TIMEOUT_MS` | `300000` | Question auto-cancel deadline. |
 | `TERMINAL__APPROVAL__ENABLED` | `true` | Mount the interactive approval answerer. |
 | `TERMINAL__APPROVAL__TIMEOUT_MS` | `300000` | Approval auto-cancel deadline (fails closed). |
 | `TERMINAL__SURFACE__ENABLED` | `true` | Mount the `/terminal` HTTP surface. |
 
-The question round-trip (approvals ride the same interaction service through
-the guard's approval handler):
+The question round-trip is core, with the same shape the terminal plugin used:
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant TL as ask_user_question tool
-    participant TQ as TerminalQuestionsService
-    participant TI as TerminalInteractionService
+    participant TL as ask_user / exit_plan_mode
+    participant IS as InteractionService
     participant SL as SessionEvent log
-    participant SV as TerminalController<br/>(/terminal/interactions)
-    participant UI as Terminal UI / API client
+    participant SV as InteractionsController<br/>(/interactions)
+    participant UI as Chat dock / API client
 
-    TL->>+TQ: ask(request)
-    TQ->>+TI: create(question)
-    TI->>+SL: append terminal/question
-    SL-->>-TI: appended
-    TI-->>-TQ: pending interaction
-    TQ->>+TI: wait(id)
-    Note over UI,SL: GET /terminal/interactions and the live terminal/* SSE frame expose the pending question
-    UI->>+SV: POST /terminal/interactions/:id/answer
-    SV->>+TI: submit(id, answer)
-    TI->>+SL: append terminal/answer
-    SL-->>-TI: appended
-    TI-->>-SV: settled snapshot
+    TL->>+IS: askQuestions(request)
+    IS->>+SL: append interaction/question
+    SL-->>-IS: appended
+    IS-->>-TL: pending interaction
+    Note over UI,SL: GET /interactions and the live interaction/* SSE frame expose the pending question
+    UI->>+SV: POST /interactions/:id/answer
+    SV->>+IS: submit(id, answer)
+    IS->>+SL: append interaction/answer
+    SL-->>-IS: appended
+    IS-->>-SV: settled snapshot
     SV-->>-UI: 200 snapshot
-    TI-->>-TQ: settled row
-    TQ-->>-TL: TerminalQuestionResult
+    IS-->>-TL: answers
     deactivate TL
 ```
 

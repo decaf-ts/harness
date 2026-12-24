@@ -12,10 +12,10 @@ SAA-2194): nothing here imports or reads it at runtime.
   PTY frames and the `TerminalPtyTransport` interface, `TERMINAL_DEFAULTS` (shape and defaults of the environment), and
   the error hierarchy. Imported by both the backend and the client; no Node, Nest,
   Angular or logging import.
-- `src/backend/` — the interaction, question, approval, surface, live and settings
+- `src/backend/` — the interaction, approval, surface, live and settings
   services; the real-terminal `NodePtyBackend` (shell resolution, environment scrub and
   optional `node-pty` loader) behind the `@decaf-ts/integrations` `PtyBackend`; the
-  `ask_user_question` and eight `terminal_*` agent tools; the `/terminal/interactions`,
+  eight `terminal_*` agent tools; the `/terminal/interactions`,
   `/terminal/pty` and `/terminal/live/:client` controller; the `TerminalEnvironment`
   config; and `terminalBundle` for the imperative seams. Node-only. The live service is
   in-memory by tab id (limit, park, 30 s grace, 1 MiB transcript replay, slow-reader
@@ -55,14 +55,13 @@ SAA-2194): nothing here imports or reads it at runtime.
   the settings page takes the title and the order of the section. `decaf.plugin.settings` in `package.json` repeats them for
   when the plugin is off: change both (`tests/unit/structure/terminal-plugin-structure.test.ts` compares them). The right panel reads `src/ui/panels.ts`, which
   the server never sees.
-- The `TERMINAL__*` values of questions, approval and surface fill the first settings row; after
+- The `TERMINAL__*` values of approval and surface fill the first settings row; after
   that the row wins. `TERMINAL__SURFACE__ENABLED` also decides, at each start, whether the routes
   exist, except `/terminal/settings`: `TerminalSettingsController` is mounted by `registerAlways` and stays after the plugin is
   turned off (not in a server that starts with it off). An older row without a field reads the value of `DEFAULT_TERMINAL_SETTINGS`.
-- The imperative registrations (persisted model, question tool and provider
-  seat, approval handler, controller, SSE) stay in the `terminalBundle` escape
-  hatch because they are not model metadata; each is pushed through
-  `ctx.effect` so disable unwinds it.
+- The imperative registrations (persisted model, approval handler, controller,
+  SSE) stay in the `terminalBundle` escape hatch because they are not model
+  metadata; each is pushed through `ctx.effect` so disable unwinds it.
 
 ## Build
 
@@ -84,17 +83,17 @@ SAA-2194): nothing here imports or reads it at runtime.
   restores the previous handler.
 - Approval handling preserves the harness guard modes. A missing handler,
   timeout, abort, or cancellation is a deny (`APPROVAL_UNAVAILABLE`), never an
-  allow.
+  allow. User questions are no longer this plugin's: the core `ask_user` and
+  `exit_plan_mode` use `InteractionService` and `/interactions`; the terminal
+  interaction rows and routes remain for approvals and for reading legacy
+  `terminal/question` rows.
 - Approval-kind `/terminal/interactions/:id/answer` and `/cancel` are
   human-authenticated through `harness-approval-access` (static credential,
   configured desktop secret, or a single-use `POST /approvals/session` nonce)
   with a server-derived actor; loopback alone and missing, invalid, expired, or
-  reused credentials return `401` and leave the interaction pending. Question
-  answer/cancel stays unauthenticated. When active, the plugin's approval
+  reused credentials return `401` and leave the interaction pending. Legacy
+  question answer/cancel stays unauthenticated. When active, the plugin's approval
   handler replaces the approval broker for guarded-tool approvals.
-- The question-provider seat is exclusive. A private symbol marks the host
-  provider; an unverified incumbent produces an alert, never a silent
-  replacement.
 - `TerminalComponent` resolves its transport once, when it opens: the `transport`
   input, then `TERMINAL_PTY_TRANSPORT`, then `TerminalPtyClient`.
 - No route starts or restarts an agent terminal's process; only `terminal_create` starts one. The
@@ -126,7 +125,8 @@ Tests belong to the parent ticket's Tester child and live in the harness
 `tests/unit` and `tests/integration` tree (`common/enforce-test-layout`). They
 load the real `PluginLoaderService` over this package's real `package.json` +
 `lib/esm/index.js`, boot a real harness server with the plugin allowlisted, and
-exercise the question and approval round-trips through `/terminal/interactions`.
+exercise the approval round-trips through `/terminal/interactions`; core
+question round-trips run with the plugin off through `/interactions`.
 Build the plugin (`npm run build:plugins`) before boot.
 
 The Angular specs are the exception: they sit beside their source in `src/ui`

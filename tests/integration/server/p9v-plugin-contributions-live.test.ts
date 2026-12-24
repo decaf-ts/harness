@@ -348,9 +348,6 @@ async function snapshotRegistries(): Promise<Registries> {
     "harness-board-sources"
   );
   const sse = await libService<{ isEnabled: boolean }>("harness-sse");
-  const questions = await libService<{ incumbent(): string | undefined }>(
-    "harness-terminal-questions"
-  );
   const settings = tools.settings() ?? {};
   return {
     tools: new Set(tools.list().map((tool) => tool.name)),
@@ -364,7 +361,6 @@ async function snapshotRegistries(): Promise<Registries> {
     ),
     boardSources: new Set(board.list().map((source) => source.id)),
     sseEnabled: sse.isEnabled,
-    questionIncumbent: questions.incumbent(),
     approvalHandler: typeof settings.approvalHandler === "function",
   };
 }

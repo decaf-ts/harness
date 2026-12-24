@@ -4,8 +4,8 @@ import { TERMINAL_DEFAULTS } from "../shared/constants";
 /**
  * @description Environment shape consumed by the terminal plugin
  * @summary Grouped under `terminal` so the block can be merged into the process
- * environment with `LoggedEnvironment.accumulate`. `questions` and `approval`
- * gate their capabilities and carry the wait timeout in milliseconds; `surface`
+ * environment with `LoggedEnvironment.accumulate`. `approval` gates the interactive
+ * approval handler and carries the wait timeout in milliseconds; `surface`
  * gates the web controller registration.
  * @interface TerminalEnvironmentShape
  * @category Plugins
@@ -14,13 +14,6 @@ import { TERMINAL_DEFAULTS } from "../shared/constants";
 export interface TerminalEnvironmentShape {
   /** Terminal plugin settings. */
   terminal: {
-    /** Model-facing user-question settings. */
-    questions: {
-      /** Whether the `ask_user_question` tool and its provider seat are registered. */
-      enabled: boolean;
-      /** Question wait timeout in milliseconds; `0` disables the timer. */
-      timeoutMs: number;
-    };
     /** Interactive tool-approval settings. */
     approval: {
       /** Whether the interactive approval handler is installed. */
@@ -55,8 +48,8 @@ export interface TerminalEnvironmentShape {
  * @description Accumulated process environment for the terminal plugin
  * @summary Built from {@link TERMINAL_DEFAULTS} through
  * `LoggedEnvironment.accumulate`, so nested `terminal__...` variables override
- * them. Questions and approvals are enabled with a five-minute timeout and the
- * web surface is enabled.
+ * them. Approvals are enabled with a five-minute timeout and the web surface is
+ * enabled.
  * @const TerminalEnvironment
  * @type {TerminalEnvironmentShape}
  * @category Plugins
@@ -65,8 +58,8 @@ export interface TerminalEnvironmentShape {
  * ```typescript
  * import { TerminalEnvironment } from "@decaf-ts/harness-terminal";
  *
- * const { questions, approval, surface } = TerminalEnvironment.terminal;
- * console.log(questions.timeoutMs, approval.enabled, surface.enabled);
+ * const { approval, surface } = TerminalEnvironment.terminal;
+ * console.log(approval.timeoutMs, approval.enabled, surface.enabled);
  * ```
  */
 export const TerminalEnvironment =

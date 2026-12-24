@@ -174,6 +174,14 @@ export abstract class Tool {
   abstract readonly description: string;
 
   /**
+   * @description Other names that resolve to this tool
+   * @summary An alias accepts a call under an older or external name without
+   * listing the tool again to the model. The canonical name is the only one in
+   * {@link ToolDefinition} and in the registry listing.
+   */
+  readonly aliases: readonly string[] = [];
+
+  /**
    * @description JSON Schema object describing the accepted arguments
    * @summary Must be a non-array object; the registry rejects tools that omit it.
    */

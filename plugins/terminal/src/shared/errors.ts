@@ -61,20 +61,6 @@ export class TerminalRequestCancelledError extends InternalError {
 }
 
 /**
- * @description Raised when a user-question request is made without a provider
- * holding the exclusive question seat
- * @param {string | Error | unknown} msg - the failure message or cause.
- * @class QuestionSeatOccupiedError
- * @extends InternalError
- * @category Plugins
- */
-export class QuestionSeatOccupiedError extends InternalError {
-  constructor(msg: string | Error | unknown) {
-    super(msg, "QuestionSeatOccupiedError", 409);
-  }
-}
-
-/**
  * @description Raised when an interactive approval cannot be obtained, so the
  * tool guard must fail closed
  * @summary Used for disabled approvals, a missing session id, timeouts, aborts,

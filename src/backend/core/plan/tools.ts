@@ -126,6 +126,12 @@ export class ExitPlanModeTool extends Tool {
     } catch (error: unknown) {
       if (error instanceof InteractionCancelledError) {
         if (context.signal?.aborted) throw error;
+        if (/timed out/i.test(error.message)) {
+          return planFailure(
+            "PLAN_REVIEW_INTERRUPTED",
+            "The plan review timed out; plan mode remains active. Present the plan again."
+          );
+        }
         return {
           content:
             "The user dismissed the plan review to reply in their own words; plan mode remains active.",

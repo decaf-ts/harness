@@ -97,22 +97,6 @@ export class TerminalSettings extends Model {
   @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
-    label: "settings.terminal.questionsEnabled.label",
-    switcher: true,
-  })
-  questionsEnabled!: boolean;
-
-  @required()
-  @prop()
-  @uielement("ngx-decaf-harness-settings-item", {
-    label: "settings.terminal.questionTimeoutMs.label",
-    type: "number",
-  })
-  questionTimeoutMs!: number;
-
-  @required()
-  @prop()
-  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.approvalEnabled.label",
     switcher: true,
   })

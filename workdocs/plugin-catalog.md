@@ -30,7 +30,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 
 | Package | What it adds |
 |:--|:--|
-| `plugins/terminal` | The terminal front door: a model-facing `ask_user_question` tool for structured questions (options, multi-select, secret answers), an interactive tool-approval handler that preserves harness guard modes, and the `/terminal/interactions` surface plus the `ngx-decaf-terminal-*` components for pending decisions. |
+| `plugins/terminal` | The terminal front door: an interactive tool-approval handler that preserves harness guard modes, the `/terminal/interactions` surface for approvals and legacy question rows, and the PTY panel; agent questions live in the core (`ask_user`, `/interactions`). |
 | `plugins/workflow` | Rigorous agent workflows: three read-only bundled skill filesystems (generated pstack, vendored cursor-team-kit, authored), a model-route catalogue, role manifests with configurable routes, subagent delegation with depth limits, three child presets, a real read-only tool guard, and the session-scoped poteto mode with checkpoint reminders. |
 | `plugins/files` | Codex-style `@path` workspace references: bounded workspace path search that sends only a path and kind to the model, never file content, with persisted settings for ignore rules and paste handling. |
 | `plugins/gen-ui` | Declarative inline UI through the ` ```decaf-ui ` fence: guarded rendering of interactive components, `render_ui`/`validate_decaf_ui` tools, the action loop back to the model, lazy engine assets, and the genui skill. |

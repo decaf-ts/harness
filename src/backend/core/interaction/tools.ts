@@ -15,6 +15,8 @@ export interface AskUserQuestionToolOptions {
 
 export class AskUserQuestionTool extends Tool {
   readonly name: string;
+  /** The terminal plugin's former tool name; callers outside the model still resolve here. */
+  override readonly aliases = ["ask_user_question"];
   readonly description =
     "Ask the user one or more structured questions and wait for the answer. Use for preferences, clarifications, or decisions that need a human.";
   readonly parameters: JsonSchema = {
@@ -64,7 +66,7 @@ export class AskUserQuestionTool extends Tool {
     options: AskUserQuestionToolOptions = {}
   ) {
     super();
-    this.name = options.name ?? "ask_user_question";
+    this.name = options.name ?? "ask_user";
   }
 
   async execute(
@@ -85,8 +87,11 @@ export class AskUserQuestionTool extends Tool {
       };
     } catch (error: unknown) {
       if (error instanceof InteractionCancelledError) {
+        const timedOut = /timed out/i.test(error.message);
         return {
-          content: "The user cancelled the question.",
+          content: timedOut
+            ? "The question timed out and was closed."
+            : "The user cancelled the question.",
           isError: true,
           error: {
             name: "UserQuestionError",

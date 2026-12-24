@@ -32,10 +32,10 @@ describe('terminal settings section', () => {
     const body = () => JSON.parse(send.mock.calls.at(-1)![1].body as string);
 
     // The form gives text for every input; zero turns the timer off.
-    const changed = { ...values, fontSize: '14', questionTimeoutMs: '0', approvalTimeoutMs: '300000' };
+    const changed = { ...values, fontSize: '14', approvalTimeoutMs: '0' };
     await entry.save!(api, changed);
     expect(send.mock.calls.at(-1)).toMatchObject(['http://x/terminal/settings', { method: 'PUT' }]);
-    expect(body()).toEqual({ fontSize: 14, questionTimeoutMs: 0 });
+    expect(body()).toEqual({ fontSize: 14, approvalTimeoutMs: 0 });
     await entry.save!(api, { ...changed, shell: '' });
     expect(body()).toEqual({ shell: '' });
 

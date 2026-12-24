@@ -70,12 +70,6 @@
       "enabled": {
         "label": "Enabled"
       },
-      "questionsEnabled": {
-        "label": "Questions enabled"
-      },
-      "questionTimeoutMs": {
-        "label": "Question timeout (ms)"
-      },
       "approvalEnabled": {
         "label": "Approval enabled"
       },

@@ -4,8 +4,8 @@ import { DEFAULT_TERMINAL_SETTINGS } from "../settings";
  * @description Shape and defaults of the terminal environment
  * @summary The server environment (`TerminalEnvironment`) accumulates these values, so `TERMINAL__*`
  * variables override them only on the server. The ones that are also settings come from
- * {@link DEFAULT_TERMINAL_SETTINGS}. Questions and approvals are enabled with a five-minute timeout
- * and the web surface is enabled. `live` holds the limits of the live terminal surface: at most three
+ * {@link DEFAULT_TERMINAL_SETTINGS}. Approvals are enabled with a five-minute timeout and the web
+ * surface is enabled. `live` holds the limits of the live terminal surface: at most three
  * user terminals per session, a 30 s reconnect grace, a 1 MiB transcript, a 80x24 default grid
  * clamped to 2..1024 and a 12 px font clamped to 10..20.
  * @const TERMINAL_DEFAULTS
@@ -13,10 +13,6 @@ import { DEFAULT_TERMINAL_SETTINGS } from "../settings";
  * @memberOf module:harness-terminal
  */
 export const TERMINAL_DEFAULTS = {
-  questions: {
-    enabled: DEFAULT_TERMINAL_SETTINGS.questionsEnabled,
-    timeoutMs: DEFAULT_TERMINAL_SETTINGS.questionTimeoutMs,
-  },
   approval: {
     enabled: DEFAULT_TERMINAL_SETTINGS.approvalEnabled,
     timeoutMs: DEFAULT_TERMINAL_SETTINGS.approvalTimeoutMs,

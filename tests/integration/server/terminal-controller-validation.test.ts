@@ -14,7 +14,6 @@ import { postJson, request, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   libService,
-  type LibQuestionsService,
 } from "./terminal-server-support";
 import { afterAll, beforeAll, describe, vi } from "vitest";
 
@@ -64,12 +63,14 @@ describe("harness server integration: /terminal controller validation", () => {
       report.assertToBe(201, created.status, "session created");
       const sessionId = created.body.sessionId as string;
 
-      const questions = await libService<LibQuestionsService>(
-        "harness-terminal-questions"
-      );
-      const pending = questions
-        .ask(sessionId, { questions: [{ question: "Approve the controller?" }] })
-        .catch((error: unknown) => ({ answers: [], error }));
+      const interactions = await libService<{
+        create(input: Record<string, unknown>): Promise<Record<string, any>>;
+      }>("harness-terminal-interactions");
+      await interactions.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Approve the controller?" }] },
+      });
 
       const rows = await waitFor(
         async () =>
@@ -123,8 +124,6 @@ describe("harness server integration: /terminal controller validation", () => {
         { reason: "nope" }
       );
       report.assertToBe(404, unknownCancel.status, "unknown cancel is 404");
-
-      await pending;
 
       await submitReport(reporter, report, {
         status: 200,
