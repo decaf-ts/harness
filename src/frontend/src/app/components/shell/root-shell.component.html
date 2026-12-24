@@ -73,7 +73,7 @@
                 [alt]="logoText(shellModel().logo.alt || ('shell.menuActions.brand' | translate))"
                 data-testid="root-shell-menu-logo"
               />
-              @if (!compact()) {
+              @if (!compact() && !sidebarFixed()) {
                 <button
                   type="button"
                   [class]="shellTheme.menuPinButton"
@@ -111,7 +111,7 @@
         [items]="effectiveMenuItems()"
         [glassEffect]="shellModel().menu.glassEffect"
         [fixedOnly]="shellModel().menu.fixedOnly"
-        [collapsible]="!menuHeader()"
+        [collapsible]="!menuHeader() && !sidebarFixed()"
         [filterHandler]="shellModel().menu.filterHandler ?? menuConfig?.handlers?.filter"
         [buildHandler]="menuConfig?.handlers?.build"
         [refreshHandler]="menuConfig?.handlers?.refresh"
@@ -137,7 +137,7 @@
         [items]="effectiveMenuItems()"
         [glassEffect]="shellModel().menu.glassEffect"
         [fixedOnly]="shellModel().menu.fixedOnly"
-        [collapsible]="!menuHeader()"
+        [collapsible]="!menuHeader() && !sidebarFixed()"
         [filterHandler]="shellModel().menu.filterHandler ?? menuConfig?.handlers?.filter"
         [buildHandler]="menuConfig?.handlers?.build"
         [refreshHandler]="menuConfig?.handlers?.refresh"

@@ -67,8 +67,8 @@ import type { IRootShellTheme } from './theme';
 import { rootShellTheme, SHELL_CONTENT_ID, shellTheme as libraryShellTheme } from './theme';
 import { ShellTopComponent } from './top/top.component';
 import { MenuService } from '../../services/menu.service';
-import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types';
-import { SHELL_FOOTER_MIN_HEIGHT, SIDEBAR_COLLAPSE_PAGES, SHELL_RIGHT_MIN_WIDTH } from './types';
+import type { ShellDockPosition, ShellPoint, ShellRegionPosition, RouteSidebar } from './types';
+import { SHELL_FOOTER_MIN_HEIGHT, SHELL_RIGHT_MIN_WIDTH } from './types';
 
 /** Debounce, in milliseconds, of layout writes to the persisted store. */
 const PERSIST_DEBOUNCE_MS = 250;
@@ -203,14 +203,14 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
   /**
    * @description Whether the collapsed sidebar is fully hidden.
-   * @summary True on a page of {@link SIDEBAR_COLLAPSE_PAGES} in `hidden` collapsed-sidebar
+   * @summary True on a `setting` page ({@link RouteSidebar}) in `hidden` collapsed-sidebar
    * mode while the sidebar is collapsed and not pinned; the sidebar is not rendered and the content
    * takes the full width.
    * @type {Signal<boolean>}
    */
   protected readonly sidebarHidden = computed(
     () =>
-      SIDEBAR_COLLAPSE_PAGES.includes(this.url().split(/[/?#;]/)[1] ?? '') &&
+      this.routeSidebar() === 'setting' &&
       this.preferences.workspace().sidebarCollapse === 'hidden' &&
       this.menuService.collapsed() &&
       !this.menuService.fixed(),
@@ -266,6 +266,8 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
   /** Stores the sidebar state the user just chose, so it survives a reload. */
   private storeSidebar(): void {
+    // A state forced by the page is never the user's choice.
+    if (this.routeSidebar() === 'fixed') return;
     // Below the split pane the library forces the rail open; that is not a user choice.
     if (typeof matchMedia === 'function' && !matchMedia(this.shellModel().menu.when).matches) return;
     saveSidebarState({
@@ -302,8 +304,20 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    */
   private readonly shellRouter = inject(Router);
 
-  /** Address of the page on screen. */
-  private readonly url = signal(this.shellRouter.url);
+  /** Sidebar behaviour of the page on screen. */
+  private readonly routeSidebar = signal(this.readRouteSidebar());
+
+  /** Whether the page keeps the sidebar expanded; below the split pane the drawer rules instead. */
+  protected readonly sidebarFixed = computed(() => this.routeSidebar() === 'fixed' && !this.compact());
+
+  /** The deepest `data.sidebar` of the active route. */
+  private readRouteSidebar(): RouteSidebar | undefined {
+    let value: RouteSidebar | undefined;
+    for (let route = this.shellRouter.routerState?.snapshot.root; route; route = route.firstChild!) {
+      value = (route.data?.['sidebar'] as RouteSidebar | undefined) ?? value;
+    }
+    return value;
+  }
 
   /**
    * @description Whether the first navigation has settled; the sidebar stays unrendered until then
@@ -568,7 +582,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
         takeUntilDestroyed(destroyRef)
       )
       .subscribe(() => {
-        this.url.set(this.shellRouter.url);
+        this.routeSidebar.set(this.readRouteSidebar());
         this.menuReady.set(true);
       });
     effect(() => {
@@ -662,6 +676,28 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
         this.menuService.collapsed.set(rail);
       }
       if (!rail) this.menuService.fixed.set(true);
+    });
+
+    // A fixed page holds the sidebar expanded, over whatever is applied after entry. Leaving it
+    // gives back the stored choice, or the state found on entry when nothing was ever stored.
+    let before: { collapsed: boolean; fixed: boolean } | null = null;
+    effect(() => {
+      const collapsed = this.menuService.collapsed();
+      const fixed = this.menuService.fixed();
+      const hold = this.sidebarFixed();
+      const onFixedPage = this.routeSidebar() === 'fixed';
+      untracked(() => {
+        if (hold) {
+          before ??= loadSidebarState() ?? { collapsed, fixed };
+          this.menuService.fixed.set(true);
+          this.menuService.collapsed.set(false);
+        } else if (!onFixedPage && before) {
+          const back = loadSidebarState() ?? before;
+          before = null;
+          this.menuService.fixed.set(back.fixed);
+          this.menuService.collapsed.set(back.collapsed);
+        }
+      });
     });
 
     // The drawer has no rail or pinned mode. The library resets both flags only when the breakpoint
