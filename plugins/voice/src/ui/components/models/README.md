@@ -8,6 +8,7 @@ as active only while its engine is chosen, and activating one chooses its engine
 
 Downloading a Whisper model while other Whisper models are installed first asks, in the harness modal, whether
 they are removed when the new one is ready ("keep" sends no `replace`, closing downloads nothing). The removal
-is the server's. When an install ends, the settings are read again, as the active model may have changed.
+is the server's. While it waits for an old model in use, the models are read again (`removing`). When an install
+or that wait ends, the settings are read again, as the active model may have changed.
 
 Spec: `../../layout/VoiceLayoutModel.spec.ts`.

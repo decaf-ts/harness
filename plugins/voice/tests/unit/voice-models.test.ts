@@ -226,6 +226,48 @@ describe("voice models", () => {
     }
   });
 
+  it("R4 removes nothing when cancelled right as the download ends", async () => {
+    await replacing();
+    await stack.models.install("turbo", ["base"]);
+    await end();
+    await stack.models.cancel("turbo");
+    await later();
+    expect([existsSync(folder("base")), await activeModel(), await state("turbo")]).toEqual([true, "base", "ready"]);
+  });
+
+  it("R5 keeps a model removed by hand and downloaded again", async () => {
+    await replacing();
+    await stack.models.install("turbo", ["base"]);
+    await stack.models.remove("base");
+    await stack.models.install("base");
+    await until(async () => (await state("base")) === "ready");
+    await stack.settings.update({ whisperModel: "base" });
+    await end();
+    await until(async () => (await state("turbo")) === "ready");
+    await later();
+    expect([existsSync(folder("base")), await activeModel()]).toEqual([true, "base"]);
+  });
+
+  it("R5 keeps one of two models that replace each other", async () => {
+    await replacing();
+    stack.installer.held.add("voice.model.large");
+    const release = stack.models.use("base");
+    await Promise.all([
+      stack.models.install("turbo", ["base", "large"]),
+      stack.models.install("large", ["base", "turbo"]),
+    ]);
+    mkdirSync(folder("large"), { recursive: true });
+    stack.installer.ready("voice.model.large");
+    await end();
+    await until(async () => (await state("turbo")) !== "verifying" && (await state("large")) !== "verifying");
+    release();
+    await until(() => !existsSync(folder("base")));
+    await later();
+    const left = ["turbo", "large"].filter((id) => existsSync(folder(id)));
+    expect(left).toHaveLength(1);
+    expect(await activeModel()).toBe(left[0]);
+  });
+
   it("R6 waits for a model in use", async () => {
     await replacing();
     const release = stack.models.use("base");
@@ -234,8 +276,11 @@ describe("voice models", () => {
     await until(async () => (await state("turbo")) === "ready");
     await later();
     expect([existsSync(folder("base")), await activeModel()]).toEqual([true, "turbo"]);
+    const removing = async () => (await stack.models.list()).filter((model) => model.removing).map((model) => model.id);
+    expect(await removing()).toEqual(["tiny", "base"]);
     release();
     await until(() => !existsSync(folder("base")));
+    await until(async () => !(await removing()).length);
 
     // One that cannot be removed stays, the new one is ready and the log says it.
     await stack.close();

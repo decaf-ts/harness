@@ -72,6 +72,8 @@ export interface VoiceModelView {
   state: VoiceInstallState;
   recommended: boolean;
   active: boolean;
+  /** An old model that stays until the one that uses it lets go; read again until it goes. */
+  removing?: boolean;
 }
 
 /** What `GET /voice/gpu` answers. */

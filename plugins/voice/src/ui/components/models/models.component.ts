@@ -58,7 +58,8 @@ export class DcfHarnessVoiceModelsComponent {
   protected readonly models = new VoicePoll(
     () => this.transport.models(),
     (items) => items.some((model) => isInstalling(model.state.state)),
-    () => void this.installEnded()
+    () => void this.installEnded(),
+    (items) => items.some((model) => model.removing)
   );
   /** The download that waits for the answer about the other Whisper models; `null` when none does. */
   protected readonly asking = signal<{ id: string; old: VoiceModelView[] } | null>(null);

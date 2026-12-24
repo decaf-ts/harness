@@ -17,20 +17,23 @@ export class VoicePoll<T> {
   readonly error = signal("");
   private timer?: ReturnType<typeof setTimeout>;
   private running = false;
+  private waiting = false;
   private stopped = false;
 
   /**
    * @param {function(): Promise<T>} read - the request.
    * @param {function(T): boolean} isRunning - whether the answer says something still runs.
-   * @param {function(): void} [ended] - called once when what ran is over.
+   * @param {function(): void} [ended] - called once when what ran, or what waited, is over.
+   * @param {function(T): boolean} [isWaiting] - whether something waits to happen: read again too.
    */
   constructor(
     private readonly read: () => Promise<T>,
     private readonly isRunning: (value: T) => boolean,
-    private readonly ended?: () => void
+    private readonly ended?: () => void,
+    private readonly isWaiting?: (value: T) => boolean
   ) {}
 
-  /** Reads now, and keeps reading while something runs. */
+  /** Reads now, and keeps reading while something runs or waits. */
   async refresh(): Promise<void> {
     clearTimeout(this.timer);
     if (this.stopped) return;
@@ -40,14 +43,16 @@ export class VoicePoll<T> {
       this.value.set(value);
       this.error.set("");
       const running = this.isRunning(value);
-      if (this.running && !running) this.ended?.();
+      const waiting = this.isWaiting?.(value) ?? false;
+      if ((this.running && !running) || (this.waiting && !waiting)) this.ended?.();
       this.running = running;
+      this.waiting = waiting;
     } catch (error: unknown) {
       if (this.stopped) return;
       this.error.set(error instanceof Error ? error.message : String(error));
     }
     clearTimeout(this.timer);
-    if (this.running) this.timer = setTimeout(() => void this.refresh(), EVERY_MS);
+    if (this.running || this.waiting) this.timer = setTimeout(() => void this.refresh(), EVERY_MS);
   }
 
   stop(): void {

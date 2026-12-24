@@ -495,6 +495,19 @@ describe("voice section of the settings", () => {
     });
   });
 
+  it("R6 reads the models until a removal that waits ends", async () => {
+    const api = await whisper([]);
+    close();
+    api.items = [model("small", "ready", { removing: true }), model("turbo", "ready")];
+    await open(api);
+    api.items = [model("small"), model("turbo", "ready")];
+    await until(() => expect(id("voice-model-small")!.querySelector('[data-testid="voice-model-download"]')).not.toBeNull());
+    await settle();
+    const reads = api.models.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    expect(api.models).toHaveBeenCalledTimes(reads);
+  });
+
   it("C13 an active model chooses its engine", async () => {
     const api = server();
     api.items = [model("small", "ready"), model("parakeet-tdt-0.6b-v3", "ready")];
