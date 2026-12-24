@@ -724,3 +724,16 @@ Refusing findings: none. Flagged decisions: none.
 Notes:
 
 - C38 and C44 stand in for the confirmation window by replacing the component's `confirmDelete`; the real helper is exercised only by `CommandsLayoutModel.spec.ts`.
+
+#### Round 2
+
+Verdict: **APPROVED**, incremental diff `87256691..418b315e` (`quota.component.spec.ts`, `REPORT.md`, `checks.md`).
+
+- Run providers: 10 files, 83/83. Struct 111/111. Run outside: 6 files passed. Build (root `tsc`, frontend app and spec `tsc`; `eslint plugins/providers tests/unit/structure`): 0.
+- `PENDING` holds only `voice`; `plugin-rules.ts` and `plugins/voice` equal the base; no component source in the diff.
+- The two breaks of the round 1 finding, run again on `quota.component.html`: `&& !usage()?.stale` on the rows -> C71 red (`length of 1 but got +0`); `quotaSignIn` as `BROKEN` -> C71 and C55 red.
+- Two other breaks: rows ignore `view.signedIn` -> C71 red (`to be null`); stale note off -> C71 red (`expected '' to be 'This is the last quota read.'`). Restored, tree as before.
+- The round 1 finding is closed. Refusing findings: none. Quality scripts skipped (diff of 3 files); manual sensitive-data scan: nothing.
+- Not re-run: `unit/structure` as a whole (spec-only change).
+- Flagged for the owner, unchanged: the scripts' secret hit of round 1 (invented placeholder) is a note, not a refusal.
+- Tokens: not available.
