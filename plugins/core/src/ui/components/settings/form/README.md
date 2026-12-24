@@ -18,4 +18,4 @@ drawn from a decorated model.
 - Not drawn: the `secondary` and `delete` buttons and the `helperText` of the form. No settings model
   uses them.
 
-Proof: `src/frontend/src/app/components/main/main.component.spec.ts`.
+Proof: `form.component.spec.ts`; `src/frontend/src/app/components/main/main.component.spec.ts`.

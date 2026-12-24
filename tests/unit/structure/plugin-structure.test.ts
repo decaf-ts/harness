@@ -17,7 +17,6 @@ const PENDING: Pending = {
     "public-api": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent"],
     "component-spec": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent", "DcfHarnessCommandsListComponent"],
   },
-  core: { "component-spec": ["DcfHarnessSettingsFormComponent", "DcfHarnessSettingsPreviewComponent"] },
   // The server registers both models (`registerConsole` of the bundle) when the console is on.
   creator: {
     "table-place": ["CreatorRequest", "CreatorAuditEvent"],
