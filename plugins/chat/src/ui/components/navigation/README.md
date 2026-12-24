@@ -51,3 +51,5 @@ text and may be empty (the preview card then shows only the title).
 The workspace walks cover the rail at wide and 390 px, hidden states (one item, right panel
 open), the preview card geometry and clamps, click/Enter/Space navigation, active tracking on
 scroll, hover/focus not changing the active mark and reduced-motion transitions.
+
+Spec: `navigation.component.spec.ts`, run with `npm run test:frontend -- '../../../plugins/chat/src/ui/**/*.spec.ts'`.
