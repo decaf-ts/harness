@@ -33,7 +33,7 @@ const PLAN = {
         { label: 'QA', start: '2026-11-04', end: '2026-11-05', action: 'open-qa' },
       ],
     },
-    { group: 'Ops', items: [{ label: 'Ship', start: '2026-11-08', milestone: true, hint: 'Friday release' }] },
+    { group: 'Ops', items: [{ label: 'Ship', start: '2026-11-08', milestone: true, hint: 'Friday release', tone: 'success' }] },
   ],
 };
 
@@ -122,7 +122,7 @@ describe('DcfHarnessGenUiGanttComponent', () => {
     expect(rows).toEqual([
       ['Build', 'Core', new Date(2026, 10, 1), new Date(2026, 10, 3), 0.6, false, '#ff0000'],
       ['QA', 'Core', new Date(2026, 10, 4), new Date(2026, 10, 5), null, false, null],
-      ['Ship', 'Ops', new Date(2026, 10, 8), new Date(2026, 10, 8), null, true, null],
+      ['Ship', 'Ops', new Date(2026, 10, 8), new Date(2026, 10, 8), null, true, 'var(--color-success-700)'],
     ]);
     expect(gantt.viewType()).toBe('day');
     expect(gantt.start()).toBeNull();
@@ -272,5 +272,21 @@ describe('DcfHarnessGenUiGanttComponent', () => {
     expect(host(fixture).querySelector('[data-slot="too-wide"]')!.textContent).toContain('more than 100 years');
     expect(libraries(fixture)).toHaveLength(0);
     expect(host(fixture).querySelector('ngx-gantt')).toBeNull();
+  });
+
+  it('GU22: `tone` gives the kit colour, and `color` wins over it', async () => {
+    const tones = ['accent', 'success', 'warning', 'danger', 'muted', 'nope'];
+    const rows = tones.map((tone) => ({ label: tone, start: '2026-11-01', end: '2026-11-02', tone }));
+    rows.push({ ...rows[1]!, color: '#ff0000' } as (typeof rows)[number]);
+    const gantt = library(await mount({ type: 'gantt', rows }));
+    expect(gantt.items().map((task) => (task as unknown as { color: string | null }).color)).toEqual([
+      'var(--color-secondary-light-500)',
+      'var(--color-success-700)',
+      'var(--color-warning-700)',
+      'var(--color-error-500)',
+      'var(--color-gray-500)',
+      null,
+      '#ff0000',
+    ]);
   });
 });
