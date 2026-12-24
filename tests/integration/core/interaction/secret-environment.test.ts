@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { BwrapSandboxProvider } from "../../../../plugins/sandbox-bwrap/src/backend/BwrapSandboxProvider";
 import { TerminalLiveService } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import type { TerminalStreamEvent } from "../../../../plugins/terminal/src/shared/live";
+import { HarnessError } from "../../../../src/shared/errors";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { SessionSecretService } from "../../../../src/backend/core/interaction/SessionSecretService";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
@@ -385,6 +386,69 @@ describe.skipIf(process.platform === "win32")("secret answers in the commands of
     } finally {
       dispose();
     }
+  });
+
+  describe("when the parent of the session cannot be read", () => {
+    let child: string;
+    let dispose: Array<() => void>;
+
+    beforeEach(async () => {
+      child = (await sessions.createSession({ title: "c", parentSessionId: session } as any)).sessionId;
+      dispose = [
+        new ShellTool({ workspaceRoot: root, allowedCommands: ["echo"] }),
+        new PersistentBashTool(pty, { workspaceRoot: root }),
+        new PtyTool(pty, { workspaceRoot: root }),
+        new JobCreateTool(jobs, { workspaceRoot: root, allowedCommands: ["echo"] }),
+        new FsWriteTool({ workspaceRoot: root }),
+      ].map((tool) => registry.register(tool));
+      // Registers the family of a session that has no secret.
+      expect((await run("shell", { argv: ["echo", "first"] })).isError).toBe(false);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      for (const each of dispose) each();
+    });
+
+    function breakParent(): void {
+      const read = sessions.getSession.bind(sessions);
+      vi.spyOn(sessions, "getSession").mockImplementation(async (id, ...args) => {
+        if (id === session) throw new HarnessError("the row cannot be read", "SessionReadError");
+        return read(id, ...args);
+      });
+    }
+
+    it("nothing fails while there is no secret", async () => {
+      breakParent();
+      for (const [name, args] of [
+        ["shell", { argv: ["echo", "ok"] }],
+        ["bash_persistent", { command: "echo ok" }],
+        ["pty", { action: "open", argv: ["/bin/sh"] }],
+        ["job_create", { argv: ["echo", "ok"] }],
+        ["fs_write", { path: "note.md", content: "***" }],
+      ] as const) {
+        const result = await run(name, args, child);
+        expect(result.isError, `${name}: ${result.content}`).toBe(false);
+      }
+    });
+
+    it("the result is withheld while there is one", async () => {
+      await answer(VALUE);
+      const tool = {
+        name: "show",
+        description: "",
+        parameters: { type: "object" },
+        definition: () => ({ name: "show", description: "", parameters: {}, requiresApproval: false }),
+        execute: async () => ({ content: `PASS=${VALUE}`, meta: { value: VALUE } }),
+      };
+      dispose.push(registry.register(tool as any));
+      expect((await run("show", {}, child)).content).toBe("PASS=***");
+      breakParent();
+      const result = await run("show", {}, child);
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain("the row cannot be read");
+      expect(JSON.stringify([result, await sessions.history(child)])).not.toContain(VALUE);
+    });
   });
 
   it("tells the model what it loses", async () => {

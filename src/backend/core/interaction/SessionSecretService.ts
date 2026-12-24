@@ -162,7 +162,13 @@ export class SessionSecretService extends Service {
    * @returns {Promise<SecretScrubber>} one scrubber, for one stream.
    */
   async scrubber(sessionId: string, ...args: MaybeContextualArg<any>): Promise<SecretScrubber> {
-    return new SecretScrubber(await this.family(sessionId, ...args));
+    try {
+      return new SecretScrubber(await this.family(sessionId, ...args));
+    } catch (error: unknown) {
+      // With nothing to hide, a family that cannot be read stops no command.
+      if (this.hiding()) throw error;
+      return new SecretScrubber(new SecretNeedles());
+    }
   }
 
   /**
@@ -175,7 +181,7 @@ export class SessionSecretService extends Service {
    * @template T
    */
   async redact<T>(sessionId: string, value: T, ...args: MaybeContextualArg<any>): Promise<T> {
-    if (this.families.size === 0) return value;
+    if (!this.hiding()) return value;
     const scrubber = await this.scrubber(sessionId, ...args);
     const visit = (item: unknown): unknown => {
       if (typeof item === "string") return scrubber.push(item) + scrubber.flush();
@@ -205,7 +211,7 @@ export class SessionSecretService extends Service {
     text: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    if (this.families.size === 0 || !text.includes(SECRET_MASK)) return;
+    if (!this.hiding() || !text.includes(SECRET_MASK)) return;
     const scrubber = await this.scrubber(sessionId, ...args);
     try {
       for await (const chunk of createReadStream(path, "utf8")) {
@@ -236,6 +242,12 @@ export class SessionSecretService extends Service {
       this.store.clear();
       this.families.clear();
     } else this.store.get(sessionId)?.values.clear();
+  }
+
+  /** Whether any family has a value to hide; a family is also registered without one. */
+  private hiding(): boolean {
+    for (const needles of this.families.values()) if (needles.longest > 0) return true;
+    return false;
   }
 
   /** The values hidden for the sessions that share the first session of this one. */
