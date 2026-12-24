@@ -9,6 +9,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-approval-broker-http-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-approval-broker-home-"));
@@ -25,7 +26,7 @@ process.env.HARNESS__APPROVAL__BROKER = "true";
 process.env.HARNESS__APPROVAL__TOKEN = APPROVAL_TOKEN;
 process.env.HARNESS__APPROVAL__ACTOR = APPROVAL_ACTOR;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: approval broker endpoints and diagnostics", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

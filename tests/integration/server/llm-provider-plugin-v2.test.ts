@@ -11,6 +11,7 @@ import {
   PLUGIN_FIXTURES_ROOT,
   type CatalogBody,
 } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-llm-provider-fixture-")
@@ -27,7 +28,7 @@ process.env.HARNESS__HOME = harnessHome;
 const FIXTURE_LLM_API_KEY_VALUE = "fixture-api-key-value-never-catalogued";
 process.env.FIXTURE_LLM_API_KEY = FIXTURE_LLM_API_KEY_VALUE;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface LlmProviderDescriptorLike {
   id: string;

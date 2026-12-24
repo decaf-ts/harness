@@ -6,6 +6,7 @@ import { removeDir } from "../../unit/core/tools/support";
 import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { MemoryFs, desktopEntry } from "../../unit/plugins/open-with/support";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "open-with-integration-token";
 const OPEN_WITH_PLUGIN = "@decaf-ts/harness-open-with";
@@ -24,7 +25,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 function fixtureFs(): MemoryFs {
   const fs = new MemoryFs();

@@ -16,6 +16,7 @@ import "../../../src/backend/core/scoping/CredentialBindingService";
 import "../../../src/backend/core/scoping/EffectiveBindingResolver";
 import "../../../src/backend/core/task/TaskService";
 import "../../../src/backend/core/workspace/WorkspaceRegistry";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const RESET_KEYS = [
   "harness-projects",

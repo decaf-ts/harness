@@ -17,6 +17,7 @@ import {
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SECRET_INITIAL = "sk-test-validation-ordering-initial-0000";
 const SECRET_ROTATION = "sk-test-validation-ordering-rotation-1111";
@@ -76,12 +77,12 @@ async function storedRow(id: string): Promise<CustomProvider> {
 
 function spyCredentialWrites(harness: ValidationHarness) {
   return {
-    storeSecret: jest.spyOn(harness.secrets, "store"),
-    deleteSecret: jest.spyOn(harness.secrets, "delete"),
-    listBindings: jest.spyOn(harness.credentials, "list"),
-    createBinding: jest.spyOn(harness.credentials, "create"),
-    updateBinding: jest.spyOn(harness.credentials, "update"),
-    deleteBinding: jest.spyOn(harness.credentials, "delete"),
+    storeSecret: vi.spyOn(harness.secrets, "store"),
+    deleteSecret: vi.spyOn(harness.secrets, "delete"),
+    listBindings: vi.spyOn(harness.credentials, "list"),
+    createBinding: vi.spyOn(harness.credentials, "create"),
+    updateBinding: vi.spyOn(harness.credentials, "update"),
+    deleteBinding: vi.spyOn(harness.credentials, "delete"),
   };
 }
 
@@ -108,7 +109,7 @@ describe("integration: provider validation happens before credential provisionin
   afterEach(async () => {
     harness.service.dispose();
     await harness.unit.dispose();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetProviderPersistenceCaches();
     delete process.env.HARNESS__SECRETS__KEY_SECRET;
   });

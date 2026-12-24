@@ -28,6 +28,7 @@ import { InboxController } from "../../../plugins/inbox/src/http/InboxController
 import { Session } from "../../../src/shared/session/models.js";
 import { registerAdapterModel } from "../../../src/backend/plugins/PluginLoaderService.js";
 import { createHarnessServerModule } from "../../../src/backend/server/module.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const ALIAS = `audit-inbox-routes-${randomUUID()}`;
 

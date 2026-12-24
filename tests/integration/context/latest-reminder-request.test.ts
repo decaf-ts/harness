@@ -21,6 +21,7 @@ import {
   submitReport,
   tempDir,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: latest-reminder context line reaches the LlmRequest", () => {
   const reporter = installReporter("integration-latest-reminder-request");

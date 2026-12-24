@@ -6,8 +6,9 @@ import { removeDir } from "../../unit/core/tools/support";
 import { postJson, putJson, request } from "./server-support";
 import { startServer, type ServerLife } from "./providers-driver-support";
 import { FAKE_LOGIN, installFakeClaude, type FakeClaude } from "./fixtures/fake-claude";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(180000);
+vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
 // The shell that runs the tests may have a config folder of its own: it would be the computer's.
 delete process.env.CLAUDE_CONFIG_DIR;

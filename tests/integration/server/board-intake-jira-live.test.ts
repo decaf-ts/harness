@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * SAA-3881 — FLOW-18 live board intake against Jira (real backend + real Jira).

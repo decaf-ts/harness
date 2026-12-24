@@ -3,11 +3,12 @@ import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { BROWSER_PLUGIN, bootBrowser, browserHome, CHROME, libService, pretendHost } from "./browser-plugin-support";
 import { postJson, putJson, request, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const home = browserHome();
 const externals = join(home, "externals");
 
-jest.setTimeout(90_000);
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 /** Every route of the plugin: method and path. */
 const ROUTES: [string, string][] = [

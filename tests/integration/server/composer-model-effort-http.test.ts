@@ -11,6 +11,7 @@ import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { bootHarness, postJson, request, serverUrl } from "./server-support";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { ChatCompletionsLlmService, registerAdapters } from "../../support/llm-adapters";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-composer-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-composer-home-"));
@@ -53,7 +54,7 @@ async function listen(server: Server): Promise<string> {
   return `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("the composer's model reaches the turn", () => {
   let server: HarnessServer;

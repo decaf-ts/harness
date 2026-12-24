@@ -3,6 +3,7 @@ import { BoardSourceError } from "../../../../src/backend/core/task/errors";
 import type { BoardSourceProvider } from "../../../../src/backend/core/board/types";
 import type { ExternalTaskInput } from "../../../../src/backend/core/task/types";
 import { bootTaskUnit, type TaskUnit } from "../task/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {

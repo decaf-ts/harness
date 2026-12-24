@@ -11,6 +11,7 @@ import {
 } from "../../unit/core/tools/support";
 import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-service-boot-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-service-boot-home-"));
@@ -24,7 +25,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: bootstrap service registration regression", () => {
   const reporter = installReporter("integration-server-service-registration-boot");

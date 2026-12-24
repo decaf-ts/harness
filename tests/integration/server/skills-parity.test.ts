@@ -20,6 +20,7 @@ import {
   type SessionsApiLike,
 } from "./server-support";
 import { sleep, waitFor } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const homeRoot = mkdtempSync(join(tmpdir(), "harness-skills-parity-home-"));
 const workspaceRoot = mkdtempSync(
@@ -34,7 +35,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 delete process.env.HARNESS__CORS__ORIGINS;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 function writeSkill(
   root: string,

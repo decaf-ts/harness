@@ -11,6 +11,7 @@ import {
   FENCE_REPAIR_MARKER_PREFIX,
   fenceFingerprint,
 } from "../../../../plugins/gen-ui/src/backend/fences/feedback";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 class RecordingSessionApi {
   readonly messages: Array<{ sessionId: string; content: string }> = [];

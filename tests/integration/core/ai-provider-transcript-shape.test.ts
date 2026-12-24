@@ -23,6 +23,7 @@ import {
 import type { LlmModelProviderDescriptor } from "../../../src/backend/core/ai/models";
 import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
 import { EchoTool } from "./fixtures/echo.tool";
+import { afterEach, beforeEach, describe } from "vitest";
 
 // Two offline providers that share the real BaseLlmService streaming pipeline
 // (MockLlmClient -> OpenAI frame parser -> LlmResponse). They differ only in

@@ -17,6 +17,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * SAA-3804 — residual live e2e for the P9-V background flows that SAA-3800
@@ -165,7 +166,7 @@ if (LLM_LIVE) {
   process.env.HARNESS__LLM__PROVIDER = "mock";
 }
 
-jest.setTimeout(600_000);
+vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
 const FLOW_ROWS = {
   "FLOW-24": {

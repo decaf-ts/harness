@@ -12,8 +12,9 @@ import {
   type FakeProvider,
   type ServerLife,
 } from "./providers-driver-support";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 /** Every file under a folder, with its content. */
 function contents(folder: string): Record<string, string> {

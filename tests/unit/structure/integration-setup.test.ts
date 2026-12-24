@@ -14,13 +14,13 @@ describe("integration test setup", () => {
       scripts: Record<string, string>;
     };
     expect(pkg.scripts["pretest:integration"]).toBe("npm run build:plugins");
-    expect(pkg.scripts["test:integration"]).toContain("jest");
+    expect(pkg.scripts["test:integration"]).toContain("vitest");
     expect(pkg.scripts["test:integration"]).not.toContain("build:plugins");
 
     const readme = read("README.md");
     expect(readme).toContain("test:integration");
     expect(readme).toContain("pretest:integration");
     expect(readme).toContain("build:plugins");
-    expect(readme).toMatch(/npx jest[^.]*build:plugins/s);
+    expect(readme).toMatch(/npx vitest[^.]*build:plugins/s);
   });
 });

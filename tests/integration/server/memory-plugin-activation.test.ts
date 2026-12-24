@@ -9,6 +9,7 @@ import {
   MEMORY_PLUGIN,
   type LibToolRegistry,
 } from "./memory-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-memory-activation-"));
 
@@ -16,7 +17,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("memory plugin real loader activation", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

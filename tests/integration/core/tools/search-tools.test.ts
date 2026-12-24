@@ -10,6 +10,7 @@ import { GrepTool } from "../../../../src/backend/core/tools/builtin/grep.tool";
 import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 import { RipgrepSearch } from "@decaf-ts/integrations";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 interface SearchCaps {
   maxResults?: number;

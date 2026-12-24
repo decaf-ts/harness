@@ -10,6 +10,7 @@ import {
   putJson,
   serverUrl,
 } from "./server-support";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-settings-branding-ws-")
@@ -23,7 +24,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("general settings row", () => {
   let server: HarnessServer;

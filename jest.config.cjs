@@ -1,10 +1,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-// The Node unit tests converted to Vitest import from "vitest"; Jest ignores
-// them so every Node test file runs in exactly one runner while the migration
-// is in progress. `tests/unit/test-runner-partition.test.ts` fails when a file
-// is run by neither or by both.
+// The Node tests converted to Vitest import from "vitest"; Jest ignores them
+// so every Node test file runs in exactly one runner while the migration is in
+// progress. `tests/unit/test-runner-partition.test.ts` fails when a file is
+// run by neither or by both.
 function convertedToVitest(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -19,7 +19,7 @@ function convertedToVitest(dir, out = []) {
   return out;
 }
 
-const vitestTests = convertedToVitest(path.join(__dirname, "tests/unit")).map(
+const vitestTests = convertedToVitest(path.join(__dirname, "tests")).map(
   (file) => `^${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`
 );
 
@@ -49,8 +49,8 @@ const config = {
     // 12.6.3. Two physical copies mean two `ModuleRef` classes and Nest DI
     // aborts at boot. Pin the Nest runtime to the harness copy so a plain
     // `npx jest` run boots in-process without `--preserve-symlinks` (the
-    // `test:integration` script still passes the flag so spawned launcher
-    // subprocesses dedupe the same way).
+    // `test:integration` script still passes the flag to its Jest run so
+    // spawned launcher subprocesses dedupe the same way).
     "^@nestjs/(core|common|platform-express)$":
       "<rootDir>/node_modules/@nestjs/$1",
   },

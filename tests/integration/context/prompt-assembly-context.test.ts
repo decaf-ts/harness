@@ -20,6 +20,7 @@ import {
   submitReport,
   tempDir,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: context loaders wired into prompt assembly", () => {
   const reporter = installReporter("integration-context-prompt-assembly");

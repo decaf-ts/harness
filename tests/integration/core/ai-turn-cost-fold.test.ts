@@ -15,6 +15,7 @@ import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import { CostService } from "../../../src/backend/core/cost/CostService";
 import type { LlmModelProviderDescriptor } from "../../../src/backend/core/ai/models";
 import { EchoTool } from "./fixtures/echo.tool";
+import { afterEach, beforeEach, describe } from "vitest";
 
 // A custom provider/model with a non-zero rate card, so the assertion proves
 // the cost was actually computed from the rate card (the built-in mock rate is
@@ -98,7 +99,7 @@ describe("Agent turn -> one cost row per model call (integration)", () => {
     });
     loop = new AgentLoopService();
     // `new` resolves the registered `harness-cost` singleton; using the class
-    // as a value also loads its decorator side effect in this Jest module.
+    // as a value also loads its decorator side effect in this test module.
     cost = new CostService();
     cost.initialize({ bus, sessions, providers: providerCatalog() });
     echo = new EchoTool();

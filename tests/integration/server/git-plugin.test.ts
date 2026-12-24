@@ -10,6 +10,7 @@ import {
   createWorkspace,
   gitCommand,
 } from "./git-server-support";
+import { afterAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "git-plugin-token";
 const rootDir = mkdtempSync(join(tmpdir(), "harness-git-plugin-"));
@@ -21,7 +22,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = rootDir;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 function nonLoopbackIPv4(): string | undefined {
   for (const entries of Object.values(networkInterfaces())) {

@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
 import { startServer, type ServerLife } from "./providers-driver-support";
 import { request } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const USAGE_PLUGIN = "@decaf-ts/harness-usage";
 // A configuration written before the rename names this package. The check C33

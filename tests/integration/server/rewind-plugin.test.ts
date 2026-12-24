@@ -23,6 +23,7 @@ import {
 } from "../../unit/core/tools/support";
 import { postJson, serverUrl } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const REWIND_PLUGIN = "@decaf-ts/harness-rewind";
 const REWIND_PLUGIN_SERVICE_KEY = "harness-rewind";
@@ -41,7 +42,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90_000);
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 interface LibSessionEvent {
   id: string;

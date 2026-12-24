@@ -11,6 +11,7 @@ import {
   WORKFLOW_PLUGIN,
   type LibToolRegistry,
 } from "./workflow-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-lineage-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-lineage-home-"));
@@ -21,7 +22,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 delete process.env.HARNESS__SANDBOX__MODE;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: every child session takes its parent's approval mode", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

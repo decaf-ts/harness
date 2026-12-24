@@ -23,6 +23,7 @@ import {
   type SessionsApiLike,
 } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-mock-sel-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-mock-sel-home-"));
@@ -37,7 +38,7 @@ const ENV = [
 ];
 const previousEnv = new Map(ENV.map((key) => [key, process.env[key]]));
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("the mock provider never falls back to custom", () => {
   const reporter = new TestReporter("integration-session-mock-selection");

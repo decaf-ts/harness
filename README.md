@@ -140,9 +140,9 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `chat`, `commands`, `core`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `git`, `files`, `gen-ui`, `hooks`, `inbox`, `memory`, `modlens`, `office`, `open-with`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `skills`, `studio-agents`, `studio-workflows`, `terminal`, `usage`, `voice`, `webhook`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
 | `test:unit` | Jest over `tests/unit` and the Angular `*.spec.ts` files beside their sources under `src/frontend/src/` |
-| `test:integration` | Builds every plugin workspace first through `pretest:integration` (`npm run build:plugins`), then runs Jest over `tests/integration` (real adapters, real HTTP loopback). Direct `npx jest` runs over `tests/integration` skip that hook and still need `npm run build:plugins` first |
+| `test:integration` | Builds every plugin workspace first through `pretest:integration` (`npm run build:plugins`), then runs Vitest over `tests/integration` (real adapters, real HTTP loopback); the remaining plugin-workspace integration suites still run on Jest. Direct `npx vitest` runs over `tests/integration` skip that hook and still need `npm run build:plugins` first |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration` + `src/frontend/src/` specs) |
-| `test:cli` | Jest over `tests/unit/cli` and `tests/integration/cli` |
+| `test:cli` | Vitest over `tests/unit/cli` and `tests/integration/cli` (remaining plugin-workspace cli suites on Jest) |
 | `test:frontend` | Frontend unit runner (`node bin/vite-runner.mjs`) |
 | `test:dist` | Runs the full suite against the `lib` and `dist` build targets |
 | `test:circular` | `dpdm` circular-dependency check over `src/index.ts` |
@@ -158,7 +158,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `docker:build` / `docker:publish` | Build/push the `ghcr.io/decaf-ts/harness` base image |
 | `do-install`, `update-dependencies`, `update-scripts`, `flash-forward`, `reset`, `set-git-auth`, `release` | Scaffold maintenance helpers |
 
-`npm run test:integration` runs `npm run build:plugins` automatically through its `pretest:integration` hook, so every plugin workspace has its `lib/` build before Jest starts. Only that npm script runs the hook: a direct `npx jest` invocation over `tests/integration` still needs `npm run build:plugins` run first.
+`npm run test:integration` runs `npm run build:plugins` automatically through its `pretest:integration` hook, so every plugin workspace has its `lib/` build before Vitest starts. Only that npm script runs the hook: a direct `npx vitest` invocation over `tests/integration` still needs `npm run build:plugins` run first.
 
 ## Configuration
 

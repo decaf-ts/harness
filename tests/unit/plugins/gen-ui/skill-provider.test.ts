@@ -6,6 +6,7 @@ import {
   GenuiSkillProvider,
 } from "../../../../plugins/gen-ui/src/backend/skill/GenuiSkillProvider";
 import { GenuiError } from "../../../../plugins/gen-ui/src/shared/errors";
+import { describe, expect, it } from "vitest";
 
 const pluginDirectory = join(process.cwd(), "plugins", "gen-ui");
 

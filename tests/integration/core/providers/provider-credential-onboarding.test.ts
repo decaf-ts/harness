@@ -11,6 +11,7 @@ import {
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 // A clearly synthetic value: this is not, and must never be, a real key.
 const TEST_API_KEY = "sk-test-pdm-onboarding-0000";

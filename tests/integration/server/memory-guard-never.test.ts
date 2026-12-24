@@ -20,6 +20,7 @@ import {
   primeMemoryPackage,
   type LibToolRegistry,
 } from "./memory-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const CONTENT = "never-denied-memory-row";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-memory-guard-never-"));
@@ -28,7 +29,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "never";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: R1 memory action denied under HARNESS__GUARD=never", () => {
   const reporter = installReporter("integration-server-memory-guard-never");

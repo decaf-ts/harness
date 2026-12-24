@@ -2,11 +2,12 @@ import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootBrowser, browserHome, libService, openStream } from "./browser-plugin-support";
 import { postJson, request, serverUrl } from "./server-support";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 const home = browserHome();
 const wanted = process.env["BROWSER_REAL_INSTALL"] === "1";
 
-jest.setTimeout(660_000);
+vi.setConfig({ testTimeout: 660_000, hookTimeout: 660_000 });
 
 /** Downloads the real build. It needs the network and about 800 MB, so it runs only on request. */
 (wanted ? describe : describe.skip)("harness server integration: real browser install", () => {

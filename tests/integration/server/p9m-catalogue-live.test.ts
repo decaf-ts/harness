@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { postJson, request, serverUrl } from "./server-support";
 import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * SAA-3622 P9-M — independent, live plugin-list + live catalogue validation.
@@ -40,7 +41,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(240_000);
+vi.setConfig({ testTimeout: 240_000, hookTimeout: 240_000 });
 
 interface RealPlugin {
   name: string;

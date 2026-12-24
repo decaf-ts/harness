@@ -14,10 +14,10 @@ import {
 // class would register it on its own and mask a missing bundle wiring.
 //
 // The full `src/backend/server/bootstrap` module is exercised from the library build in
-// the server integration suites; importing its TypeScript source here would
-// pull `@nestjs/core` ESM into the Jest CommonJS runtime, so the bundle is the
-// equivalent registration unit under this runner.
+// the server integration suites; this suite imports only the bundle so the AI-plane
+// services register through the same module graph without booting a server.
 import "../../../src/backend/plugins/builtin/ai.bundle";
+import { describe } from "vitest";
 
 const AI_ROUTING_SERVICE = "harness-ai-routing";
 const COST_SERVICE = "harness-cost";

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const TOKEN = "saa-2869-rest-bearer-token";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-saa-2869-rest-ws-"));
@@ -20,7 +21,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 // roots (home, tmpdir) cannot mask the F-1 assertions.
 delete process.env.HARNESS__WORKSPACES__ROOTS;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 describe("SAA-2867 F-1 integration: REST auth guard protects every non-stream route", () => {
   let reporter: any;

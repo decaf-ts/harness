@@ -14,8 +14,9 @@ import {
   describePosix,
   toolContext,
 } from "./support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-jest.setTimeout(40_000);
+vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
 
 describePosix("PersistentBashTool over the PTY runtime", () => {
   const sessionId = "bash-session";

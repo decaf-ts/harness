@@ -18,6 +18,7 @@ import {
   type LibQuestionsService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, afterEach, beforeAll, describe, vi } from "vitest";
 
 const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
 const workspaceRoot = mkdtempSync(
@@ -53,7 +54,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "ask";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 interface ProbeTool {
   name: string;

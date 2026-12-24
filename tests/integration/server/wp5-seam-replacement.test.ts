@@ -14,6 +14,7 @@ import { postJson, serverUrl } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { PLUGIN_FIXTURES_ROOT } from "./plugins-v2-support";
 import type { PluginStatus } from "../../../src/backend/plugins/types";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const SEAM_FIXTURE = "harness-wp5-seam-fixture";
 const CONSUMER_FIXTURE = "harness-wp5-consumer-fixture";
@@ -34,7 +35,7 @@ const previousPluginEnv = new Map(
 );
 for (const key of MANAGED_PLUGIN_ENV) delete process.env[key];
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 interface Wp5IntegrationState {
   activations: Record<string, number>;

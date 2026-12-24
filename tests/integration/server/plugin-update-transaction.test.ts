@@ -12,6 +12,7 @@ import {
 } from "../../unit/core/tools/support";
 import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-wp4-int-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-wp4-int-home-"));
@@ -33,7 +34,7 @@ const previousPluginEnv = new Map(
 );
 for (const key of MANAGED_PLUGIN_ENV) delete process.env[key];
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 interface RoutePluginOptions {
   version: string;

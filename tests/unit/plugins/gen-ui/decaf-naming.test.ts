@@ -14,6 +14,7 @@ import {
 import { EN } from "../../../../plugins/gen-ui/src/shared/genui/i18n/en";
 import { ZH } from "../../../../plugins/gen-ui/src/shared/genui/i18n/zh";
 import { P9V_ROWS } from "../../../integration/server/fixtures/p9v-plug-rows";
+import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 

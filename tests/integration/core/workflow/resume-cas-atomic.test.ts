@@ -19,6 +19,7 @@ import type { WorkflowDocument } from "../../../../src/backend/core/workflow/typ
 import { removeDir, tempDir } from "../../../unit/core/tools/support";
 import { stubCost, stubLlm } from "./support";
 import { bootWorkflowUnit } from "./fs-support";
+import { describe, expect, it, vi } from "vitest";
 
 const HARNESS_ROOT = resolve(__dirname, "../../../..");
 const RESUME_LEASE_MS = 30 * 60 * 1000;
@@ -225,7 +226,7 @@ describe("WorkflowService resume atomic CAS (SAA-3344 / F-3)", () => {
         const realUpdateIfVersion = resumeCas.updateIfVersion;
         let injected = false;
         let casInvocations = 0;
-        const casSpy = jest
+        const casSpy = vi
           .spyOn(resumeCas, "updateIfVersion")
           .mockImplementation(
             async (
@@ -336,8 +337,8 @@ describe("WorkflowService resume atomic CAS (SAA-3344 / F-3)", () => {
 
 describe("WorkflowService cross-process resume CAS on the fs adapter (F-3)", () => {
   // Outer guard is longer than the worker kill timer so a slow-but-progressing
-  // nested process is never mistaken for a Jest timeout.
-  jest.setTimeout(300000);
+  // nested process is never mistaken for a test timeout.
+  vi.setConfig({ testTimeout: 300000, hookTimeout: 300000 });
 
   it("lets exactly one of two real OS processes win and charges once", async () => {
     const workspaces = await tempDir("harness-resume-cas-");

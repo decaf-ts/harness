@@ -14,7 +14,8 @@ import {
   waitForFsWatch,
   waitForWatchedChange,
 } from "../../unit/core/tools/support";
-import { request, serverUrl } from "./server-support";
+import { request, resetHarnessProcessState, serverUrl } from "./server-support";
+import { afterAll, afterEach, beforeAll, describe, vi } from "vitest";
 
 const PLUGIN_NAME = "wp9-int-config-plugin";
 const ROUTE_PATH = "/wp9-int/config";
@@ -69,7 +70,7 @@ const previousPluginEnv = new Map(
 );
 for (const key of MANAGED_PLUGIN_ENV) delete process.env[key];
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 function resetState(): void {
   (globalThis as Record<string, any>)[stateKey] = {
@@ -165,7 +166,8 @@ async function coldBoot(
     patchPath?: string | false;
   } = {}
 ): Promise<HarnessServer> {
-  jest.resetModules();
+  resetHarnessProcessState();
+  vi.resetModules();
   const { bootstrapHarnessServer } = await import(
     "../../../src/backend/server/bootstrap"
   );

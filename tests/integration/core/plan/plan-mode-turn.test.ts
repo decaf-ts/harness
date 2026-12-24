@@ -25,6 +25,7 @@ import {
   submitReport,
   waitFor,
 } from "../../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: planned turn end-to-end (AgentLoopService + MockLlmService)", () => {
   const reporter = installReporter("integration-plan-turn");

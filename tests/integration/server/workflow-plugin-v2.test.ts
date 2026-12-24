@@ -16,6 +16,7 @@ import {
   type LibToolRegistry,
 } from "./terminal-server-support";
 import { WORKFLOW_PLUGIN, type CatalogBody } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-workflow-v2-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-workflow-v2-home-"));
@@ -25,7 +26,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: workflow plugin v2 contribution lifecycle", () => {
   const reporter = installReporter("integration-server-workflow-plugin-v2");

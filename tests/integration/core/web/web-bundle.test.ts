@@ -16,6 +16,7 @@ import type {
   WebSearchResultLike,
 } from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
 import * as realWeb from "@decaf-ts/integrations";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 class FakeFetchProvider {
   readonly id = "fake-fetch";

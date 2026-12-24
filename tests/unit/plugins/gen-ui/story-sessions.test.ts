@@ -6,6 +6,7 @@ import { extractGenuiFences } from "../../../../plugins/gen-ui/src/backend/fence
 import { processGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard";
 import { sessionEvents } from "../../../../src/ui/stories/pages/session-fixture";
 import { SESSIONS } from "../../../../src/ui/stories/pages/sessions";
+import { describe, expect, it } from "vitest";
 
 /** The fence refused on purpose: the session and the question whose answer carries it. */
 const REFUSED = { session: "with-problems", ask: "Draw the pricing tiers as cards." };

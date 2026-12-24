@@ -20,6 +20,7 @@ import {
   serverUrl,
   toolsOf,
 } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-unlisted-enabled-workspace-")
@@ -29,7 +30,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 installUnlistedModels();
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 describe("harness server integration: allowlisted transitive plugin activates at boot", () => {
   const reporter = installReporter(

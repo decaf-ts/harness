@@ -4,6 +4,7 @@ import {
   bootStudioWorkflowUnit,
   type StudioWorkflowUnit,
 } from "../workflow/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("AgentProfileService empty-model create guard over a RAM adapter", () => {
   let unit: StudioWorkflowUnit;

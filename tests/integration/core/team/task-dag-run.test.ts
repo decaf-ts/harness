@@ -15,6 +15,7 @@ import type {
   TeamNodeResult,
   TeamTaskChange,
 } from "../../../../src/backend/core/team/types";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 function node(id: string, blockedBy: string[] = []): TeamNode {
   return {

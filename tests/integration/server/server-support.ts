@@ -1,7 +1,10 @@
 import "reflect-metadata";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Service } from "@decaf-ts/core";
+import { Adapter, Repository, Service } from "@decaf-ts/core";
+import { DecafCoreModule } from "@decaf-ts/for-nest";
+import { DecorationKeys, Metadata } from "@decaf-ts/decoration";
+import { Injectables } from "@decaf-ts/injectable-decorators";
 import type {
   HarnessBootstrapOptions,
   HarnessServer,
@@ -75,6 +78,40 @@ export function seedWorkspaceSkill(
   const content = `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}\n`;
   writeFileSync(join(directory, "SKILL.md"), content, "utf8");
   return content;
+}
+
+/**
+ * Clears the live service instances, the adapter and repository caches, the
+ * cached persistence boot and the model flavour buckets so the next bootstrap
+ * builds a fresh process-like graph. Service registrations stay in place; only
+ * runtime instances, adapters and previous boots' model flavour entries are
+ * discarded.
+ */
+export function resetHarnessProcessState(): void {
+  const registry = Injectables.getRegistry() as unknown as {
+    cache: Record<symbol, { instance?: unknown }>;
+  };
+  for (const entry of Object.values(registry.cache ?? {})) {
+    entry.instance = undefined;
+  }
+  const repositories = (Repository as unknown as {
+    _cache?: Record<string, unknown>;
+  })._cache;
+  for (const key of Object.keys(repositories ?? {})) delete repositories[key];
+  const adapters = (Adapter as unknown as {
+    _cache?: Record<string, unknown>;
+  })._cache;
+  for (const key of Object.keys(adapters ?? {})) delete adapters[key];
+  (DecafCoreModule as unknown as { _persistence?: unknown })._persistence =
+    undefined;
+  const flavourBuckets = (
+    Metadata as unknown as {
+      _metadata?: Record<symbol, Record<string, unknown>>;
+    }
+  )._metadata?.[Symbol.for(DecorationKeys.FLAVOUR)];
+  for (const flavour of Object.keys(flavourBuckets ?? {})) {
+    Metadata.set(DecorationKeys.FLAVOUR, flavour, []);
+  }
 }
 
 /**

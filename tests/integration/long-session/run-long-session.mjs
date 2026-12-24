@@ -5,7 +5,7 @@
  *
  * Runs the integration suite (which drives the real long-session scenario twice),
  * then validates the committed evidence for determinism and recovery behavior.
- * The Jest test owns the scenario; this runner is the `parity:long-session`
+ * The Vitest test owns the scenario; this runner is the `parity:long-session`
  * entry point and records the command, exit code, hashes and green counts.
  *
  * Usage:
@@ -26,12 +26,12 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..", "..");
 const EVIDENCE_DIR = join(REPO_ROOT, "workdocs", "parity", "long-session");
-const JEST_BIN = join(REPO_ROOT, "node_modules", "jest", "bin", "jest.js");
-const JEST_ARGS = [
-  JEST_BIN,
-  "--testPathPatterns=/tests/integration/long-session",
-  "--runInBand",
-  "--passWithNoTests",
+const VITEST_BIN = join(REPO_ROOT, "node_modules", "vitest", "vitest.mjs");
+const VITEST_ARGS = [
+  VITEST_BIN,
+  "run",
+  "tests/integration/long-session",
+  "--no-file-parallelism",
   "--silent",
 ];
 
@@ -53,17 +53,17 @@ function writeJson(file, value) {
 
 function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
-  if (!existsSync(JEST_BIN)) {
-    throw new Error(`Jest entrypoint not found at ${JEST_BIN}`);
+  if (!existsSync(VITEST_BIN)) {
+    throw new Error(`Vitest entrypoint not found at ${VITEST_BIN}`);
   }
 
-  const nodeOptions = [process.env.NODE_OPTIONS, "--experimental-vm-modules"]
+  const nodeOptions = [process.env.NODE_OPTIONS, "--preserve-symlinks", "--max-old-space-size=12288"]
     .filter(Boolean)
     .join(" ")
     .trim();
 
   const startedAt = Date.now();
-  const result = spawnSync(process.execPath, JEST_ARGS, {
+  const result = spawnSync(process.execPath, VITEST_ARGS, {
     cwd: REPO_ROOT,
     env: {
       ...process.env,
@@ -76,10 +76,10 @@ function main() {
   });
   const durationMs = Date.now() - startedAt;
 
-  const jestOutput = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+  const vitestOutput = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   writeFileSync(
-    join(EVIDENCE_DIR, "parity-jest.log"),
-    jestOutput.endsWith("\n") ? jestOutput : `${jestOutput}\n`,
+    join(EVIDENCE_DIR, "parity-vitest.log"),
+    vitestOutput.endsWith("\n") ? vitestOutput : `${vitestOutput}\n`,
     "utf8"
   );
 
@@ -89,7 +89,7 @@ function main() {
 
   const failures = [];
   if (result.status !== 0) {
-    failures.push(`jest exited with code ${result.status ?? "null"}`);
+    failures.push(`vitest exited with code ${result.status ?? "null"}`);
   }
   if (!transcript) failures.push("transcript.json is missing");
   if (!determinism) failures.push("determinism.json is missing");
@@ -119,9 +119,9 @@ function main() {
   const record = {
     gate: "parity:long-session",
     command:
-      "NODE_OPTIONS=--experimental-vm-modules node node_modules/jest/bin/jest.js --testPathPatterns=\"/tests/integration/long-session\" --runInBand --passWithNoTests --silent",
+      "NODE_OPTIONS=\"--preserve-symlinks --max-old-space-size=12288\" node node_modules/vitest/vitest.mjs run tests/integration/long-session --no-file-parallelism --silent",
     ok,
-    jestExitCode: result.status,
+    vitestExitCode: result.status,
     durationMs,
     transcriptHash: transcript?.transcriptHash ?? null,
     durableTranscriptHash: transcript?.durableTranscriptHash ?? null,

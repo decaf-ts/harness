@@ -17,6 +17,7 @@ import {
   request,
   serverUrl,
 } from "../../server/server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-ws-activity-http-"));
 const secondRoot = mkdtempSync(join(tmpdir(), "harness-ws-activity-http-2-"));
@@ -26,7 +27,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 const bootOptions = {
   persistence: {

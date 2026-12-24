@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { otherProcess } from "./other-process";
+import { afterAll, describe, expect, test } from "vitest";
 
 const root = mkdtempSync(join(tmpdir(), "harness-two-writers-"));
 
@@ -15,7 +16,8 @@ async function writer(
   adapter: "fs" | "ram",
   alias: string
 ): Promise<SessionLogService> {
-  const sessions = new (otherProcess().SessionLogService)();
+  const { SessionLogService } = await otherProcess();
+  const sessions = new SessionLogService();
   await sessions.initialize({ adapter, alias, root });
   return sessions;
 }
@@ -45,7 +47,7 @@ describe("integration: two writers of one session log", () => {
   });
 
   test("ram: a number taken by another writer is skipped", async () => {
-    const { SessionLogService, SessionEvent, Repository } = otherProcess();
+    const { SessionLogService, SessionEvent, Repository } = await otherProcess();
     const alias = `writers-${randomUUID()}`;
     const sessions = new SessionLogService();
     await sessions.initialize({ adapter: "ram", alias });

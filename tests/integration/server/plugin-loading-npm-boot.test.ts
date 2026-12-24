@@ -10,6 +10,7 @@ import {
   submitReport,
 } from "../../unit/core/tools/support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const CREATOR_PLUGIN = "@decaf-ts/harness-creator";
 const base = mkdtempSync(join(tmpdir(), "harness-npm-mode-boot-"));
@@ -55,7 +56,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: npm-module plugin loading mode", () => {
   const reporter = installReporter("integration-server-plugin-loading-npm");

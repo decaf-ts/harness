@@ -4,6 +4,7 @@ import { SessionLogService } from "../../../../src/backend/core/session/SessionL
 import { SessionGraphInvolvementService } from "../../../../src/backend/core/session/graphInvolvement";
 import { SessionsApiService } from "../../../../src/backend/server/services/SessionsApiService";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 interface SessionHarness {
   unit: ScopingUnit;

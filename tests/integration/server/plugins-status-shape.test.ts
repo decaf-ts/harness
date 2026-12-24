@@ -20,8 +20,10 @@ import {
   EXTRA_PLUGIN,
   PLUGIN_FIXTURES_ROOT,
   request,
+  resetHarnessProcessState,
   serverUrl,
 } from "./server-support";
+import { afterAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-status-shape-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-status-shape-home-"));
@@ -33,12 +35,13 @@ process.env.HARNESS__HOME = harnessHome;
 
 const createdRoots: string[] = [];
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 async function coldBoot(
   options: HarnessBootstrapOptions
 ): Promise<HarnessServer> {
-  jest.resetModules();
+  resetHarnessProcessState();
+  vi.resetModules();
   const { bootstrapHarnessServer } = await import(
     "../../../src/backend/server/bootstrap"
   );

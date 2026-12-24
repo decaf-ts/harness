@@ -3,10 +3,11 @@ import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootBrowser, browserHome, libService, openStream, pretendHost } from "./browser-plugin-support";
 import { boundPort, postJson, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const home = browserHome();
 
-jest.setTimeout(90_000);
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 /** A manager whose pages are pretended: enough of a browser for the transport to be exercised. */
 function pretendedManager() {

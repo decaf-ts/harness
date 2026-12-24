@@ -3,6 +3,7 @@ import type { BoardSourceProvider } from "../../../../src/backend/core/board/typ
 import { ScopeError } from "../../../../src/backend/core/scoping/errors";
 import { environmentScopedCredentialResolver } from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
 import { bootScopingUnit, type ScopingUnit } from "./support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SECRET = "sk-effective-resolution-secret";
 
@@ -336,11 +337,11 @@ describe("effective binding resolution and tenant isolation (integration)", () =
       captured.push(args.map((value) => String(value)).join(" "));
     };
     const spies = [
-      jest.spyOn(console, "log").mockImplementation(capture),
-      jest.spyOn(console, "info").mockImplementation(capture),
-      jest.spyOn(console, "warn").mockImplementation(capture),
-      jest.spyOn(console, "error").mockImplementation(capture),
-      jest.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      vi.spyOn(console, "log").mockImplementation(capture),
+      vi.spyOn(console, "info").mockImplementation(capture),
+      vi.spyOn(console, "warn").mockImplementation(capture),
+      vi.spyOn(console, "error").mockImplementation(capture),
+      vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
         captured.push(String(chunk));
         return true;
       }),

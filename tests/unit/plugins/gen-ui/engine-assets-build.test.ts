@@ -13,6 +13,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { GenuiEnvironment } from "../../../../plugins/gen-ui/src/shared/config";
+import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
 const PLUGIN = join(ROOT, "plugins/gen-ui");

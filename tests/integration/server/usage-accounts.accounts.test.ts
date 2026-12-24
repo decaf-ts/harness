@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
 import { fakeProvider, startServer, type FakeProvider, type ServerLife } from "./providers-driver-support";
 import { postJson, request } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const TOKEN = "accounts-token";
 const PROVIDERS_PLUGIN = "@decaf-ts/harness-providers";

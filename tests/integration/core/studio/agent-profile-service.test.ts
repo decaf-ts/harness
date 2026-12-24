@@ -11,6 +11,7 @@ import {
   stubLlm,
   type StudioWorkflowUnit,
 } from "../workflow/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("AgentProfileService contract over a RAM adapter", () => {
   let unit: StudioWorkflowUnit;

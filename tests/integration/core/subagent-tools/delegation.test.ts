@@ -13,6 +13,7 @@ import {
   SUBAGENT_SPAWN_TOOL_NAME,
   registerSubagentTools,
 } from "../../../../src/backend/core/tools/builtin/subagent.tools";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 function messageText(content: unknown): string {
   if (typeof content === "string") return content;

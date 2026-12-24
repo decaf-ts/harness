@@ -9,6 +9,7 @@ import {
   stubLlm,
   type StudioWorkflowUnit,
 } from "./support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 function costDocument(): WorkflowDocument {
   return {
@@ -133,7 +134,7 @@ describe("Workflow per-block cost attribution", () => {
     const bus = new EventBus();
     bus.clear();
     const sessions = {
-      append: jest.fn(async () => undefined),
+      append: vi.fn(async () => undefined),
     } as unknown as SessionLogService;
     const service = new CostService();
     service.initialize({

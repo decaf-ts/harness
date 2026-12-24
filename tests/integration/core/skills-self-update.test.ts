@@ -13,6 +13,7 @@ import {
   waitForFsWatch,
   waitForWatchedChange,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: skills self-update through a real filesystem provider", () => {
   const reporter = installReporter("integration-skills-self-update");

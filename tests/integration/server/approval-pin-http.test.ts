@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const KEYS = [
   "HARNESS__APPROVAL__TOKEN",
@@ -14,7 +15,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__SECRETS__KEY_SECRET = "integration-only-master-key";
 KEYS.forEach((key) => delete process.env[key]);
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 const PIN = "4821";
 const pinned = { "x-harness-approval-pin": PIN };

@@ -9,6 +9,7 @@ import {
 import { LlmCredentialError } from "../../../../src/backend/core/credentials";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const PROVIDER = "deepseek";
 const MODEL = "deepseek-chat";
@@ -51,7 +52,7 @@ function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       messages.push(
         args
           .map((entry) =>

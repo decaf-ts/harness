@@ -8,6 +8,7 @@ import { INSPECTOR_PROVIDER_IDS } from "../../../src/backend/plugins/inspect/typ
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootHarness, PLUGIN_FIXTURES_ROOT, toolsOf } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const PLUGIN_NAME = "harness-inspect-provider-fixture";
 const PLUGIN_ID = "wp7-inspect-provider-fixture";
@@ -24,7 +25,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 async function captureError(action: () => Promise<unknown>): Promise<unknown> {
   try {

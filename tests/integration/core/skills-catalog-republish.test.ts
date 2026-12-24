@@ -19,6 +19,7 @@ import {
   tempDir,
   waitFor,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("integration: in-session skill catalog republish", () => {
   let base: string;

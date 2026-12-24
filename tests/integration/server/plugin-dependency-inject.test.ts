@@ -13,6 +13,7 @@ import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { PLUGIN_FIXTURES_ROOT } from "./plugins-v2-support";
 import type { PluginStatus } from "../../../src/backend/plugins/types";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const PROVIDER_FIXTURE = "harness-wp2-provider-fixture";
 const DEPENDENT_FIXTURE = "harness-wp2-dependent-fixture";
@@ -37,7 +38,7 @@ const previousPluginEnv = new Map(
 );
 for (const key of MANAGED_PLUGIN_ENV) delete process.env[key];
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 interface IntegrationState {
   order: string[];

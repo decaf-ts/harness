@@ -18,8 +18,9 @@ import {
   runExecutionParityScenario,
   type ExecutionParityTranscript,
 } from "./scenario";
+import { describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(180_000);
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 function assertScenario(transcript: ExecutionParityTranscript): void {
   expect(transcript.scenario).toBe(EXECUTION_PARITY_SCENARIO);

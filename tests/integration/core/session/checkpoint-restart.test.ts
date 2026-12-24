@@ -19,6 +19,7 @@ import {
   submitReport,
   tempDir,
 } from "../../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 function checkpointsOf(events: readonly SessionEvent[]): SessionCheckpoint[] {
   const checkpoints: SessionCheckpoint[] = [];

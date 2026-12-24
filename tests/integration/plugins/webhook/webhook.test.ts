@@ -19,8 +19,9 @@ import {
   waitUntil,
   webhookRuntime,
 } from "./webhook-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-webhook-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-webhook-home-"));
@@ -50,7 +51,7 @@ function captureConsole(): { lines: string[]; restore(): void } {
   const lines: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       lines.push(args.map((arg) => String(arg)).join(" "));
     })
   );

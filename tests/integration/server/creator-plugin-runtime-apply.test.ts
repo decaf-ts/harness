@@ -25,6 +25,7 @@ import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const CREATOR_PLUGIN = "@decaf-ts/harness-creator";
 const CREATOR_PACKAGE_ROOT = join(process.cwd(), "plugins", "creator");
@@ -35,7 +36,7 @@ const PING_PATH = `/${TARGET_SLUG}/ping`;
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-creator-runtime-apply-ws-")
 );
-// Inside the repository, so that the packages of the harness resolve from above the install folder: Jest does not
+// Inside the repository, so that the packages of the harness resolve from above the install folder: the test runner does not
 // follow the link a scaffold installed elsewhere gets (that case: creator-scaffold.test.ts).
 const harnessHome = mkdtempSync(
   join(process.cwd(), ".harness-creator-runtime-apply-home-")
@@ -60,7 +61,7 @@ const previousAmbientKeys = new Map(
 );
 for (const name of AMBIENT_KEY_ENVS) delete process.env[name];
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 describe("harness server integration: creator runtime apply (SAA-3773)", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

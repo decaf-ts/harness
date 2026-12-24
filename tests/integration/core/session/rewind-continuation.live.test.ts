@@ -13,6 +13,7 @@ import {
   bootHarnessFromLib,
   libService,
 } from "../../server/terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const repoRoot = process.cwd();
 
@@ -44,7 +45,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(240000);
+vi.setConfig({ testTimeout: 240000, hookTimeout: 240000 });
 
 const REWIND_PLUGIN = "@decaf-ts/harness-rewind";
 const liveDescribe = hasLiveCredentials ? describe : describe.skip;

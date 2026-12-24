@@ -12,6 +12,7 @@ import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import { SessionGraphInvolvementService } from "../../../src/backend/core/session/graphInvolvement";
 import { SessionsApiService } from "../../../src/backend/server/services/SessionsApiService";
+import { describe } from "vitest";
 
 describe("SAA-4601 integration: session creation persists the active configured model", () => {
   const reporter = installReporter("integration-server-session-default-model");

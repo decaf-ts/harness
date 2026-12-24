@@ -14,6 +14,7 @@ import {
   serverUrl,
   waitForSseFrame,
 } from "../../server/server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-interaction-sse-"));
 
@@ -21,7 +22,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 describe("harness server integration: ask-user round-trip over /sse/interactions/stream", () => {
   let server: Awaited<ReturnType<typeof bootHarness>>;

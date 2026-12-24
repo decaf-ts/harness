@@ -12,12 +12,14 @@ import {
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
 
-let mockFetchImpl: jest.Mock | undefined;
+let mockFetchImpl: Mock | undefined;
 let mockCapturedEgressOptions: Record<string, any> | undefined;
 
-jest.mock("@decaf-ts/integrations/web", () => {
-  const actual = jest.requireActual("@decaf-ts/integrations/web");
+vi.mock("@decaf-ts/integrations/web", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@decaf-ts/integrations/web")>();
   return {
     ...actual,
     egressFetch: (
@@ -77,7 +79,7 @@ describe("integration: pdm.ai connection test success with stored encrypted secr
   beforeEach(async () => {
     process.env.HARNESS__SECRETS__KEY_SECRET = "test-only-model-master-key";
     process.env.HARNESS__PROVIDERS__ALLOWED_HOSTS = TARGET_HOST;
-    mockFetchImpl = jest.fn(async () => {
+    mockFetchImpl = vi.fn(async () => {
       return new Response(
         JSON.stringify({
           object: "list",
@@ -97,7 +99,7 @@ describe("integration: pdm.ai connection test success with stored encrypted secr
   afterEach(async () => {
     harness.service.dispose();
     await harness.unit.dispose();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetProviderPersistenceCaches();
     mockFetchImpl = undefined;
     mockCapturedEgressOptions = undefined;
@@ -146,8 +148,8 @@ describe("integration: pdm.ai connection test success with stored encrypted secr
     expect(mockFetchImpl).toHaveBeenCalledTimes(1);
     mockFetchImpl!.mockClear();
     bus.reset();
-    const existsSpy = jest.spyOn(secrets, "exists");
-    const retrieveSpy = jest.spyOn(secrets, "retrieve");
+    const existsSpy = vi.spyOn(secrets, "exists");
+    const retrieveSpy = vi.spyOn(secrets, "retrieve");
 
     const result = await service.test("pdm.ai");
 

@@ -12,6 +12,7 @@ import {
   applyPatchFile,
   parsePatch,
 } from "@decaf-ts/integrations";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 function structured(lines: string[]): string {
   return [...lines, ""].join("\n");

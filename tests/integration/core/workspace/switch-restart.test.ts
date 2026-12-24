@@ -13,6 +13,7 @@ import {
   submitReport,
   tempDir,
 } from "../../../unit/core/tools/support";
+import { afterEach, describe } from "vitest";
 
 describe("integration: workspace switch and fs restart persistence", () => {
   const reporter = installReporter("integration-workspace-switch-restart");

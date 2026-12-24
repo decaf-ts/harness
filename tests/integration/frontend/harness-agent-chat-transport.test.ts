@@ -39,8 +39,9 @@ import {
   delay,
   type SseFrameSpec,
 } from "./harness-loopback-server";
+import { afterEach, beforeEach, describe, vi } from "vitest";
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 const SESSION_ID = "fixture-session";
 /** Message id the loopback server answers to `POST /messages`; its turn carries it as `inputId`. */

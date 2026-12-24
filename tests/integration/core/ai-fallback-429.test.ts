@@ -23,6 +23,7 @@ import {
   LLM_FALLBACK_EVENT_TYPE,
   LlmRoutingService,
 } from "../../../src/backend/core/ai/routing/LlmRoutingService";
+import { afterEach, beforeEach, describe } from "vitest";
 
 const PRIMARY_MODEL = "primary-model";
 const CHEAP = { provider: "cheap-provider", model: "cheap-model" };

@@ -21,6 +21,7 @@ function depthOf(value: unknown): number {
 }
 
 import { resolveFence } from "../../../../plugins/gen-ui/src/shared/fence-resolve";
+import { describe, expect, it } from "vitest";
 describe("gen-ui guard: valid and repaired specs", () => {
   it("keeps a valid spec and reports matching declared/rendered counts", () => {
     const processed = processGenuiSpec({

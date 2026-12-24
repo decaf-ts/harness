@@ -13,6 +13,7 @@ import {
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Synthetic, non-secret canaries only. These values must never be real keys.
 const INITIAL_SECRET = "sk-test-b1-alias-initial-0000";
@@ -106,7 +107,7 @@ describe("integration: SAA-4605 B1 alias-binding -> raw apiKey provider update r
   afterEach(async () => {
     harness.service.dispose();
     await harness.unit.dispose();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetProviderPersistenceCaches();
     delete process.env.HARNESS__SECRETS__KEY_SECRET;
     delete process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS;

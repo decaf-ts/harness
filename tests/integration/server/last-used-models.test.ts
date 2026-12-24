@@ -5,10 +5,11 @@ import { join } from "node:path";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { bootHarness, postJson, request, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const root = mkdtempSync(join(tmpdir(), "harness-last-used-"));
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("the last used model survives a restart on the fs adapter", () => {
   let server: HarnessServer | undefined;

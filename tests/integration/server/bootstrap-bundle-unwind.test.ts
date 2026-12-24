@@ -13,9 +13,12 @@ import {
   submitReport,
   waitFor,
 } from "../../unit/core/tools/support";
+import { afterAll, describe, vi } from "vitest";
 
-jest.mock("../../../src/backend/plugins/builtin/index", () => {
-  const actual = jest.requireActual("../../../src/backend/plugins/builtin/index");
+vi.mock("../../../src/backend/plugins/builtin/index", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("../../../src/backend/plugins/builtin/index")
+  >();
   return {
     ...actual,
     resolveBundle: (name: string) => {
@@ -61,7 +64,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 interface EffectState {
   order: string[];

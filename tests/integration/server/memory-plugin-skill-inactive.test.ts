@@ -9,6 +9,7 @@ import {
 } from "./memory-server-support";
 import { request, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-memory-skills-inactive-"));
 
@@ -17,7 +18,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 delete process.env.MEMORY__SKILLS__EVOLUTION;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: memory skills inactive with the plugin off", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

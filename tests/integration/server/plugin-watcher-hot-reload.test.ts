@@ -20,6 +20,7 @@ import {
   serverUrl,
   toolsOf,
 } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const PLUGIN_NAME = "wp43-int-hot-plugin";
 const TOOL_NAME = "wp43_int_hot_tool";
@@ -56,7 +57,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__PLUGINS__WATCH = "true";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 async function writeNested(directory: string, value: string): Promise<void> {
   await writeFile(

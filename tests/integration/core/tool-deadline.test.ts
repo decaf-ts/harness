@@ -29,8 +29,9 @@ import {
   newReport,
   submitReport,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe, vi } from "vitest";
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 describe("integration: a hung tool cannot block an agent turn", () => {
   const reporter = installReporter("integration-tool-deadline");

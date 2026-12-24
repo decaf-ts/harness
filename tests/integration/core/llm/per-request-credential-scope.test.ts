@@ -17,6 +17,7 @@ import {
   setReporter,
 } from "@decaf-ts/for-testing";
 import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import { afterEach, beforeEach, describe, vi } from "vitest";
 
 const PROVIDER = "deepseek";
 const MODEL = "deepseek-chat";
@@ -62,7 +63,7 @@ function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       messages.push(
         args
           .map((entry) =>

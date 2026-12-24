@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { HarnessSecretStore } from "../../../../src/backend/core/credentials/secretStore";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const KEY_SECRET_ENV = "HARNESS__SECRETS__KEY_SECRET";
 const KEY_FILE_ENV = "HARNESS__SECRETS__KEY_SECRET_FILE";

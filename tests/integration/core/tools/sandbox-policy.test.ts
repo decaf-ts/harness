@@ -17,6 +17,7 @@ import {
   tempDir,
   toolCall,
 } from "../../../unit/core/tools/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 function stubProvider(): SandboxProviderLike {
   return {

@@ -11,13 +11,14 @@ import {
   pretendHost,
 } from "./browser-plugin-support";
 import { postJson, request, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const home = browserHome();
 const externals = join(home, "externals");
 const build = join(externals, EXTERNALS_BUILD);
 const executable = join(build, "chrome-linux64/chrome");
 
-jest.setTimeout(90_000);
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 /** The whole install over HTTP, with a pretended download: no browser is fetched nor run as root. */
 describe("harness server integration: browser install", () => {
@@ -62,7 +63,7 @@ describe("harness server integration: browser install", () => {
   });
 
   it("[C52] streams every step of the install, and its current state to who arrives later", async () => {
-    const setTimer = jest.spyOn(globalThis, "setInterval");
+    const setTimer = vi.spyOn(globalThis, "setInterval");
     const first = await openStream(`${base}/chrome/install`);
     let late: Awaited<ReturnType<typeof openStream>> | undefined;
     try {

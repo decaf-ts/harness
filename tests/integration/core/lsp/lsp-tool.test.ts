@@ -14,10 +14,11 @@ import {
   LspService,
   LspStdioProvider,
 } from "@decaf-ts/integrations";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const FIXTURE = join(__dirname, "fixtures", "lsp-server.cjs");
 
-jest.setTimeout(30_000);
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 async function readFixturePid(pidFile: string): Promise<number | undefined> {
   try {

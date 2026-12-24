@@ -17,6 +17,7 @@ import {
   submitReport,
   tempDir,
 } from "../../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 const ADAPTERS = ["ram", "fs"] as const;
 type AdapterKind = (typeof ADAPTERS)[number];

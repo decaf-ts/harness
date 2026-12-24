@@ -9,6 +9,7 @@ import {
   removeDir,
   submitReport,
 } from "../../unit/core/tools/support";
+import { afterAll, describe, vi } from "vitest";
 
 const homeRoot = mkdtempSync(join(tmpdir(), "harness-sdk-preset-home-"));
 
@@ -18,7 +19,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__PORT = "0";
 process.env.HARNESS__HOST = "127.0.0.1";
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("SDK preset boot integration", () => {
   const reporter = installReporter("integration-sdk-preset-boot");

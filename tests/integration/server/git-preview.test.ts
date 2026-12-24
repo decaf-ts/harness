@@ -20,6 +20,7 @@ import {
   GIT_PLUGIN,
 } from "./git-server-support";
 import { GIT_PREVIEW_CSP } from "../../../plugins/git/src/backend/http/git-preview.route";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "git-preview-token";
 const rootDir = mkdtempSync(join(tmpdir(), "harness-git-preview-"));
@@ -32,7 +33,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = rootDir;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 function rawGet(
   baseUrl: string,

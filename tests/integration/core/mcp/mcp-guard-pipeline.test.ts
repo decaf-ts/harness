@@ -10,6 +10,7 @@ import {
   type McpManagerLike,
   type McpModuleLike,
 } from "../../../../src/backend/core/tools/McpToolBridge";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const FIXTURE = path.join(__dirname, "fixtures", "mcp-server.cjs");
 

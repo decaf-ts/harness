@@ -20,8 +20,9 @@ import {
   runWorkflowStateParityScenario,
   type WorkflowStateParityTranscript,
 } from "./scenario";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(240_000);
+vi.setConfig({ testTimeout: 240_000, hookTimeout: 240_000 });
 
 process.env.LEVEL = "error";
 

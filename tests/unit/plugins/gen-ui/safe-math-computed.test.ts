@@ -10,6 +10,7 @@ import {
   resolveComputedSpec,
 } from "../../../../plugins/gen-ui/src/shared/genui/computed";
 import type { GenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/spec";
+import { describe, expect, it } from "vitest";
 
 describe("safe math: whitelisted functions and constants", () => {
   it("evaluates only the whitelisted function set", () => {

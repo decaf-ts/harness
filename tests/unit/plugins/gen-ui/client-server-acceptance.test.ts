@@ -9,6 +9,7 @@ import ts from "typescript";
 import { resolveFence, resolveFenceSpec as server } from "../../../../plugins/gen-ui/src/shared/fence-resolve";
 import { GENUI_NATIVE_TYPES } from "../../../../plugins/gen-ui/src/shared/genui/runtime/schema";
 import { resolveFenceSpec as client } from "../../../../plugins/gen-ui/src/ui/helpers/fence";
+import { describe, expect, it } from "vitest";
 
 const PLUGIN = resolve(__dirname, "../../../../plugins/gen-ui");
 

@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { ScopeError } from "../../../../src/backend/core/scoping/errors";
 import { validateSecretRef } from "../../../../src/backend/core/scoping/scope";
 import { bootScopingUnit, type ScopingUnit } from "./support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const RAW_SECRET = "sk-live-raw-secret-value";
 

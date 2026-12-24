@@ -19,6 +19,7 @@ import {
   RenderUiTool,
   ValidateGenuiTool,
 } from "../../../../plugins/gen-ui/src/backend/tools/genui.tools";
+import { describe, expect, it } from "vitest";
 
 type Node = Record<string, any>;
 

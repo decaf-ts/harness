@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { bootHarness, postJson, putJson, request, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const homeRoot = mkdtempSync(join(tmpdir(), "harness-skill-library-home-"));
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-skill-library-ws-"));
@@ -21,7 +22,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 delete process.env.HARNESS__CORS__ORIGINS;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 function writeSkill(root: string, name: string, body = `${name} BODY`): string {
   const directory = join(root, name);

@@ -13,6 +13,7 @@ import {
   submitReport,
 } from "../../unit/core/tools/support";
 import { bootHarness, postJson, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const ORG_SECRET = "sk-h1-organization-secret";
 const PROJECT_SECRET = "sk-h1-project-secret";
@@ -41,7 +42,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface RecordedCall {
   url: string;
@@ -64,7 +65,7 @@ function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       messages.push(
         args
           .map((entry) =>
