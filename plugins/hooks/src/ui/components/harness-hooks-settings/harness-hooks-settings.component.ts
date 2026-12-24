@@ -44,6 +44,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
 import {
   DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsCardComponent,
@@ -151,6 +152,7 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
 
   private readonly defaultBase = inject(HARNESS_UI_API_BASE, { optional: true });
   private readonly defaultToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  private readonly notices = inject(DcfHarnessNoticesService, { optional: true });
   private readonly injector = inject(Injector);
 
   /** Caller-provided classes joined to the root slot. */
@@ -257,6 +259,7 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
       this.injectedTransport ??
       new HooksSettingsClient(this.apiBaseUrl() || (this.defaultBase ?? ""), {
         token: this.apiToken() ?? this.defaultToken?.() ?? undefined,
+        ...(this.notices ? { pluginStatuses: () => this.notices!.pluginStatuses() } : {}),
       })
     );
   }

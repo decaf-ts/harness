@@ -21,7 +21,6 @@ import {
   inject,
   input,
   linkedSignal,
-  signal,
   untracked,
   viewChild,
 } from "@angular/core";
@@ -61,7 +60,6 @@ import {
   leafName,
   leavesOf,
 } from "../../utils/settings-values";
-import { applyPluginStatuses } from "../../plugins/plugin-activity.provider";
 
 import type {
   SettingsRefresh,
@@ -797,19 +795,12 @@ export class MainComponent {
     this.pageService.set(TOGGLING, { [plugin.name]: true });
     let status = plugin;
     try {
+      // The shared notices service updates its statuses and publishes the active plugins at once:
+      // no second read of `/plugins` is needed here.
       const result = await withinLimit(
         this.api.setPluginEnabled(plugin.name, enabled)
       );
-      const statuses = await withinLimit(this.api.pluginStatuses()).catch(
-        (): HarnessPluginStatus[] => []
-      );
-      status = statuses.find(({ name }) => name === plugin.name) ??
-        statuses.find(({ id }) => id === plugin.id) ?? {
-          ...plugin,
-          ...(result ?? {}),
-          enabled,
-        };
-      applyPluginStatuses(statuses.length ? statuses : [status]);
+      status = result ?? { ...plugin, enabled };
       this.handler.notify({
         kind: "saved",
         text: enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",

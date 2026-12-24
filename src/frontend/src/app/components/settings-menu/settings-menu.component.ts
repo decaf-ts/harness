@@ -33,7 +33,7 @@ import {
   findPluginSettings,
   settingsEntries,
 } from '../../pages/settings/plugin-settings.registry';
-import { DcfHarnessPluginActivity } from '../../plugins/plugin-activity.provider';
+import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import type { HarnessPluginStatus } from '../../services/harness-api.client';
 import { MenuService } from '../../services/menu.service';
@@ -146,11 +146,11 @@ export class SettingsMenuService {
   private readonly pageService = inject(PageService);
   private readonly api = inject(HarnessApiClient);
   private readonly router = inject(Router);
-  private readonly activity = inject(DcfHarnessPluginActivity);
+  private readonly notices = inject(DcfHarnessNoticesService);
   /** Route base of the settings page. */
   private readonly base = '/settings';
   /** Every section: the static ones and those the server catalogue lists. */
-  private readonly entries = computed(() => settingsEntries(this.activity.settingsSections()));
+  private readonly entries = computed(() => settingsEntries(this.notices.settingsSections()));
   /** Menu items of the sections. */
   private readonly items = computed<IDcfMenuItem[]>(() =>
     this.entries().map((entry) => ({
@@ -196,7 +196,7 @@ export class SettingsMenuService {
     const entry = findPluginSettings(key ?? null, this.entries());
     if (!entry?.plugin) return;
     const layout = !!this.pageService.select<Type<unknown>>(PAGE, 'component')();
-    if (!layout && !this.activity.settingsSections().some(({ pluginId }) => pluginId === key)) return;
+    if (!layout && !this.notices.settingsSections().some(({ pluginId }) => pluginId === key)) return;
     const enabled = isPluginActive(entry.plugin);
     // With tabs, the form of the section is the one of its own tab.
     const page = entry.tabs ? tabPage(entry.key) : PAGE;
@@ -281,7 +281,7 @@ export class SettingsMenuService {
       // The catalogue may not have been read yet, or its last read failed.
       this.pageService.set(PAGE, { state: 'loading' });
       try {
-        await this.activity.readSettingsSections();
+        await this.notices.readSettingsSections();
       } catch (error) {
         if (seq === this.mainSeq)
           this.pageService.set(PAGE, { state: 'error', error: settingsFailureReason(error), retry: () => this.loadMain(key) });
@@ -332,7 +332,7 @@ export class SettingsMenuService {
     });
     try {
       // The status comes first: a plugin that is off serves none of the routes `load` reads.
-      const statuses = await this.api.pluginStatuses().catch((): HarnessPluginStatus[] => []);
+      const statuses = await this.notices.pluginStatuses().catch((): HarnessPluginStatus[] => []);
       if (stale()) return;
       const id = entry.plugin ?? entry.switches;
       const plugin = id ? statuses.find((status) => statusOfPlugin(status, id)) : undefined;

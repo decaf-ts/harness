@@ -39,6 +39,7 @@ import {
   NgxMediaService,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, harnessSettingsRowsClass, DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
@@ -117,6 +118,7 @@ export class DcfHarnessHooksAdvancedComponent
 
   private readonly defaultBase = inject(HARNESS_UI_API_BASE, { optional: true });
   private readonly defaultToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  private readonly notices = inject(DcfHarnessNoticesService, { optional: true });
   protected readonly rowsClass = harnessSettingsRowsClass;
 
   /** Caller-provided classes joined to the root slot. */
@@ -293,6 +295,7 @@ export class DcfHarnessHooksAdvancedComponent
       this.injectedTransport ??
       new HooksSettingsClient(this.apiBaseUrl() || (this.defaultBase ?? ""), {
         token: this.apiToken() ?? this.defaultToken?.() ?? undefined,
+        ...(this.notices ? { pluginStatuses: () => this.notices!.pluginStatuses() } : {}),
       })
     );
   }

@@ -136,7 +136,11 @@ const WORKSPACE_BLOCK: PluginSettingsEntry = {
 };
 
 /** What a plugin class or tab needs to call its routes. */
-const apiTarget = (api: HarnessApiClient) => ({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() });
+const apiTarget = (api: HarnessApiClient) => ({
+  baseUrl: api.baseUrl,
+  token: resolveHarnessApiToken(),
+  pluginStatuses: () => api.pluginStatuses(),
+});
 
 /** Tabs that a plugin adds to the page of another, by the key of that page. */
 const ADDED_TABS: Readonly<Record<string, readonly PluginSettingsEntry[]>> = {

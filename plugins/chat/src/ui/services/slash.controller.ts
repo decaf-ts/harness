@@ -178,8 +178,11 @@ export class DcfHarnessChatSlashController {
   }
   /** Tracks the composer's slash query and opens or closes the command menu. */
   handleSlashQuery(query: string | null): void {
+    const opening = query !== null && !this.commandMenuOpen();
     this.slashQuery.set(query);
     this.commandMenuOpen.set(query !== null);
+    // The menu reads the command catalogue again when it opens; plugin notices refresh it while open.
+    if (opening) void this.directory.refresh();
   }
   /** Moves the command menu highlight with wrap-around. */
   handleSlashNavigate(delta: number): void {
@@ -201,6 +204,7 @@ export class DcfHarnessChatSlashController {
   /** Toggles the command menu from the composer `+` button. */
   handlePlus(): void {
     this.commandMenuOpen.update((open) => !open);
+    if (this.commandMenuOpen()) void this.directory.refresh();
     this.composer()?.focus();
   }
   /**

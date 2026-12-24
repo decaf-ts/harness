@@ -10,8 +10,8 @@ import {
 } from "../../shared/models/WebhookSettingsForm";
 import { WebhookSettingsClient } from "../transport/webhook-settings.client";
 
-const client = ({ baseUrl, token }: HarnessPluginApi): WebhookSettingsClient =>
-  new WebhookSettingsClient(baseUrl, { token });
+const client = ({ baseUrl, token, pluginStatuses }: HarnessPluginApi): WebhookSettingsClient =>
+  new WebhookSettingsClient(baseUrl, { token, pluginStatuses });
 
 /** The tab, joined to the page of the `page` section by the registry of the application. */
 export const WEBHOOK_SECTION = {

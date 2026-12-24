@@ -5,7 +5,7 @@
  * the session route answers 404), creates the session before a write, uploads
  * staged attachments before posting the line, records dialog feedback,
  * downloads the session archive with the client's bearer token, and forwards
- * `plugin.catalog` frames to catalogue listeners.
+ * the shared notice service's plugin notices to catalogue listeners.
  */
 import { Injectable, Injector, inject } from "@angular/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
@@ -16,6 +16,7 @@ import type {
   AgentCommandTransport,
 } from "@decaf-ts/harness-chat/ui/shell";
 import { CustomCommandsClient } from "@decaf-ts/harness-commands/ui/shell";
+import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspaceService } from "@harness/ui";
 import {
   HarnessApiClient,
@@ -35,6 +36,7 @@ import {
 export class HarnessAgentCommandTransport implements AgentCommandTransport {
   private readonly api = inject(HarnessApiClient);
   private readonly injector = inject(Injector);
+  private readonly notices = inject(DcfHarnessNoticesService);
 
   /** Read the session catalogue, or `GET /commands` before the session exists. */
   async list(sessionId?: string): Promise<CommandDescriptor[]> {
@@ -96,17 +98,15 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
   }
 
   /**
-   * Subscribe to `plugin.catalog` SSE frames; returns the unsubscribe callback.
-   * @param {() => void} listener - invoked on every catalogue change frame.
-   * @return {() => void} abort callback closing the SSE stream.
+   * Subscribe to the plugin notices of the tab's single notice stream; returns the unsubscribe
+   * callback. No stream is opened here.
+   * @param {() => void} listener - invoked when the plugin catalogue changed.
+   * @return {() => void} disposer that removes the listener.
    */
   onCatalogChange(listener: () => void): () => void {
-    const stream = this.api.startCatalogStream({
-      onFrame: (frame) => {
-        if (frame.channel === "plugin.catalog") listener();
-      },
+    return this.notices.onNotice((notice) => {
+      if (notice.type === "plugins") listener();
     });
-    return () => stream.controller.abort();
   }
 
   private activeWorkspaceId(): string | undefined {

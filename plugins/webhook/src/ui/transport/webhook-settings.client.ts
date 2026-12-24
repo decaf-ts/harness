@@ -26,6 +26,8 @@ export interface WebhookSettingsClientOptions {
   token?: string;
   /** Fetch implementation; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
+  /** Reads the plugin statuses through the shared core service instead of `GET /plugins`. */
+  pluginStatuses?: () => Promise<readonly unknown[]>;
 }
 
 /**
@@ -80,12 +82,14 @@ export class WebhookSettingsClient implements WebhookSettingsTransport {
   private readonly baseUrl: string;
   private readonly token?: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly sharedStatuses?: () => Promise<readonly unknown[]>;
 
   /**
    * @param {string} baseUrl - Harness API base URL (trailing slashes stripped).
-   * @param {WebhookSettingsClientOptions} [options] - optional token and fetch overrides.
+   * @param {WebhookSettingsClientOptions} [options] - optional token, fetch and shared status overrides.
    */
   constructor(baseUrl: string, options: WebhookSettingsClientOptions = {}) {
+    this.sharedStatuses = options.pluginStatuses;
     this.baseUrl = String(baseUrl ?? "").replace(/\/+$/, "");
     const token = options.token;
     this.token =
@@ -145,7 +149,9 @@ export class WebhookSettingsClient implements WebhookSettingsTransport {
    * @return {Promise<WebhookPluginStatus | undefined>} the status, or undefined when absent.
    */
   async pluginStatus(): Promise<WebhookPluginStatus | undefined> {
-    const payload = await this.request("GET", "/plugins");
+    const payload = this.sharedStatuses
+      ? await this.sharedStatuses()
+      : await this.request("GET", "/plugins");
     if (!Array.isArray(payload)) return undefined;
     const match = payload.find(
       (entry) =>

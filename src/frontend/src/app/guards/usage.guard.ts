@@ -5,7 +5,7 @@
 import { inject } from '@angular/core';
 import { Router, type CanActivateFn } from '@angular/router';
 import { isPluginActive } from '@harness/ui';
-import { DcfHarnessPluginActivity } from '../plugins/plugin-activity.provider';
+import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
 
 /**
  * @description Leads to Home while the usage plugin is off
@@ -15,6 +15,6 @@ import { DcfHarnessPluginActivity } from '../plugins/plugin-activity.provider';
  */
 export const usageGuard: CanActivateFn = async () => {
   const router = inject(Router);
-  await inject(DcfHarnessPluginActivity).ready;
+  await inject(DcfHarnessNoticesService).ready;
   return isPluginActive('usage') || router.createUrlTree(['/home']);
 };

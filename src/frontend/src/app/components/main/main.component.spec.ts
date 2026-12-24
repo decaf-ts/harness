@@ -15,6 +15,7 @@ import { getNgxToast } from '@decaf-ts/for-angular';
 import { HarnessPreferencesService, setActivePlugins } from '@harness/ui';
 import type { HarnessGeneralValues } from '@harness/ui';
 import { HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-core/ui';
+import { DcfHarnessNoticesService, applyPluginStatuses } from '@decaf-ts/harness-core/ui/shell';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
@@ -87,13 +88,34 @@ describe('settings form save', () => {
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
       uiContributions: vi.fn().mockResolvedValue({ settings: [WORKFLOW_SECTION] }),
-      startCatalogStream: vi.fn((handlers: { onFrame: (frame: { channel: string }) => void }) => {
-        catalogueFrame = () => handlers.onFrame({ channel: 'plugin.catalog' });
-        return { controller: new AbortController(), ready: Promise.resolve() };
-      }),
       // The sections ask the providers plugin over `fetch`, on this address.
       baseUrl: 'http://harness.test' as unknown as Mock,
     };
+    // The shared notices service of the core plugin, on the same API mocks this spec drives.
+    const sections = signal<readonly unknown[]>([]);
+    const notices = {
+      settingsSections: sections.asReadonly(),
+      statuses: signal([]).asReadonly(),
+      ready: Promise.resolve(),
+      start: vi.fn(),
+      pageEntered: vi.fn(async () => {
+        await notices.pluginStatuses().catch(() => undefined);
+        await notices.readSettingsSections().catch(() => undefined);
+      }),
+      pluginStatuses: vi.fn(async () => {
+        const list = await api['pluginStatuses']();
+        applyPluginStatuses((Array.isArray(list) ? list : []) as never);
+        return list;
+      }),
+      readSettingsSections: vi.fn(async () => {
+        const catalog = await api['uiContributions']();
+        sections.set(Array.isArray(catalog?.settings) ? catalog.settings : []);
+      }),
+      setPluginEnabled: vi.fn((id: string, enabled: boolean) => api['setPluginEnabled'](id, enabled)),
+      onNotice: vi.fn(() => () => undefined),
+      onConnected: vi.fn(() => () => undefined),
+    };
+    catalogueFrame = () => void notices.pageEntered();
     // The workflow plugin calls its route itself; a test that stubs `fetch` again leaves it out.
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       if (!url.endsWith('/workflow/settings')) return new Response('', { status: 404 });
@@ -119,6 +141,7 @@ describe('settings form save', () => {
         // Row of the branding model: the settings page registers it the same way.
         HarnessBrandingAssetRowComponent,
         { provide: HarnessApiClient, useValue: api },
+        { provide: DcfHarnessNoticesService, useValue: notices },
         { provide: HarnessPreferencesService, useValue: preferences },
         {
           provide: WORKSPACE_FILES_EXTRAS,

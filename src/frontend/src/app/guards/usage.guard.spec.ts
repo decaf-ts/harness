@@ -2,19 +2,23 @@ import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 import { setActivePlugins } from '@harness/ui';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HarnessApiClient } from '../services/harness-api.client';
+import { DcfHarnessNoticesService, applyPluginStatuses } from '@decaf-ts/harness-core/ui/shell';
 import { usageGuard } from './usage.guard';
 
 describe('usageGuard', () => {
   afterEach(() => setActivePlugins(null));
 
   function enter(pluginStatuses: () => Promise<unknown>) {
-    const useValue = {
-      pluginStatuses,
-      uiContributions: async () => ({ settings: [] }),
-      startCatalogStream: () => ({ controller: new AbortController(), ready: Promise.resolve() }),
-    };
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: HarnessApiClient, useValue }] });
+    const ready = Promise.resolve()
+      .then(pluginStatuses)
+      .then(
+        (statuses) => void applyPluginStatuses((Array.isArray(statuses) ? statuses : []) as never),
+        () => undefined
+      );
+    const useValue = { ready };
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: DcfHarnessNoticesService, useValue }],
+    });
     return TestBed.runInInjectionContext(() => usageGuard({} as never, {} as never)) as Promise<true | UrlTree>;
   }
 

@@ -12,6 +12,7 @@ import type { CommandDescriptor } from '@decaf-ts/harness/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessApiClient } from '../services/harness-api.client';
 import { HarnessAgentCommandTransport } from './harness-agent-command.transport';
+import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
 
 const COMPACT: CommandDescriptor = {
   id: 'harness.command.compact',
@@ -31,7 +32,16 @@ describe('HarnessAgentCommandTransport', () => {
     dispatchSessionCommand: vi.fn(),
     recordSessionFeedback: vi.fn(),
     downloadSessionExport: vi.fn(),
-    startCatalogStream: vi.fn(),
+  };
+  const noticeListeners = new Set<(notice: { type: string; sessionId?: string }) => void>();
+  const notices = {
+    onNotice: vi.fn((listener: (notice: { type: string; sessionId?: string }) => void) => {
+      noticeListeners.add(listener);
+      return () => void noticeListeners.delete(listener);
+    }),
+  };
+  const emitNotice = (notice: { type: string; sessionId?: string }): void => {
+    for (const listener of [...noticeListeners]) listener(notice);
   };
   let transport: HarnessAgentCommandTransport;
 
@@ -57,6 +67,7 @@ describe('HarnessAgentCommandTransport', () => {
         { provide: HarnessApiClient, useValue: api },
         // the catalogue of a conversation without a session is the active workspace's
         { provide: WorkspaceService, useValue: { activeWorkspaceId: () => 'w1' } },
+        { provide: DcfHarnessNoticesService, useValue: notices },
       ],
     });
     transport = TestBed.inject(HarnessAgentCommandTransport);
@@ -132,21 +143,16 @@ describe('HarnessAgentCommandTransport', () => {
     click.mockRestore();
   });
 
-  it('forwards plugin.catalog frames and aborts the stream on unsubscribe', () => {
-    const abort = vi.fn();
-    const frameHandlers: Array<(frame: { channel: string }) => void> = [];
-    api.startCatalogStream.mockImplementation((handlers) => {
-      frameHandlers.push(handlers.onFrame);
-      return { controller: { abort }, ready: Promise.resolve() };
-    });
+  it('forwards plugin notices and stops on unsubscribe', () => {
     const listener = vi.fn();
     const unsubscribe = transport.onCatalogChange(listener);
 
-    frameHandlers[0]({ channel: 'plugin.catalog' });
-    frameHandlers[0]({ channel: 'other' });
+    emitNotice({ type: 'plugins' });
+    emitNotice({ type: 'session-title', sessionId: 's' });
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
-    expect(abort).toHaveBeenCalledTimes(1);
+    emitNotice({ type: 'plugins' });
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
 
