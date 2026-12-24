@@ -19,7 +19,8 @@ Draws the `file-tree` node of Gen UI: folders that open and close, and files.
 - A file row is plain text: no button, no focus, no action. No menu, rename, upload, drag or link: the names are not on disk.
 - The closed folders are kept by position (`0/2/1`), never by name, because siblings may have the same name. The set is not
   reset when `items` changes, so a closed folder stays closed while a longer list streams in.
-- Children are read down to `GENUI_LIMITS.maxTreeDepth` levels below the root. An item without a text name is skipped.
+- Children are read down to `GENUI_LIMITS.maxTreeDepth` levels below the root. An item with a blank or
+  missing `name` takes its `label`, the alias the server guard accepts; without both it is skipped with its children.
 
 ## Look
 

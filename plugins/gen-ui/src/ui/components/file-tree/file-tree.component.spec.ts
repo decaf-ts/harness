@@ -182,6 +182,24 @@ describe('DcfHarnessGenUiFileTreeComponent', () => {
     expect(names(fixture)).not.toContain('button.ts');
   });
 
+  it('names an item of a fence by its label, and draws no row without a name', () => {
+    const items = [
+      { label: 'src', children: [{ name: 'a.ts' }, { label: 'b.ts' }, { type: 'file' }] },
+      { children: [{ name: 'lost.ts' }] },
+      { name: '  ', type: 'dir' },
+      { name: 'docs', label: 'ignored', type: 'dir' },
+    ];
+    const fixture = TestBed.createComponent(DcfHarnessGenUiFenceComponent);
+    fixture.componentRef.setInput('text', `\`\`\`decaf-ui\n${JSON.stringify({ items: [{ type: 'file-tree', items }] })}\n\`\`\`\n`);
+    fixture.componentRef.setInput('context', { sessionId: 's', blockId: 'b', specId: 'p' });
+    fixture.detectChanges();
+
+    expect(names(fixture)).toEqual(['src', 'a.ts', 'b.ts', 'docs']);
+    expect(folders(fixture, '')).toEqual([]);
+    click(fixture, 'src');
+    expect(names(fixture)).toEqual(['src', 'docs']);
+  });
+
   it('stops at the depth of the schema', () => {
     let items: GenuiFileTreeNode[] = [{ name: 'too-deep' }];
     for (let level = GENUI_LIMITS.maxTreeDepth; level >= 0; level -= 1) items = [{ name: `level-${level}`, children: items }];

@@ -22,10 +22,18 @@ interface FileTreeEntry {
   readonly children: readonly FileTreeEntry[];
 }
 
+/** An item as the client gets it: the fence parser fills a missing `name` with `''` and keeps the `label` written in its place. */
+type FileTreeItem = Partial<GenuiFileTreeNode> & { readonly label?: unknown };
+
+/** The name of an item, else its `label` (the alias the server guard takes); `undefined` when both are blank. */
+function nameOf(item: FileTreeItem | null): string | undefined {
+  return [item?.name, item?.label].find((name): name is string => typeof name === 'string' && name.trim() !== '');
+}
+
 /**
  * @description Reads one level of the tree
  * @summary The client also draws specs the server guard did not repair, so a level that is no list is empty and an
- * item without a text name is skipped; the others keep their position as key.
+ * item without a name is skipped; the others keep their position as key.
  * @param {unknown} items - The items of the level.
  * @param {string} parent - Key prefix of the level, `''` at the root.
  * @param {number} depth - Level, 0 at the root; below `GENUI_LIMITS.maxTreeDepth` nothing is read.
@@ -33,10 +41,11 @@ interface FileTreeEntry {
  */
 function readLevel(items: unknown, parent = '', depth = 0): FileTreeEntry[] {
   if (!Array.isArray(items) || depth > GENUI_LIMITS.maxTreeDepth) return [];
-  return items.flatMap((item: Partial<GenuiFileTreeNode> | null, index) => {
-    if (typeof item?.name !== 'string') return [];
+  return items.flatMap((item: FileTreeItem | null, index) => {
+    const name = nameOf(item);
+    if (item === null || name === undefined) return [];
     const key = `${parent}${index}`;
-    const { name, type, children } = item;
+    const { type, children } = item;
     const folder = type === 'dir' || (Array.isArray(children) && (children.length > 0 || type === undefined));
     return [{ key, name, folder, children: readLevel(children, `${key}/`, depth + 1) }];
   });
