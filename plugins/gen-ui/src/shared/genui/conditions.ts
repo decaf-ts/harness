@@ -27,8 +27,17 @@ import { isTableDetailReachable, tableRowsForDetails } from './table-details'
 import { walkGenuiNodes } from './walk-spec'
 import { GENUI_LIMITS } from './runtime/index'
 
-/** The slice of block state a condition can read. */
-export interface ConditionState {
+/**
+ * @description The slice of block state a condition can read
+ * @summary Lookup precedence is answers, then multi-answers, then fields.
+ * @typedef {Object} GenuiConditionState
+ * @property {Record<string, string>} fields Field id to raw value.
+ * @property {Record<string, string>} answers Group id to the chosen label.
+ * @property {Record<string, string[]>} multiAnswers Group id to chosen labels.
+ * @property {Set<string>} [conditionHidden] Keys already hidden, read as unset.
+ * @memberOf module:harness-genui
+ */
+export interface GenuiConditionState {
   fields: Readonly<Record<string, string>>
   answers: Readonly<Record<string, string>>
   multiAnswers: Readonly<Record<string, string[]>>
@@ -36,89 +45,94 @@ export interface ConditionState {
 }
 
 /** Current value of a referenced field, or undefined when nothing set it. */
-function readValue(field: string, state: ConditionState): string | readonly string[] | undefined {
+function readValue(field: string, state: GenuiConditionState): unknown {
   if (state.conditionHidden?.has(field)) return undefined
-  const inFields = Object.hasOwn(state.fields, field) ? state.fields[field] : undefined
-  if (inFields !== undefined) return inFields
-  const multi = Object.hasOwn(state.multiAnswers, field) ? state.multiAnswers[field] : undefined
-  if (multi !== undefined) return multi
-  return Object.hasOwn(state.answers, field) ? state.answers[field] : undefined
+  if (Object.hasOwn(state.answers, field)) return state.answers[field]
+  if (Object.hasOwn(state.multiAnswers, field)) return state.multiAnswers[field]
+  if (Object.hasOwn(state.fields, field)) return state.fields[field]
+  return undefined
 }
 
-function asNumbers(left: unknown, right: unknown): [number, number] | undefined {
-  const a = Number(String(left).trim())
-  const b = Number(String(right).trim())
-  if (String(left).trim() === '' || String(right).trim() === '') return undefined
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return undefined
-  return [a, b]
-}
-
-function isBlank(value: string | readonly string[] | undefined): boolean {
-  if (value === undefined) return true
-  if (typeof value === 'string') return value.trim() === ''
-  return value.length === 0
+function asNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : undefined
+  }
+  return undefined
 }
 
 /**
  * @description Evaluate one condition against block state
- * @summary Comparisons are string-based for equality and membership (so a
- * grouped checkbox matches any selected label), numeric for ordering operators,
- * and type-aware for `empty`/`not-empty`/`checked`. Missing state never hides a
- * node: an unknown operator returns `false` here and callers treat that as
- * "visible".
+ * @summary Comparison is string-based for equality and membership (so numeric
+ * input values match string literals), numeric for the ordering operators, and
+ * type-aware for `empty`/`not-empty`/`checked`. An unknown operator returns
+ * `true`, so an unrecognized predicate never hides content.
  * @param {GenuiWhen} when The condition carried by a node.
- * @param {ConditionState} state Current field/answer state.
+ * @param {GenuiConditionState} state Current field/answer state.
  * @returns {boolean} `true` when the condition holds.
  * @function
  * @memberOf module:harness-genui
  */
-export function evaluateWhen(when: GenuiWhen, state: ConditionState): boolean {
-  const actual = readValue(when.field, state)
-
+export function evaluateWhen(when: GenuiWhen, state: GenuiConditionState): boolean {
+  const current = readValue(when.field, state)
   switch (when.op) {
-    case 'empty': return isBlank(actual)
-    case 'not-empty': return !isBlank(actual)
-    case 'checked': {
-      if (actual === undefined) return when.value === false
-      if (typeof actual === 'string') return actual.trim() !== '' && actual !== 'false'
-      return actual.length > 0
-    }
     case 'eq':
-    case 'neq': {
-      if (when.value === undefined) return false
-      // A grouped checkbox matches when ANY selected label equals the target.
-      const target = String(when.value).trim()
-      const equal = typeof actual === 'string'
-        ? actual.trim() === target
-        : (actual ?? []).some(entry => entry.trim() === target)
-      return when.op === 'eq' ? equal : !equal && actual !== undefined
-    }
+      return String(current ?? '') === String(when.value ?? '')
+    case 'neq':
+      return String(current ?? '') !== String(when.value ?? '')
     case 'in':
-    case 'not-in': {
-      if (!Array.isArray(when.value)) return false
-      const targets = when.value.map(entry => String(entry).trim())
-      const picked = typeof actual === 'string'
-        ? [actual.trim()]
-        : (actual ?? []).map(entry => entry.trim())
-      const hit = picked.length > 0 && picked.some(entry => targets.includes(entry))
-      return when.op === 'in' ? hit : !hit && actual !== undefined
-    }
+      return Array.isArray(when.value) && when.value.map(String).includes(String(current ?? ''))
+    case 'not-in':
+      return !Array.isArray(when.value) || !when.value.map(String).includes(String(current ?? ''))
     case 'gt':
     case 'gte':
     case 'lt':
     case 'lte': {
-      if (when.value === undefined || actual === undefined || typeof actual !== 'string') return false
-      const pair = asNumbers(actual, when.value)
-      if (pair === undefined) return false
-      const [left, right] = pair
+      const left = asNumber(current)
+      const right = asNumber(when.value)
+      if (left === undefined || right === undefined) return false
       if (when.op === 'gt') return left > right
       if (when.op === 'gte') return left >= right
       if (when.op === 'lt') return left < right
       return left <= right
     }
+    case 'empty':
+      if (Array.isArray(current)) return current.length === 0
+      return current === undefined || current === null || String(current).trim() === ''
+    case 'not-empty':
+      if (Array.isArray(current)) return current.length > 0
+      return current !== undefined && current !== null && String(current).trim() !== ''
+    case 'checked':
+      if (Array.isArray(current)) return current.length > 0
+      return current === true || current === 'true' || current === 'on'
     default:
-      return false
+      return true
   }
+}
+
+/**
+ * @description Decide whether a node should be rendered
+ * @param {GenuiNode} node The node to test.
+ * @param {GenuiConditionState} state Current field and answer values.
+ * @returns {boolean} `true` when the node has no `when` or its condition holds.
+ * @function
+ * @memberOf module:harness-genui
+ */
+export function isNodeVisible(node: { when?: GenuiWhen }, state: GenuiConditionState): boolean {
+  return node.when === undefined || evaluateWhen(node.when, state)
+}
+
+/**
+ * @description Decide whether a node should be interactive
+ * @param {GenuiNode} node The node to test.
+ * @param {GenuiConditionState} state Current field and answer values.
+ * @returns {boolean} `true` when the node has no `enableWhen` or its condition holds.
+ * @function
+ * @memberOf module:harness-genui
+ */
+export function isNodeEnabled(node: { enableWhen?: GenuiWhen }, state: GenuiConditionState): boolean {
+  return node.enableWhen === undefined || evaluateWhen(node.enableWhen, state)
 }
 
 /** A node that can carry an identity a submit collects by. */
@@ -138,12 +152,12 @@ interface ConditionNode {
  * cannot converge. This is what keeps hidden fields out of submission payloads
  * and required sets.
  * @param {unknown} items Root node list.
- * @param {ConditionState} state Current field/answer state.
+ * @param {GenuiConditionState} state Current field/answer state.
  * @returns {ReadonlySet<string>} Keys whose visible controls are not on screen.
  * @function
  * @memberOf module:harness-genui
  */
-export function collectHiddenKeys(items: unknown, state: ConditionState): ReadonlySet<string> {
+export function collectHiddenKeys(items: unknown, state: GenuiConditionState): ReadonlySet<string> {
   if (!Array.isArray(items)) return new Set(state.conditionHidden ?? [])
 
   const ownKey = (node: ConditionNode): string | undefined => {

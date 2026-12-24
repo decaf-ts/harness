@@ -8,10 +8,10 @@ const BASE_COMMIT = "11ac144";
 const B17_FOLDERS = [
   "plugins/gen-ui/src/ui/components/action-provenance",
   "plugins/gen-ui/src/ui/components/block",
-  "src/ui/gen-ui/components/genui-diagram",
+  "plugins/gen-ui/src/ui/components/diagram",
   "plugins/gen-ui/src/ui/components/panel-dock",
-  "src/ui/gen-ui/components/genui-plot",
-  "src/ui/gen-ui/components/genui-visual",
+  "plugins/gen-ui/src/ui/components/plot",
+  "plugins/gen-ui/src/ui/components/visual",
 ];
 
 /** Where a folder that moved into the plugin was at {@link BASE_COMMIT}. */
@@ -284,22 +284,22 @@ describe("batch B17 standards", () => {
       "[ngStyle]=\"{ gap: (spec().gap ?? 16) + 'px' }\""
     );
 
-    const diagram = read("src/ui/gen-ui/components/genui-diagram/theme.ts");
+    const diagram = read("plugins/gen-ui/src/ui/components/diagram/theme.ts");
     expect(diagram).toContain("dcf-genui-diagram");
     expect(diagram).toContain('labelFocal: "fill-white');
     expect(diagram).toContain("dark:fill-gray-950");
     expect(diagram).toContain("stroke-warning-700");
     expect(diagram).toContain("dark:stroke-warning-400");
     const diagramHtml = read(
-      "src/ui/gen-ui/components/genui-diagram/genui-diagram.component.html"
+      "plugins/gen-ui/src/ui/components/diagram/diagram.component.html"
     );
     const edgeLabelTag =
       diagramHtml.match(/<text[^>]*data-slot="edge-label"[^>]*>/)?.[0] ?? "";
     expect(edgeLabelTag).toContain('text-anchor="middle"');
     const diagramScss = read(
-      "src/ui/gen-ui/components/genui-diagram/genui-diagram.component.scss"
+      "plugins/gen-ui/src/ui/components/diagram/diagram.component.scss"
     );
-    expect(diagramScss).toContain("@include genui-palette.dark-palette;");
+    expect(diagramScss).not.toContain("genui-palette");
     expect(diagramScss).not.toMatch(/\.genui-/);
     expect(diagramScss).not.toMatch(/\[data-type/);
 
@@ -312,30 +312,27 @@ describe("batch B17 standards", () => {
     expect(panelHtml).toContain('[ariaLabel]="closeLabel"');
     expect(panelHtml).toContain('aria-hidden="true"');
 
-    const plot = read("src/ui/gen-ui/components/genui-plot/theme.ts");
+    const plot = read("plugins/gen-ui/src/ui/components/plot/theme.ts");
     expect(plot).toContain("dcf-genui-plot");
     expect(plot).toContain("h-[220px]");
     expect(plot).toContain("text-gray-600 dark:text-gray-400");
     const plotScss = read(
-      "src/ui/gen-ui/components/genui-plot/genui-plot.component.scss"
+      "plugins/gen-ui/src/ui/components/plot/plot.component.scss"
     );
-    expect(plotScss).toContain(":host-context(.dcf-palette-dark)");
-    expect(plotScss).toContain("--genui-plot-chart-4: color-mix");
-    expect(plotScss.indexOf("--genui-plot-chart-4")).toBeLessThan(
-      plotScss.indexOf(":host {")
-    );
+    expect(plotScss).not.toMatch(/genui-palette|--genui-|:host-context/);
+    expect(plot).toContain("tones: [");
     const plotHtml = read(
-      "src/ui/gen-ui/components/genui-plot/genui-plot.component.html"
+      "plugins/gen-ui/src/ui/components/plot/plot.component.html"
     );
     expect(plotHtml).toContain("[ngStyle]=");
 
-    const visual = read("src/ui/gen-ui/components/genui-visual/theme.ts");
+    const visual = read("plugins/gen-ui/src/ui/components/visual/theme.ts");
     expect(visual).toContain("dcf-genui-visual");
     expect(visual).toContain("min-h-[120px]");
     expect(visual).toContain("text-gray-900");
     expect(visual).toContain("dark:text-white");
     const visualHtml = read(
-      "src/ui/gen-ui/components/genui-visual/genui-visual.component.html"
+      "plugins/gen-ui/src/ui/components/visual/visual.component.html"
     );
     expect(visualHtml).toContain('data-slot="invalid"');
     expect(visualHtml).toContain('[class]="theme.error"');
@@ -345,12 +342,12 @@ describe("batch B17 standards", () => {
   it("reads the real stylesheet paths in the B17 specs", () => {
     for (const [spec, scss] of [
       [
-        "src/ui/gen-ui/components/genui-diagram/genui-diagram.component.spec.ts",
-        "src/ui/gen-ui/components/genui-diagram/genui-diagram.component.scss",
+        "plugins/gen-ui/src/ui/components/diagram/diagram.component.spec.ts",
+        "plugins/gen-ui/src/ui/components/diagram/diagram.component.scss",
       ],
       [
-        "src/ui/gen-ui/components/genui-plot/genui-plot.component.spec.ts",
-        "src/ui/gen-ui/components/genui-plot/genui-plot.component.scss",
+        "plugins/gen-ui/src/ui/components/plot/plot.component.spec.ts",
+        "plugins/gen-ui/src/ui/components/plot/plot.component.scss",
       ],
     ]) {
       const source = read(spec);

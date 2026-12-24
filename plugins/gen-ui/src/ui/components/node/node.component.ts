@@ -51,29 +51,22 @@ import type {
   IGenuiNodeTheme,
 } from './theme';
 import { genuiNodeTheme } from './theme';
-import {
-  GenuiI18nService,
-  isNodeEnabled,
-  isNodeVisible,
-  GENUI_LIMITS,
-  type GenuiBlockState,
-  safeHref,
-  safeMediaSrc,
-  type GenuiChartDatum,
-  type GenuiNode,
-  type GenuiQuizOption,
-  type TableCellType,
-  GenuiDiagramComponent,
-  GenuiMapComponent,
-  GenuiMermaidComponent,
-  GenuiPlotComponent,
-  GenuiScene3dComponent,
-  GenuiSvgComponent,
-  GenuiVisualComponent,
-  GenuiGanttComponent,
-  GenuiScheduleComponent,
-  GenuiSocialPostComponent,
-} from '@harness/gen-ui';
+import { GenuiI18nService } from '../../services/genui-i18n';
+import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
+import { type GenuiBlockState } from '../../helpers/render-context';
+import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
+import { type GenuiChartDatum, type GenuiNode, type GenuiQuizOption, type TableCellType } from '../../helpers/types';
+import { DcfHarnessGenUiDiagramComponent } from '../diagram/diagram.component';
+import { DcfHarnessGenUiMapComponent } from '../map/map.component';
+import { DcfHarnessGenUiMermaidComponent } from '../mermaid/mermaid.component';
+import { DcfHarnessGenUiPlotComponent } from '../plot/plot.component';
+import { DcfHarnessGenUiScene3dComponent } from '../scene3d/scene3d.component';
+import { DcfHarnessGenUiSvgComponent } from '../svg/svg.component';
+import { DcfHarnessGenUiVisualComponent } from '../visual/visual.component';
+import { isNodeEnabled, isNodeVisible } from '../../../shared/genui/conditions';
+import { GenuiGanttComponent } from '../../../../../../src/ui/gen-ui/components/genui-gantt/genui-gantt.component';
+import { DcfHarnessGenUiScheduleComponent } from '../schedule/schedule.component';
+import { DcfHarnessGenUiSocialPostComponent } from '../social-post/social-post.component';
 import { DcfHarnessGenUiChartComponent } from '../chart/chart.component';
 
 interface QuizGrade {
@@ -179,17 +172,17 @@ type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
     DcfTabComponent,
     DcfTextAreaComponent,
     forwardRef(() => DcfHarnessGenUiNodeComponent),
-    GenuiDiagramComponent,
+    DcfHarnessGenUiDiagramComponent,
     DcfHarnessGenUiChartComponent,
-    GenuiMapComponent,
-    GenuiMermaidComponent,
-    GenuiPlotComponent,
-    GenuiScene3dComponent,
-    GenuiSvgComponent,
-    GenuiVisualComponent,
-    GenuiScheduleComponent,
+    DcfHarnessGenUiMapComponent,
+    DcfHarnessGenUiMermaidComponent,
+    DcfHarnessGenUiPlotComponent,
+    DcfHarnessGenUiScene3dComponent,
+    DcfHarnessGenUiSvgComponent,
+    DcfHarnessGenUiVisualComponent,
+    DcfHarnessGenUiScheduleComponent,
     GenuiGanttComponent,
-    GenuiSocialPostComponent,
+    DcfHarnessGenUiSocialPostComponent,
   ],
   standalone: true,
 })

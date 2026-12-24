@@ -9,10 +9,10 @@ import {
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { NgxMediaService } from "@decaf-ts/for-angular";
 import { TranslateModule } from "@ngx-translate/core";
-import { GENUI_LIMITS } from "../../limits";
-import { GenuiBlockState } from "../../render-context";
-import { repairSchedule } from "../../schedule-data";
-import type { GenuiNode } from "../../types";
+import { GENUI_LIMITS } from "../../../../../plugins/gen-ui/src/shared/genui/runtime/limits";
+import { GenuiBlockState } from "../../../../../plugins/gen-ui/src/ui/helpers/render-context";
+import { repairSchedule } from "../../../../../plugins/gen-ui/src/shared/genui/schedule-data";
+import type { GenuiNode } from "../../../../../plugins/gen-ui/src/ui/helpers/types";
 import { GenuiGanttComponent } from "./genui-gantt.component";
 import { genuiGanttTheme } from "./theme";
 

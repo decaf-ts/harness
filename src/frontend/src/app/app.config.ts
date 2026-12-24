@@ -71,7 +71,7 @@ export const appConfig: ApplicationConfig = {
     // Loaded with the first preview that holds a mermaid block.
     {
       provide: HARNESS_MERMAID_RENDERER,
-      useValue: () => import('@decaf-ts/harness-genui/ui').then((m) => m.GenuiMermaidComponent),
+      useValue: () => import('@decaf-ts/harness-genui/ui').then((m) => m.DcfHarnessGenUiMermaidComponent),
     },
     provideHarnessProviders(),
     provideHarnessFiles(),

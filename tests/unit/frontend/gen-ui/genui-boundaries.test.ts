@@ -36,7 +36,7 @@ describe("the generated UI and its readers", () => {
     expect(shell).toMatch(/export \{ provideGenui \}/);
     expect(shell).toMatch(/export \{ GENUI_ENGINE_SOURCE \}/);
     const files = [...reached("plugins/gen-ui/src/ui/shell.ts")];
-    expect(files).toContain("src/ui/gen-ui/genui.config.ts");
+    expect(files).toContain("plugins/gen-ui/src/ui/helpers/genui.config.ts");
     expect(files.filter((file) => /\.component\.ts$|\/components\//.test(file))).toEqual([]);
     expect(shell).not.toMatch(/from "@harness\/gen-ui"/);
     for (const [file, name] of [

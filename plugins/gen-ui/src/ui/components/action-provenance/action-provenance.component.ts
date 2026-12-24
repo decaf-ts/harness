@@ -9,10 +9,8 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IGenuiActionProvenanceTheme } from './theme';
 import { genuiActionProvenanceTheme } from './theme';
-import {
-  GenuiActionService,
-  GenuiI18nService,
-} from '@harness/gen-ui';
+import { GenuiActionService } from '../../services/genui-action.service';
+import { GenuiI18nService } from '../../services/genui-i18n';
 
 /**
  * @description Shows the delivery status of the last relayed GenUI action

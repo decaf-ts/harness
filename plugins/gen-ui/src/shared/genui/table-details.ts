@@ -93,10 +93,10 @@ function repairColumnValues(value: unknown): string[] {
     if (typeof item === 'string') columns.push(item.slice(0, 128))
     else if (item !== null && typeof item === 'object') {
       const column = item as Record<string, unknown>
-      const label = typeof column.label === 'string' ? column.label
-        : typeof column.value === 'string' ? column.value
-          : typeof column.title === 'string' ? column.title
-            : typeof column.name === 'string' && column.name !== '' ? column.name
+      const label = typeof column['label'] === 'string' ? column['label']
+        : typeof column['value'] === 'string' ? column['value']
+          : typeof column['title'] === 'string' ? column['title']
+            : typeof column['name'] === 'string' && column['name'] !== '' ? column['name']
               : JSON.stringify(item)
       columns.push(label.slice(0, 128))
     }
@@ -121,9 +121,9 @@ function repairRows(value: unknown): {
       else if (typeof cell === 'string') cells.push(cell.slice(0, 256))
       else if (typeof cell === 'number' && Number.isFinite(cell)) cells.push(cell)
       else if (cell !== null && typeof cell === 'object' && !Array.isArray(cell)
-        && Object.keys(cell).length === 1 && typeof (cell as Record<string, unknown>).$computed === 'string'
-        && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test((cell as Record<string, unknown>).$computed as string)) {
-        cells.push({ $computed: (cell as Record<string, unknown>).$computed as string })
+        && Object.keys(cell).length === 1 && typeof (cell as Record<string, unknown>)['$computed'] === 'string'
+        && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test((cell as Record<string, unknown>)['$computed'] as string)) {
+        cells.push({ $computed: (cell as Record<string, unknown>)['$computed'] as string })
       }
     }
     if (cells.length === 0) continue
@@ -164,9 +164,9 @@ function cellText(value: unknown): string | number | GenuiComputedRef | GenuiCom
   if (typeof value === 'string') return value
   if (typeof value === 'number' && Number.isFinite(value)) return value
   if (value !== null && typeof value === 'object' && !Array.isArray(value)
-    && Object.keys(value).length === 1 && typeof (value as Record<string, unknown>).$computed === 'string'
-    && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test((value as Record<string, unknown>).$computed as string)) {
-    return { $computed: (value as Record<string, unknown>).$computed as string }
+    && Object.keys(value).length === 1 && typeof (value as Record<string, unknown>)['$computed'] === 'string'
+    && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test((value as Record<string, unknown>)['$computed'] as string)) {
+    return { $computed: (value as Record<string, unknown>)['$computed'] as string }
   }
   if (value === null || value === undefined) return ''
   return JSON.stringify(value)

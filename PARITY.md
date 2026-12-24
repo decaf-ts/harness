@@ -640,12 +640,12 @@ keeps the user's plain `@path` prose.
 - Activation posture: a default plugin (`DEFAULT_ENABLED_PLUGINS` in
   `src/backend/core/config.ts`), enabled on every boot unless `PLUGINS__DISABLED__N`
   turns it off; `PLUGINS__ENABLED__N` entries add to the defaults and an
-  explicit `enabledPlugins` boot option replaces them. The client renderer is
-  moving into the plugin: the block, fence, panel dock, action provenance and
-  node components live in `plugins/gen-ui/src/ui` (`@decaf-ts/harness-genui/ui`)
-  and draw cards, progress, charts, code and diffs with `for-angular` components;
-  the other renderers, the services and the runtime are still in `src/ui/gen-ui`
-  (`@harness/gen-ui`). The web app bootstrap provides
+  explicit `enabledPlugins` boot option replaces them. The client renderer lives
+  in the plugin: components, services and helpers are in `plugins/gen-ui/src/ui`
+  (`@decaf-ts/harness-genui/ui`), and both sides run the spec runtime of
+  `plugins/gen-ui/src/shared/genui`. Cards, progress, charts, code and diffs are
+  drawn with `for-angular` components. Only the Gantt is still in
+  `src/ui/gen-ui`, until the library Gantt replaces it. The web app bootstrap provides
   `actionUrl` and `assetBaseUrl` from `resolveHarnessApiBase()` (`/genui/actions`
   and `/genui/assets`), the chat message passes the chat `sessionId` into the
   GenUI context, and each `DcfHarnessGenUiBlockComponent` provides its own
@@ -670,7 +670,7 @@ Rename note: the decaf port renames the upstream `validate_dsh_ui` tool to `vali
 
 Mandatory security requirements carried by the port: A-1
 (allowlist-based SVG sanitization before every innerHTML-equivalent sink) and
-A-4/A-5 client-side provenance display belong to the `src/ui/gen-ui`
+A-4/A-5 client-side provenance display belong to the `plugins/gen-ui/src/ui`
 renderer; A-2 (`nosniff`) and the unchanged allowlists, secret-field
 invariants, map trust boundary, and resource limits live here. A-3 is dropped
 with the gallery. One residual: the decaf harness has no generic subagent
@@ -1274,8 +1274,8 @@ as the remaining audit-gated parity gap.**
 ### gen-ui `90c36178` → `28c4509b` (0.16.0 → 0.17.0)
 
 **Outcome: existing-capability fixes reconciled; the server-side additive
-component contract is ported in phase 10, and the matching `@harness/gen-ui`
-(`src/ui/gen-ui`) DOM renderers are the remaining follow-up.**
+component contract is ported in phase 10, and the matching DOM renderers are in
+`plugins/gen-ui/src/ui` (the Gantt in `src/ui/gen-ui`).**
 
 - Reconciled:
   - `src/shared/fence-repair.ts` — invalid JSON escape sequences are healed in
@@ -1301,13 +1301,9 @@ component contract is ported in phase 10, and the matching `@harness/gen-ui`
   bundled `skills/genui/SKILL.md` and `backend/prompts.ts`. These fences are now
   accepted, deterministically repaired, and semantically validated instead of
   rejected.
-- Still unported (follow-up, needs `@harness/gen-ui` (`src/ui/gen-ui`) DOM renderer work):
-  the four renderers themselves (`blocks/schedule`, `blocks/gantt`,
-  `blocks/social-post`), the `social-text` counting/fold helper and its
-  `twitter-text` dependency, the renderer i18n keys (`block.schedule*`,
-  `block.gantt*`, `social.*`), and the grouped multi-select client rendering
-  (`choices.tsx`, `multiAnswers`, streaming skeleton shapes). The harness
-  plugin owns the contract; the browser renderer consumes it.
+- Browser side: the `schedule` and social post renderers, the `social-text`
+  counting/fold helper with `twitter-text`, and the renderer i18n keys are in
+  `plugins/gen-ui/src/ui`; the `gantt` renderer is in `src/ui/gen-ui`.
 
 ### memory `341968ba` → `acbd5b6b` (0.5.48 → 0.5.59)
 

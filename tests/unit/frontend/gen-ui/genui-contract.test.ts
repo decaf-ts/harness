@@ -1,19 +1,16 @@
 import "@angular/compiler";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  isKnownNodeType,
-  parseGenuiSpec,
-} from "@harness/gen-ui";
-import { GENUI_NATIVE_TYPES } from "@harness/gen-ui";
-import { repairSchedule } from "@harness/gen-ui";
-import type { GenuiNode } from "@harness/gen-ui";
+import { isKnownNodeType, parseGenuiSpec } from "../../../../plugins/gen-ui/src/ui/helpers/fence";
+import { GENUI_NATIVE_TYPES } from "../../../../plugins/gen-ui/src/shared/genui/runtime/schema";
+import { repairSchedule } from "../../../../plugins/gen-ui/src/shared/genui/schedule-data";
+import type { GenuiNode } from "../../../../plugins/gen-ui/src/ui/helpers/types";
 import {
   isGenuiFenceLanguage,
   normalizeFenceLanguage,
   splitGenuiFences,
-} from "../../../../src/ui/gen-ui/fence";
-import { genuiSegmentContext } from "../../../../src/ui/gen-ui/render-context";
+} from "../../../../plugins/gen-ui/src/ui/helpers/fence";
+import { genuiSegmentContext } from "../../../../plugins/gen-ui/src/ui/helpers/render-context";
 
 const FIXTURE_ROOT = resolve(process.cwd(), "tests/fixtures");
 
@@ -138,28 +135,28 @@ describe("decaf-ui fence contract for the new kinds", () => {
 describe("genui-node renderer mapping", () => {
   it("maps each new kind to its dedicated renderer selector", () => {
     expect(NODE_TEMPLATE).toContain(
-      '@case ("schedule") { <ngx-decaf-genui-schedule [node]="node()" [state]="state()" /> }',
+      '@case ("schedule") { <ngx-decaf-harness-gen-ui-schedule [node]="node()" [state]="state()" /> }',
     );
     expect(NODE_TEMPLATE).toContain(
       '@case ("gantt") { <ngx-decaf-genui-gantt [node]="node()" [state]="state()" /> }',
     );
     expect(NODE_TEMPLATE).toContain(
-      '@case ("x-post") { <ngx-decaf-genui-social-post [node]="node()" [state]="state()" /> }',
+      '@case ("x-post") { <ngx-decaf-harness-gen-ui-social-post [node]="node()" [state]="state()" /> }',
     );
     expect(NODE_TEMPLATE).toContain(
-      '@case ("linkedin-post") { <ngx-decaf-genui-social-post [node]="node()" [state]="state()" /> }',
+      '@case ("linkedin-post") { <ngx-decaf-harness-gen-ui-social-post [node]="node()" [state]="state()" /> }',
     );
   });
 
   it("declares the renderer components with their expected selectors", () => {
     expect(readRepo("for-angular/gen-ui/components/renderers/genui-schedule.component.ts")).toContain(
-      'selector: "ngx-decaf-genui-schedule"',
+      'selector: "ngx-decaf-harness-gen-ui-schedule"',
     );
     expect(readRepo("for-angular/gen-ui/components/renderers/genui-gantt.component.ts")).toContain(
       'selector: "ngx-decaf-genui-gantt"',
     );
     expect(readRepo("for-angular/gen-ui/components/renderers/genui-social-post.component.ts")).toContain(
-      'selector: "ngx-decaf-genui-social-post"',
+      'selector: "ngx-decaf-harness-gen-ui-social-post"',
     );
   });
 

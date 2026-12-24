@@ -10,7 +10,7 @@ import {
 import {
   GENUI_FENCE_LANGUAGE as UI_GENUI_FENCE_LANGUAGE,
   GENUI_FENCE_LANGUAGES as UI_GENUI_FENCE_LANGUAGES,
-} from "../../../../src/ui/gen-ui/fence";
+} from "../../../../plugins/gen-ui/src/ui/helpers/fence";
 import { EN } from "../../../../plugins/gen-ui/src/shared/genui/i18n/en";
 import { ZH } from "../../../../plugins/gen-ui/src/shared/genui/i18n/zh";
 import { P9V_ROWS } from "../../../integration/server/fixtures/p9v-plug-rows";
@@ -40,7 +40,7 @@ const SHIPPED_SOURCE_AND_COPY = [
   "src/frontend/src/assets/i18n/pt.json",
   "plugins/extensions-marketplace/src/catalog.ts",
   "plugins/chat/src/ui/components/message/message.component.ts",
-  "src/ui/gen-ui/index.ts",
+  "plugins/gen-ui/src/ui/public-api.ts",
 ];
 
 const DOCUMENTATION_FILES = [
@@ -57,7 +57,7 @@ const DOCUMENTATION_FILES = [
   "workdocs/user-guide/storyboard.scenario.ts",
   "workdocs/ui-ux-proposal/mockups/extensions.html",
   "src/ui/agent/README.md",
-  "src/ui/gen-ui/README.md",
+  "plugins/gen-ui/src/ui/README.md",
   "plugins/gen-ui/src/ui/components/fence/README.md",
 ];
 

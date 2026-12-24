@@ -3,8 +3,26 @@
  * @description Client entry of the genui plugin (`@decaf-ts/harness-genui/ui`).
  * @summary The components that draw the generated UI. It never imports `backend/`.
  */
-// Still in `src/ui/gen-ui` until its slice moves it.
-export { GenuiMermaidComponent } from "@harness/gen-ui";
+export * from "./helpers/types";
+export * from "./helpers/sanitize";
+export * from "./helpers/fence";
+export * from "./helpers/panel";
+export * from "./helpers/render-context";
+export * from "./helpers/interaction-store";
+export * from "./helpers/genui.config";
+export * from "./services/genui-action.service";
+export * from "./services/genui-asset-loader.service";
+export * from "./services/genui-panel.service";
+export * from "./services/genui-i18n";
+export { DcfHarnessGenUiScheduleComponent } from "./components/schedule/schedule.component";
+export { DcfHarnessGenUiMapComponent } from "./components/map/map.component";
+export { DcfHarnessGenUiDiagramComponent } from "./components/diagram/diagram.component";
+export { DcfHarnessGenUiMermaidComponent } from "./components/mermaid/mermaid.component";
+export { DcfHarnessGenUiPlotComponent } from "./components/plot/plot.component";
+export { DcfHarnessGenUiScene3dComponent } from "./components/scene3d/scene3d.component";
+export { DcfHarnessGenUiSvgComponent } from "./components/svg/svg.component";
+export { DcfHarnessGenUiVisualComponent } from "./components/visual/visual.component";
+export { DcfHarnessGenUiSocialPostComponent } from "./components/social-post/social-post.component";
 export { DcfHarnessGenUiBlockComponent } from "./components/block/block.component";
 export { DcfHarnessGenUiFenceComponent } from "./components/fence/fence.component";
 export { DcfHarnessGenUiPanelDockComponent } from "./components/panel-dock/panel-dock.component";

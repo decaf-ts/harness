@@ -417,7 +417,7 @@ with its own `tsconfig.app.json`). The harness-owned UI libraries live in
   workflows, integrations, command palette, chat cards).
 - `@harness/agent` (`src/ui/agent`) — chat conversation, composer, and message
   primitives.
-- `@harness/gen-ui` (`src/ui/gen-ui`) — generated-UI building blocks.
+- `@decaf-ts/harness-genui/ui` (`plugins/gen-ui/src/ui`) — generated-UI building blocks.
 
 The module invariants are in the `src/ui/*/README.md` files; the Angular app
 composes these libraries and owns routing, shell layout, and transport.

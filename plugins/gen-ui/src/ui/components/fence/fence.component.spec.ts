@@ -1,16 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  GenuiPanelService,
-  provideGenui,
-  type GenuiRenderContext,
-} from '@harness/gen-ui';
+import { GenuiPanelService } from '../../services/genui-panel.service';
+import { provideGenui } from '../../helpers/genui.config';
+import { type GenuiRenderContext } from '../../helpers/render-context';
 import { DcfHarnessGenUiFenceComponent } from './fence.component';
 import { genuiFenceTheme } from './theme';
 
@@ -107,6 +105,13 @@ describe('DcfHarnessGenUiFenceComponent', () => {
     expect(fallback?.tagName.toLowerCase()).toBe('pre');
     expect(fallback?.textContent).toContain('definitely not json');
     expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
+  });
+
+  it('GU42: draws the fence without reading whether the plugin is on, so a disabled plugin changes nothing here', () => {
+    const fixture = mount(['```decaf-ui', '{"items":[{"type":"callout","content":"still drawn"}]}', '```'].join('\n'));
+
+    expect(el(fixture).querySelector('ngx-decaf-alert')?.textContent).toContain('still drawn');
+    TestBed.inject(HttpTestingController).verify();
   });
 
   it('GU15: shows the raw text while an invalid spec streams and the unresolved state after it ends', () => {

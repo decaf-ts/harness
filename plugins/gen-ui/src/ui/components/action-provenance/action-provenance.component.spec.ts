@@ -4,11 +4,8 @@ import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
-import {
-  GenuiActionService,
-  type GenuiActionProvenance,
-  GenuiI18nService,
-} from '@harness/gen-ui';
+import { GenuiActionService, type GenuiActionProvenance } from '../../services/genui-action.service';
+import { GenuiI18nService } from '../../services/genui-i18n';
 import { DcfHarnessGenUiActionProvenanceComponent } from './action-provenance.component';
 import { genuiActionProvenanceTheme } from './theme';
 

@@ -4,19 +4,11 @@ import { AngularEngineKeys, DcfBadgeComponent, Dynamic, NgxMediaService, generat
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IGenuiBlockTheme } from './theme';
 import { genuiBlockTheme } from './theme';
-import {
-  GenuiActionService,
-  GenuiI18nService,
-  loadBlockState,
-  saveBlockState,
-  EMPTY_GENUI_CONTEXT,
-  GenuiBlockState,
-  collectSecretIds,
-  type GenuiActionRequest,
-  type GenuiOpenLinkEvent,
-  type GenuiRenderContext,
-  type GenuiSpec,
-} from '@harness/gen-ui';
+import { GenuiActionService } from '../../services/genui-action.service';
+import { GenuiI18nService } from '../../services/genui-i18n';
+import { loadBlockState, saveBlockState } from '../../helpers/interaction-store';
+import { EMPTY_GENUI_CONTEXT, GenuiBlockState, collectSecretIds, type GenuiActionRequest, type GenuiOpenLinkEvent, type GenuiRenderContext } from '../../helpers/render-context';
+import { type GenuiSpec } from '../../helpers/types';
 import { DcfHarnessGenUiActionProvenanceComponent } from '../action-provenance/action-provenance.component';
 import { DcfHarnessGenUiNodeComponent } from '../node/node.component';
 

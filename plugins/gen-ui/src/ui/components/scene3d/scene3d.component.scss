@@ -1,0 +1,5 @@
+/* Host geometry only: the visuals live as Tailwind utilities in theme.ts, and the
+ * imperatively created canvas receives its classes from theme.canvas. */
+:host {
+  display: block;
+}

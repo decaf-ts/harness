@@ -238,7 +238,7 @@ src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
 src/ui/        harness-owned Angular components consumed through the @harness/* aliases:
   harness/     shell, chat, settings, workspaces, right panel (tabs held in the memory of the page, per workspace and session), projects, workflow, graph, evals and shared UI
-  gen-ui/      declarative decaf-ui renderer components and themes
+  gen-ui/      only the Gantt renderer, until the library Gantt replaces it in plugins/gen-ui
   slots/       slot contribution components
   agent/       frozen: components no screen draws, listed in `src/ui/agent/UNUSED.md`
   files/       core @path picker/dock/settings and workspace file preview components (the workspace files tab lives in plugins/files)
@@ -366,16 +366,16 @@ Hard rules (from the library contract):
   yet. `src/frontend` is only the app shell:
   routes, registrations, boot wiring, i18n. Move existing components only when a
   task asks (skill `harness-ui-components`).
-- **Harness, gen-ui and core files components live in `src/ui`, not in
+- **Harness and core files components live in `src/ui`, not in
   `@decaf-ts/for-angular`.** `src/ui/agent` is frozen: nothing outside it imports it
   (`src/ui/agent/UNUSED.md`); `src/ui` takes from the chat plugin only
-  `@decaf-ts/harness-chat/shared`. The sources under `src/ui/harness`, `src/ui/gen-ui`,
+  `@decaf-ts/harness-chat/shared`. The sources under `src/ui/harness`
   and `src/ui/files` are the only copy of those
   components for this repository (the owner moved them out of the library). The
   workspace files tab is plugin UI in `plugins/files/src/ui`, imported as
   `@decaf-ts/harness-files/ui`.
   Import them through the `tsconfig` aliases `@harness/ui`
-  (`src/ui/harness/public-api.ts`), `@harness/gen-ui`
+  (`src/ui/harness/public-api.ts`)
   and `@harness/files` (`src/ui/files/public-api.ts`), never
   from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
   or `.../files`:

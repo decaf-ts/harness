@@ -283,7 +283,11 @@ function formatComputedValue(value: number, format: GenuiComputedFormat | undefi
     ...(format.minimumFractionDigits === undefined ? {} : { minimumFractionDigits: format.minimumFractionDigits }),
     ...(format.maximumFractionDigits === undefined ? {} : { maximumFractionDigits: format.maximumFractionDigits }),
   }
-  return new Intl.NumberFormat(format.locale, options).format(value)
+  try {
+    return new Intl.NumberFormat(format.locale, options).format(value)
+  } catch {
+    return String(value)
+  }
 }
 
 /**
@@ -300,6 +304,14 @@ function formatComputedValue(value: number, format: GenuiComputedFormat | undefi
 export function evaluateComputed(spec: GenuiSpec, fields: Readonly<Record<string, string>>): ComputedEvaluation {
   const inputIds = getComputedInputIds(spec)
   const definitions = spec.computed ?? []
+  const secretIds = new Set<string>()
+  walkGenuiNodes(spec, node => {
+    if (node.type === 'input' && node.inputType === 'password' && node.id !== undefined) secretIds.add(node.id)
+  })
+  // A value the block holds is readable too, whatever control wrote it; a password never is.
+  for (const id of Object.keys(fields)) {
+    if (COMPUTED_ID.test(id) && !secretIds.has(id) && !definitions.some(item => item.id === id)) inputIds.add(id)
+  }
   const duplicateInputIds = new Set(getDuplicateComputedInputIds(spec))
   const graph = buildComputedGraph(definitions, inputIds, duplicateInputIds)
   const errors = Object.assign(Object.create(null) as Record<string, string>, graph.errors)
@@ -377,15 +389,15 @@ function resolveComputedValue(
   if (Array.isArray(value)) return value.map(item => resolveComputedValue(item, undefined, result, referenceAllowed, chartReference, tableCellReference, templateAllowed, nodeScope))
   if (value === null || typeof value !== 'object') return value
   const record = value as Record<string, unknown>
-  const nodeType = nodeScope === true ? record.type : undefined
-  if (referenceAllowed && Object.keys(record).length === 1 && typeof record.$computed === 'string') {
-    if (!Object.hasOwn(result.values, record.$computed)) return chartReference ? null : t('computed.invalidValue')
-    const computedValue = result.values[record.$computed]!
+  const nodeType = nodeScope === true ? record['type'] : undefined
+  if (referenceAllowed && Object.keys(record).length === 1 && typeof record['$computed'] === 'string') {
+    if (!Object.hasOwn(result.values, record['$computed'])) return chartReference ? null : t('computed.invalidValue')
+    const computedValue = result.values[record['$computed']]!
     if (tableCellReference) {
       const cell: GenuiComputedCell = {
         [GENUI_COMPUTED_CELL]: true,
         value: computedValue,
-        formatted: result.formatted[record.$computed] ?? String(computedValue),
+        formatted: result.formatted[record['$computed']] ?? String(computedValue),
       }
       return cell
     }
@@ -405,13 +417,13 @@ function resolveComputedValue(
       getComputedChildNodeScope(nodeType, entryKey, nodeScope)),
   ]))
   // 选中项使用稳定的原始模板作为身份，显示文案可随计算结果更新。
-  if (nodeType === 'checkbox' && typeof record.label === 'string') {
-    Object.assign(resolved, { [GENUI_CHECKBOX_VALUE]: record.label })
+  if (nodeType === 'checkbox' && typeof record['label'] === 'string') {
+    Object.assign(resolved, { [GENUI_CHECKBOX_VALUE]: record['label'] })
   }
   // ECharts 使用位置类别，缺失值需要保留原位置；原生图表只接收完整数据点。
-  if (nodeType === 'chart' && Array.isArray(resolved.data)) {
-    resolved.data = resolved.data.filter(point => point !== null && typeof point === 'object'
-      && (point as Record<string, unknown>).value !== null)
+  if (nodeType === 'chart' && Array.isArray(resolved['data'])) {
+    resolved['data'] = resolved['data'].filter(point => point !== null && typeof point === 'object'
+      && (point as Record<string, unknown>)['value'] !== null)
   }
   return resolved
 }

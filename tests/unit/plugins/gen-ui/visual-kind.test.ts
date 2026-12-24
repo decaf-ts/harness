@@ -2,23 +2,23 @@ import "reflect-metadata";
 import {
   processGenuiSpec,
   validateGenuiSpec,
-} from "../../../../plugins/gen-ui/src/genui/guard";
-import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/genui/runtime/limits";
+} from "../../../../plugins/gen-ui/src/shared/genui/guard";
+import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/shared/genui/runtime/limits";
 import {
   COMPONENT_SCHEMAS,
   GENUI_NATIVE_TYPES,
   GENUI_SPEC_SCHEMA,
   getComponentSchema,
-} from "../../../../plugins/gen-ui/src/genui/runtime/schema";
+} from "../../../../plugins/gen-ui/src/shared/genui/runtime/schema";
 import {
   evaluateComputed,
   resolveComputedSpec,
-} from "../../../../plugins/gen-ui/src/genui/computed";
-import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec";
+} from "../../../../plugins/gen-ui/src/shared/genui/computed";
+import type { GenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/spec";
 import {
   RenderUiTool,
   ValidateGenuiTool,
-} from "../../../../plugins/gen-ui/src/tools/genui.tools";
+} from "../../../../plugins/gen-ui/src/backend/tools/genui.tools";
 
 type Node = Record<string, any>;
 

@@ -2,11 +2,7 @@
  * @jest-environment ./tests/unit/frontend/jsdom.environment.cjs
  */
 import "@angular/compiler";
-import {
-  safeHref,
-  safeMediaSrc,
-  sanitizeSvg,
-} from "@harness/gen-ui";
+import { safeHref, safeMediaSrc, sanitizeSvg } from "../../../../plugins/gen-ui/src/ui/helpers/sanitize";
 
 function parseSvgDocument(markup: string): Document {
   return new DOMParser().parseFromString(markup, "image/svg+xml");

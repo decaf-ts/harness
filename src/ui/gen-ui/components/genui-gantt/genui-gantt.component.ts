@@ -2,9 +2,9 @@ import { NgStyle, NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { AngularEngineKeys, DcfButtonComponent, DcfIconComponent, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { GenuiI18nService } from '../../i18n/genui-i18n';
-import { GENUI_LIMITS } from '../../limits';
-import type { GenuiBlockState } from '../../render-context';
+import { GenuiI18nService } from '../../../../../plugins/gen-ui/src/ui/services/genui-i18n';
+import { GENUI_LIMITS } from '../../../../../plugins/gen-ui/src/shared/genui/runtime/limits';
+import type { GenuiBlockState } from '../../../../../plugins/gen-ui/src/ui/helpers/render-context';
 import {
   detectTimeScale,
   formatCompactDuration,
@@ -19,8 +19,8 @@ import {
   type AxisDayColumn,
   type AxisTick,
   type TimeScale,
-} from '../../schedule-data';
-import type { GenuiGantt, GenuiGanttEvent, GenuiGanttRow, GenuiNode, GenuiScheduleRange } from '../../types';
+} from '../../../../../plugins/gen-ui/src/shared/genui/schedule-data';
+import type { GenuiGantt, GenuiGanttEvent, GenuiGanttRow, GenuiNode, GenuiScheduleRange } from '../../../../../plugins/gen-ui/src/ui/helpers/types';
 import type { GanttTone, IGenuiGanttTheme } from './theme';
 import { genuiGanttTheme } from './theme';
 

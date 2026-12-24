@@ -29,7 +29,7 @@ import {
   splitGenuiFences,
   type GenuiRenderContext,
   type GenuiSpec,
-} from '@harness/gen-ui';
+} from '@decaf-ts/harness-genui/ui';
 import type {
   AgentChatAttachment,
   AgentChatAttachmentPart,

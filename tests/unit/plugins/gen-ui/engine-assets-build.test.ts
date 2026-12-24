@@ -17,7 +17,7 @@ import { GenuiEnvironment } from "../../../../plugins/gen-ui/src/shared/config";
 const ROOT = resolve(__dirname, "../../../..");
 const PLUGIN = join(ROOT, "plugins/gen-ui");
 const LOADER = readFileSync(
-  join(ROOT, "src/ui/gen-ui/genui-asset-loader.service.ts"),
+  join(ROOT, "plugins/gen-ui/src/ui/services/genui-asset-loader.service.ts"),
   "utf8"
 );
 const pkg = JSON.parse(readFileSync(join(PLUGIN, "package.json"), "utf8")) as {

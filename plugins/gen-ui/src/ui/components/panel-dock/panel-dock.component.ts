@@ -11,14 +11,9 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IGenuiPanelDockTheme } from './theme';
 import { genuiPanelDockTheme } from './theme';
-import {
-  GenuiI18nService,
-  GenuiPanelService,
-  EMPTY_GENUI_CONTEXT,
-  type GenuiActionRequest,
-  type GenuiOpenLinkEvent,
-  type GenuiRenderContext,
-} from '@harness/gen-ui';
+import { GenuiI18nService } from '../../services/genui-i18n';
+import { GenuiPanelService } from '../../services/genui-panel.service';
+import { EMPTY_GENUI_CONTEXT, type GenuiActionRequest, type GenuiOpenLinkEvent, type GenuiRenderContext } from '../../helpers/render-context';
 import { DcfHarnessGenUiBlockComponent } from '../block/block.component';
 
 /**

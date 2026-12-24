@@ -1400,7 +1400,7 @@ export function wrapSingleComponentRoot(value: unknown): GenuiSpec | null {
   const node: Record<string, unknown> = { ...(value as Record<string, unknown>) }
   // The hoisted title moves to the wrapper, so the component must not keep a
   // copy the schema would flag as an unknown field.
-  if (title !== undefined) delete node.title
+  if (title !== undefined) delete node['title']
   return {
     items: [node as unknown as GenuiNode],
     ...(title !== undefined ? { title } : {}),

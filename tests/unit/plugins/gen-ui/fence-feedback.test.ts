@@ -5,7 +5,7 @@ import {
   fenceFingerprint,
   FENCE_REPAIR_MARKER_PREFIX,
   MAX_CORRECTIONS_PER_SEQUENCE,
-} from "../../../../plugins/gen-ui/src/fences/feedback";
+} from "../../../../plugins/gen-ui/src/backend/fences/feedback";
 
 const fenced = (body: string, label = "decaf-ui") => `before\n\`\`\`${label}\n${body}\n\`\`\`\nafter`;
 

@@ -362,7 +362,7 @@ const TABLE_CELL_BASE =
  * @summary `as const satisfies` keeps every class string literal while the compiler enforces that
  * all slots of {@link IGenuiNodeTheme} are covered. Only the root keeps the non-BEM
  * `dcf-genui-node` hook; the per-type vocabulary hooks were converted into these palette
- * utilities and the component stylesheet keeps only the host geometry and the dark palette mixin.
+ * utilities and the component stylesheet keeps only the host geometry.
  * @const genuiNodeTheme
  * @type {IGenuiNodeTheme}
  * @memberOf module:harness-genui/ui/components/node/theme

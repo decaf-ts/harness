@@ -1,17 +1,5 @@
 import "@angular/compiler";
-import {
-  LINKEDIN_FOLD,
-  LINKEDIN_POST_LIMIT,
-  X_POST_LIMIT,
-  X_URL_WEIGHT,
-  countLinkedInChars,
-  countXChars,
-  findXUrls,
-  linkedInFold,
-  normalizeXText,
-  xCharStatus,
-  xDisplayUrl,
-} from "@harness/gen-ui";
+import { LINKEDIN_FOLD, LINKEDIN_POST_LIMIT, X_POST_LIMIT, X_URL_WEIGHT, countLinkedInChars, countXChars, findXUrls, linkedInFold, normalizeXText, xCharStatus, xDisplayUrl } from "../../../../plugins/gen-ui/src/ui/helpers/social-text";
 
 describe("X weighted counting", () => {
   it("uses the official twitter-text v3 weights and limits", () => {

@@ -1,0 +1,16 @@
+/* Host geometry only: the visuals live as Tailwind utilities in theme.ts. */
+:host {
+  display: block;
+}
+
+/* The sanitized SVG is injected through [innerHTML] and carries style attributes the
+ * sanitizer strips, so utilities cannot reach its root; this R7 ::ng-deep exception
+ * sizes the drawing and applies the figure's max-height custom property to it. */
+.dcf-genui-svg ::ng-deep svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  /* The figure's max-height does not constrain the painted svg; the same bound reaches it as a
+     custom property so `height` caps the drawing, not only the figure box. */
+  max-height: var(--svg-max-height, none);
+}

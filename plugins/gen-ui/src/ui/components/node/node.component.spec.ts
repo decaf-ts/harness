@@ -2,10 +2,8 @@ import { ElementRef, isSignal, signal, type WritableSignal } from '@angular/core
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  GenuiBlockState,
-  type GenuiNode,
-} from '@harness/gen-ui';
+import { GenuiBlockState } from '../../helpers/render-context';
+import { type GenuiNode } from '../../helpers/types';
 import { DcfHarnessGenUiNodeComponent } from './node.component';
 import { genuiNodeTheme } from './theme';
 
@@ -414,6 +412,43 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     for (const token of ['rounded-sm', 'px-2', 'py-1', 'hover:bg-gray-100']) {
       expect(button.classList.contains(token), token).toBe(true);
     }
+  });
+
+  it.each([
+    ['schedule', { type: 'schedule', axis: { start: '08:00', end: '12:00' }, rows: [{ label: 'x', start: '09:00', end: '10:00' }] }, 'schedule'],
+    ['map', { type: 'map', locations: [{ id: 'a', label: 'A', coordinates: [0, 0] }] }, 'map'],
+    ['diagram', { type: 'diagram', kind: 'flowchart', nodes: [{ id: 'a', label: 'A' }], edges: [] }, 'diagram'],
+    ['mermaid', { type: 'mermaid', code: 'flowchart TD\n  a --> b' }, 'mermaid'],
+    ['plot', { type: 'plot', series: [{ expr: 'x' }] }, 'plot'],
+    ['scene3d', { type: 'scene3d', meshes: [{ shape: 'box' }] }, 'scene3d'],
+    ['svg', { type: 'svg', code: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }, 'svg'],
+    ['visual', { type: 'visual', html: '<p>v</p>' }, 'visual'],
+    ['x-post', { type: 'x-post', author: { name: 'Ada' }, text: 't' }, 'social-post'],
+    ['linkedin-post', { type: 'linkedin-post', author: { name: 'Ada' }, text: 't' }, 'social-post'],
+  ])('GU34: draws %s with the component of the plugin', async (_type, node, name) => {
+    expect((await drawn(node)).querySelector(`ngx-decaf-harness-gen-ui-${name}`)).not.toBeNull();
+  });
+
+  it('GU36: plot and diagram series take the kit palette, each class with its dark pair', async () => {
+    const plot = await drawn({ type: 'plot', series: [{ expr: 'x' }] });
+    const tone = plot.querySelector('path')!.getAttribute('class');
+    expect(tone).toMatch(/(^| )text-[a-z-]+-\d00( |$)/);
+    expect(tone).toMatch(/(^| )dark:text-[a-z-]+-\d00( |$)/);
+
+    const diagram = await drawn({ type: 'diagram', kind: 'flowchart', nodes: [{ id: 'a', label: 'A' }], edges: [] });
+    const shape = diagram.querySelector('[data-type] rect, rect[data-type], g rect')!;
+    expect(shape.getAttribute('class')).toMatch(/fill-/);
+    expect(shape.getAttribute('class')).toMatch(/dark:fill-/);
+  });
+
+  it('GU36: a plot colour and a chart colour given by the spec win; without one the chart passes none', async () => {
+    const plot = await drawn({ type: 'plot', series: [{ expr: 'x', color: 'rgb(1, 2, 3)' }] });
+    expect(plot.querySelector('path')?.getAttribute('style')).toContain('rgb(1, 2, 3)');
+
+    const own = mountNode({ type: 'chart', kind: 'bars', data: [{ label: 'A', value: 1, color: 'rgb(1, 2, 3)' }] } as GenuiNode);
+    expect(own.componentInstance.chartColors()).toEqual(['rgb(1, 2, 3)']);
+    const kit = mountNode({ type: 'chart', kind: 'bars', data: DATA } as GenuiNode);
+    expect(kit.componentInstance.chartColors()).toBeUndefined();
   });
 
   it('GU17: a card holds its children in ngx-decaf-card with p-3 on the body and on the title', async () => {

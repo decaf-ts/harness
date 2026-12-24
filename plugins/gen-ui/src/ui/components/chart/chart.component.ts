@@ -12,7 +12,9 @@ import {
   DcfApexScatterChartComponent,
   DcfApexTreemapChartComponent,
 } from '@decaf-ts/for-angular/charts';
-import { GenuiI18nService, type GenuiBlockState, type GenuiComputedRef, type GenuiNode } from '@harness/gen-ui';
+import { GenuiI18nService } from '../../services/genui-i18n';
+import { type GenuiBlockState } from '../../helpers/render-context';
+import { type GenuiComputedRef, type GenuiNode } from '../../helpers/types';
 import { chartView, type IChartNode } from '../../helpers/chart-view';
 import type { IDcfHarnessGenUiChartTheme } from './theme';
 import { dcfHarnessGenUiChartTheme } from './theme';

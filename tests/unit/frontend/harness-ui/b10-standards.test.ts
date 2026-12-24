@@ -7,10 +7,14 @@ const BASE_COMMIT = "11ac144";
 
 const B10_FOLDERS = [
   "src/ui/gen-ui/components/genui-gantt",
-  "src/ui/gen-ui/components/genui-map",
-  "src/ui/gen-ui/components/genui-schedule",
-  "src/ui/gen-ui/components/genui-social-post",
+  "plugins/gen-ui/src/ui/components/map",
+  "plugins/gen-ui/src/ui/components/schedule",
+  "plugins/gen-ui/src/ui/components/social-post",
 ];
+
+/** Where a folder that moved into the plugin was at {@link BASE_COMMIT}. */
+const atBase = (folder: string): string =>
+  folder.replace(/^plugins\/gen-ui\/src\/ui\/components\//, "src/ui/gen-ui/components/genui-");
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -100,10 +104,11 @@ describe("batch B10 standards and native elements", () => {
         }
       }
       if (file.endsWith(".scss")) {
-        expect(source).toMatch(/@use\s+["']\.\.\/genui-palette["'];/);
-        expect(source).toContain("@include genui-palette.dark-palette;");
-        expect(source).not.toMatch(/\.genui-(?!palette)/);
-        const hexes = (source.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).map((hex) => hex.toLowerCase());
+        expect(source).not.toContain("genui-palette");
+        expect(source).not.toMatch(/\.genui-/);
+        // The Gantt, still outside the plugin, holds the dark palette it reads; only that block has literals.
+        const rest = file.includes("genui-gantt") ? source.replace(/:host-context\(\.dcf-palette-dark\) \{[^}]*\}/, "") : source;
+        const hexes = (rest.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).map((hex) => hex.toLowerCase());
         expect(hexes.filter((hex) => !["#fff", "#ffffff", "#000", "#000000"].includes(hex))).toEqual([]);
       }
     }
@@ -111,7 +116,7 @@ describe("batch B10 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B10_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", atBase(folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -211,9 +216,9 @@ describe("batch B10 standards and native elements", () => {
   });
 
   it("keeps the schedule view slots, event content layout and container hooks bound", () => {
-    const theme = themeOf("src/ui/gen-ui/components/genui-schedule");
-    const html = read("src/ui/gen-ui/components/genui-schedule/genui-schedule.component.html");
-    const scss = read("src/ui/gen-ui/components/genui-schedule/genui-schedule.component.scss");
+    const theme = themeOf("plugins/gen-ui/src/ui/components/schedule");
+    const html = read("plugins/gen-ui/src/ui/components/schedule/schedule.component.html");
+    const scss = read("plugins/gen-ui/src/ui/components/schedule/schedule.component.scss");
     expect(theme).toMatch(/rowTimeline:\s*'grid min-w-0 grid-cols-\[clamp\(5\.5rem,14%,9rem\)_minmax\(0,1fr\)\]'/);
     expect(theme).toMatch(/eventContent:\s*'dcf-genui-schedule-content absolute[^']*grid[^']*'/);
     expect(theme).toMatch(/eventTimeOnly:\s*'dcf-genui-schedule-time dcf-genui-schedule-time-only [^']*'/);
@@ -229,16 +234,16 @@ describe("batch B10 standards and native elements", () => {
   });
 
   it("keeps the map list option slots and the social state ink pairs AA-safe", () => {
-    const mapTheme = themeOf("src/ui/gen-ui/components/genui-map");
-    const mapHtml = read("src/ui/gen-ui/components/genui-map/genui-map.component.html");
+    const mapTheme = themeOf("plugins/gen-ui/src/ui/components/map");
+    const mapHtml = read("plugins/gen-ui/src/ui/components/map/map.component.html");
     expect(mapTheme).toMatch(/list:\s*'m-0 mt-2 flex list-none flex-wrap items-start gap-2 p-0'/);
     expect(mapTheme).toMatch(/item:\s*`\$\{ITEM_BASE\}[^`]*hover:bg-gray-50/);
     expect(mapTheme).toMatch(/itemSelected:\s*`\$\{ITEM_BASE\}[^`]*border-secondary-light-500[^`]*`/);
     expect(mapHtml).toMatch(/<ngx-decaf-button[\s\S]*?\[className\]="selected\(\) === point\.id \? theme\.itemSelected : theme\.item"/);
     expect(mapHtml).toMatch(/\[ariaPressed\]="selected\(\) === point\.id"/);
 
-    const socialTheme = themeOf("src/ui/gen-ui/components/genui-social-post");
-    const socialHtml = read("src/ui/gen-ui/components/genui-social-post/genui-social-post.component.html");
+    const socialTheme = themeOf("plugins/gen-ui/src/ui/components/social-post");
+    const socialHtml = read("plugins/gen-ui/src/ui/components/social-post/social-post.component.html");
     expect(socialTheme).toMatch(/counterNear:[^,]*text-warning-700 dark:text-warning-400/);
     expect(socialTheme).toMatch(/counterError:[^,]*text-error-700 dark:text-error-400/);
     expect(socialTheme).toMatch(/counterFillNear:[^,]*stroke-warning-700 dark:stroke-warning-400/);
@@ -261,12 +266,12 @@ describe("batch B10 standards and native elements", () => {
   });
 
   it("points the map stylesheet helpers at the existing src/ui tree", () => {
-    const mapSpec = read("src/ui/gen-ui/components/genui-map/genui-map.component.spec.ts");
-    expect(mapSpec).toContain("src/ui/gen-ui/components/genui-map/genui-map.component.scss");
-    expect(mapSpec).toContain("src/ui/gen-ui/components/genui-map/theme.ts");
+    const mapSpec = read("plugins/gen-ui/src/ui/components/map/map.component.spec.ts");
+    expect(mapSpec).toContain("plugins/gen-ui/src/ui/components/map/map.component.scss");
+    expect(mapSpec).toContain("plugins/gen-ui/src/ui/components/map/theme.ts");
     expect(mapSpec).not.toMatch(/['"]src\/gen-ui\//);
-    expect(existsSync(path.join(ROOT, "src/ui/gen-ui/components/genui-map/genui-map.component.scss"))).toBe(true);
-    expect(existsSync(path.join(ROOT, "src/ui/gen-ui/components/genui-map/theme.ts"))).toBe(true);
+    expect(existsSync(path.join(ROOT, "plugins/gen-ui/src/ui/components/map/map.component.scss"))).toBe(true);
+    expect(existsSync(path.join(ROOT, "plugins/gen-ui/src/ui/components/map/theme.ts"))).toBe(true);
   });
 
   it("keeps tests free of the removed B10 class hooks", () => {

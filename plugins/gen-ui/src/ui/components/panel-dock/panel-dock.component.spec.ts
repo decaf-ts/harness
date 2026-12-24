@@ -6,12 +6,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  GenuiI18nService,
-  provideGenui,
-  GenuiPanelService,
-  type GenuiRenderContext,
-} from '@harness/gen-ui';
+import { GenuiI18nService } from '../../services/genui-i18n';
+import { provideGenui } from '../../helpers/genui.config';
+import { GenuiPanelService } from '../../services/genui-panel.service';
+import { type GenuiRenderContext } from '../../helpers/render-context';
 import { DcfHarnessGenUiPanelDockComponent } from './panel-dock.component';
 import { genuiPanelDockTheme } from './theme';
 

@@ -5,8 +5,8 @@ import {
   processGenuiSpec,
   repairGenuiSpec,
   validateGenuiSpec,
-} from "../../../../plugins/gen-ui/src/genui/guard";
-import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/genui/runtime/limits";
+} from "../../../../plugins/gen-ui/src/shared/genui/guard";
+import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/shared/genui/runtime/limits";
 
 const text = (content: string) => ({ type: "text", content });
 

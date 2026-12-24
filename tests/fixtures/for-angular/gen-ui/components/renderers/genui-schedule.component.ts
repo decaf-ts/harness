@@ -95,15 +95,15 @@ function clockLabel(minutes: number): string {
  * for a validated {@link GenuiSchedule}. Overlapping events are packed into
  * tracks, clock ticks are chosen to avoid label collisions, and a chosen event
  * either fires its GenUI action or expands its inline detail.
- * @class GenuiScheduleComponent
+ * @class DcfHarnessGenUiScheduleComponent
  */
 @Component({
-  selector: "ngx-decaf-genui-schedule",
-  templateUrl: "./genui-schedule.component.html",
-  styleUrls: ["./genui-schedule.component.scss"],
+  selector: "ngx-decaf-harness-gen-ui-schedule",
+  templateUrl: "./schedule.component.html",
+  styleUrls: ["./schedule.component.scss"],
   standalone: true,
 })
-export class GenuiScheduleComponent {
+export class DcfHarnessGenUiScheduleComponent {
   private readonly i18n = inject(GenuiI18nService);
 
   /** @description The `schedule` node to render. */

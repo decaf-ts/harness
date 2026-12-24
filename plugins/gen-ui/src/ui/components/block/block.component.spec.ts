@@ -6,17 +6,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  GenuiActionService,
-  DEFAULT_GENUI_CONFIG,
-  GENUI_CONFIG,
-  provideGenui,
-  GENUI_LIMITS,
-  collectSecretIds,
-  type GenuiRenderContext,
-  type GenuiNode,
-  type GenuiSpec,
-} from '@harness/gen-ui';
+import { GenuiActionService } from '../../services/genui-action.service';
+import { DEFAULT_GENUI_CONFIG, GENUI_CONFIG, provideGenui } from '../../helpers/genui.config';
+import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
+import { collectSecretIds, type GenuiRenderContext } from '../../helpers/render-context';
+import { type GenuiNode, type GenuiSpec } from '../../helpers/types';
 import { DcfHarnessGenUiBlockComponent } from './block.component';
 import { genuiBlockTheme } from './theme';
 

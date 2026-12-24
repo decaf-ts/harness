@@ -1,0 +1,6 @@
+/* Host geometry only: the visuals live as Tailwind utilities in theme.ts, and the
+ * error and invalid surfaces are library alerts whose palette comes from the
+ * alert theme. */
+:host {
+  display: block;
+}

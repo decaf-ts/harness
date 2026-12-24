@@ -3,16 +3,10 @@ import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IGenuiFenceTheme } from './theme';
 import { genuiFenceTheme } from './theme';
-import {
-  splitGenuiFences,
-  GenuiI18nService,
-  GenuiPanelService,
-  EMPTY_GENUI_CONTEXT,
-  genuiSegmentContext,
-  type GenuiActionRequest,
-  type GenuiOpenLinkEvent,
-  type GenuiRenderContext,
-} from '@harness/gen-ui';
+import { splitGenuiFences } from '../../helpers/fence';
+import { GenuiI18nService } from '../../services/genui-i18n';
+import { GenuiPanelService } from '../../services/genui-panel.service';
+import { EMPTY_GENUI_CONTEXT, genuiSegmentContext, type GenuiActionRequest, type GenuiOpenLinkEvent, type GenuiRenderContext } from '../../helpers/render-context';
 import { DcfHarnessGenUiBlockComponent } from '../block/block.component';
 
 /**

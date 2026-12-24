@@ -96,7 +96,7 @@ The `IDecafComponent` effect toggles `dcf-palette-dark` on the host from
 ## Spec
 
 ```bash
-npm run test:fast -- --include='**/panel-dock.component.spec.ts' --include='**/genui-visual-wiring*.spec.ts'
+npm run test:fast -- --include='**/panel-dock.component.spec.ts' --include='**/visual-wiring*.spec.ts'
 ```
 
 `panel-dock.component.spec.ts` proves the empty and published states, the title fallback, the

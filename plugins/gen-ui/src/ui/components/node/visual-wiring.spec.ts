@@ -3,13 +3,11 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  provideGenui,
-  GenuiPanelService,
-  GENUI_LIMITS,
-  type GenuiRenderContext,
-  type GenuiSpec,
-} from '@harness/gen-ui';
+import { provideGenui } from '../../helpers/genui.config';
+import { GenuiPanelService } from '../../services/genui-panel.service';
+import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
+import { type GenuiRenderContext } from '../../helpers/render-context';
+import { type GenuiSpec } from '../../helpers/types';
 import { DcfHarnessGenUiBlockComponent } from '../block/block.component';
 import { DcfHarnessGenUiPanelDockComponent } from '../panel-dock/panel-dock.component';
 
@@ -73,21 +71,21 @@ describe('visual node wiring', () => {
     });
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('ngx-decaf-genui-visual')).not.toBeNull();
-    const frame = host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]') as HTMLIFrameElement | null;
+    expect(host.querySelector('ngx-decaf-harness-gen-ui-visual')).not.toBeNull();
+    const frame = host.querySelector('ngx-decaf-harness-gen-ui-visual [data-slot="frame"]') as HTMLIFrameElement | null;
     expect(frame).not.toBeNull();
     expect(frame?.getAttribute('sandbox')).toContain('allow-scripts');
     expect(innerDocument(frame!).querySelector('p')?.textContent).toBe('inline visual');
-    expect(host.querySelector('ngx-decaf-genui-visual [data-slot="title"]')?.textContent?.trim()).toBe('Inline visual');
+    expect(host.querySelector('ngx-decaf-harness-gen-ui-visual [data-slot="title"]')?.textContent?.trim()).toBe('Inline visual');
   });
 
   it('renders a blank `visual` node as a rejection without an iframe', () => {
     const fixture = mountBlock({ items: [{ type: 'visual', html: '   ' }] });
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('ngx-decaf-genui-visual')).not.toBeNull();
-    expect(host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]')).toBeNull();
-    expect(host.querySelector('ngx-decaf-genui-visual ngx-decaf-alert[data-slot="invalid"] [role="alert"]')?.getAttribute('role')).toBe('alert');
+    expect(host.querySelector('ngx-decaf-harness-gen-ui-visual')).not.toBeNull();
+    expect(host.querySelector('ngx-decaf-harness-gen-ui-visual [data-slot="frame"]')).toBeNull();
+    expect(host.querySelector('ngx-decaf-harness-gen-ui-visual ngx-decaf-alert[data-slot="invalid"] [role="alert"]')?.getAttribute('role')).toBe('alert');
   });
 
   it('renders an oversized `visual` node as a rejection without an iframe', () => {
@@ -96,8 +94,8 @@ describe('visual node wiring', () => {
     });
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]')).toBeNull();
-    expect(host.querySelector('ngx-decaf-genui-visual ngx-decaf-alert[data-slot="invalid"] [role="alert"]')?.textContent).toContain(String(GENUI_LIMITS.maxCode));
+    expect(host.querySelector('ngx-decaf-harness-gen-ui-visual [data-slot="frame"]')).toBeNull();
+    expect(host.querySelector('ngx-decaf-harness-gen-ui-visual ngx-decaf-alert[data-slot="invalid"] [role="alert"]')?.textContent).toContain(String(GENUI_LIMITS.maxCode));
   });
 
   it('renders a published panel visual through the panel/surface path', () => {
@@ -110,7 +108,7 @@ describe('visual node wiring', () => {
 
     expect(host.querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Visual panel');
     expect(host.querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
-    const frame = host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]') as HTMLIFrameElement | null;
+    const frame = host.querySelector('ngx-decaf-harness-gen-ui-visual [data-slot="frame"]') as HTMLIFrameElement | null;
     expect(frame).not.toBeNull();
     expect(innerDocument(frame!).querySelector('p')?.textContent).toBe('panel visual');
   });

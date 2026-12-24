@@ -116,7 +116,7 @@ and previews update live while a reply streams.
   active session adopts `chat.sessionId` as active and mirrors the route before sending; a bare
   `/workspace/<id>` route never auto-opens the last session. A URL carrying `?sessionId=` opens
   the session through `openSessionInternal`/`loadTranscript`.
-- **Live GenUI action replies.** `GenuiActionEvents` (root signal carrier in `@harness/gen-ui`)
+- **Live GenUI action replies.** `GenuiActionEvents` (root signal carrier in `@harness/ui`)
   publishes an accepted `POST /genui/actions` response (`accepted: true`). For the active session
   the workspace service opens `startEventStream(sessionId)`, folds durable `session/event` frames via
   `recordLiveFrame`, appends only the durable messages of the latest action turn on `turn/end`

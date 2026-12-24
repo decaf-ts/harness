@@ -4,7 +4,7 @@
  * @summary Pure conversion, no Angular. Clock times (`HH:mm`) have no day, so they are placed on one fixed
  * day; a `YYYY-MM-DD` value stays a local calendar day, whose end day the library counts inclusively.
  */
-import { safeScheduleColor } from "../../../../../src/ui/gen-ui/schedule-data";
+import { safeScheduleColor } from "../../shared/genui/schedule-data";
 
 /** Scales of the library Gantt this node uses. */
 export type GanttScale = "hour" | "day" | "week" | "month";

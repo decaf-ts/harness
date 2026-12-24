@@ -539,3 +539,26 @@ export const GENUI_NATIVE_TYPES: ReadonlySet<string> = new Set(Object.keys(COMPO
 export function getComponentSchema(type: string): ComponentSchema | undefined {
   return Object.hasOwn(COMPONENT_SCHEMAS, type) ? COMPONENT_SCHEMAS[type] : undefined
 }
+
+/**
+ * @description Mermaid diagram kinds the renderer asks the engine to draw
+ * @summary A source whose first token is not in this set fails closed with a localized message.
+ * @const MERMAID_DIAGRAM_KINDS
+ * @memberOf module:harness-genui
+ */
+export const MERMAID_DIAGRAM_KINDS: ReadonlySet<string> = new Set([
+  'flowchart', 'graph', 'sequenceDiagram', 'classDiagram', 'stateDiagram', 'stateDiagram-v2', 'erDiagram', 'journey',
+  'gantt', 'pie', 'mindmap', 'timeline', 'quadrantChart', 'gitGraph', 'requirementDiagram', 'C4Context',
+  'sankey-beta', 'block-beta', 'packet-beta', 'architecture-beta',
+])
+
+/**
+ * @description Test whether a node type belongs to the renderer vocabulary
+ * @param {string} type The declared node `type` value.
+ * @returns {boolean} `true` when the type has a whitelisted renderer.
+ * @function
+ * @memberOf module:harness-genui
+ */
+export function isGenuiNativeType(type: string): boolean {
+  return GENUI_NATIVE_TYPES.has(type)
+}

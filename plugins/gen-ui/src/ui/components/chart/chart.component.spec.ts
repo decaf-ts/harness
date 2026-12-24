@@ -3,7 +3,8 @@ import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '
 import { By } from '@angular/platform-browser';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
-import { GenuiBlockState, type GenuiNode } from '@harness/gen-ui';
+import { GenuiBlockState } from '../../helpers/render-context';
+import { type GenuiNode } from '../../helpers/types';
 import { DcfHarnessGenUiNodeComponent } from '../node/node.component';
 import { DcfHarnessGenUiChartComponent } from './chart.component';
 
