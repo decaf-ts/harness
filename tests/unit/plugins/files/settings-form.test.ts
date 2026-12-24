@@ -6,6 +6,7 @@ import {
   filesFormValues,
   filesSettingsUpdates,
 } from "../../../../plugins/files/src/shared/settings-form";
+import { describe, it, expect } from "vitest";
 
 const settings = {
   ...defaultAtFileSettings(),

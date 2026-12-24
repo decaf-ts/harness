@@ -10,6 +10,7 @@ import {
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 interface CapturedRequest {
   method: string;
@@ -92,7 +93,7 @@ function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       messages.push(
         args
           .map((value) =>

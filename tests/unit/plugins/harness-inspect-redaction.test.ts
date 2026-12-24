@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { redactHarnessConfig } from "../../../src/backend/plugins/tools/harness-inspect.tool";
+import { describe, it, expect } from "vitest";
 
 const REDACTED = "***redacted***";
 

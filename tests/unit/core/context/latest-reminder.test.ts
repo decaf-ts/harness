@@ -18,6 +18,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("latest-reminder context (unit)", () => {
   const reporter = installReporter("unit-context-latest-reminder");

@@ -6,6 +6,7 @@ import {
   validateWebhookSettings,
   WEBHOOK_PATH_PATTERN,
 } from "../../../../plugins/webhook/src/shared/settings";
+import { describe, it, expect } from "vitest";
 
 describe("webhook settings validation", () => {
   it("webhook settings defaults match the manifest schema", () => {

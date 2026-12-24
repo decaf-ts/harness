@@ -84,8 +84,8 @@ type Story = StoryObj<DcfHarnessGenUiPanelDockComponent>;
 export const Default: Story = {
   decorators: [panelDecorator(DEFAULT_SPEC)],
   play: async ({ canvasElement }) => {
-    const button = canvasElement.querySelector('.genui-button') as HTMLButtonElement | null;
-    const link = canvasElement.querySelector('.genui-link') as HTMLAnchorElement | null;
+    const button = canvasElement.querySelector('[data-testid="genui-button"] button') as HTMLButtonElement | null;
+    const link = canvasElement.querySelector('[data-testid="genui-node"] a[href]') as HTMLAnchorElement | null;
     expect(button).not.toBeNull();
     expect(link).not.toBeNull();
     const guard = (event: Event): void => event.preventDefault();
@@ -111,7 +111,7 @@ export const Empty: Story = {
     }),
   ],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.genui-panel__empty')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="body"] [data-slot="empty"]')).not.toBeNull());
     expect(canvasElement.querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
   },
 };
@@ -135,11 +135,11 @@ export const Close: Story = {
   name: 'Close',
   decorators: [panelDecorator(DEFAULT_SPEC)],
   play: async ({ canvasElement }) => {
-    const close = canvasElement.querySelector('.genui-panel__close button') as HTMLButtonElement | null;
+    const close = canvasElement.querySelector('[data-slot="close"] button') as HTMLButtonElement | null;
     expect(close).not.toBeNull();
     await userEvent.click(close as HTMLButtonElement);
     await waitFor(() => expect(closed).toHaveBeenCalled());
-    await waitFor(() => expect(canvasElement.querySelector('.genui-panel__empty')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="body"] [data-slot="empty"]')).not.toBeNull());
   },
 };
 

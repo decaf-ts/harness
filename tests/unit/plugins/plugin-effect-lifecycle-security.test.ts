@@ -14,6 +14,7 @@ import {
   tempDir,
   waitFor,
 } from "../core/tools/support";
+import { describe, beforeEach, afterEach, vi } from "vitest";
 
 interface EffectState {
   order: string[];
@@ -78,7 +79,7 @@ function captureConsoleErrors(): {
   restore: () => void;
 } {
   const lines: string[] = [];
-  const spy = jest
+  const spy = vi
     .spyOn(console, "error")
     .mockImplementation((...args: unknown[]) => {
       lines.push(

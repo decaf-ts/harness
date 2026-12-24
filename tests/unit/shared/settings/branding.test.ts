@@ -6,6 +6,7 @@ import {
   validateBrandingUpload,
 } from "../../../../src/shared/settings";
 import { HarnessError } from "../../../../src/shared/errors";
+import { describe, test, expect } from "vitest";
 
 /** Mirrors the HTML title getter's ASCII-whitespace collapse. */
 function documentTitleAfterAssignment(value: string): string {

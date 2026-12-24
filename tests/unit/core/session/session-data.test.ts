@@ -23,6 +23,7 @@ import {
   type SessionStateSchema,
 } from "../../../../src/backend/core/session/stateMap";
 import { installReporter, newReport, submitReport } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const numberSchema: SessionStateSchema<number> = {
   parse(value: unknown): number {

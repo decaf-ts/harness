@@ -8,6 +8,7 @@ import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
 import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterService";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("TokenMeterService (real RAM session log)", () => {
   let bus: EventBus;

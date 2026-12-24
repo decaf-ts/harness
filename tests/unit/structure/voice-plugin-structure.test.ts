@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const PLUGIN_SRC = join(ROOT, "plugins/voice/src");

@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import ts from "typescript";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const SCRIPT = join(ROOT, "bin/plugin-list.mjs");

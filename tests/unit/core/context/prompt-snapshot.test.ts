@@ -15,6 +15,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe } from "vitest";
 
 describe("prompt snapshot", () => {
   const reporter = installReporter("unit-context-prompt-snapshot");

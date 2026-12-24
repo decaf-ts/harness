@@ -7,6 +7,7 @@ import {
   SkillRegistryService,
   type SkillProvider,
 } from "../../../../src/backend/core/skills/SkillRegistryService";
+import { describe, it, expect } from "vitest";
 
 const HARNESS_ROOT = process.cwd();
 const BUNDLED_ROOT = join(HARNESS_ROOT, "plugins", "workflow", "skills");

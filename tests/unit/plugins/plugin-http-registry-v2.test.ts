@@ -8,6 +8,7 @@ import {
   PluginRouteConflictError,
   type MountedOwnerRoute,
 } from "../../../src/backend/plugins/PluginHttpRegistry";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
 interface FakeResponse {
   statusCode: number;
@@ -15,10 +16,10 @@ interface FakeResponse {
   headers: Record<string, string>;
   body?: unknown;
   ended: boolean;
-  status: jest.Mock;
-  setHeader: jest.Mock;
-  json: jest.Mock;
-  end: jest.Mock;
+  status: Mock;
+  setHeader: Mock;
+  json: Mock;
+  end: Mock;
 }
 
 function fakeResponse(): FakeResponse {
@@ -27,10 +28,10 @@ function fakeResponse(): FakeResponse {
     headersSent: false,
     headers: {},
     ended: false,
-    status: jest.fn(),
-    setHeader: jest.fn(),
-    json: jest.fn(),
-    end: jest.fn(),
+    status: vi.fn(),
+    setHeader: vi.fn(),
+    json: vi.fn(),
+    end: vi.fn(),
   };
   response.status.mockImplementation((code: number) => {
     response.statusCode = code;
@@ -68,9 +69,9 @@ async function dispatch(
   registry: PluginHttpRegistry,
   method: string,
   url: string
-): Promise<{ response: FakeResponse; next: jest.Mock }> {
+): Promise<{ response: FakeResponse; next: Mock }> {
   const response = fakeResponse();
-  const next = jest.fn();
+  const next = vi.fn();
   registry.middleware(request(method, url), response, next);
   for (let turn = 0; turn < 100; turn += 1) {
     if (response.ended || next.mock.calls.length > 0) break;
@@ -80,7 +81,7 @@ async function dispatch(
 }
 
 function routeHandler(reply: string) {
-  return jest.fn((_request: unknown, response: FakeResponse) => {
+  return vi.fn((_request: unknown, response: FakeResponse) => {
     response.statusCode = 200;
     response.setHeader("content-type", "text/plain; charset=utf-8");
     response.end(reply);

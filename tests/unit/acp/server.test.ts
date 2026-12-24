@@ -21,6 +21,7 @@ import {
   type AcpSessionUpdateNotification,
 } from "../../../src/backend/acp/protocol";
 import { AcpJsonRpcServer } from "../../../src/backend/acp/server";
+import { describe } from "vitest";
 
 interface Frame {
   jsonrpc?: string;

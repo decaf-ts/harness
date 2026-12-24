@@ -15,6 +15,7 @@ import {
 } from "../../../../plugins/files/src/defaults";
 import { FilesValidationError } from "../../../../plugins/files/src/errors";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const MODEL_SERVICE_ALIAS = "FilesSettingsService";
 

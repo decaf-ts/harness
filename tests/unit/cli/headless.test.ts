@@ -10,8 +10,9 @@ import {
   resolveProfile,
 } from "../../../src/backend/plugins/builtin/profiles";
 import { aiBundle } from "../../../src/backend/plugins/builtin/ai.bundle";
+import { describe, it, expect, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 async function suppressStdout<T>(work: () => Promise<T>): Promise<T> {
   const originalOut = process.stdout.write;
@@ -56,7 +57,7 @@ describe("unit: headless one-shot profile", () => {
   void itReportsOnFailure(
     "runs one agent turn and exits without binding a TCP listener",
     async () => {
-      const listen = jest.spyOn(net.Server.prototype, "listen");
+      const listen = vi.spyOn(net.Server.prototype, "listen");
       try {
         // No explicit profile: executeHeadless must default to `headless` and
         // still complete a full turn without opening a server or port.

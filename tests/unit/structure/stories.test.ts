@@ -8,6 +8,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import * as ts from "typescript";
 
 import moved from "./stories.moved.json";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
@@ -38,7 +39,8 @@ describe("the Storybook of the harness", () => {
     for (const target of ["storybook", "build-storybook"])
       expect(tailwind(architect[target].options.styles)).toEqual(architect.build.options.styles);
     expect(read(".storybook/tailwind.css")).toContain("src/frontend/src/tailwind.css");
-    const preview = read(".storybook/preview.ts");
+    // The providers the test asserts live in setup.ts, shared by preview.ts and the stories spec.
+    const preview = read(".storybook/preview.ts") + read(".storybook/setup.ts");
     expect(preview).toContain("prefix: './assets/i18n/'");
     expect(preview).toMatch(/colorScheme:[\s\S]*value: 'light'[\s\S]*value: 'dark'/);
   });

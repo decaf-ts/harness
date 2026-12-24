@@ -9,6 +9,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 describe("WorkspaceRegistry activity descriptor without dependencies", () => {
   const reporter = installReporter("unit-workspace-activity-surface");

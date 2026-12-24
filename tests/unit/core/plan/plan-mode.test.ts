@@ -18,6 +18,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("PlanModeService (durable log + prompt sections)", () => {
   const reporter = installReporter("unit-plan-mode");

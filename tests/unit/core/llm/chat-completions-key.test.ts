@@ -1,12 +1,13 @@
 import "reflect-metadata";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import { LlmServiceError } from "../../../../src/shared/errors";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       messages.push(args.map((value) => String(value)).join(" "));
     })
   );

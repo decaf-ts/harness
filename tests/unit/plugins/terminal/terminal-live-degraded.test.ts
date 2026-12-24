@@ -6,6 +6,7 @@ import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/Nod
 import { terminalBundle } from "../../../../plugins/terminal/src/backend/bundle";
 import type { TerminalBundleContext } from "../../../../plugins/terminal/src/shared/contracts";
 import { bootTerminalUnit, resetTerminalServices } from "./support";
+import { describe, it, expect, afterEach, beforeAll } from "vitest";
 
 describe("terminal backend degraded mode", () => {
   it("C5 the reason of a failed load is one line, without the require stack", async () => {

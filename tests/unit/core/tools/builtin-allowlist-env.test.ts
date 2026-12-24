@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
 
 const SHELL_ALLOWLIST_ENV = "HARNESS__TOOLS__SHELL__ALLOWED_COMMANDS";
 const WEB_ALLOWLIST_ENV = "HARNESS__TOOLS__WEB_FETCH__ALLOWLIST";
@@ -14,7 +15,7 @@ async function loadFreshModules(): Promise<{
   tools: ToolRegistryModule;
   builtins: BuiltinModule;
 }> {
-  jest.resetModules();
+  vi.resetModules();
   return {
     tools: await import("../../../../src/backend/core/tools/ToolRegistry"),
     builtins: await import("../../../../src/backend/core/tools/builtin/index"),
@@ -37,7 +38,7 @@ beforeAll(() => {
 
 afterEach(() => {
   restoreManagedEnv();
-  jest.resetModules();
+  vi.resetModules();
 });
 
 describe("built-in tool registration normalizes accumulated env arrays", () => {

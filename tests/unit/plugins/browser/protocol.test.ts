@@ -18,6 +18,7 @@ import {
   SCREENCAST_QUALITY,
   SCREENCAST_MOTION_QUALITY,
 } from "../../../../plugins/browser/src/shared/index";
+import { describe, it, expect } from "vitest";
 
 describe("browser shared constants and protocol", () => {
   it("defines the panel identity, defaults and limits", () => {

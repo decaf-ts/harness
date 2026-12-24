@@ -30,6 +30,7 @@ import {
   writeWp43Plugin,
   type Wp43Harness,
 } from "./wp43-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 async function pluginStatus(harness: Wp43Harness, name: string) {
   return (await harness.loader.status()).find((entry) => entry.name === name);

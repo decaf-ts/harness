@@ -10,6 +10,19 @@ import {
   MOCK_LLM_MODEL,
   resolveConfiguredLlmProvider,
 } from "../../../../src/backend/core/llm/LlmService";
+import { Injectables } from "@decaf-ts/injectable-decorators";
+import { describe, beforeAll, afterAll, vi } from "vitest";
+
+async function withIsolatedModules<T>(fn: () => Promise<T>): Promise<T> {
+  const registry = Injectables.getRegistry();
+  Injectables.reset();
+  vi.resetModules();
+  try {
+    return await fn();
+  } finally {
+    Injectables.setRegistry(registry);
+  }
+}
 
 interface Failure {
   code?: number;
@@ -254,7 +267,7 @@ describe("LlmSelector: default model selection and fallback", () => {
       const previous = process.env.HARNESS__LLM__PROVIDER;
       process.env.HARNESS__LLM__PROVIDER = "ghost-provider";
       try {
-        await jest.isolateModulesAsync(async () => {
+        await withIsolatedModules(async () => {
           const { LlmSelector: IsolatedSelector } = await import(
             "../../../../src/backend/core/llm/LlmSelector"
           );

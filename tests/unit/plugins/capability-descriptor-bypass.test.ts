@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { HarnessError } from "../../../src/shared/errors";
 import { restrictBundleContext } from "../../../src/backend/plugins/capabilities";
 import type { BundleContext } from "../../../src/backend/plugins/types";
+import { describe, it, expect, vi } from "vitest";
 
 function capture(fn: () => unknown): unknown {
   try {
@@ -19,10 +20,10 @@ function expectCapabilityDenied(error: unknown): void {
 }
 
 function makeContext() {
-  const tools = { register: jest.fn(() => () => undefined) };
-  const bus = { register: jest.fn(() => () => undefined) };
-  const registerModel = jest.fn(() => () => undefined);
-  const registerPanel = jest.fn(() => () => undefined);
+  const tools = { register: vi.fn(() => () => undefined) };
+  const bus = { register: vi.fn(() => () => undefined) };
+  const registerModel = vi.fn(() => () => undefined);
+  const registerPanel = vi.fn(() => () => undefined);
   const context = {
     tools,
     bus,

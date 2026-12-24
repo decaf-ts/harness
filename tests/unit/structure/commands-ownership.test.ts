@@ -13,6 +13,7 @@ import { DEFAULT_ENABLED_PLUGINS, harnessHomePath, LOCKED_PLUGINS } from "../../
 import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import { COMMAND_HOST_SERVICE, COMMAND_SOURCE_SERVICE, commandHost } from "../../../src/backend/server/services/commandSource";
 import { COMMAND_NAME_PATTERN as CORE_PATTERN } from "../../../src/shared/commands/parse-command";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const files = (folder: string): string[] =>

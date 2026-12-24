@@ -146,7 +146,7 @@ work: put these three steps in the prompt.
 3. **When done**, run the structure test. It takes seconds, and the work is not done until it passes; the report says the result.
 
 ```bash
-NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="structure/(plugin-structure|settings-layouts)"
+npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts
 ```
 
 ## Skills setup (creator plugin)

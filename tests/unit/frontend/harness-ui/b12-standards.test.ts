@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";

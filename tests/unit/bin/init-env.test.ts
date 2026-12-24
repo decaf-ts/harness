@@ -7,6 +7,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFile
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_SOURCE = join(REPO_ROOT, "bin", "init-env.mjs");

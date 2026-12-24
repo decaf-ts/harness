@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { installReporter, newReport, submitReport } from "./support";
+import { describe, beforeEach, afterEach, vi } from "vitest";
 
 /**
  * SAA-1883 regression: the tools env arrays (`shell.allowedCommands` and
@@ -44,7 +45,7 @@ function clearOverrides(): void {
 }
 
 async function loadTools(): Promise<LoadedTools> {
-  jest.resetModules();
+  vi.resetModules();
   const registry = await import("../../../../src/backend/core/tools/ToolRegistry");
   const builtins = await import("../../../../src/backend/core/tools/builtin/index");
   const strings = await import("../../../../src/backend/core/tools/string-array");

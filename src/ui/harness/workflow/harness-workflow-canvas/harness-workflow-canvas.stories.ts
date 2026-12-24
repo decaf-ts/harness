@@ -59,7 +59,7 @@ export const AddBlock: Story = {
   name: 'Add block',
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelectorAll('li[data-testid^="workflow-node-"]')).toHaveLength(5));
-    const item = canvasElement.querySelector('[data-testid="block-palette-item-llm"]') as HTMLButtonElement | null;
+    const item = canvasElement.querySelector('[data-testid="block-palette-item-llm"] button') as HTMLButtonElement | null;
     expect(item).not.toBeNull();
     await userEvent.click(item as HTMLButtonElement);
     await waitFor(() => expect(canvasElement.querySelectorAll('li[data-testid^="workflow-node-"]')).toHaveLength(6));
@@ -88,7 +88,7 @@ export const LastUsed: Story = {
   ],
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const input = canvasElement.querySelector('[data-testid="workflow-name-input"]') as HTMLInputElement | null;
+      const input = canvasElement.querySelector('[data-testid="workflow-name-input"] input') as HTMLInputElement | null;
       expect(input?.value).toBe('HR Onboarding Flow');
     });
     window.localStorage.removeItem(LAST_WORKFLOW_KEY);
@@ -98,7 +98,7 @@ export const LastUsed: Story = {
 export const Save: Story = {
   name: 'Save',
   play: async ({ canvasElement }) => {
-    const save = canvasElement.querySelector('[data-testid="workflow-save"]') as HTMLButtonElement | null;
+    const save = canvasElement.querySelector('[data-testid="workflow-save"] button') as HTMLButtonElement | null;
     expect(save).not.toBeNull();
     await userEvent.click(save as HTMLButtonElement);
     await waitFor(() =>
@@ -110,7 +110,7 @@ export const Save: Story = {
 export const Publish: Story = {
   name: 'Publish',
   play: async ({ canvasElement }) => {
-    const publish = canvasElement.querySelector('[data-testid="workflow-publish"]') as HTMLButtonElement | null;
+    const publish = canvasElement.querySelector('[data-testid="workflow-publish"] button') as HTMLButtonElement | null;
     expect(publish).not.toBeNull();
     await userEvent.click(publish as HTMLButtonElement);
     await waitFor(() =>
@@ -123,7 +123,7 @@ export const RecordedRun: Story = {
   name: 'Recorded run',
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="workflow-run-run-wf-1"]')).not.toBeNull());
-    await userEvent.click(canvasElement.querySelector('[data-testid="workflow-run-run-wf-1"]') as HTMLButtonElement);
+    await userEvent.click(canvasElement.querySelector('[data-testid="workflow-run-run-wf-1"] button') as HTMLButtonElement);
     await waitFor(() => {
       expect(canvasElement.querySelector('[data-testid="workflow-run-detail"]')).not.toBeNull();
       expect(canvasElement.querySelector('[data-testid="workflow-run-status"]')?.getAttribute('data-status')).toBe(
@@ -137,7 +137,7 @@ export const RecordedRun: Story = {
 export const Run: Story = {
   name: 'Run',
   play: async ({ canvasElement }) => {
-    const start = canvasElement.querySelector('[data-testid="workflow-run-start"]') as HTMLButtonElement | null;
+    const start = canvasElement.querySelector('[data-testid="workflow-run-start"] button') as HTMLButtonElement | null;
     expect(start).not.toBeNull();
     await userEvent.click(start as HTMLButtonElement);
     await waitFor(() =>
@@ -151,7 +151,7 @@ export const Run: Story = {
 export const ValidValidation: Story = {
   name: 'Validation valid',
   play: async ({ canvasElement }) => {
-    const validate = canvasElement.querySelector('[data-testid="workflow-validate"]') as HTMLButtonElement | null;
+    const validate = canvasElement.querySelector('[data-testid="workflow-validate"] button') as HTMLButtonElement | null;
     expect(validate).not.toBeNull();
     await userEvent.click(validate as HTMLButtonElement);
     await waitFor(() =>
@@ -180,7 +180,7 @@ export const InvalidValidation: Story = {
     }),
   ],
   play: async ({ canvasElement }) => {
-    const validate = canvasElement.querySelector('[data-testid="workflow-validate"]') as HTMLButtonElement | null;
+    const validate = canvasElement.querySelector('[data-testid="workflow-validate"] button') as HTMLButtonElement | null;
     expect(validate).not.toBeNull();
     await userEvent.click(validate as HTMLButtonElement);
     await waitFor(() => {

@@ -16,6 +16,7 @@ import { it } from "@decaf-ts/for-testing";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { installReporter, newReport, submitReport } from "../tools/support";
+import { describe } from "vitest";
 
 const EVENT_COUNT = 5_000;
 const FOLD_CEILING_MS = 5_000;

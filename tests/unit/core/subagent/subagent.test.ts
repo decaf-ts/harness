@@ -12,6 +12,7 @@ import {
   waitUntil,
   type SubagentTestGraph,
 } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function userTextOf(
   messages: Array<{ role: string; content: unknown }>

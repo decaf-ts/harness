@@ -3,6 +3,7 @@ import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService"
 import type { LlmStreamChunk } from "../../../../src/backend/core/llm/LlmService";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
+import { describe, it, expect } from "vitest";
 
 describe("MockLlmService (real implementation, no stubs)", () => {
   let service: MockLlmService;

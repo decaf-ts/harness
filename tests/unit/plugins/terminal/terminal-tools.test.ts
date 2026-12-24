@@ -24,6 +24,7 @@ import {
   resetInjectableInstance,
   resetTerminalServices,
 } from "./support";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 
 interface FakePty {
   pid: number;

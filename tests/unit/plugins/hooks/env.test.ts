@@ -1,4 +1,5 @@
 import { buildHookEnv } from "../../../../plugins/hooks/src/backend/runner/env";
+import { describe, it, expect } from "vitest";
 
 describe("hooks runner env", () => {
   it("forwards only the door 5 allowlist and refuses denied passthrough names even when listed", () => {

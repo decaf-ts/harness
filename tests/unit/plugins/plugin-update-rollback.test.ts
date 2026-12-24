@@ -21,6 +21,7 @@ import {
   writeWp4ToolPlugin,
   type CorruptPackageKind,
 } from "./wp4-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 async function pathExists(path: string): Promise<boolean> {
   try {

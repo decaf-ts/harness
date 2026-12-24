@@ -9,6 +9,7 @@ import {
   quotePwshArg,
   resolvePwshPath,
 } from "../../../../src/backend/core/tools/shell.service";
+import { describe, it, expect } from "vitest";
 
 describe("PowerShell quoting and framing", () => {
   it("escapes backticks, double quotes, and dollars", () => {

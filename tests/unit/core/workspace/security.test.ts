@@ -15,6 +15,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("WorkspaceFiles path traversal and cross-workspace (BOLA) rejection", () => {
   const reporter = installReporter("unit-workspace-security");

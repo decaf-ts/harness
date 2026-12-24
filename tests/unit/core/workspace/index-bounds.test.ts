@@ -16,6 +16,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 interface IndexCounters {
   measuring: boolean;

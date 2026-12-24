@@ -85,7 +85,7 @@ export const RunsTab: Story = {
 export const Search: Story = {
   name: 'Search',
   play: async ({ canvasElement }) => {
-    const search = canvasElement.querySelector('[data-testid="evals-search"]') as HTMLInputElement;
+    const search = canvasElement.querySelector('[data-testid="evals-search"] input') as HTMLInputElement;
     await userEvent.type(search, 'digest');
     await waitFor(() => {
       expect(canvasElement.querySelector('[data-testid="evals-suite-suite-ops-digest"]')).not.toBeNull();
@@ -97,7 +97,7 @@ export const Search: Story = {
 export const SearchEmpty: Story = {
   name: 'Search empty',
   play: async ({ canvasElement }) => {
-    const search = canvasElement.querySelector('[data-testid="evals-search"]') as HTMLInputElement;
+    const search = canvasElement.querySelector('[data-testid="evals-search"] input') as HTMLInputElement;
     await userEvent.type(search, 'sprint planning');
     await waitFor(() => {
       expect(canvasElement.querySelector('[data-testid="evals-empty"]')).not.toBeNull();

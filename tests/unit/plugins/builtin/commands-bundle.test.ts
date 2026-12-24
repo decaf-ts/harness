@@ -25,6 +25,7 @@ import {
 } from "../../../../src/shared/commands/types";
 import { sessionEventTypes } from "../../../../src/shared/session/models";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { describe, it, expect, vi } from "vitest";
 
 function invocation(
   rawInput: string,
@@ -64,8 +65,8 @@ function goalDependencies(current?: GoalView) {
   const goal = goalView();
   const next = { ...goal };
   const goals = {
-    get: jest.fn(async () => current),
-    create: jest.fn(async (_sessionId: string, request: { objective: string }) => ({
+    get: vi.fn(async () => current),
+    create: vi.fn(async (_sessionId: string, request: { objective: string }) => ({
       ...next,
       revision: 1,
       objective: request.objective,
@@ -73,21 +74,21 @@ function goalDependencies(current?: GoalView) {
       roundsStarted: 0,
       activation: "armed" as const,
     })),
-    edit: jest.fn(
+    edit: vi.fn(
       async (
         _sessionId: string,
         _ref: { id: string; revision: number },
         request: { objective: string }
       ) => ({ ...next, revision: 3, objective: request.objective })
     ),
-    pause: jest.fn(async () => ({
+    pause: vi.fn(async () => ({
       ...next,
       revision: 3,
       phase: "paused" as const,
       activation: "disarmed" as const,
     })),
-    resume: jest.fn(async () => ({ ...next, revision: 3 })),
-    clear: jest.fn(async (_sessionId: string, ref: { id: string; revision: number }) => ({
+    resume: vi.fn(async () => ({ ...next, revision: 3 })),
+    clear: vi.fn(async (_sessionId: string, ref: { id: string; revision: number }) => ({
       id: ref.id,
       revision: ref.revision + 1,
     })),
@@ -211,8 +212,8 @@ describe("built-in first-party commands (unit)", () => {
   it("C26 goal attachments become one user followup only on create or edit", async () => {
     const { goals } = goalDependencies(undefined);
     const attachments = {
-      get: jest.fn(async () => ({ id: "a" })),
-      composeUserMessage: jest.fn(
+      get: vi.fn(async () => ({ id: "a" })),
+      composeUserMessage: vi.fn(
         async (input: { text?: string; attachmentIds: readonly string[] }) => ({
           id: "user-1",
           role: "user",
@@ -226,7 +227,7 @@ describe("built-in first-party commands (unit)", () => {
         })
       ),
     };
-    const sessions = { append: jest.fn(async () => ({ seq: 1 })) };
+    const sessions = { append: vi.fn(async () => ({ seq: 1 })) };
     const handler = createGoalCommandHandler({
       goals,
       attachments,
@@ -279,7 +280,7 @@ describe("built-in first-party commands (unit)", () => {
     expect(sessions.append).not.toHaveBeenCalled();
 
     const editDeps = goalDependencies(goalView());
-    const editSessions = { append: jest.fn(async () => ({ seq: 2 })) };
+    const editSessions = { append: vi.fn(async () => ({ seq: 2 })) };
     const edited = await createGoalCommandHandler({
       goals: editDeps.goals,
       attachments,
@@ -292,7 +293,7 @@ describe("built-in first-party commands (unit)", () => {
 
   it("C27 compact reports savings and returns the dsh usage and unavailable texts", async () => {
     const compaction = {
-      compact: jest.fn(async () => ({
+      compact: vi.fn(async () => ({
         compacted: true,
         coveredMessageCount: 3,
         tokensBefore: 120,
@@ -300,7 +301,7 @@ describe("built-in first-party commands (unit)", () => {
         event: { seq: 9 },
       })),
     };
-    const sessions = { isTurnRunning: jest.fn(() => false) };
+    const sessions = { isTurnRunning: vi.fn(() => false) };
     const handler = createCompactCommandHandler({ compaction, sessions });
 
     const compacted = await handler(invocation(""));
@@ -338,7 +339,7 @@ describe("built-in first-party commands (unit)", () => {
   });
 
   it("C28 feedback records the literal trimmed remark", async () => {
-    const sessions = { append: jest.fn(async () => ({ seq: 5 })) };
+    const sessions = { append: vi.fn(async () => ({ seq: 5 })) };
     const handler = createFeedbackCommandHandler({ sessions });
 
     const result = await handler(invocation(" /plan felt slow "));
@@ -364,8 +365,8 @@ describe("built-in first-party commands (unit)", () => {
   it("C30 plan toggles and sets plan mode", async () => {
     let active = false;
     const planMode = {
-      isActive: jest.fn(async () => active),
-      set: jest.fn(async (_sessionId: string, next: boolean) => {
+      isActive: vi.fn(async () => active),
+      set: vi.fn(async (_sessionId: string, next: boolean) => {
         active = next;
         return next ? "entered" : "exited";
       }),
@@ -401,8 +402,8 @@ describe("built-in first-party commands (unit)", () => {
   it("C31 permission applies a preset and rejects unknown ids", async () => {
     const permissionPresets = {
       names: ["read-only", "workspace-write", "danger-full-access"],
-      current: jest.fn(async () => "workspace-write"),
-      select: jest.fn(async () => ({
+      current: vi.fn(async () => "workspace-write"),
+      select: vi.fn(async () => ({
         sessionId: "session-1",
         preset: "read-only",
         updatedAt: 1,
@@ -441,11 +442,11 @@ describe("built-in first-party commands (unit)", () => {
       ],
     };
     const sessions = {
-      getSession: jest.fn(async () => ({
+      getSession: vi.fn(async () => ({
         provider: "mock",
         model: "mock-model",
       })),
-      updateSession: jest.fn(async () => ({})),
+      updateSession: vi.fn(async () => ({})),
     };
     const handler = createModelCommandHandler({ llm, sessions });
 
@@ -491,7 +492,7 @@ describe("built-in first-party commands (unit)", () => {
     const token = "sk-abc1234567890abcdef";
     const commands = new CommandRegistry();
     const log = {
-      append: jest.fn(
+      append: vi.fn(
         async (
           sessionId: string,
           type: string,
@@ -501,8 +502,8 @@ describe("built-in first-party commands (unit)", () => {
           return { sessionId, type, payload, seq: events.length };
         }
       ),
-      getSession: jest.fn(async (sessionId: string) => ({ sessionId })),
-      history: jest.fn(async () => []),
+      getSession: vi.fn(async (sessionId: string) => ({ sessionId })),
+      history: vi.fn(async () => []),
     };
     const events: Array<{
       sessionId: string;

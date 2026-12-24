@@ -8,6 +8,7 @@ import {
 } from "../../../../src/backend/core/ai/pricing";
 import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
 import type { LlmTokenPrice } from "../../../../src/backend/core/ai/models";
+import { describe, it, expect } from "vitest";
 
 const fullPrice: LlmTokenPrice = {
   inputPerMillion: 1,

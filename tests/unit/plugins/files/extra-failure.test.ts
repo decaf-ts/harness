@@ -1,6 +1,7 @@
 import { BaseError } from "@decaf-ts/db-decorators";
 import { readArchive } from "../../../../plugins/files/src/backend/extra-archive";
 import { ExtraFailure, FilesError } from "../../../../plugins/files/src/shared/errors";
+import { describe, it, expect } from "vitest";
 
 describe("extra failures", () => {
   it("are files errors that keep their reason", () => {

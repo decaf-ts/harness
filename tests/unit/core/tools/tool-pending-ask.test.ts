@@ -9,6 +9,7 @@ import {
   type ToolGuardMode,
   type ToolPipelineContext,
 } from "../../../../src/backend/core/tools/pipeline";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 class ProbeTool extends Tool {
   override readonly name: string = "probe_ask_tool";

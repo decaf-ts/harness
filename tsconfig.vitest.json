@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node", "vitest/globals"],
+    "allowJs": false,
+    "checkJs": false
+  },
+  "include": [
+    "tests/unit/**/*.ts",
+    "tests/vitest.setup.ts",
+    "tests/vitest.global-setup.ts"
+  ],
+  "exclude": [
+    "tests/unit/plugins/gen-ui/**"
+  ]
+}

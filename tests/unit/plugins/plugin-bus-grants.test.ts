@@ -4,6 +4,7 @@ import { HarnessError } from "../../../src/shared/errors";
 import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
 import type { BundleContext } from "../../../src/backend/plugins/types";
+import { describe, it, expect } from "vitest";
 
 const PLUGIN_ID = "demo";
 

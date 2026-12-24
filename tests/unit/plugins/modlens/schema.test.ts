@@ -9,6 +9,7 @@ import {
   type JsonSchemaNode,
 } from "../../../../plugins/modlens/src/schema";
 import { ModlensProviderError } from "../../../../plugins/modlens/src/errors";
+import { describe, it, expect } from "vitest";
 
 function validResult(overrides: Record<string, any> = {}): Record<string, any> {
   return {

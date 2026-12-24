@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { evaluateCreatorPolicy } from "../../../plugins/creator/src/backend/console/policy";
 import { assertNamesFree, inferParts, scaffoldFiles } from "../../../plugins/creator/src/backend/console/scaffold";
+import { describe, it, expect } from "vitest";
 
 const NONE = { screen: false, settings: false, tool: false };
 const ALL = { screen: true, settings: true, tool: true };

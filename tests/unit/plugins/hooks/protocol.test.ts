@@ -14,6 +14,7 @@ import {
   truncateHookOutputBytes,
   type HookOutput,
 } from "../../../../plugins/hooks/src/shared/index";
+import { describe, it, expect } from "vitest";
 
 function output(partial: Partial<HookOutput>): HookOutput {
   return {

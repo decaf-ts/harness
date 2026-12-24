@@ -17,6 +17,7 @@ import { CustomCommandRecord } from "../../../../plugins/commands/src/backend/mo
 import { CustomCommandService } from "../../../../plugins/commands/src/backend/custom.service";
 import { commandHost } from "../../../../src/backend/server/services/commandSource";
 import { ContributionRegistry } from "../../../../src/backend/plugins/contributions/ContributionRegistry";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 
 let store: string;
 let adapter: HarnessFilesystemAdapter;
@@ -130,12 +131,12 @@ describe("CustomCommandService", () => {
   it("edits only what it created, and switches any command", async () => {
     const hand = join(root, "a", ".harness", "commands", "hand.md");
     await put(hand, "by hand");
-    for (const call of [
-      service.get("project:a:hand"),
-      service.update({ id: "project:a:hand", prompt: "y" }),
-    ]) {
-      await expect(call).rejects.toMatchObject({ name: "readOnly" });
-    }
+    await expect(service.get("project:a:hand")).rejects.toMatchObject({
+      name: "readOnly",
+    });
+    await expect(
+      service.update({ id: "project:a:hand", prompt: "y" })
+    ).rejects.toMatchObject({ name: "readOnly" });
     // listing keeps nothing; the switch writes a record and not the file
     expect(await records()).toEqual([]);
     await service.toggle({ id: "project:a:hand", enabled: false });

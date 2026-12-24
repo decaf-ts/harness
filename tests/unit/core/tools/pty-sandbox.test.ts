@@ -16,6 +16,7 @@ import type {
 } from "../../../../src/backend/core/tools/SandboxPolicy";
 import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { removeDir, tempDir } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const POSIX = process.platform !== "win32";
 const describePosix = POSIX ? describe : describe.skip;

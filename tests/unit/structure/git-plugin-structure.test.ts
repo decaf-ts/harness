@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 import { GitSettings } from "../../../plugins/git/src/shared/models/GitSettings";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const PLUGIN = join(ROOT, "plugins/git");

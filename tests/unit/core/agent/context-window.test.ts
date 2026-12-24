@@ -10,6 +10,7 @@ import { SessionLogService } from "../../../../src/backend/core/session/SessionL
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { SessionProjectionFold, resolveContextWindow } from "../../../../src/shared/session/projections";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 /** Answers every turn here: nothing is sent. */
 class AnsweringService extends (ChatCompletionsLlmService as new () => any) {

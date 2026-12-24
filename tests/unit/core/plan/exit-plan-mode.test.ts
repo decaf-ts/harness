@@ -19,6 +19,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 interface RecordedAsk {
   sessionId: string;

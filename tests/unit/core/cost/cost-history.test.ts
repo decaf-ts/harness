@@ -17,6 +17,7 @@ import { CostRow } from "../../../../src/backend/core/cost/CostRow";
 import { CostService } from "../../../../src/backend/core/cost/CostService";
 import type { LlmCostRowInput } from "../../../../src/backend/core/ai/models";
 import { removeDir } from "../tools/support";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const usd = { inputPerMillion: 1, outputPerMillion: 2, cacheReadPerMillion: 0.5, currency: "USD" };
 const cny = { inputPerMillion: 10, outputPerMillion: 20, currency: "CNY" };
@@ -161,7 +162,7 @@ describe("the saved calls", () => {
 
   it("C6 a failed save does not break the turn", async () => {
     await start();
-    const failing = jest
+    const failing = vi
       .spyOn(Repository.forModel(CostRow, alias), "create")
       .mockRejectedValue(new Error("the disk is full"));
     const session = await sessions.createSession({ title: "cost", model: "mock-model" });

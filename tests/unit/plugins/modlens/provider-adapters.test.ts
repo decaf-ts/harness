@@ -17,6 +17,7 @@ import { executeGeminiApi } from "../../../../plugins/modlens/src/providers/gemi
 import { executeOpenaiCompat } from "../../../../plugins/modlens/src/providers/openaiCompat";
 import { visionResultSchemaJson } from "../../../../plugins/modlens/src/schema";
 import * as spawnUtil from "../../../../plugins/modlens/src/backend/util/spawn";
+import { describe, it, expect, afterEach, vi, type Mock } from "vitest";
 
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -66,19 +67,19 @@ function jsonResponse(payload: unknown, status = 200): Response {
   } as unknown as Response;
 }
 
-function installFetch(response: Response): jest.Mock {
-  const mock = jest.fn(async () => response);
+function installFetch(response: Response): Mock {
+  const mock = vi.fn(async () => response);
   globalThis.fetch = mock as unknown as typeof fetch;
   return mock;
 }
 
-function callBody(mock: jest.Mock, index = 0): Record<string, any> {
+function callBody(mock: Mock, index = 0): Record<string, any> {
   const calls = mock.mock.calls as unknown as Array<[string, RequestInit]>;
   const init = calls[index][1];
   return JSON.parse(String(init.body)) as Record<string, any>;
 }
 
-function callUrl(mock: jest.Mock, index = 0): string {
+function callUrl(mock: Mock, index = 0): string {
   const calls = mock.mock.calls as unknown as Array<[string, RequestInit]>;
   return calls[index][0];
 }
@@ -88,7 +89,7 @@ describe("modlens provider adapters", () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe("gemini-api", () => {
@@ -313,7 +314,7 @@ describe("modlens provider adapters", () => {
   describe("claude-cli", () => {
     it("runs the fixed CLI argv and parses the JSON envelope", async () => {
       const result = visionResult();
-      const run = jest.spyOn(spawnUtil, "runFixedCommand").mockResolvedValue({
+      const run = vi.spyOn(spawnUtil, "runFixedCommand").mockResolvedValue({
         stdout: JSON.stringify({
           type: "result",
           subtype: "success",
@@ -380,7 +381,7 @@ describe("modlens provider adapters", () => {
     });
 
     it("rejects non-JSON stdout from the execute seam", async () => {
-      jest.spyOn(spawnUtil, "runFixedCommand").mockResolvedValue({
+      vi.spyOn(spawnUtil, "runFixedCommand").mockResolvedValue({
         stdout: "not json at all",
         stderr: "",
       });
@@ -394,7 +395,7 @@ describe("modlens provider adapters", () => {
   describe("antigravity-cli", () => {
     it("runs the fixed CLI argv and parses the envelope metadata", async () => {
       const result = visionResult();
-      const run = jest.spyOn(spawnUtil, "runFixedCommand").mockResolvedValue({
+      const run = vi.spyOn(spawnUtil, "runFixedCommand").mockResolvedValue({
         stdout: JSON.stringify({
           status: "SUCCESS",
           structured_output: result,
@@ -445,7 +446,7 @@ describe("modlens provider adapters", () => {
     });
 
     it("rejects a non-JSON execute seam output", async () => {
-      jest.spyOn(spawnUtil, "runFixedCommand").mockResolvedValue({
+      vi.spyOn(spawnUtil, "runFixedCommand").mockResolvedValue({
         stdout: "not json at all",
         stderr: "",
       });

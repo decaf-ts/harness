@@ -11,6 +11,7 @@ import {
   type Wp2Harness,
 } from "./wp2-support";
 import { writeFixturePlugin } from "./wp2-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const REDACTED = "***redacted***";
 const PLUGIN = "d8-redaction-plugin";

@@ -13,6 +13,7 @@ import {
   submitReport,
   tempDir,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("built-in shell tool over a real fixture workspace", () => {
   const reporter = installReporter("unit-tool-shell");

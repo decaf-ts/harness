@@ -14,6 +14,7 @@ import {
   workspaceSettingsPatch,
   workspaceSettingsValues,
 } from "../../../../plugins/workspaces/src/shared/settings";
+import { describe, it, test, expect, beforeEach, afterEach, beforeAll, vi, type Mock, type MockInstance } from "vitest";
 
 const DEFAULTS = {
   sidebarCollapse: "icons",
@@ -184,17 +185,17 @@ describe("terminal theme", () => {
 });
 
 describe("WorkspaceSettingsService", () => {
-  let host: jest.Mock;
+  let host: Mock;
   let service: WorkspaceSettingsService;
-  let lookup: jest.SpyInstance;
+  let lookup: MockInstance;
 
   beforeAll(() => {
     new RamAdapter({ user: "harness" }, "workspace-settings");
     Adapter.setCurrent("workspace-settings");
   });
   beforeEach(() => {
-    host = jest.fn(async () => ({ values: {} }));
-    lookup = jest.spyOn(Service, "get").mockReturnValue({ get: host } as never);
+    host = vi.fn(async () => ({ values: {} }));
+    lookup = vi.spyOn(Service, "get").mockReturnValue({ get: host } as never);
     service = new WorkspaceSettingsService();
   });
   afterEach(async () => {

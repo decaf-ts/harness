@@ -4,6 +4,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const CORE = "plugins/core/src/ui";
 const files = readdirSync(CORE, { recursive: true, encoding: "utf8" })

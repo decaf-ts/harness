@@ -9,6 +9,7 @@ import {
   resolveMainTarget,
 } from "../../../../src/ui/harness/open-with/open-with-model";
 import type { OpenWithApp } from "../../../../plugins/open-with/src/shared/contracts.js";
+import { describe, test, expect } from "vitest";
 
 const apps: OpenWithApp[] = [
   { id: "zed.desktop", name: "Zed", kind: "editor", icon: "/open-with/apps/zed.desktop/icon" },

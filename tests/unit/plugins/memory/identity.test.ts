@@ -2,6 +2,7 @@ import "reflect-metadata";
 import * as backend from "../../../../plugins/memory/src/backend/index";
 import * as root from "../../../../plugins/memory/src/index";
 import * as shared from "../../../../plugins/memory/src/shared/index";
+import { describe, it, expect } from "vitest";
 
 const { digestJson, newMemoryId } = root;
 

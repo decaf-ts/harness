@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
 

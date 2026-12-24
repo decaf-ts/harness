@@ -24,6 +24,7 @@ import {
   runWp43Tool,
   type Wp43Harness,
 } from "./wp43-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 interface SnapshotRecord {
   root: string;

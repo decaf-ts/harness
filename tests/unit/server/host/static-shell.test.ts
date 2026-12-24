@@ -13,6 +13,7 @@ import {
   staticEtag,
 } from "../../../../src/backend/server/host/StaticShellService";
 import { HostError } from "../../../../src/backend/server/host/errors";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function makeShellRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "harness-static-shell-"));

@@ -20,6 +20,7 @@ import {
   makeContextFactory,
   type Wp2Harness,
 } from "./wp2-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const ACTIVE_PLUGIN = "wp7-inspect-active";
 const INACTIVE_PLUGIN = "wp7-inspect-inactive";

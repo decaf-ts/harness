@@ -5,6 +5,7 @@ import {
   newReport,
   submitReport,
 } from "../core/tools/support";
+import { describe } from "vitest";
 
 delete process.env.HARNESS__GUARD;
 process.env.HARNESS__GUARD__MODE = "bogus";

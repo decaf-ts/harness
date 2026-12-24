@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 // ESLint 10 resolves the config from each file's directory, so the frontend

@@ -82,7 +82,7 @@ export const Timeline: Story = {
     const figure = canvasElement.querySelector('[data-genui-schedule]');
     expect(figure).not.toBeNull();
     expect(figure?.getAttribute('data-view')).toBe('timeline');
-    expect(canvasElement.querySelector('.genui-schedule__event')).not.toBeNull();
+    expect(canvasElement.querySelector('[data-genui-schedule-event]')).not.toBeNull();
   },
 };
 

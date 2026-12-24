@@ -16,6 +16,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("WorkspaceRegistry allowed-root containment (SAA-2867 F-2)", () => {
   const reporter = installReporter("unit-workspace-containment");

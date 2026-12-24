@@ -11,6 +11,7 @@ import {
 import type { FilesExtra, FilesExtraJob } from "../../../../plugins/files/src/shared/extras";
 import { removeDir, tempDir } from "../../core/tools/support";
 import { archive, archiveHost, testExtra } from "./extras-support";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 
 const good = archive(
   { "package/dist/a.js": "export default 1;", "package/../x": "no", "package/other": "no" },

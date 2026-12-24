@@ -8,6 +8,7 @@ import {
   FilesValidationError,
 } from "../../../../plugins/files/src/shared/errors";
 import { testWorkspace, type TestWorkspace } from "./content-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("workspace file mutations", () => {
   let ws: TestWorkspace;

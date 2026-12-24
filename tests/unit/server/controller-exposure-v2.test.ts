@@ -1,4 +1,5 @@
 import { resolveHarnessControllerExposure } from "../../../src/backend/server/module";
+import { describe, it, expect } from "vitest";
 
 describe("resolveHarnessControllerExposure (SAA-4802 WP3)", () => {
   it("keeps the secure baseline suppression map, including creator and attachment models", () => {

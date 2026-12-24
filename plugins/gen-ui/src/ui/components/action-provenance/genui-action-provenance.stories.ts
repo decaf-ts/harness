@@ -56,12 +56,12 @@ type Story = StoryObj<DcfHarnessGenUiActionProvenanceComponent>;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    const root = canvasElement.querySelector('.genui-provenance');
+    const root = canvasElement.querySelector('[data-slot="root"]');
     expect(root).not.toBeNull();
     expect(root?.getAttribute('data-status')).toBe('sent');
-    expect(canvasElement.querySelector('.genui-provenance__name')?.textContent?.trim()).toBe('approve');
+    expect(canvasElement.querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('approve');
     await waitFor(() =>
-      expect(canvasElement.querySelector('.genui-provenance__json')?.textContent).toContain('"label": "Approve"')
+      expect(canvasElement.querySelector('[data-slot="json"]')?.textContent).toContain('"label": "Approve"')
     );
   },
 };
@@ -71,9 +71,9 @@ export const Pending: Story = {
   parameters: { provenance: PENDING },
   decorators: [applicationConfig({ providers: [provenanceProvider(PENDING)] })],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.genui-provenance')).not.toBeNull());
-    expect(canvasElement.querySelector('.genui-provenance')?.getAttribute('data-status')).toBe('pending');
-    expect(canvasElement.querySelector('.genui-provenance__status')?.textContent).toContain('Sending…');
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="root"]')).not.toBeNull());
+    expect(canvasElement.querySelector('[data-slot="root"]')?.getAttribute('data-status')).toBe('pending');
+    expect(canvasElement.querySelector('[data-slot="status"]')?.textContent).toContain('Sending…');
   },
 };
 
@@ -82,9 +82,9 @@ export const Failed: Story = {
   parameters: { provenance: FAILED },
   decorators: [applicationConfig({ providers: [provenanceProvider(FAILED)] })],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.genui-provenance')).not.toBeNull());
-    expect(canvasElement.querySelector('.genui-provenance')?.getAttribute('data-status')).toBe('failed');
-    expect(canvasElement.querySelector('.genui-provenance__status')?.textContent).toContain(
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="root"]')).not.toBeNull());
+    expect(canvasElement.querySelector('[data-slot="root"]')?.getAttribute('data-status')).toBe('failed');
+    expect(canvasElement.querySelector('[data-slot="status"]')?.textContent).toContain(
       'Action could not be sent'
     );
   },
@@ -95,7 +95,7 @@ export const Empty: Story = {
   parameters: { provenance: null },
   decorators: [applicationConfig({ providers: [provenanceProvider(null)] })],
   play: async ({ canvasElement }) => {
-    expect(canvasElement.querySelector('.genui-provenance')).toBeNull();
+    expect(canvasElement.querySelector('[data-slot="root"]')).toBeNull();
   },
 };
 

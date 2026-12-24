@@ -12,6 +12,7 @@ import {
   newReport,
   submitReport,
 } from "./support";
+import { describe } from "vitest";
 
 describe("built-in todo tools", () => {
   const reporter = installReporter("unit-tool-todo");

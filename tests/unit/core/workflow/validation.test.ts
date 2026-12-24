@@ -18,6 +18,7 @@ import {
   deriveBlockMix,
   validateWorkflowDocument,
 } from "../../../../src/backend/core/workflow/validation";
+import { describe, it, expect } from "vitest";
 
 const block = (
   id: string,

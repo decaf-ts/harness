@@ -8,6 +8,7 @@ import {
   renderUri,
   type LspLocationLike,
 } from "../../../../src/backend/core/tools/builtin/lsp.tool";
+import { describe, it, expect } from "vitest";
 
 const WORKSPACE_URI = pathToFileURL("/tmp/ws").href;
 

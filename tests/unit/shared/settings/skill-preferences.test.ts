@@ -5,6 +5,7 @@ import {
   validationFieldForMessage,
 } from "../../../../src/shared/settings";
 import { HarnessError } from "../../../../src/shared/errors";
+import { describe, it, expect } from "vitest";
 
 function rejection(input: unknown): HarnessError {
   try {

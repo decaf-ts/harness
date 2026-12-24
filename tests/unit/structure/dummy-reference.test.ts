@@ -7,6 +7,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { settingsScreenProblems, settingsScreens } from "./settings-screen-rules";
+import { describe, it, expect } from "vitest";
 
 const DUMMY = resolve(__dirname, "../../../plugins/dummy");
 const read = (file: string): string => readFileSync(join(DUMMY, file), "utf8");

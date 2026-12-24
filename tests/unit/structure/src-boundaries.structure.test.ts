@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 
@@ -163,7 +164,7 @@ describe("src-boundaries structure", () => {
   });
 
   it("C18 root tsconfig and jest config do not cite src/client", () => {
-    for (const path of ["tsconfig.json", "jest.config.cjs"]) {
+    for (const path of ["tsconfig.json", "jest.config.cjs", "vitest.config.ts"]) {
       expect({ path, cites: read(path).includes("src/client") }).toEqual({
         path,
         cites: false,

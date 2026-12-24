@@ -23,6 +23,7 @@ import {
   renderSkillContent,
   skillSlashCommands,
 } from "../../../../src/backend/core/tools/builtin/skill.tool";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const CONTEXT: ToolExecutionContext = {
   sessionId: "skill-session",

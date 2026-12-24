@@ -177,9 +177,9 @@ type Story = StoryObj<DcfHarnessGenUiScene3dComponent>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const caption = canvasElement.querySelector('.genui-scene__title') as HTMLElement | null;
+      const caption = canvasElement.querySelector('[data-slot="title"]') as HTMLElement | null;
       expect(caption?.textContent).toContain('Primitive showcase');
-      expect(canvasElement.querySelector('.genui-scene canvas')).not.toBeNull();
+      expect(canvasElement.querySelector('[data-slot="root"] canvas')).not.toBeNull();
     });
   },
 };

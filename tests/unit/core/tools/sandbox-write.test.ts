@@ -20,6 +20,7 @@ import {
   submitReport,
   tempDir,
 } from "./support";
+import { describe, expect, beforeEach, afterEach } from "vitest";
 
 describe("one sandbox decision for every writing tool", () => {
   const reporter = installReporter("unit-sandbox-write");

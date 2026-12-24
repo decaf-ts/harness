@@ -11,6 +11,7 @@ import {
   removeRule,
   setRuleEnabled,
 } from "../../../../plugins/files/src/shared/search-rules";
+import { describe, test, expect } from "vitest";
 
 const DSH_DEFAULT_PATHS = [
   ".git",

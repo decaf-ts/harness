@@ -1,8 +1,9 @@
 import "reflect-metadata";
 import { Readable } from "node:stream";
 import { runCli } from "../../../src/backend/cli";
+import { describe, it, expect, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 interface CapturedCli {
   code: number;

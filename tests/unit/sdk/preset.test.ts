@@ -21,6 +21,7 @@ import {
   newReport,
   submitReport,
 } from "../core/tools/support";
+import { describe, afterEach } from "vitest";
 
 interface FakeSession {
   sessionId: string;

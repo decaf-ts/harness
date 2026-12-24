@@ -11,6 +11,7 @@ import { WorkspaceDirectoryPicker } from "../../../../src/backend/core/workspace
 import { WorkspaceError } from "../../../../src/backend/core/workspace/errors";
 import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import { removeDir, tempDir } from "../tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function rejection(promise: Promise<unknown>): Promise<any> {
   try {

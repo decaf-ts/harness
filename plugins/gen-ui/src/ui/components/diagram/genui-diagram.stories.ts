@@ -59,7 +59,7 @@ export const Default: Story = {
     const svg = canvasElement.querySelector('svg[role="img"]');
     expect(svg).not.toBeNull();
     expect(svg?.getAttribute('aria-label')).toBe('Release pipeline');
-    const categories = Array.from(canvasElement.querySelectorAll('.genui-diagram__node')).map((node) =>
+    const categories = Array.from(canvasElement.querySelectorAll('svg [data-slot="node"]')).map((node) =>
       node.getAttribute('data-type')
     );
     for (const type of ['focal', 'backend', 'store', 'external', 'input', 'optional', 'security']) {

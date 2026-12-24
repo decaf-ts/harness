@@ -11,6 +11,7 @@ import {
   resetTerminalServices,
   type TerminalUnitContext,
 } from "./support";
+import { describe, it, expect, beforeEach, beforeAll, vi } from "vitest";
 
 describe("TerminalInteractionService (real RAM adapter + real SessionLogService)", () => {
   let context: TerminalUnitContext;
@@ -147,7 +148,7 @@ describe("TerminalInteractionService (real RAM adapter + real SessionLogService)
         kind: "approval",
         payload: { toolName: "shell" },
       });
-      const append = jest
+      const append = vi
         .spyOn(context.sessions, "append")
         .mockRejectedValue(new TerminalError("log is full"));
       try {

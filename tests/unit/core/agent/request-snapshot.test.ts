@@ -6,6 +6,7 @@ import {
   buildRequestHeaderPayload,
 } from "../../../../src/backend/core/agent/requestSnapshot";
 import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import { describe, it, expect } from "vitest";
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");

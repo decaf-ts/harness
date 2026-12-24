@@ -5,6 +5,7 @@ import { FilesSettings } from "../../../plugins/files/src/models/files-settings.
 import { MemoryEntry } from "../../../plugins/memory/src/models/memory-entry.model";
 import { WorkflowRoleConfiguration } from "../../../plugins/workflow/src/models/workflow-role.model";
 import { WorkflowPreferences } from "../../../plugins/workflow/src/models/workflow-preferences.model";
+import { describe, it, expect } from "vitest";
 
 describe("plugin persistence model decoration metadata", () => {
   describe("TerminalInteraction", () => {

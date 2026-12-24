@@ -19,6 +19,7 @@ import {
   type SubagentTestGraph,
 } from "../subagent/support";
 import { toolContext } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("Subagent delegation tools (RAM session log)", () => {
   let graph: SubagentTestGraph;

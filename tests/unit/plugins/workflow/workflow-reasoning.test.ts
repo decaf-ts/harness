@@ -10,6 +10,7 @@ import {
   WorkflowReasoningService,
 } from "../../../../plugins/workflow/src/backend/services/WorkflowReasoningService";
 import * as subagentModule from "../../../../plugins/workflow/src/backend/services/WorkflowSubagentService";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const deepseekConfig: LlmServiceConfig = {
   provider: "deepseek",

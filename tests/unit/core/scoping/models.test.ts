@@ -5,6 +5,7 @@ import {
   isSecretReference,
   secretReferenceValue,
 } from "../../../../src/backend/core/scoping/models";
+import { describe, it, expect } from "vitest";
 
 describe("scoping models: secret references", () => {
   it("accepts a full ${credential:...} token as a secret reference", () => {

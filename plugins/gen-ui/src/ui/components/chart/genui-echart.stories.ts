@@ -1,9 +1,7 @@
 import { signal } from '@angular/core';
 import type { Meta, StoryObj } from '@storybook/angular-vite';
-import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import * as echarts from 'echarts';
-import { GenuiAssetLoaderService, DcfHarnessGenUiChartComponent, type GenuiEChart, type GenuiNode } from '@decaf-ts/harness-genui/ui';
+import { DcfHarnessGenUiChartComponent, type GenuiEChart, type GenuiNode } from '@decaf-ts/harness-genui/ui';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
@@ -11,17 +9,13 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 /**
  * @module stories/gen-ui/genui-echart
  * @description Storybook stories for `DcfHarnessGenUiChartComponent` (`ngx-decaf-harness-gen-ui-chart`).
- * @summary Covers the named chart presets (`bar`, `pie`, `funnel`, `gauge`, `radar`, `scatter`,
- * `sankey`, `graph`, `heatmap`, `treemap`, `wordCloud`, `bigline`, `area`, `line`), a raw sanitized
- * `option` node, the localized failure state, instance disposal on destroy through a story toggle,
- * and the closing `Dark mode` story — it enters in dark and carries the in-canvas theme toggle.
- * The ECharts engine is injected through `GenuiAssetLoaderService` so no network asset is fetched.
+ * @summary Covers the chart presets drawn with the ApexCharts components of the library (`bar`, `pie`,
+ * `funnel`, `gauge`, `radar`, `scatter`, `heatmap`, `treemap`, `bigline`, `area`, `line`), the presets the
+ * chart does not draw and shows as a table of the values (`sankey`, `graph`, `wordCloud`), a node with only
+ * a raw `option`, which shows the unsupported notice, a node with no data, which shows the empty notice,
+ * removal through a story toggle, and the closing `Dark mode` story — it enters in dark and carries the
+ * in-canvas theme toggle.
  */
-const echartsLoader = { provide: GenuiAssetLoaderService, useValue: { load: async () => echarts } };
-const failingLoader = {
-  provide: GenuiAssetLoaderService,
-  useValue: { load: async () => Promise.reject(new globalThis.Error('ECharts asset unavailable')) },
-};
 
 const DATA = [
   { label: 'Jan', value: 12 },
@@ -50,7 +44,7 @@ function presetNode(preset: string, title: string): GenuiNode {
 const meta: Meta<DcfHarnessGenUiChartComponent> = {
   title: 'Libraries/Gen UI/Echart',
   component: DcfHarnessGenUiChartComponent,
-  ...getStoryMeta([DcfThemeToggleButtonComponent], [echartsLoader], {
+  ...getStoryMeta([DcfThemeToggleButtonComponent], [], {
     argTypes: {
       node: { control: false },
       state: { control: false },
@@ -66,11 +60,8 @@ type Story = StoryObj<DcfHarnessGenUiChartComponent>;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    const title = canvasElement.querySelector('.genui-echart__title') as HTMLElement | null;
-    expect(title?.textContent?.trim()).toBe('Monthly sessions');
-    const host = canvasElement.querySelector('.genui-echart') as HTMLElement | null;
-    expect(host).not.toBeNull();
-    expect(host?.getAttribute('role')).toBe('img');
+    await waitFor(() => expect(canvasElement.querySelector('ngx-decaf-apex-bar-chart')).not.toBeNull());
+    expect(canvasElement.querySelector('[data-testid="genui-echart"] table')).toBeNull();
   },
 };
 
@@ -87,11 +78,11 @@ export const Presets: Story = {
         presetNode('gauge', 'Gauge'),
         presetNode('radar', 'Radar'),
         presetNode('scatter', 'Scatter'),
-        presetNode('sankey', 'Sankey'),
-        presetNode('graph', 'Graph'),
+        presetNode('sankey', 'Sankey (table)'),
+        presetNode('graph', 'Graph (table)'),
         presetNode('heatmap', 'Heatmap'),
         presetNode('treemap', 'Treemap'),
-        presetNode('wordCloud', 'Word cloud'),
+        presetNode('wordCloud', 'Word cloud (table)'),
         presetNode('bigline', 'Big line'),
       ],
     },
@@ -112,7 +103,7 @@ export const Options: Story = {
   args: {
     node: {
       type: 'echart',
-      title: 'Authored raw option',
+      title: 'Authored raw option (not drawn)',
       height: 220,
       option: {
         tooltip: { trigger: 'axis' },
@@ -127,11 +118,12 @@ export const Options: Story = {
 
 export const Error: Story = {
   name: 'Error',
-  decorators: [
-    applicationConfig({
-      providers: [failingLoader],
-    }),
-  ],
+  args: {
+    node: { type: 'echart', title: 'No data to draw', data: [] } as GenuiNode,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="empty"]')).not.toBeNull());
+  },
 };
 
 export const Dispose: Story = {

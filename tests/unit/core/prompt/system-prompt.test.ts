@@ -9,6 +9,7 @@ import {
 } from "../../../../src/backend/core/prompt/SystemPromptService";
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection, nextTick } from "../helpers";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("SystemPromptService", () => {
   let bus: EventBus;

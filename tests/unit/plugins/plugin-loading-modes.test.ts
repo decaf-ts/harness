@@ -11,6 +11,7 @@ import {
   writeBundlePlugin,
   writeEntryPlugin,
 } from "./fixture-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const CREATOR_PLUGIN = "@decaf-ts/harness-creator";
 

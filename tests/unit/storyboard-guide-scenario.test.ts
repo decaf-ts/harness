@@ -14,6 +14,7 @@
 
 import { existsSync } from "fs";
 import { resolve } from "path";
+import { describe, it, expect, beforeAll } from "vitest";
 
 const UMBRELLA_ROOT = resolve(__dirname, "../../..");
 const SIBLING_FOR_ANGULAR = resolve(

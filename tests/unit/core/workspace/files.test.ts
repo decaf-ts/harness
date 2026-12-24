@@ -14,6 +14,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("WorkspaceFiles bounded reads, lists and metadata (real workspace)", () => {
   const reporter = installReporter("unit-workspace-files");

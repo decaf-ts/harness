@@ -9,6 +9,7 @@ import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/W
 import { resolveSessionWorkspaceRoot } from "../../../../plugins/files/src/backend/workspace-root";
 import { filesBundle } from "../../../../plugins/files/src/backend/bundle";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 function resetService(key: string): void {
   const cache = (
@@ -153,7 +154,7 @@ describe("files plugin session workspace resolution (B2)", () => {
       (request: any, next: (value?: any) => any) => Promise<unknown> | unknown
     > = [];
     const fakeSettings = {
-      get: jest.fn(async () => ({
+      get: vi.fn(async () => ({
         enabled: true,
         ignoreFiles: [],
         workspaceIgnoreFiles: [],
@@ -161,7 +162,7 @@ describe("files plugin session workspace resolution (B2)", () => {
       })),
     };
     const originalGet = Service.get.bind(Service);
-    const spy = jest.spyOn(Service, "get").mockImplementation(((
+    const spy = vi.spyOn(Service, "get").mockImplementation(((
       name: string,
     ) => {
       if (name === "harness-files-settings") return fakeSettings as any;
@@ -177,7 +178,7 @@ describe("files plugin session workspace resolution (B2)", () => {
           settings: () => ({ workspaceRoot: fallbackRoot }),
         },
         sessions: {
-          getSession: jest.fn(async (sessionId: string) => ({
+          getSession: vi.fn(async (sessionId: string) => ({
             sessionId,
             workspaceId: "workspace-missing",
           })),
@@ -226,7 +227,7 @@ describe("files plugin session workspace resolution (B2)", () => {
       (request: any, next: (value?: any) => any) => Promise<unknown> | unknown
     > = [];
     const fakeSettings = {
-      get: jest.fn(async () => ({
+      get: vi.fn(async () => ({
         enabled: true,
         ignoreFiles: [],
         workspaceIgnoreFiles: [],
@@ -234,7 +235,7 @@ describe("files plugin session workspace resolution (B2)", () => {
       })),
     };
     const originalGet = Service.get.bind(Service);
-    const spy = jest.spyOn(Service, "get").mockImplementation(((
+    const spy = vi.spyOn(Service, "get").mockImplementation(((
       name: string,
     ) => {
       if (name === "harness-files-settings") return fakeSettings as any;
@@ -250,7 +251,7 @@ describe("files plugin session workspace resolution (B2)", () => {
           settings: () => ({ workspaceRoot: fallbackRoot }),
         },
         sessions: {
-          getSession: jest.fn(async (sessionId: string) => ({
+          getSession: vi.fn(async (sessionId: string) => ({
             sessionId,
             workspaceId: created.workspace.workspaceId,
           })),

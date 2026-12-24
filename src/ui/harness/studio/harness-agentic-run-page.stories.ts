@@ -30,6 +30,7 @@ const STREAM_BODY = [
   'event: agentic/run-end',
   'data: {"type":"agentic/run-end","runId":"run-agentic-1","payload":{"status":"done","usage":{"inputTokens":1240,"outputTokens":480,"totalTokens":1720},"budgetExceeded":true}}',
   '',
+  '',
 ].join('\n');
 
 const STREAM_URL = `data:text/event-stream,${encodeURIComponent(STREAM_BODY)}`;
@@ -37,6 +38,7 @@ const STREAM_URL = `data:text/event-stream,${encodeURIComponent(STREAM_BODY)}`;
 const OPEN_STREAM_BODY = [
   'event: agentic/run-start',
   'data: {"type":"agentic/run-start","runId":"run-agentic-1","sessionId":"session-ops-1"}',
+  '',
   '',
 ].join('\n');
 
@@ -108,12 +110,12 @@ export const StartRun: Story = {
   ],
   play: async ({ canvasElement }) => {
     const request = await waitFor(() => {
-      const textarea = canvasElement.querySelector('[data-testid="agentic-request"]') as HTMLTextAreaElement | null;
+      const textarea = canvasElement.querySelector('[data-testid="agentic-request"] textarea') as HTMLTextAreaElement | null;
       expect(textarea).not.toBeNull();
       return textarea as HTMLTextAreaElement;
     });
     await userEvent.type(request, 'Summarise the open tickets.');
-    const run = canvasElement.querySelector('[data-testid="agentic-run"]') as HTMLButtonElement;
+    const run = canvasElement.querySelector('[data-testid="agentic-run"] button') as HTMLButtonElement;
     await waitFor(() => expect(run.disabled).toBe(false));
     await userEvent.click(run);
     await waitFor(() => {
@@ -135,7 +137,7 @@ export const StopRun: Story = {
   ],
   play: async ({ canvasElement }) => {
     const stop = await waitFor(() => {
-      const button = canvasElement.querySelector('[data-testid="agentic-stop"]') as HTMLButtonElement | null;
+      const button = canvasElement.querySelector('[data-testid="agentic-stop"] button') as HTMLButtonElement | null;
       expect(button?.disabled).toBe(false);
       return button as HTMLButtonElement;
     });
@@ -156,8 +158,8 @@ export const HierarchyRun: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => {
       expect(canvasElement.querySelector('[data-testid="agentic-hierarchy"]')?.textContent).toContain('Operations Pod');
-      const orchestrator = canvasElement.querySelector('[data-testid="agentic-orchestrator"]') as HTMLSelectElement | null;
-      expect(orchestrator?.value).toBe('ops-orchestrator');
+      const orchestrator = canvasElement.querySelector('[data-testid="agentic-orchestrator"] [role="combobox"]');
+      expect(orchestrator?.textContent).toContain('Ops Orchestrator');
     });
   },
 };

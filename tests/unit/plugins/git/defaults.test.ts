@@ -18,6 +18,7 @@ import {
   isGitRevision,
   isRelativePath,
 } from "../../../../plugins/git/src/shared/contracts";
+import { describe, it, expect } from "vitest";
 
 function manifest(): Record<string, any> {
   return JSON.parse(

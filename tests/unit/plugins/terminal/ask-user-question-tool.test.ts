@@ -14,6 +14,7 @@ import {
   resetTerminalServices,
   type TerminalUnitContext,
 } from "./support";
+import { describe, it, expect, beforeEach, beforeAll } from "vitest";
 
 function execution(sessionId: string) {
   return {

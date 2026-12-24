@@ -11,6 +11,7 @@ import {
   scrubSensitivePatterns,
 } from "../../../../src/backend/core/llm/redaction";
 import { ContributionRegistry } from "../../../../src/backend/plugins/contributions/ContributionRegistry";
+import { describe, it, expect } from "vitest";
 
 describe("AI-plane security fixes (SAA-3264)", () => {
   describe("F1: secret settings are never republished", () => {

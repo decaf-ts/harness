@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join, posix } from "node:path";
 import ts from "typescript";
+import { describe, it, expect } from "vitest";
 
 /** Source files by path relative to `plugins/browser/src`. */
 type Sources = Record<string, string>;

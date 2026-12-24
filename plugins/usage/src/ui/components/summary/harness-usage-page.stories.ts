@@ -7,7 +7,7 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 
 /**
  * @module stories/harness-usage-page
- * @description Storybook stories for `DcfHarnessUsageSummaryComponent` (`ngx-decaf-harness-usage-page`).
+ * @description Storybook stories for `DcfHarnessUsageSummaryComponent` (`ngx-decaf-harness-usage-summary`).
  * @summary Covers populated cost rows with per-currency totals, catalog-provided usage widgets,
  * explicit raw usage widgets, both scenario datasets, multi-currency aggregation, loading and
  * error states, the empty state, and the closing `Dark mode` story.
@@ -131,7 +131,7 @@ export const DarkMode: Story = {
   render: (args) => ({
     props: args,
     template: darkModeTemplate(
-      '<ngx-decaf-harness-usage-page [rows]="rows" [catalog]="catalog" [usageWidgets]="usageWidgets" [loading]="loading" [error]="error"></ngx-decaf-harness-usage-page>',
+      '<ngx-decaf-harness-usage-summary [rows]="rows" [catalog]="catalog" [usageWidgets]="usageWidgets" [loading]="loading" [error]="error"></ngx-decaf-harness-usage-summary>',
       'Usage Page Theme Colors'
     ).template,
   }),

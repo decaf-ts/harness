@@ -10,6 +10,7 @@ import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir, waitFor } from "../core/tools/support";
 import { resetPluginLoader } from "./wp2-support";
+import { describe, it, expect } from "vitest";
 
 interface LockHarness {
   loader: PluginLoaderService;

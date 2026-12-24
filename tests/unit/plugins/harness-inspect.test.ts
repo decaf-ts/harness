@@ -22,6 +22,7 @@ import {
   removeDir,
   tempDir,
 } from "../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("harness_inspect: read-only live snapshot shape", () => {
   let workspaceRoot: string;

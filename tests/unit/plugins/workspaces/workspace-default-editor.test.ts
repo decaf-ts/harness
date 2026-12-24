@@ -9,6 +9,7 @@ import {
   getEditorOptions,
   setEditorOptionsFromApps,
 } from "../../../../plugins/workspaces/src/shared/models/WorkspaceSettings";
+import { describe, test, expect } from "vitest";
 
 describe("Workspace settings Default editor", () => {
   test("C15 the workspace form lists only discovered editors", () => {

@@ -9,6 +9,7 @@ import {
   submitReport,
   tempDir,
 } from "../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const log = {
   info: () => undefined,

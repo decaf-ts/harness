@@ -9,6 +9,7 @@ import {
 import type { CostRow } from "../../../../src/backend/core/cost/CostRow";
 import type { LlmModelProviderDescriptor } from "../../../../src/backend/core/ai/models";
 import { nextTick } from "../helpers";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const DEEPSEEK: LlmModelProviderDescriptor = {
   id: "deepseek",
@@ -70,7 +71,7 @@ describe("CostService (unit)", () => {
     bus.register(COST_ROW_EVENT_TYPE, "emit", (row: CostRow) => {
       frames.push(row);
     });
-    sessions = { append: jest.fn(async () => undefined) } as unknown as SessionLogService;
+    sessions = { append: vi.fn(async () => undefined) } as unknown as SessionLogService;
     service = new CostService();
     service.initialize({ bus, sessions, providers: [DEEPSEEK] });
   });

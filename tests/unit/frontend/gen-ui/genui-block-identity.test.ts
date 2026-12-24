@@ -1,4 +1,5 @@
 import { genuiTextBlockId } from "../../../../plugins/gen-ui/src/ui/helpers/fence";
+import { describe, it, expect } from "vitest";
 
 const fence = (payload: Record<string, unknown>, language = "decaf-ui"): string =>
   ["```" + language, JSON.stringify(payload), "```"].join("\n");

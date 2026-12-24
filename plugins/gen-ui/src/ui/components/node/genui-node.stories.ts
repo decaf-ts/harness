@@ -86,7 +86,7 @@ type Story = StoryObj<DcfHarnessGenUiNodeComponent>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const text = canvasElement.querySelector('.genui-text') as HTMLElement | null;
+      const text = canvasElement.querySelector('[data-testid="genui-text"]') as HTMLElement | null;
       expect(text?.textContent).toContain('GenUI renders this text node.');
     });
   },
@@ -134,9 +134,9 @@ export const Gated: Story = {
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const gate = canvasElement.querySelector('.genui-node__gate') as HTMLElement | null;
+      const gate = canvasElement.querySelector('[data-testid="genui-node-gate"]') as HTMLElement | null;
       expect(gate?.textContent).toContain('Not available yet');
-      expect(canvasElement.querySelector('.genui-node')?.getAttribute('aria-disabled')).toBe('true');
+      expect(canvasElement.querySelector('[data-testid="genui-node"]')?.getAttribute('aria-disabled')).toBe('true');
     });
   },
 };
@@ -148,7 +148,7 @@ export const Fallback: Story = {
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const fallback = canvasElement.querySelector('.genui-fallback') as HTMLElement | null;
+      const fallback = canvasElement.querySelector('[data-testid="genui-fallback"]') as HTMLElement | null;
       expect(fallback?.textContent).toContain('Unsupported component: unknown-widget');
     });
   },

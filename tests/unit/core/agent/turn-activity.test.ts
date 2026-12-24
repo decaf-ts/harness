@@ -18,6 +18,7 @@ import {
   turnTelemetryByMessage,
 } from "../../../../src/ui/harness/workspaces/workspace-turn-state";
 import type { WorkspaceLiveFrame } from "../../../../src/ui/harness/workspaces/workspace-turn-state";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("Agent turn activity events", () => {
   let bus: EventBus;

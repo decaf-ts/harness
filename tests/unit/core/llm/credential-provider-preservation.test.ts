@@ -10,6 +10,7 @@ import {
 } from "../../../../src/backend/core/credentials";
 import { ScopeError } from "../../../../src/backend/core/scoping/errors";
 import { LlmServiceError } from "../../../../src/shared/errors";
+import { describe, it, expect, vi } from "vitest";
 
 const BASE_URL = "https://api.deepseek.com";
 const MODEL = "deepseek-chat";
@@ -79,7 +80,7 @@ describe("credentialProvider preservation on the LLM chat path", () => {
 
   it("resolves the boot-time reference through resolveForProvider with the preserved provider id", async () => {
     const { resolver, providerIds, resolveCalls } = recordingResolver();
-    const fetchImpl = jest.fn();
+    const fetchImpl = vi.fn();
     const service = new ChatCompletionsLlmService();
 
     await service.boot(
@@ -110,7 +111,7 @@ describe("credentialProvider preservation on the LLM chat path", () => {
         );
       },
     });
-    const fetchImpl = jest.fn();
+    const fetchImpl = vi.fn();
     const service = new ChatCompletionsLlmService();
 
     await service.boot(
@@ -158,7 +159,7 @@ describe("credentialProvider preservation on the LLM chat path", () => {
         );
       },
     });
-    const fetchImpl = jest.fn();
+    const fetchImpl = vi.fn();
     const service = new ChatCompletionsLlmService();
 
     await expect(

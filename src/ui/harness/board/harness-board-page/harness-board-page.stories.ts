@@ -61,7 +61,7 @@ export const TaskDrawer: Story = {
 export const Intake: Story = {
   name: 'Intake',
   play: async ({ canvasElement }) => {
-    const intake = canvasElement.querySelector('[data-testid="board-intake-jira"]') as HTMLButtonElement | null;
+    const intake = canvasElement.querySelector('[data-testid="board-intake-jira"] button') as HTMLButtonElement | null;
     expect(intake).not.toBeNull();
     await userEvent.click(intake as HTMLButtonElement);
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="board-alert"]')).toBeNull());
@@ -81,7 +81,7 @@ export const IntakeError: Story = {
     }),
   ],
   play: async ({ canvasElement }) => {
-    const intake = canvasElement.querySelector('[data-testid="board-intake-jira"]') as HTMLButtonElement | null;
+    const intake = canvasElement.querySelector('[data-testid="board-intake-jira"] button') as HTMLButtonElement | null;
     expect(intake).not.toBeNull();
     await userEvent.click(intake as HTMLButtonElement);
     await waitFor(() => {

@@ -102,8 +102,8 @@ export const ReportedError: Story = {
         source: frame?.contentWindow ?? null,
       })
     );
-    await waitFor(() => expect(canvasElement.querySelector('.genui-visual__error')).not.toBeNull());
-    expect(canvasElement.querySelector('.genui-visual__error')?.textContent).toContain('Fragment script failed');
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="error"]')).not.toBeNull());
+    expect(canvasElement.querySelector('[data-slot="error"]')?.textContent).toContain('Fragment script failed');
   },
 };
 

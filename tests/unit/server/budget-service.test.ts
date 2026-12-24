@@ -15,8 +15,9 @@ import {
   newReport,
   submitReport,
 } from "../core/tools/support";
+import { describe, vi, type Mock } from "vitest";
 
-jest.setTimeout(20000);
+vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 });
 
 interface FakeCostRow {
   projectId?: string;
@@ -28,7 +29,7 @@ interface FakeCostRow {
 interface BudgetHarness {
   service: BudgetService;
   values: Record<string, any>;
-  update: jest.Mock;
+  update: Mock;
   setValues(next: Record<string, any>): void;
   setRows(next: FakeCostRow[]): void;
   setTotals(next: { totalCost: number; currency: string }): void;
@@ -69,7 +70,7 @@ function harness(
   let totals = options.totals ?? { totalCost: 0, currency: "USD" };
   const withCost = options.withCost !== false;
 
-  const update = jest.fn(async (patch: Record<string, any>) => {
+  const update = vi.fn(async (patch: Record<string, any>) => {
     values = { ...values, ...(patch ?? {}) };
     return { id: "global", values, updatedAt: new Date() };
   });

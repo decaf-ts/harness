@@ -9,6 +9,7 @@ import {
   PROVIDER_REPLAY_FIELD,
   withoutProviderReplay,
 } from "../../../../src/shared/session/models";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const replay = { providerId: "p", format: "f", model: "m", parts: [{ secret: "SIGNED-BLOB" }] };
 const assistant = { id: "a1", role: "assistant" as const, content: "hello", providerReplay: replay };

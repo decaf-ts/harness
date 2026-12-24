@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_PATH = join(REPO_ROOT, "bin", "pre-push-clean.mjs");

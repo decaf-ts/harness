@@ -4,6 +4,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
 const UI = "plugins/gen-ui/src/ui";
@@ -28,7 +29,7 @@ describe("the generated UI in its plugin", () => {
   it("GU37: the core UI folder and its alias are gone and nothing imports them", () => {
     const sources = ["src", "plugins", "tests/unit", "tests/integration"]
       .flatMap(files)
-      .concat("jest.config.cjs")
+      .concat("jest.config.cjs", "vitest.config.ts")
       .filter((file) => /\.(ts|json|cjs)$/.test(file) && !file.startsWith("tests/fixtures/") && !file.includes("/.angular/"));
     const imports = /(?:from|import\()\s*["'](?:@harness\/gen-ui|(?:\.\.\/)+(?:src\/)?(?:ui\/)?gen-ui\/)|["']@harness\/gen-ui["']\s*:|\^@harness\/gen-ui/;
     expect(sources.filter((file) => imports.test(read(file)))).toEqual([]);

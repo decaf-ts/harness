@@ -13,6 +13,7 @@ import {
 } from "../../../../plugins/files/src/shared/errors";
 import type { WorkspaceFilesEncoding } from "../../../../plugins/files/src/shared/workspace-files";
 import { testWorkspace, type TestWorkspace } from "./content-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const ENCODINGS: readonly WorkspaceFilesEncoding[] = [
   "utf8", "utf8-bom", "utf16le", "utf16le-bom", "utf16be", "utf16be-bom",

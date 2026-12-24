@@ -15,6 +15,7 @@ import { terminalBundle } from "../../../plugins/terminal/src/backend/bundle";
 import { TerminalSettingsController } from "../../../plugins/terminal/src/backend/http/TerminalSettingsController";
 import { removeDir, tempDir } from "../core/tools/support";
 import { resetPluginLoader } from "./wp2-support";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 const NAME = "settings-fixture";
 const DECLARED = { id: "fixture.settings", title: "Fixture", description: "From the manifest", order: 7 };
@@ -101,7 +102,7 @@ export const bundles = [{ name: "fixture", register(ctx) {
   });
 
   it("the terminal settings routes stay mounted after the plugin is off", () => {
-    const registerController = jest.fn(() => () => undefined);
+    const registerController = vi.fn(() => () => undefined);
     void terminalBundle.registerAlways?.({ registerController, effect: () => undefined } as never);
     expect(registerController).toHaveBeenCalledWith(TerminalSettingsController, { always: true });
   });

@@ -6,6 +6,7 @@ import { BrowserRuntimeService } from "../../../../../plugins/browser/src/backen
 import { BrowserSettingsService } from "../../../../../plugins/browser/src/backend/services/BrowserSettingsService";
 import type { IBrowserSettings } from "../../../../../plugins/browser/src/shared/index";
 import { eventually, FakeDriver } from "./fakes";
+import { describe, it, expect } from "vitest";
 
 /** An activation over a pretended harness, with the stored settings given. */
 async function activate(stored: Partial<IBrowserSettings> = {}) {

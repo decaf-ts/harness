@@ -4,6 +4,7 @@ import { mkdir, readdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import { removeDir, tempDir } from "../core/tools/support";
+import { describe, it, expect } from "vitest";
 
 /** Creates a cache folder, optionally used by `pids` and last touched hours ago. */
 async function folder(

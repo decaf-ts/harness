@@ -5,6 +5,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const plugins = join(process.cwd(), "plugins");
 const own = join("core", "src", "ui", "components", "settings", "empty");

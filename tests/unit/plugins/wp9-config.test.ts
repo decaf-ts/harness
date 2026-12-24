@@ -23,6 +23,7 @@ import {
   tempDir,
   toolCall,
 } from "../core/tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const REDACTED = "***redacted***";
 const DEFAULT_SECRET = "sk-default-secret-1234567890";

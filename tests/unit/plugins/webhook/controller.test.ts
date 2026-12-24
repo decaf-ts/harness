@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { createGithubWebhookController } from "../../../../plugins/webhook/src/backend/github/GithubWebhookController";
+import { describe, it, expect } from "vitest";
 
 function signBody(secret: string, body: string): string {
   return `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;

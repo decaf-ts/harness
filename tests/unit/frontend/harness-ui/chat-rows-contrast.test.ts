@@ -6,6 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const TOKENS = readFileSync(resolve(__dirname, "../../../../src/ui/harness/styles/tokens.css"), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,

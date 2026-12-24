@@ -22,6 +22,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 function boundaryEvent(
   seq: number,

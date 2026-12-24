@@ -16,6 +16,7 @@ import {
   importCommands,
   scanCommandImports,
 } from "../../../../plugins/commands/src/backend/importer";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 let root: string;
 const dirs = () => ({ globalDir: join(root, "home", "commands") });

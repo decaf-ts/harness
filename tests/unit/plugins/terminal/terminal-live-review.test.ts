@@ -18,6 +18,7 @@ import { terminalBundle } from "../../../../plugins/terminal/src/backend/bundle"
 import type { TerminalBundleContext } from "../../../../plugins/terminal/src/shared/contracts";
 import type { TerminalStreamEvent } from "../../../../plugins/terminal/src/shared/live";
 import { bootTerminalUnit, resetTerminalServices } from "./support";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from "vitest";
 
 function fakeNodePty() {
   const ptys: Array<{ paused: boolean; killed: boolean; data(text: string): void }> = [];
@@ -135,7 +136,7 @@ describe("terminal live review", () => {
       const disposers: Array<() => void> = [];
       const undo = () => () => undefined;
       const find = Service.get.bind(Service);
-      const get = jest
+      const get = vi
         .spyOn(Service, "get")
         .mockImplementation(((key: any) => (key === "harness-terminal-live" ? live : find(key))) as any);
       await terminalBundle.register({
@@ -230,7 +231,7 @@ describe("terminal live review", () => {
       dead.pause();
       await live.attach("dead", { id: "t2" });
       let cut = false;
-      const drop = jest.spyOn(live as any, "drop").mockImplementation(() => (cut = true));
+      const drop = vi.spyOn(live as any, "drop").mockImplementation(() => (cut = true));
       ptys[1].data("x".repeat(24 << 20));
       await delay(2000);
       expect(cut).toBe(true);
@@ -258,7 +259,7 @@ describe("terminal live review", () => {
     const tools = createTerminalTools(live);
     const tool = (name: string) => tools.find((item) => item.name === name)!;
     const context = { sessionId: "s", workspaceRoot: root, workingDirectory: root };
-    const logged = jest.spyOn(live as any, "logCtx");
+    const logged = vi.spyOn(live as any, "logCtx");
     const made = await tool("terminal_create").execute({ title: "build", command: "" }, context);
     expect(logged.mock.calls.map((call) => call[1])).toContain("resolveShellArgv");
     const uuid = made.meta!.uuid as string;
@@ -286,10 +287,10 @@ describe("terminal live review", () => {
   /** The model service of the core, asked for the credential variables. */
   const withCatalogue = (run: () => void) => {
     const selector = new LlmSelector();
-    jest.spyOn(selector, "providers").mockReturnValue([
+    vi.spyOn(selector, "providers").mockReturnValue([
       { id: "zed", settings: { fields: [{ key: "apiKey", envVar: "ZED_PROVIDER" }] } },
     ] as any);
-    const get = jest
+    const get = vi
       .spyOn(Service, "get")
       .mockImplementation(((name: string) => (name === "harness-llm" ? selector : undefined)) as any);
     try {
@@ -318,7 +319,7 @@ describe("terminal live review", () => {
       expect(Object.keys(buildTerminalEnvironment(source)).sort()).toEqual(["COLORTERM", "PATH", "TERM"]);
     });
     // Without anyone to name the variables, nothing secret reaches the user's shell either.
-    const none = jest.spyOn(Service, "get").mockImplementation((() => {
+    const none = vi.spyOn(Service, "get").mockImplementation((() => {
       throw new Error("no model service");
     }) as any);
     expect(Object.keys(buildTerminalEnvironment(source, {}, "user")).sort()).toEqual(["COLORTERM", "PATH", "TERM"]);

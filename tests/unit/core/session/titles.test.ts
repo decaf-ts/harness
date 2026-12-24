@@ -26,6 +26,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const SESSION_ID = "title-session";
 

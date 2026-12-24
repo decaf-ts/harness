@@ -8,6 +8,7 @@ import { resolveBrowserConfig } from "../../../../../plugins/browser/src/backend
 import { BrowserRuntimeService } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
 import { ChromeResolverService } from "../../../../../plugins/browser/src/backend/services/ChromeResolverService";
 import { eventually, FakeDriver, FakePage, launchConfig, type Reply } from "./fakes";
+import { describe, it, expect, vi } from "vitest";
 
 const OPEN = { t: "open", url: "", w: 800, h: 600, dpr: 1 } as const;
 
@@ -87,7 +88,7 @@ class GatedDriver extends FakeDriver {
       browser.newPage = async () => {
         const page = await create();
         const goto = page.goto.bind(page);
-        page.goto = jest.fn(async (url: string, options?: { waitUntil?: "domcontentloaded" }) => {
+        page.goto = vi.fn(async (url: string, options?: { waitUntil?: "domcontentloaded" }) => {
           this.reached();
           await this.step.wait();
           return goto(url, options);
@@ -124,7 +125,7 @@ describe("a view that ends while it is opening", () => {
   it.each(ENDS)("[C44] starts no browser when the %s during a restart wait", async (end) => {
     const restart = gate();
     const { registry, runtime, agent, own, attach, ends } = world();
-    jest.spyOn(runtime, "settled").mockImplementation(restart.wait);
+    vi.spyOn(runtime, "settled").mockImplementation(restart.wait);
     attach("s1");
     const opening = registry.open("v1", OPEN);
     await settle();
@@ -133,7 +134,7 @@ describe("a view that ends while it is opening", () => {
     await opening;
     await settle();
     expect([...own.launches, ...agent.launches]).toHaveLength(0);
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it("[C44] starts no browser when it is closed while the executable is looked for", async () => {
@@ -154,7 +155,7 @@ describe("a view that ends while it is opening", () => {
   it.each(ENDS)("[C44] leaves the agent's browser alone when the %s during a restart wait", async (end) => {
     const restart = gate();
     const { registry, runtime, attach, ends } = world();
-    jest.spyOn(runtime, "settled").mockImplementation(restart.wait);
+    vi.spyOn(runtime, "settled").mockImplementation(restart.wait);
     const manager = runtime.getManager("s1");
     await manager.newTab();
     attach("s1");
@@ -163,7 +164,7 @@ describe("a view that ends while it is opening", () => {
     await ends[end]();
     restart.open();
     await opening;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     expect(followers(manager)).toBe(0);
     expect(manager.listTabs()).toHaveLength(1);
     await runtime.dispose();

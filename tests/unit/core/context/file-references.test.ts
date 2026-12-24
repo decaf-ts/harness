@@ -16,6 +16,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, it, expect, afterEach } from "vitest";
 
 describe("FileReferenceLoader", () => {
   const reporter = installReporter("unit-context-file-references");

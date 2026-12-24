@@ -50,6 +50,7 @@ import {
   sdkAppBundle,
   webAppBundle,
 } from "../../../src/backend/plugins/builtin/profiles";
+import { describe, it, expect } from "vitest";
 
 const HARNESS_ROOT = join(__dirname, "..", "..", "..");
 const TESTS_ROOT = join(HARNESS_ROOT, "tests");

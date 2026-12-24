@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 // These must be assigned before the CLI (and therefore the immutable server
 // environment) module is first evaluated, so the test proves the environment

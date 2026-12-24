@@ -10,6 +10,7 @@ import {
   generalSettingsPatch,
   generalSettingsValues,
 } from "../../../../plugins/core/src/shared/settings";
+import { describe, test, expect, beforeEach, afterEach, beforeAll, vi, type Mock, type MockInstance } from "vitest";
 
 describe("general settings rules", () => {
   test("fills what is missing and keeps what is valid", () => {
@@ -62,17 +63,17 @@ describe("general settings rules", () => {
 });
 
 describe("GeneralSettingsService", () => {
-  let host: jest.Mock;
+  let host: Mock;
   let service: GeneralSettingsService;
-  let lookup: jest.SpyInstance;
+  let lookup: MockInstance;
 
   beforeAll(() => {
     new RamAdapter({ user: "harness" }, "general-settings");
     Adapter.setCurrent("general-settings");
   });
   beforeEach(() => {
-    host = jest.fn(async () => ({ values: {} }));
-    lookup = jest.spyOn(Service, "get").mockReturnValue({ get: host } as never);
+    host = vi.fn(async () => ({ values: {} }));
+    lookup = vi.spyOn(Service, "get").mockReturnValue({ get: host } as never);
     service = new GeneralSettingsService();
   });
   afterEach(async () => {

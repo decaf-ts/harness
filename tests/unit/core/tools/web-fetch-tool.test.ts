@@ -6,6 +6,7 @@ import type {
 } from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
 import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
+import { describe, it, expect } from "vitest";
 
 const context: ToolExecutionContext = {
   sessionId: "web-fetch-unit",

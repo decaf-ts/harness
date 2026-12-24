@@ -6,6 +6,7 @@ import {
   classifyTool,
 } from "../../../../src/backend/core/interaction/PermissionPresetService";
 import type { PresetDecision } from "../../../../src/backend/core/interaction/types";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const PRESETS = ["read-only", "workspace-write", "danger-full-access"] as const;
 

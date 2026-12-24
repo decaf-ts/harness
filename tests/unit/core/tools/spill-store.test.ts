@@ -16,6 +16,7 @@ import {
   SpillTool,
 } from "../../../../src/backend/core/tools/builtin/spill.tool";
 import { removeDir, tempDir } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function storeWith(
   root: string,

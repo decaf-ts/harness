@@ -11,6 +11,7 @@ import {
   type InstallDownload,
   type InstallPlan,
 } from "../../../../src/backend/core/externals";
+import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from "vitest";
 
 const home = mkdtempSync(join(tmpdir(), "harness-installer-"));
 const sha256 = (bytes: string | Buffer): string => createHash("sha256").update(bytes).digest("hex");
@@ -276,12 +277,12 @@ describe("external installer", () => {
   });
 
   it("C12 waits for a long system install", async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       let fake = system("ID=debian\n");
       installer.start("sys");
       await flush();
-      await jest.advanceTimersByTimeAsync(5 * 60_000);
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
       expect((await installer.state("sys")).state).toBe("authorizing");
       fake.calls[0]?.child.emit("close", 0);
       await flush();
@@ -289,11 +290,11 @@ describe("external installer", () => {
       fake = system("ID=debian\n");
       installer.start("sys");
       await flush();
-      await jest.advanceTimersByTimeAsync(30 * 60_000);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
       await flush();
       expect(await installer.state("sys")).toMatchObject({ state: "failed", code: "failed" });
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 

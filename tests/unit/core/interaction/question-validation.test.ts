@@ -8,6 +8,7 @@ import { InteractionService } from "../../../../src/backend/core/interaction/Int
 import type { InteractionQuestion } from "../../../../src/backend/core/interaction/types";
 import { captureRejection } from "../helpers";
 import { bootInteractionUnit } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const QUESTIONS: InteractionQuestion[] = [
   {

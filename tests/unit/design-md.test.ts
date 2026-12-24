@@ -6,6 +6,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../..");
 const DESIGN = join(ROOT, "workdocs/ai/design/DESIGN.md");

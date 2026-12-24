@@ -76,8 +76,8 @@ type Story = StoryObj<DcfHarnessGenUiFenceComponent>;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    const button = canvasElement.querySelector('.genui-button') as HTMLButtonElement | null;
-    const link = canvasElement.querySelector('.genui-link') as HTMLAnchorElement | null;
+    const button = canvasElement.querySelector('[data-testid="genui-button"] button') as HTMLButtonElement | null;
+    const link = canvasElement.querySelector('[data-testid="genui-node"] a[href]') as HTMLAnchorElement | null;
     expect(button).not.toBeNull();
     expect(link).not.toBeNull();
     const guard = (event: Event): void => event.preventDefault();
@@ -130,7 +130,7 @@ export const PanelRouted: Story = {
     ].join('\n'),
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.genui-fence__panel')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="panel"]')).not.toBeNull());
     expect(canvasElement.querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
   },
 };
@@ -141,7 +141,7 @@ export const Unresolved: Story = {
     text: ['```dsh-ui', '{"items":[ not json', '```'].join('\n'),
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.genui-fence__fallback')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="fallback"]')).not.toBeNull());
     expect(canvasElement.querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
   },
 };

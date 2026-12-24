@@ -14,6 +14,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 describe("InstructionContextLoader", () => {
   const reporter = installReporter("unit-context-instructions");

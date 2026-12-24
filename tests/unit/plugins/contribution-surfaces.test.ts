@@ -13,6 +13,7 @@ import { HarnessError } from "../../../src/shared/errors";
 import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
 import type { BundleContext } from "../../../src/backend/plugins/types";
+import { describe, it, expect, vi } from "vitest";
 
 const flush = (): Promise<void> =>
   new Promise<void>((resolve) => setImmediate(resolve));
@@ -42,22 +43,22 @@ function makeContextFixture(): ContextFixture {
     bus,
     registry: {} as never,
     sessions: {} as never,
-    tools: { register: jest.fn(disposer) },
+    tools: { register: vi.fn(disposer) },
     prompts: {
-      section: jest.fn(disposer),
-      addContext: jest.fn(disposer),
-      variable: jest.fn(disposer),
+      section: vi.fn(disposer),
+      addContext: vi.fn(disposer),
+      variable: vi.fn(disposer),
     },
-    skills: { registerProvider: jest.fn(disposer) },
+    skills: { registerProvider: vi.fn(disposer) },
     agents: {} as never,
-    llm: { registerProvider: jest.fn(disposer) },
+    llm: { registerProvider: vi.fn(disposer) },
     plugin: {} as never,
     effect(toDispose: () => void) {
       effects.push(toDispose);
     },
-    registerModel: jest.fn(disposer),
-    registerController: jest.fn(disposer),
-    registerRoute: jest.fn(disposer),
+    registerModel: vi.fn(disposer),
+    registerController: vi.fn(disposer),
+    registerRoute: vi.fn(disposer),
   } as unknown as BundleContext;
   return { base, catalog, effects };
 }

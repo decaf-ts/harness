@@ -19,6 +19,7 @@ import {
   PluginHttpRegistry,
   type PluginRouteDescriptor,
 } from "../../../src/backend/plugins/PluginHttpRegistry";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
 const CONTROLLER_PLUGIN = "@decaf-ts/harness-lifecycle-fixture";
 const CONTROLLER_PREFIX = "/lifecycle-probe";
@@ -35,18 +36,18 @@ interface FakeResponse {
   statusCode: number;
   headers: Record<string, string>;
   body?: unknown;
-  status: jest.Mock;
-  setHeader: jest.Mock;
-  end: jest.Mock;
+  status: Mock;
+  setHeader: Mock;
+  end: Mock;
 }
 
 function fakeResponse(): FakeResponse {
   const response: FakeResponse = {
     statusCode: 200,
     headers: {},
-    status: jest.fn(),
-    setHeader: jest.fn(),
-    end: jest.fn(),
+    status: vi.fn(),
+    setHeader: vi.fn(),
+    end: vi.fn(),
   };
   response.status.mockImplementation((code: number) => {
     response.statusCode = code;
@@ -74,7 +75,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     registry.registerController(CONTROLLER_PLUGIN, LifecycleProbeController);
 
     const whileEnabled = fakeResponse();
-    const enabledNext = jest.fn();
+    const enabledNext = vi.fn();
     registry.middleware(
       request(`${CONTROLLER_PREFIX}/ping`),
       whileEnabled,
@@ -87,7 +88,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     // request must 404 through the gate instead of reaching the controller.
     state = false;
     const disabled = fakeResponse();
-    const disabledNext = jest.fn();
+    const disabledNext = vi.fn();
     registry.middleware(
       request(`${CONTROLLER_PREFIX}/ping`),
       disabled,
@@ -102,7 +103,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     // restart and no re-registration.
     state = true;
     const reEnabled = fakeResponse();
-    const reEnabledNext = jest.fn();
+    const reEnabledNext = vi.fn();
     registry.middleware(
       request(`${CONTROLLER_PREFIX}/ping`),
       reEnabled,
@@ -115,7 +116,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     // controller must still answer 404 rather than leak through the gate.
     state = undefined;
     const removed = fakeResponse();
-    const removedNext = jest.fn();
+    const removedNext = vi.fn();
     registry.middleware(
       request(`${CONTROLLER_PREFIX}/ping`),
       removed,
@@ -131,14 +132,14 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     registry.registerController(CONTROLLER_PLUGIN, LifecycleProbeController);
 
     const other = fakeResponse();
-    const otherNext = jest.fn();
+    const otherNext = vi.fn();
     registry.middleware(request("/plugins"), other, otherNext);
     expect(otherNext).toHaveBeenCalledTimes(1);
     expect(other.status).not.toHaveBeenCalled();
 
     // A prefix-like sibling path is not under the controller root.
     const sibling = fakeResponse();
-    const siblingNext = jest.fn();
+    const siblingNext = vi.fn();
     registry.middleware(request("/lifecycle-probe-extra/ping"), sibling, siblingNext);
     expect(siblingNext).toHaveBeenCalledTimes(1);
     expect(sibling.status).not.toHaveBeenCalled();
@@ -147,7 +148,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
   it("serves a registerRoute descriptor only while enabled and removes it on dispose", () => {
     let state: boolean | undefined = true;
     const registry = new PluginHttpRegistry(() => state);
-    const handler = jest.fn((_request, response: FakeResponse) => {
+    const handler = vi.fn((_request, response: FakeResponse) => {
       response.statusCode = 200;
       response.setHeader("content-type", "text/plain; charset=utf-8");
       response.end("DUMMY PLUGIN OK");
@@ -160,7 +161,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     const dispose = registry.registerRoute(CONTROLLER_PLUGIN, descriptor);
 
     const live = fakeResponse();
-    const liveNext = jest.fn();
+    const liveNext = vi.fn();
     registry.middleware(request("/runtime-feature/ping"), live, liveNext);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(liveNext).not.toHaveBeenCalled();
@@ -170,7 +171,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     // Disabled plugin: the descriptor stays mounted but must not serve.
     state = false;
     const disabled = fakeResponse();
-    const disabledNext = jest.fn();
+    const disabledNext = vi.fn();
     registry.middleware(request("/runtime-feature/ping"), disabled, disabledNext);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(disabledNext).not.toHaveBeenCalled();
@@ -179,7 +180,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     // Re-enabled: serves without re-registration.
     state = true;
     const reEnabled = fakeResponse();
-    const reEnabledNext = jest.fn();
+    const reEnabledNext = vi.fn();
     registry.middleware(request("/runtime-feature/ping"), reEnabled, reEnabledNext);
     expect(handler).toHaveBeenCalledTimes(2);
     expect(reEnabledNext).not.toHaveBeenCalled();
@@ -188,7 +189,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     // Disposing the descriptor removes the route immediately.
     dispose();
     const afterDispose = fakeResponse();
-    const afterDisposeNext = jest.fn();
+    const afterDisposeNext = vi.fn();
     registry.middleware(
       request("/runtime-feature/ping"),
       afterDispose,
@@ -201,7 +202,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     // Disposal is idempotent.
     expect(() => dispose()).not.toThrow();
     const afterSecondDispose = fakeResponse();
-    const afterSecondDisposeNext = jest.fn();
+    const afterSecondDisposeNext = vi.fn();
     registry.middleware(
       request("/runtime-feature/ping"),
       afterSecondDispose,
@@ -214,7 +215,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
   it("normalises query strings, trailing slashes, and a method array on a route descriptor", () => {
     const state: boolean | undefined = true;
     const registry = new PluginHttpRegistry(() => state);
-    const handler = jest.fn((_request, response: FakeResponse) => {
+    const handler = vi.fn((_request, response: FakeResponse) => {
       response.statusCode = 200;
       response.end("ok");
     });
@@ -226,7 +227,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
 
     for (const method of ["GET", "POST"]) {
       const response = fakeResponse();
-      const next = jest.fn();
+      const next = vi.fn();
       registry.middleware(
         { url: `/runtime-feature/ping?probe=1#frag`, method },
         response,
@@ -238,7 +239,7 @@ describe("PluginHttpRegistry live loader lifecycle (SAA-3565)", () => {
     expect(handler).toHaveBeenCalledTimes(2);
 
     const unmatched = fakeResponse();
-    const unmatchedNext = jest.fn();
+    const unmatchedNext = vi.fn();
     registry.middleware(
       { url: "/runtime-feature/ping", method: "DELETE" },
       unmatched,
@@ -274,7 +275,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
   }
 
   function probeHandler(reply = "PROBE OK") {
-    return jest.fn((_request: unknown, response: FakeResponse) => {
+    return vi.fn((_request: unknown, response: FakeResponse) => {
       response.statusCode = 200;
       response.setHeader("content-type", "text/plain; charset=utf-8");
       response.end(reply);
@@ -291,7 +292,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
     });
 
     const denied = fakeResponse();
-    const deniedNext = jest.fn();
+    const deniedNext = vi.fn();
     registry.middleware(
       authRequest("/host/plugin-auth-probe"),
       denied,
@@ -303,7 +304,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
     expect(deniedNext).not.toHaveBeenCalled();
 
     const allowed = fakeResponse();
-    const allowedNext = jest.fn();
+    const allowedNext = vi.fn();
     registry.middleware(
       authRequest("/host/plugin-auth-probe", "GET", bearerHeaders()),
       allowed,
@@ -324,7 +325,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
       "/EVENTS/stream",
     ]) {
       const response = fakeResponse();
-      const next = jest.fn();
+      const next = vi.fn();
       registry.middleware(authRequest(path), response, next);
       expect(response.status).toHaveBeenCalledWith(401);
       expect(response.statusCode).toBe(401);
@@ -342,7 +343,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
     });
 
     const denied = fakeResponse();
-    const deniedNext = jest.fn();
+    const deniedNext = vi.fn();
     registry.middleware(
       authRequest("/runtime-feature/ping"),
       denied,
@@ -353,7 +354,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
     expect(deniedNext).not.toHaveBeenCalled();
 
     const allowed = fakeResponse();
-    const allowedNext = jest.fn();
+    const allowedNext = vi.fn();
     registry.middleware(
       authRequest("/runtime-feature/ping", "GET", bearerHeaders()),
       allowed,
@@ -370,7 +371,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
       expect(() =>
         registry.registerRoute(CONTROLLER_PLUGIN, {
           path,
-          handler: jest.fn(),
+          handler: vi.fn(),
         })
       ).toThrow(HarnessError);
     }
@@ -379,7 +380,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
     expect(() =>
       registry.registerRoute(CONTROLLER_PLUGIN, {
         path: "/host/plugin-auth-probe",
-        handler: jest.fn(),
+        handler: vi.fn(),
       })
     ).not.toThrow();
   });
@@ -387,7 +388,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
   it("lets OPTIONS preflight through without a 401", () => {
     const registry = protectedRegistry();
     const response = fakeResponse();
-    const next = jest.fn();
+    const next = vi.fn();
     registry.middleware(authRequest("/host/x", "OPTIONS"), response, next);
     expect(next).toHaveBeenCalledTimes(1);
     expect(response.status).not.toHaveBeenCalledWith(401);
@@ -400,7 +401,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
     };
 
     const hostSurface = fakeResponse();
-    const hostNext = jest.fn();
+    const hostNext = vi.fn();
     registry.middleware(
       authRequest("/host/x", "GET", desktopHeaders),
       hostSurface,
@@ -415,7 +416,7 @@ describe("PluginHttpRegistry /host authentication (SAA-3590)", () => {
       handler: probeHandler(),
     });
     const nonReserved = fakeResponse();
-    const nonReservedNext = jest.fn();
+    const nonReservedNext = vi.fn();
     registry.middleware(
       authRequest("/runtime-feature/ping", "GET", desktopHeaders),
       nonReserved,
@@ -455,7 +456,7 @@ describe("PluginHttpRegistry case-insensitive controller gate (SAA-3596 F2)", ()
     // gate must answer 404 for any casing of its prefix.
     for (const path of ["/Runtime-Feature/x", "/RUNTIME-FEATURE/x"]) {
       const response = fakeResponse();
-      const next = jest.fn();
+      const next = vi.fn();
       registry.middleware(request(path), response, next);
       expect(response.status).toHaveBeenCalledWith(404);
       expect(response.statusCode).toBe(404);
@@ -465,7 +466,7 @@ describe("PluginHttpRegistry case-insensitive controller gate (SAA-3596 F2)", ()
     // Same registry instance, live state flip only: the controller forwards.
     state = true;
     const enabled = fakeResponse();
-    const enabledNext = jest.fn();
+    const enabledNext = vi.fn();
     registry.middleware(request("/Runtime-Feature/x"), enabled, enabledNext);
     expect(enabledNext).toHaveBeenCalledTimes(1);
     expect(enabled.status).not.toHaveBeenCalled();
@@ -487,7 +488,7 @@ describe("PluginHttpRegistry desktop-secret-only loopback (SAA-3596 F3)", () => 
 
   it("401s an unauthenticated reserved route and serves the desktop secret", () => {
     const registry = loopbackRegistry();
-    const handler = jest.fn((_request: unknown, response: FakeResponse) => {
+    const handler = vi.fn((_request: unknown, response: FakeResponse) => {
       response.statusCode = 200;
       response.setHeader("content-type", "text/plain; charset=utf-8");
       response.end("HOST OK");
@@ -499,7 +500,7 @@ describe("PluginHttpRegistry desktop-secret-only loopback (SAA-3596 F3)", () => 
     });
 
     const denied = fakeResponse();
-    const deniedNext = jest.fn();
+    const deniedNext = vi.fn();
     registry.middleware(authRequest("/host/x"), denied, deniedNext);
     expect(denied.status).toHaveBeenCalledWith(401);
     expect(denied.statusCode).toBe(401);
@@ -507,7 +508,7 @@ describe("PluginHttpRegistry desktop-secret-only loopback (SAA-3596 F3)", () => 
     expect(deniedNext).not.toHaveBeenCalled();
 
     const wrong = fakeResponse();
-    const wrongNext = jest.fn();
+    const wrongNext = vi.fn();
     registry.middleware(
       authRequest("/host/x", "GET", {
         "x-harness-desktop-secret": "not-the-secret",
@@ -521,7 +522,7 @@ describe("PluginHttpRegistry desktop-secret-only loopback (SAA-3596 F3)", () => 
     expect(wrongNext).not.toHaveBeenCalled();
 
     const allowed = fakeResponse();
-    const allowedNext = jest.fn();
+    const allowedNext = vi.fn();
     registry.middleware(
       authRequest("/host/x", "GET", {
         "x-harness-desktop-secret": LOOPBACK_SECRET,
@@ -542,7 +543,7 @@ describe("PluginHttpRegistry explicit OPTIONS route (SAA-3596 F6)", () => {
       tokens: [AUTH_TOKEN],
       required: true,
     });
-    const handler = jest.fn((_request: unknown, response: FakeResponse) => {
+    const handler = vi.fn((_request: unknown, response: FakeResponse) => {
       response.statusCode = 204;
       response.end();
     });
@@ -555,7 +556,7 @@ describe("PluginHttpRegistry explicit OPTIONS route (SAA-3596 F6)", () => {
     // An explicit `options` route is a real handler, not a CORS preflight, so
     // it must authenticate.
     const denied = fakeResponse();
-    const deniedNext = jest.fn();
+    const deniedNext = vi.fn();
     registry.middleware(
       authRequest("/runtime-feature/options", "OPTIONS"),
       denied,
@@ -567,7 +568,7 @@ describe("PluginHttpRegistry explicit OPTIONS route (SAA-3596 F6)", () => {
     expect(deniedNext).not.toHaveBeenCalled();
 
     const allowed = fakeResponse();
-    const allowedNext = jest.fn();
+    const allowedNext = vi.fn();
     registry.middleware(
       authRequest("/runtime-feature/options", "OPTIONS", bearerHeaders()),
       allowed,
@@ -584,7 +585,7 @@ describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
     let state: boolean | undefined = true;
     const registry = new PluginHttpRegistry(() => state);
     const seen: Array<Record<string, string>> = [];
-    const handler = jest.fn((request: any, response: FakeResponse) => {
+    const handler = vi.fn((request: any, response: FakeResponse) => {
       seen.push(request.params);
       response.statusCode = 200;
       response.end(JSON.stringify(request.params));
@@ -597,7 +598,7 @@ describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
 
     const enabled = request("/runtime/caf%C3%A9/action", "POST");
     const enabledResponse = fakeResponse();
-    const enabledNext = jest.fn();
+    const enabledNext = vi.fn();
     registry.middleware(enabled, enabledResponse, enabledNext);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(enabledNext).not.toHaveBeenCalled();
@@ -609,7 +610,7 @@ describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
     // A disabled owning plugin answers 404 without invoking the handler.
     state = false;
     const disabled = fakeResponse();
-    const disabledNext = jest.fn();
+    const disabledNext = vi.fn();
     registry.middleware(
       request("/runtime/other/action", "POST"),
       disabled,
@@ -623,7 +624,7 @@ describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
     // Re-enabling serves again with no re-registration.
     state = true;
     const reEnabled = fakeResponse();
-    const reEnabledNext = jest.fn();
+    const reEnabledNext = vi.fn();
     registry.middleware(
       request("/runtime/second/action", "POST"),
       reEnabled,
@@ -636,7 +637,7 @@ describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
     // Disposing removes the matcher; the request falls through to the router.
     dispose();
     const removed = fakeResponse();
-    const removedNext = jest.fn();
+    const removedNext = vi.fn();
     registry.middleware(
       request("/runtime/second/action", "POST"),
       removed,
@@ -650,11 +651,11 @@ describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
 
   it("keeps exact routes on the exact-match table while a wildcard route matches a tail", () => {
     const registry = new PluginHttpRegistry(() => true);
-    const exactHandler = jest.fn((_request: any, response: FakeResponse) => {
+    const exactHandler = vi.fn((_request: any, response: FakeResponse) => {
       response.statusCode = 200;
       response.end("exact");
     });
-    const wildcardHandler = jest.fn((_request: any, response: FakeResponse) => {
+    const wildcardHandler = vi.fn((_request: any, response: FakeResponse) => {
       response.statusCode = 200;
       response.end("wildcard");
     });
@@ -671,7 +672,7 @@ describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
 
     const exact = request("/runtime-feature/ping", "GET");
     const exactResponse = fakeResponse();
-    const exactNext = jest.fn();
+    const exactNext = vi.fn();
     registry.middleware(exact, exactResponse, exactNext);
     expect(exactHandler).toHaveBeenCalledTimes(1);
     expect(wildcardHandler).not.toHaveBeenCalled();
@@ -679,7 +680,7 @@ describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
     expect(exact.params).toBeUndefined();
 
     const wildcard = fakeResponse();
-    const wildcardNext = jest.fn();
+    const wildcardNext = vi.fn();
     registry.middleware(request("/assets/a/b.txt", "GET"), wildcard, wildcardNext);
     expect(wildcardHandler).toHaveBeenCalledTimes(1);
     expect(exactHandler).toHaveBeenCalledTimes(1);
@@ -688,7 +689,7 @@ describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
 
     // A deeper path is not an exact match and does not match the tail route.
     const trailing = fakeResponse();
-    const trailingNext = jest.fn();
+    const trailingNext = vi.fn();
     registry.middleware(
       request("/runtime-feature/ping/extra", "GET"),
       trailing,

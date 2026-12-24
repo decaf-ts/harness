@@ -25,6 +25,7 @@ import {
   ToolRegistry,
 } from "../../../../src/backend/core/tools/ToolRegistry";
 import { toolCall } from "./support";
+import { describe, it, expect, afterEach } from "vitest";
 
 const cleanups: Array<() => void> = [];
 const aliases: string[] = [];

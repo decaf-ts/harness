@@ -25,6 +25,7 @@ import type {
 } from "../../../../src/backend/core/llm/LlmService";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import { sessionEventTypes } from "../../../../src/shared/session/models";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const SESSION_MODEL = "mock-model";
 

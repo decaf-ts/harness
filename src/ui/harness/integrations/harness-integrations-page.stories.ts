@@ -37,7 +37,7 @@ export const Default: Story = {};
 export const ProviderSelection: Story = {
   name: 'Provider selection',
   play: async ({ canvasElement }) => {
-    const provider = canvasElement.querySelector('[data-testid="integration-github"]') as HTMLButtonElement | null;
+    const provider = canvasElement.querySelector('[data-testid="integration-github"] button') as HTMLButtonElement | null;
     expect(provider).not.toBeNull();
     await userEvent.click(provider as HTMLButtonElement);
     await waitFor(() =>

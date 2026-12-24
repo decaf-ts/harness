@@ -16,6 +16,7 @@ import {
   submitReport,
   tempDir,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("built-in workspace file tools over a real fixture workspace", () => {
   const reporter = installReporter("unit-tool-fs");

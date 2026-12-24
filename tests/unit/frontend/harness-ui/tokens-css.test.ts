@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const TOKENS_REL = "src/ui/harness/styles/tokens.css";

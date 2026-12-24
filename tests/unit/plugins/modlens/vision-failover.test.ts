@@ -14,6 +14,7 @@ import {
   geminiApiProvider,
 } from "../../../../plugins/modlens/src/providers/index";
 import { ModlensVisionService } from "../../../../plugins/modlens/src/services/ModlensVisionService";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi, type Mock } from "vitest";
 
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -74,9 +75,9 @@ describe("modlens vision provider failover", () => {
   function stubExecute(
     provider: ModlensVisionProvider,
     impl: Execute
-  ): jest.Mock<Promise<ModlensProviderParsedOutput>, [ModlensProviderOptions]> {
+  ): Mock<(options: ModlensProviderOptions) => Promise<ModlensProviderParsedOutput>> {
     const original = provider.execute;
-    const mock = jest.fn(impl);
+    const mock = vi.fn(impl);
     (provider as { execute?: Execute }).execute = mock;
     restores.push(() => {
       (provider as { execute?: Execute }).execute = original;

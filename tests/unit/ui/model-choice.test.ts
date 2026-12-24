@@ -3,6 +3,7 @@ import {
   modelOfProvider,
   startingModel,
 } from "../../../src/ui/harness/workspaces/model-choice";
+import { describe, it, expect } from "vitest";
 
 const models: AgentChatModel[] = ["a/x", "a/y", "b/x", "b/z"].map((key) => {
   const [providerId, id] = key.split("/");

@@ -15,6 +15,7 @@ import {
   uniqueName,
   writeFixturePlugin,
 } from "./wp2-support";
+import { describe, it, expect, vi } from "vitest";
 
 function capture(action: () => unknown): unknown {
   try {
@@ -46,14 +47,14 @@ function hasControlCharacters(value: string): boolean {
 }
 
 function surfaceContext() {
-  const servicesProvide = jest.fn(() => () => undefined);
-  const registerService = jest.fn(() => () => undefined);
-  const provide = jest.fn(() => () => undefined);
-  const mysterySurface = jest.fn(() => "should-not-run");
+  const servicesProvide = vi.fn(() => () => undefined);
+  const registerService = vi.fn(() => () => undefined);
+  const provide = vi.fn(() => () => undefined);
+  const mysterySurface = vi.fn(() => "should-not-run");
   const context = {
     plugin: { name: "capability-surface-plugin" },
     config: { endpoint: "https://example.test" },
-    effect: jest.fn(() => undefined),
+    effect: vi.fn(() => undefined),
     registerService,
     provide,
     services: { provide: servicesProvide },

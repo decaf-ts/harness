@@ -13,6 +13,7 @@ import {
   writeBundlePlugin,
   writeEntryPlugin,
 } from "./fixture-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function probeToolBundle(name: string): string {
   return `export const bundles = [{

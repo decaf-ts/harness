@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { parseOpenAiFrame, type LlmUsage } from "../../../../src/backend/core/llm/LlmService";
 import { pressureFromUsage } from "../../../../src/shared/session/projections";
+import { describe, it, expect } from "vitest";
 
 /** The usage kept after a stream that reports these `usage` objects, one for each frame. */
 function usageOf(...frames: Array<Record<string, unknown>>): LlmUsage {

@@ -9,6 +9,7 @@ import {
   AttachmentTypeError,
 } from "../../../../src/backend/core/attachment/errors";
 import type { AttachmentView } from "../../../../src/backend/core/attachment/types";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function ownerContext(owner: string): any {
   return { headers: { "x-harness-owner": owner } };

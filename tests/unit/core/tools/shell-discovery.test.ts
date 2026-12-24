@@ -6,6 +6,7 @@
  * Linux test runner without spawning anything.
  */
 import { discoverShell } from "../../../../src/backend/core/tools/shell.discovery";
+import { describe, it, expect } from "vitest";
 
 describe("discoverShell", () => {
   it("resolves the POSIX default bash from PATH", () => {

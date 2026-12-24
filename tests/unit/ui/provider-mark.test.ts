@@ -1,4 +1,5 @@
 import { resolveProviderMark } from "../../../plugins/chat/src/shared/providerMark";
+import { describe, it, expect } from "vitest";
 
 describe("resolveProviderMark", () => {
   it("gives the mock provider the decaf brand mark", () => {

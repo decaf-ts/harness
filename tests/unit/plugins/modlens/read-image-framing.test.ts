@@ -4,6 +4,7 @@ import type {
 } from "../../../../plugins/modlens/src/contracts";
 import { MODLENS_QUOTED_RULE } from "../../../../plugins/modlens/src/defaults";
 import { ReadImageTool } from "../../../../plugins/modlens/src/tools/read-image.tool";
+import { describe, it, expect } from "vitest";
 
 const context: ModlensToolExecutionContext = {
   sessionId: "session-framing",

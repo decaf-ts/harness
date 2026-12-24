@@ -6,6 +6,7 @@ import {
   type EffectiveCredentialSource,
 } from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const ALLOWLIST_ENV = "HARNESS__PROVIDERS__ENV_CREDENTIALS";
 const ENV_NAME = "PAPERCLIP_API_KEY";

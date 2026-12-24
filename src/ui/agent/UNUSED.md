@@ -250,6 +250,7 @@ Run from the repository root, after the step and before its commit:
 ./node_modules/.bin/tsc -p src/frontend/tsconfig.spec.json --noEmit
 ./node_modules/.bin/eslint src tests/unit/structure tests/unit/frontend plugins/chat
 npm run test:frontend
-NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest --testPathPatterns="tests/unit/(structure|frontend|ui|plugins/gen-ui)/"
+npx vitest run tests/unit/structure tests/unit/frontend tests/unit/ui
+NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest --testPathPatterns="tests/unit/plugins/gen-ui/"
 git grep -n '<folder or symbol deleted>' -- src plugins tests   # only comments and history may answer
 ```

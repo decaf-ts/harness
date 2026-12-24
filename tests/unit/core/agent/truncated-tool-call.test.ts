@@ -10,6 +10,7 @@ import { SessionLogService } from "../../../../src/backend/core/session/SessionL
 import { Tool, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const ran: unknown[] = [];
 

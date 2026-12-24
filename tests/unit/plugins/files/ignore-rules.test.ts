@@ -9,6 +9,7 @@ import {
   parsePatternsText,
   parseWorkspaceIgnoreRulesText,
 } from "../../../../plugins/files/src/shared/ignore-rules";
+import { describe, it, expect } from "vitest";
 
 describe("ignore rules", () => {
   it("fail with files errors and keep the message of the field", () => {

@@ -9,6 +9,7 @@ import type {
   WorkspaceQueuedMessage,
   WorkspaceQueueStorage,
 } from "../../../../src/ui/harness/workspaces/workspace-queue-state";
+import { describe, it, expect } from "vitest";
 
 function memoryStorage(): WorkspaceQueueStorage & { values: Map<string, string> } {
   const values = new Map<string, string>();

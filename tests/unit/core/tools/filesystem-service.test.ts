@@ -33,6 +33,7 @@ import {
   submitReport,
   tempDir,
 } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("FileSystemService over a real fixture workspace", () => {
   const reporter = installReporter("unit-filesystem-service");
@@ -568,7 +569,7 @@ describe("FileSystemService over a real fixture workspace", () => {
   );
 
   // needs /proc: the handle of the proven folder is what is written through
-  (process.platform === "linux" ? it.each : it.skip.each)([
+  (process.platform === "linux" ? it : it.skip).each([
     "write",
     "newFolder",
     "edit",

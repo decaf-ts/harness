@@ -13,6 +13,7 @@ import {
   quotePosixArgv,
   shellMarkers,
 } from "../../../../src/backend/core/tools/shell.service";
+import { describe, it, expect } from "vitest";
 
 describe("POSIX quoting and framing", () => {
   it("single-quotes one argument", () => {
