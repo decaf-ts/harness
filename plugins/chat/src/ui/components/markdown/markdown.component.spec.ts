@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DcfHarnessChatMarkdownComponent } from './markdown.component';
-import { chatMarkdownTheme } from './theme';
+import { CHAT_MARKDOWN_FADE_MS } from './theme';
 
 describe('DcfHarnessChatMarkdownComponent', () => {
   function mount(text: string, streaming = false) {
@@ -94,7 +94,9 @@ describe('DcfHarnessChatMarkdownComponent', () => {
       update('one two');
       expect(fading()).toEqual([' two']);
       const two = all('[data-slot="fade"]')[0];
-      for (const name of chatMarkdownTheme.fade.split(' ')) expect(two.classList.contains(name)).toBe(true);
+      expect(two.classList.contains('motion-reduce:animate-none')).toBe(true);
+      expect(two.className).toContain('dcfh-fade-in');
+      expect(two.className).toContain(`${CHAT_MARKDOWN_FADE_MS}ms`);
 
       at(100);
       update('one two three');
@@ -155,6 +157,13 @@ describe('DcfHarnessChatMarkdownComponent', () => {
       at(300);
       update('one\n\n- two\n\n```js\nconst a');
       expect(fading()).toEqual([]);
+    });
+
+    it('fades the first prose after an answer that opens with a fence', () => {
+      const { update, fading } = stream('```js\nconst a');
+      update('```js\nconst a = 1;\n```');
+      update('```js\nconst a = 1;\n```\n\nfirst');
+      expect(fading()).toEqual(['first']);
     });
 
     it('draws no fade for a replaced text, a finished one or one from history', () => {

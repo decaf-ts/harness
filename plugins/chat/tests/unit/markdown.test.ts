@@ -78,6 +78,7 @@ describe("markdown of a growing answer", () => {
     ["(_it", "(_it_"],
     ["`a ** b", "`a ** b`"],
     ["see [do", "see [do]()"],
+    ["see [`do`", "see [`do`]()"],
     ["see [docs]", "see [docs]()"],
     ["see [docs](https://a.te", "see [docs]()"],
   ])("completes %j as %j", (open, completed) => {
@@ -88,6 +89,38 @@ describe("markdown of a growing answer", () => {
     "leaves %j as it is",
     (text) => expect(completeChatMarkdownInline(text)).toBe(text)
   );
+
+  it.each([
+    "x in [0, 1) then **bold** and `code` here",
+    "in [0, 1) with **bold** and [docs](./d) end",
+    "call _init with **care** and `x` now",
+    "the ` key and **bold** text",
+  ])("keeps the formatting after a lone opener at every prefix of %j", (text) => {
+    for (let end = 1; end <= text.length; end += 1) {
+      const prefix = text.slice(0, end);
+      const formatted = (streaming: boolean) =>
+        tokens(parseChatMarkdown(prefix, streaming)).filter(({ type }) => type !== "text" && type !== "em");
+      expect(formatted(true), prefix).toEqual(expect.arrayContaining(formatted(false)));
+    }
+    expect(parseChatMarkdown(text, true)).toEqual(parseChatMarkdown(text));
+  });
+
+  it("shows the label of an open link after a lone bracket", () => {
+    for (const link of ["[docs", "[docs]", "[docs](./d"]) {
+      expect(tokens(parseChatMarkdown(`in [0, 1) with **bold** and ${link}`, true))).toEqual([
+        { type: "text", value: "in [0, 1) with " },
+        { type: "strong", value: "bold" },
+        { type: "text", value: " and docs" },
+      ]);
+    }
+  });
+
+  it.each([
+    ["**see `x` and", "see `x` and"],
+    ["**see [docs](./d) and", "see [docs](./d) and"],
+  ])("keeps the open bold of %j", (text, value) => {
+    expect(tokens(parseChatMarkdown(text, true))).toEqual([{ type: "strong", value }]);
+  });
 
   it("does not change the inside of an open fence", () => {
     const open = "```js\nconst a = **b";

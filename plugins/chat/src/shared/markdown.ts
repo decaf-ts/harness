@@ -192,6 +192,16 @@ function opensEmphasis(text: string, index: number, size: number): boolean {
 }
 
 /**
+ * Whether code, strong text or a link closes after the start of a run. An opener before it is then
+ * ordinary text (`[0, 1) then **bold**`); a token right after the opener belongs to it.
+ */
+function holdsClosedToken(run: string): boolean {
+  return tokenizeChatMarkdownInline(run)
+    .slice(1)
+    .some(({ type }) => type !== "text" && type !== "em");
+}
+
+/**
  * Completes the inline syntax that is still open at the end of a text being streamed, so that
  * {@link tokenizeChatMarkdownInline} formats it at once instead of showing its markers.
  *
@@ -202,24 +212,32 @@ function opensEmphasis(text: string, index: number, size: number): boolean {
  */
 export function completeChatMarkdownInline(text: string): string {
   let index = 0;
+  let loneBracket = false;
   while (index < text.length) {
     const char = text[index];
     if (char === "`") {
       const end = text.indexOf("`", index + 1);
-      if (end < 0) return index + 1 === text.length ? text.slice(0, index) : `${text}\``;
-      index = end + 1;
-      continue;
-    }
-    if (char === "[") {
-      // A link with no target is not safe, so the tokenizer turns it into its label.
-      const close = text.indexOf("]", index + 1);
-      if (close < 0) return `${text}]()`;
-      if (close + 1 === text.length) return `${text}()`;
-      if (text[close + 1] === "(") {
-        const end = text.indexOf(")", close + 2);
-        if (end < 0) return `${text.slice(0, close + 1)}()`;
+      if (end >= 0) {
         index = end + 1;
         continue;
+      }
+      if (index + 1 === text.length) return text.slice(0, index);
+      if (text[index + 1] !== " ") return `${text}\``;
+    }
+    if (char === "[") {
+      const close = text.indexOf("]", index + 1);
+      const label = close < 0 ? text.slice(index + 1) : text.slice(index + 1, close);
+      const end = close >= 0 && text[close + 1] === "(" ? text.indexOf(")", close + 2) : -1;
+      if (end >= 0) {
+        index = end + 1;
+        continue;
+      }
+      if (close < 0 || close + 1 === text.length || text[close + 1] === "(") {
+        if (close < 0 ? holdsClosedToken(label) : label.includes("[")) loneBracket = true;
+        // The tokenizer would pair the added `]` with the lone bracket before it.
+        else if (loneBracket) return text.slice(0, index) + completeChatMarkdownInline(label);
+        // A link with no target is not safe, so the tokenizer turns it into its label.
+        else return `${text.slice(0, index)}[${label}]()`;
       }
     }
     if (char === "*" && text[index + 1] === "*") {
@@ -239,7 +257,7 @@ export function completeChatMarkdownInline(text: string): string {
         index = end + 1;
         continue;
       }
-      if (end < 0 && opensEmphasis(text, index, 1)) {
+      if (end < 0 && opensEmphasis(text, index, 1) && !holdsClosedToken(text.slice(index + 1))) {
         return index + 1 === text.length ? text.slice(0, index) : text + char;
       }
     }
