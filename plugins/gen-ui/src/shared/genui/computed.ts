@@ -294,7 +294,9 @@ function formatComputedValue(value: number, format: GenuiComputedFormat | undefi
  * @description Read input fields and evaluate all usable computed values
  * @summary Seeds evaluation with declared input defaults, then evaluates the
  * dependency-ordered graph and applies each field's `Intl.NumberFormat`
- * formatting. Failures are recorded per id rather than thrown.
+ * formatting. A value in `fields` is readable whatever control wrote it, unless
+ * it is a password input, which no formula reads. Failures are recorded per id
+ * rather than thrown, and a format `Intl` refuses shows the plain number.
  * @param {GenuiSpec} spec The repaired spec.
  * @param {Readonly<Record<string, string>>} fields Current field values.
  * @returns {ComputedEvaluation} Values, formatted strings, and errors.
