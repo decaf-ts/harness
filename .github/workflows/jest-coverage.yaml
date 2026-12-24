@@ -78,7 +78,9 @@ jobs:
           # test command. `base-coverage-file` points at the same file so the
           # action never checks out the base branch and never runs a test
           # command there, including on the first pull request, when the base
-          # branch still has the previous runner.
+          # branch still has the previous runner. Head and base read the same
+          # report, so the pull request comment always shows no change; it is
+          # a report of the head coverage, not a base comparison.
           coverage-file: workdocs/reports/data/report.json
           base-coverage-file: workdocs/reports/data/report.json
           skip-step: all
