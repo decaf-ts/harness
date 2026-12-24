@@ -154,6 +154,7 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
       handlers = next;
       closed = false;
       const { signal } = (reading = new AbortController());
+            // PERSISTENT-CONNECTION: one, for the browser view, until the panel closes.
       void readEventStream(`${view}/stream${query}`, {
         token: options.token,
         signal,

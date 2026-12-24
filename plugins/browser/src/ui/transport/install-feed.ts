@@ -49,6 +49,7 @@ export function createHttpBrowserInstallFeed(options: IBrowserInstallFeedOptions
   const follow = (handlers: IBrowserInstallFeedHandlers, attempt = 0): void => {
     const { signal } = (reading = new AbortController());
     let tries = attempt;
+        // PERSISTENT-CONNECTION: one, for the install progress, until the dialog closes or the install ends.
     void readEventStream(url, {
       token: options.token,
       signal,

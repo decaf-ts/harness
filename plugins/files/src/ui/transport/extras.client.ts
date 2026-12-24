@@ -45,6 +45,7 @@ export class DcfHarnessFilesExtrasService implements IFilesExtrasTransport {
     return new Promise<void>((resolve, reject) => {
       const fail = (error: unknown): void => reject(toFilesRequestError(error));
       signal?.addEventListener("abort", () => resolve(), { once: true });
+            // PERSISTENT-CONNECTION: one, for the files extras panel, until the panel closes.
       void readSseStream(this.url("/events"), {
         signal: signal ?? new AbortController().signal,
         headers: { Accept: "text/event-stream", ...this.headers() },

@@ -187,6 +187,7 @@ export class GitClient implements IGitTransport {
     const headers: Record<string, string> = {};
     if (this.options.token) headers["Authorization"] = `Bearer ${this.options.token}`;
     const url = `${this.baseUrl}/workspaces/${encodeURIComponent(workspaceId)}/git/events`;
+        // PERSISTENT-CONNECTION: subscribes to the shared git events stream, only while a component listens.
     return subscribeSharedEvents(url, "change", headers, () => onChange(), this.options.seams);
   }
 

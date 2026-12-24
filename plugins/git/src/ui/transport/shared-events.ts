@@ -68,6 +68,7 @@ function openStream(
   let wait = RETRY_MIN_MS;
   const run = async (): Promise<void> => {
     for (let again = false; !signal.aborted; again = true) {
+            // PERSISTENT-CONNECTION: one shared git events stream per workspace, only while a component listens.
       await readSseStream(url, {
         signal,
         headers,

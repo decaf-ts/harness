@@ -86,6 +86,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       ownTurn ||= startsTurnOf(frame, messageId);
       if (ownTurn) this.consume(active, folder.foldFrame(frame));
     };
+    // PERSISTENT-CONNECTION: one, for the session of this turn, only while its turn runs.
     const stream = this.api.startEventStream(sessionId, {
       onFrame: (frame) => {
         this.workspace()?.recordLiveFrame(frame as never);

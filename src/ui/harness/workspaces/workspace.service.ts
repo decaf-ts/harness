@@ -875,6 +875,7 @@ export class WorkspaceService {
       if (this.genuiStream === stream) this.genuiStream = null;
       stream?.controller.abort();
     };
+    // PERSISTENT-CONNECTION: one, for the active session's GenUI action turn, only while it runs.
     stream = this.api.startEventStream(sessionId, {
       onFrame: (frame) => {
         if (this.activeSessionId() !== sessionId) {

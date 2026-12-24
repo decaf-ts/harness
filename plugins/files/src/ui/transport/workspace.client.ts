@@ -335,6 +335,7 @@ export class DcfHarnessWorkspaceFilesService
       };
       const onAbort = (): void => finish(() => resolve());
       signal?.addEventListener("abort", onAbort, { once: true });
+            // PERSISTENT-CONNECTION: one, for the watched directories of the files panel, until the panel closes.
       void readSseStream(url, {
         signal: streamSignal,
         headers: this.streamHeaders(),

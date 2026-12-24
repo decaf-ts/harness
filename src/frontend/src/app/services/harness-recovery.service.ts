@@ -260,6 +260,7 @@ export class HarnessRecoveryService {
   private openStream(): void {
     if (!this.enabled() || this.disposed || this.stream) return;
     try {
+            // PERSISTENT-CONNECTION: one, for the recovery card, until the card closes or the service stops.
       const stream = this.api.startRecoveryStream({
         onView: (view) => {
           if (!this.disposed && this.enabled()) this.view.set(view);

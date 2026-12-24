@@ -122,6 +122,7 @@ export class TerminalPtyClient implements TerminalPtyTransport {
    * @returns {Promise<void>} resolves when the stream ends, also after a failure.
    */
   stream(client: string, options: TerminalStreamOptions): Promise<void> {
+        // PERSISTENT-CONNECTION: one terminal stream per page client, while the terminal panel is open.
     return readSseStream(`${this.baseUrl}${this.live(client)}`, {
       signal: options.signal,
       headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},

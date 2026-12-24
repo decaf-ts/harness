@@ -242,6 +242,7 @@ export class TerminalLiveConnection {
       this.abort = new AbortController();
       const lost = (error: unknown): void => this.error.set(errorText(error));
       await this.transport
+                // PERSISTENT-CONNECTION: the single terminal stream of the page, while the terminal panel is open.
         .stream(this.client, {
           signal: this.abort.signal,
           onEvent: (event) => {
