@@ -404,6 +404,44 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect(root.querySelector(hand), hand).toBeNull();
   });
 
+  it('filters a table and a list live by the text of their field, and says how many are left', () => {
+    const state = new GenuiBlockState();
+    const table = {
+      type: 'table',
+      columns: ['Name', 'City', 'Sales'],
+      rows: [['Ana', 'Porto', 10], ['Rui', 'Anadia', 5], ['Eva', 'Lisboa', 7]],
+      filter: 'q',
+      total: true,
+    };
+    const all = mountNode(table as unknown as GenuiNode, state);
+    const byName = mountNode({ ...table, filterColumn: 0 } as unknown as GenuiNode, state);
+    const list = mountNode(
+      { type: 'list', items: ['Ana', { title: 'Rui', desc: 'from Anadia' }, 'Eva', { type: 'badge', label: 'Ana' }], filter: 'q' } as unknown as GenuiNode,
+      state
+    );
+    const rows = (fixture: ComponentFixture<DcfHarnessGenUiNodeComponent>) => [...el(fixture).querySelectorAll('tbody tr')].map((row) => row.children[0]!.textContent!.trim());
+    const entries = () => [...el(list).querySelectorAll('li')].map((entry) => entry.textContent!.trim());
+    const count = (fixture: ComponentFixture<DcfHarnessGenUiNodeComponent>) => el(fixture).querySelector('[role="status"][data-slot="filter-count"]')!.textContent!.trim();
+    const write = (text: string): void => {
+      state.setField('q', text);
+      [all, byName, list].forEach((fixture) => fixture.detectChanges());
+    };
+    expect([rows(all).length, entries().length, count(all)]).toEqual([3, 4, '']);
+
+    write(' ANA ');
+    expect(rows(all)).toEqual(['Ana', 'Rui']);
+    expect(el(all).querySelector('tfoot')!.textContent).toContain('15');
+    expect(rows(byName)).toEqual(['Ana']);
+    expect(entries()).toEqual(['Ana', 'Rui — from Anadia']);
+    expect([count(all), count(list)]).toEqual(['2 of 3 match the filter', '2 of 4 match the filter']);
+
+    write('nobody');
+    expect(rows(all)).toEqual([]);
+    expect(count(all)).toBe('0 of 3 match the filter');
+    write('');
+    expect(rows(all)).toHaveLength(3);
+  });
+
   it('draws an icon node with the icon component', async () => {
     const root = await drawn({ type: 'icon', name: 'Check', tone: 'success', size: 24, tile: true, label: 'Done' });
     const icon = root.querySelector('ngx-decaf-harness-gen-ui-icon [role="img"]')!;

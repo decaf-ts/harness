@@ -235,6 +235,7 @@
               }
             }
           </ul>
+          @if (n().filter) { <p [class]="theme.filterCount" role="status" data-slot="filter-count">{{ filterCount() }}</p> }
         }
 
         @case ("table") {
@@ -312,6 +313,7 @@
               </table>
             </div>
           }
+          @if (n().filter) { <p [class]="theme.filterCount" role="status" data-slot="filter-count">{{ filterCount() }}</p> }
         }
 
         @case ("chart") {

@@ -109,6 +109,7 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} statDelta - Stat delta typography.
  * @property {string} progressRing - Ring progress column.
  * @property {string} progressValue - Progress value/label typography.
+ * @property {string} filterCount - Line with how many entries the filter left in a table or a list.
  * @property {string} chartKeys - List of the point colours a line chart cannot paint.
  * @property {string} chartKey - One entry of that list.
  * @property {string} chartKeySwatch - Colour dot of an entry.
@@ -250,6 +251,7 @@ export interface IGenuiNodeTheme {
   readonly statDelta: string;
   readonly progressRing: string;
   readonly progressValue: string;
+  readonly filterCount: string;
   readonly chartKeys: string;
   readonly chartKey: string;
   readonly chartKeySwatch: string;
@@ -435,6 +437,7 @@ export const genuiNodeTheme = {
   statDelta: 'text-xs text-success-700 dark:text-success-400',
   progressRing: 'flex flex-col items-center gap-2',
   progressValue: 'text-xs',
+  filterCount: 'm-0 mt-1 text-xs text-gray-600 empty:hidden dark:text-gray-400',
   chartKeys: 'm-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-xs text-gray-600 dark:text-gray-400',
   chartKey: 'flex items-center gap-1',
   chartKeySwatch: 'size-2 rounded-full',

@@ -52,6 +52,12 @@ export const KIT_SERIES = {
 } as const;
 
 /**
+ * The colours of the series after the fifth, where the kit starts again. The tokens change with the palette; checked with
+ * the ones before them for contrast (3:1) and for colour blindness, on the light and the dark card.
+ */
+const MORE_SERIES = ["status-ready", "term-magenta", "status-in-review"].map((name) => `var(--dcf-harness-color-${name})`);
+
+/**
  * @description One category for each label, repeated ones included.
  * @summary The library draws one mark by category and series and keeps the last row of a repeated one. A
  * repeated label takes trailing spaces, which no rendered text, accessible name or copy keeps.
@@ -134,32 +140,49 @@ function mergeCategories(lists: string[][]): string[] {
 /**
  * @description The rows and colours of the `series` of a `chart` node.
  * @summary Every series has a row for every category, so that the library keeps the order of both. The colour of a series
- * wins over the one of its place in `palette`, which wins over the kit.
+ * wins over the one of its place in `palette`, which wins over the kit. A point with a gap at both sides has no line, and
+ * the library draws no marker: `lone` lists them.
  * @param {unknown} series - The series as written.
  * @param {unknown} palette - The palette as written.
  * @param {function(unknown): number|null} value - Reads an authored value, computed references included.
  * @param {string[]} kit - The series colours of the kit in the current scheme.
- * @return {Object} The rows, how many series they have and the colours, `undefined` for those of the kit.
+ * @param {function(string): boolean} keep - Whether a category stays after the filter of the chart.
+ * @return {Object} The rows, how many series they have, the colours, `undefined` for those of the kit, and the points alone.
  */
 export function seriesRows(
   series: unknown,
   palette: unknown,
   value: (raw: unknown) => number | null,
-  kit: readonly string[]
-): { rows: ISeriesRow[]; count: number; colors: string[] | undefined } {
+  kit: readonly string[],
+  keep: (label: string) => boolean
+): { rows: ISeriesRow[]; count: number; colors: string[] | undefined; lone: IChartKey[] } {
   const drawn = records<{ label?: string; color?: string; data?: unknown }>(series).slice(0, GENUI_LIMITS.maxPlotSeries);
   const names = distinctLabels(drawn.map((entry) => entry.label ?? ""));
-  const points = drawn.map((entry) => datums(entry.data).slice(0, GENUI_LIMITS.maxChartPoints));
+  const points = drawn.map((entry) => 
+    datums(entry.data)
+      .slice(0, GENUI_LIMITS.maxChartPoints)
+      .filter((datum) => keep(datum.label))
+  );
   const labels = points.map((data) => distinctLabels(data.map((datum) => datum.label)));
   const values = points.map((data, index) => new Map(data.map((datum, at) => [labels[index]![at], value(datum.value)])));
   const categories = mergeCategories(labels);
   const listed: string[] = Array.isArray(palette) ? palette : [];
+  const colorsOf = [...kit, ...MORE_SERIES];
+  const colors =
+    markColors(drawn.map((entry, index) => entry.color ?? listed[index % listed.length]), colorsOf) ??
+    (names.length > kit.length ? colorsOf.slice(0, names.length) : undefined);
+  const read = (index: number, at: number): number | null => values[index]!.get(categories[at] ?? "") ?? null;
   return {
-    rows: names.flatMap((name, index) =>
-      categories.map((label) => ({ label, value: values[index]!.get(label) ?? null, series: name }))
-    ),
+    rows: names.flatMap((name, index) => categories.map((label, at) => ({ label, value: read(index, at), series: name }))),
     count: names.length,
-    colors: markColors(drawn.map((entry, index) => entry.color ?? listed[index % listed.length]), kit),
+    colors,
+    lone: names.flatMap((name, index) =>
+      categories.flatMap((label, at) => {
+        const own = read(index, at);
+        if (own === null || read(index, at - 1) !== null || read(index, at + 1) !== null) return [];
+        return [{ label: `${name.trim()} · ${label.trim()}`, value: own, color: (colors ?? colorsOf)[index]! }];
+      })
+    ),
   };
 }
 

@@ -81,8 +81,14 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 - **Quiz:** grading is local (`gradeQuiz`), never persisted.
 - **Charts:** a non-empty `series` wins over `data` and draws grouped bars, stacked ones with `stacked`, or one line by
   series (`seriesRows` of `chart-view`). Series may have different categories: they are merged in order and a missing
-  value is a gap, never a zero. Colour: the one of the series, else of its place in `palette`, else the kit. Bars always
-  show the legend, lines from two on. A donut reads only `data`. The table for screen readers is the one of the library.
+  value is a gap, never a zero. Colour: the one of the series, else of its place in `palette`, else the kit, with three more
+  tokens for the sixth to the eighth series. Bars always show the legend, lines from two on. One line has the area under it,
+  several have not. A point with a gap at both sides has no line and no marker, so it is listed under the chart
+  (`chartKeys`). A donut reads only `data`. With only `data`, `palette` gives a colour by slice, and its first one to the bars
+  or the line. The table for screen readers is the one of the library: it stops at 200 rows and its caption says so.
+- **Filter:** `filter` of a chart, a table or a list names a field of the block. Only what has its text stays: a category, a
+  row (`filterColumn` for one column) or an entry. The total and the copy of a table follow it; tables and lists say how
+  many are left in a `role="status"` line.
 - **Icons:** the `icon` node goes to `ngx-decaf-harness-gen-ui-icon`; `button.icon` and `badge.icon` are a text or an
   emoji drawn before the label and hidden from assistive technology.
 - **Unknown type:** renders the localized `block.fallback` message carrying the type.

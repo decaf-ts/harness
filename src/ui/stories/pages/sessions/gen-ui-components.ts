@@ -136,7 +136,7 @@ const EXAMPLES: ReadonlyArray<readonly [string, string, GenuiSpec['items']]> = [
       ],
     },
   ]],
-  ['chart', 'Charts: bars, horizontal bars, a line and a donut; then grouped bars, stacked bars and several lines.', [
+  ['chart', 'Charts: bars, horizontal bars, a line and a donut; then grouped bars, stacked bars and several lines, the last one with a filter.', [
     { type: 'chart', kind: 'bars', data: WEEK, palette: ['#3b5bdb', '#2b8a3e'] },
     { type: 'chart', kind: 'bars', horizontal: true, data: WEEK },
     { type: 'chart', kind: 'line', data: WEEK.map((point) => (point.label === 'Thu' ? { ...point, color: '#e8590c' } : point)) },
@@ -150,9 +150,11 @@ const EXAMPLES: ReadonlyArray<readonly [string, string, GenuiSpec['items']]> = [
     note('Stacked horizontal bars'),
     { type: 'chart', kind: 'bars', stacked: true, horizontal: true, data: [], series: TWO_SERIES },
     note('Lines; the store is closed on Tuesday and opens on Friday'),
+    { type: 'input', id: 'chart-day', label: 'Days with this text' },
     {
       type: 'chart',
       kind: 'line',
+      filter: 'chart-day',
       data: [],
       series: [
         { label: 'Online', data: WEEK },

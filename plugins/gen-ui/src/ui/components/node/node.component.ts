@@ -590,6 +590,15 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
     return this.loose(node).mode === 'stack' ? this.theme.compareStack : this.theme.compareSide;
   }
 
+  /**
+   * @description What the field named by the `filter` of a chart, a table or a list holds, in lower case; `''` for nothing
+   * to filter.
+   */
+  readonly filterText = computed(() => {
+    const id = (this.node() as { filter?: unknown }).filter;
+    const fields = this.state().fields();
+    return typeof id === 'string' && Object.hasOwn(fields, id) ? String(fields[id]).trim().toLowerCase() : '';
+  });
   /** @description Series colours of the kit in the current scheme. */
   private readonly chartKit = computed(
     () => KIT_SERIES[this.enableDarkMode() && this.mediaService.isDarkModeSignal() ? 'dark' : 'light']
@@ -598,7 +607,14 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   private readonly chartSeries = computed(() => {
     const raw = this.loose(this.node()) as LooseNode & { kind?: string; series?: unknown; palette?: unknown };
     if (raw.kind === 'donut' || !Array.isArray(raw.series) || raw.series.length === 0) return null;
-    return seriesRows(raw.series, raw.palette, (value) => this.chartValue(value), this.chartKit());
+    const needle = this.filterText();
+    return seriesRows(
+      raw.series,
+      raw.palette,
+      (value) => this.chartValue(value),
+      this.chartKit(),
+      (label) => String(label).toLowerCase().includes(needle)
+    );
   });
   /**
    * @description Rows of the chart node, a category each (one by series when it has `series`), stable while its data and
@@ -607,7 +623,8 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   readonly chartRows = computed((): { label: string; value: number | null; color?: string; series?: string }[] => {
     const series = this.chartSeries();
     if (series) return series.rows;
-    const rows = this.chartData(this.node());
+    const needle = this.filterText();
+    const rows = this.chartData(this.node()).filter((row) => String(row.label).toLowerCase().includes(needle));
     // A slice is drawn by row; a bar or a point is drawn by category, so each row needs its own.
     if ((this.loose(this.node()) as LooseNode & { kind?: string }).kind === 'donut') return rows;
     const labels = distinctLabels(rows.map((row) => row.label));
@@ -615,16 +632,22 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   });
   /** @description Configuration and colours of the chart node, the colours the spec gives included. */
   private readonly chartDrawing = computed(() => {
-    const raw = this.loose(this.node()) as LooseNode & { kind?: string; stacked?: boolean };
+    const raw = this.loose(this.node()) as LooseNode & { kind?: string; stacked?: boolean; palette?: unknown };
     const series = this.chartSeries();
     if (series) {
       const line = raw.kind === 'line';
-      const shape = line ? { area: false } : { horizontal: raw.horizontal === true, stack: raw.stacked === true };
+      const shape = line ? { area: series.count === 1 } : { horizontal: raw.horizontal === true, stack: raw.stacked === true };
       const legend = !line || series.count > 1;
-      return { config: { xField: 'label', yField: 'value', seriesField: 'series', legend, ...shape }, colors: series.colors };
+      return {
+        config: { xField: 'label', yField: 'value', seriesField: 'series', legend, ...shape },
+        colors: series.colors,
+        keys: line ? series.lone : undefined,
+      };
     }
     const rows = this.chartRows();
-    const colors = rows.map((row) => row.color);
+    const palette: string[] = Array.isArray(raw.palette) ? raw.palette : [];
+    // A slice takes the colour of its place in the palette; the bars or the line are one series, so the first one.
+    const colors = rows.map((row, index) => row.color ?? palette[raw.kind === 'donut' ? index % palette.length : 0]);
     const kit = this.chartKit();
     if (raw.kind === 'donut') {
       return { config: { nameField: 'label', valueField: 'value', donut: true }, colors: markColors(colors, kit) };
@@ -632,7 +655,11 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
     const axes = { xField: 'label', yField: 'value' };
     // A line has one colour; the ones of its points are listed under it.
     if (raw.kind === 'line') {
-      return { config: { ...axes, area: false }, colors: undefined, keys: this.chartData(this.node()).filter((row) => Boolean(row.color)) };
+      const keys = rows.filter((row) => Boolean(row.color)).map((row) => ({ ...row, label: row.label.trim() }));
+      return { config: { ...axes, area: true }, colors: palette.length ? [palette[0]!] : undefined, keys };
+    }
+    if (palette.length && !rows.some((row) => row.color)) {
+      return { config: { ...axes, horizontal: raw.horizontal === true }, colors: [palette[0]!] };
     }
     const painted = paintRows(rows, 'label', colors, kit);
     return { config: { ...axes, horizontal: raw.horizontal === true, ...painted?.config }, colors: painted?.colors };
@@ -641,7 +668,7 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   readonly chartColors = computed(() => this.chartDrawing().colors);
   /** @description Configuration of the `ngx-decaf-apex-*-chart` of the chart node. */
   readonly chartConfig = computed(() => this.chartDrawing().config);
-  /** @description Coloured points of a line chart, listed under it. */
+  /** @description Points a line chart cannot show, listed under it: the coloured ones, and the ones between two gaps. */
   readonly chartKeys = computed(() => this.chartDrawing().keys ?? []);
   /** @description Value of the progress node, held from 0 to 100. */
   readonly progressValue = computed(() => Math.min(100, Math.max(0, Number(this.loose(this.node()).value ?? 0) || 0)));
@@ -758,14 +785,28 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   }
 
   /**
-   * @description Read list entries without narrowing their shapes
+   * @description Read list entries without narrowing their shapes, only those with the text of the `filter` field
    * @param {GenuiNode} node The list node.
    * @returns {Array<string|Object>} Entries.
    */
   listItems(node: GenuiNode): (string | { title: string; desc?: string } | GenuiNode)[] {
-    return ((node as unknown as { items?: unknown }).items ?? []) as (
+    const items = ((node as unknown as { items?: unknown }).items ?? []) as (
       string | { title: string; desc?: string } | GenuiNode
     )[];
+    const needle = this.filterText();
+    return needle === '' ? items : items.filter((item) => this.listText(item).toLowerCase().includes(needle));
+  }
+
+  /**
+   * @description How many entries of a list or a table the filter left, `''` when there is no filter
+   * @returns {string} The localized count.
+   */
+  filterCount(): string {
+    if (this.filterText() === '') return '';
+    const node = this.node();
+    const list = (node as { type?: string }).type === 'list';
+    const total = list ? ((node as unknown as { items?: unknown[] }).items ?? []).length : this.allTableRows(node).length;
+    return this.t('filter.count', { shown: (list ? this.listItems(node) : this.tableRows(node)).length, total });
   }
 
   /**
@@ -1259,11 +1300,23 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   }
 
   /**
-   * @description Read table body rows, capped by the renderer limit
+   * @description Read table body rows, capped by the renderer limit, only those with the text of the `filter` field
    * @param {GenuiNode} node The table node.
    * @returns {unknown[][]} Rows.
    */
   tableRows(node: GenuiNode): unknown[][] {
+    const table = node as unknown as { filterColumn?: number };
+    const needle = this.filterText();
+    if (needle === '') return this.allTableRows(node);
+    return this.allTableRows(node).filter((row) =>
+      (table.filterColumn === undefined ? row : [row[table.filterColumn]]).some((cell) =>
+        this.cellText(cell).toLowerCase().includes(needle)
+      )
+    );
+  }
+
+  /** Every row the table has, before its filter. */
+  private allTableRows(node: GenuiNode): unknown[][] {
     const table = node as unknown as { rows?: unknown[][] };
     return (table.rows ?? []).filter((row) => Array.isArray(row)).slice(0, GENUI_LIMITS.maxTableRows);
   }

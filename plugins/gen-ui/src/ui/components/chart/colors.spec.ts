@@ -32,11 +32,13 @@ const MIXED = [
 ];
 const PLAIN = MIXED.map(({ label, value }) => ({ label, value }));
 
-async function draw(node: unknown): Promise<{ options: Built; root: HTMLElement }> {
+async function draw(node: unknown, fields: Record<string, string> = {}): Promise<{ options: Built; root: HTMLElement }> {
   built.length = 0;
   const fixture = TestBed.createComponent(DcfHarnessGenUiNodeComponent);
   fixture.componentRef.setInput('node', node as GenuiNode);
-  fixture.componentRef.setInput('state', new GenuiBlockState());
+  const state = new GenuiBlockState();
+  for (const [id, value] of Object.entries(fields)) state.setField(id, value);
+  fixture.componentRef.setInput('state', state);
   fixture.detectChanges();
   await vi.waitFor(() => {
     fixture.detectChanges();
@@ -186,6 +188,33 @@ describe('the colours a spec gives its data', () => {
     ]);
   });
 
+  it.each([
+    ['bars', [BLUE]],
+    ['line', [BLUE]],
+    ['donut', [BLUE, RED, BLUE]],
+  ])('takes the palette in a chart of %s with only data', async (kind, colors) => {
+    const { options } = await draw({ type: 'chart', kind, data: PLAIN, palette: [BLUE, RED] });
+    expect(options.colors).toEqual(colors);
+  });
+
+  it('a coloured datum wins over the palette', async () => {
+    const palette = [BLUE];
+    const data = [{ label: 'A', value: 1, color: RED }, { label: 'B', value: 2 }];
+    expect((await draw({ type: 'chart', data, palette })).options.colors).toEqual([RED, BLUE]);
+    expect((await draw({ type: 'chart', kind: 'donut', data, palette })).options.colors).toEqual([RED, BLUE]);
+  });
+
+  it('draws the area under a line with only data', async () => {
+    expect((await draw({ type: 'chart', kind: 'line', data: PLAIN })).options.chart.type).toBe('area');
+  });
+
+  it('filters the data of a chart by the text of its field, and an unknown or empty field keeps all', async () => {
+    const node = { type: 'chart', kind: 'donut', data: PLAIN, filter: 'q' };
+    expect((await draw(node, { q: 'b' })).options.labels).toEqual(['B']);
+    expect((await draw(node, { q: ' ' })).options.labels).toEqual(['A', 'B', 'C']);
+    expect((await draw({ ...node, filter: 'constructor' })).options.labels).toEqual(['A', 'B', 'C']);
+  });
+
   describe('chart with series', () => {
     const Q = (...points: [string, unknown][]) => points.map(([label, value]) => ({ label, value }));
     const SERIES = [
@@ -211,12 +240,12 @@ describe('the colours a spec gives its data', () => {
       expect([options.chart.stacked, options.plotOptions!.bar.horizontal, options.legend.show]).toEqual([stacked, horizontal, true]);
     });
 
-    it('draws one line by series without `data`, with a legend from two on and no fill', async () => {
+    it('draws one line by series without `data`, with a legend from two on and the area only under a single one', async () => {
       const several = (await draw({ type: 'chart', kind: 'line', series: SERIES, stacked: true })).options as Full;
       expect([several.series, several.chart.type, several.legend.show]).toEqual([DRAWN, 'line', true]);
 
       const one = (await draw({ type: 'chart', kind: 'line', series: [SERIES[1]] })).options as Full;
-      expect(one.legend.show).toBe(false);
+      expect([one.legend.show, one.chart.type]).toEqual([false, 'area']);
     });
 
     it('takes the colour of the series, then of the palette, then of the kit', async () => {
@@ -248,6 +277,46 @@ describe('the colours a spec gives its data', () => {
       const cells = [...root.querySelectorAll('tbody tr')].map((row) => [...row.children].map((cell) => cell.textContent!.trim()));
       expect(cells).toContainEqual(['Q2', '5', 'Done']);
       expect(cells).toHaveLength(8);
+    });
+
+    const keys = (root: HTMLElement) =>
+      [...root.querySelectorAll<HTMLElement>('[data-slot="keys"] li')].map((key) => [
+        key.textContent!.trim(),
+        key.querySelector('span')!.style.backgroundColor,
+      ]);
+
+    it('lists the points of a line that have a gap at both sides, in the colour of their series', async () => {
+      const series = [
+        { label: 'Plan', color: RED, data: Q(['Q1', 1], ['Q3', 3], ['Q4', 4], ['Q6', 6]) },
+        { label: 'Done', color: BLUE, data: Q(['Q1', 1], ['Q2', 2], ['Q3', 3], ['Q4', 4], ['Q5', 5], ['Q6', 6]) },
+      ];
+      expect(keys((await draw({ type: 'chart', kind: 'line', series })).root)).toEqual([
+        ['Plan · Q1: 1', RED],
+        ['Plan · Q6: 6', RED],
+      ]);
+      expect(keys((await draw({ type: 'chart', kind: 'bars', series })).root)).toEqual([]);
+    });
+
+    it('gives eight series eight colours, and five or fewer those of the library', async () => {
+      const many = (count: number) => Array.from({ length: count }, (_, index) => ({ label: `S${index}`, data: PLAIN }));
+      const eight = (await draw({ type: 'chart', series: many(8) })).options.colors;
+      expect(new Set(eight).size).toBe(8);
+      expect(eight.slice(0, 5)).toEqual(KIT_SERIES.light);
+      expect((await draw({ type: 'chart', series: many(5) })).options.colors).toHaveLength(5);
+    });
+
+    it('filters the categories of every series by the text of its field', async () => {
+      const { options } = await draw({ type: 'chart', series: SERIES, filter: 'q' }, { q: ' q3 ' });
+      expect(options.xaxis!.categories).toEqual(['Q3']);
+      expect(options.series).toEqual([{ name: 'Plan', data: [3] }, { name: 'Done', data: [6] }]);
+    });
+
+    it('says in the table for screen readers that it is cut', async () => {
+      const points = Array.from({ length: 60 }, (_, index) => ({ label: `d${index}`, value: index }));
+      const series = Array.from({ length: 4 }, (_, index) => ({ label: `S${index}`, data: points }));
+      const { root } = await draw({ type: 'chart', series });
+      expect(root.querySelectorAll('tbody tr')).toHaveLength(200);
+      expect(root.querySelector('caption')!.textContent).toContain('component.chart.table_truncated');
     });
 
     it('a donut ignores the series', async () => {
