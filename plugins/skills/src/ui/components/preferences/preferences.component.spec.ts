@@ -5,7 +5,7 @@
 import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { I18nParser, NgxRenderingEngine, getNgxToast } from "@decaf-ts/for-angular";
 import type { SkillPreferences } from "@decaf-ts/harness/shared";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +66,8 @@ function mount(transport = makeTransport()) {
   translate.use("en");
   // The engine keeps the injector of the first screen it drew, destroyed when another spec file drew it.
   NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+  // A real toast of a save is queued and drawn after the test, with an injector already destroyed.
+  for (const kind of ["success", "error"] as const) vi.spyOn(getNgxToast(), kind).mockResolvedValue(undefined as never);
   fixture = TestBed.createComponent(DcfHarnessSkillsPreferencesComponent);
   document.body.appendChild(fixture.nativeElement);
   return transport;
@@ -81,6 +83,7 @@ async function open(transport = makeTransport()) {
 afterEach(() => {
   fixture.destroy();
   document.body.replaceChildren();
+  vi.restoreAllMocks();
 });
 
 describe("DcfHarnessSkillsPreferencesComponent", () => {
