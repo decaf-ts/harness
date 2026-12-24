@@ -8,7 +8,7 @@
  * @property {string} root - Root of the block.
  * @property {string} title - Title above the chart.
  * @property {string} chart - Host of one library Gantt, apart from the one above it.
- * @property {string} note - Text under the chart: a hint, or a chart that failed to load.
+ * @property {string} note - Text under the chart: a hint, an authored `now`, or a chart that failed to load.
  * @interface IDcfHarnessGenUiGanttTheme
  */
 export interface IDcfHarnessGenUiGanttTheme {

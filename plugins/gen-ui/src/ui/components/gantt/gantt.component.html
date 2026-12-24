@@ -16,8 +16,8 @@
         [autoHeight]="true"
         [showToolbar]="false"
         [showHelp]="false"
-        [showTodayLine]="chart.scale !== 'hour'"
-        [showTodayMarker]="chart.scale !== 'hour'"
+        [showTodayLine]="chart.scale !== 'hour' && data().nows.length === 0"
+        [showTodayMarker]="chart.scale !== 'hour' && data().nows.length === 0"
         [keyboardHelp]="t('block.gantt.keyboardHelp')"
         [label]="chart.label"
         [emptyLabel]="t('block.gantt.empty')"
@@ -27,6 +27,9 @@
     } @error {
       <p [class]="theme.note" data-slot="failed">{{ t("chart.failed") }}</p>
     }
+  }
+  @for (now of data().nows; track $index) {
+    <p [class]="theme.note" data-slot="now">{{ now.group ? now.group + " · " : "" }}{{ now.label || t("block.gantt.now") }}: {{ now.at }}</p>
   }
   @if (hint()) {
     <p [class]="theme.note" data-slot="hint" role="status">{{ hint() }}</p>

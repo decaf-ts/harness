@@ -35,6 +35,13 @@ export interface IGanttChart {
   rows: IGanttTaskRow[];
 }
 
+/** An authored instant: the `now` of the node, or of a group with its own axis. */
+export interface IGanttNow {
+  at: string;
+  label: string | null;
+  group: string | null;
+}
+
 /** An authored axis. */
 type Axis = { start: string; end: string };
 
@@ -100,11 +107,18 @@ function extent(axes: Axis[]): Axis | undefined {
  * main one: the format of the root axis, else of the first task outside a group with its own axis. It takes its
  * scale from the root axis, any other chart from the axes of its groups, and both from their tasks otherwise.
  * @param {unknown} node - The validated `gantt` node.
- * @return {{ rows: IGanttTaskRow[], scale: GanttScale, charts: IGanttChart[] }} All the tasks, the scale of the
- * main chart, and the charts; one empty chart when no task has a valid date.
+ * @return {{ rows: IGanttTaskRow[], scale: GanttScale, charts: IGanttChart[], nows: IGanttNow[] }} All the tasks,
+ * the scale of the main chart, the charts (one empty chart when no task has a valid date) and the authored
+ * instants.
  */
-export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttScale; charts: IGanttChart[] } {
-  const spec = node as { axis?: Axis; rows?: unknown[] };
+export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttScale; charts: IGanttChart[]; nows: IGanttNow[] } {
+  const spec = node as { axis?: Axis; rows?: unknown[]; now?: unknown; nowLabel?: unknown };
+  const nows: IGanttNow[] = [];
+  const addNow = (source: { now?: unknown; nowLabel?: unknown }, group: string | null): void => {
+    if (!detectTimeScale(source.now)) return;
+    nows.push({ at: String(source.now), label: typeof source.nowLabel === "string" ? source.nowLabel : null, group });
+  };
+  addNow(spec, null);
   const rows: IGanttTaskRow[] = [];
   const groupAxes: Axis[] = [];
   let rootFormat = detectTimeScale(spec.axis?.start);
@@ -140,7 +154,10 @@ export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttS
       add(row, null, false);
       continue;
     }
-    if (group.axis) groupAxes.push(group.axis);
+    if (group.axis) {
+      groupAxes.push(group.axis);
+      addNow(row as { now?: unknown; nowLabel?: unknown }, group.group ?? null);
+    }
     group.items.forEach((item) => add(item, group.group ?? null, group.axis !== undefined));
   }
   rootFormat ??= ownFormat ?? rows[0]?.format;
@@ -159,5 +176,5 @@ export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttS
   if (!charts.length) {
     charts.push({ format: "date", scale: spec.axis ? ganttScale(spec.axis.start, spec.axis.end) : "day", rows: [] });
   }
-  return { rows, scale: charts[0]!.scale, charts };
+  return { rows, scale: charts[0]!.scale, charts, nows };
 }
