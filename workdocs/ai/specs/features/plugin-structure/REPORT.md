@@ -57,6 +57,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer browser: not available
 - implementer files: not available
 - reviewer browser: not available
+- reviewer files: not available
 
 ## S1 - workspaces
 
@@ -457,36 +458,6 @@ Refusing findings: none. Notes: none. Flagged decisions for the owner: the plann
 
 ### Implementer
 
-### Reviewer
-
-## S9 - commands
-
-### Implementer
-
-### Reviewer
-
-## S10 - chat
-
-### Implementer
-
-### Reviewer
-
-## S11 - providers
-
-### Implementer
-
-### Reviewer
-
-## S12 - the end of the queue
-
-### Implementer
-
-### Reviewer
-
-## S8 - files
-
-### Implementer
-
 Commit `502f2b4a` (product).
 
 What changed:
@@ -512,3 +483,44 @@ Proofs:
 
 Flagged decisions: none. Bugs filed: none. Documented symbols: the `harness-files/ui` module comment (the frame class already had its header). Simpler: one entry name across plugins, one pending row less.
 
+### Reviewer
+
+**Verdict: APPROVED** (head `dc23e164`, slice `502f2b4a`). No refusing finding.
+
+- C32: `files` out of `PENDING` (exit 0); run struct `✓ every plugin of the folder follows the rules, but for the pending ones`, 111/111.
+- C33: no tracked file outside `workdocs/ai` names `plugins/files/src/ui/index` (exit 0).
+- C34: run files 18 files, 108/108, `tab.component.spec.ts` green.
+- Run outside: 6 files, 125/125. `tests/unit/structure/` with `plugin-ui-exports`: 290/291, only the known `usage > C48`.
+- Pin: no pin commit; the existing suites give the counts of `BASELINE.md` (struct 111, files 108, outside 125).
+- Build: root `tsc`, frontend `tsc` app, spec and browser-app, `eslint` (line of `checks.md`): all 0.
+- Diff: `index.ts` renamed to `public-api.ts`, the exports are the ones before plus `DcfHarnessFileFrameComponent`; three tsconfigs and two READMEs follow; no component source changed. `plugin-rules.ts` and `plugins/voice` equal to `88a5f661`; only the `files` entry left `PENDING`. Every slice commit since the base is accounted for.
+- Can it fail (no new spec): the `DcfHarnessFileEditorComponent` export removed from `public-api.ts`, the structure test went red (`editor.component.ts:89 ... export it from src/ui/public-api.ts`, 1 failed, 110 passed); restored with `git checkout`.
+- Sensitive data: manual scan of the diff, nothing. No AI attribution in the slice commits. `code-reviewer` scripts: 100/100, Approve, 0 issues.
+
+DOC FIXED: workdocs/ai/specs/features/plugin-structure/REPORT.md - the S8 section was appended a second time after S12; merged into its place.
+
+Refusing findings: none. Notes: none. Flagged decisions for the owner: the planner's one for this slice (`index.ts` renamed to `public-api.ts`, no second entry).
+
+## S9 - commands
+
+### Implementer
+
+### Reviewer
+
+## S10 - chat
+
+### Implementer
+
+### Reviewer
+
+## S11 - providers
+
+### Implementer
+
+### Reviewer
+
+## S12 - the end of the queue
+
+### Implementer
+
+### Reviewer
