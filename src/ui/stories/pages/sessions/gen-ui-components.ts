@@ -3,7 +3,7 @@
  * @description Mock session "Gen UI components": one turn per Gen UI component type, asked by its tag name.
  * @summary Typing a tag in any composer of the story gets the same answer live. No turn has `words`, so
  * these answers never take a message from another session. Media is served by the Storybook static
- * folders; no `audio` or `video` file exists there, so those two players stay empty.
+ * folders; the `audio` and `video` sample is a cut of Big Buck Bunny (credit in `src/ui/stories/media/README.md`).
  */
 import type { GenuiSpec } from '../../../../../plugins/gen-ui/src/shared/genui/spec';
 import { ui, type MockSession } from '../session-fixture';
@@ -54,8 +54,8 @@ const EXAMPLES: ReadonlyArray<readonly [string, string, GenuiSpec['items']]> = [
     tag('Invoice'),
     { type: 'row', items: [tag('Pick'), { type: 'arrow', dir: 'right', length: 64, label: 'then' }, tag('Pack')] },
   ]],
-  ['audio', 'An audio player; this story serves no audio file, so it cannot play.', [
-    { type: 'audio', src: '/assets/media/sample.mp3', alt: 'Stand-up recording', loop: true },
+  ['audio', 'An audio player.', [
+    { type: 'audio', src: '/assets/media/sample.mp3', alt: 'Big Buck Bunny trailer, audio', loop: true },
   ]],
   ['avatar', 'Avatars with the default and a chosen colour.', [
     { type: 'row', items: [{ type: 'avatar', name: 'Ada Lovelace' }, { type: 'avatar', name: 'Grace Hopper', color: '#2b8a3e' }] },
@@ -577,8 +577,8 @@ const EXAMPLES: ReadonlyArray<readonly [string, string, GenuiSpec['items']]> = [
       ],
     },
   ]],
-  ['video', 'A video player with a poster; this story serves no video file, so it cannot play.', [
-    { type: 'video', src: '/assets/media/sample.mp4', alt: 'Product tour', poster: PHOTO, loop: true, muted: true, aspectRatio: '16:9' },
+  ['video', 'A video player with a poster.', [
+    { type: 'video', src: '/assets/media/sample.mp4', alt: 'Big Buck Bunny trailer', poster: PHOTO, loop: true, muted: true, aspectRatio: '16:9' },
   ]],
   ['visual', 'A sandboxed HTML visual.', [{ type: 'visual', title: 'Page load share', html: PING_HTML }]],
   ['x-post', 'A thread preview for X.', [
