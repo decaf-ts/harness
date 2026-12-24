@@ -22,6 +22,11 @@
           {{ "voice.test.engine" | translate }}: {{ engineName() | translate }}
         }
       </p>
+      @if (store.fallback(); as reason) {
+        <p [class]="theme.text" data-testid="voice-test-fallback">
+          {{ "voice.engine.usingBrowser" | translate: { reason: (reason | translate) } }}
+        </p>
+      }
       @if (run.phase() === "recording" && engine() !== "browser") {
         <ngx-decaf-progress [class]="theme.progress" size="small" data-testid="voice-test-level"
           [value]="level()" [ariaLabel]="'voice.test.level' | translate" />

@@ -14,7 +14,7 @@ the message. The server opens no microphone: it takes the whole recording at
 - `POST /voice/transcriptions` — the raw 16 kHz mono PCM16LE of one whole recording
   (`application/octet-stream`, at most 19200000 bytes, 600 seconds); answers
   `{ text, engine, device }` (`device`: `cuda`, `vulkan`, `cpu` or `null`), never a part of the
-  text. `400` empty or half a sample, `409` the engine is the browser or dictation is off, `413`
+  text. `400` empty or half a sample, `409` the engine is the browser, dictation is off or the engine failed before and was left out, `413`
   too long, `415` another content type, `422` nothing installed or configured, `502` the endpoint,
   `503` the engine does not load, `504` no answer in 120 seconds or two times the length of the
   recording, the longer. The server cuts at pauses for the engines of `VOICE_PIECE_SECONDS`
@@ -40,9 +40,10 @@ the message. The server opens no microphone: it takes the whole recording at
 
 ## Settings fields
 
-`enabled`, `backend` (`auto` default | `browser` | `whisper` | `parakeet` | `native` light
-model of for-os | `remote` OpenAI-compatible endpoint), `language` (`auto` first; `pt` is never
-given to for-os), `endpoint`/`model`/`credential` (remote and `auto`), `device`, `keywords`,
+`enabled`, `backend` (`native` default, the light
+model of for-os | `browser` | `whisper` | `parakeet` | `remote` OpenAI-compatible endpoint; a stored
+`auto` of an earlier version reads as `native`), `language` (`auto` first; `pt` is never
+given to for-os), `endpoint`/`model`/`credential` (remote), `device`, `keywords`,
 `shortcut` (one key,
 `F8` default; Escape stays free to cancel), `shortcutMode` (`toggle` default: press to start and
 press to stop; `hold`: records while the key is held), `whisperModel`, `silenceSeconds`, `noiseGate`,
@@ -50,11 +51,20 @@ press to stop; `hold`: records while the key is held), `whisperModel`, `silenceS
 `normalize`. `device` is the name of a microphone as the browser gives it, found again by name in
 each browser; empty, or a name this browser does not have, is the default one.
 
-`auto` takes the light model of for-os, then the active Whisper model, then Parakeet, then the
-endpoint (address and key), then the browser; an engine that does not load, or a local one that gives no
-answer in time, is left out until the settings or installs change; with only the browser left the
-answer is `409` with what failed. An
-explicit choice never goes to another engine.
+## The engine used
+
+The user chooses one engine; there is no automatic mode. It is used when it can be, else the
+recognition of the browser takes its place and the screen says why, under the choice of the engine,
+in the capture test and in the tooltip of the microphone. It cannot be used: for-os without its
+package or FFmpeg, or when the language to recognise (the chosen one, or the one of the application
+with "detect") is not one of en, de, fr, es, it, nl, pl; Whisper without an active model or its
+engine; Parakeet without its model or engine; the endpoint without an address. A local engine that
+does not load, stops or takes too long ends that recording with its reason and is left out until the
+settings or the installs change. The endpoint is never left out.
+
+`GET /voice/status` answers `resolved` (the chosen engine or `browser`) and `fallback` (translation
+key of the reason, absent when there is none). It and `POST /voice/transcriptions` take
+`?locale=<language of the application>`; anything that is not a short language tag is ignored.
 
 A raw `credential` value is stored in the encrypted secret store under
 `HARNESS_VOICE_API_KEY` on save and the row keeps only its `${credential:...}` reference;
@@ -71,8 +81,8 @@ press or the configured key starts `DictationRun`, and `DcfHarnessVoiceCaptureBa
 next press, a press on the row, silence or 600 seconds end it, and with `hold` so does
 letting the key go. Escape, leaving the window, hiding the tab and opening another conversation
 cancel a recording. The text goes where the caret was, through
-`DcfHarnessComposerInsertService`. The tooltip says why dictation is off or failed, which engine
-answered.
+`DcfHarnessComposerInsertService`. The tooltip says why dictation is off or failed, or why the
+browser takes the place of the chosen engine.
 
 Settings, Voice is a layout (`src/ui/layout/VoiceLayoutModel.ts`) of six cards, each a
 component: graphics card (only with a card), microphone, recognition, models, shortcut and

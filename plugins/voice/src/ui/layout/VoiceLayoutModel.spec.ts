@@ -6,7 +6,7 @@ import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { Router, provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
-import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@harness/ui";
+import { DcfHarnessComposerInsertService, HARNESS_UI_API_BASE, workspaceComposerMicExpanded } from "@harness/ui";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceHealthRow } from "../../shared/health";
@@ -18,7 +18,7 @@ import pt from "../i18n/pt.json";
 import { VoicePlugin } from "../plugin";
 import { VOICE_CONFIRM } from "../services/confirm";
 import { DcfHarnessVoiceSettingsService } from "../services/settings.service";
-import { VOICE_SETTINGS_TRANSPORT, VOICE_TRANSPORT } from "../transport/voice.client";
+import { VOICE_SETTINGS_TRANSPORT, VOICE_TRANSPORT, VoiceClient } from "../transport/voice.client";
 
 /** Stands for the confirmation of a removal. */
 const confirm = vi.fn<(title: string, message: string) => Promise<boolean>>();
@@ -61,7 +61,9 @@ const model = (name: string, state = "absent", more: object = {}) => ({
 function server() {
   let stored: Record<string, unknown> = { ...DEFAULT_VOICE_SETTINGS };
   const api = {
+    /** Empty follows the chosen engine. */
     resolved: "whisper",
+    fallback: "",
     card: null as object | null,
     gpuView: { variants: ["cuda", "vulkan"], enabled: false, variant: "", state: "absent", failures: [] } as object,
     items: [model("small"), model("parakeet-tdt-0.6b-v3")] as ReturnType<typeof model>[],
@@ -70,7 +72,9 @@ function server() {
     engines: [] as { id: string; usable: boolean; reason?: string }[],
     status: vi.fn(async () => ({
       enabled: true,
-      resolved: api.resolved,
+      backend: stored["backend"],
+      resolved: api.resolved || stored["backend"],
+      ...(api.fallback && { fallback: api.fallback }),
       engines: api.engines,
       shortcut: stored["shortcut"],
       shortcutMode: stored["shortcutMode"],
@@ -197,21 +201,9 @@ describe("voice section of the settings", () => {
     expect(text('[role="heading"][aria-level="1"]')).toBe("Voz");
   });
 
-  it("C2 lists the engines", async () => {
-    await open();
-    expect((await optionsOf("backend")).map((option) => option.textContent!.trim())).toEqual([
-      "Automático",
-      "Reconhecimento do navegador",
-      "Whisper local",
-      "Parakeet local",
-      "Modelo leve (for-os, sem português)",
-      "Compatível com OpenAI",
-    ]);
-  });
-
   it("C3 shows the remote fields only for the remote engine", async () => {
     const api = await open();
-    for (const [backend, shown] of [["auto", false], ["browser", false], ["whisper", false], ["parakeet", false], ["native", false], ["remote", true]] as const) {
+    for (const [backend, shown] of [["browser", false], ["whisper", false], ["parakeet", false], ["native", false], ["remote", true]] as const) {
       await restart(api, { backend });
       expect(labels("voice-recognition").filter((label) => REMOTE.includes(label))).toEqual(shown ? REMOTE : []);
     }
@@ -223,7 +215,7 @@ describe("voice section of the settings", () => {
 
   it("C4 keeps the limits for every engine", async () => {
     const api = await open();
-    for (const backend of ["auto", "browser", "whisper", "parakeet", "native", "remote"]) {
+    for (const backend of ["browser", "whisper", "parakeet", "native", "remote"]) {
       await restart(api, { backend });
       expect(labels("voice-recognition")).toEqual(
         expect.arrayContaining([
@@ -255,27 +247,13 @@ describe("voice section of the settings", () => {
     expect(api.save).toHaveBeenCalledTimes(2);
   });
 
-  it("C5 sends the remote engine again once it has an address", async () => {
-    const api = await open();
-    api.save.mockRejectedValueOnce(new Error("A remote backend requires a transcription endpoint"));
-    await pick("backend", "Compatível com OpenAI");
-    type("endpoint", "http://localhost:8080");
-    await settle();
-    expect(api.save.mock.calls.map(([patch]) => patch)).toEqual([
-      { backend: "remote" },
-      { endpoint: "http://localhost:8080" },
-      { backend: "remote" },
-    ]);
-    expect(all('[data-testid="voice-recognition"] [role="alert"]')).toHaveLength(0);
-  });
-
   it("C6 restores one card", async () => {
     const api = server();
     api.set({ silenceSeconds: 5, shortcut: "F2", gain: 3 });
     await open(api);
     await click(button("voice-recognition-restore"));
     expect(api.save).toHaveBeenLastCalledWith({
-      backend: "auto",
+      backend: "native",
       endpoint: "",
       credential: "",
       model: "whisper-1",
@@ -423,7 +401,8 @@ describe("voice section of the settings", () => {
     api.installModel.mockImplementationOnce(to("ready"));
     await click(button("voice-model-download", row()));
     await click(button("voice-model-activate", row()));
-    expect(api.save).toHaveBeenCalledWith({ whisperModel: "small" });
+    // for-os is the default engine, which would not use a Whisper model.
+    expect(api.save).toHaveBeenCalledWith({ whisperModel: "small", backend: "whisper" });
 
     expect(api.removeModel).not.toHaveBeenCalled();
     confirm.mockResolvedValueOnce(false);
@@ -440,10 +419,10 @@ describe("voice section of the settings", () => {
     api.items = [model("small", "ready"), model("parakeet-tdt-0.6b-v3", "ready")];
     await open(api);
     for (const [backend, name, patch] of [
-      ["auto", "small", { whisperModel: "small" }],
+      ["browser", "small", { whisperModel: "small" }],
       ["parakeet", "small", { whisperModel: "small", backend: "whisper" }],
       ["native", "small", { whisperModel: "small", backend: "whisper" }],
-      ["auto", "parakeet-tdt-0.6b-v3", { backend: "parakeet" }],
+      ["browser", "parakeet-tdt-0.6b-v3", { backend: "parakeet" }],
     ] as const) {
       await restart(api, { backend, whisperModel: "" });
       await until(() => expect(id(`voice-model-${name}`)).not.toBeNull());
@@ -692,9 +671,9 @@ describe("voice section of the settings", () => {
 
   it("C23 does not test a refused choice, and says why", async () => {
     const api = await open();
-    api.status.mockClear();
     api.save.mockRejectedValueOnce(new Error("A remote backend requires a transcription endpoint"));
     await pick("backend", "Compatível com OpenAI");
+    api.status.mockClear();
     browser.getUserMedia.mockClear();
     await click(button("voice-test-start"));
     await until(() =>
@@ -706,22 +685,13 @@ describe("voice section of the settings", () => {
     expect(api.status).not.toHaveBeenCalled();
   });
 
-  it("C23 does not open the microphone for an engine that cannot run", async () => {
+  it("C23 translates the reason inside a refusal of the server", async () => {
     const api = await open();
-    api.engines = [{ id: "whisper", usable: false, reason: "voice.engine.noModel" }];
-    browser.getUserMedia.mockClear();
-    await click(button("voice-test-start"));
-    await until(() =>
-      expect(text('[data-testid="voice-test-error"]')).toBe("Este mecanismo não pode ser usado agora: O modelo não está instalado")
-    );
-    expect(browser.getUserMedia).not.toHaveBeenCalled();
-    // The same key inside a refusal of the server.
-    api.engines = [];
-    api.transcribe.mockRejectedValue(new Error('The engine "whisper" is not usable: voice.engine.noModel'));
+    api.transcribe.mockRejectedValue(new Error("The engine Whisper is not usable: voice.engine.noModel"));
     await click(button("voice-test-start"));
     await until(() => expect(id("voice-test-stop")).not.toBeNull());
     await click(button("voice-test-stop"));
-    await until(() => expect(text('[data-testid="voice-test-error"]')).toContain("not usable: O modelo não está instalado"));
+    await until(() => expect(text('[data-testid="voice-test-error"]')).toContain("not usable: O modelo não está instalado."));
   });
 
   it("C25 keeps the keyboard in the card after Escape", async () => {
@@ -923,8 +893,8 @@ describe("voice section of the settings", () => {
     const api = server();
     for (const [backend, resolved, shown] of [
       ["browser", "browser", true],
-      ["auto", "browser", true],
-      ["auto", "whisper", false],
+      ["native", "browser", true],
+      ["native", "whisper", false],
       ["whisper", "whisper", false],
     ] as const) {
       api.resolved = resolved;
@@ -993,17 +963,18 @@ describe("voice section of the settings", () => {
 
   it("N10 names the engine as soon as it is chosen", async () => {
     const api = server();
-    api.resolved = "parakeet";
+    api.resolved = "";
+    api.set({ backend: "parakeet" });
     await open(api);
     await until(() => expect(status()).toBe("Mecanismo: Parakeet local"));
 
-    api.status.mockClear();
     await pick("backend", "Whisper local");
     expect(status()).toBe("Mecanismo: Whisper local");
-    expect(api.status).not.toHaveBeenCalled();
-    api.resolved = "remote";
-    await pick("backend", "Automático");
-    await until(() => expect(status()).toBe("Mecanismo: Compatível com OpenAI"));
+    // The server answers that the browser takes its place.
+    api.resolved = "browser";
+    await pick("backend", "Compatível com OpenAI");
+    await until(() => expect(status()).toBe("Mecanismo: Reconhecimento do navegador"));
+    api.resolved = "";
 
     // A test that is recording is cancelled.
     await click(button("voice-test-start"));
@@ -1016,7 +987,6 @@ describe("voice section of the settings", () => {
     expect(api.transcribe).not.toHaveBeenCalled();
 
     // And the text of the engine before goes away.
-    api.resolved = "parakeet";
     await click(button("voice-test-start"));
     await until(() => expect(id("voice-test-stop")).not.toBeNull());
     await click(button("voice-test-stop"));
@@ -1025,16 +995,14 @@ describe("voice section of the settings", () => {
     expect(id("voice-test-result")).toBeNull();
     expect(status()).toBe("Mecanismo: Whisper local");
 
-    // "Automatic" resolves to another engine after a test: the engine of that test is not named any more.
-    api.resolved = "whisper";
-    await pick("backend", "Automático");
+    // The server resolves another engine after a test: the engine of that test is not named any more.
     await click(button("voice-test-start"));
     await until(() => expect(id("voice-test-stop")).not.toBeNull());
     await click(button("voice-test-stop"));
     await until(() => expect(id("voice-test-result")).not.toBeNull());
-    api.resolved = "parakeet";
+    api.resolved = "browser";
     await TestBed.inject(DcfHarnessVoiceSettingsService).save({ whisperModel: "small" });
-    await until(() => expect(status()).toBe("Mecanismo: Parakeet local"));
+    await until(() => expect(status()).toBe("Mecanismo: Reconhecimento do navegador"));
   });
 
   it("N11 shows the engines of each option", async () => {
@@ -1070,6 +1038,183 @@ describe("voice section of the settings", () => {
       expect(host.querySelector(".sr-only")!.textContent!.trim()).toBe(phrase);
       for (const badge of all("[data-engine]", host)) expect(badge.closest('[aria-hidden="true"]')).not.toBeNull();
       close();
+    }
+  });
+
+  const composed = (reason: string): string => `${reason} Usando o reconhecimento do navegador.`;
+  const NO_PORTUGUESE = "O for-os não reconhece português.";
+  /** The server says that the browser takes the place of the chosen engine. */
+  const replaced = (backend = "native", key = "voice.engine.noPortuguese") => {
+    const api = server();
+    api.set({ backend });
+    api.resolved = "browser";
+    api.fallback = key;
+    return api;
+  };
+  const drawMic = async () => {
+    const chat = TestBed.createComponent(DcfHarnessVoiceMicButtonComponent);
+    document.body.appendChild(chat.nativeElement);
+    const refresh = async () => {
+      await settle();
+      chat.detectChanges();
+    };
+    await refresh();
+    const host = chat.nativeElement as HTMLElement;
+    return {
+      chat,
+      refresh,
+      tooltip: () => host.querySelector('[role="tooltip"]')!.textContent!.trim(),
+      press: async () => {
+        host.querySelector<HTMLButtonElement>('[data-testid="chat-mic-button"] button')!.click();
+        await refresh();
+      },
+      stop: async () => {
+        host.querySelector<HTMLButtonElement>('[data-testid="voice-capture-stop"] button')!.click();
+        await refresh();
+      },
+      recording: () => host.querySelector('[data-testid="voice-capture-bar"]') !== null,
+    };
+  };
+
+  it("P6 tells the language of the application", async () => {
+    const asked: string[] = [];
+    const answer = vi.fn(async (url: string) => {
+      asked.push(url);
+      return { ok: true, status: 200, json: async () => ({ enabled: true, resolved: "native", engines: [], text: "x" }) };
+    });
+    let locale: string | undefined = "pt-BR";
+    const client = new VoiceClient({ baseUrl: "http://h", fetchImpl: answer as never, locale: () => locale });
+    await client.status();
+    await client.transcribe(new Int16Array(2));
+    await client.settings();
+    locale = "en";
+    await client.status();
+    locale = undefined;
+    await client.status();
+    expect(asked).toEqual([
+      "http://h/voice/status?locale=pt-BR",
+      "http://h/voice/transcriptions?locale=pt-BR",
+      "http://h/voice/settings",
+      "http://h/voice/status?locale=en",
+      "http://h/voice/status",
+    ]);
+
+    // Both clients the screen builds: the one of the section and the one of the microphone.
+    asked.length = 0;
+    vi.stubGlobal("fetch", answer);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: HARNESS_UI_API_BASE, useValue: "http://h" },
+      ],
+    });
+    TestBed.inject(TranslateService).use("pt");
+    await TestBed.inject(VOICE_SETTINGS_TRANSPORT).status();
+    const chat = TestBed.createComponent(DcfHarnessVoiceMicButtonComponent);
+    chat.componentRef.setInput("apiBaseUrl", "http://m");
+    chat.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    chat.destroy();
+    expect(asked).toEqual(["http://h/voice/status?locale=pt", "http://m/voice/status?locale=pt"]);
+
+    // Asked again when the language changes.
+    const api = await open();
+    const mic = await drawMic();
+    try {
+      api.status.mockClear();
+      TestBed.inject(TranslateService).use("en");
+      await mic.refresh();
+      // One question of the section and one of the button.
+      expect(api.status).toHaveBeenCalledTimes(2);
+    } finally {
+      mic.chat.destroy();
+    }
+  });
+
+  it("P7 lists five engines", async () => {
+    await open();
+    expect((await optionsOf("backend")).map((option) => option.textContent!.trim())).toEqual([
+      "Modelo leve (for-os, sem português)",
+      "Reconhecimento do navegador",
+      "Whisper local",
+      "Parakeet local",
+      "Compatível com OpenAI",
+    ]);
+  });
+
+  it("P8 says why the browser is used", async () => {
+    const api = await open(replaced());
+    const mic = await drawMic();
+    try {
+      await until(() => expect(text('[data-testid="voice-backend-fallback"]')).toBe(composed(NO_PORTUGUESE)));
+      expect(text('[data-testid="voice-test-fallback"]')).toBe(composed(NO_PORTUGUESE));
+      expect(mic.tooltip()).toContain(composed(NO_PORTUGUESE));
+
+      // The engine can be used again.
+      api.resolved = "";
+      api.fallback = "";
+      await pick("backend", "Whisper local");
+      mic.chat.detectChanges();
+      await mic.refresh();
+      expect(id("voice-backend-fallback")).toBeNull();
+      expect(id("voice-test-fallback")).toBeNull();
+      expect(mic.tooltip()).not.toContain("Usando o reconhecimento do navegador");
+
+      // A recording that fails leaves the engine out: the reason shows without another change.
+      api.transcribe.mockImplementation(async () => {
+        api.resolved = "browser";
+        api.fallback = "voice.engine.unavailable";
+        throw new Error("The engine Whisper failed: no library");
+      });
+      await click(button("voice-test-start"));
+      await until(() => expect(id("voice-test-stop")).not.toBeNull());
+      await click(button("voice-test-stop"));
+      await until(() =>
+        expect(text('[data-testid="voice-backend-fallback"]')).toBe(composed("O mecanismo não funciona nesta máquina."))
+      );
+    } finally {
+      mic.chat.destroy();
+    }
+  });
+
+  it("P9 dictates with the browser in its place", async () => {
+    const api = await open(replaced("whisper", "voice.engine.noModel"));
+    const mic = await drawMic();
+    try {
+      await mic.press();
+      expect(mic.recording()).toBe(true);
+      browser.speeches.at(-1)!.say("bom dia");
+      await mic.stop();
+      await click(button("voice-test-start"));
+      browser.speeches.at(-1)!.say("boa noite");
+      await until(() => expect(id("voice-test-stop")).not.toBeNull());
+      await click(button("voice-test-stop"));
+      await until(() => expect(find<HTMLTextAreaElement>('[data-testid="voice-test-result"]')?.value).toBe("boa noite"));
+      expect(browser.speeches).toHaveLength(2);
+      expect(browser.recorders).toBe(0);
+      expect(api.transcribe).not.toHaveBeenCalled();
+    } finally {
+      mic.chat.destroy();
+      workspaceComposerMicExpanded.set(false);
+    }
+  });
+
+  it("P10 says when nothing can recognise", async () => {
+    vi.stubGlobal("SpeechRecognition", undefined);
+    vi.stubGlobal("webkitSpeechRecognition", undefined);
+    const api = await open(replaced("whisper", "voice.engine.noModel"));
+    const mic = await drawMic();
+    try {
+      const said = "Este navegador não reconhece fala. Escolha ou instale outro mecanismo em Reconhecimento.";
+      await mic.press();
+      expect(mic.tooltip()).toContain(said);
+      await click(button("voice-test-start"));
+      await until(() => expect(text('[data-testid="voice-test-error"]')).toBe(said));
+      await click(button("voice-recognition-restore"));
+      expect(api.save).toHaveBeenLastCalledWith(expect.objectContaining({ backend: "native" }));
+    } finally {
+      mic.chat.destroy();
     }
   });
 });

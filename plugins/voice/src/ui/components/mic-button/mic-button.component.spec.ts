@@ -16,7 +16,7 @@ import { DcfHarnessVoiceMicButtonComponent } from "./mic-button.component";
 class FakeTransport implements VoiceTransport {
   statusView: VoiceStatusView = {
     enabled: true,
-    backend: "auto",
+    backend: "parakeet",
     resolved: "parakeet",
     engines: [{ id: "parakeet", usable: true }],
     limits: { silenceSeconds: 0, noiseGate: 0.01 },
@@ -242,27 +242,11 @@ describe("the voice mic button", () => {
     expect(mic().hasAttribute("aria-disabled")).toBe(false);
   });
 
-  it("C14 says which engine answered", async () => {
-    const translate = TestBed.inject(TranslateService);
-    translate.setTranslation("pt", {
-      voice: { settings: { backendWhisper: "Whisper local" }, mic: { engine: "transcrito por {{engine}}" } },
-    });
-    translate.use("pt");
-    transport.answer = { text: "x", engine: "whisper" };
-    await mount();
-    await record();
-    await stop();
-    expect(tooltip()).toContain("transcrito por Whisper local");
-  });
-
   it("C15 is disabled with a reason", async () => {
-    transport.statusView = {
-      ...transport.statusView,
-      engines: [{ id: "parakeet", usable: false, reason: "voice.engine.noModel" }],
-    };
+    transport.statusView = { ...transport.statusView, enabled: false };
     await mount();
     expect(mic().getAttribute("aria-disabled")).toBe("true");
-    expect(tooltip()).toContain("voice.engine.noModel");
+    expect(tooltip()).toContain("voice.mic.off");
     mic().click();
     await key("keydown", { code: "F8" });
     expect(browser.getUserMedia).not.toHaveBeenCalled();

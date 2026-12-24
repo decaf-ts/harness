@@ -146,7 +146,6 @@ describe("voice choice of the engine", () => {
     stack.installer.ready(...WHISPER);
     await stack.settings.update({ whisperModel: "turbo" });
     const browser = ["browser", "voice.engine.unavailable"];
-    const why = /The engine for-os failed: The light model failed: no cactus/;
     await expect(ask()).rejects.toMatchObject({ code: 503, message: expect.stringContaining("no cactus") });
     expect(await used()).toEqual(browser);
     // The second try of the client says the same, and no other engine is taken.

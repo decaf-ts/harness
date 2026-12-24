@@ -64,8 +64,8 @@ export class DcfHarnessVoiceCaptureTestComponent {
   protected readonly engine = computed(() => this.used() || this.store.engine());
   protected readonly level = signal(0);
   protected readonly result = signal<DictationResult | null>(null);
-  /** `unsaved`: a refused choice; `unusable`: the engine cannot run, `reason` being a translation key. */
-  protected readonly failure = signal<{ kind: VoiceCaptureFailure | "unsaved" | "unusable"; reason: string } | null>(null);
+  /** `unsaved`: a refused choice. */
+  protected readonly failure = signal<{ kind: VoiceCaptureFailure | "unsaved"; reason: string } | null>(null);
   protected readonly engineName = computed(
     () => voiceBackendOptions().find((option) => option.value === this.engine())?.text ?? ""
   );
@@ -86,7 +86,7 @@ export class DcfHarnessVoiceCaptureTestComponent {
         this.failure.set(null);
       });
     });
-    // "Automatic" resolved to another engine: the one of the last test is no longer the one to name.
+    // The server resolved another engine: the one of the last test is no longer the one to name.
     effect(() => {
       this.store.engine();
       untracked(() => {
@@ -108,13 +108,8 @@ export class DcfHarnessVoiceCaptureTestComponent {
       const [refused] = Object.values(this.store.errors());
       const values = this.store.values();
       if (refused !== undefined || !values) return this.failure.set({ kind: "unsaved", reason: refused ?? "" });
-      const { resolved, engines } = await this.transport.status();
+      const { resolved } = await this.transport.status();
       if (turn !== this.turn) return;
-      const engine = engines.find((one) => one.id === resolved);
-      if (engine && !engine.usable) {
-        this.used.set("");
-        return this.failure.set({ kind: "unusable", reason: engine.reason ?? "voice.engine.unavailable" });
-      }
       this.used.set(resolved);
       await this.run.start({
         engine: resolved,
@@ -169,6 +164,8 @@ export class DcfHarnessVoiceCaptureTestComponent {
     // A refusal of the server may name why an engine is not usable by its translation key.
     const reason = reasonOf(error).replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key));
     if (kind !== "cancelled") this.failure.set({ kind, reason });
+    // An engine that failed is left out from now on: the reason shows without another change.
+    if (kind === "refused") void this.store.askEngine();
   }
 
   private stopBar(): void {

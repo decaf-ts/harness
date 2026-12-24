@@ -8,6 +8,7 @@
 import { InjectionToken, inject } from "@angular/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { TranslateService } from "@ngx-translate/core";
 import type { VoiceGpuView, VoiceModelView } from "../../shared/catalog";
 import type { VoiceHealthView, VoiceInstallState } from "../../shared/health";
 import type { VoiceSettings, VoiceStatusView } from "../../shared/models/VoiceSettings";
@@ -53,11 +54,14 @@ export interface VoiceSettingsTransport {
 /** The transport of the settings section: a client on the address and token of the application. */
 export const VOICE_SETTINGS_TRANSPORT = new InjectionToken<VoiceSettingsTransport>("harness-voice.settings-transport", {
   providedIn: "root",
-  factory: () =>
-    new VoiceClient({
+  factory: () => {
+    const translate = inject(TranslateService, { optional: true });
+    return new VoiceClient({
       baseUrl: inject(HARNESS_UI_API_BASE),
       token: inject(HARNESS_UI_API_TOKEN, { optional: true })?.(),
-    }),
+      locale: () => translate?.currentLang,
+    });
+  },
 });
 
 /** Settings of the client. */
@@ -68,6 +72,8 @@ export interface VoiceClientOptions {
   readonly token?: string;
   /** Fetch implementation; the global one by default. */
   readonly fetchImpl?: typeof fetch;
+  /** Language of the application, read at each call and sent with the status and the recordings. */
+  readonly locale?: () => string | undefined;
 }
 
 /**
@@ -82,8 +88,10 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
   private readonly baseUrl: string;
   private readonly token?: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly locale?: () => string | undefined;
 
-  constructor({ baseUrl, token, fetchImpl }: VoiceClientOptions) {
+  constructor({ baseUrl, token, fetchImpl, locale }: VoiceClientOptions) {
+    this.locale = locale;
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     this.token = token || undefined;
     // Resolved at call time: a fetch replaced later (a test stub, a polyfill) is honoured.
@@ -95,7 +103,7 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
    * @return {Promise<VoiceStatusView>} the engines and the limits.
    */
   async status(): Promise<VoiceStatusView> {
-    return this.call<VoiceStatusView>("GET", "status");
+    return this.call<VoiceStatusView>("GET", this.localized("status"));
   }
 
   settings(): Promise<VoiceSettings> {
@@ -145,7 +153,13 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
   transcribe(samples: Int16Array, signal?: AbortSignal): Promise<{ text: string; engine: string }> {
     // The samples as they are in memory: little endian on every machine that runs this.
     const bytes = new Uint8Array(samples.buffer as ArrayBuffer, samples.byteOffset, samples.byteLength);
-    return this.call("POST", "transcriptions", bytes, signal);
+    return this.call("POST", this.localized("transcriptions"), bytes, signal);
+  }
+
+  /** The route with `?locale=` of the application, when it has one. */
+  private localized(route: string): string {
+    const locale = this.locale?.();
+    return locale ? `${route}?locale=${encodeURIComponent(locale)}` : route;
   }
 
   private async call<T>(

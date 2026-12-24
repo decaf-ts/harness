@@ -15,7 +15,6 @@
       "keywords": "Keywords",
       "shortcut": "Shortcut",
       "shortcutHelp": "Keyboard shortcut to start and stop dictation.",
-      "backendAuto": "Automatic",
       "backendBrowser": "Browser recognition",
       "backendWhisper": "Local Whisper",
       "backendParakeet": "Local Parakeet",
@@ -39,15 +38,18 @@
       "stop": "Stop recording",
       "wave": "Level of the voice",
       "insertHere": "Insert here",
-      "kept": "The text was kept: another conversation is open",
-      "engine": "transcribed by {engine}"
+      "kept": "The text was kept: another conversation is open"
     },
     "engine": {
-      "noModel": "The model is not installed",
-      "noEngine": "The engine is not installed",
-      "noEndpoint": "No endpoint is configured",
-      "unavailable": "The engine does not work on this machine",
-      "noForOs": "The recording package is not installed"
+      "noModel": "The model is not installed.",
+      "noEngine": "The engine is not installed.",
+      "noEndpoint": "No endpoint is configured.",
+      "unavailable": "The engine does not work on this machine.",
+      "noForOs": "The recording package is not installed.",
+      "noFfmpeg": "FFmpeg is not installed.",
+      "noPortuguese": "for-os does not recognise Portuguese.",
+      "noLanguage": "for-os does not recognise the language of the application.",
+      "usingBrowser": "{reason} Using the recognition of the browser."
     },
     "section": {
       "loading": "Reading the settings…",
@@ -188,11 +190,10 @@
       "missing": "No microphone is available. Connect one or choose another in Input device.",
       "interrupted": "The microphone capture was interrupted. Close the program that uses it, or reconnect it, and record again.",
       "notSecure": "The microphone needs HTTPS or localhost. Open the application at one of these addresses.",
-      "noRecognition": "This browser does not recognise speech. Choose another engine in Recognition.",
+      "noRecognition": "This browser does not recognise speech. Choose or install another engine under Recognition.",
       "refused": "The server refused the transcription: {reason}",
       "cancelled": "",
-      "unsaved": "The test uses what is saved, and a choice was refused: {reason}",
-      "unusable": "This engine cannot be used now: {reason}"
+      "unsaved": "The test uses what is saved, and a choice was refused: {reason}"
     }
   },
   "settings": {

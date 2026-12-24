@@ -3,8 +3,10 @@
  * @description The stored settings as the section reads and saves them.
  */
 import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
-import type { VoiceEngineId, VoiceSettings } from "../../shared/models/VoiceSettings";
+import { TranslateService } from "@ngx-translate/core";
+import type { VoiceEngineId, VoiceSettings, VoiceStatusView } from "../../shared/models/VoiceSettings";
 import { VOICE_SETTINGS_TRANSPORT } from "../transport/voice.client";
 
 /** The fields of the row. */
@@ -35,19 +37,21 @@ export class DcfHarnessVoiceSettingsService {
   /** Goes up when something was installed or removed, so the other cards read again. */
   readonly installs = signal(0);
 
-  /** The engine the server resolves for "Automatic"; empty while it is asked. */
-  private readonly resolved = signal<VoiceEngineId | "">("");
-  /** The engine a dictation would use: the chosen one, or the one of "Automatic". */
-  readonly engine = computed<VoiceEngineId | "">(() => {
-    const backend = this.values()?.backend;
-    if (!backend) return "";
-    return backend === "auto" ? this.resolved() : backend;
+  /** What the server answered about the saved row; `null` while it is asked. */
+  private readonly answer = signal<VoiceStatusView | null>(null);
+  /** The answer while it is about the choice on the screen. */
+  private readonly current = computed(() => {
+    const answer = this.answer();
+    return answer && answer.backend === this.values()?.backend ? answer : null;
   });
-  /** What the engine of "Automatic" depends on; `undefined` with another choice. */
-  private readonly autoInputs = computed(() => {
-    const values = this.values();
-    return values?.backend === "auto" ? [values.endpoint, values.credential, values.whisperModel].join("|") : undefined;
-  });
+  /** The engine a dictation would use; the chosen one until the server answers. */
+  readonly engine = computed<VoiceEngineId | "">(() => this.current()?.resolved ?? this.values()?.backend ?? "");
+  /** Translation key of why the browser takes the place of the chosen engine; empty when it does not. */
+  readonly fallback = computed(() => this.current()?.fallback ?? "");
+  /** The whole row: a saved change also asks again about an engine that had failed. */
+  private readonly inputs = computed(() => JSON.stringify(this.values()));
+  /** The language of the application, which the server is told. */
+  private readonly language = toSignal(inject(TranslateService).onLangChange);
   /** Goes up at each question, so only the last answer counts. */
   private asked = 0;
 
@@ -56,24 +60,23 @@ export class DcfHarnessVoiceSettingsService {
 
   constructor() {
     effect(() => {
-      const inputs = this.autoInputs();
+      this.inputs();
       this.installs();
-      untracked(() => {
-        this.resolved.set("");
-        if (inputs !== undefined) void this.askEngine();
-      });
+      this.language();
+      untracked(() => void this.askEngine());
     });
   }
 
-  /** Asks the server which engine "Automatic" would use, after what was just chosen is saved. */
-  private async askEngine(): Promise<void> {
+  /** Asks the server which engine a dictation would use, after what was just chosen is saved. */
+  async askEngine(): Promise<void> {
+    if (!this.values()) return;
     const turn = ++this.asked;
     try {
       await this.settled();
-      const { resolved } = await withinLimit(this.transport.status());
-      if (turn === this.asked) this.resolved.set(resolved);
+      const answer = await withinLimit(this.transport.status());
+      if (turn === this.asked) this.answer.set(answer);
     } catch {
-      // Without an answer no engine is named; a test says what failed.
+      // Without an answer the chosen engine stays named; a test says what failed.
     }
   }
 
@@ -124,11 +127,6 @@ export class DcfHarnessVoiceSettingsService {
     } catch (error: unknown) {
       const reason = reasonOf(error);
       this.errors.update((all) => ({ ...all, ...Object.fromEntries(Object.keys(patch).map((key) => [key, reason])) }));
-      return;
-    }
-    // The server takes the remote engine only with an address: it is sent again once there is one.
-    if (patch.endpoint && this.errors()["backend"] && this.values()?.backend === "remote") {
-      void this.save({ backend: "remote" });
     }
   }
 

@@ -9,8 +9,8 @@
  * transcription (DSH `MicButton.tsx`). The text goes where the caret was when the recording began,
  * through {@link DcfHarnessComposerInsertService}; with another conversation opened during the
  * transcription it is kept and offered as "insert here". It never sends the message.
- * The status of the server is asked when the button is drawn, before each recording and after a
- * change of the settings. The key listener is owned here, so it dies with the plugin.
+ * The status of the server is asked when the button is drawn, before each recording, after a
+ * failure and after a change of the settings or of the language of the application. The key listener is owned here, so it dies with the plugin.
  */
 import {
   ChangeDetectionStrategy,
@@ -26,6 +26,7 @@ import {
   signal,
   untracked,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -100,8 +101,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     ...this.theme(),
   }));
   private readonly status = signal<VoiceStatusView | null>(null);
-  /** Text of the last failure, or by whom the text was transcribed. */
-  private readonly notice = signal<{ error?: string; info?: string }>({});
+  /** Text of the last failure. */
+  private readonly notice = signal("");
   /** A text whose conversation was not the open one when it arrived. */
   protected readonly held = signal<string | null>(null);
   private readonly run = new DictationRun();
@@ -125,6 +126,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   private generation = 0;
   private readonly insert = inject(DcfHarnessComposerInsertService);
   private readonly translate = inject(TranslateService);
+  private readonly language = toSignal(this.translate.onLangChange);
   private readonly mediaService = inject(NgxMediaService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly settingsService = inject(DcfHarnessVoiceSettingsService);
@@ -133,40 +135,38 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
 
   private transport(): VoiceTransport {
     return (
-      this.injectedTransport ?? new VoiceClient({ baseUrl: this.apiBaseUrl(), token: this.apiToken() })
+      this.injectedTransport ??
+      new VoiceClient({
+        baseUrl: this.apiBaseUrl(),
+        token: this.apiToken(),
+        locale: () => this.translate.currentLang,
+      })
     );
-  }
-
-  /** The reason the server gives for the engine a dictation would use, or `undefined`. */
-  private unusable(status: VoiceStatusView): string | undefined {
-    const engine = status.engines.find((one) => one.id === status.resolved);
-    return engine && !engine.usable ? (engine.reason ?? "voice.engine.unavailable") : undefined;
   }
 
   protected readonly disabled = computed(() => {
     const status = this.status();
     // Not answered yet: a press asks again and says why it fails.
-    return !!status && (!status.enabled || !!this.unusable(status));
+    return !!status && !status.enabled;
   });
 
   /** Accessible name and tooltip. */
   protected readonly label = computed(() => {
-    const { error, info } = this.notice();
+    const error = this.notice();
     if (error) return `${this.translate.instant("voice.mic.error")}: ${error}`;
     const status = this.status();
     if (status && !status.enabled) return this.translate.instant("voice.mic.off");
-    const reason = status && this.unusable(status);
-    if (reason) return `${this.translate.instant("voice.mic.off")}: ${this.translate.instant(reason)}`;
     const base = this.translate.instant(this.held() !== null ? "voice.mic.insertHere" : "voice.mic.idle");
-    return info ? `${base} — ${info}` : base;
+    if (!status?.fallback) return base;
+    const reason = this.translate.instant(status.fallback);
+    return `${base} — ${this.translate.instant("voice.engine.usingBrowser", { reason })}`;
   });
 
   /** What a screen reader is told. */
   protected readonly announcement = computed(() => {
     if (this.recording()) return this.translate.instant("voice.mic.live");
     if (this.transcribing()) return this.translate.instant("voice.mic.transcribing");
-    const { error, info } = this.notice();
-    return error ?? info ?? (this.held() !== null ? this.translate.instant("voice.mic.kept") : "");
+    return this.notice() || (this.held() !== null ? this.translate.instant("voice.mic.kept") : "");
   });
 
   constructor() {
@@ -182,6 +182,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       this.apiToken();
       this.settingsService.values();
       this.settingsService.installs();
+      this.language();
       untracked(() => void this.refresh());
     });
     effect(() => {
@@ -225,16 +226,14 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     const generation = ++this.generation;
     const at = this.insert.captureInsertion();
     this.starting = true;
-    this.notice.set({});
+    this.notice.set("");
     try {
       const transport = this.transport();
       const [status, settings] = await Promise.all([transport.status(), transport.settings()]);
       if (generation !== this.generation) return;
       this.status.set(status);
-      if (!status.enabled || this.unusable(status)) return;
+      if (!status.enabled) return;
       this.at = at;
-      this.auto = settings.backend === "auto";
-      this.expected = status.resolved;
       await this.run.start({
         engine: status.resolved,
         locale: this.translate.currentLang,
@@ -254,8 +253,6 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   }
 
   private at: ComposerInsertionPoint | null = null;
-  private auto = false;
-  private expected = "";
 
   /** Ends the recording and puts its text in the draft. */
   protected async stop(): Promise<void> {
@@ -265,16 +262,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       const result = this.run.stop();
       // The row is gone at once; the busy button takes the keyboard while the text is produced.
       keepFocus(this.host.nativeElement);
-      const { text, engine } = await result;
+      const { text } = await result;
       if (generation !== this.generation) return;
-      let info = "";
-      if (this.auto && engine !== this.expected) {
-        const name = this.translate.instant(
-          `voice.settings.backend${engine.charAt(0).toUpperCase()}${engine.slice(1)}`
-        );
-        info = this.translate.instant("voice.mic.engine", { engine: name });
-      }
-      this.notice.set(info ? { info } : {});
       this.transcriptEvent.emit(text);
       if (text.trim() && !this.insert.insert(text, this.at ?? undefined)) this.held.set(text);
     } catch (error: unknown) {
@@ -302,13 +291,17 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     keepFocus(this.host.nativeElement);
   }
 
+  /** Says why, and asks the status again: an engine that failed is left out from now on. */
   private fail(error: unknown): void {
+    let said: string;
     if (error instanceof VoiceCaptureError) {
       if (error.kind === "cancelled") return;
-      this.notice.set({
-        error: this.translate.instant(`voice.capture.${error.kind}`, { reason: error.detail ?? "" }),
-      });
-    } else this.notice.set({ error: reasonOf(error) });
+      said = this.translate.instant(`voice.capture.${error.kind}`, { reason: error.detail ?? "" });
+    } else said = reasonOf(error);
+    // A refusal of the server may name why an engine is not usable by its translation key.
+    this.notice.set(said.replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key)));
+    void this.refresh();
+    void this.settingsService.askEngine();
   }
 
   /**

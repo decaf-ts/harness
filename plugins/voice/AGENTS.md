@@ -45,8 +45,12 @@ skill `harness-settings`.
   goes to an origin it was not typed for.
 - Native engines and packs load only in a child process, never in the server, with the scrubbed
   environment `captureEnvironment` builds. Downloads come only from `shared/catalog.ts`, pinned by hash.
-- An explicit engine choice never goes to another engine: audio leaves the machine only for
-  `remote`, or for `auto` with an address and a key. Redirects are not followed.
+- There is no automatic mode. The chosen engine is used, or `browser` when it cannot be
+  (`EngineResolver`, with the reason in `fallback`); no other engine ever takes its place. A local
+  engine that failed (503 or 504) is left out until the settings or the installs change; `remote`
+  never is. for-os is not used for a language outside `VOICE_FOR_OS_LANGUAGES`, the chosen one or,
+  with "detect", the one of the application (`?locale=`, never stored nor logged).
+  Audio leaves the machine only for `remote`. Redirects are not followed.
 - What the plugin needs is a row of `VoiceHealthService` (`harness-voice-health`); a repair only
   starts a plan registered in code on `ctx.installer` (`backend/install/`). The installer is used
   as local types: a built plugin cannot import the core.
