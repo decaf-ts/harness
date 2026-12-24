@@ -55,6 +55,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer creator: not available
 
 - implementer browser: not available
+- implementer files: not available
 - reviewer browser: not available
 
 ## S1 - workspaces
@@ -481,3 +482,33 @@ Refusing findings: none. Notes: none. Flagged decisions for the owner: the plann
 ### Implementer
 
 ### Reviewer
+
+## S8 - files
+
+### Implementer
+
+Commit `502f2b4a` (product).
+
+What changed:
+
+- `plugins/files/src/ui/index.ts` renamed to `public-api.ts` (no `index.ts` left); one export added, `DcfHarnessFileFrameComponent`; the module summary names the document frame.
+- `src/frontend/tsconfig.json`, `tsconfig.spec.json`, `src/app/plugins/tsconfig.browser-app.json`: the `ui` path.
+- `plugins/files/README.md` (Angular surface: new file name and the frame) and `src/ui/components/tab/README.md`: the file name.
+- `tests/unit/structure/plugin-structure.test.ts`: `files` left `PENDING`.
+
+`PARITY.md`: searched, its files entry already names the frame and no `index.ts`; not changed.
+
+Pin: the existing suites; a rename and one export, so no new spec and no separate pin commit.
+
+Proofs:
+
+- C32: `files` out of `PENDING` (exit 0); struct `✓ every plugin of the folder follows the rules, but for the pending ones`, `Tests: 111 passed, 111 total`.
+- C33: `git grep plugins/files/src/ui/index` outside `workdocs/ai`: no match (exit 0).
+- C34: run files `Test Files 18 passed (18)`, `Tests 108 passed (108)`, `tab.component.spec.ts` green.
+- Run outside: `Test Files 6 passed (6)`, `Tests 125 passed (125)`.
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`, the known `usage plugin structure > C48`. `tests/unit/plugins/plugin-ui-exports`: 6/6.
+- Build: root `tsc`, frontend app, spec and browser-app `tsc`, `eslint` (line of `checks.md`): all 0.
+- Can it fail: the frame export line removed from `public-api.ts`, `every plugin of the folder follows the rules` red (`DcfHarnessFileFrameComponent: export it from src/ui/public-api.ts`, 1 failed, 94 passed); restored.
+
+Flagged decisions: none. Bugs filed: none. Documented symbols: the `harness-files/ui` module comment (the frame class already had its header). Simpler: one entry name across plugins, one pending row less.
+
