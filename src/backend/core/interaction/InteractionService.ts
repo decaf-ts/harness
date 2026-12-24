@@ -726,16 +726,16 @@ export class InteractionService extends Service {
       await adapter.initialize();
       return adapter;
     }
-    const { FilesystemAdapter } = await import("@decaf-ts/core/fs");
-    const adapter = rehydrateAdapterDates(
-      new FilesystemAdapter(
-        {
-          user: "harness",
-          rootDir: config.root,
-          watch: config.watch,
-        },
-        config.alias
-      )
+    const { HarnessFilesystemAdapter } = await import(
+      "../persistence/HarnessFilesystemAdapter"
+    );
+    const adapter = new HarnessFilesystemAdapter(
+      {
+        user: "harness",
+        rootDir: config.root,
+        watch: config.watch,
+      },
+      config.alias
     );
     await adapter.initialize();
     return adapter;

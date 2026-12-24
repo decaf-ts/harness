@@ -29,6 +29,24 @@ export class HarnessError extends InternalError {
 }
 
 /**
+ * @description Error (503) raised when a persistence table lock stays held past the wait limit
+ * @summary A live harness server of the same persistence data root held the
+ * table lock without releasing it within the fixed wait window; the write fails
+ * instead of hanging forever.
+ * @class PersistenceLockTimeoutError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new PersistenceLockTimeoutError("Timed out waiting for persistence lock");
+ * ```
+ */
+export class PersistenceLockTimeoutError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PersistenceLockTimeoutError", 503);
+  }
+}
+
+/**
  * @description Error (404) raised when a session cannot be located
  * @summary Extends {@link NotFoundError}; used by the session log whenever a
  * caller references a session id that has no persisted {@link Session} row.

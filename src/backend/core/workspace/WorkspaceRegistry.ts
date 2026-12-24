@@ -1256,12 +1256,12 @@ export class WorkspaceRegistry extends Service {
       await adapter.initialize();
       return adapter;
     }
-    const { FilesystemAdapter } = await import("@decaf-ts/core/fs");
-    const adapter = rehydrateAdapterDates(
-      new FilesystemAdapter(
-        { user: "harness", rootDir: root, watch },
-        alias
-      )
+    const { HarnessFilesystemAdapter } = await import(
+      "../persistence/HarnessFilesystemAdapter"
+    );
+    const adapter = new HarnessFilesystemAdapter(
+      { user: "harness", rootDir: root, watch },
+      alias
     );
     await adapter.initialize();
     return adapter;
