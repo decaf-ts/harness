@@ -151,14 +151,10 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     return !!status && !status.enabled;
   });
 
-  /**
-   * Accessible name and tooltip; why the browser is used is said once, also after a failure. The
-   * sentence of an engine that failed lasts only while the status has a `fallback`.
-   */
+  /** Accessible name and tooltip; why the browser is used is said once, also after a failure. */
   protected readonly label = computed(() => {
-    const { text, whole } = this.notice();
+    const { text: error, whole } = this.notice();
     const status = this.status();
-    const error = whole && !status?.fallback ? "" : text;
     if (!error && status && !status.enabled) return this.translate.instant("voice.mic.off");
     const said = error
       ? `${this.translate.instant("voice.mic.error")}: ${error}`
@@ -217,9 +213,17 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     });
   }
 
+  /**
+   * Asks the status. An answer without `fallback` drops the sentence of an engine that failed, only
+   * when that failure was already there as it was asked.
+   * @returns {Promise<void>} resolved also when the request fails.
+   */
   private async refresh(): Promise<void> {
+    const asked = this.notice();
     try {
-      this.status.set(await this.transport().status());
+      const status = await this.transport().status();
+      this.status.set(status);
+      if (asked.whole && !status.fallback && this.notice() === asked) this.notice.set({ text: "" });
     } catch {
       // The next press asks again and says why.
     }
