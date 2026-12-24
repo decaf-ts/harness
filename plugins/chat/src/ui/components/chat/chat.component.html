@@ -32,17 +32,19 @@
                 <span [class]="theme.errorTitle">{{ 'harness.workspace.chat.error.title' | translate }}</span>
               </div>
               <pre [class]="theme.errorMessage" data-slot="error-message" tabindex="0">{{ errorText(message.content) }}</pre>
-              <ngx-decaf-button
-                type="button"
-                [unstyled]="true"
-                [className]="theme.errorRetry"
-                [ariaLabel]="'harness.workspace.chat.error.retry' | translate"
-                data-testid="workspace-error-retry"
-                (clickEvent)="retryFailedTurn(message)"
-              >
-                <ngx-decaf-harness-chat-icon name="refresh" [size]="14" />
-                <span>{{ 'harness.workspace.chat.error.retry' | translate }}</span>
-              </ngx-decaf-button>
+              @if (message.inputId) {
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.errorRetry"
+                  [ariaLabel]="'harness.workspace.chat.error.retry' | translate"
+                  data-testid="workspace-error-retry"
+                  (clickEvent)="retryFailedTurn(message)"
+                >
+                  <ngx-decaf-harness-chat-icon name="refresh" [size]="14" />
+                  <span>{{ 'harness.workspace.chat.error.retry' | translate }}</span>
+                </ngx-decaf-button>
+              }
             </div>
           } @else if (message.role === 'command') {
             @if (commandPartOf(message); as part) {

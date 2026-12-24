@@ -11,7 +11,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
-import { DcfHarnessComposerInsertService, HarnessPreferencesService } from '@harness/ui';
+import { DcfHarnessComposerInsertService, HarnessPreferencesService, sessionTranscript } from '@harness/ui';
+import { projectSessionTurns } from '@decaf-ts/harness/shared';
 import { GENERAL_VALUES } from '../../../../../../src/ui/harness/testing/general-values';
 import { AGENT_COMMAND_TRANSPORT } from '../../tokens/agent-chat.tokens';
 import { AgentChatService } from '../../services/AgentChatService';
@@ -576,6 +577,8 @@ describe('DcfHarnessChatComponent with any host', () => {
       steps: 0,
       entries: [{ kind: 'input', seq: 1, title: 'Input', text: text ?? inputId }],
     });
+    const log = (...entries: [string, Record<string, unknown>][]): any[] =>
+      entries.map(([type, payload], seq) => ({ id: `s:${seq}`, sessionId: 's', seq, ts: 1000 + seq, type, payload }));
     const cards = () => [...root().querySelectorAll<HTMLElement>('[data-testid="workspace-error-turn"]')];
     const reasons = () => cards().map((card) => card.querySelector('[data-slot="error-message"]')!.textContent);
     const alerts = () => root().querySelectorAll('[role="alert"]');
@@ -624,14 +627,16 @@ describe('DcfHarnessChatComponent with any host', () => {
     });
 
     it('repeats the message of its own turn, and keeps the later turns on the screen', async () => {
-      await show([user('u1', 'first'), failure('e1', 'One'), user('u2', 'second'), failure('e2', 'Two')], [
+      const file = { id: 'f1', name: 'notes.txt', mime: 'text/plain', size: 3 };
+      const first = { ...user('u1', 'first'), metadata: { attachments: [file] } };
+      await show([first, failure('e1', 'One'), user('u2', 'second'), failure('e2', 'Two')], [
         turn('u1', 'failed', 'first', 'One'),
         turn('u2', 'failed', 'second', 'Two'),
       ]);
 
       expect(reasons()).toEqual(['One', 'Two']);
       retry(0);
-      expect(chat.host.sendMessage).toHaveBeenCalledExactlyOnceWith('first', []);
+      expect(chat.host.sendMessage).toHaveBeenCalledExactlyOnceWith('first', [file]);
       expect(chat.service.editMessage).not.toHaveBeenCalled();
       retry(1);
       expect(chat.service.editMessage).toHaveBeenCalledExactlyOnceWith('u2', 'second');
@@ -664,6 +669,72 @@ describe('DcfHarnessChatComponent with any host', () => {
         [turn('u1', 'failed', 'first', 'Lost'), turn('u2', 'completed', 'first')]
       );
       expect(cards()).toHaveLength(0);
+      expect(root().querySelector('[data-testid="turn-label"]')!.textContent).toContain('Completed');
+    });
+
+    it('belongs to the message that opened it when a schedule writes one during the turn', async () => {
+      const events = log(
+        ['turn/start', { turnId: 't1', inputId: 'u1' }],
+        ['user/message', { id: 'u1', content: 'first' }],
+        ['user/message', { id: 'schedule-1', content: 'scheduled' }],
+        ['turn/end', { turnId: 't1', status: 'failed', error: { message: 'Lost' } }]
+      );
+      const { messages } = sessionTranscript(events);
+      const turns = projectSessionTurns(events, { sessionId: 's' });
+      for (const shown of [messages, messages.slice(0, 2)]) {
+        chat.host.sendMessage.mockClear();
+        await show(shown, turns);
+        expect(reasons()).toEqual(['Lost']);
+        retry(0);
+        expect(chat.host.sendMessage).toHaveBeenCalledExactlyOnceWith('first', []);
+      }
+
+      // The same turn, live: the scheduled message goes before the reply being written.
+      const live = { ...failure('run', 'Lost'), metadata: { inputId: 'u1' } };
+      await show([...messages.slice(0, 2), live], turns);
+      expect(reasons()).toEqual(['Lost']);
+      chat.service.running.set(true);
+      await show([...messages.slice(0, 2), { id: 'run', role: 'assistant', parts: [], metadata: { inputId: 'u1' } }], turns);
+      expect(cards()).toHaveLength(0);
+    });
+
+    it('has no Retry when its message was never stored, and none for the message before it', async () => {
+      const events = log(
+        ['turn/start', { turnId: 't1', inputId: 'u1' }],
+        ['user/message', { id: 'u1', content: 'first' }],
+        ['turn/end', { turnId: 't1', status: 'done' }],
+        ['turn/start', { turnId: 't2', inputId: 'u2' }],
+        ['turn/end', { turnId: 't2', status: 'failed', error: { message: 'Lost' } }]
+      );
+      await show(sessionTranscript(events).messages, projectSessionTurns(events, { sessionId: 's' }));
+
+      expect(reasons()).toEqual(['Lost']);
+      expect(root().querySelector('[data-testid="workspace-error-retry"]')).toBeNull();
+    });
+
+    it('is not a turn the user stopped, whose end came after the stream closed', async () => {
+      const events = log(
+        ['turn/start', { turnId: 't1', inputId: 'u1' }],
+        ['user/message', { id: 'u1', content: 'first' }],
+        ['turn/start', { turnId: 't2', inputId: 'u2' }],
+        ['user/message', { id: 'u2', content: 'second' }]
+      );
+      const turns = projectSessionTurns(events, { sessionId: 's' });
+      expect(turns[0].status).toBe('failed');
+      const stopped = { ...user('client-1', 'first'), metadata: { durableId: 'u1', cancelled: true } };
+      await show([stopped, { ...user('client-2', 'second'), metadata: { durableId: 'u2' } }], turns);
+
+      expect(cards()).toHaveLength(0);
+      expect(root().querySelector('[data-testid="turn-label"]')!.textContent).toContain('Stopped');
+    });
+
+    it('does not hide that its Retry was refused', async () => {
+      await show([user('u1', 'first'), failure('e1', 'One')]);
+      chat.service.editMessage.mockRejectedValueOnce(new Error('Retry refused'));
+      retry(0);
+      await chat.flush();
+
+      expect(root().querySelector('[data-testid="workspace-chat-error"]')!.textContent).toBe('Retry refused');
     });
 
     it('says so when it has no reason', async () => {

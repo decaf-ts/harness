@@ -33,15 +33,30 @@ export function splitFailedReplies(messages: AgentChatMessageView[]): AgentChatM
   });
 }
 
+/** The user message a row answers; a row that names none answers the one before it. */
+function openerOf(messages: AgentChatMessageView[], row: AgentChatMessageView): AgentChatMessageView | undefined {
+  const users = (list: AgentChatMessageView[]) => list.filter((message) => message.role === "user");
+  if (row.inputId === undefined) return users(messages.slice(0, messages.indexOf(row))).at(-1);
+  return users(messages).find((message) => message.id === row.inputId || message.durableId === row.inputId);
+}
+
+/** The user message of the turn in flight: the last one sent, or the one the reply being written answers. */
+function runningOpener(messages: AgentChatMessageView[]): AgentChatMessageView | undefined {
+  const last = messages.filter((message) => message.role !== "command").at(-1);
+  return last && last.role !== "user" ? openerOf(messages, last) : last;
+}
+
 /**
  * @description Give every failed turn its one failure row
- * @summary A failed turn of the session log with no error row before the next user message gets one at its
- * end. The first error row of a turn is named after the message that opened it, so the row stays the same
- * element, announced once, when the transcript catches up with the log.
+ * @summary A turn belongs to the message its `inputId` names, never to the nearest one: a schedule writes user
+ * messages in the middle of a turn. A failed turn of the session log with no error row gets one before the next
+ * user message, unless the user stopped it. The row is named after its opener, so it stays the same element,
+ * announced once, when the transcript catches up with the log.
  * @param {AgentChatMessageView[]} messages Rows of {@link splitFailedReplies}.
  * @param {readonly SessionTurnProjection[]} turns Turns of the session log.
- * @param {boolean} running Whether the last turn still runs; its own failure row is then on its way.
- * @return {AgentChatMessageView[]} the rows to draw.
+ * @param {boolean} running Whether a turn runs; its own failure row is then on its way.
+ * @return {AgentChatMessageView[]} the rows to draw; a failure row has the id of its opener in `inputId`, empty
+ * when the transcript has no such message.
  */
 export function withFailedTurns(
   messages: AgentChatMessageView[],
@@ -51,44 +66,60 @@ export function withFailedTurns(
   const failed = new Map(
     turns.filter((turn) => turn.status === "failed" && turn.inputId).map((turn) => [turn.inputId, turn])
   );
+  const openers = new Map(
+    messages.filter((message) => message.role === "error").map((row) => [row, openerOf(messages, row)])
+  );
+  const told = new Set(openers.values());
+  const waiting = running ? runningOpener(messages) : undefined;
+  const drawn = new Set<string>();
   const rows: AgentChatMessageView[] = [];
-  let opener: AgentChatMessageView | undefined;
-  let announced = false;
-  const close = (last: boolean): void => {
-    const turn = opener && failed.get(opener.durableId ?? opener.id);
-    if (!opener || !turn || announced || (last && running)) return;
-    rows.push({
-      id: `${opener.id}:failed`,
+  let missing: AgentChatMessageView | undefined;
+  const flush = (): void => {
+    if (missing) rows.push(missing);
+    missing = undefined;
+  };
+  for (const message of messages) {
+    if (message.role === "error") {
+      const opener = openers.get(message);
+      const id = opener ? `${opener.id}:failed` : message.id;
+      if (!drawn.has(id)) rows.push({ ...message, id, inputId: opener?.id ?? "" });
+      // Rows that name the same turn tell one failure; without a name they can be two.
+      else if (message.inputId === undefined) rows.push({ ...message, inputId: opener?.id ?? "" });
+      drawn.add(id);
+      continue;
+    }
+    if (message.role === "user") flush();
+    rows.push(message);
+    const turn = message.role === "user" ? failed.get(message.durableId ?? message.id) : undefined;
+    if (!turn || told.has(message) || message === waiting || message.cancelled) continue;
+    missing = {
+      id: `${message.id}:failed`,
+      inputId: message.id,
       role: "error",
       content: turn.error?.message ?? "",
       attachments: [],
       knowledgeSourceIds: [],
       createdAt: "",
-    });
-  };
-  for (const message of messages) {
-    if (message.role === "user") {
-      close(false);
-      opener = message;
-      announced = false;
-    }
-    if (message.role === "error" && opener && !announced) {
-      announced = true;
-      rows.push({ ...message, id: `${opener.id}:failed` });
-    } else rows.push(message);
+    };
   }
-  close(true);
+  flush();
   return rows;
 }
 
-/** The user message that opened the turn of a failure row. */
-export function openerOf(rows: AgentChatMessageView[], failure: AgentChatMessageView): AgentChatMessageView | undefined {
-  return rows.slice(0, rows.findIndex((row) => row.id === failure.id)).filter((row) => row.role === "user").at(-1);
+/** Whether the last failure row tells this same error, also with commands or scheduled messages after it. */
+export function tellsError(rows: AgentChatMessageView[], error: string | null): boolean {
+  const last = rows.filter((row) => row.role !== "command" && row.role !== "user").at(-1);
+  return last?.role === "error" && last.content === error;
 }
 
-/** Whether the failure row of the last turn already tells the error, also with command rows after it. */
-export function tellsError(rows: AgentChatMessageView[], error: string | null): boolean {
-  if (rows.at(-1)?.role === "error") return true;
-  const last = rows.filter((row) => row.role !== "command").at(-1);
-  return last?.role === "error" && last.content === error;
+/** Shows a turn the user stopped as stopped: its end may never be read here, and the log then says it failed. */
+export function stopCancelled<T extends { status: SessionTurnProjection["status"] }>(
+  turns: Map<string, T>,
+  messages: AgentChatMessageView[]
+): Map<string, T> {
+  for (const { id, cancelled } of messages) {
+    const turn = cancelled ? turns.get(id) : undefined;
+    if (turn && turn.status !== "completed") turns.set(id, { ...turn, status: "stopped" });
+  }
+  return turns;
 }

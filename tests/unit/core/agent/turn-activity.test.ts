@@ -246,6 +246,23 @@ describe("Workspace turn activity live parity", () => {
     expect(live.has("sdk-old")).toBe(false);
   });
 
+  it("gives the line of a retried message to its own turn, not to the failed one with the same text", () => {
+    const turn = (inputId: string, status: "failed" | "completed", startedAt: number) => ({
+      turnId: `turn-${inputId}`,
+      inputId,
+      status,
+      startedAt,
+      usage: { inputTokens: 0, outputTokens: 0 },
+      steps: 1,
+      entries: [{ kind: "input" as const, seq: startedAt, title: "Input", text: "Same prompt" }],
+    });
+    const lines = turnTelemetryByMessage(
+      [{ id: "sdk-2", durableId: "u2", role: "user", content: "Same prompt", createdAt: new Date(1000).toISOString() }],
+      [turn("u1", "failed", 1000), turn("u2", "completed", 5000)]
+    );
+    expect(lines.get("sdk-2")?.status).toBe("completed");
+  });
+
   it("preserves the clicked block identity and provenance across the GenUI action turn end", () => {
     const sessionId = "genui-action-session";
     const event = (

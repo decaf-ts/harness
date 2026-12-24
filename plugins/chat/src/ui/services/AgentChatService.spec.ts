@@ -684,6 +684,32 @@ describe('AgentChatService', () => {
       expect(service.error()).toBeNull();
     });
 
+    const cancelled = (service: AgentChatService) =>
+      service.messages().filter((message) => message.cancelled).map((message) => message.content);
+
+    it('marks the message whose turn it stops', async () => {
+      const sent = mount(sdkTransportStub());
+      await sent.send('hello');
+      await flush();
+      await sent.cancel();
+      await flush();
+      expect(cancelled(sent)).toEqual(['hello']);
+    });
+
+    it('marks the opener of a followed turn, not the scheduled message after it', async () => {
+      const stub = sdkTransportStub();
+      const followed = mount(stub);
+      const user = (id: string) => ({ id, role: 'user' as const, parts: [{ type: 'text' as const, text: id }] });
+      followed.transcript().messages = [user('u1'), user('schedule-1')];
+      await followed.replay({ runId: RUN_ID, eventsUrl: EVENTS_URL });
+      await flush();
+      stub.runs[0].push(START, { type: 'message-metadata', messageMetadata: { inputId: 'u1' } });
+      await flush();
+      await followed.cancel();
+      await flush();
+      expect(cancelled(followed)).toEqual(['u1']);
+    });
+
     it('does not schedule a cancel without an active stream', async () => {
       const stub = sdkTransportStub();
       const service = mount(stub);

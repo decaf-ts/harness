@@ -204,6 +204,7 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
             producer = new AgentChatEnvelopeChunkProducer({
               runId: runId ?? `legacy:${Date.now()}`,
               sessionId,
+              inputId: userMessageId,
               replay,
               handlers: sideChannel,
             });
@@ -214,6 +215,7 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
             producer = new AgentChatEnvelopeChunkProducer({
               runId: runId ?? `legacy-error:${Date.now()}`,
               sessionId,
+              inputId: userMessageId,
               replay,
               handlers: sideChannel,
             });

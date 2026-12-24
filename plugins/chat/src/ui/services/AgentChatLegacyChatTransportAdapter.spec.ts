@@ -302,6 +302,32 @@ describe('AgentChatLegacyChatTransportAdapter', () => {
     expect(legacy.close).toHaveBeenCalledTimes(1);
   });
 
+  it('names the user message each reply answers: the sent one, or the one a replayed turn starts with', async () => {
+    const inputs = async (stream: ReadableStream<UIMessageChunk> | null, legacy: ReturnType<typeof legacyStub>) => {
+      const reading = readAll(stream!);
+      await flushMicrotasks();
+      legacy.handlers!.onEvent(envelope(1, GraphExecutionEventType.WORKFLOW_STARTED, { payload: { inputId: 'user-durable' } }));
+      legacy.handlers!.onTerminal(envelope(2, GraphExecutionEventType.WORKFLOW_FAILED));
+      return (await reading).flatMap((chunk) => {
+        const metadata = (chunk as { messageMetadata?: { inputId?: string } }).messageMetadata;
+        return metadata?.inputId ? [metadata.inputId] : [];
+      });
+    };
+    const sent = legacyStub();
+    const send = await new AgentChatLegacyChatTransportAdapter(sent.transport).sendMessages({
+      chatId: 'chat-1',
+      messages: [userMessage()],
+      body: { sessionId: 'session-1' },
+    } as never);
+    expect(await inputs(send, sent)).toEqual(['user-1']);
+    const replayed = legacyStub();
+    const replay = await new AgentChatLegacyChatTransportAdapter(replayed.transport).reconnectToStream({
+      chatId: 'chat-1',
+      body: { descriptor: { runId: 'run-1', eventsUrl: '/events' } },
+    } as never);
+    expect(await inputs(replay, replayed)).toEqual(['user-durable']);
+  });
+
   it('reports the durable id of the sent user message, also when the run is stopped or fails', async () => {
     for (const terminal of [
       GraphExecutionEventType.WORKFLOW_COMPLETED,

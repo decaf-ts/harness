@@ -262,6 +262,10 @@ export interface AgentChatMessageView {
    * keeps its client {@link id}; requests about the message must send `durableId ?? id`.
    */
   durableId?: string;
+  /** Id of the user message this one answers; empty when it is known to have none. */
+  inputId?: string;
+  /** Whether the user stopped the turn this message opened. */
+  cancelled?: boolean;
   /** Which transcript column the message renders in. */
   role: AgentChatRole;
   /** Displayed text content. */
@@ -519,6 +523,10 @@ export interface AgentChatUIMessageMetadata {
   runId?: string;
   /** Id the backend stores the message under, once it is known. */
   durableId?: string;
+  /** Id of the user message this one answers, client or backend one; empty when the message was never stored. */
+  inputId?: string;
+  /** Whether the user stopped the turn this message opened. */
+  cancelled?: boolean;
   /** Conversation session id. */
   sessionId?: string;
   /** Knowledge-base ids the user selected for the message. */

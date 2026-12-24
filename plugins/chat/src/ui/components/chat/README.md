@@ -73,13 +73,17 @@ One failed turn has one failure row (`workspace-error-turn`, `role="alert"`) in 
 title, the reason in a scrollable focusable block and one Retry. The rows come from `../../helpers/failed-turns.ts`:
 
 - What the reply said before it failed stays above the row, live too (`splitFailedReplies`).
-- A cancelled turn has no failure row; the turn line says `Stopped`.
+- A turn belongs to the message its `inputId` names, not to the nearest one: a schedule writes user messages in the
+  middle of a turn. A failure row carries that id (`inputId` of `AgentChatMessageView`).
+- A cancelled turn has no failure row; the turn line says `Stopped`. The end of a turn stopped here may never be
+  read, and the log then looks failed: `AgentChatService.cancel` marks the message (`cancelled`), and the mark wins.
 - A failed turn that only the session log knows gets the row as well (`withFailedTurns`), once nothing runs.
 - Without a reason the row says `harness.workspace.turn.error_unknown`.
 - Retry sends again the message that opened that turn. The last turn is replaced; an older one goes as a new
-  message through `host.sendMessage`, so the turns after it stay on the screen.
-- The top banner (`workspace-chat-error`) is hidden while the row of the last turn tells the same error, also
-  with a command row after it.
+  message through `host.sendMessage`, so the turns after it stay on the screen. A turn whose message was never stored
+  has no Retry.
+- The top banner (`workspace-chat-error`) is hidden only while the last failure row has the same text, also with a
+  command after it. Another error, such as a refused Retry, shows in it.
 
 ## Attach button and composer
 

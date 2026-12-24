@@ -281,6 +281,7 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
 
         const types = seen.events.map((envelope) => envelope.type);
         report.assertToBe(GraphExecutionEventType.WORKFLOW_STARTED, types[0], "first envelope is workflow.started");
+        report.assertToBe(OWN_ID, (seen.events[0].payload as { inputId?: string }).inputId, "the start names the message the turn answers");
         report.assertToBe(GraphExecutionEventType.WORKFLOW_COMPLETED, terminal.type, "turn end folds to workflow.completed");
         report.assertToBe(1, types.filter((type) => type === GraphExecutionEventType.WORKFLOW_STARTED).length, "session/event duplicate is ignored");
         report.assertToBe(1, types.filter((type) => type === GraphExecutionEventType.NODE_QUEUED).length, "step/start folds once");

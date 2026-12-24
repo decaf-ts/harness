@@ -241,6 +241,7 @@ export class AgentChatService {
    * @returns Resolves once the SDK stop request settles.
    */
   async cancel(): Promise<void> {
+    if (this.running()) this.markCancelled();
     try {
       await this.chat.stop();
     } catch (err) {
@@ -328,6 +329,22 @@ export class AgentChatService {
     this.structuredObject.set(null);
     this.activeRunId.set(null);
     this.error.set(null);
+  }
+
+  /**
+   * Marks the message that opened the run in flight as stopped by the user. The end of that turn may never
+   * be read here, and the log then looks like a turn that failed.
+   */
+  private markCancelled(): void {
+    const messages = this.chat.messages;
+    const last = messages.filter((message) => !message.parts.some((part) => part.type === 'data-command')).at(-1);
+    const inputId = last?.role === 'user' ? last.id : last?.metadata?.inputId;
+    if (!inputId) return;
+    this.chat.messages = messages.map((message) =>
+      message.role === 'user' && (message.id === inputId || message.metadata?.durableId === inputId)
+        ? { ...message, metadata: { ...(message.metadata ?? {}), cancelled: true } }
+        : message
+    );
   }
 
   /** Records the id the backend stored a message under; the message keeps its own id. */
@@ -441,6 +458,8 @@ export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentCh
     return {
       id: message.id,
       ...(metadata.durableId ? { durableId: metadata.durableId } : {}),
+      ...(metadata.inputId !== undefined ? { inputId: metadata.inputId } : {}),
+      ...(metadata.cancelled ? { cancelled: true } : {}),
       role,
       content: role === 'error' ? (errorPart?.data.message ?? '') : text,
       attachments: metadata.attachments ?? [],

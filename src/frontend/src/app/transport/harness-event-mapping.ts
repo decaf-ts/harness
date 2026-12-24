@@ -122,6 +122,7 @@ export class HarnessTurnFolder {
           GraphExecutionEventType.WORKFLOW_STARTED,
           {
             turnId: data["turnId"],
+            inputId: data["inputId"],
             model: data["model"],
             agentId: data["agentId"],
           },

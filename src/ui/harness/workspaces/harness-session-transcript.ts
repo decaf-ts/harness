@@ -56,7 +56,8 @@ function transcriptErrorMessage(payload: Record<string, any>): string {
  * @summary Keeps user and assistant messages in log order and attaches each tool
  * result to the call that requested it. A `turn/end` with status `error` or
  * `failed` appends a `data-error` assistant row; a `turn/start` that replaces an
- * unfinished turn appends the same row with the interrupted message key.
+ * unfinished turn appends the same row with the interrupted message key. Both rows name the user
+ * message that opened their turn in `metadata.inputId`, empty when the log has none.
  * `pending` is `true` while the last turn has no `turn/end`. User rows keep the
  * durable message `payload.id` so a turn's `inputId` matches the reopened message.
  * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
@@ -77,12 +78,14 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
     commandRows.set(row.seq, row);
   }
   let pending = false;
+  /** Id of the user message that opened the present turn. */
+  let inputId = "";
   const pushError = (id: string, message: string, ts: number): void => {
     messages.push({
       id,
       role: "assistant",
       parts: [{ type: "data-error", data: { message } }],
-      metadata: { createdAt: new Date(ts).toISOString() },
+      metadata: { createdAt: new Date(ts).toISOString(), inputId },
     });
   };
 
@@ -102,6 +105,7 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
         );
       }
       pending = true;
+      inputId = typeof payload["inputId"] === "string" ? payload["inputId"] : "";
       continue;
     }
     if (event.type === "turn/end") {
@@ -161,6 +165,8 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
         role === "user" && typeof payload["id"] === "string" && payload["id"].length > 0
           ? payload["id"]
           : event.id;
+      // Logs from before `inputId`: the first user message of the turn opened it.
+      if (role === "user" && pending) inputId ||= messageId;
       messages.push({
         id: messageId,
         role,

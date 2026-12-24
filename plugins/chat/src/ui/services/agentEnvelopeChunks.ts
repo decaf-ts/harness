@@ -13,6 +13,7 @@
  *   `tool-input-*` + `tool-output-*`, `custom` (`decaf.code`) and `file` chunks;
  * - `NODE_OUTPUT` `durableMessageId` → a `message-metadata` chunk with `durableId`;
  *   the message keeps its own id, so nothing rendered for it is recreated;
+ * - `WORKFLOW_STARTED` `inputId` → a `message-metadata` chunk with `inputId`, the user message answered;
  * - `NODE_OUTPUT` structured output → a `data-structured-object` data part;
  * - terminal failures / cancellations → a `data-error` data part plus `finish`
  *   (the protocol has no error role);
@@ -37,6 +38,8 @@ export interface AgentChatChunkProducerOptions {
   sessionId?: string;
   /** Assistant message id; defaults to `<runId>:assistant`. */
   messageId?: string;
+  /** Id of the sent user message; without it, the one the `WORKFLOW_STARTED` payload names is used. */
+  inputId?: string;
   /** `true` when the producer replays a recorded run (flags telemetry). */
   replay?: boolean;
   /** Decaf side-channel handlers fed alongside the chunk stream. */
@@ -69,6 +72,7 @@ export class AgentChatEnvelopeChunkProducer {
   readonly messageId: string;
 
   private readonly sessionId?: string;
+  private readonly inputId?: string;
   private readonly replay: boolean;
   private readonly handlers?: AgentChatSideChannelHandlers;
   private readonly now: () => string;
@@ -94,6 +98,7 @@ export class AgentChatEnvelopeChunkProducer {
     this.runId = options.runId;
     this.messageId = options.messageId ?? `${options.runId}:assistant`;
     this.sessionId = options.sessionId;
+    this.inputId = options.inputId;
     this.replay = options.replay === true;
     this.handlers = options.handlers;
     this.now = options.now ?? (() => new Date().toISOString());
@@ -114,6 +119,7 @@ export class AgentChatEnvelopeChunkProducer {
         messageMetadata: {
           runId: this.runId,
           ...(this.sessionId ? { sessionId: this.sessionId } : {}),
+          ...(this.inputId ? { inputId: this.inputId } : {}),
           createdAt: this.now(),
         },
       },
@@ -136,6 +142,11 @@ export class AgentChatEnvelopeChunkProducer {
     this.emitSideChannel(previous, envelope);
 
     switch (envelope.type) {
+      case GraphExecutionEventType.WORKFLOW_STARTED: {
+        const inputId = this.inputId ? undefined : stringMemberOf(envelope.payload, 'inputId');
+        if (inputId) chunks.push({ type: 'message-metadata', messageMetadata: { inputId } });
+        break;
+      }
       case GraphExecutionEventType.NODE_OUTPUT:
         chunks.push(...this.nodeOutputChunks(envelope));
         break;

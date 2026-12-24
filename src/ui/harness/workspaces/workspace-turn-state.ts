@@ -22,6 +22,8 @@ export interface WorkspaceLiveFrame {
 /** The subset of a transcript message needed to attach turn telemetry. */
 export interface TurnMessageCandidate {
   id: string;
+  /** Server id of a message sent from this page, once known. */
+  durableId?: string;
   role: string;
   content?: string;
   createdAt?: string | null;
@@ -99,7 +101,7 @@ function normalizeTurnText(value: string): string {
 /**
  * @description Attach projected turns to their user messages
  * @summary Prefers the durable `turn/start.inputId` identity (durable user messages keep their
- * payload id). For live messages whose client id differs from the durable id, falls back to the
+ * payload id, live ones carry it in `durableId`). While the server id of a live message is not known, falls back to the
  * turn's input text matched against the next unmatched user message with the nearest timestamp.
  * Messages without a matching turn (for example a pre-existing user/assistant pair with no
  * `turn/start`) receive no telemetry.
@@ -113,7 +115,7 @@ export function turnTelemetryByMessage(
 ): Map<string, TurnTelemetryView> {
   const map = new Map<string, TurnTelemetryView>();
   if (messages.length === 0 || turns.length === 0) return map;
-  const users: Array<{ index: number; id: string; text: string; time?: number }> = [];
+  const users: Array<{ index: number; id: string; durableId?: string; text: string; time?: number }> = [];
   messages.forEach((message, index) => {
     if (message.role !== 'user') return;
     let time: number | undefined;
@@ -124,15 +126,17 @@ export function turnTelemetryByMessage(
     users.push({
       index,
       id: message.id,
+      ...(message.durableId ? { durableId: message.durableId } : {}),
       text: normalizeTurnText(message.content ?? ''),
       ...(time !== undefined ? { time } : {}),
     });
   });
+  const inputIds = new Set(turns.map((turn) => turn.inputId));
   const matched = new Set<number>();
   let cursor = -1;
   for (const turn of turns) {
     let match = turn.inputId
-      ? users.find((candidate) => candidate.id === turn.inputId && !matched.has(candidate.index))
+      ? users.find((candidate) => (candidate.durableId ?? candidate.id) === turn.inputId && !matched.has(candidate.index))
       : undefined;
     if (!match) {
       const input = turn.entries.find((entry) => entry.kind === 'input');
@@ -140,7 +144,12 @@ export function turnTelemetryByMessage(
       if (text.length > 0) {
         const candidates = users.filter(
           (candidate) =>
-            !matched.has(candidate.index) && candidate.index > cursor && candidate.text === text
+            !matched.has(candidate.index) &&
+            candidate.index > cursor &&
+            candidate.text === text &&
+            // A message whose turn is known, or known to be another, is never given away by its text.
+            !inputIds.has(candidate.durableId ?? candidate.id) &&
+            !(turn.inputId && candidate.durableId)
         );
         if (candidates.length > 0) {
           match = candidates.reduce((best, current) => {

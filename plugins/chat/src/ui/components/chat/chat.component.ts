@@ -96,7 +96,7 @@ import {
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 import { errorMessageOf } from "../../helpers/error-message";
-import { openerOf, splitFailedReplies, tellsError, withFailedTurns } from "../../helpers/failed-turns";
+import { splitFailedReplies, stopCancelled, tellsError, withFailedTurns } from "../../helpers/failed-turns";
 import { messageTextOf, normalizeNavigationText } from "../../helpers/message-text";
 import { DcfHarnessChatAtFileController } from "../../services/at-file.controller";
 import { DcfHarnessChatQuestionController } from "../../services/question.controller";
@@ -382,13 +382,9 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   });
   /** Turn activity keyed by the user message that opened each turn. */
   protected readonly turnByMessage = computed(() => {
-    const messages = this.messages().map((message) => ({
-      id: message.id,
-      role: message.role,
-      content: messageTextOf(message),
-      createdAt: message.createdAt ?? null,
-    }));
-    return turnTelemetryByMessage(messages, this.host().turns());
+    const messages = this.messages();
+    const candidates = messages.map((message) => ({ ...message, content: messageTextOf(message) }));
+    return stopCancelled(turnTelemetryByMessage(candidates, this.host().turns()), messages);
   });
   /** Whether a response is running. */
   protected readonly running = this.chat.running;
@@ -696,10 +692,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
    * @returns Nothing.
    */
   protected retryFailedTurn(failure: AgentChatMessageView): void {
-    const opener = openerOf(this.rows(), failure);
+    const users = this.messages().filter((message) => message.role === "user");
+    const opener = users.find((message) => message.id === failure.inputId);
     if (!opener) return;
     const sent =
-      opener.id === this.messages().filter((message) => message.role === "user").at(-1)?.id
+      opener === users.at(-1)
         ? this.chat.editMessage(opener.id, opener.content)
         : this.host().sendMessage(opener.content, opener.attachments);
     void sent.catch((error: unknown) => {
