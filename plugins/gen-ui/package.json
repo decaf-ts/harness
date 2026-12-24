@@ -70,7 +70,8 @@
   "files": [
     "lib",
     "skills",
-    "dist"
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "decaf": {
     "plugin": {

@@ -69,6 +69,7 @@ import * as s59 from '../../ui/harness/workspaces/harness-workspace-session-page
 import * as s60 from '../../ui/harness/workspaces/harness-workspaces-page/harness-workspaces-page.stories';
 import * as s61 from './app/pages/workspace/WorkspacePageModel.stories';
 import * as s62 from '../../../plugins/gen-ui/src/ui/components/file-tree/genui-file-tree.stories';
+import * as s63 from '../../../plugins/gen-ui/src/ui/components/icon/genui-icon.stories';
 
 /** Every story file of the Storybook, by its path in the repository. */
 const FILES: Record<string, object> = {
@@ -135,6 +136,7 @@ const FILES: Record<string, object> = {
   'src/ui/harness/workspaces/harness-workspaces-page/harness-workspaces-page.stories.ts': s60,
   'src/frontend/src/app/pages/workspace/WorkspacePageModel.stories.ts': s61,
   'plugins/gen-ui/src/ui/components/file-tree/genui-file-tree.stories.ts': s62,
+  'plugins/gen-ui/src/ui/components/icon/genui-icon.stories.ts': s63,
 };
 
 const ROOT = resolve(process.cwd(), process.cwd().endsWith('frontend') ? '../..' : '.');

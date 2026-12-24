@@ -6,7 +6,7 @@
  * the same string. Colours come only from the library palette (`gray-*`, `white`, `primary-*`,
  * `secondary-light-*`, `success-*`, `warning-*` and `error-*`): muted text uses the AA-safe
  * `text-gray-500 dark:text-gray-400` pairing on neutral surfaces, `text-gray-600 dark:text-gray-400`
- * on muted tone/icon slots (`textTones.muted`, `iconTones.muted`), `text-gray-600 dark:text-gray-300`
+ * on the muted tone slot (`textTones.muted`), `text-gray-600 dark:text-gray-300`
  * on the accent-tinted hero panel (`heroSubtitle`; dark gray-300 passes on page/card/flat/nested
  * tints) and full-contrast inherited ink
  * on tinted block cells (`blocksCellSub`); surfaces use `bg-white dark:bg-white/[0.03]` and
@@ -119,9 +119,6 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} arrowShaftDown - Vertical arrow shaft using the runtime length.
  * @property {string} arrowShaftRight - Horizontal arrow shaft using the runtime length.
  * @property {string} arrowLabel - Arrow label typography.
- * @property {string} icon - Inline icon wrapper.
- * @property {string} iconTile - Tiled icon surface.
- * @property {Readonly<Record<GenuiNodeTextTone, string>>} iconTones - Icon colour per tone.
  * @property {string} blocks - Blocks figure column.
  * @property {string} blocksTitle - Blocks title/caption typography.
  * @property {string} blocksRow - Blocks row layout.
@@ -265,9 +262,6 @@ export interface IGenuiNodeTheme {
   readonly arrowShaftDown: string;
   readonly arrowShaftRight: string;
   readonly arrowLabel: string;
-  readonly icon: string;
-  readonly iconTile: string;
-  readonly iconTones: Readonly<Record<GenuiNodeTextTone, string>>;
   readonly blocks: string;
   readonly blocksTitle: string;
   readonly blocksRow: string;
@@ -457,15 +451,6 @@ export const genuiNodeTheme = {
   arrowShaftDown: 'block h-[var(--arrow-length,26px)] w-0.5 bg-current',
   arrowShaftRight: 'block h-0.5 w-[var(--arrow-length,32px)] bg-current',
   arrowLabel: 'text-xs',
-  icon: 'inline-flex items-center justify-center',
-  iconTile: 'h-8 w-8 rounded-lg bg-gray-100 dark:bg-white/[0.06]',
-  iconTones: {
-    muted: 'text-gray-600 dark:text-gray-400',
-    danger: 'text-error-700 dark:text-error-400',
-    success: 'text-success-700 dark:text-success-400',
-    warning: 'text-warning-700 dark:text-warning-400',
-    info: 'text-primary-700 dark:text-primary-300',
-  },
   blocks: 'm-0 flex flex-col gap-1',
   blocksTitle: 'text-xs text-gray-500 dark:text-gray-400',
   blocksRow: 'flex items-stretch gap-1',

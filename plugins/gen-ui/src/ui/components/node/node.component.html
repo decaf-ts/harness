@@ -99,7 +99,7 @@
             [attr.data-tone]="n().tone ?? 'accent'"
             [fill]="'light'"
             [size]="'small'"
-          >{{ n().label }}</ngx-decaf-badge>
+          >@if (n().icon) { <span aria-hidden="true">{{ n().icon }} </span> }{{ n().label }}</ngx-decaf-badge>
         }
 
         @case ("hero") {
@@ -192,14 +192,13 @@
         }
 
         @case ("icon") {
-          <span
-            [class]="iconClass(node())"
-            [attr.data-tone]="n().tone ?? 'default'"
-            [ngStyle]="{ fontSize: (n().size ?? 20) + 'px' }"
-            [attr.role]="n().label ? 'img' : null"
-            [attr.aria-label]="n().label ?? null"
-            [attr.aria-hidden]="n().label ? null : 'true'"
-          >{{ iconText(n().name) }}</span>
+          <ngx-decaf-harness-gen-ui-icon
+            [name]="n().name"
+            [tone]="n().tone"
+            [size]="n().size"
+            [tile]="n().tile"
+            [label]="n().label"
+          />
         }
 
         @case ("blocks") {
@@ -784,7 +783,7 @@
             [attr.data-tone]="n().tone ?? 'primary'"
             data-testid="genui-button"
             (clickEvent)="fire(n().action, { label: n().label })"
-          >{{ n().label }}</ngx-decaf-button>
+          >@if (n().icon) { <span aria-hidden="true">{{ n().icon }} </span> }{{ n().label }}</ngx-decaf-button>
         }
 
         @case ("link") {

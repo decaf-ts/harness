@@ -322,17 +322,29 @@ const EXAMPLES: ReadonlyArray<readonly [string, string, GenuiSpec['items']]> = [
       spark: [3, 5, 4, 8, 7, 9],
     })),
   ]],
-  ['icon', 'Icons in each tone and size, some on a tile.', [
+  ['icon', 'Icons in each tone and size, some on a tile; the first four load on first use.', [
     {
       type: 'row',
       wrap: true,
       items: [
-        { type: 'icon', name: 'check', tone: 'success', size: 32, label: 'Done' },
-        { type: 'icon', name: 'x', tone: 'danger', size: 24 },
-        { type: 'icon', name: 'star', tone: 'warning', size: 20, tile: true },
-        { type: 'icon', name: 'heart', tone: 'info', size: 16, tile: true },
-        { type: 'icon', name: 'Nodes', tone: 'muted' },
-        { type: 'icon', name: 'Nodes', tone: 'default' },
+        { type: 'icon', name: 'Calendar', tone: 'info', size: 32, label: 'Calendar' },
+        { type: 'icon', name: 'Heart', tone: 'danger', size: 24 },
+        { type: 'icon', name: 'Star', tone: 'warning', size: 20 },
+        { type: 'icon', name: 'Mail', tone: 'muted', size: 16 },
+        { type: 'icon', name: 'CheckCircle', tone: 'success', size: 32, label: 'Done' },
+        { type: 'icon', name: 'Warning', tone: 'warning', size: 24 },
+        { type: 'icon', name: 'Nodes' },
+        { type: 'icon', name: 'Sparkles', tone: 'default', size: 16 },
+      ],
+    },
+    {
+      type: 'row',
+      wrap: true,
+      items: [
+        { type: 'icon', name: 'Brain', tone: 'info', size: 32, tile: true, label: 'Model' },
+        { type: 'icon', name: 'ShieldCheck', tone: 'success', size: 24, tile: true },
+        { type: 'icon', name: 'Trash', tone: 'danger', size: 20, tile: true },
+        { type: 'icon', name: 'Terminal', tone: 'muted', size: 16, tile: true },
       ],
     },
   ]],

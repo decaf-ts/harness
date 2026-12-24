@@ -42,6 +42,9 @@ A `panel: true` fence publishes its spec to `GenuiPanelService` instead of rende
 The `file-tree` kind is rendered by `DcfHarnessGenUiFileTreeComponent` (`components/file-tree/`), exported from the
 entry point: folders that open and close with local state, with the look of the tree of the Files tab.
 
+The `icon` kind is rendered by `DcfHarnessGenUiIconComponent` (`components/icon/`): 64 icons come with the entry point, the
+whole set of 749 loads on first use, and an unknown name draws a dot. The names are in `skills/genui/ICON-NAMES.md`.
+
 ## Additive renderers (schedule, gantt, x-post, linkedin-post)
 
 Four additive kinds complete the renderer vocabulary. They render inline with

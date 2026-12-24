@@ -404,6 +404,24 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect(root.querySelector(hand), hand).toBeNull();
   });
 
+  it('draws an icon node with the icon component', async () => {
+    const root = await drawn({ type: 'icon', name: 'Check', tone: 'success', size: 24, tile: true, label: 'Done' });
+    const icon = root.querySelector('ngx-decaf-harness-gen-ui-icon [role="img"]')!;
+
+    expect(icon.getAttribute('aria-label')).toBe('Done');
+    expect(icon.getAttribute('data-tone')).toBe('success');
+    expect(icon.querySelector('svg')!.getAttribute('width')).toBe('24');
+  });
+
+  it.each(['badge', 'button'])('draws the text icon of a %s before its label, hidden from assistive technology', async (type) => {
+    const host = (await drawn({ type, label: 'Star', icon: '★' })).querySelector(`ngx-decaf-${type}`)!;
+    expect(host.textContent!.replace(/\s+/g, ' ').trim()).toBe('★ Star');
+    expect(host.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('★');
+
+    const plain = (await drawn({ type, label: 'Star' })).querySelector(`ngx-decaf-${type}`)!;
+    expect(plain.querySelector('[aria-hidden]')).toBeNull();
+  });
+
   it.each([
     ['choices', { type: 'choices', items: [{ label: 'x' }] }],
     ['quiz', { type: 'quiz', question: 'q', options: [{ label: 'x' }] }],

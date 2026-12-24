@@ -1,0 +1,107 @@
+# Icon names (749)
+
+Source: OpenAI Apps SDK UI, commit `0f00143c7a639906f1621fe58e1b6be7b5bea46d`, MIT, Copyright 2025 OpenAI
+(<https://github.com/openai/apps-sdk-ui>).
+
+The `icon` node takes any of these names, written exactly like this: case matters and there are no aliases. An unknown
+name draws a neutral dot; the block is kept and nothing is loaded.
+
+Six icons of the source are not in the set, because their SVG has nested structures: Document, DownloadGifWatermark,
+Linear, OpenaiLogoBold, OpenaiLogoRegular and Zendesk.
+
+## Inline (64, drawn at once)
+
+```text
+Check CheckCircle Info InfoCircle Warning Error X Plus Minus ArrowDown ArrowUp ArrowRight ArrowLeft
+ArrowCurvedRight Function Functions Operator Atom Nodes Connect Share Branch Grid GridAlt Stack Cube Storage
+Chart Trending Pulse Speed Timer Clock TableFilled Code SquareCode Terminal File FileCode Folder Folders Link
+Paperclip Lightbulb Book BookOpen GraduationCap Flask Lab Brain Robot Sparkles ShieldCheck Lock Globe
+WebsiteNetwork Search MagnifyingGlassSearch PluginPuzzle Settings Bolt Compass Trash Report
+```
+
+## Loaded on first use (685)
+
+The first name outside the inline list loads the whole set once (about 1 MB); after that every name draws at once.
+
+```text
+AddMember AddSources Agent AgentMode AllGizmos AllProductsExplore Analytics AnalyzeData ApiKey ApiKeyAdmin
+ApiKeyServiceAccount ApiKeys Archive Array ArrowBottomLeftSm ArrowBottomRightSm ArrowCurved ArrowCurvedLeft
+ArrowCurvedRightXs ArrowCurvedRightXs24px ArrowDownLg ArrowDownSm ArrowLeftLg ArrowLeftSm ArrowRightLg
+ArrowRightSm ArrowRotateCcw ArrowRotateCw ArrowTopLeftSm ArrowTopRightSm ArrowUpLg ArrowUpRight ArrowUpSm
+AspectRatio11 AspectRatio169 AspectRatio34 AspectRatio43 AspectRatio916 Assistant Astronout AtSign
+AutoPairApps AutoSuggestedEdits Autocomplete AvatarFilledProfile AvatarProfile Back10s Back15s BackLarge
+BackSmall BackToApp BackgroundConversation BalancingScale BarChart BarChartFilled Batch Batches Bell
+BellFilled Beta Bills Blend BlendingCurveSharp BlendingCurveSmooth BlendingCurveSubtle BookBookmark BookClock
+BookClosed BookWrench Boolean BranchAlt Bug BuilderProfileCard BuildingWorkspace Business BusinessFilled
+Cabinet Calendar CalendarAlt CalendarToday Camera CameraFilledPhoto CameraPhoto CaptionCcOff CaptionCcOn
+CaptionOff CaptionOn Card CaretDown CaretLeft CaretRight CaretUp Category Certificate ChartXAxis ChartYAxis
+Chat ChatCompose ChatDashedCheckedTemp ChatDashedTemp ChatTemporary ChatTripleDots Chats CheckCircleDashed
+CheckCircleFilled CheckLg CheckMd ChevronDown ChevronDownLg ChevronDownMd ChevronDownUp ChevronDownVector
+ChevronLeft ChevronLeftLg ChevronLeftMd ChevronRight ChevronRightAlt ChevronRightLg ChevronRightMd
+ChevronSmallDown ChevronSmallLeft ChevronSmallRight ChevronSmallUp ChevronUp ChevronUpDown ChevronUpLg
+ChevronUpMd Circle CircleDashed CircleQuestion ClappingBoardClosed ClappingBoardOpen Cleanup Clear Click Clip
+Clipboard ClipboardCopy Clock10s Clock15s Clock20s Clock5s ClockOff CloseBold CodeSquareSlash Collapse
+CollapseLarge CollapseLeft CollapseLg CollapseRight CollapseSm CollapseSmall ColorTheme Comment Commit Compare
+CompareArrows Complete ComposeCanvasEditStar ComposeDashedTemporary ComposeEditSquare Confetti ConfettiParty
+ConnectApps ConnectedDynamicGpt ConnectorsConnectedApps Copy CreditCard Credits Cursor Customize DarkMode
+DataControls DeepSearchTelescope Delete DeleteAccount Desktop DiningEvents DisabledCursor Dock Documentation
+DollarCircle Dot DotsHorizontal DotsHorizontalCircle DotsHorizontalMoreMenu DotsVertical DotsVerticalCircle
+DotsVerticalMoreMenu DoubleChevronLeft DoubleChevronRight Download DownloadCircle DownloadSimple DownloadVideo
+DownloadVideoWatermark Dropdown DropdownVector Dumbbell EarthTravelWorld Edit EditAlt EditDalleImage
+EditPencil EditStar EditXs Education Email EmojiAdd EmojiLists EmojiRemove EmojiSections EmojiWords
+EmptyCircle EmptyCircleFilled EnterLogin Enum Equal ExclamationMarkCircle ExitLogout Expand ExpandLarge
+ExpandLg ExpandMd ExpandSm ExpandSmall Explore ExploreSora ExternalLink Eye EyeClosed EyeOff FeaturedWreath
+File3d FileAudio FileBlank FileDocument FileImage FilePresentation FileSpreadsheet FileSpreedsheet FileUpload
+FileVideo FileZip Filter FineTuning FistBump Flag Flash FlaskFilled FolderDocumentsFinder FolderOpen
+FolderPlus FolderPlusAdd FolderShared FolderSharedOpen FolderStuffed FolderUnshare Followup Forum Forward
+Forward10s Forward15s Frozen GenerateSuggestedEdits Glasses GlobeAltRealTimeSearch GlobeFilled
+GlobeOffRealTimeSearch GlobeRealTimeSearch GlobeSpin Go GoFilled Graduate Group GroupFilled Groups Hamburger
+HandBack HandFront HandPeace HandRaised HandRaisedHey HandWavingBye HapticFeedback Headphones Health Heart
+HeartFilled HeartFilledXs HeartXs Help History HistoryOff HistoryOn Home HomeAlt Identity IdentityMeSecure
+ImageCaption ImageSquare ImageSquarePictureLibrary ImageToText ImageWide ImageWideFilled
+ImageWidePictureLibrary Images Inkedin Inpaint InpaintRespond Inspiration InspirationFilled Instagram
+Interactiv InternalKnowledge InternalKnowledgeOptimizedForCircle Invoice Io Jira JumpToCaption Kettlebell Key
+Keyboard KeyboardShortcut Language Latency Lifesaver LightMode Lightbulb20 Lightbulb22 Lightbulb22Filled
+LightbulbGlow LinkDisabledBold LinkExternalWebsite LocalServices LockKeyHole Logout Loop LoopLong LoopNormal
+LoopShort LoopXs Lotus Love MagnifyingGlassSmSearch Mail ManageHistory MapPin Maps MapsAddress MapsDirections
+MarkerCode MarkerData MarkerMultiple MarkerQuote Mcp Members MembersFilled MemoryFilledSm MemoryOffRemember
+MemoryOnRemember MemoryWriteSm Menu MenuInverted MenuSidebar Menubar Messaging Mic MicFilled MicFilledOff
+MicLgDictate MicOff MinimizeDown MinimizeLeft MinimizeRight MinimizeTop MinusCircle MinusCircleFilled Mobile
+Moon MoonSunSystem MoreCircleMenuDots Music MyGptProfileMe Name NewsPaper NoTraining Notebook NotebookCheck
+NotebookNarrow NotebookPencil Notepad NotificationBell NotificationOffBell Number ObjectIcon On OpenLeft
+OpenRight OpenaiLogoBoldBoundingBox OpenaiLogoRegularBoundingBox OpenaiLogoWebappVariable480 Order PageBlank
+Paid PaperclipAttach ParentControl PastedText Pause PauseCircle PauseCircleFilled PauseOutline PauseSm Paw
+Pencil PencilSparkle PencilSquare Pens Phone PhoneMissed PhoneRing PhoneWaves PictureInPicture Pin PinFilled
+PinWindow Plane PlantDesk Play PlayCircle PlayCircleFilled PlayOutline PlaySm PlayTriangle Playground Plugin
+Plus14px PlusCircle PlusCircleAdd PlusCircleFilled PlusComposer PlusFilled PlusLg PlusLg18pxAdd PlusSm12px
+PlusSquareAdd PopOutWindow PresetDefault PresetSelected PrivacyIntern ProDiamond ProFilledDiamond ProductTag
+PullRequestClosed PullRequestDraft PullRequestMerged PullRequestOpen Question QuestionMark QuestionMarkCircle
+QuickStart Quote QuoteReplyFilledQuoteXs RadioSelected ReadingLevel Record Regenerate RegenerateOff
+RegenerateStar Reload RemixMild RemixMildXs RemixStrong RemixSubtle RemoveForeverPermanently RemoveRedEye
+Reply Resend ResetChat Resolution1080p Resolution360p Resolution480p Resolution720p RestoreUntrash Rewind
+RobotHead RobotHeadSad SavedFilledXs SavedXs Scales Scissor ScissorXs ScreenPosition SearchConnector
+SearchFeed SearchXs SelectText SettingsCircle SettingsCog SettingsSlider SettingsWrench ShareChat ShareScreen
+ShareScreenFilled ShareScreenOff ShareScreenOffFilled ShieldKey ShieldLock ShieldPerson ShoppingBag Shortcuts
+Shuffle Sidebar SidebarCollapseLeft SidebarCollapseRight SidebarFloatingLeft SidebarFloatingOpenLeft
+SidebarFloatingOpenRight SidebarFloatingRight SidebarLeft SidebarMenuMobile SidebarMenuMobileBadgeCutout
+SidebarOpenLeft SidebarOpenLeftAlt SidebarOpenRight SidebarOpenRightAlt SidebarRight SimpleRelax SimpleSad
+SimpleSmile Skip Sleep Snapchat Snorkle Snowflake SoraBasicPopcorn SoraProDirector SoundOffSimpleMute
+SoundOffSpeaker SoundOnReadOutLoudSpeaker Sparkle SparkleDouble SparkleFilledPlus SparklePlus SparklesFilled
+Speak SpeechToText SpeedometerLatencySpeed Spelling Spin SquareCheckCheckboxChecked
+SquareCheckFilledCheckboxCheckedFilled SquareCheckboxUnchecked SquareFilledTableLegend SquareImage SquarePlus
+SquarePlusAlt SquareTableLegend SquareText Star StarFilled StartStrokeMd Status Stethoscope StickyNote Stop
+StopCircle StopCircleFilled StopOutline StopSm StopStrokeMd Stopwatch Storyboard String Studio Stuff
+StuffTools SubscriptionPlan SuggestEdit Suitcase SuitcaseFilledWorkBusiness SuitcaseWorkBusiness Sun
+SystemMode TBoneRaw TableCellFilled TableCellsFilled TableColumnFilled TableRowFilled Tag Tap Tasks Telescope
+TerminalLg Terms Text TextLonger TextPrompt TextShorter TextShorterConcise TextToSpeech ThumbDown
+ThumbDownFilled ThumbMixed ThumbUp ThumbUpFilled ThumbnailLarge ThumbnailMedium ThumbnailSmall Thumbs Tiktok
+Tools ToolsSkills Translate TrashRemove TriangleExclamationErrorWarning TriangleExclamationFilledErrorWarning
+TrophyTop TuningFork Unarchive Undo Unlink Unpin Upgrade UpgradePlan UploadDocuments Upscale UpscaleXs Usage
+User UserAdd UserGpts UserHeart UserLock UserVoice Users Variation2v2 VariationV21 VariationV31 VariationV32
+VariationV33 VariationV41 VariationV42 VariationV43 VariationV44 VersionsV1 Video VideoCaption VideoFilled
+VideoFilledOff VideoGrid VideoList VideoToText Videos Voice Voice4Bars Voice5BarsSoundwave VoiceBold
+VoiceInputAreaMobileFilledVoiceXs VoiceLight WarningFilledWrapCenteredForCircle WarningWrapCenteredForCircle
+Wave Wechat Whatsapp Whisk WhisperAutoSubmit Widget WidgetAdd WorkWithApps Workspace Wreath WriteAlt WriteAlt2
+Writing XCircle XCircleCrossedClose XCircleFilled XCircleFilledCrossedClose XCrossed XSquareCrossed
+XSquareFilledCrossed XXs XXsCrossed Youtube
+```

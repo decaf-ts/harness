@@ -55,10 +55,10 @@ actions, fields and control ids (`fieldId`, `fire`, `fieldValue`, `numericValue`
 tone mapping (`calloutColor`, `badgeColor`); links and media (`safeUrl`, `href`, `onLink`);
 control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `radioOptions`,
 `radioValue`, `radioName`, `dateKey`, `dateLabel`, `sliderValue`); class helpers (`textClass`,
-`rowClass`, `cardClass`, `statValueClass`, `arrowShaftClass`, `iconClass`,
+`rowClass`, `cardClass`, `statValueClass`, `arrowShaftClass`,
 `blockCellClass`, `tableWrapClass`, `stepDotClass`, `quizOptionClass`, `quizResultToneClass`,
 `choiceItemClass`, `buttonClass`, `nodeButtonClass`, `segmentedOptionClass`, `segmentedActive`,
-`compareClass`); presentation (`initials`, `iconText`, `sparkPoints`, `sparkArea`, `chartData`,
+`compareClass`); presentation (`initials`, `sparkPoints`, `sparkArea`, `chartData`,
 `tableRows`, `tableCellClass`, `cellText`,
 `cellBar`, `cellSpark`, `tableTotal`, `copy`, `tableMarkdown`, `tableCsv`, `answerOption`,
 `gradeQuiz`, `answeredCount`, `canSubmit`, `submit`, `resetPaper`, `stepState`, `stringify`,
@@ -79,6 +79,8 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 - **Submit:** the persisted payload excludes secret (`inputType: "password"`) field ids; a grouped
   radio/choice question is gradeable only as a single choice.
 - **Quiz:** grading is local (`gradeQuiz`), never persisted.
+- **Icons:** the `icon` node goes to `ngx-decaf-harness-gen-ui-icon`; `button.icon` and `badge.icon` are a text or an
+  emoji drawn before the label and hidden from assistive technology.
 - **Unknown type:** renders the localized `block.fallback` message carrying the type.
 
 ## Library primitives (do not re-implement)

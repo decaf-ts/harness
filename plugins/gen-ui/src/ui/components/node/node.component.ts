@@ -59,6 +59,7 @@ import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
 import { type GenuiChartDatum, type GenuiNode, type GenuiQuizOption, type TableCellType } from '../../helpers/types';
 import { DcfHarnessGenUiDiagramComponent } from '../diagram/diagram.component';
 import { DcfHarnessGenUiFileTreeComponent } from '../file-tree/file-tree.component';
+import { DcfHarnessGenUiIconComponent } from '../icon/icon.component';
 import { DcfHarnessGenUiMapComponent } from '../map/map.component';
 import { DcfHarnessGenUiMermaidComponent } from '../mermaid/mermaid.component';
 import { DcfHarnessGenUiPlotComponent } from '../plot/plot.component';
@@ -91,7 +92,6 @@ interface LooseNode extends Record<string, unknown> {
   flat?: boolean;
   variant?: string;
   dir?: string;
-  tile?: boolean;
   label?: string;
   id?: string;
   group?: string;
@@ -177,6 +177,7 @@ type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
     DcfHarnessGenUiDiagramComponent,
     DcfHarnessGenUiChartComponent,
     DcfHarnessGenUiFileTreeComponent,
+    DcfHarnessGenUiIconComponent,
     DcfHarnessGenUiMapComponent,
     DcfHarnessGenUiMermaidComponent,
     DcfHarnessGenUiPlotComponent,
@@ -332,23 +333,6 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
    */
   arrowShaftClass(node: GenuiNode): string {
     return this.loose(node).dir === 'right' ? this.theme.arrowShaftRight : this.theme.arrowShaftDown;
-  }
-
-  /**
-   * @description Compose the icon classes from its tile and tone settings.
-   * @param {GenuiNode} node - The icon node.
-   * @return {string} The composed Tailwind classes.
-   */
-  iconClass(node: GenuiNode): string {
-    const raw = this.loose(node);
-    const tone = raw.tone ? (String(raw.tone) as GenuiNodeTextTone) : null;
-    return [
-      this.theme.icon,
-      raw.tile ? this.theme.iconTile : '',
-      tone ? (this.theme.iconTones[tone] ?? '') : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
   }
 
   /**
@@ -1191,27 +1175,6 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase() ?? '')
       .join('');
-  }
-
-  /**
-   * @description Map a small icon-name vocabulary to a text glyph
-   * @param {string} name The icon name.
-   * @returns {string} The glyph to render.
-   */
-  iconText(name: string): string {
-    switch (name.toLowerCase()) {
-      case 'check':
-        return '✓';
-      case 'x':
-      case 'close':
-        return '✕';
-      case 'heart':
-        return '♥';
-      case 'star':
-        return '★';
-      default:
-        return '◆';
-    }
   }
 
   /**
