@@ -18,12 +18,13 @@ import {
   provideEnvironmentInitializer,
 } from '@angular/core';
 import { Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
+import { provideIonicAngular } from '@ionic/angular';
 import { applicationConfig, moduleMetadata, type Meta } from '@storybook/angular-vite';
 import { AppComponent } from '../../../frontend/src/app/app.component';
 import { appConfig } from '../../../frontend/src/app/app.config';
 import { HARNESS_PLUGINS } from '../../../frontend/src/app/plugins/plugins.generated';
 import { resolveHarnessApiBase } from '../../../frontend/src/app/services/harness-api.client';
-import { createMockServer } from './mock-server';
+import { MockServer, type MockServerConstructor } from './mock-server';
 import { SESSIONS } from './sessions';
 import type { MockSession } from './session-fixture';
 
@@ -52,16 +53,20 @@ export class MockAppComponent {
 /**
  * @description Providers of the mock environment: the real application and the fake API server.
  * @param {readonly MockSession[]} [sessions=SESSIONS] - mock sessions served by the fake server.
+ * @param {MockServerConstructor} [Server=MockServer] - fake server class the page story uses.
  * @return {(Provider | EnvironmentProviders)[]} providers for a story or a test bootstrap.
  * @function mockAppProviders
  * @memberOf module:stories/pages/mock-app
  */
-export function mockAppProviders(sessions: readonly MockSession[] = SESSIONS): (Provider | EnvironmentProviders)[] {
+export function mockAppProviders(
+  sessions: readonly MockSession[] = SESSIONS,
+  Server: MockServerConstructor = MockServer
+): (Provider | EnvironmentProviders)[] {
   return [
     provideEnvironmentInitializer(() => {
       // Before the app initializers, which already fetch.
       const real = globalThis.fetch;
-      const server = createMockServer(
+      const server = new Server(
         resolveHarnessApiBase(),
         sessions,
         HARNESS_PLUGINS.map(({ id }) => id),
@@ -74,6 +79,9 @@ export function mockAppProviders(sessions: readonly MockSession[] = SESSIONS): (
       });
     }),
     provideRouter([], withDisabledInitialNavigation()),
+    // Storybook compiles the application and the library as separate modules, so the Ionic input
+    // binding that `ion-router-outlet` needs to bind route data comes from this copy (as in preview.ts).
+    provideIonicAngular(),
     ...appConfig.providers,
     provideHttpClient(withFetch()),
     { provide: LocationStrategy, useClass: HashLocationStrategy },
@@ -82,15 +90,16 @@ export function mockAppProviders(sessions: readonly MockSession[] = SESSIONS): (
 
 /**
  * @description Story meta of a page story: the mock environment applied around `<harness-mock-app>`.
+ * @param {MockServerConstructor} [Server=MockServer] - fake server class the page story uses.
  * @return {Partial<Meta<MockAppComponent>>} the decorators and render function of the page story.
  * @function mockPage
  * @memberOf module:stories/pages/mock-app
  */
-export function mockPage(): Partial<Meta<MockAppComponent>> {
+export function mockPage(Server: MockServerConstructor = MockServer): Partial<Meta<MockAppComponent>> {
   return {
     tags: ['!autodocs'],
     decorators: [
-      applicationConfig({ providers: mockAppProviders() }),
+      applicationConfig({ providers: mockAppProviders(SESSIONS, Server) }),
       moduleMetadata({ imports: [MockAppComponent] }),
     ],
     render: (args) => ({

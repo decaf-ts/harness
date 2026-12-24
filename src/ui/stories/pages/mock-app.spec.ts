@@ -4,9 +4,12 @@
  */
 import { ApplicationRef, Component } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
+import { WorkspaceService } from '@harness/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appEn from '../../../frontend/src/assets/i18n/en.json';
 import { MockAppComponent, mockAppProviders } from './mock-app';
+import { SESSIONS } from './sessions';
+import { WorkspaceMockServer } from './workspace-mock-server';
 
 @Component({
   selector: 'harness-test-host',
@@ -47,8 +50,28 @@ async function mount(): Promise<{ appRef: ApplicationRef; stub: ReturnType<typeo
   const stub = stubFetch();
   const host = document.createElement('harness-test-host');
   document.body.appendChild(host);
-  const appRef = await bootstrapApplication(HostComponent, { providers: mockAppProviders() });
+  const appRef = await bootstrapApplication(HostComponent, { providers: mockAppProviders(SESSIONS, WorkspaceMockServer) });
   return { appRef, stub, host };
+}
+
+async function openSalesReport(appRef: ApplicationRef): Promise<void> {
+  const workspaces = appRef.injector.get(WorkspaceService);
+  let row: Element | null = null;
+  // Wait for the page data load to finish too: a click before it completes is overwritten by the
+  // initial route selection, which starts a draft session.
+  await vi.waitFor(
+    () => {
+      row = document.querySelector('[data-testid="sessions-list-session-sales-report"]');
+      expect(row?.textContent).toContain('Sales report');
+      expect(workspaces.loading()).toBe(false);
+      expect(workspaces.activeWorkspaceId()).toBe('ws-ops');
+    },
+    { timeout: 15000 }
+  );
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const button = row!.querySelector('button');
+  expect(button).not.toBeNull();
+  button!.click();
 }
 
 function clearBrowserState(): void {
@@ -71,16 +94,54 @@ describe('mock application', () => {
 
   it('boots the workspace page and lists the Sales report session', async () => {
     ({ appRef, host } = await mount());
-    let row: Element | null = null;
+    await openSalesReport(appRef);
+  });
+
+  it('opens the Sales report and draws its charts and table', async () => {
+    ({ appRef, host } = await mount());
+    await openSalesReport(appRef);
     await vi.waitFor(
       () => {
-        row = document.querySelector('[data-testid="sessions-list-session-sales-report"]');
-        expect(row?.textContent).toContain('Sales report');
+        // jsdom has no canvas, so ApexCharts cannot draw; the Gen UI chart nodes and the table
+        // prove the blocks reached the renderer. The apex elements are proven in Storybook.
+        expect(document.querySelectorAll('[data-testid="genui-echart"]')).toHaveLength(3);
+        expect(document.querySelectorAll('ngx-decaf-harness-gen-ui-chart')).toHaveLength(3);
+        expect(document.querySelectorAll('[data-testid="genui-table"]')).toHaveLength(1);
+        expect(document.body.textContent).toContain('Net revenue');
+        expect(document.body.textContent).toContain('Net revenue by month (thousand $)');
+        expect(document.body.textContent).toContain('Wireless headphones');
       },
       { timeout: 15000 }
     );
-    const button = row!.querySelector('button');
-    expect(button).not.toBeNull();
-    button!.click();
+  });
+
+  it('streams the matching answer for a typed message', async () => {
+    ({ appRef, host } = await mount());
+    await openSalesReport(appRef);
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-testid="genui-echart"]')).toHaveLength(3), {
+      timeout: 15000,
+    });
+    const textarea = document.querySelector<HTMLTextAreaElement>('[data-testid="chat-composer-input"] textarea')!;
+    textarea.value = 'show me the trend';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await vi.waitFor(
+      () => {
+        expect(document.querySelectorAll('[data-testid="genui-echart"]')).toHaveLength(4);
+        expect(document.body.textContent?.split('Online and store revenue (thousand $)')).toHaveLength(3);
+        expect(document.querySelector('[data-testid="workspace-chat-error"]')).toBeNull();
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('restores the stubbed fetch when the application is destroyed', async () => {
+    const mounted = await mount();
+    appRef = mounted.appRef;
+    host = mounted.host;
+    expect(globalThis.fetch).not.toBe(mounted.stub);
+    appRef.destroy();
+    appRef = null;
+    expect(globalThis.fetch).toBe(mounted.stub);
   });
 });
