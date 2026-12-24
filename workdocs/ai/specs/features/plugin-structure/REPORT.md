@@ -43,6 +43,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - planner: not available
 - implementer workspaces: not available
 - reviewer workspaces: not available
+- implementer memory: not available
 
 ## S1 - workspaces
 
@@ -95,6 +96,56 @@ Flagged for the owner: the implementer's, JSDoc of `bundle.ts` corrected outside
 ## S2 - memory
 
 ### Implementer
+
+Commits: `a6768b14` (pin: C3 against the old place), `1333e091` (move).
+
+Structure that changed: `plugins/memory/src/shared` imports nothing from Node; `digestJson` and `newMemoryId` live in the backend.
+
+Files:
+
+- `plugins/memory/src/backend/helpers/identity.ts`: new; both functions, same bodies and JSDoc.
+- `plugins/memory/src/backend/index.ts`: exports it.
+- `backend/services/LayeredMemoryService.ts`, `MemorySkillLedgerService.ts`, `MemoryViewService.ts`, `backend/providers/local.ts`: import from `../helpers/identity`.
+- `src/shared/defaults.ts`: both functions and the `node:crypto` import removed; JSDoc of the constants re-export corrected.
+- `src/shared/constants.ts`: file comment corrected.
+- `tests/unit/plugins/memory/identity.test.ts`: new; C3 and C4.
+- `tests/unit/structure/plugin-structure.test.ts`: `memory` left `PENDING`.
+- `plugins/memory/AGENTS.md`, `PARITY.md`: name the backend helpers.
+
+Pin, on the base (before the move, C3 included):
+
+```
+Test Suites: 11 passed, 11 total
+Tests:       61 passed, 61 total
+```
+
+After the move:
+
+```
+    ✓ C3 keeps the digest and the ids (2 ms)
+    ✓ C4 exports both from the root and the backend, not from shared (1 ms)
+    ✓ pins read grants to the View revision so later writes are not visible without recompiling (32 ms)
+Test Suites: 11 passed, 11 total
+Tests:       62 passed, 62 total
+```
+
+Checks:
+
+- C2: `memory` not in `PENDING` (command exit 0); run struct: `✓ every plugin of the folder follows the rules, but for the pending ones (1030 ms)`, 111/111.
+- C3, C4, C5: the lines above.
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`; the one is the known `usage plugin structure > C48`.
+- Build: root `tsc` exit 0; `tsc -p plugins/memory/tsconfig.json` exit 0; frontend `tsc` app and spec exit 0 (`rtk proxy ../../node_modules/.bin/tsc`, 6.0.3).
+- `eslint plugins/memory/src tests/unit/plugins/memory tests/unit/structure`: exit 0. The `eslint` line of `checks.md` exits 1, only on files under build folders (`lib`, `dist`, `content`, `tools`); with those filtered out, 0 files with errors.
+
+Can it fail: `export const digestJson = 1;` appended to `src/shared/constants.ts` turns `C4 exports both from the root and the backend, not from shared` red; line removed after. No component spec in this slice.
+
+Difficulties: `npx tsc` in `src/frontend` through the `rtk` wrapper answers `TS5103` on `ignoreDeprecations`; the local compiler passes.
+
+Deviations: none. Flagged decisions: none beyond the planner's (the two names leave `shared`; `src/defaults.ts` stays as it is, so it no longer exports them either).
+
+Note for the owner: the `eslint` line of `Build` now lints build output present in this folder; the line or the ignore list needs a look before `close`.
+
+Bugs filed: none. Simpler: one entry less in `PENDING`; `shared` of memory is free of Node imports. Documented symbols: `digestJson`, `newMemoryId` (moved with their JSDoc), JSDoc of the constants re-export, comment of `constants.ts`.
 
 ### Reviewer
 
