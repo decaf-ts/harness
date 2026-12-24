@@ -1,7 +1,8 @@
 # Voice 5c: implementation report
 
-Branch `voice-microphone`. Code commits `9b90e712` (server) and `db2a639c` (screen and docs). Proofs at `db2a639c`:
-13 pass, 0 fail (`proofs.md`).
+Branch `voice-microphone`. Code commits `9b90e712` (server), `db2a639c` (screen and docs) and `80a8caa9` (tooltip after a
+failure, root docs). Proofs at `80a8caa9`: 13 pass, 0 fail (`proofs.md`). `9b90e712` alone does not typecheck the frontend:
+the screen lost `auto` in the next commit.
 
 ## What changed and why
 
@@ -19,6 +20,10 @@ The voice engines have no automatic mode. The chosen one is used, or the browser
 | `plugins/voice/src/ui/services/settings.service.ts` | one question for `engine` and `fallback`, after each saved change, install or change of language; no second save of the remote engine |
 | `plugins/voice/src/ui/components/{mic-button,capture-test,recognition}/*`, `i18n/{en,pt}.json` | reason under the choice, in the test and in the tooltip; "Automatic", "transcribed by" and the unusable-engine error gone |
 | `PARITY.md`, `plugins/voice/{AGENTS.md,README.md}`, component READMEs | current behaviour |
+
+Outside the voice plugin, each a DECISION FLAGGED FOR REVIEW: `README.md` and `workdocs/5-HowToUse.md` (they still
+described "Automatic"), `plugins/workspaces/src/ui/components/chat/chat.component.spec.ts` (`auto` in a fake status),
+`tests/integration/server/voice-{transcriptions,routes}.test.ts`, `PARITY.md`.
 
 `bootstrap.ts`, `@decaf-ts/for-os`, the DSH, `upstream/` and the library were not touched.
 
@@ -48,6 +53,7 @@ TypeScript files; `npm run build` and `npm run build:plugins` (then `environment
 
 ## Deviations
 
+- `skt-code-documenter` was not consulted.
 - The `decaf-*` skills, `harness-plugin` and the three DSH client files were not read whole. `harness-settings`,
   `harness-ui-components` and the 5b report were.
 - No repository graph file was updated: `graphify-out/` is ignored.
@@ -68,6 +74,9 @@ TypeScript files; `npm run build` and `npm run build:plugins` (then `environment
   for-os); 409 is for the browser and for an engine left out. The screen does not send audio in that state.
 - DECISION FLAGGED FOR REVIEW: the server messages of a failed engine stay in English, as before, with the screen
   names (for-os, Whisper, Parakeet). The first of the two requests carries the engine's own message.
+
+For the owner to know: with `browser` or `remote` chosen, an activated Whisper model is marked active but not used
+(the models card is out of scope).
 
 ## Not verified
 
