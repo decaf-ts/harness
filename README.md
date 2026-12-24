@@ -1493,8 +1493,8 @@ PLUGINS__ENABLED__0=@decaf-ts/harness-voice \
 node bin/harness.cjs web
 ```
 
-Engines: the browser, local Whisper, local Parakeet, the light model of the
-optional `@decaf-ts/for-os` peer, or an OpenAI-compatible endpoint (its key goes
+Engines: the browser, local Whisper, local Parakeet, the light model of
+`@decaf-ts/for-os`, or an OpenAI-compatible endpoint (its key goes
 to the encrypted secret store). The user chooses one (for-os by default); when it cannot
 be used, the recognition of the browser takes its place and the screen says why.
 

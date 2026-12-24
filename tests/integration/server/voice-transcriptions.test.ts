@@ -103,7 +103,7 @@ describe("harness server integration: voice pieces, models and card", () => {
     expect(answer.status).toBe(200);
     expect(answer.body.limits).toEqual({ silenceSeconds: 1.5, noiseGate: 0.01 });
     const engines = answer.body.engines as { id: string; usable: boolean; reason?: string }[];
-    // for-os, the default, when its package (an optional peer) and FFmpeg are there; else the browser.
+    // for-os, the default, when its package loads and FFmpeg is there; else the browser.
     expect(answer.body.resolved).toBe(engines.find((engine) => engine.id === "native")!.usable ? "native" : "browser");
     expect(engines.map((engine) => engine.id)).toEqual(["parakeet", "whisper", "native", "remote", "browser"]);
     for (const engine of engines) expect(Boolean(engine.reason)).toBe(!engine.usable);

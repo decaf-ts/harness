@@ -1,7 +1,7 @@
 /**
  * @module harness-voice/backend/engines/for-os
  * @description The light model of `@decaf-ts/for-os` — the only file of the plugin that imports it.
- * @summary The package is an optional peer: `loadVoiceModule()` answers `null` when it is absent, and the
+ * @summary `loadVoiceModule()` answers `null` when the package cannot be imported (a broken install), and the
  * caller reports what to install instead of failing the plugin. The `Config` object of for-os is built in
  * code: `parseConfig` would read `VOICE_*` variables and a `voice.config.json` of the current folder, and
  * neither may reach a transcription. Only the transcription of a file is used: nothing here opens a

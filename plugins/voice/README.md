@@ -4,7 +4,7 @@ Voice dictation for the harness: the microphone button of the chat composer reco
 microphone of the browser, transcribes it and puts the text where the caret was. It never sends
 the message. The server opens no microphone: it takes the whole recording at
 `POST /voice/transcriptions` and turns it into text with Whisper, Parakeet, the light model of
-`@decaf-ts/for-os/voice` (optional peer) or an OpenAI-compatible endpoint.
+`@decaf-ts/for-os/voice` or an OpenAI-compatible endpoint.
 
 ## Surfaces
 
@@ -125,6 +125,10 @@ dynamic import, and only to transcribe a file. Recordings go through `resolver.t
 for-os `Config` object is built in code: `parseConfig` would read `VOICE_*` variables and a
 `voice.config.json` of the current folder, and neither may reach a transcription. The capture,
 the hotkey service, the clipboard paste and the tool routing of for-os are never started.
+
+`cactus-needle` is a dependency of the plugin because the light model of for-os loads it at run time
+without declaring it. It is pinned to `0.3.0`, the only version for-os accepts: it checks each file
+of the package by hash.
 
 ## Enable
 

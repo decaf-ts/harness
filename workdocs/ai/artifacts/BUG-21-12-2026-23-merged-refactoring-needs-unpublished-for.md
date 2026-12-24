@@ -30,3 +30,10 @@ Item 1 fails there: the three diagnostics are back, `npm run build` exits with t
 from `lib` fails with `does not provide an export named 'invokeRuntimeController'` (seen with `files-extras.test.ts`).
 
 Later the same day, with the worktree packages matching the main checkout: item 1 passes (`npm run build` exit 0).
+
+## Checked again (2026-12-24, `91fc1eca`)
+
+Item 2 still fails: `npm ci --ignore-scripts` on a `git archive` of HEAD, and `npm install --package-lock-only`, end in
+ERESOLVE. The committed `package-lock.json` is also stale: regenerating it from HEAD with `--legacy-peer-deps` adds 10
+entries (`plugins/voice` among them, which the lock does not have at all), removes 44 (`pg`, `webpack` helpers) and
+changes 197. No change to one `package.json` can update the lock without that drift.

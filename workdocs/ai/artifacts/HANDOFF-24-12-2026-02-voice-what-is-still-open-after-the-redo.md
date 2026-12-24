@@ -1,5 +1,6 @@
 ---
 generated_at: 2026-12-24T02:38:20Z
+refreshed_at: 2026-12-24
 author: claude/opus-5.6
 session: a86d4323-27d2-4965-bdf5-3f740d99e2c9
 goal: "voice: what is still open after the redo"
@@ -9,7 +10,18 @@ goal: "voice: what is still open after the redo"
 
 ## Goal of next session
 
-Take the points the owner reports from walking the voice screen, and settle the open decisions below. Do not start new voice work without his word.
+Take the points the owner reports from walking the voice screen. Do not start new voice work without his word.
+
+## for-os as a normal dependency: done
+
+- `plugins/voice/package.json` has `@decaf-ts/for-os` `^1.2.0` and `cactus-needle` `0.3.0` (the model package for-os loads and does not declare) in `dependencies`.
+- The root `package.json` also has `cactus-needle` `0.3.0`, with an override of its `@ai-sdk/provider` to `^4.0.0`. Without both, npm puts a second provider inside
+  the folder of `cactus-needle` and the integrity check of for-os refuses it. The override does not apply when only the plugin declares the package.
+- Install with `npm install --legacy-peer-deps` or `npm ci --legacy-peer-deps`: Ionic 9 against the peer `^8` of `for-angular`. `--force` ran out of memory.
+  After an install, run `npm run lib:sync`: npm replaces the link of `for-angular`. The script stops the server on port 4210.
+- The lock was old, so its diff also has changes that are not of voice.
+- Passed: clean `npm ci --legacy-peer-deps`, for-os loads `cactus-needle` with its check, 101 voice tests, both type checks, structure tests except usage C48.
+- `postinstall` of for-os (read, not measured) can make an install fail on Alpine (musl), Windows arm64 and FreeBSD.
 
 ## State of play
 
@@ -29,10 +41,7 @@ Take the points the owner reports from walking the voice screen, and settle the 
 
 ## Open decisions
 
-1. `@decaf-ts/for-os` is the default engine and only an optional peer of `plugins/voice`; it is not in the root `package.json`, so a clean install may not have
-   it and voice falls to the browser. Make it a normal dependency? Asked twice, not answered. `npm ci` failed on 2026-12-23 because the lock file
-   was old: look at that in the same change.
-2. Is the ticket about FFmpeg having no consumer still true? for-os now needs it to be used (`voice-5c`, C2): close it or say what is left.
+1. Is the ticket about FFmpeg having no consumer still true? for-os now needs it to be used (`voice-5c`, C2): close it or say what is left.
 
 ## Skills to use
 
@@ -44,6 +53,8 @@ Take the points the owner reports from walking the voice screen, and settle the 
 
 ## Artifacts
 
+- `workdocs/ai/artifacts/BUG-24-12-2026-01-for-os-rejects-cactus-needle-with-nested-modules.md` (worked around here, the fix belongs in for-os)
+- `workdocs/ai/artifacts/BUG-21-12-2026-23-merged-refactoring-needs-unpublished-for.md`
 - `workdocs/ai/specs/.history/voice-5a-microphone/`, `voice-5b-engine-rules/`, `voice-5c-one-engine/`, `voice-5d-replace-models/`, `voice-5e-cards-and-start/`
 - `workdocs/ai/specs/.history/voice-5-one-engine/plan.md` (never approved, source of the others)
 - `workdocs/ai/specs/STATE.md`, AD-083 to AD-087

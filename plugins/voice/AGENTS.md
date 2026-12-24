@@ -1,7 +1,7 @@
 # AGENTS.md - voice
 
-`@decaf-ts/harness-voice` (id `voice`): microphone dictation for the chat composer, over the
-optional `@decaf-ts/for-os` peer. Layout and rules: skill `harness-plugin`; the settings page:
+`@decaf-ts/harness-voice` (id `voice`): microphone dictation for the chat composer, over
+`@decaf-ts/for-os`, a dependency of the plugin. Layout and rules: skill `harness-plugin`; the settings page:
 skill `harness-settings`.
 
 ## Boundaries
