@@ -8,4 +8,4 @@ a switch; only the ones created here have an edit button.
 - The state is in `DcfHarnessCommandsService` (`../../services/state.service.ts`). The list starts it, hands it to the
   handler of the buttons, and holds the two windows, `form` and `import`.
 
-Spec: `../../layout/CommandsLayoutModel.spec.ts`.
+Spec: `list.component.spec.ts` (alone); `../../layout/CommandsLayoutModel.spec.ts` (inside the screen).

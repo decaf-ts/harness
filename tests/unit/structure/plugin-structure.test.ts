@@ -12,10 +12,6 @@ import { checkPlugins, compare, readRepository, RULES, type Pending, type Proble
 /** What fails today, by plugin, rule and what has the problem. It only goes down: correct the plugin, then take the name out. */
 const PENDING: Pending = {
   chat: { "component-spec": ["DcfHarnessChatAtFilePickerComponent", "DcfHarnessChatMarkdownComponent", "DcfHarnessChatMicButtonComponent", "DcfHarnessChatNavigationComponent"] },
-  commands: {
-    "public-api": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent"],
-    "component-spec": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent", "DcfHarnessCommandsListComponent"],
-  },
   providers: {
     "public-api": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
     "component-spec": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
