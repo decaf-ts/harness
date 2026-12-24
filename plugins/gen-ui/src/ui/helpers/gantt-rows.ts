@@ -4,7 +4,7 @@
  * @summary Pure conversion, no Angular. Clock times (`HH:mm`) have no day, so they are placed on one fixed
  * day; a `YYYY-MM-DD` value stays a local calendar day, whose end day the library counts inclusively.
  */
-import { detectTimeScale, ganttSpanExcess, safeScheduleColor, type TimeScale } from "../../shared/genui/schedule-data";
+import { detectTimeScale, ganttMisreadDates, ganttSpanExcess, safeScheduleColor, type TimeScale } from "../../shared/genui/schedule-data";
 import type { ScheduleTone } from "../components/schedule/theme";
 
 /** Scales of the library Gantt this node uses. */
@@ -126,11 +126,12 @@ function extent(axes: Axis[]): Axis | undefined {
  * a chart comes from what it spans: its tasks together with the root axis (main chart) or with the axes of its
  * groups (any other chart).
  * @param {unknown} node - The validated `gantt` node.
- * @return {{ rows: IGanttTaskRow[], scale: GanttScale, charts: IGanttChart[], nows: IGanttNow[], tooWide: boolean }} All the tasks,
+ * @return {{ rows: IGanttTaskRow[], scale: GanttScale, charts: IGanttChart[], nows: IGanttNow[], tooWide: boolean, misread: boolean }} All the tasks,
  * the scale of the main chart, the charts (one empty chart when no task has a valid date), the authored
- * instants and whether the tasks span more than the library can draw.
+ * instants, whether the tasks span more than the library can draw and whether a task date is one it misreads
+ * (`ganttMisreadDates`).
  */
-export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttScale; charts: IGanttChart[]; nows: IGanttNow[]; tooWide: boolean } {
+export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttScale; charts: IGanttChart[]; nows: IGanttNow[]; tooWide: boolean; misread: boolean } {
   const spec = node as { axis?: Axis; rows?: unknown[]; now?: unknown; nowLabel?: unknown };
   const nows: IGanttNow[] = [];
   const addNow = (source: { now?: unknown; nowLabel?: unknown }, group: string | null): void => {
@@ -195,6 +196,8 @@ export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttS
   if (!charts.length) {
     charts.push({ format: "date", scale: spec.axis ? ganttScale(spec.axis.start, spec.axis.end) : "day", rows: [] });
   }
-  const tooWide = ganttSpanExcess(rows.flatMap((row) => [row.source.start, row.source.end])) !== null;
-  return { rows, scale: charts[0]!.scale, charts, nows, tooWide };
+  const dates = rows.flatMap((row) => [row.source.start, row.source.end]);
+  const tooWide = ganttSpanExcess(dates) !== null;
+  const misread = ganttMisreadDates(dates) !== null;
+  return { rows, scale: charts[0]!.scale, charts, nows, tooWide, misread };
 }

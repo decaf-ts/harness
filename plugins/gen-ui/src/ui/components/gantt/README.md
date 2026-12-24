@@ -24,3 +24,5 @@ Draws the `gantt` node of a generated block with the library Gantt (`ngx-decaf-g
 - `now`/`nowLabel` are text lines under the charts, `<label>: <instant>`; the today marks of the browser are then off
   (the library takes no authored instant).
 - Dates spanning more than 100 years (`GENUI_LIMITS.maxGanttSpanYears`) show a message and mount no chart.
+- So does a task date in `GENUI_LIMITS.ganttMisreadDays` (1966-10-24 to 2001-09-16): the library reads it as seconds
+  and freezes the page (`BUG-24-12-2026-01-gantt-misreads-instants-before-september-2001`). Goes when it is fixed.

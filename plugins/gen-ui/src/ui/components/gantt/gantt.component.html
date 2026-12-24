@@ -5,6 +5,9 @@
   @if (data().tooWide) {
     <p [class]="theme.note" data-slot="too-wide" role="status">{{ t("block.gantt.tooWide") }}</p>
   }
+  @if (data().misread) {
+    <p [class]="theme.note" data-slot="misread" role="status">{{ t("block.gantt.misread") }}</p>
+  }
   @for (chart of charts(); track chart.format) {
     @defer (on immediate) {
       <ngx-decaf-gantt

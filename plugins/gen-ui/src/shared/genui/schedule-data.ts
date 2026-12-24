@@ -66,6 +66,16 @@ export function parseTimeValue(value: string, scale: TimeScale): number {
   return utcDayNumber(value.slice(0, 10)) * 1440 + scheduleMinutes(value.slice(11))
 }
 
+/** The days of the `YYYY-MM-DD` and `YYYY-MM-DD HH:mm` values, sorted. */
+function calendarDays(values: readonly unknown[]): string[] {
+  return values
+    .flatMap((value) => {
+      const scale = detectTimeScale(value)
+      return scale === undefined || scale === 'clock' ? [] : [(value as string).slice(0, 10)]
+    })
+    .sort()
+}
+
 /**
  * @description First and last day of dates spanning more than `maxGanttSpanYears`.
  * @summary Reads the `YYYY-MM-DD` and `YYYY-MM-DD HH:mm` values; clock times and other values are ignored.
@@ -75,18 +85,28 @@ export function parseTimeValue(value: string, scale: TimeScale): number {
  * @memberOf module:gen-ui
  */
 export function ganttSpanExcess(values: readonly unknown[]): [string, string] | null {
-  const days = values
-    .flatMap((value) => {
-      const scale = detectTimeScale(value)
-      return scale === undefined || scale === 'clock' ? [] : [(value as string).slice(0, 10)]
-    })
-    .sort()
+  const days = calendarDays(values)
   const first = days[0]
   const last = days[days.length - 1]
   if (first === undefined || last === undefined) return null
   // As the number YYYYMMDD, one year is 10000.
   const day = (iso: string): number => Number(iso.replace(/-/g, ''))
   return day(last) - day(first) > GENUI_LIMITS.maxGanttSpanYears * 10_000 ? [first, last] : null
+}
+
+/**
+ * @description First and last of the dates the library Gantt misreads.
+ * @summary Days within `ganttMisreadDays`, see there for the library bug; clock times and other values are ignored.
+ * To be removed when the library is fixed.
+ * @param {unknown[]} values - The starts and ends of the tasks of a `gantt`.
+ * @return {string[]|null} `[first, last]` of the misread days, or `null` when there is none.
+ * @function ganttMisreadDates
+ * @memberOf module:gen-ui
+ */
+export function ganttMisreadDates(values: readonly unknown[]): [string, string] | null {
+  const [from, to] = GENUI_LIMITS.ganttMisreadDays
+  const days = calendarDays(values).filter((day) => day >= from && day <= to)
+  return days.length ? [days[0]!, days[days.length - 1]!] : null
 }
 
 function formatClock(minutes: number): string {
@@ -597,14 +617,23 @@ export function validateSchedule(value: Record<string, unknown>, at: string, err
   validateNowField(value['now'], rootAxis, at, errors)
 
   if (!Array.isArray(value['rows'])) return
-  const dated = [axisObj, ...value['rows'].flatMap((entry) => {
+  const axes = [axisObj]
+  const tasks = value['rows'].flatMap((entry) => {
     const row = obj(entry)
     if (row === undefined) return []
-    return Array.isArray(row['items']) ? [obj(row['axis']), ...row['items'].map(obj)] : [row]
-  })].flatMap((range) => [range?.['start'], range?.['end']])
-  const excess = ganttSpanExcess(dated)
+    if (!Array.isArray(row['items'])) return [row]
+    axes.push(obj(row['axis']))
+    return row['items'].map(obj)
+  })
+  const ends = (ranges: (Record<string, unknown> | undefined)[]): unknown[] => ranges.flatMap((range) => [range?.['start'], range?.['end']])
+  const excess = ganttSpanExcess(ends([...axes, ...tasks]))
   if (excess !== null) {
     errors.push(`${at} spans more than ${GENUI_LIMITS.maxGanttSpanYears} years (${excess[0]} to ${excess[1]}); check the years`)
+  }
+  const misread = ganttMisreadDates(ends(tasks))
+  if (misread !== null) {
+    const [from, to] = GENUI_LIMITS.ganttMisreadDays
+    errors.push(`${at} has dates the chart cannot draw (${misread[0]} to ${misread[1]}), those from ${from} to ${to}; use a table instead`)
   }
   value['rows'].forEach((entry, index) => {
     const row = obj(entry)
