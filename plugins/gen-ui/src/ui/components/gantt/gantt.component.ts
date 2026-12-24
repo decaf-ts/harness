@@ -25,7 +25,7 @@ const CONFIG: GanttConfig<IGanttTaskRow> = {
 
 /**
  * @description Draws a `gantt` node with the Gantt of the library, read-only.
- * @summary {@link ganttRows} gives the tasks and the scale. Selecting a task sends its action; a task
+ * @summary {@link ganttRows} gives the tasks and the scale of one chart per time format. Selecting a task sends its action; a task
  * without one shows its hint under the chart. The library Gantt is used only inside `@defer`, so its
  * engine is not read until a Gantt is drawn.
  * @class DcfHarnessGenUiGanttComponent
@@ -66,16 +66,25 @@ export class DcfHarnessGenUiGanttComponent implements IDecafComponent {
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
   /** @description Title of the node. */
   readonly title = computed(() => (this.node() as { title?: string }).title);
-  /** @description Tasks and scale of the node. */
+  /** @description Tasks and charts of the node. */
   readonly data = computed(() => ganttRows(this.node()));
-  /** @description First and last instant of a clock axis, so it shows its one day; else `null`, the library margin. */
-  readonly range = computed(() => {
-    const { rows, scale } = this.data();
-    if (scale !== 'hour' || rows.length === 0) return null;
-    return {
-      start: new Date(Math.min(...rows.map((row) => row.start.getTime()))),
-      end: new Date(Math.max(...rows.map((row) => row.end.getTime()))),
-    };
+  /**
+   * @description One entry per library Gantt, with its accessible name; a chart past the first is named after its
+   * groups. A clock chart also carries its first and last instant, so it shows its one day; else `null`, the
+   * library margin.
+   */
+  readonly charts = computed(() => {
+    const name = this.title() || this.t('block.gantt');
+    return this.data().charts.map((chart, index) => {
+      const groups = [...new Set(chart.rows.flatMap((row) => row.group ?? []))].join(', ');
+      const clock = chart.scale === 'hour' && chart.rows.length > 0;
+      return {
+        ...chart,
+        label: index === 0 ? name : `${name}: ${groups || index + 1}`,
+        start: clock ? new Date(Math.min(...chart.rows.map((row) => row.start.getTime()))) : null,
+        end: clock ? new Date(Math.max(...chart.rows.map((row) => row.end.getTime()))) : null,
+      };
+    });
   });
   /** @description Field accessors of the library Gantt. */
   readonly config = CONFIG;

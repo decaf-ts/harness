@@ -2,28 +2,31 @@
   @if (title()) {
     <p [class]="theme.title" data-slot="title">{{ title() }}</p>
   }
-  @defer (on immediate) {
-    <ngx-decaf-gantt
-      [items]="data().rows"
-      [config]="config"
-      [viewType]="data().scale"
-      [start]="range()?.start ?? null"
-      [end]="range()?.end ?? null"
-      [readonly]="true"
-      [draggable]="false"
-      [autoHeight]="true"
-      [showToolbar]="false"
-      [showHelp]="false"
-      [showTodayLine]="data().scale !== 'hour'"
-      [showTodayMarker]="data().scale !== 'hour'"
-      [keyboardHelp]="t('block.gantt.keyboardHelp')"
-      [label]="title() || t('block.gantt')"
-      [emptyLabel]="t('block.gantt.empty')"
-      [enableDarkMode]="enableDarkMode()"
-      (taskSelectedEvent)="select($event)"
-    />
-  } @error {
-    <p [class]="theme.note" data-slot="failed">{{ t("chart.failed") }}</p>
+  @for (chart of charts(); track chart.format) {
+    @defer (on immediate) {
+      <ngx-decaf-gantt
+        [class]="theme.chart"
+        [items]="chart.rows"
+        [config]="config"
+        [viewType]="chart.scale"
+        [start]="chart.start"
+        [end]="chart.end"
+        [readonly]="true"
+        [draggable]="false"
+        [autoHeight]="true"
+        [showToolbar]="false"
+        [showHelp]="false"
+        [showTodayLine]="chart.scale !== 'hour'"
+        [showTodayMarker]="chart.scale !== 'hour'"
+        [keyboardHelp]="t('block.gantt.keyboardHelp')"
+        [label]="chart.label"
+        [emptyLabel]="t('block.gantt.empty')"
+        [enableDarkMode]="enableDarkMode()"
+        (taskSelectedEvent)="select($event)"
+      />
+    } @error {
+      <p [class]="theme.note" data-slot="failed">{{ t("chart.failed") }}</p>
+    }
   }
   @if (hint()) {
     <p [class]="theme.note" data-slot="hint" role="status">{{ hint() }}</p>

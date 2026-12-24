@@ -24,7 +24,19 @@ export interface IGanttTaskRow {
   hint: string | null;
   /** The authored values, sent with an action. */
   source: { start: string; end: string };
+  /** Time format of `start` and `end`. */
+  format: TimeScale;
 }
+
+/** The tasks of one time format: one library Gantt. */
+export interface IGanttChart {
+  format: TimeScale;
+  scale: GanttScale;
+  rows: IGanttTaskRow[];
+}
+
+/** An authored axis. */
+type Axis = { start: string; end: string };
 
 /** `@worktile/gantt` reads a number of fewer than 13 digits as seconds, so the day is one after 2001-09-09. */
 const CLOCK_DAY = [2024, 0, 1] as const;
@@ -70,17 +82,34 @@ export function ganttScale(start: string, end: string): GanttScale {
   return span <= 182 ? "week" : "month";
 }
 
+/** The axis from the first start to the last end. */
+function extent(axes: Axis[]): Axis | undefined {
+  const time = (value: string): number => parse(value)?.date.getTime() ?? Number.NaN;
+  const valid = axes.filter((axis) => !Number.isNaN(time(axis.start)) && !Number.isNaN(time(axis.end)));
+  if (!valid.length) return undefined;
+  return {
+    start: valid.reduce((a, b) => (time(b.start) < time(a.start) ? b : a)).start,
+    end: valid.reduce((a, b) => (time(b.end) > time(a.end) ? b : a)).end,
+  };
+}
+
 /**
  * @description Convert the rows of a `gantt` node.
- * @summary A task without a valid start and end of one time format is left out; a milestone without an end ends where it starts.
+ * @summary A task without a valid start and end of one time format is left out; a milestone without an end ends
+ * where it starts. Clock times have no day, so each time format is a chart of its own. The first chart is the
+ * main one: the format of the root axis, else of the first task outside a group with its own axis. It takes its
+ * scale from the root axis, any other chart from the axes of its groups, and both from their tasks otherwise.
  * @param {unknown} node - The validated `gantt` node.
- * @return {{ rows: IGanttTaskRow[], scale: GanttScale }} The tasks, empty when none has a valid date, and the
- * scale of the authored axis, else of the tasks.
+ * @return {{ rows: IGanttTaskRow[], scale: GanttScale, charts: IGanttChart[] }} All the tasks, the scale of the
+ * main chart, and the charts; one empty chart when no task has a valid date.
  */
-export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttScale } {
-  const spec = node as { axis?: { start: string; end: string }; rows?: unknown[] };
+export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttScale; charts: IGanttChart[] } {
+  const spec = node as { axis?: Axis; rows?: unknown[] };
   const rows: IGanttTaskRow[] = [];
-  const add = (raw: unknown, group: string | null): void => {
+  const groupAxes: Axis[] = [];
+  let rootFormat = detectTimeScale(spec.axis?.start);
+  let ownFormat: TimeScale | undefined;
+  const add = (raw: unknown, group: string | null, ownAxis: boolean): void => {
     const event = raw as Record<string, unknown>;
     const milestone = event["milestone"] === true;
     const from = event["start"];
@@ -88,33 +117,47 @@ export function ganttRows(node: unknown): { rows: IGanttTaskRow[]; scale: GanttS
     const first = parse(from);
     const last = parse(to);
     if (!first || !last || first.format !== last.format || last.date < first.date) return;
-    const start = first.date;
-    const end = last.date;
+    if (!ownAxis) ownFormat ??= first.format;
     const progress = event["progress"];
     rows.push({
       id: String(rows.length),
       label: String(event["label"] ?? ""),
       group,
-      start,
-      end,
+      start: first.date,
+      end: last.date,
       progress: typeof progress === "number" && Number.isFinite(progress) ? Math.min(100, Math.max(0, progress)) / 100 : null,
       milestone,
       color: safeScheduleColor(event["color"]) ?? null,
       action: typeof event["action"] === "string" ? event["action"] : null,
       hint: typeof event["hint"] === "string" ? event["hint"] : null,
       source: { start: String(from), end: String(to) },
+      format: first.format,
     });
   };
   for (const row of spec.rows ?? []) {
-    const group = row as { group?: string; items?: unknown[] };
-    if (group.items) group.items.forEach((item) => add(item, group.group ?? null));
-    else add(row, null);
+    const group = row as { group?: string; items?: unknown[]; axis?: Axis };
+    if (!group.items) {
+      add(row, null, false);
+      continue;
+    }
+    if (group.axis) groupAxes.push(group.axis);
+    group.items.forEach((item) => add(item, group.group ?? null, group.axis !== undefined));
   }
-  let axis = spec.axis;
-  if (!axis && rows.length) {
-    const first = rows.reduce((a, b) => (b.start < a.start ? b : a));
-    const last = rows.reduce((a, b) => (b.end > a.end ? b : a));
-    axis = { start: first.source.start, end: last.source.end };
+  rootFormat ??= ownFormat ?? rows[0]?.format;
+  const formats = [...new Set(rows.map((row) => row.format))].sort((a, b) => Number(b === rootFormat) - Number(a === rootFormat));
+  const charts = formats.map((format) => {
+    const tasks = rows.filter((row) => row.format === format);
+    const authored =
+      spec.axis && detectTimeScale(spec.axis.start) === format
+        ? spec.axis
+        : format === rootFormat
+          ? undefined
+          : extent(groupAxes.filter((axis) => detectTimeScale(axis.start) === format));
+    const axis = authored ?? extent(tasks.map((task) => task.source))!;
+    return { format, scale: ganttScale(axis.start, axis.end), rows: tasks };
+  });
+  if (!charts.length) {
+    charts.push({ format: "date", scale: spec.axis ? ganttScale(spec.axis.start, spec.axis.end) : "day", rows: [] });
   }
-  return { rows, scale: axis ? ganttScale(axis.start, axis.end) : "day" };
+  return { rows, scale: charts[0]!.scale, charts };
 }
