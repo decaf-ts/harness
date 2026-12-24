@@ -497,7 +497,7 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
         "test:unit": expect.stringContaining("jest"),
         "test:integration": expect.stringContaining("jest"),
         "test:all": expect.stringContaining("jest"),
-        "parity:contract": expect.stringContaining("jest"),
+        "parity:contract": expect.stringContaining("vitest"),
       })
     );
   });

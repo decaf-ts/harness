@@ -9,8 +9,9 @@
  */
 import { PtyError } from "@decaf-ts/integrations";
 import { createTerminalPty, describePosix, pollUntil } from "../../integration/terminal/support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-jest.setTimeout(30_000);
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const SNAPSHOT_REQUIRED = [
   "type",

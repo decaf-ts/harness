@@ -113,7 +113,7 @@
     "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
     "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
     "parity:transcript": "node tests/parity/transcript-parity.mjs --negative-proof",
-    "parity:contract": "NODE_OPTIONS=--experimental-vm-modules jest --testPathPatterns=\"/tests/parity/contract\" --passWithNoTests --detectOpenHandles",
+    "parity:contract": "vitest run tests/parity/contract",
     "parity:long-session": "node tests/integration/long-session/run-long-session.mjs",
     "parity:execution": "node tests/integration/execution/run-execution-parity.mjs",
     "parity:delegation": "node tests/integration/delegation/run-delegation-parity.mjs",

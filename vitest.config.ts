@@ -1,31 +1,31 @@
-import { createRequire } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-
-const nodeRequire = createRequire(new URL("./package.json", import.meta.url));
 
 const root = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
   plugins: [
     {
-      // A CommonJS plugin entry requires the CJS build of `@decaf-ts/ui-decorators/plugin`,
-      // so the tests and sources must load that same build to share one
-      // metadata store (as the CommonJS Jest runner did).
-      name: "decaf-cjs-entry",
+      // Vitest's inlined module runner passes a CJS `module` shim into every
+      // ESM module, so `PluginLoaderService.isCommonJsHost()` would see a CJS
+      // host and import each plugin's CJS build while the harness runs the
+      // ESM build; the two Decaf metadata stores then differ. Native ESM hosts
+      // (and the Jest ESM run) import the ESM build, so report an ESM host.
+      name: "decaf-esm-plugin-host",
       enforce: "pre",
-      resolveId(source: string) {
-        if (source !== "@decaf-ts/ui-decorators/plugin") return null;
-        try {
-          const resolved = nodeRequire.resolve(source);
-          const normalized = resolved.replace(/\\/g, "/");
-          if (normalized.includes("/lib/cjs/") && normalized.endsWith(".cjs")) {
-            return { id: pathToFileURL(resolved).href, external: true };
-          }
-        } catch {
+      transform(code: string, id: string) {
+        const clean = id.split("?")[0].replace(/\\/g, "/");
+        if (
+          !clean.endsWith("/backend/plugins/PluginLoaderService.ts") &&
+          !clean.endsWith("/backend/plugins/PluginLoaderService.js")
+        ) {
           return null;
         }
-        return null;
+        const replaced = code.replace(
+          /function isCommonJsHost\(\)(?:: boolean)? \{[\s\S]*?\n\}/,
+          "function isCommonJsHost() {\n    return false;\n}"
+        );
+        return replaced === code ? null : { code: replaced, map: null };
       },
     },
   ],
@@ -57,7 +57,10 @@ export default defineConfig({
     // `@decaf-ts/for-testing`'s Vitest adapter resolves `it`/`expect` from
     // the globals (its CJS require fallback cannot load ESM-only Vitest).
     globals: true,
-    include: ["tests/unit/**/*.test.ts"],
+    include: [
+      "tests/unit/**/*.test.ts",
+      "tests/parity/**/*.test.ts",
+    ],
     exclude: [
       "**/node_modules/**",
       "**/.claude/**",
