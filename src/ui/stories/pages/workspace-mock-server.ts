@@ -8,10 +8,29 @@ import {
   type FileQuote,
   type FilesExtraSummary,
   type WorkspaceFilesContent,
+  type WorkspaceFilesPage,
+  type WorkspaceFilesPreview,
+  type WorkspaceFilesRevealResult,
+  type WorkspaceFilesSaveResult,
   type WorkspaceFilesSearchResult,
   type WorkspaceFilesTreeEntry,
   type WorkspaceFilesTreeResult,
 } from '@decaf-ts/harness-files/shared';
+import { type CustomCommandList, type CustomCommandProject, type CustomCommandResult } from '@decaf-ts/harness-commands/shared';
+import { DEFAULT_GENUI_SETTINGS, type GenuiSettingsData } from '@decaf-ts/harness-genui/shared';
+import {
+  DEFAULT_HOOKS_SETTINGS,
+  type HookEntriesResponse,
+  type HookSourcesResponse,
+  type HookTrustResponse,
+  type HooksSettings,
+} from '@decaf-ts/harness-hooks/shared';
+import { DEFAULT_MEMORY_SETTINGS, type MemorySettingsData } from '@decaf-ts/harness-memory/shared';
+import { DEFAULT_MODLENS_SETTINGS, type ModlensSettingsData } from '@decaf-ts/harness-modlens/shared';
+import { type ProviderDefaultView, type ProviderSettingsView } from '@decaf-ts/harness-providers/shared';
+import { type SkillImportScan, type SkillLibraryRow } from '@decaf-ts/harness/shared';
+import { type UsageAccount } from '@decaf-ts/harness-usage/shared';
+import { DEFAULT_WEBHOOK_SETTINGS, type WebhookSettings, type WebhookSettingsResponse } from '@decaf-ts/harness-webhook/shared';
 import {
   DEFAULT_GIT_SETTINGS,
   type GitBranchesView,
@@ -24,6 +43,7 @@ import {
   type GitShowResult,
   type GitStatusResult,
   type GitSuggestInfo,
+  type GitPreviewAddress,
   type GitWorktreeList,
 } from '@decaf-ts/harness-git/shared';
 import { type OpenWithAppsResponse, type OpenWithLaunchResponse } from '@decaf-ts/harness-open-with/shared';
@@ -40,11 +60,78 @@ import {
   type VoiceModelView,
   type VoiceStatusView,
 } from '@decaf-ts/harness-voice/shared';
-import { type OpenStream, MockServer, type MockRoute, type MockRouteContext } from './mock-server';
+import { type OpenStream, MockServer, json, type MockRoute, type MockRouteContext } from './mock-server';
+import type { HarnessSession, HarnessSessionEvent } from '../../harness/workspaces/workspace-api';
 
 type GitSettingsValues = { -readonly [K in keyof typeof DEFAULT_GIT_SETTINGS]: (typeof DEFAULT_GIT_SETTINGS)[K] };
 type BrowserSettingsValues = IBrowserSettings & { id: string };
 type VoiceSettingsValues = { -readonly [K in keyof typeof DEFAULT_VOICE_SETTINGS]: (typeof DEFAULT_VOICE_SETTINGS)[K] };
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+interface PinStateView {
+  enabled: boolean;
+  saved: boolean;
+  length: number;
+}
+
+interface WorkflowPreferencesView {
+  id: string;
+  potetoDefault: boolean;
+  budget: string | null;
+  restrictSubagentModels: boolean;
+  checkpoint: { contextPercent: number; triggerTurns: number; repeatTurns: number };
+  updatedAt: number;
+}
+
+interface SettingsSectionView {
+  pluginId: string;
+  id: string;
+  title: string;
+  description?: string;
+  order?: number;
+  enabled: boolean;
+}
+
+interface PluginStatusView {
+  id: string;
+  name: string;
+  version: string;
+  directory: string;
+  bundles: string[];
+  enabled: boolean;
+}
+
+interface SessionGraphView {
+  sessionId: string;
+  involved: boolean;
+  workflows: boolean;
+  agentTeams: boolean;
+  tasks: boolean;
+  reasons: string[];
+  taskIds: string[];
+  workflowIds: string[];
+  teamIds: string[];
+}
+
+interface AttachmentView {
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  sha256: string;
+  createdAt: number;
+  url: string;
+}
+
+const SETTINGS_SECTIONS: readonly SettingsSectionView[] = [
+  { pluginId: 'browser', id: 'browser.settings', title: 'Browser', description: 'Browser launch, viewport, approval, time and output limits.', order: 5, enabled: true },
+  { pluginId: 'genui', id: 'genui.settings', title: 'Gen UI', description: 'Configure generative UI rendering and validation.', order: 6, enabled: true },
+  { pluginId: 'memory', id: 'memory.settings', title: 'Memory', description: 'Configure layered memory providers and strategy.', order: 7, enabled: true },
+  { pluginId: 'modlens', id: 'modlens.settings', title: 'Modlens', description: 'Configure image understanding providers and failover.', order: 8, enabled: true },
+  { pluginId: 'git', id: 'git.settings', title: 'Git', description: 'Worktree isolation, the agent worktree tool and AI commit messages.', order: 10, enabled: true },
+  { pluginId: 'terminal', id: 'terminal.settings', title: 'Terminal', description: 'Configure terminal interaction and approval behavior.', order: 60, enabled: true },
+  { pluginId: 'workflow', id: 'workflow.preferences', title: 'Workflow', description: 'Configure workflow skills, roles, and subagents.', order: 100, enabled: true },
+];
 
 /** Answer of `GET /ai/budget`; core publishes no shared type for it. */
 interface BudgetView {
@@ -106,6 +193,26 @@ export class WorkspaceMockServer extends MockServer {
   private browserSettings: BrowserSettingsValues = { ...DEFAULT_BROWSER_SETTINGS };
   private voiceSettings: VoiceSettingsValues = { ...DEFAULT_VOICE_SETTINGS };
   private terminalSettings: TerminalSettingsData = { ...DEFAULT_TERMINAL_SETTINGS };
+  private memorySettings: Mutable<MemorySettingsData> = { ...DEFAULT_MEMORY_SETTINGS };
+  private genuiSettings: Mutable<GenuiSettingsData> = { ...DEFAULT_GENUI_SETTINGS };
+  private modlensSettings: Mutable<ModlensSettingsData> = { ...DEFAULT_MODLENS_SETTINGS };
+  private workflowSettings: WorkflowPreferencesView = {
+    id: 'workflow',
+    potetoDefault: false,
+    budget: null,
+    restrictSubagentModels: false,
+    checkpoint: { contextPercent: 50, triggerTurns: 10, repeatTurns: 10 },
+    updatedAt: Date.now(),
+  };
+  private hooksSettings: HooksSettings = {
+    ...DEFAULT_HOOKS_SETTINGS,
+    sources: DEFAULT_HOOKS_SETTINGS.sources.map((source) => ({ ...source })),
+  };
+  private webhookSettings: WebhookSettings = { ...DEFAULT_WEBHOOK_SETTINGS };
+  private pinState: PinStateView = { enabled: false, saved: false, length: 0 };
+  private brandingVersion = 0;
+  private forkCounter = 0;
+  private rewindCounter = 0;
   private budget: BudgetView = {
     scope: 'company',
     projectId: null,
@@ -142,6 +249,8 @@ export class WorkspaceMockServer extends MockServer {
 
   protected override routes(): MockRoute[] {
     return [
+      ...this.sessionRoutes(),
+      ...this.settingsRoutes(),
       ...this.fileRoutes(),
       ...this.gitRoutes(),
       ...this.browserRoutes(),
@@ -185,6 +294,392 @@ export class WorkspaceMockServer extends MockServer {
       size: content.length,
       writable: true,
     };
+  }
+
+  private sessionRoutes(): MockRoute[] {
+    return [
+      {
+        method: 'GET',
+        pattern: /^\/sessions\/([^/]+)\/graph$/,
+        handler: (match): SessionGraphView => ({
+          sessionId: decodeURIComponent(match[1] ?? ''),
+          involved: false,
+          workflows: false,
+          agentTeams: false,
+          tasks: false,
+          reasons: [],
+          taskIds: [],
+          workflowIds: [],
+          teamIds: [],
+        }),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/sessions\/([^/]+)\/settings$/,
+        handler: (match, context) => {
+          const patch = recordOf(context.body)['settings'];
+          if (patch && typeof patch === 'object') {
+            this.patchSession(decodeURIComponent(match[1] ?? ''), { settings: patch as Record<string, unknown> });
+          }
+          return { ok: true };
+        },
+      },
+      {
+        method: 'POST',
+        pattern: /^\/sessions\/([^/]+)\/context$/,
+        handler: (match, context) => ({
+          sessionId: decodeURIComponent(match[1] ?? ''),
+          ...recordOf(context.body),
+        }),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/sessions\/([^/]+)\/feedback$/,
+        handler: (match) => ({ seq: this.sessionEventsOf(decodeURIComponent(match[1] ?? '')).length }),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/sessions\/([^/]+)\/fork$/,
+        handler: (match, context) => this.forkSession(decodeURIComponent(match[1] ?? ''), context),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/sessions\/([^/]+)\/rewind$/,
+        handler: (match, context) => this.rewindSession(decodeURIComponent(match[1] ?? ''), context),
+      },
+      { method: 'GET', pattern: /^\/approvals\/access$/, handler: () => ({ secret: null }) },
+      {
+        method: 'POST',
+        pattern: /^\/approvals\/session$/,
+        handler: () => ({
+          token: 'mock-approval-token',
+          expiresAt: Date.now() + 60000,
+          ttlMs: 60000,
+          actor: 'demo',
+          header: 'x-harness-approval-token',
+          singleUse: true,
+        }),
+      },
+      { method: 'GET', pattern: /^\/approvals$/, handler: () => [] },
+      { method: 'POST', pattern: /^\/approvals\/([^/]+)$/, handler: () => ({ ok: true }) },
+      { method: 'GET', pattern: /^\/attachments$/, handler: () => [] },
+      {
+        method: 'GET',
+        pattern: /^\/attachments\/([^/]+)$/,
+        handler: (match): AttachmentView => ({
+          id: decodeURIComponent(match[1] ?? ''),
+          filename: 'attachment.txt',
+          contentType: 'text/plain',
+          size: 0,
+          sha256: '0'.repeat(64),
+          createdAt: Date.now(),
+          url: `/attachments/${encodeURIComponent(match[1] ?? '')}`,
+        }),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/attachments\/([^/]+)\/content$/,
+        handler: () => new Response('', { status: 200, headers: { 'content-type': 'application/octet-stream' } }),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/attachments$/,
+        handler: (_match, context): AttachmentView => {
+          const body = recordOf(context.body);
+          return {
+            id: 'att-mock',
+            filename: textOf(body['filename'], 'attachment.txt'),
+            contentType: textOf(body['contentType'], 'application/octet-stream'),
+            size: numberOf(body['size'], 0),
+            sha256: '0'.repeat(64),
+            createdAt: Date.now(),
+            url: '/attachments/att-mock',
+          };
+        },
+      },
+      { method: 'DELETE', pattern: /^\/attachments\/([^/]+)$/, handler: () => ({ ok: true }) },
+      {
+        method: 'POST',
+        pattern: /^\/workspaces\/sessions\/([^/]+)\/archive$/,
+        handler: (match) => ({ archivedSessionIds: [decodeURIComponent(match[1] ?? '')] }),
+      },
+      { method: 'POST', pattern: /^\/workspaces\/sessions\/([^/]+)\/unarchive$/, handler: () => ({ archivedSessionIds: [] }) },
+      {
+        method: 'POST',
+        pattern: /^\/workspaces\/sessions\/([^/]+)\/pin$/,
+        handler: (match) => ({ pinnedSessionIds: [decodeURIComponent(match[1] ?? '')] }),
+      },
+      { method: 'POST', pattern: /^\/workspaces\/sessions\/([^/]+)\/unpin$/, handler: () => ({ pinnedSessionIds: [] }) },
+    ];
+  }
+
+  private forkSession(sessionId: string, context: MockRouteContext): unknown {
+    const source = this.sessionRow(sessionId);
+    if (!source) return json({ message: 'Session not found' }, 404);
+    const body = recordOf(context.body);
+    const messageId = textOf(body['messageId']);
+    const events = this.sessionEventsOf(sessionId);
+    const index = events.findIndex((event) => this.matchesMessage(event, messageId));
+    const boundarySeq = index >= 0 ? events[index]?.seq ?? 0 : events[events.length - 1]?.seq ?? 0;
+    const copy = events.filter((event) => event.seq <= boundarySeq);
+    const child = this.createChildSession(source, `fork-${++this.forkCounter}`, textOf(body['title'], `${source.title} (fork)`));
+    for (const event of copy) this.copyEventTo(child.sessionId, event);
+    return { sessionId: child.sessionId, sourceSessionId: sessionId, boundarySeq };
+  }
+
+  private rewindSession(sessionId: string, context: MockRouteContext): unknown {
+    const source = this.sessionRow(sessionId);
+    if (!source) return json({ message: 'Session not found' }, 404);
+    const body = recordOf(context.body);
+    const retracted = textOf(body['retractedUserMessageId']);
+    const events = this.sessionEventsOf(sessionId);
+    const index = events.findIndex((event) => this.matchesMessage(event, retracted));
+    const copy = index >= 0 ? events.slice(0, index) : events;
+    const child = this.createChildSession(source, `rewind-${++this.rewindCounter}`, source.title);
+    for (const event of copy) this.copyEventTo(child.sessionId, event);
+    return { sourceSessionId: sessionId, childSessionId: child.sessionId, sourceArchived: true, session: child };
+  }
+
+  private matchesMessage(event: HarnessSessionEvent, messageId: string): boolean {
+    if (!messageId) return false;
+    if (event.id === messageId) return true;
+    const payload = event.payload ?? {};
+    if (textOf(payload['id']) === messageId) return true;
+    const message = payload['message'];
+    return message && typeof message === 'object' && textOf(recordOf(message)['id']) === messageId;
+  }
+
+  private createChildSession(source: HarnessSession, sessionId: string, title: string): HarnessSession {
+    const now = new Date().toISOString();
+    return this.addSession({ ...source, sessionId, title, createdAt: now, updatedAt: now, status: 'idle' });
+  }
+
+  private copyEventTo(sessionId: string, event: HarnessSessionEvent): void {
+    this.appendEvent(sessionId, { ...event, id: `${sessionId}:${event.seq}`, sessionId });
+  }
+
+  private settingsRoutes(): MockRoute[] {
+    return [
+      {
+        method: 'GET',
+        pattern: /^\/plugins\/ui-contributions$/,
+        handler: () => ({
+          catalogRevision: 1,
+          panels: [],
+          pages: [],
+          flow: [],
+          theme: [],
+          locales: [],
+          settings: SETTINGS_SECTIONS,
+        }),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/plugins\/([^/]+)\/(enable|disable)$/,
+        handler: (match): PluginStatusView => {
+          const id = decodeURIComponent(match[1] ?? '');
+          return { id, name: id, version: '0.0.0', directory: '', bundles: [], enabled: match[2] === 'enable' };
+        },
+      },
+      { method: 'GET', pattern: /^\/memory\/settings$/, handler: () => this.memorySettings },
+      {
+        method: 'PUT',
+        pattern: /^\/memory\/settings$/,
+        handler: (_match, context) => {
+          this.memorySettings = { ...this.memorySettings, ...recordOf(context.body) } as Mutable<MemorySettingsData>;
+          return this.memorySettings;
+        },
+      },
+      { method: 'GET', pattern: /^\/genui\/settings$/, handler: () => this.genuiSettings },
+      {
+        method: 'PUT',
+        pattern: /^\/genui\/settings$/,
+        handler: (_match, context) => {
+          this.genuiSettings = { ...this.genuiSettings, ...recordOf(context.body) } as Mutable<GenuiSettingsData>;
+          return this.genuiSettings;
+        },
+      },
+      { method: 'GET', pattern: /^\/modlens\/settings$/, handler: () => this.modlensSettings },
+      {
+        method: 'PUT',
+        pattern: /^\/modlens\/settings$/,
+        handler: (_match, context) => {
+          this.modlensSettings = { ...this.modlensSettings, ...recordOf(context.body) } as Mutable<ModlensSettingsData>;
+          return this.modlensSettings;
+        },
+      },
+      { method: 'GET', pattern: /^\/workflow\/settings$/, handler: () => this.workflowSettings },
+      {
+        method: 'PUT',
+        pattern: /^\/workflow\/settings$/,
+        handler: (_match, context) => {
+          const patch = recordOf(context.body);
+          if (typeof patch['potetoDefault'] === 'boolean') this.workflowSettings.potetoDefault = patch['potetoDefault'];
+          if (typeof patch['budget'] === 'string' || patch['budget'] === null) {
+            this.workflowSettings.budget = typeof patch['budget'] === 'string' ? patch['budget'] : null;
+          }
+          if (typeof patch['restrictSubagentModels'] === 'boolean') {
+            this.workflowSettings.restrictSubagentModels = patch['restrictSubagentModels'];
+          }
+          const checkpoint = recordOf(patch['checkpoint']);
+          if (Object.keys(checkpoint).length > 0) {
+            this.workflowSettings.checkpoint = {
+              contextPercent: numberOf(checkpoint['contextPercent'], this.workflowSettings.checkpoint.contextPercent),
+              triggerTurns: numberOf(checkpoint['triggerTurns'], this.workflowSettings.checkpoint.triggerTurns),
+              repeatTurns: numberOf(checkpoint['repeatTurns'], this.workflowSettings.checkpoint.repeatTurns),
+            };
+          }
+          this.workflowSettings.updatedAt = Date.now();
+          return this.workflowSettings;
+        },
+      },
+      {
+        method: 'GET',
+        pattern: /^\/hooks\/sources$/,
+        handler: (): HookSourcesResponse => ({
+          sources: [],
+          settings: this.hooksSettings,
+          workspace: '',
+          commands: [],
+        }),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/hooks\/settings$/,
+        handler: (_match, context) => {
+          this.hooksSettings = context.body as HooksSettings;
+          return { settings: this.hooksSettings };
+        },
+      },
+      {
+        method: 'GET',
+        pattern: /^\/hooks\/entries$/,
+        handler: (): HookEntriesResponse => ({ projects: [], entries: [], legacy: [] }),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/hooks\/trust$/,
+        handler: (): HookTrustResponse => ({ trusted: true }),
+      },
+      {
+        method: 'DELETE',
+        pattern: /^\/hooks\/trust$/,
+        handler: (): HookTrustResponse => ({ trusted: false }),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/webhooks\/settings$/,
+        handler: (): WebhookSettingsResponse => ({ settings: this.webhookSettings, rules: [] }),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/webhooks\/settings$/,
+        handler: (_match, context) => {
+          this.webhookSettings = { ...this.webhookSettings, ...recordOf(context.body) } as WebhookSettings;
+          return { settings: this.webhookSettings, rules: [] };
+        },
+      },
+      { method: 'GET', pattern: /^\/providers$/, handler: (): ProviderSettingsView[] => [] },
+      {
+        method: 'GET',
+        pattern: /^\/providers\/default$/,
+        handler: (): ProviderDefaultView => ({ provider: 'demo', model: 'demo-large', updatedAt: Date.now() }),
+      },
+      {
+        method: 'PUT',
+        pattern: /^\/providers\/default$/,
+        handler: (_match, context): ProviderDefaultView => {
+          const body = recordOf(context.body);
+          return {
+            provider: textOf(body['provider'], 'demo'),
+            model: textOf(body['model'], 'demo-large'),
+            updatedAt: Date.now(),
+          };
+        },
+      },
+      {
+        method: 'GET',
+        pattern: /^\/workspace-settings\/pin$/,
+        handler: () => this.pinState,
+      },
+      {
+        method: 'PUT',
+        pattern: /^\/workspace-settings\/pin$/,
+        handler: (_match, context) => {
+          const body = recordOf(context.body);
+          if (typeof body['enabled'] === 'boolean') this.pinState.enabled = body['enabled'];
+          if (typeof body['pin'] === 'string' && body['pin'].length > 0) {
+            this.pinState.saved = true;
+            this.pinState.length = body['pin'].length;
+          }
+          if (typeof body['currentPin'] === 'string' && body['pin'] === '') {
+            this.pinState.saved = false;
+            this.pinState.length = 0;
+          }
+          return this.pinState;
+        },
+      },
+      { method: 'POST', pattern: /^\/workspace-settings\/pin\/check$/, handler: () => ({ valid: true }) },
+      {
+        method: 'GET',
+        pattern: /^\/branding\/([^/]+)$/,
+        handler: () =>
+          new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), {
+            status: 200,
+            headers: { 'content-type': 'image/png' },
+          }),
+      },
+      {
+        method: 'PUT',
+        pattern: /^\/branding\/([^/]+)$/,
+        handler: () => ({ version: ++this.brandingVersion }),
+      },
+      { method: 'DELETE', pattern: /^\/branding\/([^/]+)$/, handler: () => ({ ok: true }) },
+      {
+        method: 'GET',
+        pattern: /^\/custom-commands$/,
+        handler: (): CustomCommandResult<CustomCommandList> => ({
+          ok: true,
+          value: { commands: [], diagnostics: [] },
+        }),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/custom-commands\/projects$/,
+        handler: (): CustomCommandResult<CustomCommandProject[]> => ({
+          ok: true,
+          value: [],
+        }),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/skills\/library$/,
+        handler: (): SkillLibraryRow[] => [],
+      },
+      {
+        method: 'POST',
+        pattern: /^\/skills\/library\/(refresh|consolidate)$/,
+        handler: (): SkillLibraryRow[] => [],
+      },
+      {
+        method: 'GET',
+        pattern: /^\/skills\/library\/candidates$/,
+        handler: (): SkillImportScan[] => [],
+      },
+      {
+        method: 'POST',
+        pattern: /^\/skills\/library\/import$/,
+        handler: () => ({ results: [], rows: [] }),
+      },
+      {
+        method: 'DELETE',
+        pattern: /^\/skills\/library\/([^/]+)$/,
+        handler: (): SkillLibraryRow[] => [],
+      },
+      { method: 'GET', pattern: /^\/usage\/accounts$/, handler: () => ({ accounts: [] as UsageAccount[] }) },
+      { method: 'GET', pattern: /^\/ai\/cost$/, handler: () => [] },
+      { method: 'GET', pattern: /^\/ai\/cost\/days$/, handler: () => ({ days: [] }) },
+    ];
   }
 
   private fileRoutes(): MockRoute[] {
@@ -240,6 +735,70 @@ export class WorkspaceMockServer extends MockServer {
           truncated: false,
           incomplete: false,
         }),
+      },
+      {
+        method: 'POST',
+        pattern: /^\/files\/open$/,
+        handler: (_match, context): WorkspaceFilesRevealResult => {
+          const body = recordOf(context.body);
+          const action = body['action'] === 'reveal' ? ('reveal' as const) : ('open' as const);
+          return { opened: true, path: textOf(body['path']), action };
+        },
+      },
+      {
+        method: 'POST',
+        pattern: /^\/workspaces\/([^/]+)\/files\/preview$/,
+        handler: (): WorkspaceFilesPreview => ({ url: '/files/preview/mock/README.md' }),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/files\/preview\//,
+        handler: () => new Response('<!doctype html><html><body><p>Mock preview</p></body></html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+      },
+      {
+        method: 'PUT',
+        pattern: /^\/workspaces\/([^/]+)\/files\/content$/,
+        handler: (match, context): WorkspaceFilesSaveResult => {
+          const body = recordOf(context.body);
+          const content = textOf(body['content']);
+          return {
+            path: textOf(body['path'], 'README.md'),
+            version: 'mock-2',
+            size: content.length,
+            encoding: 'utf8',
+            eol: 'lf',
+          };
+        },
+      },
+      {
+        method: 'GET',
+        pattern: /^\/workspaces\/([^/]+)\/files\/raw$/,
+        handler: () => new Response('', { status: 200, headers: { 'content-type': 'application/octet-stream' } }),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/workspaces\/([^/]+)\/files\/download$/,
+        handler: (_match, { url }) =>
+          new Response(this.workspaceContent('ws-ops', url.searchParams.get('path') ?? 'README.md').content ?? '', {
+            status: 200,
+            headers: { 'content-type': 'text/plain' },
+          }),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/workspaces\/([^/]+)\/files\/content\/page$/,
+        handler: (match, { url }): WorkspaceFilesPage => {
+          const content = this.workspaceContent(decodeURIComponent(match[1] ?? ''), url.searchParams.get('path') ?? 'README.md');
+          const text = content.content ?? '';
+          return {
+            text,
+            offset: 0,
+            nextOffset: text.length,
+            eof: true,
+            size: content.size,
+            encoding: 'utf8',
+          };
+        },
       },
     ];
   }
@@ -431,6 +990,16 @@ export class WorkspaceMockServer extends MockServer {
         method: 'GET',
         pattern: /^\/workspaces\/([^/]+)\/git\/suggest$/,
         handler: (): GitSuggestInfo => ({ enabled: true, available: true }),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/workspaces\/([^/]+)\/git\/preview$/,
+        handler: (): GitPreviewAddress => ({ url: '/git/preview/mock' }),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/git\/preview\//,
+        handler: () => new Response('mock preview', { status: 200, headers: { 'content-type': 'text/plain' } }),
       },
       {
         method: 'POST',
