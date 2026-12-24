@@ -4,7 +4,7 @@
  * @summary Provided in the application, outside the injector of the plugin, so it answers with the plugin on or off.
  */
 import { type EnvironmentProviders, inject, makeEnvironmentProviders, provideAppInitializer } from "@angular/core";
-import { GENUI_ENGINE_SOURCE } from "@harness/gen-ui";
+import { GENUI_ENGINE_SOURCE } from "@decaf-ts/harness-genui/ui/shell";
 import type { IFilesExtrasTransport } from "../shared/extras";
 import { DcfHarnessFilesChatService } from "./services/chat.service";
 import { FILES_TABS } from "./services/tabs";

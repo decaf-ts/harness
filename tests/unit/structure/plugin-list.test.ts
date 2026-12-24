@@ -2,7 +2,7 @@
  * @module harness/tests/unit/structure/plugin-list.test
  * @summary The plugins of the application come from a generated list (`bin/plugin-list.mjs`): it holds every
  * plugin with `src/ui/plugin.ts` but the ones marked `decaf.plugin.reference`, and no other file of the application names one of them, the providers
- * contract, the client of the custom commands, the workspace settings, the files contract and the Usage page apart.
+ * contract, the client of the custom commands, the workspace settings, the files contract, the generated UI and the Usage page apart.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -29,6 +29,10 @@ const WORKSPACES_CONTRACT =
 /** The "File mentions" group of the general settings, and what the chat and the generated UI ask the files plugin. */
 const FILES_CONTRACT =
   /^import (type )?\{ (FILES_SECTION|provideHarnessFiles|AtFileSettings, AtFileSettingsUpdate) \} from ["']@decaf-ts\/harness-files\/ui(\/shell)?["'];$/gm;
+
+/** The application sets the routes of the generated UI and hands the file preview its mermaid component. */
+const GENUI_CONTRACT =
+  /^import \{ provideGenui \} from ["']@decaf-ts\/harness-genui\/ui\/shell["'];$|useValue: \(\) => import\('@decaf-ts\/harness-genui\/ui'\)\.then\(\(m\) => m\.\w+\),$/gm;
 
 /** The application binds the tokens and the service of the chat, and the two transports take their contracts. */
 const CHAT_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harness-chat\/(shared|ui\/shell)["'];$/gm;
@@ -71,7 +75,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, ""))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, ""))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

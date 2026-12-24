@@ -9,7 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService } from '@decaf-ts/for-angular';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HARNESS_CHAT_ENGINE } from './chat-engine';
-import { GenuiActionEvents } from '@harness/gen-ui';
+import { GenuiActionEvents } from './genui-action-events';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { registerNewSessionTarget } from './workspace-new-session.registry';
@@ -542,6 +542,17 @@ describe('WorkspaceService and the chat engine', () => {
     // A rollback the log cannot resolve is reported on the chat.
     await expect(service.rollbackToMessage('s', 'unknown')).resolves.toBeNull();
     expect(engine.error()).toBe('harness.workspace.chat.error.rollback_unavailable');
+  });
+
+  it('GU7: an accepted action makes the service follow the session of that action', async () => {
+    api.history.mockResolvedValue(reopened);
+    await service.openSession('s', 'Title', 'ws-1');
+    api.startEventStream.mockReset();
+    api.startEventStream.mockImplementation(() => ({ controller: new AbortController(), ready: Promise.resolve() }));
+    TestBed.inject(GenuiActionEvents).notify({ sessionId: 's', name: 'go', blockId: 'b', specId: 'p' });
+    TestBed.tick();
+    await vi.waitFor(() => expect(api.startEventStream).toHaveBeenCalled());
+    expect(api.startEventStream.mock.calls[0]![0]).toBe('s');
   });
 
   it('C3 transcript writes: reopened session, command, generated UI action, running chat, no transcript', async () => {

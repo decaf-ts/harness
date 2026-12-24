@@ -103,8 +103,8 @@
               }
               @case ('code') {
                 @let code = asCode(block);
-                @if (code.language === 'mermaid') {
-                  <ngx-decaf-genui-mermaid [code]="code.code" />
+                @if (code.language === 'mermaid' && mermaid(); as component) {
+                  <ng-container *ngComponentOutlet="component; inputs: { code: code.code }" />
                 } @else {
                 <pre
                   [class]="theme.codeBlock"

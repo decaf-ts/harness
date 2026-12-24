@@ -11,6 +11,7 @@ import {
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HARNESS_PREFERENCES_API,
+  HARNESS_MERMAID_RENDERER,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
@@ -22,7 +23,7 @@ import { provideHarnessProviders } from '@decaf-ts/harness-providers/ui/shell';
 import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_PLUGINS } from './plugins/plugins.generated';
 import { DcfHarnessPluginActivity } from './plugins/plugin-activity.provider';
-import { provideGenui } from '@harness/gen-ui';
+import { provideGenui } from '@decaf-ts/harness-genui/ui/shell';
 import { SLOT_REGISTRY } from '@decaf-ts/harness-core/ui/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
 import { PageSlotsService } from './services/page-slots.service';
@@ -67,6 +68,11 @@ export const appConfig: ApplicationConfig = {
     }),
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
+    // Loaded with the first preview that holds a mermaid block.
+    {
+      provide: HARNESS_MERMAID_RENDERER,
+      useValue: () => import('@decaf-ts/harness-genui/ui').then((m) => m.GenuiMermaidComponent),
+    },
     provideHarnessProviders(),
     provideHarnessFiles(),
     provideHarnessChat({

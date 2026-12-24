@@ -6,7 +6,7 @@ import { Injectable, signal } from '@angular/core';
  * `POST /genui/actions` request so a host can follow the resulting model turn
  * without reloading the transcript.
  * @interface GenuiActionNotification
- * @memberOf module:gen-ui
+ * @memberOf module:harness-ui/workspaces
  */
 export interface GenuiActionNotification {
   /** Session the accepted action belongs to. */
@@ -29,7 +29,7 @@ export interface GenuiActionNotification {
  * carries `accepted: true`. The host workspace service watches
  * {@link GenuiActionEvents.accepted} to follow the action's session stream.
  * @class GenuiActionEvents
- * @memberOf module:gen-ui
+ * @memberOf module:harness-ui/workspaces
  */
 @Injectable({ providedIn: 'root' })
 export class GenuiActionEvents {
