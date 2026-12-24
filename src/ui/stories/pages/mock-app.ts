@@ -1,0 +1,101 @@
+/**
+ * @module stories/pages/mock-app
+ * @description The one mock environment of the page stories: the real application, with a fake server.
+ * @summary Mounts `AppComponent` with the application providers, a disabled initial navigation and the
+ * mock server replacing `fetch` for the API base. Every page story shares this environment.
+ */
+import { HashLocationStrategy, LocationStrategy } from '@angular/common';
+import { provideHttpClient, withFetch } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  EnvironmentProviders,
+  Provider,
+  effect,
+  inject,
+  input,
+  provideEnvironmentInitializer,
+} from '@angular/core';
+import { Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
+import { applicationConfig, moduleMetadata, type Meta } from '@storybook/angular-vite';
+import { AppComponent } from '../../../frontend/src/app/app.component';
+import { appConfig } from '../../../frontend/src/app/app.config';
+import { HARNESS_PLUGINS } from '../../../frontend/src/app/plugins/plugins.generated';
+import { resolveHarnessApiBase } from '../../../frontend/src/app/services/harness-api.client';
+import { createMockServer } from './mock-server';
+import { SESSIONS } from './sessions';
+import type { MockSession } from './session-fixture';
+
+/**
+ * @description Host component of every page story: navigates the real application to an address.
+ * @class MockAppComponent
+ * @memberOf module:stories/pages/mock-app
+ */
+@Component({
+  selector: 'harness-mock-app',
+  imports: [AppComponent],
+  template: '<ngx-harness-root />',
+  host: { class: 'contents' },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MockAppComponent {
+  /** Address inside the application. */
+  readonly url = input.required<string>();
+
+  constructor() {
+    const router = inject(Router);
+    effect(() => void router.navigateByUrl(this.url()));
+  }
+}
+
+/**
+ * @description Providers of the mock environment: the real application and the fake API server.
+ * @param {readonly MockSession[]} [sessions=SESSIONS] - mock sessions served by the fake server.
+ * @return {(Provider | EnvironmentProviders)[]} providers for a story or a test bootstrap.
+ * @function mockAppProviders
+ * @memberOf module:stories/pages/mock-app
+ */
+export function mockAppProviders(sessions: readonly MockSession[] = SESSIONS): (Provider | EnvironmentProviders)[] {
+  return [
+    provideEnvironmentInitializer(() => {
+      // Before the app initializers, which already fetch.
+      const real = globalThis.fetch;
+      const server = createMockServer(
+        resolveHarnessApiBase(),
+        sessions,
+        HARNESS_PLUGINS.map(({ id }) => id),
+        real.bind(globalThis)
+      );
+      globalThis.fetch = server.fetch;
+      inject(DestroyRef).onDestroy(() => {
+        server.stop();
+        if (globalThis.fetch === server.fetch) globalThis.fetch = real;
+      });
+    }),
+    provideRouter([], withDisabledInitialNavigation()),
+    ...appConfig.providers,
+    provideHttpClient(withFetch()),
+    { provide: LocationStrategy, useClass: HashLocationStrategy },
+  ];
+}
+
+/**
+ * @description Story meta of a page story: the mock environment applied around `<harness-mock-app>`.
+ * @return {Partial<Meta<MockAppComponent>>} the decorators and render function of the page story.
+ * @function mockPage
+ * @memberOf module:stories/pages/mock-app
+ */
+export function mockPage(): Partial<Meta<MockAppComponent>> {
+  return {
+    tags: ['!autodocs'],
+    decorators: [
+      applicationConfig({ providers: mockAppProviders() }),
+      moduleMetadata({ imports: [MockAppComponent] }),
+    ],
+    render: (args) => ({
+      template: '<ion-app><harness-mock-app [url]="url" /></ion-app>',
+      props: args,
+    }),
+  };
+}
