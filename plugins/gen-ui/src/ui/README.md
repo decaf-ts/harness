@@ -1,8 +1,7 @@
 # `@decaf-ts/harness-genui/ui`
 
 The components are in `components/<name>/`, the pure and state helpers in `helpers/` and the
-injectables in `services/`. Only the Gantt is still in `src/ui/gen-ui`, until the library Gantt
-replaces it.
+injectables in `services/`.
 
 Browser renderer for the decaf harness GenUI plugin. It renders the repaired
 `GenuiSpec` produced by `@decaf-ts/harness-genui` from a ```decaf-ui fence or a
@@ -80,12 +79,9 @@ other node, and route author avatars and attached images through the shared
   3 rendered lines); the body is counted in code points against the
   3 000-character limit.
 
-The `schedule` and `gantt` kinds are rendered by `DcfHarnessGenUiScheduleComponent`
-(`components/schedule/`) and `GenuiGanttComponent`
-(`components/genui-gantt/`). Both are exported from the entry point, carry
-`@Dynamic()` and the `IDecafComponent` surface, take their class hooks from
-their folder `theme.ts`, and each has a per-component story set under
-`src/stories/gen-ui/`.
+The `schedule` kind is rendered by `DcfHarnessGenUiScheduleComponent` (`components/schedule/`) and the `gantt`
+kind by `DcfHarnessGenUiGanttComponent` (`components/gantt/`, on the library Gantt, read-only; the `tone`, `now`,
+`nowLabel` and group `axis` members are accepted and not drawn there). Both are exported from the entry point.
 
 The `x-post` and `linkedin-post` kinds are rendered by `DcfHarnessGenUiSocialPostComponent`
 (`components/social-post/`), exported from the entry point with `@Dynamic()`,

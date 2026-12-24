@@ -192,11 +192,10 @@ describe("src-boundaries structure", () => {
     );
     expect(specs.length).toBeGreaterThan(50);
     // Explicit exception: a spec that deliberately covers a cross-component
-    // concern (the chat icon sprite and the gen-ui palette stylesheet are shared,
-    // so they have no single sibling source).
+    // concern (the chat icon sprite is shared,
+    // so it has no single sibling source).
     const CROSS_COMPONENT_SPECS = new Set([
       "src/ui/agent/components/chat-icons-sprite.spec.ts",
-      "src/ui/gen-ui/components/genui-palette.spec.ts",
     ]);
     for (const spec of specs) {
       if (CROSS_COMPONENT_SPECS.has(spec)) continue;

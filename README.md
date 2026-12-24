@@ -1262,7 +1262,7 @@ channel, all registered as reversible bundle effects:
 The browser renderer lives in `plugins/gen-ui/src/ui`, imported as
 `@decaf-ts/harness-genui/ui`: it renders the repaired spec from a `decaf-ui`
 fence or a `render_ui` tool row (`ngx-decaf-harness-gen-ui-fence` /
-`ngx-decaf-harness-gen-ui-block`; only the Gantt is still in `src/ui/gen-ui`),
+`ngx-decaf-harness-gen-ui-block`),
 displays each action's provenance (audit A-4/A-5),
 and relays interactions back to `POST /genui/actions`. Heavy engines are not
 bundled there; they are fetched lazily from the asset route above.

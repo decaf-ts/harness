@@ -238,7 +238,6 @@ src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
 src/ui/        harness-owned Angular components consumed through the @harness/* aliases:
   harness/     shell, chat, settings, workspaces, right panel (tabs held in the memory of the page, per workspace and session), projects, workflow, graph, evals and shared UI
-  gen-ui/      only the Gantt renderer, until the library Gantt replaces it in plugins/gen-ui
   slots/       slot contribution components
   agent/       frozen: components no screen draws, listed in `src/ui/agent/UNUSED.md`
   files/       core @path picker/dock/settings and workspace file preview components (the workspace files tab lives in plugins/files)

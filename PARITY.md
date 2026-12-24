@@ -133,7 +133,7 @@ is dropped (§3).
 | `extensions/tool-cordis` (`cordis_inspect`) | `harness_inspect` tool (`src/backend/plugins/tools/harness-inspect.tool.ts`) | Read-only runtime snapshot: registered capabilities/services, event channels, session event types, tools, skills, prompt sections, plugin status, and effective configuration with secret-shaped keys redacted. Upstream serves a generated cordis API catalog; decaf reads the live registries instead |
 | `api/gateway`, `api/session-controller`, `api/settings-controller` (remote BFF) | `src/backend/server/` — `module.ts`, `controllers/*`, `services/*` | for-nest `FromModelController` routes generated from decorated models replace hand-written controllers (plan §4); jobs and workspace surfaces are provided by `jobs.controller.ts` / `workspace*.controller.ts`, while `api/remote-access`, `api/remotes`, and `api/terminal-controller` remain dropped |
 | `client/web` shell + `apps/web` (`dsh web`) | `src/frontend/` (Angular CLI app) + `src/ui/` shared libraries | Merged shell routes `/login`, `/home`, `/workspace` (topbar, sidebar, chat/composer, tabbed right panel), `/settings`, `/settings/:plugin`; workspace chat renders tool/reasoning content through `@harness/agent` |
-| `client/ui-chat`, `ui-conversation`, `ui-sidebar`, `ui-settings`, `ui-session-panel`, `ui-plugin-manager`, … | `plugins/chat` (`@decaf-ts/harness-chat`), `src/ui/ui` (`@harness/ui`), `plugins/core/src/ui/slots` (`@decaf-ts/harness-core/ui/slots`), `src/ui/gen-ui` (`@harness/gen-ui`) | Shared UI sources live in this repo under `src/ui` (imported via the `@harness/*` aliases) and in `plugins/core/src/ui`, never from stale `for-angular/harness-ui` entries; settings renders decorated models through the decaf renderer |
+| `client/ui-chat`, `ui-conversation`, `ui-sidebar`, `ui-settings`, `ui-session-panel`, `ui-plugin-manager`, … | `plugins/chat` (`@decaf-ts/harness-chat`), `src/ui/ui` (`@harness/ui`), `plugins/core/src/ui/slots` (`@decaf-ts/harness-core/ui/slots`), `plugins/gen-ui/src/ui` (`@decaf-ts/harness-genui/ui`) | Shared UI sources live in this repo under `src/ui` (imported via the `@harness/*` aliases) and in `plugins/core/src/ui`, never from stale `for-angular/harness-ui` entries; settings renders decorated models through the decaf renderer |
 | `client/connection`, `client/store` | `src/frontend/src/app/transport/HarnessAgentChatTransport.ts` + SSE bridge (`src/backend/server/events/sse.ts`) | `AgentChatTransport` implementation; SSE frames stay harness-internal (plan §0.12). Reopening a session loads the transcript from the durable log (`harness-session-transcript.ts`), re-reading it while a turn is unfinished |
 | `ui-theme` dsw design system | `src/frontend/src/app/app.theme.ts` + per-component `theme.ts` class maps over Tailwind 4 tokens (dark mode via the `.dcf-palette-dark` class) | App theme and component class maps use Tailwind utility tokens instead of copied `--dsw-*` SCSS; there is no client `ThemeService` in the merged shell — plugin `@theme` stylesheets are published in the server catalog and served from `/plugins/:id/theme/:file`, with client-side theme loading not yet ported |
 | `context/*` request contexts (agent-instructions, file-reference, time-context, …) | `src/backend/core/context/` — `instructions.ts`, `file-references.ts`, `time-context.ts`, `prompt-snapshot.ts`, `precedence.ts`, `wiring.ts` | Context loaders feed `SystemPromptService` sections with a fixed precedence; `telemetry`-only contexts remain dropped |
@@ -643,9 +643,8 @@ keeps the user's plain `@path` prose.
   explicit `enabledPlugins` boot option replaces them. The client renderer lives
   in the plugin: components, services and helpers are in `plugins/gen-ui/src/ui`
   (`@decaf-ts/harness-genui/ui`), and both sides run the spec runtime of
-  `plugins/gen-ui/src/shared/genui`. Cards, progress, charts, code and diffs are
-  drawn with `for-angular` components. Only the Gantt is still in
-  `src/ui/gen-ui`, until the library Gantt replaces it. The web app bootstrap provides
+  `plugins/gen-ui/src/shared/genui`. Cards, progress, charts, the Gantt, code and diffs are
+  drawn with `for-angular` components. The web app bootstrap provides
   `actionUrl` and `assetBaseUrl` from `resolveHarnessApiBase()` (`/genui/actions`
   and `/genui/assets`), the chat message passes the chat `sessionId` into the
   GenUI context, and each `DcfHarnessGenUiBlockComponent` provides its own
@@ -1275,7 +1274,7 @@ as the remaining audit-gated parity gap.**
 
 **Outcome: existing-capability fixes reconciled; the server-side additive
 component contract is ported in phase 10, and the matching DOM renderers are in
-`plugins/gen-ui/src/ui` (the Gantt in `src/ui/gen-ui`).**
+`plugins/gen-ui/src/ui`.**
 
 - Reconciled:
   - `src/shared/fence-repair.ts` — invalid JSON escape sequences are healed in
@@ -1303,7 +1302,8 @@ component contract is ported in phase 10, and the matching DOM renderers are in
   rejected.
 - Browser side: the `schedule` and social post renderers, the `social-text`
   counting/fold helper with `twitter-text`, and the renderer i18n keys are in
-  `plugins/gen-ui/src/ui`; the `gantt` renderer is in `src/ui/gen-ui`.
+  `plugins/gen-ui/src/ui`; the `gantt` renderer is
+  `components/gantt/`, on the library `ngx-decaf-gantt`.
 
 ### memory `341968ba` → `acbd5b6b` (0.5.48 → 0.5.59)
 

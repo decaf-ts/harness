@@ -27,7 +27,7 @@ allowlist.
 - `src/ui/` — the client side: `plugin.ts` and `shell.ts` (what the application
   loads at start, no component), `public-api.ts` (`/ui`), one folder per
   component in `components/`, the pure and state helpers in `helpers/` and the
-  injectables in `services/`. Only the Gantt is still in `src/ui/gen-ui`.
+  injectables in `services/`.
 - `scripts/build-assets.mjs` — build step that copies the installed lazy engine
   packages into `dist/assets` under the route names the client loader requests
   (`mermaid.js`, `three.js`, `maplibre.js`); uninstalled engines
