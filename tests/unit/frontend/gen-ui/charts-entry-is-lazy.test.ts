@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(__dirname, "../../../..");
 
@@ -20,5 +20,25 @@ describe("the library charts entry", () => {
         )
     );
     expect(eager).toEqual([]);
+  });
+
+  it("GU43: is not reached by what the plugin gives the application at start", () => {
+    const seen = new Set<string>();
+    const reached: string[] = [];
+    const walk = (file: string): void => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const source = readFileSync(file, "utf8");
+      if (/from\s+["']@decaf-ts\/for-angular\/charts["']/.test(source)) reached.push(file);
+      for (const [, type, specifier] of source.matchAll(/(?:import|export)\s+(type\s)?[^;'"]*?from\s+["'](\.[^"']+)["']/g)) {
+        if (type) continue;
+        const base = resolve(dirname(file), specifier);
+        const next = [`${base}.ts`, join(base, "index.ts")].find((candidate) => existsSync(candidate));
+        if (next) walk(next);
+      }
+    };
+    walk(join(ROOT, "plugins/gen-ui/src/ui/shell.ts"));
+    expect(seen.size).toBeGreaterThan(1);
+    expect(reached).toEqual([]);
   });
 });

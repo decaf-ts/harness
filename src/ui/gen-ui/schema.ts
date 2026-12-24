@@ -154,15 +154,10 @@ export const MERMAID_DIAGRAM_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * @description ECharts preset names understood by the chart adapter
- * @summary Copy of `ECHART_PRESET_NAMES` of `@decaf-ts/for-angular/charts`, which
- * owns the builders: `GenuiEchartComponent` passes each preset to
- * `buildEChartPresetOption`, and a raw `option` bypasses presets but still
- * passes through `sanitizeEChartOption`. The names are repeated because a value
- * import of that entry puts the whole ECharts engine in the first download;
- * `schema.spec.ts` fails when the two lists differ.
- * @constant
- * @type {ReadonlySet<string>}
+ * @description Preset names an `echart` node may hold
+ * @summary Saved conversations hold any of them; only the presets the Apex charts draw, or a table, are shown.
+ * The model is offered fewer (`OFFERED_ECHART_PRESETS` of the genui plugin).
+ * @const ECHART_PRESETS
  * @memberOf module:gen-ui
  */
 export const ECHART_PRESETS: ReadonlySet<string> = new Set([

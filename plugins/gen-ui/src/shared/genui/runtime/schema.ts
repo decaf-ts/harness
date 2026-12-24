@@ -94,6 +94,8 @@ export const ECHART_PRESETS = [
   'bar', 'line', 'area', 'pie', 'scatter',
   'radar', 'gauge', 'funnel', 'treemap', 'sankey', 'graph', 'heatmap', 'bigline', 'wordCloud',
 ] as const
+/** Presets offered to the model. The others of {@link ECHART_PRESETS} are only kept for saved conversations. */
+export const OFFERED_ECHART_PRESETS = ['bar', 'line', 'area', 'bigline', 'pie', 'radar', 'gauge'] as const
 /** Oversized single-number stat (one per fence as the visual anchor). */
 export const STAT_SIZES = ['hero'] as const
 /** Progress shapes: a track (default) or a circular gauge. */
@@ -454,7 +456,7 @@ const RAW_COMPONENT_SCHEMAS: Readonly<Record<string, ComponentSchema>> = {
   echart: schema([], { ...nodeFields, title: 'string', height: 'number', preset: 'string', data: 'array', series: 'array', links: 'array', palette: 'array', option: 'object' }, {}, {
     // `links` alone is valid: the sankey/graph presets are edge-driven.
     oneOfRequired: [['option', 'data', 'series', 'links']],
-    enums: { preset: ECHART_PRESETS },
+    enums: { preset: OFFERED_ECHART_PRESETS },
   }),
   'file-tree': schema(['items'], { ...nodeFields, items: 'array' }, { nodes: 'items' }, { nested: { items: fileTreeNodeSchema } }),
   grid: schema(['items'], { ...nodeFields, cols: 'number', items: 'nodes' }, { columns: 'cols' }),

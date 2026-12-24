@@ -6,7 +6,7 @@ import { GENUI_CONFIG } from './genui.config';
  * @typedef {string} GenuiEngine
  * @memberOf module:gen-ui
  */
-export type GenuiEngine = 'mermaid' | 'echarts' | 'three' | 'maplibre';
+export type GenuiEngine = 'mermaid' | 'three' | 'maplibre';
 
 interface EngineDescriptor {
   file: string;
@@ -15,7 +15,6 @@ interface EngineDescriptor {
 
 const ENGINES: Record<GenuiEngine, EngineDescriptor> = {
   mermaid: { file: 'mermaid.js', global: 'mermaid' },
-  echarts: { file: 'echarts.js', global: 'echarts' },
   three: { file: 'three.js', global: 'THREE' },
   maplibre: { file: 'maplibre.js', global: 'maplibregl' },
 };
@@ -52,9 +51,7 @@ export const GENUI_ENGINE_SOURCE = new InjectionToken<GenuiEngineSource>(
 
 /**
  * @description Loads heavy rendering engines on demand from the harness plugin
- * @summary Fetches each engine *asset* (Mermaid, ECharts, Three.js, MapLibre)
- * as a script; the ECharts option layer itself comes from the `charts` entry,
- * which imports the `echarts` package statically and is loaded with the first chart.
+ * @summary Fetches each engine *asset* (Mermaid, Three.js, MapLibre) as a script.
  * Each engine is fetched once from {@link GenuiConfig.assetBaseUrl} as a script,
  * the promise is cached, and the registered global is returned. Concurrent
  * callers share the same load.
@@ -62,7 +59,7 @@ export const GENUI_ENGINE_SOURCE = new InjectionToken<GenuiEngineSource>(
  * @example
  * ```typescript
  * const loader = inject(GenuiAssetLoaderService);
- * const echarts = await loader.load("echarts");
+ * const three = await loader.load("three");
  * ```
  */
 @Injectable({ providedIn: 'root' })
@@ -71,8 +68,7 @@ export class GenuiAssetLoaderService {
   private readonly source = inject(GENUI_ENGINE_SOURCE);
 
   // Engine assets are fetched from the harness plugin's
-  // `GET /genui/assets/:file` route on first need and cached; the ECharts
-  // option layer is imported from the `charts` entry instead.
+  // `GET /genui/assets/:file` route on first need and cached.
   /**
    * @description Load an engine and resolve with its global object
    * @summary Injects the engine script once, then resolves the global it

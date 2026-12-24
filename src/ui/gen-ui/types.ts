@@ -1610,7 +1610,7 @@ export interface GenuiDiagram {
 }
 
 /**
- * @description Chart rendered by the lazy ECharts engine
+ * @description Chart preset drawn by the Apex charts; a raw `option` is no longer drawn
  * @typedef {Object} GenuiEChart
  * @property {"echart"} type Discriminator.
  * @property {string} [title] Chart title.

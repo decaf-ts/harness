@@ -31,7 +31,7 @@ allowlist.
   runtime of the screen are still in `src/ui/gen-ui` (`@harness/gen-ui`).
 - `scripts/build-assets.mjs` — build step that copies the installed lazy engine
   packages into `dist/assets` under the route names the client loader requests
-  (`echarts.js`, `mermaid.js`, `three.js`, `maplibre.js`); uninstalled engines
+  (`mermaid.js`, `three.js`, `maplibre.js`); uninstalled engines
   are skipped. `dist` is part of the published `files`.
 - Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `errors.ts`,
   `prompts.ts`, `genui/`, `fences/`, `tools/`, `skill/`, `services/`, and `http/`
@@ -60,7 +60,7 @@ allowlist.
 
 - The guard pipeline is the security core. Every allowlist stays as audited:
   component whitelist, `safeHref` (https/mailto), `safeMediaSrc`
-  (http(s)/relative, control chars rejected), ECharts danger regex plus
+  (http(s)/relative, control chars rejected), chart option danger regex plus
   `url(` stripping and forced `tooltip.renderMode: 'richText'`, KaTeX
   `trust:false` with caps, safe-math whitelist.
 - Map specs carry no style/source/worker/credential fields; the default map is

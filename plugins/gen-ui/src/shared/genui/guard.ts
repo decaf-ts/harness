@@ -22,7 +22,7 @@ import { isComponentRoot, wrapSingleComponentRoot } from './spec'
 import {
   BADGE_TONES, BUTTON_TONES, CALLOUT_TONES, CARD_TONES, CHART_KINDS, CHOICE_MODES, COMPARE_MODES, COMPONENT_SCHEMAS, HERO_TONES, WHEN_OPS,
   DIAGRAM_EDGE_KINDS, DIAGRAM_KINDS, DIAGRAM_NODE_TYPES, DIAGRAM_ROUTES, DIAGRAM_VARIANTS, POPOVER_PLACEMENTS, POPOVER_TRIGGERS,
-  DATE_PICKER_MODES, ECHART_PRESETS, FILE_TYPES, GENUI_NATIVE_TYPES, GENUI_SPEC_SCHEMA, INPUT_TYPES, getComponentSchema,
+  DATE_PICKER_MODES, ECHART_PRESETS, OFFERED_ECHART_PRESETS, FILE_TYPES, GENUI_NATIVE_TYPES, GENUI_SPEC_SCHEMA, INPUT_TYPES, getComponentSchema,
   ARROW_DIRS, BLOCKS_VARIANTS, LINKEDIN_DEVICES, BLOCK_CELL_TONES, ICON_TONES, MEDIA_ASPECT_RATIOS, MESH_SHAPES, PLOT_KINDS, PROGRESS_VARIANTS, ROW_JUSTIFY, TABLE_CELL_TYPES, TEXT_ALIGNS, TEXT_SIZES, TEXT_TONES,
 } from './runtime/schema'
 import type { ComponentFieldKind, ComponentRecordSchema, ComponentSchema } from './runtime/schema'
@@ -2851,6 +2851,10 @@ function validateNode(value: unknown, depth: number, at: string, errors: string[
       if (v.option === undefined && v.data === undefined && v.series === undefined
         && (!Array.isArray(v.links) || v.links.length === 0)) {
         errors.push(`${at}: type 'echart' requires option, data, series, or links`)
+      }
+      if (v.option !== undefined) errors.push(`${at}.option is no longer drawn; use preset with data or series`)
+      if (v.preset !== undefined && !(OFFERED_ECHART_PRESETS as readonly unknown[]).includes(v.preset)) {
+        errors.push(`${at}.preset must be one of ${OFFERED_ECHART_PRESETS.join(', ')}; for flows and relations use diagram or mermaid`)
       }
       isNum('height')
       break

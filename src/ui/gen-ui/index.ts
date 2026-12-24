@@ -7,7 +7,7 @@
  * the reactive {@link GenuiBlockState}, persistence helpers, configuration
  * providers, the action/asset/panel/i18n services, and the standalone
  * components that render a block, a fence, the session panel dock, action
- * provenance, and the lazy SVG/Mermaid/ECharts/plot/3D/map/diagram engines.
+ * provenance, and the lazy SVG/Mermaid/plot/3D/map/diagram engines.
  *
  * The vocabulary is a whitelist: every node maps to a real Angular/DOM
  * primitive, with no host-DOM HTML sink. The `visual` node renders model-authored
@@ -36,7 +36,6 @@ export * from './components/genui-svg/genui-svg.component';
 export * from './components/genui-visual/genui-visual.component';
 export * from './visual-document';
 export * from './components/genui-mermaid/genui-mermaid.component';
-export * from './components/genui-echart/genui-echart.component';
 export * from './components/genui-plot/genui-plot.component';
 export * from './components/genui-scene3d/genui-scene3d.component';
 export * from './components/genui-map/genui-map.component';

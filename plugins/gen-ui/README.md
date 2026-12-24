@@ -77,8 +77,7 @@ syntax:
   would, so the model receives it as ordinary user input with provenance.
 - Lazy engine bundles are fetched from `GET /genui/assets/:file?rev=...`. The
   plugin build (`node scripts/build-assets.mjs`) copies the engine packages that
-  are installed in the repository into `dist/assets` as `echarts.js`,
-  `mermaid.js`, `three.js` and `maplibre.js`; an engine whose package is not
+  are installed in the repository into `dist/assets` as `mermaid.js`, `three.js` and `maplibre.js`; an engine whose package is not
   installed is skipped and keeps answering 404.
 
 ## Develop

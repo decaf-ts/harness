@@ -9,5 +9,6 @@ export { DcfHarnessGenUiBlockComponent } from "./components/block/block.componen
 export { DcfHarnessGenUiFenceComponent } from "./components/fence/fence.component";
 export { DcfHarnessGenUiPanelDockComponent } from "./components/panel-dock/panel-dock.component";
 export { DcfHarnessGenUiActionProvenanceComponent } from "./components/action-provenance/action-provenance.component";
+export { DcfHarnessGenUiChartComponent } from "./components/chart/chart.component";
 export { DcfHarnessGenUiNodeComponent } from "./components/node/node.component";
 export { GenuiPlugin } from "./plugin";

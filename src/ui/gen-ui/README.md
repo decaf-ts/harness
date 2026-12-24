@@ -204,7 +204,6 @@ tests. Security review of this boundary is a merge gate.
   `suppressErrorRendering`.
 - `safeHref` allows `https`/`mailto`; `safeMediaSrc` allows `http(s)` and
   relative URLs and rejects control characters.
-- ECharts options are sanitized and force `tooltip.renderMode: "richText"`.
 - Secret (`inputType: "password"`) fields never persist, never join submit or
   action payloads, and never appear in provenance.
 - Map specs render offline from coordinates only; no style, source, worker, or
@@ -213,16 +212,10 @@ tests. Security review of this boundary is a merge gate.
 
 ## Heavy engines
 
-`mermaid`, `echarts`, `three`, and `maplibre` are not bundled here. They are
+`mermaid`, `three`, and `maplibre` are not bundled here. They are
 fetched lazily from the harness plugin's `GET /genui/assets/:file?rev=…` route on
 first use. `diagram`, `plot`, `svg`, and `chart` render inline and need no
 engine. The map renderer is offline-only by default.
-
-The ECharts _option layer_ — preset builders, the raw-option sanitizer, the theme
-token chains and the runtime typing — lives in the `charts` entry and is imported
-from `@decaf-ts/for-angular/charts`, so a gen-ui consumer resolves that entry
-(whose module graph imports `echarts`) even though the engine asset itself is
-still loaded lazily.
 
 The `diagram` kind is rendered by `GenuiDiagramComponent`
 (`components/genui-diagram/`), exported from the entry point with `@Dynamic()`,
@@ -230,13 +223,8 @@ the `IDecafComponent` surface, its folder `theme.ts` and its own story set under
 `src/stories/gen-ui/`; `DcfHarnessGenUiNodeComponent` imports it directly and `GenuiModule`
 does not list it.
 
-The `echart` kind is rendered by `GenuiEchartComponent` (`components/genui-echart/`),
-exported from the entry point with `@Dynamic()`, the `IDecafComponent` surface, its
-folder `theme.ts` and its own story set under `src/stories/gen-ui/`. It loads the
-`echarts` engine lazily and delegates the option work to `@decaf-ts/for-angular/charts`:
-`buildEChartPresetOption` expands the preset or sanitizes a raw `option`, and
-`resolveEChartThemeColors` resolves its chart text and border colors through the palette
-token chain (`--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*`). The `map` kind is rendered by `GenuiMapComponent`
+The `echart` kind is drawn by `DcfHarnessGenUiChartComponent` of the genui plugin
+(`plugins/gen-ui/src/ui/components/chart/`), with the Apex charts of the library. The `map` kind is rendered by `GenuiMapComponent`
 (`components/genui-map/`), also exported with `@Dynamic()`, the `IDecafComponent`
 surface and its folder `theme.ts`; it stays offline-only, projecting coordinates into
 a fixed SVG view box.

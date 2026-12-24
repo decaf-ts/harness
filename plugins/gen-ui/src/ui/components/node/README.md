@@ -137,8 +137,8 @@ with `dark:` pairs.
   `aria-disabled`; steps carry `data-state`; quiz states use `aria-pressed` and the result tone.
 - **Colors live in `theme.ts`.** Every colour comes from the library palette with its `dark:`
   pair in the same class string; the `.scss` keeps only `:host` geometry. A literal hex is a palette violation.
-- **Engine nodes stay lazy.** `diagram`/`mermaid`/`echart`/`scene3d`/`map`/`plot` delegate through
-  their own components and lazy asset loaders, and the library ones are deferred; the node never loads an engine itself.
+- **Engine nodes stay lazy.** `diagram`/`mermaid`/`scene3d`/`map`/`plot` delegate through
+  their own components and lazy asset loaders, and the library ones are deferred; `echart` goes to the chart component, which defers its own; the node never loads an engine itself.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
   `dcf-palette-dark` on the host; the dark utilities react to it.
 

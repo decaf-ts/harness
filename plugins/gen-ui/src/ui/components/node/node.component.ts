@@ -63,7 +63,6 @@ import {
   type GenuiQuizOption,
   type TableCellType,
   GenuiDiagramComponent,
-  GenuiEchartComponent,
   GenuiMapComponent,
   GenuiMermaidComponent,
   GenuiPlotComponent,
@@ -74,6 +73,7 @@ import {
   GenuiScheduleComponent,
   GenuiSocialPostComponent,
 } from '@harness/gen-ui';
+import { DcfHarnessGenUiChartComponent } from '../chart/chart.component';
 
 interface QuizGrade {
   correct: boolean;
@@ -179,7 +179,7 @@ type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
     DcfTextAreaComponent,
     forwardRef(() => DcfHarnessGenUiNodeComponent),
     GenuiDiagramComponent,
-    GenuiEchartComponent,
+    DcfHarnessGenUiChartComponent,
     GenuiMapComponent,
     GenuiMermaidComponent,
     GenuiPlotComponent,

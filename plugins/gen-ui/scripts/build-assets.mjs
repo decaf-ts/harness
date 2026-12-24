@@ -4,7 +4,7 @@
  * @description Copies the installed lazy rendering engines into the plugin asset folder.
  * @summary `GenuiEnvironment.genui.assets.directory` defaults to `dist/assets` inside the
  * plugin package and `GET /genui/assets/:file` serves flat `.js` names; the client loader
- * requests `echarts.js`, `mermaid.js`, `three.js` and `maplibre.js`. This build step copies
+ * requests `mermaid.js`, `three.js` and `maplibre.js`. This build step copies
  * each engine package that is installed in the repository under those route names. An
  * engine whose package is absent (or has no distribution file) is skipped, so its route
  * keeps answering 404 and the loader keeps its clear "Failed to load GenUI asset" error.
@@ -21,7 +21,6 @@ const outDir = resolve(process.argv[2] ?? join(pluginRoot, "dist", "assets"));
 
 /** Route file name requested by the client loader -> [package name, distribution file]. */
 const ENGINES = {
-  "echarts.js": ["echarts", "dist/echarts.min.js"],
   "mermaid.js": ["mermaid", "dist/mermaid.min.js"],
   "three.js": ["three", "build/three.min.js"],
   "maplibre.js": ["maplibre-gl", "dist/maplibre-gl.js"],

@@ -6,7 +6,6 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B18_FOLDERS = [
-  "src/ui/gen-ui/components/genui-echart",
   "plugins/gen-ui/src/ui/components/fence",
   "src/ui/gen-ui/components/genui-mermaid",
   "src/ui/gen-ui/components/genui-scene3d",
@@ -104,7 +103,7 @@ describe("batch B18 standards", () => {
       (file) =>
         /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(5);
+    expect(components.length).toBe(4);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");
@@ -261,16 +260,6 @@ describe("batch B18 standards", () => {
   });
 
   it("keeps the reviewed AA colour, geometry and R7 stylesheet decisions on the B18 files", () => {
-    const echart = read("src/ui/gen-ui/components/genui-echart/theme.ts");
-    expect(echart).toContain("dcf-genui-echart");
-    expect(echart).toContain("min-h-[180px]");
-    expect(echart).toContain("text-gray-600 dark:text-gray-400");
-    const echartHtml = read(
-      "src/ui/gen-ui/components/genui-echart/genui-echart.component.html"
-    );
-    expect(echartHtml).toContain("[ngStyle]=");
-    expect(echartHtml).toContain('data-slot="root"');
-
     const fence = read("plugins/gen-ui/src/ui/components/fence/theme.ts");
     expect(fence).toContain("dcf-genui-fence");
     expect(fence).toContain("whitespace-pre-wrap");

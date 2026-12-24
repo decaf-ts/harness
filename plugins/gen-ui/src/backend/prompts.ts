@@ -50,7 +50,7 @@ RFC2119: MUST = required; SHOULD = recommended; MAY = optional.
 
 Current mode: full. For these tasks SHOULD prefer the smallest suitable component without waiting for the user:
 - comparing options or trade-offs by shared dimensions -> table / choices; before/after visual differences -> compare.
-- explaining trends, shares, or relationships across numbers -> chart / echart / table; a single number does not need a component.
+- explaining trends, shares, or relationships across numbers -> chart / echart (preset bar, line, area, bigline, pie, radar, gauge) / table; flows and relations -> diagram / mermaid; a single number does not need a component.
 - understanding ordering, branches, or structure -> steps / diagram / mermaid.
 - custom layout, graphics, or operation -> visual (self-contained HTML/SVG/JS), e.g. a ticket, interface preview, or small tool.
 - filtering, selecting, or calculating -> input / select / choices plus a result component.

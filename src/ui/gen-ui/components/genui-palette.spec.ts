@@ -5,7 +5,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideGenui } from '../genui.config';
 import { GenuiVisualComponent } from './genui-visual/genui-visual.component';
 import { GenuiDiagramComponent } from './genui-diagram/genui-diagram.component';
-import { GenuiEchartComponent } from './genui-echart/genui-echart.component';
 import { GenuiMapComponent } from './genui-map/genui-map.component';
 import { GenuiMermaidComponent } from './genui-mermaid/genui-mermaid.component';
 import { GenuiPlotComponent } from './genui-plot/genui-plot.component';
@@ -39,7 +38,6 @@ const COMPONENTS: Array<[string, Type<unknown>]> = [
   ['GenuiVisualComponent', GenuiVisualComponent],
   ['GenuiGanttComponent', GenuiGanttComponent],
   ['GenuiDiagramComponent', GenuiDiagramComponent],
-  ['GenuiEchartComponent', GenuiEchartComponent],
   ['GenuiMapComponent', GenuiMapComponent],
   ['GenuiScheduleComponent', GenuiScheduleComponent],
   ['GenuiSocialPostComponent', GenuiSocialPostComponent],
