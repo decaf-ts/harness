@@ -130,11 +130,12 @@
     "@decaf-ts/decoration": "^1.0.0",
     "@decaf-ts/decorator-validation": "^1.26.1",
     "@decaf-ts/for-nest": "^1.2.0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.0",
     "@decaf-ts/logging": "^1.0.0",
     "@decaf-ts/ui-decorators": "^1.8.0",
     "@nestjs/common": "^12.5.1",
     "reflect-metadata": "^0.2.2",
-    "@decaf-ts/harness-plugin-sdk": "^0.5.0"
+    "twitter-text": "3.1.0"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -143,7 +144,8 @@
   "module": "./lib/esm/index.js",
   "devDependencies": {
     "@decaf-ts/for-testing": "^1.4.0",
-    "@decaf-ts/utils": "^2.3.0"
+    "@decaf-ts/utils": "^2.3.0",
+    "@types/twitter-text": "3.1.10"
   },
   "author": "Tiago Venceslau",
   "bugs": {
