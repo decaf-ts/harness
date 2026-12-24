@@ -12,6 +12,7 @@ import {
   waitFor,
 } from "../../unit/core/tools/support";
 import {
+  openSseStream,
   postJson,
   request,
   serverUrl,
@@ -462,6 +463,42 @@ describe("harness server integration: core questions and plan review, terminal p
           cancelled: cancelledResponse.body,
           cancelResult,
         },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 5 - literal SSE streams under /interactions win over the :id snapshot route",
+    async () => {
+      const report = newReport();
+      const root = await openSseStream(`${baseUrl}/interactions/stream`);
+      const prefixed = await openSseStream(
+        `${baseUrl}/sse/interactions/stream?sessionId=any`
+      );
+      try {
+        report.assertToBe(200, root.response.status, "root interactions stream status");
+        report.assertToContain(
+          root.response.headers.get("content-type") ?? "",
+          "text/event-stream",
+          "root interactions stream content type"
+        );
+        report.assertToBe(200, prefixed.response.status, "prefixed interactions stream status");
+        report.assertToContain(
+          prefixed.response.headers.get("content-type") ?? "",
+          "text/event-stream",
+          "prefixed interactions stream content type"
+        );
+      } finally {
+        await root.close();
+        await prefixed.close();
+      }
+      const snapshot = await request<Record<string, any>>(
+        `${baseUrl}/interactions/not-a-real-interaction`
+      );
+      report.assertToBe(404, snapshot.status, "unknown interaction still maps to 404");
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { root: root.response.status, prefixed: prefixed.response.status },
       });
     }
   );

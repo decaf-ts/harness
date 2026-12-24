@@ -210,6 +210,10 @@ export class HarnessServerModule {}
  */
 export function harnessControllers(includeWeb = true): Type<any>[] {
   const controllers: Type<any>[] = [
+    // Literal root SSE paths (`/interactions/stream`, `/approvals/stream`)
+    // must be registered before controllers with `:id` parameters under the
+    // same prefix, or Express matches the parameter route first.
+    ...(includeWeb ? [RootSseController] : []),
     SessionsController,
     SettingsController,
     BrandingController,
@@ -240,7 +244,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     HostController,
     HostShellController,
   ];
-  if (includeWeb) controllers.push(SseController, RootSseController, JobSseController);
+  if (includeWeb) controllers.push(SseController, JobSseController);
   return controllers;
 }
 
