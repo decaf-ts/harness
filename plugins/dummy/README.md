@@ -45,8 +45,8 @@ fails closed on unknown capabilities, duplicate ids, or bad dependencies.
 
 ## Run it
 
-Only a test server loads it, from its folder in `pluginDirs`: `tests/e2e/harness-dummy-server.mjs`. To see it in the application, make a
-copy.
+The host loads it only when a server allowlists it from its folder in `pluginDirs` (the integration and unit suites boot one); it is never
+part of the default plugin set. To see it in the application, make a copy.
 
 ## Develop
 

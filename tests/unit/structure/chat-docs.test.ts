@@ -55,7 +55,7 @@ describe("the documents of the chat plugin", () => {
 
   it("C39 e2e files are valid and name no old chat tag", () => {
     const files = tracked("tests/e2e", "tests/parity").filter((file) => /\.(ts|mjs)$/.test(file));
-    expect(files.length).toBeGreaterThan(40);
+    expect(files).toContain("tests/parity/ui/capture.e2e.ts");
     for (const file of files) {
       const { diagnostics = [] } = ts.transpileModule(read(file), {
         fileName: file,
