@@ -127,13 +127,26 @@ describe("Node test runner partition", () => {
   ].filter((file) => !file.startsWith(join(ROOT, "src")));
 
   const vitestTest = vitestConfig.test ?? {};
-  const vitestInclude = ([] as string[]).concat(vitestTest.include ?? []);
-  const vitestExclude = ([] as string[]).concat(vitestTest.exclude ?? []);
+  const projects = (
+    (vitestTest as { projects?: Array<{ test?: { include?: string | string[]; exclude?: string | string[] } }> }).projects ?? [
+      vitestTest,
+    ]
+  ).map((project) => {
+    const config = ("test" in project && project.test ? project.test : project) as {
+      include?: string | string[];
+      exclude?: string | string[];
+    };
+    return {
+      include: ([] as string[]).concat(config.include ?? []),
+      exclude: ([] as string[]).concat(config.exclude ?? []),
+    };
+  });
   const vitestRuns = (file: string): boolean => {
     const rel = relative(ROOT, file).split(sep).join("/");
-    return (
-      vitestInclude.some((glob) => matchesGlob(rel, glob)) &&
-      !vitestExclude.some((glob) => matchesGlob(rel, glob))
+    return projects.some(
+      (project) =>
+        project.include.some((glob) => matchesGlob(rel, glob)) &&
+        !project.exclude.some((glob) => matchesGlob(rel, glob))
     );
   };
 
