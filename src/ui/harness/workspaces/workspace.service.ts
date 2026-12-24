@@ -165,10 +165,12 @@ interface FollowedTurn {
   sessionId: string;
   /** Id of the message that shows the turn. */
   messageId: string;
-  /** The server sent something live, so the turn is running and was not cut by a server stop. */
+  /** The present connection sent something live, so the turn is running and was not cut by a server stop. */
   alive: boolean;
   /** The chat showed it as running. */
   started: boolean;
+  /** Sequence of its `turn/start`. */
+  startSeq?: number;
   /** Its `turn/end` arrived. */
   ended: boolean;
   /** A GenUI action was accepted meanwhile: its turn comes next. */
@@ -411,6 +413,8 @@ export class WorkspaceService {
   private genuiStream: WorkspaceEventStream | null = null;
   private genuiActionSeq = 0;
   private following: FollowedTurn | null = null;
+  /** Session with a turn that stopped being shown before its end: its log is read again when the chat is idle. */
+  private staleSession: string | null = null;
   /** Transcript read in flight; the queue waits for it, because it tells whether a turn is running. */
   private loadingTranscript: number | null = null;
   private approvalRefreshSeq = 0;
@@ -443,7 +447,9 @@ export class WorkspaceService {
           if (followed?.started) this.following = null;
           if (followed?.started && followed.action && followed.sessionId === this.activeSessionId()) {
             const last = this.turnEvents().at(-1)?.seq ?? -1;
-            this.followTurn(followed.sessionId, last, true);
+            this.followTurn(followed.sessionId, last);
+          } else if (this.staleSession && this.staleSession === this.activeSessionId()) {
+            void this.showTranscript(this.staleSession);
           } else {
             this.flushQueued();
           }
@@ -1180,7 +1186,8 @@ export class WorkspaceService {
    * reopens the conversation. A message sent while a turn runs is queued and persisted under
    * the session-scoped queue key. With `interrupt` it goes to the head of the queue and the turn is
    * stopped, so it is the next one sent. A turn that the log leaves open and that gave no sign of life
-   * (the server stopped in the middle of it) holds no message back: the server runs one turn at a time.
+   * (the server stopped in the middle of it, or a tool is quiet) holds no message back: the server runs one
+   * turn at a time, and the log is read again after the answer, so what that turn wrote shows too.
    */
   async sendMessage(
     message: string,
@@ -1190,7 +1197,12 @@ export class WorkspaceService {
     const running = this.chat.running();
     const cut =
       running && !!this.following && !this.following.alive && !this.pendingApproval() && !this.pendingQuestion();
-    if (cut && !interrupt) this.chat.detach();
+    if (cut && !interrupt) {
+      this.staleSession = this.activeSessionId();
+      this.chat.detach();
+      // The turn was left, not ended: only the end of the message sent now counts.
+      this.wasRunning = false;
+    }
     if (!running || (cut && !interrupt)) this.following = null;
     if (this.chat.running()) {
       const entry: WorkspaceQueuedMessage = {
@@ -1374,8 +1386,7 @@ export class WorkspaceService {
       this.restoreQueue(sessionId);
       this.turnEvents.set([]);
       this.chat.configure({ sessionId });
-      await this.loadTranscript(sessionId);
-      if (this.activeSessionId() === sessionId && this.loadingTranscript === null) this.armRestoredQueue(sessionId);
+      await this.showTranscript(sessionId);
     }
     if (navigate) await this.navigateToRoute(this.activeWorkspaceId(), sessionId);
   }
@@ -1423,8 +1434,18 @@ export class WorkspaceService {
     if (!event || event.sessionId !== sessionId) return;
     this.turnEvents.update((events) => mergeTurnEvent(events, event));
     if (!followed || followed.ended) return;
+    if (event.type === 'turn/start') {
+      followed.startSeq ??= event.seq;
+      // The server stopped in the middle of the turn, and this is another one.
+      if (event.seq !== followed.startSeq) this.staleSession = sessionId;
+    }
     if (event.type === 'turn/end') followed.ended = true;
     if (event.type === 'user/message') this.showFollowedInput(event, followed.messageId);
+  }
+
+  /** A connection of the followed turn opens: whether the turn runs is known again with its first live frame. */
+  followedStreamOpens(sessionId: string): void {
+    if (this.following?.sessionId === sessionId) this.following.alive = false;
   }
 
   /** Puts the user message of the followed turn before its answer, once. */
@@ -1441,14 +1462,13 @@ export class WorkspaceService {
    * Shows live a turn that this page did not start, as one it sent: running, with Stop and the queue.
    * @param {string} sessionId - the open session.
    * @param {number} after - sequence of the event before the turn.
-   * @param {boolean} [alive] - whether the turn is known to run.
    */
-  private followTurn(sessionId: string, after: number, alive = false): void {
+  private followTurn(sessionId: string, after: number): void {
     const runId = `harness:${sessionId}:after:${after}`;
     this.following = {
       sessionId,
       messageId: `${runId}:assistant`,
-      alive,
+      alive: false,
       started: false,
       ended: false,
       action: false,
@@ -1701,11 +1721,18 @@ export class WorkspaceService {
     }
   }
 
-  /** Reads the log of a session just opened, and follows its turn when the log leaves one open. */
+  /** Loads the transcript, then sends the messages the session had queued when no turn runs. */
+  private async showTranscript(sessionId: string): Promise<void> {
+    await this.loadTranscript(sessionId);
+    if (this.activeSessionId() === sessionId && this.loadingTranscript === null) this.armRestoredQueue(sessionId);
+  }
+
+  /** Reads the log of the open session, and follows its turn when the log leaves one open. */
   private async loadTranscript(sessionId: string): Promise<void> {
     const seq = ++this.transcriptSeq;
     this.loadingTranscript = seq;
     this.following = null;
+    this.staleSession = null;
     try {
       const events = await this.api.history(sessionId);
       if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;

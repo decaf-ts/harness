@@ -31,6 +31,8 @@ class TestServer extends WorkspaceMockServer {
   opened = 0;
   /** Runs before a session stream answers. */
   beforeStream: (() => void) | null = null;
+  /** Runs when a session stream is open and nobody read it yet. */
+  afterStream: (() => void) | null = null;
 
   protected override openPluginStream(
     path: string,
@@ -42,7 +44,9 @@ class TestServer extends WorkspaceMockServer {
       this.opened += 1;
       this.beforeStream?.();
     }
-    return super.openPluginStream(path, url, method, signal);
+    const response = super.openPluginStream(path, url, method, signal);
+    if (/^\/sessions\/[^/]+\/stream$/.test(path)) this.afterStream?.();
+    return response;
   }
 
   /** Sessions with a stream open now. */
@@ -52,6 +56,10 @@ class TestServer extends WorkspaceMockServer {
 
   write(events: HarnessSessionEvent[]): void {
     for (const event of events) this.appendEvent(event.sessionId, event);
+  }
+
+  lengthOf(sessionId: string): number {
+    return this.sessionEventsOf(sessionId).length;
   }
 
   delta(text: string, stepId = STEP): void {
@@ -209,6 +217,13 @@ describe('a session opened while its turn runs', () => {
     await settle(() => expect(rows()).toEqual([['user', 'Go on'], ['assistant', 'The first half,']]));
 
     server.drop();
+    // Lost with the connection; the rest of the step alone would leave a hole in the text.
+    server.delta(' and');
+    // Ready with the answer of the server, before anything else happens in the page.
+    server.afterStream = () => server.delta(' the second half.');
+    await settle(() => expect(server.following).toEqual([RUNNING]));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(rows()[1]).toEqual(['assistant', 'The first half,']);
     server.write(turn.slice(3, 5));
     await settle(() => expect(rows()).toEqual([['user', 'Go on'], ['assistant', ANSWER]]));
     expect(chat.error()).toBeNull();
@@ -310,6 +325,65 @@ describe('a session opened while its turn runs', () => {
     await settle(() => expect(chat.running()).toBe(false));
     expect(rows().filter(([role]) => role === 'user')).toEqual([['user', 'Go on'], ['user', 'still there?']]);
     expect(server.following).toEqual([]);
+  });
+
+  it('a server that restarts in the middle of the followed turn does not hold the next message', async () => {
+    server.write(turn.slice(0, 1));
+    await open(RUNNING);
+    await settle(() => expect(server.following).toEqual([RUNNING]));
+    server.write(turn.slice(1, 3));
+    server.delta('The first half,');
+    await settle(() => expect(rows()[1]).toEqual(['assistant', 'The first half,']));
+    server.drop();
+    await settle(() => expect(server.opened).toBe(2));
+    await service.sendMessage('still there?');
+    expect(service.queued()).toEqual([]);
+    await settle(() => expect(server.calls.filter((call) => call.endsWith('/messages'))).toHaveLength(1));
+  });
+
+  it('a message sent while a tool is quiet does not lose what the turn before writes', async () => {
+    await open(PERMISSION);
+    await settle(() => expect(service.pendingApprovals()).toHaveLength(2));
+    // Nothing waits for the user and nothing arrives, as while a long command runs.
+    service.pendingApprovals.set([]);
+    service.pendingQuestions.set([]);
+    await service.sendMessage('report');
+    expect(service.queued()).toEqual([]);
+    expect(tools()[0]).toEqual(['shell', 'running']);
+    await settle(() => expect(server.calls.filter((call) => call.endsWith('/messages'))).toHaveLength(1));
+    const seq = server.lengthOf(PERMISSION);
+    server.write([
+      {
+        id: `${PERMISSION}:${seq}`,
+        sessionId: PERMISSION,
+        seq,
+        type: 'tool/result',
+        payload: { result: { callId: `${PERMISSION}:turn:0:approval:0`, name: 'shell', content: 'migrated' } },
+        ts: Date.now(),
+      },
+    ]);
+    await settle(() => {
+      expect(chat.running()).toBe(false);
+      expect(tools()[0]).toEqual(['shell', 'succeeded']);
+    });
+    expect(rows().filter(([role]) => role === 'user')).toHaveLength(2);
+  });
+
+  it('goes on with the turn that a restarted server begins', async () => {
+    server.write(turn.slice(0, 3));
+    await open(RUNNING);
+    await settle(() => expect(server.following).toEqual([RUNNING]));
+    const next = turnEvents(RUNNING, 3, 'asked-2', { ask: 'Again', answer: ANSWER }, Date.now());
+    server.write(next.slice(0, 3));
+    await settle(() => {
+      expect(rows()).toContainEqual(['user', 'Again']);
+      expect(chat.running()).toBe(true);
+      expect(server.following).toEqual([RUNNING]);
+    });
+    server.write(next.slice(3));
+    await settle(() => expect(chat.running()).toBe(false));
+    expect(rows().at(-1)).toEqual(['assistant', ANSWER]);
+    expect(rows().filter(([, text]) => text === ANSWER)).toHaveLength(1);
   });
 
   it('leaves the turn it sent running, and finds it again on the way back; Stop then stops it', async () => {

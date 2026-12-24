@@ -207,9 +207,11 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     // PERSISTENT-CONNECTION: one, for the open session, only while its turn runs.
     const stream = new ReconnectingSseStream({
       initialCursor: last < 0 ? undefined : last,
-      open: ({ cursor, signal }) => this.api.openSessionStream(sessionId, cursor, signal),
-      onConnected: () => {
+      open: ({ cursor, signal }) => {
+        // Before the first frame: what was live in the connection before says nothing about this one.
         liveStep = undefined;
+        this.workspace()?.followedStreamOpens(sessionId);
+        return this.api.openSessionStream(sessionId, cursor, signal);
       },
       onFrame: (frame) => {
         const data = frame.data;
