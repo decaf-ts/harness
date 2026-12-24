@@ -55,7 +55,11 @@ export const KIT_SERIES = {
  * The colours of the series after the fifth, where the kit starts again. The tokens change with the palette; checked with
  * the ones before them for contrast (3:1) and for colour blindness, on the light and the dark card.
  */
-const MORE_SERIES = ["status-ready", "term-magenta", "status-in-review"].map((name) => `var(--dcf-harness-color-${name})`);
+const MORE_SERIES = [
+  "var(--dcf-harness-color-status-ready)",
+  "var(--dcf-harness-color-term-magenta)",
+  "var(--dcf-harness-color-status-in-review)",
+] as const;
 
 /**
  * @description One category for each label, repeated ones included.
