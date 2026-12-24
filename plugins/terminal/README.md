@@ -208,7 +208,7 @@ Agent terminals have no limit.
 ## Terminal UI
 
 `@decaf-ts/harness-terminal/ui` (source in `src/ui`) exports `TerminalComponent`
-(`ngx-decaf-terminal`), one terminal tab over the `/terminal/live` routes. Its main inputs
+(`ngx-decaf-harness-terminal`), one terminal tab over the `/terminal/live` routes. Its main inputs
 are `sessionId`, `workspaceId`, `apiBaseUrl`, `apiToken` and `transport`; the
 [component README](src/ui/components/terminal/README.md) lists them and the behaviour. The harness
 client compiles it from source; until the ng-packagr build exists, the published
@@ -241,7 +241,7 @@ bootstrapApplication(App, {
 });
 ```
 
-For one terminal only, pass an instance: `<ngx-decaf-terminal [transport]="pty" />`.
+For one terminal only, pass an instance: `<ngx-decaf-harness-terminal [transport]="pty" />`.
 The terminal chooses once, when it opens: the `transport` input, then the app-wide
 class, then the default HTTP client (`TerminalPtyClient`).
 

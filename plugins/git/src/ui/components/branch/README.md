@@ -1,6 +1,6 @@
 # DcfHarnessGitBranchComponent
 
-`ngx-decaf-git-branch`: the git branch selector of the Workspace chat footer and its four panels.
+`ngx-decaf-harness-git-branch`: the git branch selector of the Workspace chat footer and its four panels.
 It draws nothing outside a repository and while the status is loading.
 
 | Binding | Kind | Meaning |

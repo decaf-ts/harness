@@ -103,7 +103,7 @@ Live and replayable events are appended to the session log with
 ## Terminal UI
 
 `@decaf-ts/harness-terminal/ui` (source in `src/ui`) exports `TerminalComponent`
-(`ngx-decaf-terminal`), a terminal panel over the `/terminal/pty` routes. Its inputs
+(`ngx-decaf-harness-terminal`), a terminal panel over the `/terminal/pty` routes. Its inputs
 are `sessionId` (PTY owner), `apiBaseUrl`, `apiToken` and `transport`. The harness
 client compiles it from source; until the ng-packagr build exists, the published
 `./ui` subpath carries the shared models and types only: the component, the client and
@@ -139,7 +139,7 @@ bootstrapApplication(App, {
 });
 ```
 
-For one terminal only, pass an instance: `<ngx-decaf-terminal [transport]="pty" />`.
+For one terminal only, pass an instance: `<ngx-decaf-harness-terminal [transport]="pty" />`.
 The terminal chooses once, when it opens: the `transport` input, then the app-wide
 class, then the default HTTP client (`TerminalPtyClient`).
 
