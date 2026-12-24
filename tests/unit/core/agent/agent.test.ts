@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Agent } from "../../../../src/backend/core/agent/Agent";
 import { HarnessError } from "../../../../src/shared/errors";
+import { describe, it, expect } from "vitest";
 
 describe("Agent inbox and lifecycle", () => {
   it("requires a session id", () => {

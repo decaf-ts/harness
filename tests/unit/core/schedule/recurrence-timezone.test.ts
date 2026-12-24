@@ -12,6 +12,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe } from "vitest";
 
 describe("schedule recurrence time zones (unit)", () => {
   const reporter = installReporter("unit-schedule-recurrence-timezone");

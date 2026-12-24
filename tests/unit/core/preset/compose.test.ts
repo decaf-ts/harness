@@ -18,6 +18,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("core preset composition (unit)", () => {
   const reporter = installReporter("unit-core-preset-compose");

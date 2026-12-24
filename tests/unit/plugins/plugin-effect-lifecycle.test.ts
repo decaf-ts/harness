@@ -13,6 +13,7 @@ import {
   tempDir,
   waitFor,
 } from "../core/tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 interface EffectState {
   order: string[];

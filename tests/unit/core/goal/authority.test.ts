@@ -24,6 +24,7 @@ import {
   toolCall,
   type GoalHarness,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const turnStart = (): Pick<SessionEvent, "type" | "payload"> => ({
   type: "turn/start",

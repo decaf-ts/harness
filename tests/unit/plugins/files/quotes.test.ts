@@ -3,6 +3,7 @@ import {
   quoteText,
   quoteWhere,
 } from "../../../../plugins/files/src/shared/quotes";
+import { describe, it, expect } from "vitest";
 
 describe("composer quotes", () => {
   it("C78 a selection becomes a fenced block or its heading", () => {

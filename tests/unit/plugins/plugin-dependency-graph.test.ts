@@ -21,6 +21,7 @@ import {
   writeFixturePlugin,
   type Wp2Harness,
 } from "./wp2-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 interface DepState {
   order: string[];

@@ -10,6 +10,7 @@ import {
   resolveHarnessHome,
   resolvePersistenceRoot,
 } from "../../../src/backend/core/config";
+import { describe, it, expect } from "vitest";
 
 describe("server environment helpers", () => {
   it("exposes the accumulated singleton", () => {

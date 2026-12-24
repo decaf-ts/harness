@@ -22,6 +22,7 @@ import {
   tempDir,
   toolCall,
 } from "../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const FIXTURE_TOOL = "harness_plugins_fixture_tool";
 const FIXTURE_SECTION = "harness-plugins-fixture:section";

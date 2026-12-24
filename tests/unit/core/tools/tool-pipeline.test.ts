@@ -25,6 +25,7 @@ import {
   submitReport,
   toolCall,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("ToolRegistry pipeline, guards and batching", () => {
   const reporter = installReporter("unit-tool-pipeline");

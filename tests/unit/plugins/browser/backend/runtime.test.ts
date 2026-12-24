@@ -7,6 +7,7 @@ import {
   BrowserRuntimeService,
 } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
 import { eventually, FakeDriver, FakePage, launchConfig } from "./fakes";
+import { describe, it, expect, vi } from "vitest";
 
 function runtime(over: Partial<typeof launchConfig> = {}, restartWaitMs = 1000) {
   const driver = new FakeDriver();
@@ -98,7 +99,7 @@ describe("agent browser runtime", () => {
     expect(page.window).toEqual({ w: 1280, h: 987 });
 
     let size = { w: 100, h: 100 };
-    const setBounds = jest.fn(async () => {
+    const setBounds = vi.fn(async () => {
       size = { w: size.w + 1, h: size.h + 1 };
     });
     await fitWindow({ w: 5000, h: 5000 }, { measure: async () => size, bounds: async () => size, setBounds });
@@ -208,7 +209,7 @@ describe("agent browser runtime", () => {
   it("reports an executable that does not start, and closes a browser that was still starting", async () => {
     const driver = new FakeDriver();
     driver.failure = new Error("no display");
-    const onLaunchFailed = jest.fn();
+    const onLaunchFailed = vi.fn();
     const failing = new BrowserManager({ ...launchConfig, onLaunchFailed }, driver);
     await expect(failing.newTab()).rejects.toThrow("no display");
     expect(onLaunchFailed).toHaveBeenCalledTimes(1);

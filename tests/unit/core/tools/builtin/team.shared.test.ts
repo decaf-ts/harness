@@ -12,6 +12,7 @@ import {
 } from "../../../../../src/backend/core/tools/builtin/team.shared";
 import type { TeamTaskService } from "../../../../../src/backend/core/team/TeamTaskService";
 import type { TeamTaskView } from "../../../../../src/backend/core/team/types";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
 function captureError(run: () => unknown): TeamToolError {
   try {
@@ -132,7 +133,7 @@ describe("team tool shared helpers", () => {
 
   describe("runTaskAction", () => {
     function updateTaskMock() {
-      return jest.fn(async (input: Record<string, any>) => ({
+      return vi.fn(async (input: Record<string, any>) => ({
         id: input.taskId,
         teamId: input.teamId,
         revision: input.expectedRevision + 1,
@@ -143,7 +144,7 @@ describe("team tool shared helpers", () => {
         writeScopes: [],
         createdAt: 0,
         updatedAt: 0,
-      })) as unknown as jest.Mock;
+      })) as unknown as Mock;
     }
 
     it("normalizes the request and defaults the actor to the team id", async () => {

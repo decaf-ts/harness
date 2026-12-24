@@ -14,6 +14,7 @@ import {
 } from "../../../../plugins/browser/src/shared/settings";
 import { BrowserSettings } from "../../../../plugins/browser/src/shared/models/BrowserSettings";
 import { BrowserError, BrowserValidationError, BrowserUrlBlockedError, asBrowserError } from "../../../../plugins/browser/src/shared/errors";
+import { describe, it, expect } from "vitest";
 
 describe("browser settings validator", () => {
   it("exports the defaults", () => {

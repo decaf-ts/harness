@@ -8,6 +8,7 @@ import type { IBrowserDriver } from "../../../../../plugins/browser/src/backend/
 import { resolveBrowserConfig } from "../../../../../plugins/browser/src/backend/config";
 import { chromeBuild, INSTALLATION_MARKER } from "../../../../../plugins/browser/src/backend/platform";
 import { ChromeResolverService } from "../../../../../plugins/browser/src/backend/services/ChromeResolverService";
+import { describe, it, expect, afterAll, vi } from "vitest";
 
 const CHROME = "/usr/bin/google-chrome";
 const SNAP = "/snap/bin/chromium";
@@ -142,16 +143,16 @@ describe("Chrome discovery", () => {
     const browser = (over: object = {}) => ({
       connected: true,
       version: "158.0",
-      newPage: jest.fn(),
-      onPage: jest.fn(),
-      close: jest.fn(async () => undefined),
-      kill: jest.fn(),
+      newPage: vi.fn(),
+      onPage: vi.fn(),
+      close: vi.fn(async () => undefined),
+      kill: vi.fn(),
       ...over,
     });
 
     it("[C6] checks the file, then launches it headless over the pipe and closes it", async () => {
       const launched = browser();
-      const launch = jest.fn(async () => launched);
+      const launch = vi.fn(async () => launched);
       const probe = new ChromeProbe(driver(launch));
       expect(await probe.probe(join(folder, "none"))).toEqual({ outcome: "missing" });
       expect(await probe.probe(join(folder, "plain"))).toEqual({ outcome: "not-executable" });

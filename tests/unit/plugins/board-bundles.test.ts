@@ -11,6 +11,7 @@ import projectsBundle from "../../../plugins/projects/src/index";
 import workspacesBundle from "../../../plugins/workspaces/src/index";
 import { JiraBoardSourceProvider } from "../../../plugins/board-jira/src/provider";
 import { GithubBoardSourceProvider } from "../../../plugins/board-github/src/provider";
+import { describe, it, expect, beforeEach } from "vitest";
 
 interface Contribution {
   kind: string;

@@ -4,6 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { describe, test, expect } from "vitest";
 
 function readLocale(locale: "en" | "pt"): Record<string, any> {
   return JSON.parse(

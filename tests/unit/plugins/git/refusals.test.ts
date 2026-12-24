@@ -11,6 +11,7 @@ import {
   seedRepo,
   type Workspaces,
 } from "./git-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("git plugin refusals", () => {
   it("throws no raw Error in the backend", () => {

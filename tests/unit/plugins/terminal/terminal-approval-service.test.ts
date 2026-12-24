@@ -13,6 +13,7 @@ import {
   resetTerminalServices,
   type TerminalUnitContext,
 } from "./support";
+import { describe, it, expect, beforeEach, beforeAll } from "vitest";
 
 describe("TerminalApprovalService (fail-closed approval paths)", () => {
   let context: TerminalUnitContext;

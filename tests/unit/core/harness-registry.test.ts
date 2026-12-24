@@ -9,6 +9,7 @@ import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import { HarnessError } from "../../../src/shared/errors";
 import { nextTick } from "./helpers";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("HarnessRegistry", () => {
   let bus: EventBus;

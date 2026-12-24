@@ -9,6 +9,7 @@ import {
   submitReport,
   type GoalHarness,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const ref = (goal: GoalView | { id: string; revision: number }) => ({
   id: goal.id,

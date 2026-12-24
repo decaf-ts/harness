@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Readable } from "node:stream";
 import { runCli } from "../../../src/backend/cli";
+import { describe, it, expect } from "vitest";
 
 interface CapturedRun<T> {
   result: T;

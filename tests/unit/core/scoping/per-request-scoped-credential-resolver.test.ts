@@ -19,6 +19,7 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
+import { describe } from "vitest";
 
 const PROJECT_SECRET = "sk-project-scoped-secret";
 const WORKSPACE_SECRET = "sk-workspace-scoped-secret";

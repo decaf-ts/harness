@@ -15,6 +15,7 @@ import { buildPluginDetail } from "../../../src/backend/server/controllers/plugi
 import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import type { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import type { PluginStatus } from "../../../src/backend/plugins/types";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const MISSING = "No description provided by the plugin.";
 const MISSING_SECTION = "## What this plugin adds";

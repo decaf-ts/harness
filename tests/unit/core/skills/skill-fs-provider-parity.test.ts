@@ -14,6 +14,7 @@ import {
 } from "../../../../src/backend/core/skills/SkillRegistryService";
 import { normalizeSkillPreferences } from "../../../../src/shared/settings";
 import { removeDir, tempDir, waitFor, waitForFsWatch } from "../tools/support";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 async function writeSkill(
   root: string,
@@ -244,7 +245,7 @@ describe("SkillFsProvider discovery parity", () => {
       "---\ndescription: bad name\n---\n\nBAD\n"
     );
 
-    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       const provider = new SkillFsProvider({
         projectRoots: [root],
@@ -321,7 +322,7 @@ describe("SkillFsProvider discovery parity", () => {
     );
     await symlink(join(outside, "escape"), join(realProjectSkills, "escape"));
 
-    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       const registry = new SkillRegistryService();
       const provider = new SkillFsProvider({
@@ -440,7 +441,7 @@ describe("SkillFsProvider discovery parity", () => {
       "existing-skill",
       "---\nname: existing-skill\ndescription: existing\n---\n\nEXISTING\n"
     );
-    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       const registry = new SkillRegistryService();
       const provider = new SkillFsProvider({

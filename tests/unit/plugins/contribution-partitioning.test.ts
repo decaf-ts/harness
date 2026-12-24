@@ -5,6 +5,7 @@ import { ContributionRegistry } from "../../../src/backend/plugins/contributions
 import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
 import type { BundleContext } from "../../../src/backend/plugins/types";
 import type { LlmProviderContribution } from "../../../src/shared/llm/decorators";
+import { describe, it, expect } from "vitest";
 
 function panel(id: string, pluginId?: string): any {
   return {

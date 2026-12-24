@@ -8,6 +8,7 @@ import { DeliverableMissingReferenceError } from "../../../../src/backend/core/d
 import { PresentTool } from "../../../../src/backend/core/tools/builtin/present.tool";
 import type { ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import { captureRejection } from "../helpers";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const SESSION_ID = "session-present-unit";
 

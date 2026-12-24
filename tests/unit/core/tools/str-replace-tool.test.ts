@@ -14,6 +14,7 @@ import {
   submitReport,
   tempDir,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("str_replace and fs_edit over a real fixture workspace", () => {
   const reporter = installReporter("unit-str-replace-edit");

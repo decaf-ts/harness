@@ -19,6 +19,7 @@ import { TerminalSettings } from "../../../plugins/terminal/src/shared/models/Te
 import { DEFAULT_TERMINAL_SETTINGS } from "../../../plugins/terminal/src/shared/settings";
 import { WebhookSettingsForm } from "../../../plugins/webhook/src/shared/models/WebhookSettingsForm";
 import { WorkspaceSettings } from "../../../plugins/workspaces/src/shared/models/WorkspaceSettings";
+import { describe, test, expect, beforeEach, afterEach, beforeAll, vi, type MockInstance } from "vitest";
 
 const row = { id: "row", updatedAt: 1 };
 const cases: [string, any, string[]][] = [
@@ -118,14 +119,14 @@ describe("required fields of the plugin models", () => {
 });
 
 describe("rows stored before the fields were required", () => {
-  let lookup: jest.SpyInstance;
+  let lookup: MockInstance;
 
   beforeAll(() => {
     new RamAdapter({ user: "harness" }, "required-fields");
     Adapter.setCurrent("required-fields");
   });
   beforeEach(() => {
-    lookup = jest
+    lookup = vi
       .spyOn(Service, "get")
       .mockReturnValue({ get: async () => ({ values: {} }) } as never);
   });

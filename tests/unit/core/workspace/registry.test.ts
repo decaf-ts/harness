@@ -17,6 +17,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("WorkspaceRegistry (RAM adapter)", () => {
   const reporter = installReporter("unit-workspace-registry");

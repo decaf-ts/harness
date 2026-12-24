@@ -8,6 +8,7 @@ import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderSe
 import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import { writeBundlePlugin } from "./fixture-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const PLUGIN_TOOL = "wp8_uninstall_probe_tool";
 const PLUGIN_ROUTE = "/wp8-uninstall-probe";

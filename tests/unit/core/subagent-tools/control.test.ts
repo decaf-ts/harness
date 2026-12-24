@@ -16,6 +16,7 @@ import {
   type SubagentTestGraph,
 } from "../subagent/support";
 import { toolContext } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function createParent(graph: SubagentTestGraph, title: string) {
   return graph.sessions.createSession({ title, model: "mock-model" });

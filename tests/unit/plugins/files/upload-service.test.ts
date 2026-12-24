@@ -8,6 +8,7 @@ import {
   FilesTooLargeError,
 } from "../../../../plugins/files/src/shared/errors";
 import { testWorkspace, type TestWorkspace } from "./content-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function* bytes(...chunks: string[]): AsyncGenerator<Buffer> {
   for (const chunk of chunks) yield Buffer.from(chunk);

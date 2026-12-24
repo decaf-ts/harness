@@ -17,6 +17,7 @@ import {
   RecordingRunner,
   OFFICE_FIXTURES_ROOT,
 } from "./support";
+import { describe, it, expect } from "vitest";
 
 async function fileBytes(path: string): Promise<Uint8Array> {
   return new Uint8Array(await readFile(path));

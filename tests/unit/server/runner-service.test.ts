@@ -6,8 +6,9 @@ import {
   type RunnerView,
 } from "../../../src/backend/server/services/RunnerService";
 import type { CredentialBindingView } from "../../../src/backend/core/scoping/models";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
-jest.setTimeout(20000);
+vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 });
 
 interface RunnerContribution {
   kind: string;
@@ -72,7 +73,7 @@ function binding(
 interface Harness {
   service: RunnerService;
   values: SettingsValues;
-  update: jest.Mock;
+  update: Mock;
   setContributions(next: RunnerContribution[]): void;
   setStatuses(next: PluginStatus[]): void;
   setCredentialRows(next: CredentialBindingView[]): void;
@@ -101,13 +102,13 @@ function harness(options: {
   let inventoryFails = false;
   const revision = 7;
 
-  const update = jest.fn(async (patch: Record<string, any>) => {
+  const update = vi.fn(async (patch: Record<string, any>) => {
     values = { ...values, ...patch };
     return { id: "global", values, updatedAt: new Date() };
   });
 
   const credentials = {
-    list: jest.fn(async () => {
+    list: vi.fn(async () => {
       if (inventoryFails) throw new Error("credential inventory exploded");
       return credentialRows;
     }),
@@ -352,14 +353,14 @@ describe("RunnerService", () => {
     expect(unit.update).toHaveBeenCalledTimes(1);
     const registeredAt = first.registration.registeredAt;
 
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
-      jest.setSystemTime(new Date(Date.now() + 5000));
+      vi.setSystemTime(new Date(Date.now() + 5000));
       const second = await unit.service.register("native");
       expect(second.registration.registered).toBe(true);
       expect(second.registration.registeredAt).toBe(registeredAt);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
     expect(unit.update).toHaveBeenCalledTimes(1);
   });

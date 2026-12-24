@@ -5,6 +5,7 @@
 import { discoverApps } from "../../../../plugins/open-with/src/backend/discovery.js";
 import { OPEN_WITH_APP_ID_PATTERN } from "../../../../plugins/open-with/src/shared/contracts.js";
 import { MemoryFs } from "./support.js";
+import { describe, test, expect } from "vitest";
 
 function plist(fields: Record<string, string>): string {
   const entries = Object.entries(fields)

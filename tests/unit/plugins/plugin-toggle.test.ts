@@ -11,6 +11,7 @@ import {
   submitReport,
   tempDir,
 } from "../core/tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 interface Failure {
   code?: number;

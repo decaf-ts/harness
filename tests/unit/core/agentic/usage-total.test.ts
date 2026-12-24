@@ -5,6 +5,7 @@ import { SessionLogService } from "../../../../src/backend/core/session/SessionL
 import { AgenticRunService } from "../../../../src/backend/core/agentic/AgenticRunService";
 import type { AgentTurnOptions } from "../../../../src/backend/core/agent/AgentLoopService";
 import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/LlmService";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 describe("the token count of an agentic run", () => {
   const alias = `harness-agentic-usage-${randomUUID()}`;

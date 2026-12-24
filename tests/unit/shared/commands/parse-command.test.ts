@@ -8,6 +8,7 @@ import {
   builtinCommandTokens,
 } from "../../../../src/shared/commands/builtin";
 import type { CommandDescriptor } from "../../../../src/shared/commands/types";
+import { describe, it, expect } from "vitest";
 
 function descriptor(
   name: string,

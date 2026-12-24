@@ -20,6 +20,7 @@ import { HarnessInspectTool } from "../../../src/backend/plugins/tools/harness-i
 import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import { resetPluginLoader } from "./wp2-support";
+import { describe, it, expect } from "vitest";
 
 interface LoaderHarness {
   loader: PluginLoaderService;

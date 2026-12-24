@@ -20,6 +20,7 @@ import {
   waitForFsWatch,
   waitForWatchedChange,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 /**
  * Worst-case wall clock for STEP 5's real `fs.watch` assertions:

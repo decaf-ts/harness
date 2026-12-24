@@ -5,6 +5,7 @@ import {
   newReport,
   submitReport,
 } from "../core/tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 /**
  * Documented indexed-form overrides (one key per array element) plus the comma

@@ -3,12 +3,13 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileSystemService } from "../../../../src/backend/core/tools/FileSystemService";
+import { describe, it, expect, afterAll, vi } from "vitest";
 
 /** The mode each temporary file had before `write` set its final one. */
 const mockModesBeforeChmod: number[] = [];
 
-jest.mock("node:fs/promises", () => {
-  const actual = jest.requireActual("node:fs/promises");
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
   return {
     ...actual,
     chmod: async (path: string, mode: number) => {

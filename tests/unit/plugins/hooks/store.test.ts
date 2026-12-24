@@ -9,9 +9,10 @@ import { loadHookSources } from "../../../../plugins/hooks/src/backend/sources/l
 import { scanLegacyHooks } from "../../../../plugins/hooks/src/backend/sources/legacy-hooks";
 import { validateHookInput } from "../../../../plugins/hooks/src/shared/store";
 import { DEFAULT_HOOKS_SETTINGS } from "../../../../plugins/hooks/src/shared/settings";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from "vitest";
 
 // The models only use `expose`, and the real package needs Nest's ESM build.
-jest.mock("@decaf-ts/for-nest", () => ({ expose: () => () => undefined }));
+vi.mock("@decaf-ts/for-nest", () => ({ expose: () => () => undefined }));
 
 const claude = (command: string, extra: Record<string, unknown> = {}) => ({
   hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command, ...extra }] }] },

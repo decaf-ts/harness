@@ -18,6 +18,7 @@ import {
   type IBrowserViewSource,
 } from "../../../../../plugins/browser/src/shared/index";
 import { eventually, FakeDriver, type FakePage, type FakeSession, launchConfig, type Reply } from "./fakes";
+import { describe, it, expect, afterEach, vi, type Mocked } from "vitest";
 
 const OPEN = { t: "open", url: "http://site.test/", w: 800, h: 600, dpr: 1 } as const;
 const HARNESS_PORT = 3080;
@@ -97,7 +98,7 @@ let world: ReturnType<typeof setup>;
 const start = (options?: Parameters<typeof setup>[0]) => (world = setup(options));
 
 afterEach(async () => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   await world?.registry.dispose();
   await world?.runtime.dispose();
 });
@@ -169,12 +170,12 @@ describe("frames", () => {
   it("[C31] forwards a frame at once and acknowledges it one pace later", async () => {
     const { openOwned } = start();
     const { viewer, cdp } = await openOwned({ url: "" as never });
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     frame(cdp, "one", 7);
     expect(viewer.of("frame").at(-1)).toMatchObject({ jpeg: "one", w: 800, h: 600 });
-    jest.advanceTimersByTime(99);
+    vi.advanceTimersByTime(99);
     expect(cdp.of("Page.screencastFrameAck")).toEqual([]);
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     expect(cdp.of("Page.screencastFrameAck")).toEqual([{ sessionId: 7 }]);
   });
 
@@ -252,7 +253,7 @@ describe("commands", () => {
   });
 
   it("[C32] refuses a malformed or unknown command without reaching the view", async () => {
-    const source = { command: jest.fn(), open: jest.fn() } as unknown as jest.Mocked<IBrowserViewSource>;
+    const source = { command: vi.fn(), open: vi.fn() } as unknown as Mocked<IBrowserViewSource>;
     const post = controller(source);
     const bad: [string, unknown][] = [
       ["explode", { t: "explode" }],
@@ -313,7 +314,7 @@ describe("commands", () => {
   });
 
   it("answers 410 for a view id that cannot exist, so the panel reports it gone", async () => {
-    const source = { attach: jest.fn() } as unknown as IBrowserViewSource;
+    const source = { attach: vi.fn() } as unknown as IBrowserViewSource;
     class TestController extends BrowserController {
       protected override views(): IBrowserViewSource {
         return source;
@@ -416,10 +417,10 @@ describe("input", () => {
   });
 
   it("[C36] asks for sign-in one question at a time, never logs it, and gives up after 60 s", async () => {
-    const log = jest.fn();
+    const log = vi.fn();
     const { openOwned, run } = start({ log });
     const { viewer, cdp } = await openOwned({ url: "" as never });
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const challenge = (requestId: string) =>
       cdp.emit("Fetch.authRequired", { requestId, authChallenge: { origin: "http://site.test", realm: requestId } });
     challenge("r1");
@@ -429,7 +430,7 @@ describe("input", () => {
     await run({ t: "auth-answer", username: "ana", password: "hunter2" });
     await run({ t: "auth-cancel" });
     expect(viewer.of("auth").map((event) => event.realm)).toEqual(["r1", "r2", "r3"]);
-    await jest.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(viewer.of("auth-end")).toHaveLength(1);
     const answers = cdp
       .of("Fetch.continueWithAuth")
@@ -651,11 +652,11 @@ describe("site permissions", () => {
 
   it("[C39] denies a question after 60 s without storing it, and at once without a viewer", async () => {
     const { registry, viewer, run, ask, delivered } = await open();
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     ask(1);
-    await jest.advanceTimersByTimeAsync(59_999);
+    await vi.advanceTimersByTimeAsync(59_999);
     expect(delivered()).toEqual([]);
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(delivered()).toEqual(["1:false"]);
     await run({ t: "perm-list" });
     expect(
@@ -788,7 +789,7 @@ describe("a page of its own", () => {
     expect(own.launches).toHaveLength(1);
     expect(own.launches[0]).toMatchObject({ headless: true, pipe: true, denyDownloads: true });
     expect(viewer.of("tabs")).toEqual([{ t: "tabs", tabs: [] }]);
-    const later = jest.spyOn(globalThis, "setTimeout");
+    const later = vi.spyOn(globalThis, "setTimeout");
     registry.detach("v1", viewer);
     expect(later).toHaveBeenCalledWith(expect.any(Function), 30_000);
     later.mockRestore();
@@ -800,14 +801,14 @@ describe("a page of its own", () => {
     registry.detach("v1", viewer);
     expect(registry.snapshot()[0]).toMatchObject({ attached: true });
 
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     registry.detach("v1", back);
-    await jest.advanceTimersByTimeAsync(29_999);
+    await vi.advanceTimersByTimeAsync(29_999);
     expect(page.isClosed()).toBe(false);
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(page.isClosed()).toBe(true);
     expect(registry.snapshot()).toEqual([]);
-    await jest.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(10);
     expect(own.browsers[0]!.connected).toBe(false);
   });
 
@@ -926,13 +927,13 @@ describe("carrier seam", () => {
     const response = {
       writableEnded: false,
       destroyed: false,
-      writeHead: jest.fn(),
+      writeHead: vi.fn(),
       write: (chunk: string) => (written.push(chunk), true),
       end: () => ((response.writableEnded = true), closing.forEach((listener) => listener())),
       on: (event: string, listener: () => void) => event === "close" && closing.push(listener),
       off: () => undefined,
       status: () => response,
-      json: jest.fn(),
+      json: vi.fn(),
     };
     const routes = new CarrierController(undefined as never);
     routes.stream("v1", undefined, { socket: { localPort: 1 } }, response as never);

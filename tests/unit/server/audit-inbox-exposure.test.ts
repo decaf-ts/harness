@@ -9,7 +9,7 @@
 
 let mockCapturedModuleOptions: Record<string, any> | undefined;
 
-jest.mock("@nestjs/common", () => {
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property?: string,
@@ -46,7 +46,7 @@ jest.mock("@nestjs/common", () => {
   };
 });
 
-jest.mock("@decaf-ts/for-nest", () => {
+vi.mock("@decaf-ts/for-nest", () => {
   function Service(...args: any[]) {
     void args;
     return (target: unknown, key?: string, index?: number) => {
@@ -76,6 +76,7 @@ jest.mock("@decaf-ts/for-nest", () => {
 
 import "reflect-metadata";
 import { createHarnessServerModule } from "../../../src/backend/server/module.js";
+import { describe, it, expect, vi } from "vitest";
 
 describe("audit and inbox generated-route exposure", () => {
   it("keeps AuditEntry and InboxItem off the generated CRUD routes", () => {

@@ -7,6 +7,7 @@ import { GitSettingsController } from "../../../../plugins/git/src/backend/http/
 import { GitSettingsService } from "../../../../plugins/git/src/backend/services/GitSettingsService";
 import { GitSettings } from "../../../../plugins/git/src/shared/models/GitSettings";
 import { resetService } from "./git-support";
+import { describe, test, expect, afterEach, beforeAll } from "vitest";
 
 describe("git settings routes and bundle", () => {
   beforeAll(() => {

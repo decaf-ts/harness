@@ -17,6 +17,7 @@ import {
 } from "../../../../src/backend/server/host/open-in-app/resolver";
 import { OpenInAppService } from "../../../../src/backend/server/host/open-in-app/OpenInAppService";
 import { HostError } from "../../../../src/backend/server/host/errors";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   return promise.then(

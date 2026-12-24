@@ -17,6 +17,7 @@ import {
   resetTerminalServices,
   type TerminalUnitContext,
 } from "./support";
+import { describe, it, expect, beforeEach, afterEach, beforeAll } from "vitest";
 
 class FakeSink implements TerminalStreamSink {
   readonly events: TerminalStreamEvent[] = [];

@@ -8,6 +8,7 @@ import {
   validateName,
 } from "../../../../plugins/commands/src/shared/index";
 import { parseCommand } from "../../../../src/shared/commands/parse-command";
+import { describe, it, expect } from "vitest";
 
 describe("custom command rules", () => {
   it("normalizes names and allows 64 characters with underscores", () => {

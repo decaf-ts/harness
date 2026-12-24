@@ -13,6 +13,7 @@ import type {
   LlmProviderContribution,
   LlmProviderServiceConstructor,
 } from "../../../../src/shared/llm/decorators";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const CONTRIBUTED_ID = "fixture-contributed";
 

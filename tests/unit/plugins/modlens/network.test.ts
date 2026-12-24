@@ -8,6 +8,7 @@ import {
   ModlensBlockedTargetError,
   ModlensImageError,
 } from "../../../../plugins/modlens/src/errors";
+import { describe, it, expect } from "vitest";
 
 describe("modlens SSRF guard: hostname policy", () => {
   it("blocks loopback and cloud metadata hostnames", () => {

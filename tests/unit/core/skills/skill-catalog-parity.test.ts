@@ -19,6 +19,7 @@ import {
   renderSkillContent,
 } from "../../../../src/backend/core/tools/builtin/skill.tool";
 import { removeDir, tempDir } from "../tools/support";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 function entry(
   name: string,

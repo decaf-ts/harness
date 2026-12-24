@@ -1,5 +1,6 @@
 import { noteSecretWrite } from "../../../../src/backend/core/credentials/secretWrites";
 import { scopedCredentialResolver } from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import { describe, it, expect } from "vitest";
 
 describe("a secret write while the old value is being read", () => {
   it("answers with the new value, and keeps it", async () => {

@@ -4,6 +4,7 @@ import {
   formatTurnDuration,
   projectSessionTurns,
 } from "../../../../src/shared/session/projections";
+import { describe, it, expect } from "vitest";
 
 const SESSION_ID = "turn-projection-session";
 

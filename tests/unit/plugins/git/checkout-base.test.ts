@@ -13,6 +13,7 @@ import {
   resetService,
   type Workspaces,
 } from "./git-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const FILES = ["a.txt", "sub/a.txt", "sub/sub/a.txt"];
 

@@ -12,6 +12,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("WorkspaceRegistry session membership with a real SessionLogService", () => {
   const reporter = installReporter("unit-workspace-sessions");

@@ -16,6 +16,7 @@ import {
   seedRepo,
   type Workspaces,
 } from "./git-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

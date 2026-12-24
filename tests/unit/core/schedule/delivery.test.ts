@@ -10,6 +10,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
 const MINUTE = 60_000;

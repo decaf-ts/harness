@@ -13,6 +13,7 @@ import {
   seedRepo,
   type Workspaces,
 } from "./git-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("git plugin review notes", () => {
   let workspaces: Workspaces;

@@ -16,6 +16,7 @@ import {
   validatePresetDefinition,
   type PresetDefinition,
 } from "../../../../src/backend/core/preset";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function preset(
   id: string,

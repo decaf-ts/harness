@@ -5,6 +5,7 @@ import {
   DEFAULT_HOOKS_SETTINGS,
   validateHooksSettings,
 } from "../../../../plugins/hooks/src/shared/settings";
+import { describe, it, expect } from "vitest";
 
 const manifest = JSON.parse(
   readFileSync(

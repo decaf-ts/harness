@@ -7,6 +7,7 @@ import {
   JSON_TEMPLATE_INSTRUCTION,
   buildVisionPrompt,
 } from "../../../../plugins/modlens/src/prompt";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -58,7 +59,7 @@ describe("modlens vision prompt", () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it("names the image source, the parsing rules and the caller focus", () => {
@@ -85,7 +86,7 @@ describe("modlens vision prompt", () => {
   });
 
   it("composes the caller prompt with the JSON-schema instruction for schema-less gateways", async () => {
-    const fetchMock = jest.fn(async () =>
+    const fetchMock = vi.fn(async () =>
       jsonResponse({
         choices: [
           {

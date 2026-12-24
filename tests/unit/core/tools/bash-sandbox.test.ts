@@ -17,6 +17,7 @@ import type {
 import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { ShellService } from "../../../../src/backend/core/tools/shell.service";
 import { removeDir, tempDir } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 interface ConfinementCall {
   argv: string[];

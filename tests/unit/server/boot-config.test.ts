@@ -5,6 +5,7 @@ import {
   newReport,
   submitReport,
 } from "../core/tools/support";
+import { describe } from "vitest";
 
 interface Failure {
   name?: string;

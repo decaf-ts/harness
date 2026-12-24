@@ -13,6 +13,7 @@ import {
   turnBoundaryState,
   type TurnTailEvent,
 } from "../../../../src/backend/core/session/turnTracking";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function event(
   type: string,

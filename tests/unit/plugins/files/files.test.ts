@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { indexWorkspace } from "../../../../plugins/files/src/files";
 import { FilesSearchError } from "../../../../plugins/files/src/errors";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const BASE_OPTIONS = {
   maxFiles: 5000,

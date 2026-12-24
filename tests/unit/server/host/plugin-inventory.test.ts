@@ -4,6 +4,7 @@ import {
   type HostPluginInventorySnapshot,
 } from "../../../../src/backend/server/host/PluginInventoryService";
 import type { PluginStatus } from "../../../../src/backend/plugins/types";
+import { describe, it, expect } from "vitest";
 
 const STATUSES: readonly PluginStatus[] = [
   {

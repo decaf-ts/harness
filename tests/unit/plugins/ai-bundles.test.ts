@@ -18,6 +18,7 @@ import runnersBundle, {
 } from "../../../plugins/runners/src/index";
 import usageBundle, { USAGE_PAGE_ID } from "../../../plugins/usage/src/index";
 import { nextTick } from "../core/helpers";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 interface Contribution {
   kind: string;
@@ -317,7 +318,7 @@ describe("AI plugin bundles (unit)", () => {
       const effects: Array<() => void> = [];
       aiBundle.register({
         bus,
-        sessions: { append: jest.fn(async () => undefined) },
+        sessions: { append: vi.fn(async () => undefined) },
         context: new Context(),
         effect: (disposer: () => void) => effects.push(disposer),
       } as unknown as BundleContext);
@@ -336,7 +337,7 @@ describe("AI plugin bundles (unit)", () => {
       const effects2: Array<() => void> = [];
       aiBundle.register({
         bus: bus2,
-        sessions: { append: jest.fn(async () => undefined) },
+        sessions: { append: vi.fn(async () => undefined) },
         context: new Context(),
         effect: (disposer: () => void) => effects2.push(disposer),
       } as unknown as BundleContext);

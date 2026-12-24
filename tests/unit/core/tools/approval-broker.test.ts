@@ -15,6 +15,7 @@ import {
   type ToolPipelineContext,
 } from "../../../../src/backend/core/tools/pipeline";
 import { HarnessPluginsTool } from "../../../../src/backend/plugins/tools/harness-plugins.tool";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 class ProbeApprovalTool extends Tool {
   readonly name = "probe_approval_tool";

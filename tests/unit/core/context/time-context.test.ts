@@ -16,6 +16,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 describe("TimeContextService", () => {
   const reporter = installReporter("unit-context-time");

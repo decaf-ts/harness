@@ -7,6 +7,7 @@ import {
   splitApiKeys,
 } from "../../../../plugins/modlens/src/providers/api-keys";
 import { ModlensProviderError } from "../../../../plugins/modlens/src/errors";
+import { describe, it, expect } from "vitest";
 
 describe("modlens api key splitting", () => {
   it("splits comma separated keys, trims them and drops empty entries", () => {

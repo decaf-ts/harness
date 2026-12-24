@@ -9,6 +9,7 @@ import {
   createTestProvider,
   type MemoryUnit,
 } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const SECRET_FIELD_KEY = "accessToken";
 const SECRET_REFERENCE = "vault://memory/test#accessToken";

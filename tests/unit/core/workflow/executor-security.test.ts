@@ -8,6 +8,7 @@ import type {
   WorkflowDocument,
 } from "../../../../src/backend/core/workflow/types";
 import { WorkflowValidationError } from "../../../../src/backend/core/workflow/errors";
+import { describe, it, expect, afterEach, vi, type Mock } from "vitest";
 
 function block(
   id: string,
@@ -48,12 +49,12 @@ function gateDocument(): WorkflowDocument {
 function stubLlm(text = "llm-output"): {
   provider: string;
   modelName: string;
-  stream: jest.Mock;
+  stream: Mock;
 } {
   return {
     provider: "deepseek",
     modelName: "deepseek-chat",
-    stream: jest.fn(async (_request: unknown, onChunk: any) => {
+    stream: vi.fn(async (_request: unknown, onChunk: any) => {
       onChunk({ type: "text-delta", text });
       return {
         message: { id: "m", role: "assistant", content: text },
@@ -65,9 +66,9 @@ function stubLlm(text = "llm-output"): {
   };
 }
 
-function stubCost(): WorkflowCostSink & { record: jest.Mock } {
+function stubCost(): WorkflowCostSink & { record: Mock } {
   return {
-    record: jest.fn((input: any) => ({
+    record: vi.fn((input: any) => ({
       totalCost: 0.25,
       inputCost: 0.1,
       outputCost: 0.15,
@@ -76,7 +77,7 @@ function stubCost(): WorkflowCostSink & { record: jest.Mock } {
       outputTokens: input.usage?.outputTokens ?? 0,
       priceKnown: true,
     })),
-  } as WorkflowCostSink & { record: jest.Mock };
+  } as WorkflowCostSink & { record: Mock };
 }
 
 describe("executeWorkflow human gate is fail-closed (M-1)", () => {
@@ -288,7 +289,7 @@ describe("executeWorkflow reserved node ids (F-1)", () => {
   it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])(
     "rejects a human gate id %s instead of silently skipping the gate",
     async (humanId) => {
-      const emit = jest.fn();
+      const emit = vi.fn();
       await expect(
         executeWorkflow(gateDocument(humanId), {
           input: "x",

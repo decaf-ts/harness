@@ -18,6 +18,7 @@ import {
   OpenWithValidationError,
 } from "../../../../plugins/open-with/src/shared/errors.js";
 import { MemoryFs, desktopEntry } from "./support.js";
+import { describe, test, expect } from "vitest";
 
 const HOME = "/home/tester";
 const ENV = {

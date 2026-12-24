@@ -12,6 +12,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("WorkspaceDirectoryPicker (real directories)", () => {
   const reporter = installReporter("unit-workspace-picker");

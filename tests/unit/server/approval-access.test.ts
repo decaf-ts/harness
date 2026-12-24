@@ -9,6 +9,7 @@ import { ApprovalAccessService } from "../../../src/backend/server/auth/approval
 import { memoryVault } from "../support/memory-vault";
 import { WorkspaceSettingsService } from "../../../plugins/workspaces/src/backend/services/WorkspaceSettingsService";
 import { WorkspaceSettings } from "../../../plugins/workspaces/src/shared/models/WorkspaceSettings";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi, type MockInstance } from "vitest";
 
 const CONFIG = resolveApprovalAccessConfig({
   HARNESS__APPROVAL__TOKEN: "approval-secret",
@@ -180,7 +181,7 @@ describe("ApprovalAccessService without a configured credential", () => {
   const pinned = (pin: string) => ({ "x-harness-approval-pin": pin });
   let settings: WorkspaceSettingsService;
   let vault: ReturnType<typeof memoryVault>;
-  let lookup: jest.SpyInstance;
+  let lookup: MockInstance;
   let service: ApprovalAccessService;
 
   const listening = (host: string) => {
@@ -200,7 +201,7 @@ describe("ApprovalAccessService without a configured credential", () => {
     settings = new WorkspaceSettingsService();
     vault = memoryVault();
     const get = Service.get.bind(Service);
-    lookup = jest.spyOn(Service, "get").mockImplementation(((key: any) => {
+    lookup = vi.spyOn(Service, "get").mockImplementation(((key: any) => {
       if (key === "harness-workspace-settings") return settings;
       if (key === "harness-secret-store") return vault;
       if (key === "harness-settings") return { get: async () => ({ values: {} }) };
@@ -325,7 +326,7 @@ describe("ApprovalAccessService without a configured credential", () => {
     await settings.setPin({ enabled: false, currentPin: PIN });
     await expect(settings.verifyPin(PIN)).resolves.toBeUndefined();
     // The service is one for the whole file: the pause is made in the past, so it ends with this test.
-    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() - 120_000);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() - 120_000);
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await expect(settings.verifyPin("0000")).rejects.toMatchObject({ code: 401 });
     }

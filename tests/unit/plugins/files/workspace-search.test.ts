@@ -8,6 +8,7 @@ import {
 } from "../../../../plugins/files/src/backend/workspace-search";
 import { WorkspaceSearchTimeoutError } from "../../../../plugins/files/src/shared/errors";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, test, expect, afterEach } from "vitest";
 
 const DEFAULT_QUERY = {
   query: "",

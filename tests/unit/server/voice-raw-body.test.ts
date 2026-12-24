@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { removeDir } from "../core/tools/support";
 import { request, serverUrl } from "../../integration/server/server-support";
 import { bootHarnessFromLib } from "../../integration/server/terminal-server-support";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
 const TOKEN = "voice-raw-body-token";
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-voice-raw-home-"));
@@ -16,7 +17,7 @@ process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 /** 600 seconds of 16 kHz mono PCM16. */
 const MOST = 19_200_000;

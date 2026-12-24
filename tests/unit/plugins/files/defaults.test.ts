@@ -20,6 +20,7 @@ import type {
   AtFileSettings,
   FileIgnoreRuleInput,
 } from "../../../../plugins/files/src/contracts";
+import { describe, it, expect } from "vitest";
 
 function settings(
   overrides: Partial<AtFileSettings> = {}

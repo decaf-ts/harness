@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = join(__dirname, "../../../..");
 const UI = join(ROOT, "plugins/browser/src/ui");

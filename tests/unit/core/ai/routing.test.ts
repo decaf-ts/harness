@@ -12,6 +12,7 @@ import type {
   LlmModelProviderDescriptor,
   LlmSelection,
 } from "../../../../src/backend/core/ai/models";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const provider = (
   id: string,
@@ -55,7 +56,7 @@ describe("LlmRoutingService (unit)", () => {
       frames.push(payload);
     });
     sessions = {
-      append: jest.fn(
+      append: vi.fn(
         async (sessionId: string, type: string, payload: any) => {
           appended.push({ sessionId, type, payload });
           return payload;

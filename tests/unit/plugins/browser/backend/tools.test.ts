@@ -9,6 +9,7 @@ import type { IBrowserTool, IBrowserToolOutput } from "../../../../../plugins/br
 import { registerBrowserTools } from "../../../../../plugins/browser/src/backend/tools/register";
 import { DEFAULT_BROWSER_SETTINGS, type IBrowserSettings } from "../../../../../plugins/browser/src/shared/index";
 import { FakeDriver, type FakePage, launchConfig, type Reply, shopPage } from "./fakes";
+import { describe, it, expect, afterAll } from "vitest";
 
 const SHOP = "http://shop.test/";
 const TOOL_NAMES = [

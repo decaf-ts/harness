@@ -4,16 +4,17 @@ import { APPROVAL_ACCESS_SERVICE_KEY } from "@decaf-ts/harness-plugin-sdk/shared
 import { ApprovalsController } from "../../../../src/backend/server/controllers/approvals.controller";
 import type { ApprovalDecision } from "../../../../src/backend/core/tools/ApprovalBrokerService";
 import { HarnessError } from "../../../../src/shared/errors";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock, type MockInstance } from "vitest";
 
 interface BrokerStub {
-  pending: jest.Mock;
-  get: jest.Mock;
-  respond: jest.Mock;
+  pending: Mock;
+  get: Mock;
+  respond: Mock;
 }
 
 interface AccessStub {
-  verify: jest.Mock;
-  issueSession: jest.Mock;
+  verify: Mock;
+  issueSession: Mock;
 }
 
 describe("ApprovalsController decision metadata hardening (SAA-4899/SAA-4904)", () => {
@@ -21,34 +22,34 @@ describe("ApprovalsController decision metadata hardening (SAA-4899/SAA-4904)", 
   let broker: BrokerStub;
   let access: AccessStub;
   let storedDecision: ApprovalDecision | undefined;
-  let getSpy: jest.SpyInstance;
+  let getSpy: MockInstance;
 
   const headers = { "x-harness-approval-token": "unit-approval-token" } as any;
 
   beforeEach(() => {
     storedDecision = undefined;
     broker = {
-      pending: jest.fn(() => []),
-      get: jest.fn((id: string) => ({
+      pending: vi.fn(() => []),
+      get: vi.fn((id: string) => ({
         id,
         status: storedDecision?.approved ? "approved" : "rejected",
         request: { id, tool: "probe", args: {} },
         ...(storedDecision ? { decision: storedDecision } : {}),
       })),
-      respond: jest.fn(async (id: string, decision: ApprovalDecision) => {
+      respond: vi.fn(async (id: string, decision: ApprovalDecision) => {
         storedDecision = { ...decision, id };
         return storedDecision;
       }),
     };
     access = {
-      verify: jest.fn(() => ({
+      verify: vi.fn(() => ({
         allowed: true,
         actor: "verified-human",
         via: "approval-token",
       })),
-      issueSession: jest.fn(),
+      issueSession: vi.fn(),
     };
-    getSpy = jest.spyOn(Service, "get").mockImplementation((key: any) => {
+    getSpy = vi.spyOn(Service, "get").mockImplementation((key: any) => {
       if (key === "harness-approval-broker") return broker as any;
       if (key === APPROVAL_ACCESS_SERVICE_KEY) return access as any;
       throw new Error(`Unexpected service lookup: ${String(key)}`);
@@ -58,7 +59,7 @@ describe("ApprovalsController decision metadata hardening (SAA-4899/SAA-4904)", 
 
   afterEach(() => {
     getSpy.mockRestore();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it.each([
@@ -70,7 +71,7 @@ describe("ApprovalsController decision metadata hardening (SAA-4899/SAA-4904)", 
     "ignores a client-supplied %s at timestamp and records server time",
     async (_label, clientAt) => {
       const serverNow = 1_700_000_000_123;
-      const nowSpy = jest.spyOn(Date, "now").mockReturnValue(serverNow);
+      const nowSpy = vi.spyOn(Date, "now").mockReturnValue(serverNow);
       try {
         await controller.respond(
           "approval-timestamp-1",
@@ -93,7 +94,7 @@ describe("ApprovalsController decision metadata hardening (SAA-4899/SAA-4904)", 
 
   it("derives the actor from verified approval access and ignores a spoofed client actor", async () => {
     const serverNow = 1_700_000_100_000;
-    const nowSpy = jest.spyOn(Date, "now").mockReturnValue(serverNow);
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(serverNow);
     try {
       await controller.respond(
         "approval-actor-1",
@@ -116,7 +117,7 @@ describe("ApprovalsController decision metadata hardening (SAA-4899/SAA-4904)", 
 
   it("accepts a reason at the 512-character bound and records it", async () => {
     const serverNow = 1_700_000_200_000;
-    const nowSpy = jest.spyOn(Date, "now").mockReturnValue(serverNow);
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(serverNow);
     const reason = "r".repeat(512);
     try {
       const snapshot = await controller.respond(

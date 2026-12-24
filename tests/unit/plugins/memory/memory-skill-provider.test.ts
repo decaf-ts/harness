@@ -6,6 +6,7 @@ import {
 } from "../../../../plugins/memory/src/skill/MemorySkillProvider";
 import { SkillRegistryService } from "../../../../src/backend/core/skills/SkillRegistryService";
 import { bootMemoryUnit, type MemoryUnit } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const ALPHA = "# Alpha skill\n\nalpha body line";
 const BETA = "# Beta skill\n\nbeta body line";

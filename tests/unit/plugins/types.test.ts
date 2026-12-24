@@ -4,6 +4,7 @@ import {
   isHarnessBundle,
   isHarnessProfile,
 } from "../../../src/backend/plugins/types";
+import { describe, it, expect } from "vitest";
 
 describe("plugin type guards", () => {
   describe("isHarnessBundle", () => {

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { describe, it, expect, beforeEach, afterEach, afterAll } from "vitest";
 
 const ENV = [
   "HARNESS__LLM__PROVIDER",

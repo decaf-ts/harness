@@ -11,6 +11,7 @@ import {
 } from "../../../../src/backend/core/llm/LlmRetryPolicy";
 import { HarnessError } from "../../../../src/shared/errors";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
+import { describe, it, expect } from "vitest";
 
 describe("resolveRetryPolicy", () => {
   it("resolves immutable normal defaults", () => {

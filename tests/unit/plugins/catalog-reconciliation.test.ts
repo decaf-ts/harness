@@ -18,6 +18,7 @@ import {
 } from "@decaf-ts/integrations/plugins/sdk";
 import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { describe, it, expect } from "vitest";
 
 const PLUGIN = "reconciliation-plugin";
 

@@ -15,6 +15,7 @@ import {
 import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { Tool, type ToolExecutionContext, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import type { SessionEvent } from "../../../../src/shared/session/models";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 class PingTool extends Tool {
   override readonly name = "ping";
@@ -150,7 +151,7 @@ describe("AgentLoopService turn stop decision", () => {
   });
 
   it("ends after the default cap of forced continuations", async () => {
-    const warning = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const responses = Array.from(
       { length: DEFAULT_MAX_STOP_CONTINUATIONS + 2 },
       (_value, index) => ({ text: `answer ${index}`, finishReason: "stop" })

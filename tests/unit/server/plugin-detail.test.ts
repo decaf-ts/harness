@@ -14,6 +14,7 @@ import { buildPluginDetail } from "../../../src/backend/server/controllers/plugi
 import type { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import type { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import type { PluginStatus } from "../../../src/backend/plugins/types";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const SK_TOKEN = `sk-${"tokenredaction0123456789abcdef".slice(0, 24)}`;
 

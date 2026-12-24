@@ -11,6 +11,7 @@ import {
   seedRepo,
   type Workspaces,
 } from "./git-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 /** An executable that leaves a marker when something runs it. */
 async function trap(dir: string, name: string): Promise<string> {

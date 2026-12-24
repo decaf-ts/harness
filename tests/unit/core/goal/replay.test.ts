@@ -14,6 +14,7 @@ import {
   userMessageEvent,
   type GoalHarness,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const ref = (goal: { id: string; revision: number }) => ({
   id: goal.id,

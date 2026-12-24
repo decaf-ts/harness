@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const HARNESS_ROOT = resolve(__dirname, "../../..");
 const WITH_AI = "@decaf-ts/with-ai";

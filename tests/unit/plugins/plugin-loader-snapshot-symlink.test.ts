@@ -21,6 +21,7 @@ import type {
 } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import { resetPluginLoader } from "./wp2-support";
+import { describe, it, expect } from "vitest";
 
 const PLUGIN_NAME = "snapshot-symlink-plugin";
 

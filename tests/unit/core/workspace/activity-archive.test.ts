@@ -23,6 +23,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 function registerActivityProvider(
   bus: EventBus,

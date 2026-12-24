@@ -34,8 +34,9 @@ import {
   toolCall,
   waitFor,
 } from "./support";
+import { describe, beforeEach, afterEach, vi } from "vitest";
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 const PROCESS_OWNER = "unit-tool-deadline-owner";
 

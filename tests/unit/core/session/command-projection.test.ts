@@ -5,6 +5,7 @@ import {
 } from "../../../../src/shared/commands/types";
 import { projectSessionCommands } from "../../../../src/shared/session/projections";
 import type { SessionEvent } from "../../../../src/shared/session/models";
+import { describe, it, expect } from "vitest";
 
 function event(
   seq: number,

@@ -1,35 +1,36 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { EvalsController } from "../../../../src/backend/server/controllers/evals.controller";
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from "vitest";
 
 type HarnessEvalService = ReturnType<typeof createService>;
 
 function createService() {
   return {
-    listSuites: jest.fn((...args: any[]) => ({ call: "listSuites", args })),
-    createSuite: jest.fn((...args: any[]) => ({ call: "createSuite", args })),
-    comparePrompt: jest.fn((...args: any[]) => ({ call: "comparePrompt", args })),
-    run: jest.fn((...args: any[]) => ({ call: "run", args })),
-    listRuns: jest.fn((...args: any[]) => ({ call: "listRuns", args })),
-    listCases: jest.fn((...args: any[]) => ({ call: "listCases", args })),
-    freezeDataset: jest.fn((...args: any[]) => ({ call: "freezeDataset", args })),
-    getRun: jest.fn((...args: any[]) => ({ call: "getRun", args })),
-    listResults: jest.fn((...args: any[]) => ({ call: "listResults", args })),
-    getSuite: jest.fn((...args: any[]) => ({ call: "getSuite", args })),
-    updateSuite: jest.fn((...args: any[]) => ({ call: "updateSuite", args })),
-    removeSuite: jest.fn((...args: any[]) => ({ call: "removeSuite", args })),
+    listSuites: vi.fn((...args: any[]) => ({ call: "listSuites", args })),
+    createSuite: vi.fn((...args: any[]) => ({ call: "createSuite", args })),
+    comparePrompt: vi.fn((...args: any[]) => ({ call: "comparePrompt", args })),
+    run: vi.fn((...args: any[]) => ({ call: "run", args })),
+    listRuns: vi.fn((...args: any[]) => ({ call: "listRuns", args })),
+    listCases: vi.fn((...args: any[]) => ({ call: "listCases", args })),
+    freezeDataset: vi.fn((...args: any[]) => ({ call: "freezeDataset", args })),
+    getRun: vi.fn((...args: any[]) => ({ call: "getRun", args })),
+    listResults: vi.fn((...args: any[]) => ({ call: "listResults", args })),
+    getSuite: vi.fn((...args: any[]) => ({ call: "getSuite", args })),
+    updateSuite: vi.fn((...args: any[]) => ({ call: "updateSuite", args })),
+    removeSuite: vi.fn((...args: any[]) => ({ call: "removeSuite", args })),
   };
 }
 
 describe("EvalsController", () => {
   let service: HarnessEvalService;
-  let getSpy: jest.SpyInstance;
+  let getSpy: MockInstance;
   const context = { id: "request-context" } as any;
   const controller = new EvalsController(context);
 
   beforeEach(() => {
     service = createService();
-    getSpy = jest.spyOn(Service, "get").mockReturnValue(service as any);
+    getSpy = vi.spyOn(Service, "get").mockReturnValue(service as any);
   });
 
   afterEach(() => {

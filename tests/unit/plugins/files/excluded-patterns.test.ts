@@ -2,6 +2,7 @@ import {
   compileExcludedPatterns,
   excludedPatternProblem,
 } from "../../../../plugins/files/src/shared/excluded-patterns";
+import { describe, it, expect } from "vitest";
 
 const hidden = (patterns: readonly unknown[], path: string): boolean =>
   compileExcludedPatterns(patterns)(path, path.split("/").pop() as string);

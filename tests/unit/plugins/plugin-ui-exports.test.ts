@@ -15,6 +15,7 @@ import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import { TerminalSettings } from "@decaf-ts/harness-terminal/ui";
 import { WorkflowSettings } from "@decaf-ts/harness-workflow/ui";
+import { describe, it, expect } from "vitest";
 
 interface UiExportCase {
   plugin: string;

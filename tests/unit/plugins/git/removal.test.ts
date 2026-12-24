@@ -14,6 +14,7 @@ import {
   seedRepo,
   type Workspaces,
 } from "./git-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("removing a managed worktree loses only what the caller accepted", () => {
   let workspaces: Workspaces;

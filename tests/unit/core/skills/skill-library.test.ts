@@ -21,6 +21,7 @@ import {
   skillLibraryRoot,
 } from "../../../../src/backend/core/skills/SkillLibrary";
 import { SkillFsProvider, parseFrontmatter } from "../../../../src/backend/core/skills/SkillFsProvider";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const previousHome = process.env.HOME;
 let home = "";

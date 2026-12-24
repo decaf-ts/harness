@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
 import { bootInteractionUnit } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("InteractionService durable approvals (filesystem reload)", () => {
   let root = "";

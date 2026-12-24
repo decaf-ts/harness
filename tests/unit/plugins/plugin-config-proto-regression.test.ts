@@ -5,6 +5,7 @@ import {
   mergePluginConfig,
   validatePluginConfig,
 } from "../../../src/backend/plugins/config";
+import { describe, it, expect } from "vitest";
 
 const FORBIDDEN_KEYS = ["__proto__", "prototype", "constructor"] as const;
 

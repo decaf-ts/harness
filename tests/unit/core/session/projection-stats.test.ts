@@ -10,6 +10,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe } from "vitest";
 
 const SESSION_ID = "stats-session";
 

@@ -13,6 +13,19 @@ import {
 import { LlmServiceError } from "../../../../src/shared/errors";
 import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
 import { LLM_PROVIDER_CONTRIBUTION_KIND } from "../../../../src/shared/llm/decorators";
+import { Injectables } from "@decaf-ts/injectable-decorators";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+async function withIsolatedModules<T>(fn: () => Promise<T>): Promise<T> {
+  const registry = Injectables.getRegistry();
+  Injectables.reset();
+  vi.resetModules();
+  try {
+    return await fn();
+  } finally {
+    Injectables.setRegistry(registry);
+  }
+}
 
 const ENV_KEYS = [
   "HARNESS__LLM__PROVIDER",
@@ -117,7 +130,7 @@ describe("LlmSelector", () => {
     process.env.HARNESS__LLM__PROVIDER = "custom";
     process.env.HARNESS__LLM__MODEL = "pdm";
     try {
-      await jest.isolateModulesAsync(async () => {
+      await withIsolatedModules(async () => {
         const { LlmSelector: Fresh } = await import(
           "../../../../src/backend/core/llm/LlmSelector"
         );
@@ -155,7 +168,7 @@ describe("LlmSelector", () => {
     process.env.HARNESS__LLM__PROVIDER = "custom";
     process.env.HARNESS__LLM__MODEL = "selection-model";
     try {
-      await jest.isolateModulesAsync(async () => {
+      await withIsolatedModules(async () => {
         const { LlmSelector: Fresh } = await import(
           "../../../../src/backend/core/llm/LlmSelector"
         );
@@ -198,7 +211,7 @@ describe("LlmSelector", () => {
     process.env.HARNESS__LLM__PROVIDER = "custom";
     process.env.HARNESS__LLM__MODEL = "pdm";
     try {
-      await jest.isolateModulesAsync(async () => {
+      await withIsolatedModules(async () => {
         const { LlmSelector: Fresh } = await import(
           "../../../../src/backend/core/llm/LlmSelector"
         );
@@ -236,7 +249,7 @@ describe("LlmSelector", () => {
     process.env.HARNESS__LLM__PROVIDER = "custom";
     process.env.HARNESS__LLM__MODEL = "pdm";
     try {
-      await jest.isolateModulesAsync(async () => {
+      await withIsolatedModules(async () => {
         const { LlmSelector: Fresh } = await import(
           "../../../../src/backend/core/llm/LlmSelector"
         );
@@ -264,7 +277,7 @@ describe("LlmSelector", () => {
     delete process.env.HARNESS__LLM__MODEL;
     delete process.env.LLM__MODEL;
     try {
-      await jest.isolateModulesAsync(async () => {
+      await withIsolatedModules(async () => {
         const { LlmSelector: Fresh } = await import(
           "../../../../src/backend/core/llm/LlmSelector"
         );

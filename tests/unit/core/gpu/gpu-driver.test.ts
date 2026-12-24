@@ -7,6 +7,7 @@ import { ExternalInstallerService } from "../../../../src/backend/core/externals
 import { parseLspci, parseNvidiaSmi } from "../../../../src/backend/core/gpu/detect";
 import { GpuDriverService } from "../../../../src/backend/core/gpu/GpuDriverService";
 import type { GpuChoice, GpuConsumer } from "../../../../src/backend/core/gpu/types";
+import { describe, it, expect, beforeEach, beforeAll, afterAll } from "vitest";
 
 const home = mkdtempSync(join(tmpdir(), "harness-gpu-"));
 const installer = new ExternalInstallerService();

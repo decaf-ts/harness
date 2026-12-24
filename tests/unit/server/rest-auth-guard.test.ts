@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRestAuthGuard } from "../../../src/backend/server/bootstrap";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
 interface FakeResponse {
   statusCode: number;
@@ -59,9 +60,9 @@ function run(
     next: (error?: unknown) => void
   ) => void,
   req: IncomingMessage
-): { status: number; next: jest.Mock; response: FakeResponse } {
+): { status: number; next: Mock; response: FakeResponse } {
   const response = fakeResponse();
-  const next = jest.fn();
+  const next = vi.fn();
   guard(req, response as unknown as ServerResponse, next);
   return { status: response.statusCode, next, response };
 }

@@ -12,6 +12,7 @@ import {
   seedRepo,
   type Workspaces,
 } from "./git-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("the checkout must contain the folder of the workspace", () => {
   let workspaces: Workspaces;

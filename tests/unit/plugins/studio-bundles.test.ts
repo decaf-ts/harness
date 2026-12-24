@@ -9,6 +9,7 @@ import studioWorkflowsBundle, {
   BLOCK_INSPECTOR_ID,
   WORKFLOWS_PAGE_ID,
 } from "../../../plugins/studio-workflows/src/index";
+import { describe, it, expect } from "vitest";
 
 interface Contribution {
   kind: string;

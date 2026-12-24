@@ -17,6 +17,7 @@ import {
   type CommandDispatcherDependencies,
 } from "../../../src/backend/server/services/CommandDispatcherService";
 import { SessionNotFoundError } from "../../../src/shared/errors";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
 interface Contribution {
   kind: string;
@@ -37,7 +38,7 @@ interface Harness {
   contributions: Contribution[];
   events: EventRecord[];
   historyEvents: Array<{ seq: number; type: string; payload: Record<string, any> }>;
-  sessions: { append: jest.Mock; getSession: jest.Mock; history: jest.Mock };
+  sessions: { append: Mock; getSession: Mock; history: Mock };
   setStatuses(
     statuses: Array<{ id?: string; name?: string; enabled?: boolean }>
   ): void;
@@ -54,17 +55,17 @@ function harness(extra: Partial<CommandDispatcherDependencies> = {}): Harness {
     payload: Record<string, any>;
   }> = [];
   const sessions = {
-    append: jest.fn(
+    append: vi.fn(
       async (sessionId: string, type: string, payload: Record<string, any>) => {
         events.push({ sessionId, type, payload });
         return { sessionId, type, payload };
       }
     ),
-    getSession: jest.fn(async (sessionId: string) => {
+    getSession: vi.fn(async (sessionId: string) => {
       if (sessionId !== "session-known") throw new Error("missing session");
       return { sessionId };
     }),
-    history: jest.fn(async (sessionId: string) =>
+    history: vi.fn(async (sessionId: string) =>
       sessionId === "session-known"
         ? historyEvents.map((event) => ({ ...event, sessionId, ts: 0 }))
         : []
@@ -746,7 +747,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
         input: { hint: "files", attachments: true },
       })
     );
-    const plain = jest.fn(() => ({ kind: "success", text: "ok" }));
+    const plain = vi.fn(() => ({ kind: "success", text: "ok" }));
     let received: readonly unknown[] = [];
     register(unit, "demo.plain", plain);
     register(unit, "demo.files", ({ attachments }) => {

@@ -14,6 +14,7 @@ import {
 } from "../../../src/backend/core/events/EventBus";
 import { SessionNotFoundError } from "../../../src/shared/errors";
 import { captureRejection, nextTick } from "./helpers";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 describe("SessionLogService (RAM adapter)", () => {
   let bus: EventBus;
@@ -280,7 +281,7 @@ describe("SessionLogService (RAM adapter)", () => {
         events: { create: (...args: any[]) => Promise<SessionEvent> };
       }
     ).events;
-    const create = jest.spyOn(events, "create");
+    const create = vi.spyOn(events, "create");
     create.mockRejectedValueOnce(new Error("simulated persistence failure"));
     try {
       await expect(

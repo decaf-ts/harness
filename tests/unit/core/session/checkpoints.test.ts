@@ -28,6 +28,7 @@ import {
   tempDir,
   toolCall,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 function asCheckpoints(events: readonly SessionEvent[]): SessionCheckpoint[] {
   const checkpoints: SessionCheckpoint[] = [];

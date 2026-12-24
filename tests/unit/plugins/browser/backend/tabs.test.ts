@@ -8,6 +8,7 @@ import {
 } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
 import { BrowserTabService, storableAddress } from "../../../../../plugins/browser/src/backend/services/BrowserTabService";
 import { eventually, FakeDriver, launchConfig } from "./fakes";
+import { describe, it, expect, vi } from "vitest";
 
 new RamAdapter({ user: "harness" }, "ram");
 
@@ -161,7 +162,7 @@ describe("stored browser tabs", () => {
       graceMs: 1000,
       resolveHost: async () => ["93.184.216.34"],
     });
-    const close = jest.fn();
+    const close = vi.fn();
     registry.attach("v", { send: () => true, close, onDrain: () => () => undefined }, { sessionId: "i" });
     const opening = registry.open("v", { t: "open", url: "http://site.test/", w: 800, h: 600, dpr: 1 });
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -177,7 +178,7 @@ describe("stored browser tabs", () => {
   it("are not closed past the limit while their page cannot say whether it is busy", async () => {
     const { service, open } = runtime({ maxTabs: 1, viewed: (sessionId) => sessionId === "k" });
     const tab = await open("j", "https://site.test/j");
-    jest.spyOn(tab.page, "evaluate").mockRejectedValue(new Error("Execution context was destroyed"));
+    vi.spyOn(tab.page, "evaluate").mockRejectedValue(new Error("Execution context was destroyed"));
     await open("k", "https://site.test/k");
     await service.trim();
     expect(await stored("j")).toHaveLength(1);

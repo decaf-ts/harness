@@ -13,6 +13,7 @@ import {
 } from "../../../../src/backend/core/scoping/scope";
 import { ScopeError } from "../../../../src/backend/core/scoping/errors";
 import { DEFAULT_ORGANIZATION_ID } from "../../../../src/backend/core/scoping/models";
+import { describe, it, expect } from "vitest";
 
 function thrown(fn: () => unknown): ScopeError {
   try {
@@ -150,7 +151,7 @@ describe("scoping scope validators", () => {
     expect(error.message).not.toContain(secret);
   });
 
-  it.failing(
+  it.fails(
     "KNOWN GAP: a space right after the secretRef: prefix canonicalizes instead of rejecting",
     () => {
       expect(validateSecretRef("secretRef: GITHUB_TOKEN ")).toBe(

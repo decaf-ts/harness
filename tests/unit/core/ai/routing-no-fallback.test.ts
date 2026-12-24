@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { LlmRoutingService } from "../../../../src/backend/core/ai/routing/LlmRoutingService";
 import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("LlmRoutingService and an error that must not be tried elsewhere", () => {
   let dispose: () => void;

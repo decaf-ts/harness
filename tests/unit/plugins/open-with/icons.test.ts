@@ -5,6 +5,7 @@
 import { resolveAppIcon } from "../../../../plugins/open-with/src/backend/icons.js";
 import type { DiscoveredApp } from "../../../../plugins/open-with/src/backend/discovery.js";
 import { MemoryFs } from "./support.js";
+import { describe, test, expect } from "vitest";
 
 function app(iconPath: string | null): DiscoveredApp {
   return {

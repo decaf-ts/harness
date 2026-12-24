@@ -10,6 +10,7 @@ import type {
   LedgerReference,
   WorkspaceChange,
 } from "../../../../src/backend/core/deliverables/types";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function tempDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), "harness-deliverable-ledger-"));

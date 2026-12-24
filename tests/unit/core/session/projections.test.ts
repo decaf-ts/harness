@@ -10,6 +10,7 @@ import {
   type TokenMeterRequestHeader,
 } from "../../../../src/shared/session/projections";
 import { buildRequestHeaderPayload } from "../../../../src/backend/core/agent/requestSnapshot";
+import { describe, it, expect } from "vitest";
 
 const SESSION_ID = "projection-session";
 

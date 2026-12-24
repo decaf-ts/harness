@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { setDefaultLlmCredentialResolver } from "../../../../src/backend/core/credentials";
 import { registerAdapters } from "../../../support/llm-adapters";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 
 /** One request that would have left the machine. */
 interface Sent {

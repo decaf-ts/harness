@@ -21,6 +21,7 @@ import type { ToolExecutionContext } from "../../../../src/backend/core/tools/To
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import { removeDir, tempDir } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function policyResolver(
   policy: SandboxExecutionPolicy

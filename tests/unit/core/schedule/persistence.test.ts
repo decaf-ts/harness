@@ -10,6 +10,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 const NOW = Date.UTC(2026, 0, 1, 0, 0, 0);
 const ONE_DAY = 86_400_000;

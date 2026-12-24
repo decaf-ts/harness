@@ -30,6 +30,7 @@ import {
   commandHost,
   type CommandSource,
 } from "../../../../src/backend/server/services/commandSource";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const alias = `commands-bundle-${randomUUID()}`;
 let root: string;

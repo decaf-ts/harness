@@ -7,6 +7,7 @@ import {
   type LlmProviderContribution,
 } from "../../../../src/shared/llm/decorators";
 import { LlmServiceError } from "../../../../src/shared/errors";
+import { describe, it, expect } from "vitest";
 
 class UndecoratedProvider {}
 

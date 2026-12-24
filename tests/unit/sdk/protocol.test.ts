@@ -14,6 +14,7 @@ import {
   isProtocolVersionCompatible,
   negotiateProtocolVersion,
 } from "../../../src/backend/sdk/protocol";
+import { describe } from "vitest";
 
 interface Frame {
   jsonrpc?: string;

@@ -10,6 +10,7 @@ import {
 import { LayeredMemoryService } from "../../../../plugins/memory/src/services/LayeredMemoryService";
 import { removeDir } from "../../core/tools/support";
 import { bootMemoryUnit, type MemoryUnit } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("LayeredMemoryService over a real RAM adapter", () => {
   let unit: MemoryUnit;

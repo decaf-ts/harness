@@ -9,6 +9,7 @@ import {
 import { SkillFsProvider } from "../../../../src/backend/core/skills/SkillFsProvider";
 import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const skillsRoot = join(process.cwd(), "plugins", "workflow", "skills");
 

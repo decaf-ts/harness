@@ -25,6 +25,7 @@ import {
   SDK_SERVER_NAME,
   TransportClosedError,
 } from "../../../src/backend/sdk/protocol";
+import { describe } from "vitest";
 
 interface Frame {
   jsonrpc?: string;

@@ -15,6 +15,7 @@ import {
   type FileWatchStream,
 } from "../../../../plugins/files/src/backend/services/FileWatchService";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, test, expect, beforeEach, afterEach } from "vitest";
 
 function resetService(key: string): void {
   const cache = (

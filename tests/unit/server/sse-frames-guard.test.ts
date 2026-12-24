@@ -22,8 +22,9 @@ import {
   tokensMatch,
 } from "../../../src/backend/server/auth/remote-method.guard";
 import { installReporter, newReport, submitReport } from "../core/tools/support";
+import { describe, vi } from "vitest";
 
-jest.setTimeout(20000);
+vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 });
 
 function event(
   sessionId: string,

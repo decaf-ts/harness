@@ -3,30 +3,31 @@ import { randomUUID } from "node:crypto";
 import * as os from "node:os";
 import { access, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { describe, it, expect, afterEach, vi, type Mock } from "vitest";
 
 // Replace only `rm` so a pre-fix run that reaches the delete call can never
 // remove a real path. The guard is expected to refuse before `rm` is invoked.
-jest.mock("node:fs/promises", () => {
-  const actual = jest.requireActual("node:fs/promises");
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
   return {
     ...actual,
-    rm: jest.fn(async () => {
+    rm: vi.fn(async () => {
       throw new Error("RESET_DELETE_WAS_ATTEMPTED");
     }),
   };
 });
 
 let mockHome = "";
-jest.mock("node:os", () => {
-  const actual = jest.requireActual("node:os");
+vi.mock("node:os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:os")>();
   return {
     ...actual,
     homedir: () => mockHome,
   };
 });
 
-const actualFs = jest.requireActual("node:fs/promises") as typeof import("node:fs/promises");
-const resetDelete = rm as unknown as jest.Mock;
+const actualFs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+const resetDelete = rm as unknown as Mock;
 
 const RESET_ENV = "HARNESS__RESET_DATA";
 
@@ -38,7 +39,7 @@ describe("F4 - --reset-data target guard", () => {
   const cleanup: string[] = [];
 
   afterEach(async () => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetDelete.mockClear();
     mockHome = "";
     delete process.env[RESET_ENV];
@@ -131,7 +132,7 @@ describe("F4 - --reset-data target guard", () => {
     const sentinel = join(data, "sentinel.txt");
     await writeFile(sentinel, "outside-allowed-roots");
     await symlink(important, join(fakeCwd, ".harness"));
-    jest.spyOn(process, "cwd").mockReturnValue(fakeCwd);
+    vi.spyOn(process, "cwd").mockReturnValue(fakeCwd);
 
     await expectRefusedWithoutDeleting(join(fakeCwd, ".harness", "data"));
     await expect(access(sentinel)).resolves.toBeUndefined();
@@ -149,7 +150,7 @@ describe("F4 - --reset-data target guard", () => {
     const homeLink = join(fakeCwd, "home-link");
     await symlink(important, homeLink);
     process.env.HARNESS__HOME = homeLink;
-    jest.spyOn(process, "cwd").mockReturnValue(fakeCwd);
+    vi.spyOn(process, "cwd").mockReturnValue(fakeCwd);
 
     await expectRefusedWithoutDeleting(join(homeLink, "data"));
     await expect(access(sentinel)).resolves.toBeUndefined();
@@ -167,7 +168,7 @@ describe("F4 - --reset-data target guard", () => {
     await writeFile(sentinel, "outside-allowed-roots");
     await symlink(important, join(linkBase, "link"));
     process.env.HARNESS__HOME = join(linkBase, "link", "home");
-    jest.spyOn(process, "cwd").mockReturnValue(fakeCwd);
+    vi.spyOn(process, "cwd").mockReturnValue(fakeCwd);
 
     await expectRefusedWithoutDeleting(
       join(process.env.HARNESS__HOME, "data")
@@ -184,7 +185,7 @@ describe("F4 - --reset-data target guard", () => {
     await mkdir(data, { recursive: true });
     const sentinel = join(data, "sentinel.txt");
     await writeFile(sentinel, "outside-allowed-roots");
-    jest.spyOn(process, "cwd").mockReturnValue(fakeCwd);
+    vi.spyOn(process, "cwd").mockReturnValue(fakeCwd);
 
     const candidates = [
       "/",
@@ -208,7 +209,7 @@ describe("F4 - --reset-data target guard", () => {
     const root = join(fakeCwd, ".harness", "data");
     await mkdir(root, { recursive: true });
     process.env.HARNESS__HOME = join(home, "decaf");
-    jest.spyOn(process, "cwd").mockReturnValue(fakeCwd);
+    vi.spyOn(process, "cwd").mockReturnValue(fakeCwd);
 
     const resolved = resolveHarnessBootConfig({
       persistence: { adapter: "fs", root },

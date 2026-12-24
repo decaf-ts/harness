@@ -9,6 +9,7 @@ import type {
   BindingScope,
   EffectiveCredentialBinding,
 } from "../../../../src/backend/core/scoping/models";
+import { describe, it, expect } from "vitest";
 
 const SECRET = "sk-resolved-live-secret";
 

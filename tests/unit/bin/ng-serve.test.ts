@@ -18,12 +18,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_PATH = join(REPO_ROOT, "bin", "ng-serve.mjs");
 const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 const holders: ChildProcess[] = [];
 

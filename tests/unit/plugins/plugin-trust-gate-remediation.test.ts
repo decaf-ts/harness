@@ -17,6 +17,7 @@ import type {
 } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import { resetPluginLoader } from "./wp2-support";
+import { describe, it, expect, afterEach, vi, type Mock } from "vitest";
 
 interface TrustGateHarness {
   loader: PluginLoaderService;
@@ -41,10 +42,10 @@ interface FakeResponse {
   headers: Record<string, string>;
   body?: unknown;
   ended: boolean;
-  status: jest.Mock;
-  setHeader: jest.Mock;
-  json: jest.Mock;
-  end: jest.Mock;
+  status: Mock;
+  setHeader: Mock;
+  json: Mock;
+  end: Mock;
 }
 
 function fakeResponse(): FakeResponse {
@@ -53,10 +54,10 @@ function fakeResponse(): FakeResponse {
     headersSent: false,
     headers: {},
     ended: false,
-    status: jest.fn(),
-    setHeader: jest.fn(),
-    json: jest.fn(),
-    end: jest.fn(),
+    status: vi.fn(),
+    setHeader: vi.fn(),
+    json: vi.fn(),
+    end: vi.fn(),
   };
   response.status.mockImplementation((code: number) => {
     response.statusCode = code;
@@ -83,9 +84,9 @@ async function dispatch(
   registry: PluginHttpRegistry,
   method: string,
   url: string
-): Promise<{ response: FakeResponse; next: jest.Mock }> {
+): Promise<{ response: FakeResponse; next: Mock }> {
   const response = fakeResponse();
-  const next = jest.fn((error?: unknown) => {
+  const next = vi.fn((error?: unknown) => {
     if (error) throw error;
     if (!response.headersSent && !response.ended) {
       response.status(404);

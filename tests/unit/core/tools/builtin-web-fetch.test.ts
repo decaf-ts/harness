@@ -7,6 +7,7 @@ import type { ToolExecutionContext } from "../../../../src/backend/core/tools/To
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import { installReporter, newReport, submitReport } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("built-in web_fetch tool against a loopback server", () => {
   const reporter = installReporter("unit-tool-web-fetch");

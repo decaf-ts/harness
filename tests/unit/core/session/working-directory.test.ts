@@ -19,6 +19,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("working-directory contract (real session log)", () => {
   const reporter = installReporter("unit-session-working-directory");

@@ -21,6 +21,7 @@ import {
   uniqueName,
   type Wp2Harness,
 } from "./wp2-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("HarnessRegistry service provider stack (WP2)", () => {
   const reporter = installReporter("unit-wp2-service-providers");

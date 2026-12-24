@@ -18,6 +18,7 @@ import {
 import { SpillStore } from "../../../../src/backend/core/tools/SpillStore";
 import type { ToolResult } from "../../../../src/backend/core/tools/Tool";
 import { ProbeTool, removeDir, tempDir, toolCall } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const BIG = "abcdefghij".repeat(400);
 

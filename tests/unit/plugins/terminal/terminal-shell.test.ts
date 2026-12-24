@@ -13,6 +13,7 @@ import {
   isHarnessConfigurationVariable,
 } from "../../../../plugins/terminal/src/backend/pty/environment";
 import { trimTranscript } from "../../../../plugins/terminal/src/backend/pty/transcript";
+import { describe, it, expect } from "vitest";
 
 describe("terminal shell resolution", () => {
   it("C2 the shell and its arguments are resolved", () => {

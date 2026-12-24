@@ -8,6 +8,7 @@ import {
 } from "../../../../plugins/open-with/src/backend/discovery.js";
 import { OPEN_WITH_APP_ID_PATTERN } from "../../../../plugins/open-with/src/shared/contracts.js";
 import { MemoryFs, desktopEntry } from "./support.js";
+import { describe, test, expect } from "vitest";
 
 const HOME = "/home/tester";
 const ENV = {

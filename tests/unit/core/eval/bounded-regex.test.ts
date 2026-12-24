@@ -3,6 +3,7 @@ import {
   BoundedRegexExecutor,
   REGEX_TIMEOUT_MS,
 } from "../../../../src/backend/core/eval/bounded-regex";
+import { describe, it, expect, afterAll } from "vitest";
 
 describe("BoundedRegexExecutor", () => {
   const executor = new BoundedRegexExecutor();

@@ -15,6 +15,7 @@ import { OpenWithLaunchError } from "../../../../plugins/open-with/src/shared/er
 import { openCommandFor } from "../../../../plugins/files/src/backend/open.js";
 import { removeDir, tempDir } from "../../core/tools/support";
 import { MemoryFs, desktopEntry } from "./support.js";
+import { describe, test, expect } from "vitest";
 
 function linuxApp(exec: string, terminal = false): DiscoveredApp {
   return {

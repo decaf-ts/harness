@@ -5,6 +5,7 @@ import { FilePreviewService } from "../../../../plugins/files/src/backend/servic
 import "../../../../plugins/files/src/backend/services/FileOpenService";
 import { isFilesPreviewRequest } from "../../../../src/backend/plugins/PluginHttpRegistry";
 import { testWorkspace, type TestWorkspace } from "./content-support";
+import { describe, it, expect, afterEach, beforeAll, afterAll, vi } from "vitest";
 
 describe("HTML preview tickets", () => {
   let ws: TestWorkspace;
@@ -27,7 +28,7 @@ describe("HTML preview tickets", () => {
     await symlink(join(ws.outside, "out.txt"), join(ws.root, "site", "leak.txt"));
   });
   afterAll(() => ws.dispose());
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it("serves the file and its assets, above its folder too, under an unguessable ticket", async () => {
     const { url } = await service.issue(ws.id, { path: "site/my page.html" });
@@ -45,7 +46,7 @@ describe("HTML preview tickets", () => {
     const [ticket] = segments((await service.issue(ws.id, { path: "site/my page.html" })).url);
     await expect(service.open("", "site/css/a.css")).rejects.toMatchObject({ code: 404 });
     await expect(service.open("x".repeat(43), "site/css/a.css")).rejects.toMatchObject({ code: 404 });
-    jest.spyOn(Date, "now").mockReturnValue(Date.now() + 16 * 60_000);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 16 * 60_000);
     await expect(service.open(ticket, "site/css/a.css")).rejects.toMatchObject({ code: 404 });
   });
 

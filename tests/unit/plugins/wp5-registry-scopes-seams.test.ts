@@ -27,6 +27,7 @@ import {
   initializeWp5Harness,
   type Wp5Harness,
 } from "./wp5-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 function captureError(action: () => unknown): unknown {
   try {

@@ -17,6 +17,7 @@ import {
 } from "../../../../plugins/files/src/paste";
 import type { MentionMessage as Message } from "../../../../plugins/files/src/contracts";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const signal = new AbortController().signal;
 
