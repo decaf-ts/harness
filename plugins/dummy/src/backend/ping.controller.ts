@@ -19,8 +19,8 @@ export class DummyController {
 
   @Get("ping")
   async ping(@Res() res: DummyHttpResponse): Promise<void> {
-    const { reply, repeat } = await Service.get<DummySettingsService>("harness-dummy-settings").get(this.context);
+    const { reply, repeat, letters, lines } = await Service.get<DummySettingsService>("harness-dummy-settings").get(this.context);
     res.setHeader?.("content-type", "text/plain; charset=utf-8");
-    res.status(200).send(Array(repeat).fill(reply).join(" "));
+    res.status(200).send(Array(repeat).fill(letters === "upper" ? reply.toUpperCase() : reply).join(lines ? "\n" : " "));
   }
 }

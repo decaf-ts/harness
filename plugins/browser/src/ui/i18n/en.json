@@ -148,12 +148,5 @@
         }
       }
     }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "browser": "Gives the agent a browser, with a live view and site permissions."
-      }
-    }
   }
 }

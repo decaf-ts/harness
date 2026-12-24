@@ -11,13 +11,39 @@
       "description": "O que o plugin de exemplo responde.",
       "id": "Id",
       "reply": "Resposta",
-      "repeat": "Vezes que é escrita"
-    }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "dummy": "Plugin de exemplo: um botão que chama o lado do servidor."
+      "repeat": "Vezes que é escrita",
+      "repeatHint": "De 1 a 10.",
+      "letters": "Letras",
+      "letterOptions": {
+        "asTyped": "Como digitado",
+        "upper": "Maiúsculas"
+      },
+      "lines": "Uma por linha",
+      "linesHint": "Cada repetição fica em uma linha própria."
+    },
+    "layout": {
+      "general": "Geral",
+      "notes": "Notas",
+      "answer": "Resposta",
+      "card": {
+        "title": "Cartão de outro plugin",
+        "label": "Perguntar ao servidor",
+        "hint": "Chama a rota de exemplo com as configurações acima."
+      }
+    },
+    "notes": {
+      "title": "Notas guardadas",
+      "new": "Nova nota",
+      "newHint": "Um texto curto que o servidor guarda.",
+      "add": "Adicionar",
+      "delete": "Excluir nota",
+      "empty": "Nenhuma nota ainda",
+      "emptyHint": "Escreva uma acima.",
+      "loadFailed": "Não foi possível ler as notas.",
+      "confirm": {
+        "title": "Excluir esta nota?",
+        "body": "Ela sai do servidor e não pode ser recuperada.",
+        "delete": "Excluir"
       }
     }
   }

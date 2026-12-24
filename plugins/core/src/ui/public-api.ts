@@ -6,6 +6,8 @@ export { GeneralSettings } from "../shared/models/GeneralSettings";
 export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
 export * from "./shell";
+export { HarnessSettingsHandler, settingsFailureReason } from "./handlers/settings.handler";
+export type { HarnessSettingsNotice } from "./handlers/settings.handler";
 export { focusAfterDelete } from "./helpers/row-focus";
 export {
   bindSettingsFilter,
@@ -27,12 +29,18 @@ export { HarnessBrandingAssetRowComponent } from "./components/settings/asset-ro
 export { DcfHarnessSettingsCardComponent } from "./components/settings/card/card.component";
 export { harnessSettingsCardSurfaceClass } from "./components/settings/card/theme";
 export type { IHarnessSettingsCardTheme } from "./components/settings/card/theme";
+export { DcfHarnessSettingsDeleteDialogComponent } from "./components/settings/delete-dialog/delete-dialog.component";
+export type { IHarnessSettingsDeleteDialogTheme } from "./components/settings/delete-dialog/theme";
 export { DcfHarnessSettingsEmptyComponent } from "./components/settings/empty/empty.component";
 export type { IHarnessSettingsEmptyTheme } from "./components/settings/empty/theme";
+export { DcfHarnessSettingsFailureComponent } from "./components/settings/failure/failure.component";
+export type { IHarnessSettingsFailureTheme } from "./components/settings/failure/theme";
 export { DcfHarnessSettingsFormComponent } from "./components/settings/form/form.component";
+export { DcfHarnessSettingsGroupComponent } from "./components/settings/group/group.component";
 export { DcfHarnessSettingsItemComponent } from "./components/settings/item/item.component";
 export type { IHarnessSettingsItemTheme } from "./components/settings/item/theme";
-export { harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
+export { harnessSettingsFieldActionTheme, harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
+export { harnessSettingsCardsClass } from "./components/settings/page/theme";
 export { DcfHarnessSettingsRowsComponent } from "./components/settings/rows/rows.component";
 export type { IHarnessSettingsRowsTheme } from "./components/settings/rows/theme";
 export { DcfHarnessSettingsPreviewComponent } from "./components/settings/preview/preview.component";
@@ -44,6 +52,8 @@ export type { IHarnessSettingsSectionTheme } from "./components/settings/section
 export { DcfHarnessSettingsTabsComponent } from "./components/settings/tabs/tabs.component";
 export type { IHarnessSettingsTab } from "./components/settings/tabs/tabs.component";
 export type { IHarnessSettingsTabsTheme } from "./components/settings/tabs/theme";
+export { DcfHarnessSettingsStateService } from "./services/settings-state.service";
+export type { HarnessSettingsFailure, HarnessSettingsSwitch } from "./services/settings-state.service";
 export {
   DcfHarnessSettingsSaveQueueService,
   SETTINGS_REQUEST_LIMIT_MS,

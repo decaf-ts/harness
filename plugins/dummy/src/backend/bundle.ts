@@ -4,13 +4,16 @@ import {
 } from "@decaf-ts/integrations/plugins/sdk";
 import { expose } from "@decaf-ts/for-nest";
 import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
+import { DummyNote } from "../shared/models/DummyNote.js";
 import { DummySettings } from "../shared/models/DummySettings.js";
+import { DummyNotesController } from "./notes.controller.js";
 import { DummyController } from "./ping.controller.js";
 import { DummySettingsController } from "./settings.controller.js";
 
-// Only the service checks the values, so no generated route may write the row. Applied here, as `shared/`
+// Only the services check the values, so no generated route may write the rows. Applied here, as `shared/`
 // cannot import for-nest.
 expose("never")(DummySettings);
+expose("never")(DummyNote);
 
 interface ControllerCapableContext extends PluginContext {
   registerController?(controller: unknown): () => void;
@@ -46,17 +49,19 @@ export const dummyEchoCommand = defineCommand({
   handler: "dummy.echo",
 } as Parameters<typeof defineCommand>[0]);
 
-/** Server side of the plugin: the settings row and its routes, the ping route and the `dummy.echo` command. Its panel is in `src/ui/panels.ts`. */
+/** Server side of the plugin: the rows with their routes, the ping route and the `dummy.echo` command. Its panels are in `src/ui/panels.ts`. */
 export const dummyBundle = defineBundle({
   name: "dummy",
   register(context: PluginContext): void {
     const ctx = context as ControllerCapableContext & ModelCapableContext & CommandCapableContext;
     if (typeof ctx.registerModel === "function") {
       ctx.effect(ctx.registerModel(DummySettings));
+      ctx.effect(ctx.registerModel(DummyNote));
     }
     if (typeof ctx.registerController === "function") {
       ctx.effect(ctx.registerController(DummyController));
       ctx.effect(ctx.registerController(DummySettingsController));
+      ctx.effect(ctx.registerController(DummyNotesController));
     }
     if (typeof ctx.registerContribution === "function") {
       ctx.effect(ctx.registerContribution(dummyEchoCommand));

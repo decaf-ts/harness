@@ -60,11 +60,6 @@
       "skillsEnabled": {
         "label": "Modlens skill"
       }
-    },
-    "off": {
-      "about": {
-        "modlens": "Lets the agent read images through a vision model."
-      }
     }
   }
 }

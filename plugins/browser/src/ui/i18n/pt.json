@@ -148,12 +148,5 @@
         }
       }
     }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "browser": "Dá ao agente um navegador, com visualização ao vivo e permissões por site."
-      }
-    }
   }
 }

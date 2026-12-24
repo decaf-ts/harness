@@ -36,9 +36,7 @@ import {
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
-  getNgxToast,
 } from "@decaf-ts/for-angular";
-import { TranslateService } from "@ngx-translate/core";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import type { HarnessPluginStatus } from "../../services/harness-api.client";
@@ -50,13 +48,13 @@ import {
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPageComponent,
   DcfHarnessSettingsSaveQueueService,
+  DcfHarnessSettingsStateService,
+  settingsFailureReason,
   withinLimit,
 } from "@decaf-ts/harness-core/ui";
 import {
-  formatValidationError,
   validationFieldForMessage,
 } from "@decaf-ts/harness/shared";
-import { asError } from "../../utils/errors";
 import {
   changedFields,
   fromLeaves,
@@ -70,6 +68,7 @@ import type {
   SettingsToggle,
 } from "../settings-menu/settings-menu.component";
 import type { PluginSettingsEntry } from "../../pages/settings/plugin-settings.registry";
+import { SectionHandler, type SectionSave } from "./section.handler";
 import type { IMainTheme } from "./main.theme";
 import { mainTheme } from "./main.theme";
 
@@ -94,13 +93,6 @@ const SAVING_BUTTONS = { submit: { icon: "loader-2" } };
 
 /** Page name holding the settings sections with a save in progress, by section key. */
 const SAVING = "settings-saving";
-
-/** What one autosave sends; `values` are read when the field changed. */
-interface AutosaveJob {
-  readonly save: SettingsSave;
-  readonly model: Model;
-  readonly values: Record<string, unknown>;
-}
 
 /** Page name holding the plugins with a toggle in progress, by plugin name. */
 const TOGGLING = "settings-toggling";
@@ -148,12 +140,22 @@ interface UiMetadata {
     NgTemplateOutlet,
   ],
   templateUrl: "./main.component.html",
+  providers: [DcfHarnessSettingsStateService],
   host: { "[attr.aria-busy]": "saving() || null" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainComponent {
   /** The save queue the settings sections share. */
   private readonly queue = inject(DcfHarnessSettingsSaveQueueService);
+  /** Whether the plugin of the section is on, for the parts of the core drawn here. */
+  private readonly state = inject(DcfHarnessSettingsStateService);
+  /** Saves the sections, and tells the user, as every settings screen does. */
+  private readonly handler = new SectionHandler({
+    send: ({ save, values, changed }) => save(this.api, values, this.preferences, changed),
+    saved: (save) => this.finishSave(save),
+    refused: (reason, save) => this.showRefusal(reason, save),
+    allows: ({ section }) => this.resolvedSection() !== section || this.pluginOn(),
+  });
   /** Page-scoped property store publishing the settings model. */
   private readonly pageService = inject(PageService);
   /** REST client used to toggle the selected plugin. */
@@ -185,9 +187,17 @@ export class MainComponent {
   protected readonly renderGlobals = computed<Record<string, unknown>>(() => ({
     operation: "update",
     autosave: this.autosave(),
-    fields: this.published<readonly string[]>("fields"),
+    fields: this.formFields(),
     gate: this.published<string>("gate"),
   }));
+
+  /** Names of the fields to draw. In the section of a plugin `enabled` is the row of the page, never a field of the form. */
+  private readonly formFields = computed<readonly string[] | undefined>(() => {
+    const fields = this.published<readonly string[]>("fields");
+    const model = this.resolvedModel();
+    if (fields || !model || !this.published<boolean>("switchable")) return fields;
+    return (Model.getAttributes(model.constructor as never) as string[]).filter((field) => field !== "enabled");
+  });
 
   /** Title over the card of the section, when it is one group among others. */
   protected readonly heading = computed(() => this.published<string>("heading"));
@@ -235,9 +245,6 @@ export class MainComponent {
 
   /** Whether the submit button had the focus when a save disabled it. */
   private refocusSubmit = false;
-
-  /** Last form-level save error message, or `null` when none is shown. */
-  protected readonly submitError = signal<string | null>(null);
 
   /** Field currently carrying a server validation error, or `null`. */
   private serverErrorField: string | null = null;
@@ -453,14 +460,24 @@ export class MainComponent {
     );
   });
 
-  /** Translates the toast messages. */
-  private readonly translate = inject(TranslateService);
+  /** Whether the section may be changed: off only with the plugin it belongs to, not with one its form switches. */
+  private readonly pluginOn = computed(() => !this.published<boolean>("switchable") || this.resolvedPlugin()?.enabled !== false);
 
   constructor() {
+    effect(() => this.state.on.set(this.pluginOn()));
+    // The row of the plugin goes in the first card. Not for one that is always on, nor while the page has only a message.
+    effect(() => {
+      const plugin = this.resolvedPlugin();
+      const drawn = !!this.resolvedModel() || (this.ownCard() && !!this.published<boolean>("switchable"));
+      const row = plugin && !plugin.locked && drawn && this.published<boolean>("switchable");
+      const busy = !!plugin && !!this.pageService.select<boolean>(TOGGLING, plugin.name)();
+      this.state.switch.set(row ? { busy, toggle: (on) => this.toggle(on) } : null);
+    });
     effect(() => {
       this.resolvedModel();
+      this.resolvedSection();
       this.clearServerFieldError();
-      this.submitError.set(null);
+      untracked(() => this.handler.forget());
     });
     effect(() => {
       const refreshes = this.resolvedRefresh();
@@ -497,9 +514,13 @@ export class MainComponent {
    */
   protected handleOffToggle(event: unknown): void {
     const value = (event as { value?: unknown } | null)?.value;
+    if (value === true || String(value) === "true") this.toggle(true);
+  }
+
+  /** Turns the plugin of the section on or off, one change at a time. */
+  private toggle(on: boolean): void {
     const plugin = this.resolvedPlugin();
-    if (!plugin || this.pageService.select<boolean>(TOGGLING, plugin.name)()) return;
-    if (value === true || String(value) === "true") void this.applyPluginEnabled(plugin, true);
+    if (plugin && !this.pageService.select<boolean>(TOGGLING, plugin.name)()) void this.applyPluginEnabled(plugin, on);
   }
 
   /**
@@ -532,11 +553,7 @@ export class MainComponent {
       if (this.autosave() && !typed) this.commit();
       return;
     }
-    const plugin = this.resolvedPlugin();
-    if (!plugin || this.pageService.select<boolean>(TOGGLING, plugin.name)())
-      return;
-    const next = payload.value === true || String(payload.value) === "true";
-    void this.applyPluginEnabled(plugin, next);
+    this.toggle(payload.value === true || String(payload.value) === "true");
   }
 
   /**
@@ -547,10 +564,14 @@ export class MainComponent {
   private async handleSubmit(values: Record<string, unknown>): Promise<void> {
     const save = this.resolvedSave();
     const section = this.resolvedSection();
-    if (!save || !section || this.saving()) return;
+    const model = this.resolvedModel();
+    if (!save || !section || !model || this.saving()) return;
     this.pageService.set(SAVING, { [section]: true });
+    // With `autosave` an error stays until the value it is about is saved or changed.
+    this.clearServerFieldError();
+    this.handler.forget();
     try {
-      await this.saveSection(section, save, values);
+      await this.handler.saveNow({ section, save, model, values, submitted: this.fieldValues(Object.keys(model)) });
     } finally {
       this.pageService.clear(SAVING, section);
     }
@@ -568,7 +589,7 @@ export class MainComponent {
     const model = this.resolvedModel();
     if (!save || !section || !model) return;
     const before =
-      this.queue.latest<AutosaveJob>(section)?.values ?? (model as unknown as Record<string, unknown>);
+      this.queue.latest<SectionSave>(section)?.values ?? (model as unknown as Record<string, unknown>);
     const leaves = leavesOf(before);
     for (const path of Object.keys(leaves)) {
       const control = this.fieldControl(path);
@@ -577,58 +598,49 @@ export class MainComponent {
     }
     const values = fromLeaves(leaves);
     if (!changedFields(values, before).length) {
-      if (!this.saving()) this.submitError.set(null);
+      if (!this.saving()) this.handler.forget();
       return;
     }
     this.pageService.set(SAVING, { [section]: true });
-    void this.queue.push<AutosaveJob>(
-      section,
-      { save, model, values },
-      (job) => this.saveSection(section, job.save, job.values, job),
-      { idle: () => this.pageService.clear(SAVING, section) }
-    );
+    void this.handler
+      .submit({
+        section,
+        save,
+        model,
+        values,
+        submitted: values,
+        get changed() {
+          // Against what is stored when it is sent, not when it was queued.
+          return changedFields(values, model as unknown as Record<string, unknown>);
+        },
+      })
+      .finally(() => {
+        if (!this.queue.busy(section)) this.pageService.clear(SAVING, section);
+      });
   }
 
-  /** Runs one save and its refresh; every request in it is bounded, so it always settles. */
-  private async saveSection(
-    section: string,
-    save: SettingsSave,
-    values: Record<string, unknown>,
-    job?: AutosaveJob
-  ): Promise<void> {
-    const model = job?.model ?? this.resolvedModel();
-    const submitted = job?.values ?? this.fieldValues(Object.keys(model ?? {}));
-    const changed = job && changedFields(values, model as unknown as Record<string, unknown>);
-    // With `autosave` an error stays until the value it is about is saved or changed.
-    if (!job) {
-      this.clearServerFieldError();
-      this.submitError.set(null);
-    }
-    try {
-      await withinLimit(save(this.api, values, this.preferences, changed));
-      if (this.resolvedModel() === model) this.submitError.set(null);
-    } catch (error) {
-      const message = formatValidationError(error);
-      // The user may have moved to another section meanwhile: its form does not own this error.
-      if (this.resolvedModel() === model) {
-        const field = validationFieldForMessage(message);
-        if (!field || !this.setServerFieldError(field, message))
-          this.submitError.set(message);
-      }
-      void getNgxToast().error(
-        `${this.translate.instant("main.settingsSaveError")} ${message}`
-      );
-      return;
-    }
+  /**
+   * Shows a refusal under the field it names, when the form it is about is on screen, and gives how to try again: with what the form
+   * holds then. None for a section that was left: its form does not own this error.
+   */
+  private showRefusal(reason: string, save: SectionSave): { field?: string; retry?: () => void } {
+    if (this.resolvedModel() !== save.model) return {};
+    const field = validationFieldForMessage(reason);
+    if (field && this.setServerFieldError(field, reason)) return { field };
+    const retry = (): void => {
+      if (this.autosave()) this.commit();
+      else void this.handleSubmit({ ...save.values, ...this.fieldValues(Object.keys(save.values)) });
+    };
+    return { retry };
+  }
+
+  /** Writes what was saved in the model and refreshes the form on screen. */
+  private async finishSave({ section, model, submitted }: SectionSave): Promise<void> {
     // From here on, a control that differs from the model was edited after the submit.
-    if (model) Object.assign(model, submitted);
+    Object.assign(model, submitted);
     // The user may have left the section and returned to a newer form of it: refresh the one on
     // screen, and leave another section alone.
-    if (this.resolvedSection() === section)
-      await this.resolvedReload()?.(submitted);
-    void getNgxToast().success(
-      this.translate.instant("main.settingsSavedToast")
-    );
+    if (this.resolvedSection() === section) await this.resolvedReload()?.(submitted);
   }
 
   /**
@@ -798,20 +810,17 @@ export class MainComponent {
           enabled,
         };
       applyPluginStatuses(statuses.length ? statuses : [status]);
-      void getNgxToast().success(
-        this.translate.instant(
-          enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",
-          { name: plugin.id }
-        )
-      );
+      this.handler.notify({
+        kind: "saved",
+        text: enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",
+        values: { name: plugin.id },
+      });
     } catch (error) {
-      void getNgxToast().error(
-        `${this.translate.instant("main.pluginToggleError")} ${asError(error).message}`
-      );
-    } finally {
-      this.pageService.clear(TOGGLING, plugin.name);
+      this.handler.notify({ kind: "failed", text: "main.pluginToggleError", values: { reason: settingsFailureReason(error) } });
     }
-    this.publishToggle(section, status);
+    // The switch keeps the position the user chose until the page shows the result.
+    await withinLimit(Promise.resolve(this.publishToggle(section, status))).catch(() => undefined);
+    this.pageService.clear(TOGGLING, plugin.name);
   }
 
   /**
@@ -822,7 +831,7 @@ export class MainComponent {
   private publishToggle(
     section: string | undefined,
     plugin: HarnessPluginStatus
-  ): void {
+  ): void | Promise<void> {
     const key = this.plugin();
     if (typeof key !== "string") {
       this.setFieldValue("enabled", plugin.enabled);
@@ -830,9 +839,13 @@ export class MainComponent {
     }
     if (this.resolvedSection() !== section) return;
     const model = this.resolvedModel();
-    if (!model) {
-      void this.resolvedReload()?.({});
+    if (!model && this.pageService.select<boolean>(key, "switchable")()) {
+      this.pageService.set(key, { plugin });
       return;
+    }
+    // Drawn while off with the defaults of the model: it is read before it answers.
+    if (!model || (plugin.enabled && this.pageService.select<boolean>(key, "unread")())) {
+      return this.resolvedReload()?.({});
     }
     const toggled: SettingsToggle = { model, enabled: plugin.enabled };
     this.pageService.set(key, { plugin, toggled });

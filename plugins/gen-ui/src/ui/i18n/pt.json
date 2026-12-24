@@ -40,11 +40,6 @@
         "minimal": "Mínima",
         "off": "Desligada"
       }
-    },
-    "off": {
-      "about": {
-        "genui": "Permite ao agente responder com telas interativas no chat."
-      }
     }
   }
 }

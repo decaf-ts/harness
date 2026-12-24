@@ -272,12 +272,5 @@
         }
       }
     }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "files": "Referencia arquivos do workspace com @ e adiciona a aba de arquivos."
-      }
-    }
   }
 }

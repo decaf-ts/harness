@@ -355,6 +355,8 @@ export interface HarnessPluginStatus {
   directory: string;
   bundles: readonly string[];
   enabled: boolean;
+  /** Part of the application: it cannot be turned off. */
+  locked?: boolean;
   error?: string;
   approvalChannel?: "interactive" | "unavailable";
 }

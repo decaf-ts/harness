@@ -31,12 +31,5 @@
         }
       }
     }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "workflow": "Adds workflow skills, roles and subagents."
-      }
-    }
   }
 }

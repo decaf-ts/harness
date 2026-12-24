@@ -53,6 +53,17 @@ export const harnessSettingsRowTheme = {
   helper: `${harnessSettingsItemTheme.helper} line-clamp-2 break-words`,
 } as const satisfies Partial<IHarnessSettingsItemTheme>;
 
+/**
+ * @description Theme of an item whose control is a field with a button beside it, on one line: the field takes the width.
+ * @const harnessSettingsFieldActionTheme
+ * @type {Partial<IHarnessSettingsItemTheme>}
+ * @memberOf module:harness-core/ui/components/settings/item/theme
+ */
+export const harnessSettingsFieldActionTheme = {
+  root: "grid w-full grid-cols-1 items-center gap-x-4 gap-y-2 sm:grid-cols-2 border-b border-[var(--dcf-harness-color-border)] px-6 py-4",
+  control: "flex min-w-0 items-center gap-2 [&>:first-child]:min-w-0 [&>:first-child]:flex-1",
+} as const satisfies Partial<IHarnessSettingsItemTheme>;
+
 /** Class of the list around item rows: no line after the last one. */
 export const harnessSettingsRowsClass =
   "m-0 flex list-none flex-col p-0 [&>li:last-child_[data-testid=settings-item]]:border-b-0";

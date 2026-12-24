@@ -8,6 +8,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  type ComponentRef,
   ElementRef,
   afterEveryRender,
   computed,
@@ -30,6 +31,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
+import { DcfHarnessSettingsStateService } from "../../../services/settings-state.service";
 import type { IHarnessSettingsItemTheme } from "./theme";
 import { harnessSettingsItemTheme } from "./theme";
 
@@ -59,6 +61,7 @@ const CONTROL = '[role="combobox"], input:not([type="hidden"]), select, textarea
 export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
+  private readonly page = inject(DcfHarnessSettingsStateService, { optional: true });
   private readonly labelElement =
     viewChild.required<ElementRef<HTMLLabelElement>>("labelElement");
   private readonly controlElement =
@@ -172,6 +175,11 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
     } as unknown as FieldDefinition;
   });
 
+  /** Whether the plugin of the page is off: its fields are shown and cannot be changed. */
+  private readonly off = computed(() => this.page?.on() === false);
+  /** What the control was last told. */
+  private offNow = false;
+
   protected readonly labelId = computed(() => `${this.uid()}-label`);
   protected readonly helperId = computed(() => `${this.uid()}-helper`);
 
@@ -189,7 +197,38 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
     });
     // After every render: the control is mounted later than the row, and the library writes its own
     // `aria-describedby` again when the error state changes.
-    afterEveryRender({ write: () => this.nameControl() });
+    afterEveryRender({
+      write: () => {
+        this.nameControl();
+        this.disableControl();
+      },
+    });
+    // The state of the plugin changes no input of the row: this asks for the render that follows it.
+    effect(() => {
+      this.off();
+      untracked(() => this.disableControl());
+    });
+  }
+
+  /**
+   * Turns the control of a declared field off and on with the plugin of the page. In place, by the input of the library control: a
+   * new definition would draw it again and lose what was typed. The form control turns the native element off, which the input alone
+   * does not in a form. A control with neither is left as it is.
+   */
+  private disableControl(): void {
+    const off = this.off();
+    if (off === this.offNow) return;
+    const { componentRefs = [] } = (this.session() ?? {}) as { componentRefs?: readonly ComponentRef<unknown>[] };
+    const inside = componentRefs.filter(
+      ({ location, instance }) =>
+        this.controlElement().nativeElement.contains(location.nativeElement as Node) && "disabled" in (instance as object)
+    );
+    if (!inside.length) return;
+    this.offNow = off;
+    for (const ref of inside) ref.setInput("disabled", off || !!this.disabled());
+    const control = this.formControl();
+    if (off) control?.disable({ emitEvent: false });
+    else control?.enable({ emitEvent: false });
   }
 
   /** Ties the visible label and helper to the control. */

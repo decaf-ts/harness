@@ -53,4 +53,20 @@ describe("DcfHarnessSettingsPageComponent", () => {
     expect(root.querySelector('[role="tablist"]')).toBeNull();
     expect(texts()).toEqual(["single"]);
   });
+
+  it("starts with what could not be saved, once, on screen while the page scrolls, for a section with its own frame too", () => {
+    TestBed.configureTestingModule({ imports: [HostComponent], providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(HostComponent);
+    for (const bare of [false, true]) {
+      fixture.componentInstance.bare.set(bare);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const [failure, ...more] = root.querySelectorAll("ngx-decaf-harness-settings-failure");
+      expect(more).toEqual([]);
+      expect(failure.previousElementSibling).toBeNull();
+      // A direct child of the page: in a box of its own height it would scroll away.
+      expect(failure.parentElement!.contains(root.querySelector("p"))).toBe(true);
+      for (const name of ["sticky", "top-0", "z-10"]) expect(failure.classList).toContain(name);
+    }
+  });
 });
