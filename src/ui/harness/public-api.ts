@@ -515,3 +515,6 @@ export type {
   ShellResizeEdge,
 } from "./shell/harness-resize-handle/theme";
 export { HarnessInnerAriaDirective } from './shell/harness-rail/harness-inner-aria.directive';
+export { GenuiActionEvents } from "./workspaces/genui-action-events";
+export type { GenuiActionNotification } from "./workspaces/genui-action-events";
+export { HARNESS_MERMAID_RENDERER } from "./workspaces/harness-file-preview/mermaid-renderer.token";

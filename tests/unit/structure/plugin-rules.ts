@@ -67,7 +67,7 @@ const TAILWIND = `${FRONTEND}/src/tailwind.css`;
 const BROWSER_CONFIG = `${FRONTEND}/src/app/plugins/tsconfig.browser-app.json`;
 const CONFIGS = [`${FRONTEND}/tsconfig.json`, `${FRONTEND}/tsconfig.spec.json`, BROWSER_CONFIG];
 
-const SCREEN = /^(@decaf-ts\/ui-decorators(\/|$)|@harness\/slots$)/;
+const SCREEN = /^(@decaf-ts\/ui-decorators(\/|$)|@decaf-ts\/harness-core\/ui\/slots$)/;
 const DECAF = /^(@decaf-ts\/|@harness\/)/;
 const DRAWN = ["uislot", "uielement", "uichild"];
 const LAYOUT_ONLY = ["uislot", "uichild", "uilayout", "uilayoutprop"];

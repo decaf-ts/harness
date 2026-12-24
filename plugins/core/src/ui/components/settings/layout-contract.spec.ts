@@ -2,7 +2,7 @@
  * @module harness-core/ui/components/settings/layout-contract.spec
  * @summary How a settings section behaves when it is a layout with the complexity of General: title, tabs, cards of fields of one model and
  * a card of its own. It says what happens today: a test marked `QUIRK` proves a behaviour that is wrong, and its comment says what it
- * should be. What a layout may declare is in `src/ui/slots/layout-contract.spec.ts`; the proposed contract is in
+ * should be. What a layout may declare is in `plugins/core/src/ui/slots/layout-contract.spec.ts`; the proposed contract is in
  * `workdocs/ai/analisys/settings-layout-contract.md`.
  */
 import { Component, EnvironmentInjector, inject, input } from "@angular/core";
@@ -12,7 +12,7 @@ import { hidden, uichild, uielement, uilayout, uimodel } from "@decaf-ts/ui-deco
 import { DcfCrudFormComponent, DcfRendererComponent, DcfSectionComponent, Dynamic, NgxRenderingEngine, getNgxToast } from "@decaf-ts/for-angular";
 import { provideTranslateService } from "@ngx-translate/core";
 import { HARNESS_UI_API_BASE } from "@harness/ui";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HarnessSettingsHandler } from "../../handlers/settings.handler";
 import { DcfHarnessSettingsStateService } from "../../services/settings-state.service";

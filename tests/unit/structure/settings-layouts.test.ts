@@ -73,7 +73,7 @@ function check(
   return { layouts, invented, old };
 }
 
-const contract = classesOf([readFileSync(join(ROOT, "src/ui/slots/layout-model.ts"), "utf8")]).get(BASE)!;
+const contract = classesOf([readFileSync(join(ROOT, "plugins/core/src/ui/slots/layout-model.ts"), "utf8")]).get(BASE)!;
 const POSITIONS = propertiesOf(contract).map(({ name }) => name.getText());
 
 // The CLIs are a second entry of the providers plugin, with a screen of their own.

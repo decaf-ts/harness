@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(__dirname, "../../..");
-const CHART_PACKAGES = ["echarts", "apexcharts", "@cortex-js/compute-engine"];
+const CHART_PACKAGES = ["apexcharts", "@cortex-js/compute-engine"];
 
 /**
  * Read a repository-relative file as UTF-8.

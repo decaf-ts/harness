@@ -118,6 +118,52 @@
           },
           "defaultConfiguration": "development"
         },
+        "storybook": {
+          "builder": "@storybook/angular-vite:start-storybook",
+          "options": {
+            "configDir": "../../.storybook",
+            "browserTarget": "harness-client:build",
+            "tsConfig": "../../.storybook/tsconfig.json",
+            "compodoc": false,
+            "zoneless": false,
+            "port": 6007,
+            "styles": [
+              "../../.storybook/tailwind.css",
+              "../ui/harness/styles/variables.css",
+              "src/global.scss",
+              "src/theme/variables.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
+            ],
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "../../node_modules"
+              ]
+            }
+          }
+        },
+        "build-storybook": {
+          "builder": "@storybook/angular-vite:build-storybook",
+          "options": {
+            "configDir": "../../.storybook",
+            "browserTarget": "harness-client:build",
+            "tsConfig": "../../.storybook/tsconfig.json",
+            "compodoc": false,
+            "zoneless": false,
+            "outputDir": "../../dist/storybook",
+            "styles": [
+              "../../.storybook/tailwind.css",
+              "../ui/harness/styles/variables.css",
+              "src/global.scss",
+              "src/theme/variables.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
+            ],
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "../../node_modules"
+              ]
+            }
+          }
+        },
         "test-build": {
           "builder": "@angular/build:application",
           "options": {

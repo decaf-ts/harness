@@ -6,12 +6,15 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B18_FOLDERS = [
-  "src/ui/gen-ui/components/genui-echart",
-  "src/ui/gen-ui/components/genui-fence",
-  "src/ui/gen-ui/components/genui-mermaid",
-  "src/ui/gen-ui/components/genui-scene3d",
-  "src/ui/gen-ui/components/genui-svg",
+  "plugins/gen-ui/src/ui/components/fence",
+  "plugins/gen-ui/src/ui/components/mermaid",
+  "plugins/gen-ui/src/ui/components/scene3d",
+  "plugins/gen-ui/src/ui/components/svg",
 ];
+
+/** Where a folder that moved into the plugin was at {@link BASE_COMMIT}. */
+const atBase = (folder: string): string =>
+  folder.replace(/^plugins\/gen-ui\/src\/ui\/components\//, "src/ui/gen-ui/components/genui-");
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -100,7 +103,7 @@ describe("batch B18 standards", () => {
       (file) =>
         /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(5);
+    expect(components.length).toBe(4);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");
@@ -208,7 +211,7 @@ describe("batch B18 standards", () => {
         "--name-only",
         BASE_COMMIT,
         "--",
-        folder,
+        atBase(folder),
       ])
         .split("\n")
         .filter(
@@ -257,62 +260,51 @@ describe("batch B18 standards", () => {
   });
 
   it("keeps the reviewed AA colour, geometry and R7 stylesheet decisions on the B18 files", () => {
-    const echart = read("src/ui/gen-ui/components/genui-echart/theme.ts");
-    expect(echart).toContain("dcf-genui-echart");
-    expect(echart).toContain("min-h-[180px]");
-    expect(echart).toContain("text-gray-600 dark:text-gray-400");
-    const echartHtml = read(
-      "src/ui/gen-ui/components/genui-echart/genui-echart.component.html"
-    );
-    expect(echartHtml).toContain("[ngStyle]=");
-    expect(echartHtml).toContain('data-slot="root"');
-
-    const fence = read("src/ui/gen-ui/components/genui-fence/theme.ts");
+    const fence = read("plugins/gen-ui/src/ui/components/fence/theme.ts");
     expect(fence).toContain("dcf-genui-fence");
     expect(fence).toContain("whitespace-pre-wrap");
-    expect(fence).toContain("font-mono");
-    expect(fence).toContain("dark:bg-white/[0.06]");
+    expect(fence).toContain("terminalClasses.block");
 
-    const mermaid = read("src/ui/gen-ui/components/genui-mermaid/theme.ts");
+    const mermaid = read("plugins/gen-ui/src/ui/components/mermaid/theme.ts");
     expect(mermaid).toContain("dcf-genui-mermaid");
     expect(mermaid).toContain("flex justify-center overflow-auto");
     const mermaidScss = read(
-      "src/ui/gen-ui/components/genui-mermaid/genui-mermaid.component.scss"
+      "plugins/gen-ui/src/ui/components/mermaid/mermaid.component.scss"
     );
     expect(mermaidScss).toContain(".dcf-genui-mermaid ::ng-deep svg");
     expect(mermaidScss).toContain("max-width: 100%");
     expect(mermaidScss).toContain("height: auto");
     expect(mermaidScss).not.toMatch(/\.genui-/);
 
-    const scene = read("src/ui/gen-ui/components/genui-scene3d/theme.ts");
+    const scene = read("plugins/gen-ui/src/ui/components/scene3d/theme.ts");
     expect(scene).toContain("dcf-genui-scene");
     expect(scene).toContain("h-[280px]");
     expect(scene).toContain("bg-gray-50");
     expect(scene).toContain("dark:bg-white/[0.06]");
     expect(scene).toContain('canvas: "block h-full w-full"');
     const sceneTs = read(
-      "src/ui/gen-ui/components/genui-scene3d/genui-scene3d.component.ts"
+      "plugins/gen-ui/src/ui/components/scene3d/scene3d.component.ts"
     );
     expect(sceneTs).toContain(
       "renderer.domElement.className = this.theme.canvas;"
     );
 
-    const svg = read("src/ui/gen-ui/components/genui-svg/theme.ts");
+    const svg = read("plugins/gen-ui/src/ui/components/svg/theme.ts");
     expect(svg).toContain("dcf-genui-svg");
     expect(svg).toContain('title: "m-0 mb-2');
     expect(svg).toContain("text-gray-900");
     const svgTs = read(
-      "src/ui/gen-ui/components/genui-svg/genui-svg.component.ts"
+      "plugins/gen-ui/src/ui/components/svg/svg.component.ts"
     );
-    expect(svgTs).toContain('"--genui-svg-max-height": bound');
+    expect(svgTs).toContain('"--svg-max-height": bound');
     expect(svgTs).toContain('"max-height": bound');
     const svgScss = read(
-      "src/ui/gen-ui/components/genui-svg/genui-svg.component.scss"
+      "plugins/gen-ui/src/ui/components/svg/svg.component.scss"
     );
     expect(svgScss).toContain(".dcf-genui-svg ::ng-deep svg");
-    expect(svgScss).toContain("max-height: var(--genui-svg-max-height, none)");
+    expect(svgScss).toContain("max-height: var(--svg-max-height, none)");
     const svgHtml = read(
-      "src/ui/gen-ui/components/genui-svg/genui-svg.component.html"
+      "plugins/gen-ui/src/ui/components/svg/svg.component.html"
     );
     expect(svgHtml).toContain('[ngStyle]="figureStyle()"');
   });

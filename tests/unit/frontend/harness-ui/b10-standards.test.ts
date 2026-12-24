@@ -6,11 +6,15 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B10_FOLDERS = [
-  "src/ui/gen-ui/components/genui-gantt",
-  "src/ui/gen-ui/components/genui-map",
-  "src/ui/gen-ui/components/genui-schedule",
-  "src/ui/gen-ui/components/genui-social-post",
+  "plugins/gen-ui/src/ui/components/gantt",
+  "plugins/gen-ui/src/ui/components/map",
+  "plugins/gen-ui/src/ui/components/schedule",
+  "plugins/gen-ui/src/ui/components/social-post",
 ];
+
+/** Where a folder that moved into the plugin was at {@link BASE_COMMIT}. */
+const atBase = (folder: string): string =>
+  folder.replace(/^plugins\/gen-ui\/src\/ui\/components\//, "src/ui/gen-ui/components/genui-");
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -100,9 +104,8 @@ describe("batch B10 standards and native elements", () => {
         }
       }
       if (file.endsWith(".scss")) {
-        expect(source).toMatch(/@use\s+["']\.\.\/genui-palette["'];/);
-        expect(source).toContain("@include genui-palette.dark-palette;");
-        expect(source).not.toMatch(/\.genui-(?!palette)/);
+        expect(source).not.toContain("genui-palette");
+        expect(source).not.toMatch(/\.genui-/);
         const hexes = (source.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).map((hex) => hex.toLowerCase());
         expect(hexes.filter((hex) => !["#fff", "#ffffff", "#000", "#000000"].includes(hex))).toEqual([]);
       }
@@ -110,8 +113,9 @@ describe("batch B10 standards and native elements", () => {
   });
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
-    for (const folder of B10_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+    // The Gantt was rewritten on the library one, so it has no hook of the base to keep.
+    for (const folder of B10_FOLDERS.filter((folder) => !folder.endsWith("/gantt"))) {
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", atBase(folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -158,62 +162,10 @@ describe("batch B10 standards and native elements", () => {
     }
   });
 
-  it("keeps the gantt grid rows, bar body layout and container hooks bound", () => {
-    const theme = themeOf("src/ui/gen-ui/components/genui-gantt");
-    const html = read("src/ui/gen-ui/components/genui-gantt/genui-gantt.component.html");
-    const scss = read("src/ui/gen-ui/components/genui-gantt/genui-gantt.component.scss");
-    expect(theme).toMatch(/grid-cols-\[var\(--gantt-left-col\)_minmax\(0,1fr\)\]/);
-    expect(theme).toMatch(/barBody:[\s\S]*?BAR_BODY_BASE|barBody:\s*'[^']*\bflex\b[^']*\bh-full\b[^']*\bw-full\b/);
-    expect(theme).toMatch(/taskCell:\s*`dcf-genui-gantt-cell/);
-    expect(theme).toMatch(/bar:\s*'dcf-genui-gantt-bar group [^']*'/);
-    expect(html).toMatch(/\[class\]="barBodyClass\(task\)" data-slot="gantt-bar-body"/);
-    expect(html).toMatch(/\[class\]="task\.inGroup \? theme\.taskCellChild : theme\.taskCell"/);
-    expect(html).toMatch(/data-genui-gantt-task \[attr\.data-child\]/);
-    expect(html).toMatch(/\[class\]="groupClass\(row\.group, first\)"/);
-    expect(scss).toContain("@container gantt-cell (max-width: 10.5rem)");
-    expect(scss).toContain("@container gantt-bar (min-width: 3.125rem)");
-  });
-
-  it("keeps the gantt group toggle full-width and the bar/milestone focus-visible styling reachable", () => {
-    const theme = themeOf("src/ui/gen-ui/components/genui-gantt");
-    const html = read("src/ui/gen-ui/components/genui-gantt/genui-gantt.component.html");
-    const source = read("src/ui/gen-ui/components/genui-gantt/genui-gantt.component.ts");
-    const toggleTag =
-      /<ngx-decaf-button[\s\S]*?data-genui-gantt-group-toggle[\s\S]*?<\/ngx-decaf-button>/.exec(html)?.[0] ?? "";
-    expect(toggleTag).toMatch(/\bclass="[^"]*\bw-full\b[^"]*"/);
-    expect(toggleTag).toMatch(/\[className\]="theme\.groupToggle"/);
-    expect(toggleTag).toMatch(/\[&>div\]:w-full/);
-    expect(theme).toMatch(/groupToggle:[\s\S]*?'[^']*\bw-full\b[^']*'/);
-    for (const slot of ["bar", "milestone"]) {
-      const entry = new RegExp(`${slot}:\\s*'[^']*'`).exec(theme)?.[0] ?? "";
-      expect({ slot, group: /\bgroup\b/.test(entry) }).toEqual({ slot, group: true });
-      expect({ slot, outline: /\bfocus-visible:outline-2\b/.test(entry) }).toEqual({ slot, outline: true });
-      expect({ slot, offset: /\bfocus-visible:outline-offset-2\b/.test(entry) }).toEqual({ slot, offset: true });
-      expect({ slot, light: /\bfocus-visible:outline-primary-500\b/.test(entry) }).toEqual({ slot, light: true });
-      expect({ slot, dark: /\bdark:focus-visible:outline-primary-400\b/.test(entry) }).toEqual({ slot, dark: true });
-    }
-    expect(theme).toMatch(/group-focus-visible:brightness-110/);
-    expect(theme).toMatch(/group-focus-visible:scale-\[1\.15\]/);
-    expect(theme).toMatch(/barBodyPartial:\s*'[^']*group-hover:brightness-100![^']*group-focus-visible:brightness-100![^']*'/);
-    expect(source).toMatch(/partialProgress\(event\)\s*\?\s*`\s*\$\{this\.theme\.barBodyPartial\}`/);
-  });
-
-  it("keeps the gantt tone inks AA-safe and the model colour scoped to --event-color", () => {
-    const theme = themeOf("src/ui/gen-ui/components/genui-gantt");
-    expect(theme).toMatch(/barBodyTones:[\s\S]*?accent:[\s\S]*?text-white[\s\S]*?dark:text-gray-950/);
-    expect(theme).toMatch(/group-data-\[partial-progress\]:text-gray-900/);
-    expect(theme).toMatch(/dark:group-data-\[partial-progress\]:text-white/);
-    expect(theme).toMatch(/dayLabel:[\s\S]*?text-gray-600[\s\S]*?dark:text-gray-300/);
-    expect(theme).toMatch(/dayLabelWeekend:[\s\S]*?text-gray-500[\s\S]*?dark:text-gray-400/);
-    expect(theme).toMatch(/summaryNow:\s*'[^']*text-secondary-light-700[^']*dark:text-secondary-light-300/);
-    expect(theme).toMatch(/barBodyCustom:[\s\S]*?text-\[color:var\(--bar-ink,var\(--dcf-color-contrast-white\)\)\]/);
-    expect(theme).not.toMatch(/opacity-\d+.*text-gray|text-gray[^']*opacity-/);
-  });
-
   it("keeps the schedule view slots, event content layout and container hooks bound", () => {
-    const theme = themeOf("src/ui/gen-ui/components/genui-schedule");
-    const html = read("src/ui/gen-ui/components/genui-schedule/genui-schedule.component.html");
-    const scss = read("src/ui/gen-ui/components/genui-schedule/genui-schedule.component.scss");
+    const theme = themeOf("plugins/gen-ui/src/ui/components/schedule");
+    const html = read("plugins/gen-ui/src/ui/components/schedule/schedule.component.html");
+    const scss = read("plugins/gen-ui/src/ui/components/schedule/schedule.component.scss");
     expect(theme).toMatch(/rowTimeline:\s*'grid min-w-0 grid-cols-\[clamp\(5\.5rem,14%,9rem\)_minmax\(0,1fr\)\]'/);
     expect(theme).toMatch(/eventContent:\s*'dcf-genui-schedule-content absolute[^']*grid[^']*'/);
     expect(theme).toMatch(/eventTimeOnly:\s*'dcf-genui-schedule-time dcf-genui-schedule-time-only [^']*'/);
@@ -229,16 +181,16 @@ describe("batch B10 standards and native elements", () => {
   });
 
   it("keeps the map list option slots and the social state ink pairs AA-safe", () => {
-    const mapTheme = themeOf("src/ui/gen-ui/components/genui-map");
-    const mapHtml = read("src/ui/gen-ui/components/genui-map/genui-map.component.html");
+    const mapTheme = themeOf("plugins/gen-ui/src/ui/components/map");
+    const mapHtml = read("plugins/gen-ui/src/ui/components/map/map.component.html");
     expect(mapTheme).toMatch(/list:\s*'m-0 mt-2 flex list-none flex-wrap items-start gap-2 p-0'/);
     expect(mapTheme).toMatch(/item:\s*`\$\{ITEM_BASE\}[^`]*hover:bg-gray-50/);
     expect(mapTheme).toMatch(/itemSelected:\s*`\$\{ITEM_BASE\}[^`]*border-secondary-light-500[^`]*`/);
     expect(mapHtml).toMatch(/<ngx-decaf-button[\s\S]*?\[className\]="selected\(\) === point\.id \? theme\.itemSelected : theme\.item"/);
     expect(mapHtml).toMatch(/\[ariaPressed\]="selected\(\) === point\.id"/);
 
-    const socialTheme = themeOf("src/ui/gen-ui/components/genui-social-post");
-    const socialHtml = read("src/ui/gen-ui/components/genui-social-post/genui-social-post.component.html");
+    const socialTheme = themeOf("plugins/gen-ui/src/ui/components/social-post");
+    const socialHtml = read("plugins/gen-ui/src/ui/components/social-post/social-post.component.html");
     expect(socialTheme).toMatch(/counterNear:[^,]*text-warning-700 dark:text-warning-400/);
     expect(socialTheme).toMatch(/counterError:[^,]*text-error-700 dark:text-error-400/);
     expect(socialTheme).toMatch(/counterFillNear:[^,]*stroke-warning-700 dark:stroke-warning-400/);
@@ -261,12 +213,12 @@ describe("batch B10 standards and native elements", () => {
   });
 
   it("points the map stylesheet helpers at the existing src/ui tree", () => {
-    const mapSpec = read("src/ui/gen-ui/components/genui-map/genui-map.component.spec.ts");
-    expect(mapSpec).toContain("src/ui/gen-ui/components/genui-map/genui-map.component.scss");
-    expect(mapSpec).toContain("src/ui/gen-ui/components/genui-map/theme.ts");
+    const mapSpec = read("plugins/gen-ui/src/ui/components/map/map.component.spec.ts");
+    expect(mapSpec).toContain("plugins/gen-ui/src/ui/components/map/map.component.scss");
+    expect(mapSpec).toContain("plugins/gen-ui/src/ui/components/map/theme.ts");
     expect(mapSpec).not.toMatch(/['"]src\/gen-ui\//);
-    expect(existsSync(path.join(ROOT, "src/ui/gen-ui/components/genui-map/genui-map.component.scss"))).toBe(true);
-    expect(existsSync(path.join(ROOT, "src/ui/gen-ui/components/genui-map/theme.ts"))).toBe(true);
+    expect(existsSync(path.join(ROOT, "plugins/gen-ui/src/ui/components/map/map.component.scss"))).toBe(true);
+    expect(existsSync(path.join(ROOT, "plugins/gen-ui/src/ui/components/map/theme.ts"))).toBe(true);
   });
 
   it("keeps tests free of the removed B10 class hooks", () => {

@@ -3,7 +3,7 @@ import {
   SLOT_ROOT,
   SlotRegistry,
   normalizeSlotTheme,
-} from "@harness/slots";
+} from "@decaf-ts/harness-core/ui/slots";
 import {
   SLOT_SCOPE_ATTRIBUTE,
   SLOT_THEME_ATTRIBUTE,
@@ -11,7 +11,7 @@ import {
   slotThemesMatch,
   slotThemeScope,
   slotThemeToken,
-} from "@harness/slots";
+} from "@decaf-ts/harness-core/ui/slots";
 
 function disposeAll(disposers: Array<() => void>): void {
   for (const dispose of disposers) dispose();

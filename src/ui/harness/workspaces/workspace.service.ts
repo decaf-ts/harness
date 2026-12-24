@@ -14,10 +14,10 @@ import { NavigationEnd, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
 import { HARNESS_CHAT_ENGINE } from './chat-engine';
 import { DcfHarnessComposerInsertService } from './composer-insert.service';
-import { GenuiActionEvents } from '@harness/gen-ui';
+import { GenuiActionEvents } from './genui-action-events';
 import { forgetRightPanelSession, mayLeaveRightPanelWorkspace } from '../right-panel/harness-right-panel/right-panel.registry';
 import { currentNewSessionTarget } from './workspace-new-session.registry';
-import type { GenuiActionNotification } from '@harness/gen-ui';
+import type { GenuiActionNotification } from './genui-action-events';
 import type {
   AgentChatModel,
   AgentChatModelFavorite,

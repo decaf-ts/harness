@@ -8,8 +8,8 @@ import {
   GENUI_ACTION_ID_MAX,
   GENUI_ACTION_SOURCE,
   GenuiActionService,
-} from "../../../../plugins/gen-ui/src/services/GenuiActionService";
-import { GenuiValidationError } from "../../../../plugins/gen-ui/src/errors";
+} from "../../../../plugins/gen-ui/src/backend/services/GenuiActionService";
+import { GenuiValidationError } from "../../../../plugins/gen-ui/src/shared/errors";
 
 class RecordingSessionApi {
   readonly messages: Array<{ sessionId: string; content: string }> = [];

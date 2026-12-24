@@ -13,8 +13,7 @@ const config = {
     // Frontend `@harness/*` aliases mirroring `src/frontend/tsconfig.json`.
     "^@harness/ui$": "<rootDir>/src/ui/harness/public-api.ts",
     "^@harness/files$": "<rootDir>/src/ui/files/public-api.ts",
-    "^@harness/slots$": "<rootDir>/src/ui/slots/public-api.ts",
-    "^@harness/gen-ui$": "<rootDir>/src/ui/gen-ui/public-api.ts",
+    "^@decaf-ts/harness-core/ui/slots$": "<rootDir>/plugins/core/src/ui/slots/public-api.ts",
     "^@harness/agent$": "<rootDir>/src/ui/agent/public-api.ts",
     "^@decaf-ts/harness-chat/shared$": "<rootDir>/plugins/chat/src/shared/index.ts",
     "^@decaf-ts/harness-chat/ui$": "<rootDir>/plugins/chat/src/ui/public-api.ts",

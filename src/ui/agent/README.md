@@ -15,9 +15,9 @@ The component composes the graph I/O viewer from the
 `@decaf-ts/for-angular/code-editor`, through their public entry-point specifiers.
 Structured message rendering composes from [`@harness/gen-ui`](../gen-ui):
 `DcfHarnessChatMessageComponent` expands `decaf-ui` fences inside text parts through
-`ngx-decaf-genui-fence` (driven by `hasGenui`) and renders a `render_ui` tool
+`ngx-decaf-harness-gen-ui-fence` (driven by `hasGenui`) and renders a `render_ui` tool
 result carrying a repaired spec under `meta` or `meta.presentationMeta` through
-`ngx-decaf-genui-block` (driven by `presentationSpec`). The `sessionId` input
+`ngx-decaf-harness-gen-ui-block` (driven by `presentationSpec`). The `sessionId` input
 scopes every inline GenUI context for action provenance and interaction state;
 a single-fence part keeps `blockId = part.id` and `specId = ${part.id}:inline`,
 while a multi-fence part gets a `specId` segment suffix per fence so every block

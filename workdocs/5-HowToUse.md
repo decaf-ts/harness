@@ -1173,10 +1173,11 @@ channel, all registered as reversible bundle effects:
   an explicit JavaScript content type, and `X-Content-Type-Options: nosniff`
   (audit A-2).
 
-The browser renderer lives in `src/ui/gen-ui`, imported through the
-`@harness/gen-ui` tsconfig alias: it renders the repaired spec from a `decaf-ui`
-fence or a `render_ui` tool row (`ngx-decaf-genui-fence` /
-`ngx-decaf-genui-block`), displays each action's provenance (audit A-4/A-5),
+The browser renderer lives in `plugins/gen-ui/src/ui`, imported as
+`@decaf-ts/harness-genui/ui`: it renders the repaired spec from a `decaf-ui`
+fence or a `render_ui` tool row (`ngx-decaf-harness-gen-ui-fence` /
+`ngx-decaf-harness-gen-ui-block`; only the Gantt is still in `src/ui/gen-ui`),
+displays each action's provenance (audit A-4/A-5),
 and relays interactions back to `POST /genui/actions`. Heavy engines are not
 bundled there; they are fetched lazily from the asset route above.
 
@@ -2121,6 +2122,6 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Services and seams** — `ctx.services.provide/resolve/require/replace`, reactive `inject`, and optional logical `scope` (`extend`/`isolate`); allowed core seams are replaceable, protected seams are refused.
 - **Config** — manifest `config` schema with `ctx.config` and `ctx.onConfigChange(...)`; update at runtime via `update_config` or `POST /plugins/:id/config`.
 - **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` / `ctx.registerRoute(...)` to mount plugin HTTP surfaces live through the gateway (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it; disable unmounts them).
-- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through the `@harness/*` aliases (`@harness/ui`, `@harness/agent`, `@harness/slots`, `@harness/gen-ui`); register workspace right-panel entries through `registerRightPanelEntry`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
+- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through `@decaf-ts/harness-core/ui/slots`, the `@harness/*` aliases (`@harness/ui`, `@harness/agent`, `@harness/gen-ui`); register workspace right-panel entries through `registerRightPanelEntry`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.

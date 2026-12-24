@@ -1,4 +1,4 @@
-import { genuiNodeTheme } from "../../../../src/ui/gen-ui/components/genui-node/theme";
+import { genuiNodeTheme } from "../../../../plugins/gen-ui/src/ui/components/node/theme";
 
 describe("GenUI table row hover theme", () => {
   it("C30 GenUI table base carries the light and dark hover utilities", () => {

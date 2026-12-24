@@ -22,15 +22,14 @@ import {
   mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
+import { DcfHarnessGenUiBlockComponent, DcfHarnessGenUiFenceComponent } from '@decaf-ts/harness-genui/ui';
 import {
-  GenuiBlockComponent,
-  GenuiFenceComponent,
   genuiTextBlockId,
   isGenuiSpec,
   splitGenuiFences,
   type GenuiRenderContext,
   type GenuiSpec,
-} from '@harness/gen-ui';
+} from '@decaf-ts/harness-genui/ui';
 import type {
   AgentChatAttachment,
   AgentChatAttachmentPart,
@@ -132,8 +131,8 @@ export type ChatMessageRenderRow =
     DcfButtonComponent,
     DcfHarnessChatReferenceTextComponent,
     DcfHarnessChatSkillRowComponent,
-    GenuiFenceComponent,
-    GenuiBlockComponent,
+    DcfHarnessGenUiFenceComponent,
+    DcfHarnessGenUiBlockComponent,
     CommonModule,
     TranslatePipe,
     HarnessInnerAriaDirective,
@@ -199,7 +198,7 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
    * @description Conversation session id used as the GenUI action/provenance scope
    * @summary Forwarded into every {@link GenuiRenderContext} built by
    * {@link DcfHarnessChatMessageComponent.genuiContext}. That base context covers the
-   * whole part; {@link GenuiFenceComponent} derives one identity per GenUI fence
+   * whole part; {@link DcfHarnessGenUiFenceComponent} derives one identity per GenUI fence
    * segment (a single fence keeps the base context unchanged), so inline blocks
    * and the session panel resolve the same interaction state and action
    * provenance.
@@ -385,7 +384,7 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
    * across live and replayed transcripts even when the part index drifts; parts
    * without a closed fence and non-text parts keep {@link AgentChatMessagePart.id}.
    * A single-fence part keeps this base context unchanged, while a multi-fence
-   * part carries a suffix per fence segment, applied by {@link GenuiFenceComponent}
+   * part carries a suffix per fence segment, applied by {@link DcfHarnessGenUiFenceComponent}
    * through the segment-context helper, so each block's interaction state is unique.
    * @param {AgentChatMessagePart} part The part being rendered.
    * @returns {GenuiRenderContext} The base context for the inline fences.

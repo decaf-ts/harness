@@ -13,7 +13,6 @@ export default defineConfig({
       '@harness/ui': new URL('../../ui/harness/public-api.ts', import.meta.url).pathname,
       '@xterm/xterm': rootModule('@xterm/xterm'),
       '@xterm/addon-fit': rootModule('@xterm/addon-fit'),
-      echarts: rootModule('echarts'),
       apexcharts: rootModule('apexcharts'),
       '@cortex-js/compute-engine': rootModule('@cortex-js/compute-engine'),
     },

@@ -2196,7 +2196,168 @@
       "chat_navigation": {
         "aria": "Navegação do chat",
         "jump": "Ir para a mensagem {index}: {title}"
+      },
+      "artifact_diff": {
+        "label": "Diferenças",
+        "caption": "Alterações",
+        "added": "Linhas adicionadas",
+        "removed": "Linhas removidas",
+        "mode": "Modo de exibição",
+        "side_by_side": "Lado a lado",
+        "inline": "Em linha",
+        "previous": "Anterior",
+        "current": "Atual",
+        "no_changes": "Sem alterações",
+        "added_line": "adicionada",
+        "removed_line": "removida"
+      },
+      "artifact_console": {
+        "clear": "Limpar",
+        "clear_label": "Limpar consola",
+        "empty": "Ainda sem saída",
+        "resize": "Redimensionar consola"
+      },
+      "chat_reasoning": {
+        "streaming": "A pensar…",
+        "title": "Raciocínio"
       }
+    },
+    "chart": {
+      "loading": "Carregando o gráfico…",
+      "empty": "Sem dados para exibir",
+      "load_error": "Não foi possível carregar o gráfico",
+      "total": "Total",
+      "table_truncated": "Exibindo {shown} de {total} linhas",
+      "aria_label": "Gráfico de {type}",
+      "type": {
+        "bar": "barras",
+        "line": "linhas",
+        "pie": "pizza",
+        "radial": "anel",
+        "funnel": "Funil",
+        "heatmap": "Mapa de calor",
+        "radar": "Radar",
+        "scatter": "Dispersão",
+        "treemap": "Mapa em árvore"
+      },
+      "a11y": {
+        "legend_item": "Item da legenda",
+        "visible": "visível",
+        "hidden": "oculto",
+        "zoomed_in": "Zoom aproximado",
+        "zoomed_out": "Zoom afastado",
+        "zoom_reset": "Zoom restaurado",
+        "panned_left": "Deslocado para a esquerda",
+        "panned_right": "Deslocado para a direita"
+      }
+    },
+    "add_properties": {
+      "add": "Adicionar {name}",
+      "cancel": "Cancelar",
+      "delete": "Eliminar",
+      "new_prop_value": "Novo valor",
+      "prop_name": "Nome da propriedade",
+      "prop_value": "Valor",
+      "property_value_placeholder": "Introduza um valor",
+      "save": "Guardar"
+    },
+    "alert": {
+      "close": "Fechar"
+    },
+    "empty_state": {
+      "button_create": "Criar"
+    },
+    "input_field": {
+      "clear": "Limpar"
+    },
+    "loading": {
+      "loading": "A carregar…"
+    },
+    "multi_select": {
+      "remove_option": "Remover {option}",
+      "toggle_options": "Mostrar ou ocultar opções"
+    },
+    "pagination": {
+      "page_label": "Página {number}"
+    },
+    "pin": {
+      "digit": "Dígito {0} de {1}",
+      "mismatch": "Os códigos não coincidem"
+    },
+    "range": {
+      "aria_label": "Intervalo"
+    },
+    "select": {
+      "clear": "Limpar seleção",
+      "no_results": "Sem resultados",
+      "search": "Pesquisar"
+    },
+    "spinner": {
+      "loading": "A carregar"
+    },
+    "time_picker": {
+      "clear": "Limpar hora"
+    },
+    "toast": {
+      "close": "Fechar"
+    },
+    "gantt": {
+      "label": "Cronograma do projeto",
+      "empty": "Nenhuma tarefa para exibir",
+      "loading": "Carregando cronograma",
+      "retry": "Tentar novamente",
+      "task_column": "Tarefa",
+      "progress_column": "Progresso",
+      "toolbar": "Escala do cronograma",
+      "edit_task": "Editar {title}",
+      "edit_task_unselected": "Selecione uma tarefa para editar",
+      "keyboard_help": "Foque uma barra de tarefa. Enter ou Espaço seleciona, E edita, Escape fecha os detalhes, Alt+Seta move, Alt+Shift+Seta redimensiona, e [ ou ] altera o progresso.",
+      "keyboard_help_readonly": "Este cronograma é somente leitura. Foque uma barra de tarefa. Enter ou Espaço seleciona, E abre os detalhes e Escape fecha.",
+      "keyboard_help_disabled": "Este cronograma está desativado e não pode ser alterado. Foque uma barra de tarefa. Enter ou Espaço seleciona, E abre os detalhes e Escape fecha.",
+      "view_day": "Dia",
+      "view_week": "Semana",
+      "view_month": "Mês",
+      "view_quarter": "Trimestre",
+      "view_year": "Ano",
+      "view_hour": "Por hora",
+      "close": "Fechar",
+      "detail_start": "Data de início",
+      "detail_end": "Data de término",
+      "detail_progress": "Progresso (%)",
+      "detail_rejected": "Alteração recusada: {reason}",
+      "issues": "Avisos dos dados do cronograma",
+      "bar_label": "{title}, de {start} até {end}, {progress}{milestone}{tooltip}",
+      "bar_progress": "{value} por cento concluído",
+      "bar_milestone": "marco",
+      "progress_value": "{value}%",
+      "progress_unknown": "Progresso não informado",
+      "duration_days": "{value} d",
+      "duration_hours": "{hours}h {minutes}m",
+      "group_ungrouped": "Sem grupo",
+      "date_unknown": "Sem data",
+      "announcement_scale": "Escala {scale}",
+      "announcement_moving": "Movendo {title}",
+      "announcement_retry": "Nova tentativa solicitada",
+      "announcement_date_changed": "{title} foi {action} para {start} até {end}",
+      "announcement_progress_changed": "{title} com progresso de {value} por cento",
+      "announcement_date_rejected": "Alteração de data de {title} recusada: {reason}",
+      "announcement_progress_rejected": "Alteração de progresso de {title} recusada: {reason}",
+      "announcement_selected": "{title} selecionada",
+      "announcement_edit_requested": "Edição solicitada para {title}",
+      "announcement_editing": "Editando {title}",
+      "move": "movido",
+      "resize": "redimensionado",
+      "reason_disabled": "desativado",
+      "reason_readonly": "somente leitura",
+      "reason_invalid-date": "data inválida",
+      "reason_milestone": "marco",
+      "reason_dependency-violation": "violação de dependência",
+      "reason_unknown-task": "tarefa desconhecida",
+      "reason_unchanged": "sem alterações",
+      "reason_invalid-progress": "progresso inválido"
     }
+  },
+  "errors": {
+    "not_found": "Não foram encontrados registos com <span class=\"font-bold\">{0}: {1} em {2}</span>."
   }
 }

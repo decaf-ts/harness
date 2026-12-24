@@ -19,7 +19,7 @@ import {
   DcfSelectComponent,
 } from "@decaf-ts/for-angular";
 import { harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessCommandsListComponent } from "../components/list/list.component";
 import { CommandsFilterHandler } from "../handlers/filter.handler";
 import { CommandsHeadingHandler } from "../handlers/heading.handler";

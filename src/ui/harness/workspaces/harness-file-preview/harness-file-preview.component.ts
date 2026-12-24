@@ -7,11 +7,12 @@
  * Markdown also shows local images, safe raw HTML, Mermaid blocks and a contents list;
  * `lines` and `jsonl` show a large text by numbered lines or records.
  */
-import { NgStyle, NgTemplateOutlet } from "@angular/common";
+import { NgComponentOutlet, NgStyle, NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  type Type,
   computed,
   effect,
   inject,
@@ -47,7 +48,7 @@ import type {
   ChatMarkdownQuoteBlock,
   ChatMarkdownTableBlock,
 } from "@decaf-ts/harness-chat/shared";
-import { GenuiMermaidComponent } from "@harness/gen-ui";
+import { HARNESS_MERMAID_RENDERER } from "./mermaid-renderer.token";
 import { headingSlug, jsonlRecords, markdownSegments, withImages } from "./preview-content";
 import type { HarnessFilePreviewKind, IHarnessFilePreviewTheme } from "./theme";
 import { harnessFilePreviewTheme } from "./theme";
@@ -203,7 +204,7 @@ export function filePreviewKind(path: string): HarnessFilePreviewKind {
     DcfImageComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
-    GenuiMermaidComponent,
+    NgComponentOutlet,
     NgStyle,
     NgTemplateOutlet,
   ],
@@ -215,6 +216,11 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
   readonly theme: IHarnessFilePreviewTheme = harnessFilePreviewTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
+
+  private readonly loadMermaid = inject(HARNESS_MERMAID_RENDERER, { optional: true });
+  /** Component of {@link HARNESS_MERMAID_RENDERER}, `null` until one is loaded. */
+  readonly mermaid = signal<Type<unknown> | null>(null);
+  private mermaidRequested = false;
 
   /** Workspace-relative path of the file being previewed. */
   readonly path = input<string>("");
@@ -280,6 +286,15 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
   );
 
   constructor() {
+    effect(() => {
+      if (this.mermaidRequested || !this.loadMermaid || this.kind() !== "markdown") return;
+      if (!/(```|~~~)\s*mermaid/.test(this.text())) return;
+      this.mermaidRequested = true;
+      void this.loadMermaid().then(
+        (component) => this.mermaid.set(component),
+        () => undefined
+      );
+    });
     effect(() => {
       const resolve = this.resolveImage();
       if (!resolve || this.kind() !== "markdown") return;

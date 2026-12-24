@@ -28,6 +28,9 @@ export interface AxisDayColumn {
 }
 
 const CLOCK_RE = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/u
+/** Upper bound of the ticks an axis draws; past it only the two ends are labelled. */
+const MAX_AXIS_TICKS = 32
+
 const DATETIME_RE = /^(\d{4}-\d{2}-\d{2})[ T]((?:[01]\d|2[0-3]):[0-5]\d|24:00)$/u
 const MS_PER_DAY = 86_400_000
 
@@ -53,7 +56,8 @@ function utcDayNumber(isoDate: string): number {
   const y = Number(isoDate.slice(0, 4))
   const m = Number(isoDate.slice(5, 7))
   const d = Number(isoDate.slice(8, 10))
-  return Date.UTC(y, m - 1, d) / MS_PER_DAY
+  // `setUTCFullYear`: `Date.UTC` reads a year below 100 as 1900 and on.
+  return new Date(0).setUTCFullYear(y, m - 1, d) / MS_PER_DAY
 }
 
 /** Parse a validated timestamp into linear numeric coordinates for its scale. */
@@ -61,6 +65,49 @@ export function parseTimeValue(value: string, scale: TimeScale): number {
   if (scale === 'clock') return scheduleMinutes(value)
   if (scale === 'date') return utcDayNumber(value)
   return utcDayNumber(value.slice(0, 10)) * 1440 + scheduleMinutes(value.slice(11))
+}
+
+/** The days of the `YYYY-MM-DD` and `YYYY-MM-DD HH:mm` values, sorted. */
+function calendarDays(values: readonly unknown[]): string[] {
+  return values
+    .flatMap((value) => {
+      const scale = detectTimeScale(value)
+      return scale === undefined || scale === 'clock' ? [] : [(value as string).slice(0, 10)]
+    })
+    .sort()
+}
+
+/**
+ * @description First and last day of dates spanning more than `maxGanttSpanYears`.
+ * @summary Reads the `YYYY-MM-DD` and `YYYY-MM-DD HH:mm` values; clock times and other values are ignored.
+ * @param {unknown[]} values - The starts and ends of a `gantt`.
+ * @return {string[]|null} `[first, last]` when they are too far apart, else `null`.
+ * @function ganttSpanExcess
+ * @memberOf module:gen-ui
+ */
+export function ganttSpanExcess(values: readonly unknown[]): [string, string] | null {
+  const days = calendarDays(values)
+  const first = days[0]
+  const last = days[days.length - 1]
+  if (first === undefined || last === undefined) return null
+  // As the number YYYYMMDD, one year is 10000.
+  const day = (iso: string): number => Number(iso.replace(/-/g, ''))
+  return day(last) - day(first) > GENUI_LIMITS.maxGanttSpanYears * 10_000 ? [first, last] : null
+}
+
+/**
+ * @description First and last of the dates the library Gantt cannot draw.
+ * @summary Days within `ganttMisreadDays` (see there for the library bug) or before `ganttMinDay`; clock times and
+ * other values are ignored. To be removed when the library is fixed.
+ * @param {unknown[]} values - The starts and ends of the tasks of a `gantt`.
+ * @return {string[]|null} `[first, last]` of those days, or `null` when there is none.
+ * @function ganttMisreadDates
+ * @memberOf module:gen-ui
+ */
+export function ganttMisreadDates(values: readonly unknown[]): [string, string] | null {
+  const [from, to] = GENUI_LIMITS.ganttMisreadDays
+  const days = calendarDays(values).filter((day) => day < GENUI_LIMITS.ganttMinDay || (day >= from && day <= to))
+  return days.length ? [days[0]!, days[days.length - 1]!] : null
 }
 
 function formatClock(minutes: number): string {
@@ -122,7 +169,7 @@ export function formatCompactEventRange(start: string, end: string, scale: TimeS
 }
 
 function isClockRange(value: Record<string, unknown> | undefined): value is Record<string, unknown> & GenuiScheduleRange {
-  return value !== undefined && isClockTime(value.start) && isClockTime(value.end) && value.start < value.end
+  return value !== undefined && isClockTime(value['start']) && isClockTime(value['end']) && value['start'] < value['end']
 }
 
 function isStartBound24(value: string, scale: TimeScale): boolean {
@@ -194,7 +241,15 @@ export function generateAxisTicks(axis: GenuiScheduleRange, scale: TimeScale): {
     }
     const step = [2, 3, 5, 7, 14, 30, 60].find(days => span / days <= 6) ?? 60
     const values = [start]
-    for (let v = start + step; v <= end - step * 0.45; v += step) values.push(v)
+    for (let v = start + step; v <= end - step * 0.45; v += step) {
+      if (values.length >= MAX_AXIS_TICKS - 1) {
+        return { ticks: [
+          { value: start, pos: 0, label: formatDateTick(start, span) },
+          { value: end, pos: 100, label: formatDateTick(end - 1, span) },
+        ] }
+      }
+      values.push(v)
+    }
     values.push(end)
     const ticks = values.map((v, i) => ({
       value: v,
@@ -210,6 +265,12 @@ export function generateAxisTicks(axis: GenuiScheduleRange, scale: TimeScale): {
   const step = candidates.find(s => span / s <= 6) ?? candidates[candidates.length - 1]!
   const values = [start]
   for (let v = Math.ceil((start + step * 0.45) / step) * step; v <= end - step * 0.45; v += step) {
+    if (values.length >= MAX_AXIS_TICKS - 1) {
+      return { ticks: [
+        { value: start, pos: 0, label: formatTimeTick(start, scale, span) },
+        { value: end, pos: 100, label: formatTimeTick(end, scale, span, start) },
+      ] }
+    }
     values.push(v)
   }
   values.push(end)
@@ -234,10 +295,10 @@ function repairRange(value: unknown): GenuiScheduleRange | undefined {
 function repairScaledRange(value: unknown): { range: GenuiScheduleRange; scale: TimeScale } | undefined {
   const range = obj(value)
   if (range === undefined) return undefined
-  const scale = detectTimeScale(range.start)
-  if (scale === undefined || typeof range.start !== 'string' || typeof range.end !== 'string') return undefined
-  if (!isValidRangeForScale(range.start, range.end, scale, false)) return undefined
-  return { range: { start: range.start, end: range.end }, scale }
+  const scale = detectTimeScale(range['start'])
+  if (scale === undefined || typeof range['start'] !== 'string' || typeof range['end'] !== 'string') return undefined
+  if (!isValidRangeForScale(range['start'], range['end'], scale, false)) return undefined
+  return { range: { start: range['start'], end: range['end'] }, scale }
 }
 
 function nonBlank(value: unknown): value is string {
@@ -250,34 +311,34 @@ function trimmed(value: string, cap: number = GENUI_LIMITS.maxString): string {
 
 function repairEvent(value: unknown, axis: GenuiScheduleRange): GenuiScheduleEvent[] {
   const v = obj(value)
-  if (!isClockRange(v) || v.start < axis.start || v.end > axis.end || !nonBlank(v.label)) return []
+  if (!isClockRange(v) || v.start < axis.start || v.end > axis.end || !nonBlank(v['label'])) return []
   return [{
-    label: trimmed(v.label), start: v.start, end: v.end,
-    ...opt('hint', str(v.hint, GENUI_LIMITS.maxString)),
-    ...opt('tone', enu(v.tone, BLOCK_CELL_TONES)),
-    ...opt('color', color(v.color)),
-    ...opt('action', nonBlank(v.action) ? trimmed(v.action, 200) : undefined),
+    label: trimmed(v['label']), start: v.start, end: v.end,
+    ...opt('hint', str(v['hint'], GENUI_LIMITS.maxString)),
+    ...opt('tone', enu(v['tone'], BLOCK_CELL_TONES)),
+    ...opt('color', color(v['color'])),
+    ...opt('action', nonBlank(v['action']) ? trimmed(v['action'], 200) : undefined),
   }]
 }
 
 function repairGanttEvent(value: unknown, axis: GenuiScheduleRange, scale: TimeScale): GenuiGanttEvent[] {
   const v = obj(value)
-  if (v === undefined || !nonBlank(v.label)) return []
-  if (detectTimeScale(v.start) !== scale || typeof v.start !== 'string') return []
-  const milestone = v.milestone === true
-  const rawEnd = typeof v.end === 'string' ? v.end : (milestone ? v.start : undefined)
-  if (rawEnd === undefined || !isValidRangeForScale(v.start, rawEnd, scale, milestone)) return []
-  if (!inAxisScale({ start: v.start, end: rawEnd }, axis, scale)) return []
-  const rawProgress = num(v.progress, 0, 100)
+  if (v === undefined || !nonBlank(v['label'])) return []
+  if (detectTimeScale(v['start']) !== scale || typeof v['start'] !== 'string') return []
+  const milestone = v['milestone'] === true
+  const rawEnd = typeof v['end'] === 'string' ? v['end'] : (milestone ? v['start'] : undefined)
+  if (rawEnd === undefined || !isValidRangeForScale(v['start'], rawEnd, scale, milestone)) return []
+  if (!inAxisScale({ start: v['start'], end: rawEnd }, axis, scale)) return []
+  const rawProgress = num(v['progress'], 0, 100)
   const progress = rawProgress === undefined ? undefined : Math.round(rawProgress * 10) / 10
   return [{
-    label: trimmed(v.label),
-    start: v.start,
+    label: trimmed(v['label']),
+    start: v['start'],
     end: rawEnd,
-    ...opt('hint', str(v.hint, GENUI_LIMITS.maxString)),
-    ...opt('tone', enu(v.tone, BLOCK_CELL_TONES)),
-    ...opt('color', color(v.color)),
-    ...opt('action', nonBlank(v.action) ? trimmed(v.action, 200) : undefined),
+    ...opt('hint', str(v['hint'], GENUI_LIMITS.maxString)),
+    ...opt('tone', enu(v['tone'], BLOCK_CELL_TONES)),
+    ...opt('color', color(v['color'])),
+    ...opt('action', nonBlank(v['action']) ? trimmed(v['action'], 200) : undefined),
     ...opt('progress', progress),
     ...(milestone ? { milestone: true } : {}),
   }]
@@ -288,10 +349,10 @@ function collectRootGanttItems(rows: readonly unknown[]): Record<string, unknown
   for (const entry of rows.slice(0, GENUI_LIMITS.maxScheduleRows)) {
     const row = obj(entry)
     if (row === undefined) continue
-    if (row.group === undefined && row.items === undefined) {
+    if (row['group'] === undefined && row['items'] === undefined) {
       items.push(row)
-    } else if (row.axis === undefined && Array.isArray(row.items)) {
-      for (const child of row.items.slice(0, GENUI_LIMITS.maxScheduleItemsPerGroup)) {
+    } else if (row['axis'] === undefined && Array.isArray(row['items'])) {
+      for (const child of row['items'].slice(0, GENUI_LIMITS.maxScheduleItemsPerGroup)) {
         const item = obj(child)
         if (item !== undefined) items.push(item)
       }
@@ -304,7 +365,7 @@ export function inferGanttAxis(rows: readonly unknown[]): { range: GenuiSchedule
   const items = collectRootGanttItems(rows)
   let scale: TimeScale | undefined
   for (const item of items) {
-    scale = detectTimeScale(item.start)
+    scale = detectTimeScale(item['start'])
     if (scale !== undefined) break
   }
   if (scale === undefined) return undefined
@@ -312,11 +373,11 @@ export function inferGanttAxis(rows: readonly unknown[]): { range: GenuiSchedule
   let minS = Number.POSITIVE_INFINITY
   let maxE = Number.NEGATIVE_INFINITY
   for (const item of items) {
-    if (!nonBlank(item.label) || detectTimeScale(item.start) !== scale || typeof item.start !== 'string') continue
-    const milestone = item.milestone === true
-    const end = typeof item.end === 'string' ? item.end : (milestone ? item.start : undefined)
-    if (end === undefined || !isValidRangeForScale(item.start, end, scale, milestone)) continue
-    minS = Math.min(minS, parseTimeValue(item.start, scale))
+    if (!nonBlank(item['label']) || detectTimeScale(item['start']) !== scale || typeof item['start'] !== 'string') continue
+    const milestone = item['milestone'] === true
+    const end = typeof item['end'] === 'string' ? item['end'] : (milestone ? item['start'] : undefined)
+    if (end === undefined || !isValidRangeForScale(item['start'], end, scale, milestone)) continue
+    minS = Math.min(minS, parseTimeValue(item['start'], scale))
     maxE = Math.max(maxE, parseTimeValue(end, scale))
   }
   if (!Number.isFinite(minS) || !Number.isFinite(maxE)) return undefined
@@ -350,55 +411,55 @@ function repairNow(value: unknown, axis: GenuiScheduleRange, scale: TimeScale): 
 }
 
 export function repairSchedule(value: Record<string, unknown>): GenuiSchedule | GenuiGantt | null {
-  if (!Array.isArray(value.rows)) return null
-  const gantt = value.type === 'gantt'
-  const title = opt('title', nonBlank(value.title) ? trimmed(value.title) : undefined)
+  if (!Array.isArray(value['rows'])) return null
+  const gantt = value['type'] === 'gantt'
+  const title = opt('title', nonBlank(value['title']) ? trimmed(value['title']) : undefined)
 
   if (!gantt) {
-    const axis = repairRange(value.axis)
+    const axis = repairRange(value['axis'])
     if (axis === undefined) return null
-    const rows = value.rows.slice(0, GENUI_LIMITS.maxScheduleRows).flatMap((entry): GenuiScheduleRow[] => {
+    const rows = value['rows'].slice(0, GENUI_LIMITS.maxScheduleRows).flatMap((entry): GenuiScheduleRow[] => {
       const row = obj(entry)
       if (row === undefined) return []
-      if (row.group === undefined && row.items === undefined) return repairEvent(row, axis)
-      if (!nonBlank(row.group) || !Array.isArray(row.items)) return []
+      if (row['group'] === undefined && row['items'] === undefined) return repairEvent(row, axis)
+      if (!nonBlank(row['group']) || !Array.isArray(row['items'])) return []
       return [{
-        group: trimmed(row.group),
-        items: row.items.slice(0, GENUI_LIMITS.maxScheduleItemsPerGroup).flatMap(item => repairEvent(item, axis)),
+        group: trimmed(row['group']),
+        items: row['items'].slice(0, GENUI_LIMITS.maxScheduleItemsPerGroup).flatMap(item => repairEvent(item, axis)),
       }]
     })
     return {
       type: 'schedule', axis, rows, ...title,
-      ...opt('view', enu(value.view, SCHEDULE_VIEWS)),
+      ...opt('view', enu(value['view'], SCHEDULE_VIEWS)),
     }
   }
 
-  let rootAxis = value.axis !== undefined ? repairScaledRange(value.axis) : inferGanttAxis(value.rows)
-  if (value.axis !== undefined && rootAxis === undefined) return null
+  let rootAxis = value['axis'] !== undefined ? repairScaledRange(value['axis']) : inferGanttAxis(value['rows'])
+  if (value['axis'] !== undefined && rootAxis === undefined) return null
   if (rootAxis === undefined) {
-    const hasCustomAxisGroup = value.rows.some(entry => {
+    const hasCustomAxisGroup = value['rows'].some(entry => {
       const row = obj(entry)
-      return row !== undefined && nonBlank(row.group) && Array.isArray(row.items) && repairScaledRange(row.axis) !== undefined
+      return row !== undefined && nonBlank(row['group']) && Array.isArray(row['items']) && repairScaledRange(row['axis']) !== undefined
     })
-    if (!hasCustomAxisGroup && value.rows.length > 0) return null
+    if (!hasCustomAxisGroup && value['rows'].length > 0) return null
     rootAxis = { range: { start: '00:00', end: '24:00' }, scale: 'clock' }
   }
 
-  const rows = value.rows.slice(0, GENUI_LIMITS.maxScheduleRows).flatMap((entry): GenuiGanttRow[] => {
+  const rows = value['rows'].slice(0, GENUI_LIMITS.maxScheduleRows).flatMap((entry): GenuiGanttRow[] => {
     const row = obj(entry)
     if (row === undefined) return []
-    if (row.group === undefined && row.items === undefined) {
+    if (row['group'] === undefined && row['items'] === undefined) {
       return repairGanttEvent(row, rootAxis.range, rootAxis.scale)
     }
-    if (!nonBlank(row.group) || !Array.isArray(row.items)) return []
-    const groupAxis = row.axis !== undefined ? repairScaledRange(row.axis) : undefined
-    if (row.axis !== undefined && groupAxis === undefined) return []
+    if (!nonBlank(row['group']) || !Array.isArray(row['items'])) return []
+    const groupAxis = row['axis'] !== undefined ? repairScaledRange(row['axis']) : undefined
+    if (row['axis'] !== undefined && groupAxis === undefined) return []
     const effective = groupAxis ?? rootAxis
-    const groupNow = groupAxis !== undefined ? repairNow(row.now, effective.range, effective.scale) : undefined
-    const groupNowLabel = groupNow !== undefined && nonBlank(row.nowLabel) ? trimmed(row.nowLabel, 40) : undefined
+    const groupNow = groupAxis !== undefined ? repairNow(row['now'], effective.range, effective.scale) : undefined
+    const groupNowLabel = groupNow !== undefined && nonBlank(row['nowLabel']) ? trimmed(row['nowLabel'], 40) : undefined
     return [{
-      group: trimmed(row.group),
-      items: row.items.slice(0, GENUI_LIMITS.maxScheduleItemsPerGroup).flatMap(item =>
+      group: trimmed(row['group']),
+      items: row['items'].slice(0, GENUI_LIMITS.maxScheduleItemsPerGroup).flatMap(item =>
         repairGanttEvent(item, effective.range, effective.scale),
       ),
       ...opt('axis', groupAxis?.range),
@@ -407,11 +468,11 @@ export function repairSchedule(value: Record<string, unknown>): GenuiSchedule | 
     }]
   })
 
-  const rootNow = repairNow(value.now, rootAxis.range, rootAxis.scale)
-  const rootNowLabel = rootNow !== undefined && nonBlank(value.nowLabel) ? trimmed(value.nowLabel, 40) : undefined
+  const rootNow = repairNow(value['now'], rootAxis.range, rootAxis.scale)
+  const rootNowLabel = rootNow !== undefined && nonBlank(value['nowLabel']) ? trimmed(value['nowLabel'], 40) : undefined
   return {
     type: 'gantt',
-    ...(value.axis !== undefined ? { axis: rootAxis.range } : {}),
+    ...(value['axis'] !== undefined ? { axis: rootAxis.range } : {}),
     ...opt('now', rootNow),
     ...opt('nowLabel', rootNowLabel),
     rows,
@@ -420,17 +481,17 @@ export function repairSchedule(value: Record<string, unknown>): GenuiSchedule | 
 }
 
 function validateClockRange(value: Record<string, unknown>, at: string, errors: string[]): void {
-  if (!isClockTime(value.start) || value.start === '24:00') errors.push(`${at}.start must be a 24-hour clock time (HH:mm)`)
-  if (!isClockTime(value.end)) errors.push(`${at}.end must be a 24-hour clock time (HH:mm or 24:00)`)
-  if (isClockTime(value.start) && isClockTime(value.end) && value.end <= value.start) {
+  if (!isClockTime(value['start']) || value['start'] === '24:00') errors.push(`${at}.start must be a 24-hour clock time (HH:mm)`)
+  if (!isClockTime(value['end'])) errors.push(`${at}.end must be a 24-hour clock time (HH:mm or 24:00)`)
+  if (isClockTime(value['start']) && isClockTime(value['end']) && value['end'] <= value['start']) {
     errors.push(`${at}.end must be after start on the same day`)
   }
 }
 
 function validateScaledRange(value: Record<string, unknown>, at: string, errors: string[]): { range: GenuiScheduleRange; scale: TimeScale } | undefined {
-  const startScale = detectTimeScale(value.start)
-  const endScale = detectTimeScale(value.end)
-  if (startScale === undefined || isStartBound24(String(value.start), startScale)) {
+  const startScale = detectTimeScale(value['start'])
+  const endScale = detectTimeScale(value['end'])
+  if (startScale === undefined || isStartBound24(String(value['start']), startScale)) {
     errors.push(`${at}.start must be HH:mm, YYYY-MM-DD, or YYYY-MM-DD HH:mm`)
     return undefined
   }
@@ -442,23 +503,23 @@ function validateScaledRange(value: Record<string, unknown>, at: string, errors:
     errors.push(`${at}.start and ${at}.end must use the same time format`)
     return undefined
   }
-  if (!isValidRangeForScale(value.start as string, value.end as string, startScale, false)) {
+  if (!isValidRangeForScale(value['start'] as string, value['end'] as string, startScale, false)) {
     errors.push(`${at}.end must be after start`)
     return undefined
   }
-  return { range: { start: value.start as string, end: value.end as string }, scale: startScale }
+  return { range: { start: value['start'] as string, end: value['end'] as string }, scale: startScale }
 }
 
 function validateEvent(value: unknown, axis: GenuiScheduleRange | undefined, at: string, errors: string[]): void {
   const v = obj(value)
   if (v === undefined) return
-  if (!nonBlank(v.label)) errors.push(`${at}.label must be a non-empty string`)
+  if (!nonBlank(v['label'])) errors.push(`${at}.label must be a non-empty string`)
   validateClockRange(v, at, errors)
   if (axis !== undefined && isClockRange(v) && (v.start < axis.start || v.end > axis.end)) {
     errors.push(`${at} must fit within axis.start and axis.end`)
   }
-  if (v.color !== undefined && color(v.color) === undefined) errors.push(`${at}.color must be a literal colour or host token`)
-  if (v.action !== undefined && !nonBlank(v.action)) errors.push(`${at}.action must be a non-empty string`)
+  if (v['color'] !== undefined && color(v['color']) === undefined) errors.push(`${at}.color must be a literal colour or host token`)
+  if (v['action'] !== undefined && !nonBlank(v['action'])) errors.push(`${at}.action must be a non-empty string`)
 }
 
 function validateGanttEvent(
@@ -469,35 +530,35 @@ function validateGanttEvent(
 ): void {
   const v = obj(value)
   if (v === undefined) return
-  if (!nonBlank(v.label)) errors.push(`${at}.label must be a non-empty string`)
-  const milestone = v.milestone === true
-  if (v.milestone !== undefined && typeof v.milestone !== 'boolean') {
+  if (!nonBlank(v['label'])) errors.push(`${at}.label must be a non-empty string`)
+  const milestone = v['milestone'] === true
+  if (v['milestone'] !== undefined && typeof v['milestone'] !== 'boolean') {
     errors.push(`${at}.milestone must be a boolean`)
   }
-  const startScale = detectTimeScale(v.start)
-  if (startScale === undefined || isStartBound24(String(v.start), startScale)) {
+  const startScale = detectTimeScale(v['start'])
+  if (startScale === undefined || isStartBound24(String(v['start']), startScale)) {
     errors.push(`${at}.start must be HH:mm, YYYY-MM-DD, or YYYY-MM-DD HH:mm`)
   }
-  const rawEnd = v.end === undefined && milestone ? v.start : v.end
+  const rawEnd = v['end'] === undefined && milestone ? v['start'] : v['end']
   const endScale = detectTimeScale(rawEnd)
   if (rawEnd === undefined || endScale === undefined) {
     errors.push(`${at}.end must be HH:mm, YYYY-MM-DD, or YYYY-MM-DD HH:mm`)
   } else if (startScale !== undefined && startScale !== endScale) {
     errors.push(`${at}.start and ${at}.end must use the same time format`)
-  } else if (startScale !== undefined && !isValidRangeForScale(v.start as string, rawEnd as string, startScale, milestone)) {
+  } else if (startScale !== undefined && !isValidRangeForScale(v['start'] as string, rawEnd as string, startScale, milestone)) {
     errors.push(`${at}.end must be after start`)
   } else if (axis !== undefined && startScale !== undefined) {
     if (startScale !== axis.scale) {
       errors.push(`${at} must match axis time format`)
-    } else if (!inAxisScale({ start: v.start as string, end: rawEnd as string }, axis.range, axis.scale)) {
+    } else if (!inAxisScale({ start: v['start'] as string, end: rawEnd as string }, axis.range, axis.scale)) {
       errors.push(`${at} must fit within axis.start and axis.end`)
     }
   }
-  if (v.progress !== undefined && (typeof v.progress !== 'number' || !Number.isFinite(v.progress) || v.progress < 0 || v.progress > 100)) {
+  if (v['progress'] !== undefined && (typeof v['progress'] !== 'number' || !Number.isFinite(v['progress']) || v['progress'] < 0 || v['progress'] > 100)) {
     errors.push(`${at}.progress must be a number between 0 and 100`)
   }
-  if (v.color !== undefined && color(v.color) === undefined) errors.push(`${at}.color must be a literal colour or host token`)
-  if (v.action !== undefined && !nonBlank(v.action)) errors.push(`${at}.action must be a non-empty string`)
+  if (v['color'] !== undefined && color(v['color']) === undefined) errors.push(`${at}.color must be a literal colour or host token`)
+  if (v['action'] !== undefined && !nonBlank(v['action'])) errors.push(`${at}.action must be a non-empty string`)
 }
 
 function validateNowField(
@@ -523,27 +584,27 @@ function validateNowField(
 
 /** Validate time semantics in addition to the registry's field checks. */
 export function validateSchedule(value: Record<string, unknown>, at: string, errors: string[]): void {
-  const gantt = value.type === 'gantt'
-  const axisObj = obj(value.axis)
+  const gantt = value['type'] === 'gantt'
+  const axisObj = obj(value['axis'])
 
   if (!gantt) {
     if (axisObj !== undefined) validateClockRange(axisObj, `${at}.axis`, errors)
     const range = isClockRange(axisObj) ? axisObj : undefined
-    if (!Array.isArray(value.rows)) return
-    value.rows.forEach((entry, index) => {
+    if (!Array.isArray(value['rows'])) return
+    value['rows'].forEach((entry, index) => {
       const row = obj(entry)
       if (row === undefined) return
       const path = `${at}.rows[${index}]`
-      if (row.group === undefined && row.items === undefined) {
+      if (row['group'] === undefined && row['items'] === undefined) {
         validateEvent(row, range, path, errors)
         return
       }
-      if (!nonBlank(row.group)) errors.push(`${path}.group must be a non-empty string`)
-      if (!Array.isArray(row.items)) {
+      if (!nonBlank(row['group'])) errors.push(`${path}.group must be a non-empty string`)
+      if (!Array.isArray(row['items'])) {
         errors.push(`${path}.items must be an array of schedule events`)
         return
       }
-      row.items.forEach((event, i) => validateEvent(event, range, `${path}.items[${i}]`, errors))
+      row['items'].forEach((event, i) => validateEvent(event, range, `${path}.items[${i}]`, errors))
     })
     return
   }
@@ -551,34 +612,96 @@ export function validateSchedule(value: Record<string, unknown>, at: string, err
   let rootAxis: { range: GenuiScheduleRange; scale: TimeScale } | undefined
   if (axisObj !== undefined) {
     rootAxis = validateScaledRange(axisObj, `${at}.axis`, errors)
-  } else if (Array.isArray(value.rows)) {
-    rootAxis = inferGanttAxis(value.rows)
+  } else if (Array.isArray(value['rows'])) {
+    rootAxis = inferGanttAxis(value['rows'])
   }
-  validateNowField(value.now, rootAxis, at, errors)
+  validateNowField(value['now'], rootAxis, at, errors)
 
-  if (!Array.isArray(value.rows)) return
-  value.rows.forEach((entry, index) => {
+  if (!Array.isArray(value['rows'])) return
+  const axes = [axisObj]
+  const tasks = value['rows'].flatMap((entry) => {
+    const row = obj(entry)
+    if (row === undefined) return []
+    if (!Array.isArray(row['items'])) return [row]
+    axes.push(obj(row['axis']))
+    return row['items'].map(obj)
+  })
+  const ends = (ranges: (Record<string, unknown> | undefined)[]): unknown[] => ranges.flatMap((range) => [range?.['start'], range?.['end']])
+  const excess = ganttSpanExcess(ends([...axes, ...tasks]))
+  if (excess !== null) {
+    errors.push(`${at} spans more than ${GENUI_LIMITS.maxGanttSpanYears} years (${excess[0]} to ${excess[1]}); check the years`)
+  }
+  const misread = ganttMisreadDates(ends(tasks))
+  if (misread !== null) {
+    const [from, to] = GENUI_LIMITS.ganttMisreadDays
+    errors.push(`${at} has dates the chart cannot draw (${misread[0]} to ${misread[1]}), those before ${GENUI_LIMITS.ganttMinDay} or from ${from} to ${to}; use a table instead`)
+  }
+  value['rows'].forEach((entry, index) => {
     const row = obj(entry)
     if (row === undefined) return
     const path = `${at}.rows[${index}]`
-    const hasGroupAxis = row.axis !== undefined
-    if (row.group === undefined && row.items === undefined) {
+    const hasGroupAxis = row['axis'] !== undefined
+    if (row['group'] === undefined && row['items'] === undefined) {
       if (hasGroupAxis) errors.push(`${path}.axis belongs on a gantt group`)
       validateGanttEvent(row, rootAxis, path, errors)
       return
     }
-    if (!nonBlank(row.group)) errors.push(`${path}.group must be a non-empty string`)
-    if (!Array.isArray(row.items)) {
+    if (!nonBlank(row['group'])) errors.push(`${path}.group must be a non-empty string`)
+    if (!Array.isArray(row['items'])) {
       errors.push(`${path}.items must be an array of schedule events`)
       return
     }
-    const groupAxisObj = hasGroupAxis ? obj(row.axis) : undefined
+    const groupAxisObj = hasGroupAxis ? obj(row['axis']) : undefined
     const groupAxis = groupAxisObj !== undefined ? validateScaledRange(groupAxisObj, `${path}.axis`, errors) : rootAxis
-    if (row.now !== undefined && !hasGroupAxis) {
+    if (row['now'] !== undefined && !hasGroupAxis) {
       errors.push(`${path}.now requires a group axis`)
     } else {
-      validateNowField(row.now, groupAxis, path, errors)
+      validateNowField(row['now'], groupAxis, path, errors)
     }
-    row.items.forEach((event, i) => validateGanttEvent(event, groupAxis, `${path}.items[${i}]`, errors))
+    row['items'].forEach((event, i) => validateGanttEvent(event, groupAxis, `${path}.items[${i}]`, errors))
   })
+}
+
+const HEX_COLOR_SRC = String.raw`#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})`;
+const COLOR_CHANNEL_SRC = String.raw`(?:\d{1,3}(?:\.\d+)?%?)`;
+const COLOR_ALPHA_SRC = String.raw`(?:\d{1,3}(?:\.\d+)?%?|\.\d+)`;
+const COLOR_HUE_SRC = String.raw`(?:\d{1,3}(?:\.\d+)?(?:deg|grad|rad|turn)?)`;
+const COLOR_PCT_SRC = String.raw`(?:\d{1,3}(?:\.\d+)?%)`;
+const RGB_COMMA_SRC = String.raw`rgb\(\s*${COLOR_CHANNEL_SRC}\s*,\s*${COLOR_CHANNEL_SRC}\s*,\s*${COLOR_CHANNEL_SRC}\s*(?:,\s*${COLOR_ALPHA_SRC}\s*)?\)`;
+const RGBA_COMMA_SRC = String.raw`rgba\(\s*${COLOR_CHANNEL_SRC}\s*,\s*${COLOR_CHANNEL_SRC}\s*,\s*${COLOR_CHANNEL_SRC}\s*,\s*${COLOR_ALPHA_SRC}\s*\)`;
+const RGB_SPACE_SRC = String.raw`rgb\(\s*${COLOR_CHANNEL_SRC}\s+${COLOR_CHANNEL_SRC}\s+${COLOR_CHANNEL_SRC}\s*(?:/\s*${COLOR_ALPHA_SRC}\s*)?\)`;
+const RGBA_SPACE_SRC = String.raw`rgba\(\s*${COLOR_CHANNEL_SRC}\s+${COLOR_CHANNEL_SRC}\s+${COLOR_CHANNEL_SRC}\s*/\s*${COLOR_ALPHA_SRC}\s*\)`;
+const HSL_COMMA_SRC = String.raw`hsl\(\s*${COLOR_HUE_SRC}\s*,\s*${COLOR_PCT_SRC}\s*,\s*${COLOR_PCT_SRC}\s*(?:,\s*${COLOR_ALPHA_SRC}\s*)?\)`;
+const HSLA_COMMA_SRC = String.raw`hsla\(\s*${COLOR_HUE_SRC}\s*,\s*${COLOR_PCT_SRC}\s*,\s*${COLOR_PCT_SRC}\s*,\s*${COLOR_ALPHA_SRC}\s*\)`;
+const HSL_SPACE_SRC = String.raw`hsl\(\s*${COLOR_HUE_SRC}\s+${COLOR_PCT_SRC}\s+${COLOR_PCT_SRC}\s*(?:/\s*${COLOR_ALPHA_SRC}\s*)?\)`;
+const HSLA_SPACE_SRC = String.raw`hsla\(\s*${COLOR_HUE_SRC}\s+${COLOR_PCT_SRC}\s+${COLOR_PCT_SRC}\s*/\s*${COLOR_ALPHA_SRC}\s*\)`;
+const VAR_COLOR_SRC = String.raw`var\(\s*--dcf-[\w-]+\s*(?:,\s*${HEX_COLOR_SRC}\s*)?\)`;
+const SAFE_COLOR_RE = new RegExp(
+  `^(?:${HEX_COLOR_SRC}|${RGB_COMMA_SRC}|${RGBA_COMMA_SRC}|${RGB_SPACE_SRC}|${RGBA_SPACE_SRC}|${HSL_COMMA_SRC}|${HSLA_COMMA_SRC}|${HSL_SPACE_SRC}|${HSLA_SPACE_SRC}|${VAR_COLOR_SRC})$`
+);
+
+/**
+ * @description Validate an event colour against the allowed literal/host-token forms
+ * @summary Accepts hex colours of exactly 3, 4, 6, or 8 digits and
+ * `rgb`/`rgba`/`hsl`/`hsla` functions in both comma and modern space syntax:
+ * numeric or percentage channels, an optional valid hue unit
+ * (`deg`/`grad`/`rad`/`turn`), and the correct arity per function (`rgb` 3–4
+ * arguments, `rgba` 4, `hsl` 3–4, `hsla` 4). Function interiors are restricted
+ * to a strict value charset, so separators such as `;`, nested `(`, and
+ * constructs like `url(` or `expression(` are rejected. `var(--dcf-*)` host
+ * tokens are accepted with an optional 3/4/6/8 digit hex fallback. The whole
+ * value is capped at 64 characters; everything else, including non-strings,
+ * is rejected so model output cannot inject arbitrary CSS colours.
+ * @param {unknown} value Candidate colour from model output.
+ * @returns {string|undefined} The trimmed colour when valid, otherwise
+ * `undefined`.
+ * @function safeScheduleColor
+ * @memberOf module:gen-ui
+ */
+export function safeScheduleColor(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const normalized = value.trim();
+  return normalized.length <= 64 && SAFE_COLOR_RE.test(normalized)
+    ? normalized
+    : undefined;
 }

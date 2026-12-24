@@ -5,13 +5,14 @@
  * spinner loading state, the `theme.ts` slots, the `IDecafComponent` surface, the dark
  * palette reaction and the component README contract.
  */
-import { ElementRef, isSignal, signal } from '@angular/core';
+import { Component, ElementRef, input, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import {
+  HARNESS_MERMAID_RENDERER,
   HarnessFilePreviewComponent,
   filePreviewKind,
   type HarnessFilePreviewKind,
@@ -89,6 +90,45 @@ function expectSlotRendered(fixture: ComponentFixture<HarnessFilePreviewComponen
   );
   expect(rendered, `theme slot classes: ${classes}`).toBeTruthy();
 }
+
+@Component({ selector: 'app-mermaid-stub', template: '<svg data-testid="mermaid-stub">{{ code() }}</svg>' })
+class MermaidStubComponent {
+  readonly code = input('');
+}
+
+describe('HarnessFilePreviewComponent mermaid renderer', () => {
+  const MARKDOWN = '```mermaid\ngraph TD; A-->B\n```';
+  const CODE = 'graph TD; A-->B';
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  async function preview(loader?: () => Promise<unknown>): Promise<HTMLElement> {
+    TestBed.configureTestingModule({
+      imports: [HarnessFilePreviewComponent],
+      providers: [...providers(), ...(loader ? [{ provide: HARNESS_MERMAID_RENDERER, useValue: loader }] : [])],
+    });
+    const fixture = mountHarness(HarnessFilePreviewComponent, { kind: 'markdown', text: MARKDOWN });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return harnessRoot(fixture);
+  }
+
+  it('GU8: draws a mermaid block with the provided component and its code', async () => {
+    const root = await preview(async () => MermaidStubComponent);
+    expect(root.querySelector('[data-testid="mermaid-stub"]')?.textContent?.trim()).toBe(CODE);
+    expect(root.querySelector('[data-testid="harness-file-preview-pre"]')).toBeNull();
+  });
+
+  it('GU9: shows the code of the block with no renderer', async () => {
+    const root = await preview();
+    expect(root.querySelector('[data-testid="harness-file-preview-pre"] code')?.textContent).toBe(CODE);
+  });
+
+  it('GU9: shows the code of the block when the renderer fails to load', async () => {
+    const root = await preview(() => Promise.reject(new Error('offline')));
+    expect(root.querySelector('[data-testid="harness-file-preview-pre"] code')?.textContent).toBe(CODE);
+  });
+});
 
 describe('HarnessFilePreviewComponent preview classification', () => {
   it('classifies raster images, markdown and code, and renders SVG as code instead of an image', () => {

@@ -2,7 +2,7 @@
 
 A screen with parts that work together: here, the providers as tabs, the form of the selected one and its models. For one form alone, give the model instead: [model](./model.md).
 
-A layout is a model too. It extends `HarnessLayoutModel` and fills positions with `@uislot`, which takes a model of parts or one component. `HarnessLayoutModel` and `uislot` come from `@harness/slots`. Which decorators each class takes: skill `harness-plugin`, [decorators](../../harness-plugin/references/decorators.md). It has no template and no logic. It lives in `src/ui/layout/` of the plugin, is exported from `src/ui/public-api.ts`, and the plugin gives its loader as `layout` (SKILL, section 2). No page class and no page file in `src/frontend`.
+A layout is a model too. It extends `HarnessLayoutModel` and fills positions with `@uislot`, which takes a model of parts or one component. `HarnessLayoutModel` and `uislot` come from `@decaf-ts/harness-core/ui/slots`. Which decorators each class takes: skill `harness-plugin`, [decorators](../../harness-plugin/references/decorators.md). It has no template and no logic. It lives in `src/ui/layout/` of the plugin, is exported from `src/ui/public-api.ts`, and the plugin gives its loader as `layout` (SKILL, section 2). No page class and no page file in `src/frontend`.
 
 | Part of the example | File |
 |:--|:--|
@@ -19,7 +19,7 @@ A layout is a model too. It extends `HarnessLayoutModel` and fills positions wit
 
 ## Positions and frame
 
-**The contract first.** `HarnessLayoutModel` (`src/ui/slots/layout-model.ts`) declares six positions, and they are the only
+**The contract first.** `HarnessLayoutModel` (`plugins/core/src/ui/slots/layout-model.ts`) declares six positions, and they are the only
 property names of every model of a layout, the inner ones included. No `heading`, `card`, `columns`, `list` or `detail`.
 
 | Position | In a settings section |
@@ -56,7 +56,7 @@ but `settings-layouts.test.ts` refuses it. Do not write it.
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
 import { DcfCrudFieldComponent, DcfRendererComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessExampleListComponent } from "../components/list/list.component";
 import { ExampleHeadingHandler } from "../handlers/heading.handler";
 import { ExampleRecord } from "../../shared/models/ExampleRecord";

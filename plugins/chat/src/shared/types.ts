@@ -336,7 +336,7 @@ export interface AgentChatToolPart extends AgentChatMessagePartBase {
    * carry a repaired presentation spec either as the value itself or under
    * `presentationMeta`. The GenUI renderer (`for-angular/gen-ui`) reads it:
    * `DcfHarnessChatMessageComponent.presentationSpec` turns a valid spec into an
-   * inline `ngx-decaf-genui-block` presentation on the tool row. Left generic so
+   * inline `ngx-decaf-harness-gen-ui-block` presentation on the tool row. Left generic so
    * other tools can attach their own metadata without changing this contract.
    */
   meta?: unknown;

@@ -10,7 +10,7 @@ The rules: [decorators](./decorators.md). Shortened from the file named over eac
 | `@decaf-ts/ui-decorators` | `uimodel`, `uielement`, `hidden`, `uilayout`, `uilayoutprop`, `uichild`, `uionclick`, `uionrender` |
 | `@decaf-ts/ui-decorators/plugin` | `panel` |
 | `@decaf-ts/for-nest` (only in `src/backend`) | `expose` |
-| `@harness/slots` | `HarnessLayoutModel`, `uislot` |
+| `@decaf-ts/harness-core/ui/slots` | `HarnessLayoutModel`, `uislot` |
 | `@decaf-ts/for-angular` | `Dynamic`, `NgxEventHandler`, `DcfSectionComponent` |
 | `@angular/core` | `Component` |
 | `@decaf-ts/harness-core/ui/shell` | `HarnessPlugin` |

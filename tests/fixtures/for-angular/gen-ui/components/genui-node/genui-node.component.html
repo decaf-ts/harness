@@ -748,19 +748,19 @@
         }
 
         @case ("svg") {
-          <ngx-decaf-genui-svg [code]="n().code" [title]="n().title ?? null" [height]="n().height ?? null" />
+          <ngx-decaf-harness-gen-ui-svg [code]="n().code" [title]="n().title ?? null" [height]="n().height ?? null" />
         }
 
         @case ("mermaid") {
-          <ngx-decaf-genui-mermaid [code]="n().code" />
+          <ngx-decaf-harness-gen-ui-mermaid [code]="n().code" />
         }
 
         @case ("visual") {
-          <ngx-decaf-genui-visual [html]="n().html" [title]="n().title ?? null" />
+          <ngx-decaf-harness-gen-ui-visual [html]="n().html" [title]="n().title ?? null" />
         }
 
         @case ("plot") {
-          <ngx-decaf-genui-plot [node]="node()" />
+          <ngx-decaf-harness-gen-ui-plot [node]="node()" />
         }
 
         @case ("echart") {
@@ -768,15 +768,15 @@
         }
 
         @case ("scene3d") {
-          <ngx-decaf-genui-scene3d [node]="node()" />
+          <ngx-decaf-harness-gen-ui-scene3d [node]="node()" />
         }
 
         @case ("map") {
-          <ngx-decaf-genui-map [node]="node()" [state]="state()" />
+          <ngx-decaf-harness-gen-ui-map [node]="node()" [state]="state()" />
         }
 
         @case ("schedule") {
-          <ngx-decaf-genui-schedule [node]="node()" [state]="state()" />
+          <ngx-decaf-harness-gen-ui-schedule [node]="node()" [state]="state()" />
         }
 
         @case ("gantt") {
@@ -784,15 +784,15 @@
         }
 
         @case ("x-post") {
-          <ngx-decaf-genui-social-post [node]="node()" [state]="state()" />
+          <ngx-decaf-harness-gen-ui-social-post [node]="node()" [state]="state()" />
         }
 
         @case ("linkedin-post") {
-          <ngx-decaf-genui-social-post [node]="node()" [state]="state()" />
+          <ngx-decaf-harness-gen-ui-social-post [node]="node()" [state]="state()" />
         }
 
         @case ("diagram") {
-          <ngx-decaf-genui-diagram [node]="node()" />
+          <ngx-decaf-harness-gen-ui-diagram [node]="node()" />
         }
 
         @default {

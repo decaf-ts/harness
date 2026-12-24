@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { rightPanelEntries, setActivePlugins, WorkspaceService } from "@harness/ui";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
-import { GENUI_ENGINE_SOURCE } from "@harness/gen-ui";
+import { GENUI_ENGINE_SOURCE } from "@decaf-ts/harness-genui/ui/shell";
 import { signal } from "@angular/core";
 import { provideTranslateService } from "@ngx-translate/core";
 import { HarnessWorkspaceFilesTab } from "./components/tab/tab.component";

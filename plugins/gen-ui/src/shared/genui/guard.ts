@@ -22,7 +22,7 @@ import { isComponentRoot, wrapSingleComponentRoot } from './spec'
 import {
   BADGE_TONES, BUTTON_TONES, CALLOUT_TONES, CARD_TONES, CHART_KINDS, CHOICE_MODES, COMPARE_MODES, COMPONENT_SCHEMAS, HERO_TONES, WHEN_OPS,
   DIAGRAM_EDGE_KINDS, DIAGRAM_KINDS, DIAGRAM_NODE_TYPES, DIAGRAM_ROUTES, DIAGRAM_VARIANTS, POPOVER_PLACEMENTS, POPOVER_TRIGGERS,
-  DATE_PICKER_MODES, ECHART_PRESETS, FILE_TYPES, GENUI_NATIVE_TYPES, GENUI_SPEC_SCHEMA, INPUT_TYPES, getComponentSchema,
+  DATE_PICKER_MODES, ECHART_PRESETS, OFFERED_ECHART_PRESETS, FILE_TYPES, GENUI_NATIVE_TYPES, GENUI_SPEC_SCHEMA, INPUT_TYPES, getComponentSchema,
   ARROW_DIRS, BLOCKS_VARIANTS, LINKEDIN_DEVICES, BLOCK_CELL_TONES, ICON_TONES, MEDIA_ASPECT_RATIOS, MESH_SHAPES, PLOT_KINDS, PROGRESS_VARIANTS, ROW_JUSTIFY, TABLE_CELL_TYPES, TEXT_ALIGNS, TEXT_SIZES, TEXT_TONES,
 } from './runtime/schema'
 import type { ComponentFieldKind, ComponentRecordSchema, ComponentSchema } from './runtime/schema'
@@ -2231,6 +2231,42 @@ function cloneJsonValue(value: unknown): Record<string, unknown> | null {
   }
 }
 
+/** The validation error of a `progress` without a number from 0 to 100, after its node path. */
+const PROGRESS_VALUE_ERROR = "type 'progress' requires value (number 0..100)"
+
+/**
+ * The node at `path` and the number it is held at, when the only error of that node is a `progress` value
+ * past 0 or 100; `undefined` when the node has another error or no number.
+ */
+function heldProgress(
+  errors: readonly string[],
+  root: Record<string, unknown>,
+  path: string
+): { node: Record<string, unknown>; value: number } | undefined {
+  const expected = `${path}: ${PROGRESS_VALUE_ERROR}`
+  if (!errors.includes(expected) || errors.some((error) => errorNodePath(error) === path && error !== expected)) return undefined
+  const slot = nodeSlotAt(root, path)
+  const node = slot === undefined ? undefined : obj(slot.array[slot.index])
+  const value = node === undefined ? undefined : num(node.value, 0, 100)
+  return node === undefined || value === undefined ? undefined : { node, value }
+}
+
+/**
+ * @description The errors of the `progress` nodes that are drawn at a limit instead of being dropped.
+ * @param {GenuiProcessResult} processed - The result of the guard pipeline.
+ * @return {string[]} Those entries of `processed.errors`; each names its node path and the accepted range.
+ */
+export function heldProgressErrors(processed: GenuiProcessResult): string[] {
+  const root = obj(processed.value)
+  if (root === undefined) return []
+  const wrapped = obj(isComponentRoot(root) ? wrapSingleComponentRoot(root) : root)
+  if (wrapped === undefined) return []
+  return processed.errors.filter((error) => {
+    const path = errorNodePath(error)
+    return path !== null && error === `${path}: ${PROGRESS_VALUE_ERROR}` && heldProgress(processed.errors, wrapped, path) !== undefined
+  })
+}
+
 /**
  * Best-effort repair for a spec whose strict validation failed: drop the
  * declared nodes the errors point at and re-run the whole pipeline once.
@@ -2242,6 +2278,8 @@ function cloneJsonValue(value: unknown): Record<string, unknown> | null {
  * retry: a second failing pass is a genuinely pathological tree and keeps
  * today's full-fence fallback. Chart semantics stay protected the same way —
  * an undrawable chart is DROPPED here, never repaired into a blank canvas.
+ * A `progress` whose number is past 0 or 100 is the exception to dropping: it
+ * stays, held at the limit, while `processed.errors` still names it.
  */
 export function partialRepairGenuiSpec(processed: GenuiProcessResult): GenuiSpec | null {
   if (isRenderableProcess(processed)) return processed.spec
@@ -2263,6 +2301,14 @@ export function partialRepairGenuiSpec(processed: GenuiProcessResult): GenuiSpec
   // detail paths resolve even when the table is the only declared node.
   const pruned = cloneJsonValue(isComponentRoot(root) ? wrapSingleComponentRoot(root) : root)
   if (pruned === null) return null
+  // A `progress` whose number is past a limit is drawn at that limit, not dropped. The error stays in
+  // `processed`, so the agent is still told.
+  for (const path of paths) {
+    const held = heldProgress(processed.errors, pruned, path)
+    if (held === undefined) continue
+    held.node.value = held.value
+    paths.delete(path)
+  }
   // Resolve every slot BEFORE the first splice: each drop shifts the later
   // siblings of the same array, so a resolve-after-splice (deepest-first or
   // not) lands on the wrong row whenever two erroring nodes share a parent.
@@ -2623,7 +2669,7 @@ function validateNode(value: unknown, depth: number, at: string, errors: string[
       break
     case 'progress':
       if (typeof v.value !== 'number' || !Number.isFinite(v.value) || (v.value as number) < 0 || (v.value as number) > 100) {
-        errors.push(`${at}: type 'progress' requires value (number 0..100)`)
+        errors.push(`${at}: ${PROGRESS_VALUE_ERROR}`)
       }
       isNum('value')
       break
@@ -2851,6 +2897,10 @@ function validateNode(value: unknown, depth: number, at: string, errors: string[
       if (v.option === undefined && v.data === undefined && v.series === undefined
         && (!Array.isArray(v.links) || v.links.length === 0)) {
         errors.push(`${at}: type 'echart' requires option, data, series, or links`)
+      }
+      if (v.option !== undefined) errors.push(`${at}.option is no longer drawn; use preset with data or series`)
+      if (v.preset !== undefined && !(OFFERED_ECHART_PRESETS as readonly unknown[]).includes(v.preset)) {
+        errors.push(`${at}.preset must be one of ${OFFERED_ECHART_PRESETS.join(', ')}; for flows and relations use diagram or mermaid`)
       }
       isNum('height')
       break

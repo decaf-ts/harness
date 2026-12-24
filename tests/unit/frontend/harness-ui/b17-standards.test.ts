@@ -6,13 +6,17 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B17_FOLDERS = [
-  "src/ui/gen-ui/components/genui-action-provenance",
-  "src/ui/gen-ui/components/genui-block",
-  "src/ui/gen-ui/components/genui-diagram",
-  "src/ui/gen-ui/components/genui-panel-dock",
-  "src/ui/gen-ui/components/genui-plot",
-  "src/ui/gen-ui/components/genui-visual",
+  "plugins/gen-ui/src/ui/components/action-provenance",
+  "plugins/gen-ui/src/ui/components/block",
+  "plugins/gen-ui/src/ui/components/diagram",
+  "plugins/gen-ui/src/ui/components/panel-dock",
+  "plugins/gen-ui/src/ui/components/plot",
+  "plugins/gen-ui/src/ui/components/visual",
 ];
+
+/** Where a folder that moved into the plugin was at {@link BASE_COMMIT}. */
+const atBase = (folder: string): string =>
+  folder.replace(/^plugins\/gen-ui\/src\/ui\/components\//, "src/ui/gen-ui/components/genui-");
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -173,7 +177,7 @@ describe("batch B17 standards", () => {
       const theme = read(`${folder}/theme.ts`)
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/\/\/.*$/gm, "");
-      const strings = [...theme.matchAll(/['"]([^'"]+)['"]/g)]
+      const strings = [...theme.matchAll(/['"`]([^'"`]+)['"`]/g)]
         .map((match) => match[1])
         .filter((value) => /\s/.test(value) || /^dcf-/.test(value));
       expect(strings.length).toBeGreaterThan(0);
@@ -209,7 +213,7 @@ describe("batch B17 standards", () => {
         "--name-only",
         BASE_COMMIT,
         "--",
-        folder,
+        atBase(folder),
       ])
         .split("\n")
         .filter(
@@ -258,86 +262,77 @@ describe("batch B17 standards", () => {
   });
 
   it("keeps the reviewed AA colour, focus and contrast decisions on the B17 themes", () => {
-    const action = read(
-      "src/ui/gen-ui/components/genui-action-provenance/theme.ts"
-    );
+    const action = read("plugins/gen-ui/src/ui/components/action-provenance/theme.ts");
     expect(action).toContain("dcf-genui-action-provenance");
-    expect(action).toContain("text-gray-600 dark:text-gray-400");
-    expect(action).toContain("dark:bg-white/[0.06]");
+    expect(action).toContain("terminalClasses.muted");
+    expect(action).toContain("terminalClasses.block");
     expect(action).toContain("truncate");
     const actionHtml = read(
-      "src/ui/gen-ui/components/genui-action-provenance/genui-action-provenance.component.html"
+      "plugins/gen-ui/src/ui/components/action-provenance/action-provenance.component.html"
     );
     expect(actionHtml).toContain('aria-live="polite"');
     expect(actionHtml).toContain('role="status"');
 
-    const block = read("src/ui/gen-ui/components/genui-block/theme.ts");
+    const block = read("plugins/gen-ui/src/ui/components/block/theme.ts");
     expect(block).toContain("dcf-genui-block");
-    expect(block).toContain("border-s-secondary-light-500/45");
-    expect(block).toContain("dark:border-s-secondary-light-400/45");
-    expect(block).toContain("text-gray-900");
-    expect(block).toContain("dark:text-white");
+    expect(block).toContain("terminalClasses.root");
+    expect(block).toContain("terminalClasses.ink");
     const blockHtml = read(
-      "src/ui/gen-ui/components/genui-block/genui-block.component.html"
+      "plugins/gen-ui/src/ui/components/block/block.component.html"
     );
     expect(blockHtml).toContain(
       "[ngStyle]=\"{ gap: (spec().gap ?? 16) + 'px' }\""
     );
 
-    const diagram = read("src/ui/gen-ui/components/genui-diagram/theme.ts");
+    const diagram = read("plugins/gen-ui/src/ui/components/diagram/theme.ts");
     expect(diagram).toContain("dcf-genui-diagram");
     expect(diagram).toContain('labelFocal: "fill-white');
     expect(diagram).toContain("dark:fill-gray-950");
     expect(diagram).toContain("stroke-warning-700");
     expect(diagram).toContain("dark:stroke-warning-400");
     const diagramHtml = read(
-      "src/ui/gen-ui/components/genui-diagram/genui-diagram.component.html"
+      "plugins/gen-ui/src/ui/components/diagram/diagram.component.html"
     );
     const edgeLabelTag =
       diagramHtml.match(/<text[^>]*data-slot="edge-label"[^>]*>/)?.[0] ?? "";
     expect(edgeLabelTag).toContain('text-anchor="middle"');
     const diagramScss = read(
-      "src/ui/gen-ui/components/genui-diagram/genui-diagram.component.scss"
+      "plugins/gen-ui/src/ui/components/diagram/diagram.component.scss"
     );
-    expect(diagramScss).toContain("@include genui-palette.dark-palette;");
+    expect(diagramScss).not.toContain("genui-palette");
     expect(diagramScss).not.toMatch(/\.genui-/);
     expect(diagramScss).not.toMatch(/\[data-type/);
 
-    const panel = read("src/ui/gen-ui/components/genui-panel-dock/theme.ts");
+    const panel = read("plugins/gen-ui/src/ui/components/panel-dock/theme.ts");
     expect(panel).toContain("dcf-genui-panel");
-    expect(panel).toContain("rounded-[14px]");
-    expect(panel).toContain("border-gray-200");
-    expect(panel).toContain("dark:border-gray-700");
+    expect(panel).toContain("terminalClasses.root");
     const panelHtml = read(
-      "src/ui/gen-ui/components/genui-panel-dock/genui-panel-dock.component.html"
+      "plugins/gen-ui/src/ui/components/panel-dock/panel-dock.component.html"
     );
     expect(panelHtml).toContain('[ariaLabel]="closeLabel"');
     expect(panelHtml).toContain('aria-hidden="true"');
 
-    const plot = read("src/ui/gen-ui/components/genui-plot/theme.ts");
+    const plot = read("plugins/gen-ui/src/ui/components/plot/theme.ts");
     expect(plot).toContain("dcf-genui-plot");
     expect(plot).toContain("h-[220px]");
     expect(plot).toContain("text-gray-600 dark:text-gray-400");
     const plotScss = read(
-      "src/ui/gen-ui/components/genui-plot/genui-plot.component.scss"
+      "plugins/gen-ui/src/ui/components/plot/plot.component.scss"
     );
-    expect(plotScss).toContain(":host-context(.dcf-palette-dark)");
-    expect(plotScss).toContain("--genui-plot-chart-4: color-mix");
-    expect(plotScss.indexOf("--genui-plot-chart-4")).toBeLessThan(
-      plotScss.indexOf(":host {")
-    );
+    expect(plotScss).not.toMatch(/genui-palette|--genui-|:host-context/);
+    expect(plot).toContain("tones: [");
     const plotHtml = read(
-      "src/ui/gen-ui/components/genui-plot/genui-plot.component.html"
+      "plugins/gen-ui/src/ui/components/plot/plot.component.html"
     );
     expect(plotHtml).toContain("[ngStyle]=");
 
-    const visual = read("src/ui/gen-ui/components/genui-visual/theme.ts");
+    const visual = read("plugins/gen-ui/src/ui/components/visual/theme.ts");
     expect(visual).toContain("dcf-genui-visual");
     expect(visual).toContain("min-h-[120px]");
     expect(visual).toContain("text-gray-900");
     expect(visual).toContain("dark:text-white");
     const visualHtml = read(
-      "src/ui/gen-ui/components/genui-visual/genui-visual.component.html"
+      "plugins/gen-ui/src/ui/components/visual/visual.component.html"
     );
     expect(visualHtml).toContain('data-slot="invalid"');
     expect(visualHtml).toContain('[class]="theme.error"');
@@ -347,12 +342,12 @@ describe("batch B17 standards", () => {
   it("reads the real stylesheet paths in the B17 specs", () => {
     for (const [spec, scss] of [
       [
-        "src/ui/gen-ui/components/genui-diagram/genui-diagram.component.spec.ts",
-        "src/ui/gen-ui/components/genui-diagram/genui-diagram.component.scss",
+        "plugins/gen-ui/src/ui/components/diagram/diagram.component.spec.ts",
+        "plugins/gen-ui/src/ui/components/diagram/diagram.component.scss",
       ],
       [
-        "src/ui/gen-ui/components/genui-plot/genui-plot.component.spec.ts",
-        "src/ui/gen-ui/components/genui-plot/genui-plot.component.scss",
+        "plugins/gen-ui/src/ui/components/plot/plot.component.spec.ts",
+        "plugins/gen-ui/src/ui/components/plot/plot.component.scss",
       ],
     ]) {
       const source = read(spec);

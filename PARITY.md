@@ -18,7 +18,7 @@ Authoritative context referenced here, not duplicated:
 - Target module layout: same plan, §1.
 - Per-area decaf detail: `AGENTS.md` (root) plus `src/backend/core/AGENTS.md`,
   `src/backend/server/AGENTS.md`, `src/backend/plugins/AGENTS.md`, and the module READMEs under
-  `src/ui/` (`src/ui/slots/README.md`, `src/ui/harness/README.md`).
+  `src/ui/` (`plugins/core/src/ui/slots/README.md`, `src/ui/harness/README.md`).
 - Upstream side: `upstream/deepseek/AGENTS.md` ("Repository layout"),
   `upstream/deepseek/packages/README.md`, and `upstream/deepseek/docs/`
   (architecture, cordis-primer).
@@ -133,7 +133,7 @@ is dropped (§3).
 | `extensions/tool-cordis` (`cordis_inspect`) | `harness_inspect` tool (`src/backend/plugins/tools/harness-inspect.tool.ts`) | Read-only runtime snapshot: registered capabilities/services, event channels, session event types, tools, skills, prompt sections, plugin status, and effective configuration with secret-shaped keys redacted. Upstream serves a generated cordis API catalog; decaf reads the live registries instead |
 | `api/gateway`, `api/session-controller`, `api/settings-controller` (remote BFF) | `src/backend/server/` — `module.ts`, `controllers/*`, `services/*` | for-nest `FromModelController` routes generated from decorated models replace hand-written controllers (plan §4); jobs and workspace surfaces are provided by `jobs.controller.ts` / `workspace*.controller.ts`, while `api/remote-access`, `api/remotes`, and `api/terminal-controller` remain dropped |
 | `client/web` shell + `apps/web` (`dsh web`) | `src/frontend/` (Angular CLI app) + `src/ui/` shared libraries | Merged shell routes `/login`, `/home`, `/workspace` (topbar, sidebar, chat/composer, tabbed right panel), `/settings`, `/settings/:plugin`; workspace chat renders tool/reasoning content through `@harness/agent` |
-| `client/ui-chat`, `ui-conversation`, `ui-sidebar`, `ui-settings`, `ui-session-panel`, `ui-plugin-manager`, … | `plugins/chat` (`@decaf-ts/harness-chat`), `src/ui/ui` (`@harness/ui`), `src/ui/slots` (`@harness/slots`), `src/ui/gen-ui` (`@harness/gen-ui`) | Shared UI sources live in this repo under `src/ui` and are imported via the `@harness/*` aliases, never from stale `for-angular/harness-ui` entries; settings renders decorated models through the decaf renderer |
+| `client/ui-chat`, `ui-conversation`, `ui-sidebar`, `ui-settings`, `ui-session-panel`, `ui-plugin-manager`, … | `plugins/chat` (`@decaf-ts/harness-chat`), `src/ui/ui` (`@harness/ui`), `plugins/core/src/ui/slots` (`@decaf-ts/harness-core/ui/slots`), `plugins/gen-ui/src/ui` (`@decaf-ts/harness-genui/ui`) | Shared UI sources live in this repo under `src/ui` (imported via the `@harness/*` aliases) and in `plugins/core/src/ui`, never from stale `for-angular/harness-ui` entries; settings renders decorated models through the decaf renderer |
 | `client/connection`, `client/store` | `src/frontend/src/app/transport/HarnessAgentChatTransport.ts` + SSE bridge (`src/backend/server/events/sse.ts`) | `AgentChatTransport` implementation; SSE frames stay harness-internal (plan §0.12). Reopening a session loads the transcript from the durable log (`harness-session-transcript.ts`), re-reading it while a turn is unfinished |
 | `ui-theme` dsw design system | `src/frontend/src/app/app.theme.ts` + per-component `theme.ts` class maps over Tailwind 4 tokens (dark mode via the `.dcf-palette-dark` class) | App theme and component class maps use Tailwind utility tokens instead of copied `--dsw-*` SCSS; there is no client `ThemeService` in the merged shell — plugin `@theme` stylesheets are published in the server catalog and served from `/plugins/:id/theme/:file`, with client-side theme loading not yet ported |
 | `context/*` request contexts (agent-instructions, file-reference, time-context, …) | `src/backend/core/context/` — `instructions.ts`, `file-references.ts`, `time-context.ts`, `prompt-snapshot.ts`, `precedence.ts`, `wiring.ts` | Context loaders feed `SystemPromptService` sections with a fixed precedence; `telemetry`-only contexts remain dropped |
@@ -640,12 +640,14 @@ keeps the user's plain `@path` prose.
 - Activation posture: a default plugin (`DEFAULT_ENABLED_PLUGINS` in
   `src/backend/core/config.ts`), enabled on every boot unless `PLUGINS__DISABLED__N`
   turns it off; `PLUGINS__ENABLED__N` entries add to the defaults and an
-  explicit `enabledPlugins` boot option replaces them. The client renderer
-  lives in `src/ui/gen-ui` (`@harness/gen-ui`;
-  `src/ui` is the only copy, per `AGENTS.md`). The web app bootstrap provides
+  explicit `enabledPlugins` boot option replaces them. The client renderer lives
+  in the plugin: components, services and helpers are in `plugins/gen-ui/src/ui`
+  (`@decaf-ts/harness-genui/ui`), and both sides run the spec runtime of
+  `plugins/gen-ui/src/shared/genui`. Cards, progress, charts, the Gantt, code and diffs are
+  drawn with `for-angular` components. The web app bootstrap provides
   `actionUrl` and `assetBaseUrl` from `resolveHarnessApiBase()` (`/genui/actions`
   and `/genui/assets`), the chat message passes the chat `sessionId` into the
-  GenUI context, and each `GenuiBlockComponent` provides its own
+  GenUI context, and each `DcfHarnessGenUiBlockComponent` provides its own
   `GenuiActionService` so action status/provenance is per block. The
   plugin `ui/` entry re-exports the shared decorated model so the client
   contribution plane resolves it by manifest id.
@@ -655,7 +657,7 @@ keeps the user's plain `@path` prose.
 | `src/client/guard.ts` + `genui-runtime/{schema,limits,normalize,diagnostics,value-utils}` + `spec.ts`, `safe-math.ts`, `computed.ts`, `submission-registry.ts`, `table-details.ts`, `walk-spec.ts`, `conditions.ts`, `map-data.ts`, `date-picker.ts`, `file-link.ts` | `shared/genui/**` | Ported near-verbatim from the audited commit (security core). Allowlists, limits, deterministic repair, schema/field diagnostics, computed safe-math, and secret-field invariants are unchanged. |
 | `src/shared/{fence-language,fence-repair,fence-resolve,panel-merge}` | `shared/fence-*.ts`, `shared/panel-merge.ts` | Ported near-verbatim: fence label normalization, JSON completion/repair, settled resolution, panel merge. |
 | `src/plugin/tool.ts` (`render_ui`, `validate_dsh_ui`) | `backend/tools/genui.tools.ts` (`render_ui`, `validate_decaf_ui`) | Both tools ported as structural harness tools. `render_ui` returns the repaired spec in `meta.presentationMeta`; the `native_fence_json`/dsh-go emission is dropped. `validate_decaf_ui` keeps the same `[genui-validation]` protocol, including `validated_json`/`repaired_json`. |
-| `src/plugin/fence-feedback.ts` (turn steering, budget 2, per-fence ledger, plugin source) | `backend/fences/feedback.ts` + `GenuiFenceFeedbackService` on `agent/turn-stopping` | The decaf boundary is emit-only, so a failed final fence enqueues one serialized repair turn on the same session instead of re-entering the current one. Caps survive as two consecutive corrections and one correction per fence body per repair sequence; each request is a durable `genui/fence-repair` event with plugin provenance. Misplaced-fence (inline-opener) detection is dropped with the mdast dependency. |
+| `src/plugin/fence-feedback.ts` (turn steering, budget 2, per-fence ledger, plugin source) | `backend/fences/feedback.ts` + `GenuiFenceFeedbackService` on `agent/turn-stopping` | The decaf boundary is emit-only, so a failed final fence enqueues one serialized repair turn on the same session instead of re-entering the current one. Caps survive as two consecutive corrections and one correction per fence body per repair sequence; a fence drawn with a `progress` held at 0 or 100 asks for a repair too, as `rendered_with_held_values`; each request is a durable `genui/fence-repair` event with plugin provenance. Misplaced-fence (inline-opener) detection is dropped with the mdast dependency. |
 | `src/plugin/index.ts` prompt sections + skill provider | `backend/prompts.ts`, `GenuiSkillProvider` | `genui:fence` and `genui:reference` sections register at order `900/901`; the audited `SKILL.md` ships under `skills/genui` and the provider wins catalog ties with rank `50` (bundled precedence). The async skill-availability swap is simplified to a static quick reference because the decaf prompt section API is synchronous. |
 | `src/plugin/index.ts` asset route | `GenuiAssetService` + `GenuiController` (`GET /genui/assets/:file`) + `GENUI_ENGINE_SOURCE` on `GenuiAssetLoaderService` | Flat-name regex, ETag/`If-None-Match`, versioned immutable cache, explicit content type; adds `X-Content-Type-Options: nosniff` (A-2). An engine the application does not ship (Mermaid) comes from the files plugin's installed `mermaid` extra when present, with the configured route as the fallback. |
 | Action loop (`client/index.tsx` conversation send, panel relay) | `GenuiActionService` + `GenuiController` (`POST /genui/actions`) | One server-side intake validates the request, checks the session, appends `genui/action` with plugin provenance, and enqueues `[genui-action]` through `SessionsApiService.sendMessage` — the same serialized seam as the composer. The client posts to the API-base `actionUrl` with the chat `sessionId`; each block provides its own `GenuiActionService` instance for per-block provenance. The 16 KiB payload cap and JSON-only shape bound the channel (A-5). |
@@ -667,7 +669,7 @@ Rename note: the decaf port renames the upstream `validate_dsh_ui` tool to `vali
 
 Mandatory security requirements carried by the port: A-1
 (allowlist-based SVG sanitization before every innerHTML-equivalent sink) and
-A-4/A-5 client-side provenance display belong to the `src/ui/gen-ui`
+A-4/A-5 client-side provenance display belong to the `plugins/gen-ui/src/ui`
 renderer; A-2 (`nosniff`) and the unchanged allowlists, secret-field
 invariants, map trust boundary, and resource limits live here. A-3 is dropped
 with the gallery. One residual: the decaf harness has no generic subagent
@@ -890,7 +892,7 @@ contribution catalog but different application points.
 | Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/backend/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/backend/plugins/contributions/context.ts:415-421`) | server catalog (`GET /plugins/ui-contributions` + `plugin.catalog` SSE); client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`) and workspace right-panel registry (`src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`); the pre-merge `decaf-slot` panel outlet is not ported into the merged shell. The terminal plugin's Workspace right-panel card is the `@panel` `terminal.panel` of its `src/ui`, which `provideHarnessPlugins` registers and the server never publishes, separate from the `@panel` `terminal.settings` of its model | `plugins/terminal/src/shared/models/TerminalSettings.ts`; `plugins/terminal/src/ui/panels.ts`; `plugins/core/src/ui/plugin/provide.ts` |
 | Pages | `@page` (`ui-decorators/src/plugin/decorators.ts:228-245`), `registerPage` (`ContributionRegistry.ts:206-211`) | server catalog; the merged client routes are the fixed `AppRoutes` set (`/login`, `/home`, `/workspace`, `/settings`, `/settings/:plugin`), and the pre-merge `decaf-page-outlet` is not ported | tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs |
 | Flows | `@flow` (`ui-decorators/src/plugin/decorators.ts:298-325`), `registerFlowStep` (`ContributionRegistry.ts:221-226`) | server catalog only in the merged shell (no client flow host yet) | tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs |
-| Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host shell slots `shell.top\|main\|bottom\|footer\|right\|absolute` in `SLOT_REGISTRY` (`src/ui/slots`) | plugin v1 slot vocabulary is published in the catalog; host shell regions are filled by `@uislot` page models (`HarnessPageModel`; in any other layout `@uislot` draws a component or a model in place) through `PageSlotsService` (`src/frontend/src/app/services/page-slots.service.ts`) and rendered by `SlotOutletComponent`; the pre-merge `decaf-slot`/`decaf-desktop-overlay` outlets are not ported | `plugins/memory/src/shared/models/MemorySettings.ts:48-61` |
+| Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host shell slots `shell.top\|main\|bottom\|footer\|right\|absolute` in `SLOT_REGISTRY` (`plugins/core/src/ui/slots`) | plugin v1 slot vocabulary is published in the catalog; host shell regions are filled by `@uislot` page models (`HarnessPageModel`; in any other layout `@uislot` draws a component or a model in place) through `PageSlotsService` (`src/frontend/src/app/services/page-slots.service.ts`) and rendered by `DcfHarnessSlotOutletComponent`; the pre-merge `decaf-slot`/`decaf-desktop-overlay` outlets are not ported | `plugins/memory/src/shared/models/MemorySettings.ts:48-61` |
 | Services | decaf `@service("key")` class; optional `ctx.registerService` (`src/backend/plugins/contributions/context.ts:408-414`) | `Service.get` from any bundle | `plugins/terminal/src/backend/services/TerminalInteractionService.ts:115`, `plugins/terminal/src/backend/bundle.ts:55-66` |
 | Controllers / routes | `ctx.registerController` (`src/backend/plugins/types.ts`), optional `{ always: true }` via `HarnessBundle.registerAlways` for always-served settings routes | mounted live through the `PluginHttpRegistry` gateway and unmounted on disable (`src/backend/plugins/PluginHttpRegistry.ts`); `{ always: true }` routes stay reachable while the plugin is disabled | `plugins/terminal/src/backend/http/TerminalController.ts:41`; `plugins/files/src/backend/http/FilesSettingsController.ts:25` |
 | Models | `ctx.registerModel` (`src/backend/plugins/types.ts`), `registerAdapterModel` (`PluginLoaderService.ts`); settings models may pass `{ always: true }` from `registerAlways` | excluded from the static Nest snapshot and mounted live as gateway-generated `FromModelController` routes (`PluginHttpRegistry.ts`, `src/backend/server/module.ts`) | `plugins/workflow/src/backend/bundle.ts:77-78` |
@@ -953,11 +955,11 @@ are matched by the frozen v1 vocabulary `sidebar`, `dock`, `chat-region`,
 resolve to the root `sidebar` target (no nested tab/pane model); `workspace.dock.bottom` is the bottom part of the Workspace page.
 In the browser a slot belongs to whoever declares it with `registerPanelSlots` (`@decaf-ts/harness-core/ui/shell`): the workspaces plugin
 (`plugins/workspaces/src/ui/slots.ts`) owns this one, `sidebar.right.pane.tab` and `chat-region.footer.branch`. The merged
-client shell has its own framework-neutral host slot registry in `src/ui/slots`
-(`@harness/slots`, kinds `single`/`keyed`/`list`/`chain`/`hoc`) with shell
+client shell has its own framework-neutral host slot registry in `plugins/core/src/ui/slots`
+(`@decaf-ts/harness-core/ui/slots`, kinds `single`/`keyed`/`list`/`chain`/`hoc`) with shell
 regions `shell.top`, `shell.main`, `shell.bottom`, `shell.footer`,
 `shell.right`, `shell.absolute`, filled by `@uislot` page models through
-`PageSlotsService` and rendered by `SlotOutletComponent`; the plugin v1
+`PageSlotsService` and rendered by `DcfHarnessSlotOutletComponent`; the plugin v1
 `decaf-slot`/`decaf-desktop-overlay` panel outlets are not part of the merged
 shell.
 
@@ -987,7 +989,7 @@ host slot; the panel's internal structure is a decorated model tree, and the
 
 ### 4.3.3 How does one control the slots?
 
-The host shell has the `SlotRegistry` in `src/ui/slots` (`@harness/slots`) for
+The host shell has the `SlotRegistry` in `plugins/core/src/ui/slots` (`@decaf-ts/harness-core/ui/slots`) for
 `shell.*` regions, driven by `@uislot` page models; it is not a plugin slot API.
 Plugin panel slots have no `addSlot`/`replaceSlot`/`removeSlot`/`reorderSlot`
 API: slot control is panel-contribution control plus ordering fields. The
@@ -1271,8 +1273,8 @@ as the remaining audit-gated parity gap.**
 ### gen-ui `90c36178` → `28c4509b` (0.16.0 → 0.17.0)
 
 **Outcome: existing-capability fixes reconciled; the server-side additive
-component contract is ported in phase 10, and the matching `@harness/gen-ui`
-(`src/ui/gen-ui`) DOM renderers are the remaining follow-up.**
+component contract is ported in phase 10, and the matching DOM renderers are in
+`plugins/gen-ui/src/ui`.**
 
 - Reconciled:
   - `src/shared/fence-repair.ts` — invalid JSON escape sequences are healed in
@@ -1298,13 +1300,10 @@ component contract is ported in phase 10, and the matching `@harness/gen-ui`
   bundled `skills/genui/SKILL.md` and `backend/prompts.ts`. These fences are now
   accepted, deterministically repaired, and semantically validated instead of
   rejected.
-- Still unported (follow-up, needs `@harness/gen-ui` (`src/ui/gen-ui`) DOM renderer work):
-  the four renderers themselves (`blocks/schedule`, `blocks/gantt`,
-  `blocks/social-post`), the `social-text` counting/fold helper and its
-  `twitter-text` dependency, the renderer i18n keys (`block.schedule*`,
-  `block.gantt*`, `social.*`), and the grouped multi-select client rendering
-  (`choices.tsx`, `multiAnswers`, streaming skeleton shapes). The harness
-  plugin owns the contract; the browser renderer consumes it.
+- Browser side: the `schedule` and social post renderers, the `social-text`
+  counting/fold helper with `twitter-text`, and the renderer i18n keys are in
+  `plugins/gen-ui/src/ui`; the `gantt` renderer is
+  `components/gantt/`, on the library `ngx-decaf-gantt`.
 
 ### memory `341968ba` → `acbd5b6b` (0.5.48 → 0.5.59)
 

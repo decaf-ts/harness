@@ -1,0 +1,991 @@
+@if (visible(node())) {
+  <div
+    [class]="elementClass()"
+    data-testid="genui-node"
+    [attr.data-gated]="gated(node()) ? 'true' : null"
+    [attr.inert]="gated(node()) ? '' : null"
+    [attr.aria-disabled]="gated(node()) ? 'true' : null"
+    [attr.data-genui-type]="n().type"
+  >
+    @if (gated(node())) {
+      <p [class]="theme.gate" data-testid="genui-node-gate">{{ n().disabledReason || t("block.gateReason") }}</p>
+    }
+    @if (withinDepth()) {
+      @switch (n().type) {
+        @case ("text") {
+          <div
+            [class]="textClass(node())"
+            data-testid="genui-text"
+            [attr.data-size]="n().size ?? 'body'"
+            [attr.data-tone]="n().tone ?? null"
+          >{{ n().content }}</div>
+        }
+
+        @case ("row") {
+          <div [class]="rowClass(node())" data-testid="genui-row" [attr.data-justify]="n().justify ?? 'start'">
+            @for (child of children(node()); track $index) {
+              <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+            }
+            @if (n().spacer) { <span [class]="theme.rowSpacer"></span> }
+          </div>
+        }
+
+        @case ("col") {
+          <div
+            [class]="theme.col"
+            [ngStyle]="{
+              gap: n().gap !== undefined ? n().gap + 'px' : null,
+              width: n().width !== undefined ? n().width + '%' : null
+            }"
+          >
+            @for (child of children(node()); track $index) {
+              <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+            }
+          </div>
+        }
+
+        @case ("grid") {
+          <div
+            [class]="theme.grid"
+            data-testid="genui-grid"
+            [ngStyle]="{ gridTemplateColumns: 'repeat(' + (n().cols ?? 1) + ', minmax(0, 1fr))' }"
+          >
+            @for (child of children(node()); track $index) {
+              <div
+                [class]="theme.gridCell"
+                data-testid="genui-grid-cell"
+                [ngStyle]="{ gridColumn: 'span ' + ($any(child).span ?? 1) }"
+              >
+                <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+              </div>
+            }
+          </div>
+        }
+
+        @case ("card") {
+          <ngx-decaf-card
+            size="small"
+            [title]="n().title ?? ''"
+            [theme]="cardThemeOverride"
+            [className]="cardClass(node())"
+            data-testid="genui-card"
+            [attr.data-tone]="n().tone ?? null"
+            [ngStyle]="{ '--card-accent': n().accent ?? null }"
+          >
+            @if (n().eyebrow) { <p [class]="theme.cardEyebrow" data-testid="genui-card-eyebrow">{{ n().eyebrow }}</p> }
+            <div [class]="theme.cardBody" data-testid="genui-card-body">
+              @for (child of children(node()); track $index) {
+                <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+              }
+            </div>
+          </ngx-decaf-card>
+        }
+
+        @case ("callout") {
+          <ngx-decaf-alert
+            [color]="calloutColor(node())"
+            [attr.data-tone]="n().tone ?? 'info'"
+            [header]="n().title"
+            [message]="n().content"
+            [borders]="true"
+            [closable]="false"
+            [animated]="false"
+          />
+        }
+
+        @case ("badge") {
+          <ngx-decaf-badge
+            [color]="badgeColor(node())"
+            [attr.data-tone]="n().tone ?? 'accent'"
+            [fill]="'light'"
+            [size]="'small'"
+          >{{ n().label }}</ngx-decaf-badge>
+        }
+
+        @case ("hero") {
+          <section [class]="theme.hero" [attr.data-tone]="n().tone ?? 'accent'">
+            @if (n().label) { <span [class]="theme.heroLabel">{{ n().label }}</span> }
+            @if (n().value) { <span [class]="theme.heroValue">{{ n().value }}</span> }
+            <h3 [class]="theme.heroTitle">{{ n().title }}</h3>
+            @if (n().subtitle) { <p [class]="theme.heroSubtitle">{{ n().subtitle }}</p> }
+            @if (n().delta) { <span [class]="theme.heroDelta">{{ n().delta }}</span> }
+            @if (n().spark) {
+              <svg [class]="theme.spark" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
+                <path [attr.d]="sparkArea(n().spark)" fill="currentColor" opacity="0.14"></path>
+                <polyline [attr.points]="sparkPoints(n().spark)" fill="none" stroke="currentColor" stroke-width="1.5"></polyline>
+              </svg>
+            }
+          </section>
+        }
+
+        @case ("stat") {
+          <div [class]="theme.stat">
+            <span [class]="theme.statLabel">{{ n().label }}</span>
+            <span [class]="statValueClass(node())">{{ n().value }}</span>
+            @if (n().delta) { <span [class]="theme.statDelta">{{ n().delta }}</span> }
+            @if (n().spark) {
+              <svg [class]="theme.spark" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
+                <path [attr.d]="sparkArea(n().spark)" fill="currentColor" opacity="0.14"></path>
+                <polyline [attr.points]="sparkPoints(n().spark)" fill="none" stroke="currentColor" stroke-width="1.5"></polyline>
+              </svg>
+            }
+          </div>
+        }
+
+        @case ("progress") {
+          @if (n().variant === "ring") {
+            <!-- The chart names itself by its family; the group carries the label of the node. -->
+            <div [class]="theme.progressRing" role="group" [attr.aria-label]="n().label ?? t('block.progress')">
+              @if (chartFailed()) {
+                <p [class]="theme.empty">{{ t("chart.failed") }}</p>
+              } @else {
+                @defer (on immediate) {
+                  <ngx-decaf-apex-radial-chart [data]="ringRows()" [height]="160" (chartErrorEvent)="chartFailed.set(true)" />
+                } @error {
+                  <p [class]="theme.empty">{{ t("chart.failed") }}</p>
+                }
+              }
+              @if (n().valueLabel) { <span [class]="theme.progressValue">{{ n().valueLabel }}</span> }
+            </div>
+          } @else {
+            <ngx-decaf-progress
+              [value]="progressValue()"
+              [label]="n().label"
+              [labelPosition]="n().valueLabel ? 'above' : 'outside'"
+              [ariaLabel]="n().label ?? t('block.progress')"
+            />
+            @if (n().valueLabel) { <span [class]="theme.progressValue">{{ n().valueLabel }}</span> }
+            @if (n().target !== undefined) {
+              <span [class]="theme.progressValue">{{ t("block.progressTarget", { percent: n().target }) }}</span>
+            }
+          }
+        }
+
+        @case ("divider") {
+          <div [class]="theme.divider" role="separator">
+            @if (n().label) { <span>{{ n().label }}</span> }
+          </div>
+        }
+
+        @case ("avatar") {
+          <span
+            [class]="theme.avatar"
+            role="img"
+            [ngStyle]="{ background: n().color ?? null }"
+            [attr.aria-label]="n().name"
+          >{{ initials(n().name) }}</span>
+        }
+
+        @case ("spacer") {
+          <span [class]="theme.spacer" aria-hidden="true"></span>
+        }
+
+        @case ("arrow") {
+          <span
+            [class]="theme.arrow"
+            [attr.data-dir]="n().dir ?? 'down'"
+            [ngStyle]="{ '--arrow-length': (n().length ?? 26) + 'px' }"
+          >
+            <span [class]="arrowShaftClass(node())" aria-hidden="true"></span>
+            @if (n().label) { <span [class]="theme.arrowLabel">{{ n().label }}</span> }
+          </span>
+        }
+
+        @case ("icon") {
+          <span
+            [class]="iconClass(node())"
+            [attr.data-tone]="n().tone ?? 'default'"
+            [ngStyle]="{ fontSize: (n().size ?? 20) + 'px' }"
+            [attr.role]="n().label ? 'img' : null"
+            [attr.aria-label]="n().label ?? null"
+            [attr.aria-hidden]="n().label ? null : 'true'"
+          >{{ iconText(n().name) }}</span>
+        }
+
+        @case ("blocks") {
+          <figure [class]="theme.blocks">
+            @if (n().title) { <figcaption [class]="theme.blocksTitle">{{ n().title }}</figcaption> }
+            @for (row of blockRows(node()); track $index) {
+              <div [class]="theme.blocksRow" [attr.data-variant]="row.variant ?? 'fill'">
+                @if (row.label) { <span [class]="theme.blocksLabel">{{ row.label }}</span> }
+                <div [class]="theme.blocksCells">
+                  @for (cell of row.cells; track $index) {
+                    <span
+                      [class]="blockCellClass(row, cell)"
+                      [attr.data-tone]="blockCellTone(cell)"
+                      [ngStyle]="{ background: blockCellColor(cell) ?? row.color }"
+                    >
+                      {{ blockCellText(cell) }}
+                      @if (blockCellSub(cell)) { <small [class]="theme.blocksCellSub">{{ blockCellSub(cell) }}</small> }
+                    </span>
+                  }
+                </div>
+              </div>
+            }
+            @if (n().caption) { <figcaption [class]="theme.blocksTitle">{{ n().caption }}</figcaption> }
+          </figure>
+        }
+
+        @case ("list") {
+          <ul [class]="theme.list">
+            @for (item of listItems(node()); track $index) {
+              @if (isNodeItem(item)) {
+                <li><ngx-decaf-harness-gen-ui-node [node]="asNode(item)" [state]="state()" [depth]="depth() + 1" /></li>
+              } @else {
+                <li>{{ listText(item) }}</li>
+              }
+            }
+          </ul>
+        }
+
+        @case ("table") {
+          @if (tableRows(node()).length === 0) {
+            <p [class]="theme.empty">{{ t("table.empty") }}</p>
+          } @else {
+            @if (n().export) {
+              <div [class]="theme.tableToolbar">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="buttonClass('ghost', true)"
+                  (clickEvent)="copy(tableMarkdown(node()), 'md')"
+                >
+                  {{ copied() === "md" ? t("copy.copied") : t("table.exportMarkdown") }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="buttonClass('ghost', true)"
+                  (clickEvent)="copy(tableCsv(node()), 'csv')"
+                >
+                  {{ copied() === "csv" ? t("copy.copied") : t("table.exportCsv") }}
+                </ngx-decaf-button>
+              </div>
+            }
+            <div [class]="tableWrapClass(node())" data-testid="genui-table-wrap">
+              <table [class]="theme.table" data-testid="genui-table">
+                <caption [class]="theme.srOnly">{{ n().title || t("block.title") }}</caption>
+                <thead>
+                  <tr>
+                    @for (column of n().columns; track $index) {
+                      <th [class]="theme.tableHeaderCell" scope="col">{{ column }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of tableRows(node()); track $index) {
+                    <tr class="hover:bg-gray-50 dark:hover:bg-white/5">
+                      @for (cell of row; track $index) {
+                        <td [class]="tableCellClass(n().types ? n().types[$index] : undefined, cell)">
+                          @switch (n().types ? n().types[$index] : undefined) {
+                            @case ("bar") {
+                              <span [class]="theme.meter"><span [class]="theme.meterFill" [ngStyle]="{ width: cellBar(cell) + '%' }"></span></span>
+                            }
+                            @case ("ring") {
+                              <span [class]="theme.ring">{{ cellBar(cell) }}</span>
+                            }
+                            @case ("spark") {
+                              <svg [class]="theme.sparkInline" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
+                                <polyline [attr.points]="cellSpark(cell)" fill="none" stroke="currentColor" stroke-width="1.5"></polyline>
+                              </svg>
+                            }
+                            @case ("index") {
+                              {{ $index + 1 }}
+                            }
+                            @default {
+                              {{ cellText(cell) }}
+                            }
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+                @if (n().total) {
+                  <tfoot>
+                    <tr>
+                      @for (column of n().columns; track $index) {
+                        <td [class]="theme.tableFootCell">{{ $index === 0 ? t("table.total") : tableTotal(node(), $index) }}</td>
+                      }
+                    </tr>
+                  </tfoot>
+                }
+              </table>
+            </div>
+          }
+        }
+
+        @case ("chart") {
+          @if (chartRows().length === 0) {
+            <p [class]="theme.empty">{{ t("chart.empty") }}</p>
+          } @else if (chartFailed()) {
+            <p [class]="theme.empty">{{ t("chart.failed") }}</p>
+          } @else {
+            @defer (on immediate) {
+              @if (n().kind === "donut") {
+                <ngx-decaf-apex-pie-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" (chartErrorEvent)="chartFailed.set(true)" />
+              } @else if (n().kind === "line") {
+                <ngx-decaf-apex-line-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" (chartErrorEvent)="chartFailed.set(true)" />
+              } @else {
+                <ngx-decaf-apex-bar-chart [data]="chartRows()" [config]="chartConfig()" [colors]="chartColors()" [height]="220" (chartErrorEvent)="chartFailed.set(true)" />
+              }
+            } @error {
+              <p [class]="theme.empty">{{ t("chart.failed") }}</p>
+            }
+            @if (chartKeys().length) {
+              <ul [class]="theme.chartKeys" data-slot="keys">
+                @for (key of chartKeys(); track $index) {
+                  <li [class]="theme.chartKey">
+                    <span [class]="theme.chartKeySwatch" [ngStyle]="{ backgroundColor: key.color }" aria-hidden="true"></span>
+                    {{ key.label }}: {{ key.value }}
+                  </li>
+                }
+              </ul>
+            }
+          }
+        }
+
+        @case ("tabs") {
+          <ngx-decaf-tab
+            [items]="tabItems(node())"
+            [(activeIndex)]="tabIndex"
+          >
+            <ng-template let-index="index">
+              <div [class]="theme.tabsPanel">
+                @for (child of n().tabs[index].items; track $index) {
+                  <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+                }
+              </div>
+            </ng-template>
+          </ngx-decaf-tab>
+        }
+
+        @case ("steps") {
+          <ol [class]="theme.steps" data-testid="genui-steps">
+            @for (step of n().steps; track $index) {
+              <li [class]="theme.stepsItem" [attr.data-state]="stepState($index, n().current)">
+                <span [class]="stepDotClass(stepState($index, n().current))" aria-hidden="true"></span>
+                <div>
+                  <span [class]="theme.stepsTitle" data-testid="genui-steps-title">{{ step.title }}</span>
+                  @if (step.desc) { <p [class]="theme.stepsDesc">{{ step.desc }}</p> }
+                </div>
+              </li>
+            }
+          </ol>
+        }
+
+        @case ("keyvalue") {
+          <dl [class]="theme.keyvalue" data-testid="genui-keyvalue">
+            @for (pair of n().pairs; track $index) {
+              <div [class]="theme.keyvalueRow">
+                <dt [class]="theme.keyvalueTerm">{{ pair.key }}</dt>
+                <dd [class]="theme.keyvalueValue">{{ pair.value }}</dd>
+              </div>
+            }
+          </dl>
+        }
+
+        @case ("timeline") {
+          <ol [class]="theme.timeline" data-testid="genui-timeline">
+            @for (item of n().items; track $index) {
+              <li>
+                @if (item.time) { <time [class]="theme.timelineTime">{{ item.time }}</time> }
+                <span [class]="theme.timelineTitle" data-testid="genui-timeline-title">{{ item.title }}</span>
+                @if (item.desc) { <p [class]="theme.timelineDesc" data-testid="genui-timeline-desc">{{ item.desc }}</p> }
+              </li>
+            }
+          </ol>
+        }
+
+        @case ("file-tree") {
+          <ul [class]="theme.tree">
+            @for (item of fileTreeChildren(node()); track $index) {
+              <li [attr.data-type]="item.type ?? 'file'">
+                <span [class]="theme.treeName" [attr.data-type]="item.type ?? 'file'">{{ item.name }}</span>
+                @if (item.children && item.children.length) {
+                  <ul [class]="theme.tree">
+                    @for (child of item.children; track $index) {
+                      @if (isNodeItem(child)) {
+                        <li><ngx-decaf-harness-gen-ui-node [node]="asNode(child)" [state]="state()" [depth]="depth() + 1" /></li>
+                      }
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        @case ("diff") {
+          <div [class]="theme.diff">
+            @for (diff of n().diffs; track $index) {
+              <div>
+                <span [class]="theme.diffPath">{{ diff.path }}</span>
+                @defer (on immediate) {
+                  <ngx-decaf-chat-artifact-diff [previous]="diff.oldText ?? ''" [current]="diff.newText" mode="inline" [showToggle]="false" />
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @case ("json") {
+          @defer (on immediate) {
+            <ngx-decaf-chat-code-block [code]="stringify(n().value)" language="json" />
+          }
+        }
+
+        @case ("code") {
+          @defer (on immediate) {
+            <ngx-decaf-chat-code-block [code]="n().code" [language]="n().lang ?? null" />
+          }
+        }
+
+        @case ("copy") {
+          <div>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="buttonClass('primary', true)"
+              data-testid="genui-copy"
+              (clickEvent)="copy(n().text, 'copy')"
+            >
+              {{ copied() === "copy" ? t("copy.copied") : (n().label ?? t("copy.button")) }}
+            </ngx-decaf-button>
+            @if (n().expandable) {
+              @defer (on immediate) {
+                <ngx-decaf-chat-code-block [code]="n().text" [showHeader]="false" />
+              }
+            }
+          </div>
+        }
+
+        @case ("accordion") {
+          <div>
+            @for (item of n().items; track $index) {
+              <details>
+                <summary>{{ item.title }}</summary>
+                @for (child of item.items; track $index) {
+                  <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+                }
+              </details>
+            }
+          </div>
+        }
+
+        @case ("breadcrumb") {
+          <nav aria-label="breadcrumb">
+            @for (item of n().items; track $index) {
+              <span>{{ item }}</span>
+              @if ($index < n().items.length - 1) { <span aria-hidden="true">/</span> }
+            }
+          </nav>
+        }
+
+        @case ("quiz") {
+          <div data-testid="genui-quiz" [attr.data-state]="grade() ? (grade()!.correct ? 'correct' : 'incorrect') : null">
+            <p [class]="theme.quizQuestion" data-testid="genui-quiz-question">{{ n().question }}</p>
+            <ul [class]="theme.quizOptions" data-testid="genui-quiz-options">
+              @for (option of n().options; track $index) {
+                <li>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="quizOptionClass(option, $index)"
+                    [ariaPressed]="quizChoice() === $index"
+                    [disabled]="grade() !== null"
+                    (clickEvent)="answerOption(option, $index)"
+                  >{{ option.label }}</ngx-decaf-button>
+                </li>
+              }
+            </ul>
+            @if (quizChoice() !== null && grade() === null) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="buttonClass('primary', true)"
+                data-testid="genui-quiz-submit"
+                (clickEvent)="gradeQuiz()"
+              >{{ t("form.submit") }}</ngx-decaf-button>
+            }
+            @if (grade(); as result) {
+              <p
+                [class]="theme.quizResult + ' ' + quizResultToneClass()"
+                data-testid="genui-quiz-result"
+                role="status" aria-live="polite"
+              >{{ result.correct ? t("quiz.correct") : t("quiz.incorrect") }}</p>
+              @if (n().explanation) { <p data-testid="genui-quiz-explanation">{{ n().explanation }}</p> }
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="buttonClass('ghost', true)"
+                (clickEvent)="resetPaper(node())"
+              >{{ t("quiz.reset") }}</ngx-decaf-button>
+            }
+          </div>
+        }
+
+        @case ("radio") {
+          <ngx-decaf-radio
+            [options]="radioOptions(node())"
+            [label]="n().label ?? ''"
+            [value]="radioValue(node())"
+            [name]="radioName(node())"
+            [for]="fieldId('radio')"
+            data-testid="genui-radio"
+            (changeEvent)="onRadio($event, node())"
+          ></ngx-decaf-radio>
+        }
+
+        @case ("checkbox") {
+          <ngx-decaf-checkbox
+            [checked]="n().checked === true"
+            [label]="n().label ?? ''"
+            [for]="fieldId('checkbox')"
+            [name]="'checkbox'"
+            data-testid="genui-checkbox"
+            (changeEvent)="onToggle($event, n().label, n().action, n().group)"
+          ></ngx-decaf-checkbox>
+        }
+
+        @case ("switch") {
+          <ngx-decaf-checkbox
+            [switcher]="true"
+            [checked]="n().checked === true"
+            [label]="n().label ?? ''"
+            [for]="fieldId('switch')"
+            [name]="'switch'"
+            data-testid="genui-switch"
+            (changeEvent)="onSwitch($event, n().action)"
+          ></ngx-decaf-checkbox>
+        }
+
+        @case ("choices") {
+          <div>
+            @if (n().title) { <h4>{{ n().title }}</h4> }
+            @if (n().prompt) { <p>{{ n().prompt }}</p> }
+            <ul [class]="theme.choicesList">
+              @for (item of n().items; track $index) {
+                <li>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="choiceItemClass(item)"
+                    [ariaPressed]="isChosen(item.label)"
+                    [disabled]="item.disabled"
+                    (clickEvent)="toggleChoice(item.label, item.disabled, n().max)"
+                  >
+                    <span [class]="item.recommended ? theme.choicesLabelRecommended : ''">{{ item.label }}</span>
+                    @if (item.hint) { <span [class]="theme.choicesHint">{{ item.hint }}</span> }
+                    @if (item.reason) { <span [class]="theme.choicesReason">{{ item.reason }}</span> }
+                    @if (item.meta) { <span [class]="theme.choicesMeta">{{ item.meta }}</span> }
+                  </ngx-decaf-button>
+                </li>
+              }
+            </ul>
+            @if (n().submit && !hasGroup()) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="buttonClass('primary', true)"
+                (clickEvent)="submittedChoices()"
+              >
+                {{ n().submit }} ({{ selectedChoiceCount() }} {{ t("choices.selected") }})
+              </ngx-decaf-button>
+            }
+          </div>
+        }
+
+        @case ("submit") {
+          <div [class]="theme.submit" data-testid="genui-submit">
+            <span [class]="theme.submitProgress">
+              {{ t("form.answered", { answered: answeredCount(node()), total: n().groups ? n().groups.length : answeredCount(node()) }) }}
+            </span>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="buttonClass('primary')"
+              data-testid="genui-submit-button"
+              [disabled]="!canSubmit(node()) || state().locked()"
+              (clickEvent)="submit(node())"
+            >
+              {{ n().label ?? t("form.submit") }}
+            </ngx-decaf-button>
+            @if (state().locked()) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="buttonClass('ghost', true)"
+                (clickEvent)="resetPaper(node())"
+              >{{ t("quiz.reset") }}</ngx-decaf-button>
+            }
+          </div>
+        }
+
+        @case ("input") {
+          <div [class]="theme.field">
+            @if (n().inputType === "password") {
+              <ngx-decaf-password-field
+                [for]="fieldId('input')"
+                [name]="'input'"
+                [label]="n().label ?? ''"
+                [placeholder]="n().placeholder ?? ''"
+                [value]="fieldValue(n().id) || (n().value ?? '')"
+                [autocomplete]="'new-password'"
+                data-testid="genui-input"
+                (inputEvent)="onText($event, n().id)"
+                (changeEvent)="onText($event, n().id, n().action)"
+              ></ngx-decaf-password-field>
+            } @else {
+              <ngx-decaf-input
+                [type]="n().inputType ?? 'text'"
+                [for]="fieldId('input')"
+                [name]="'input'"
+                [label]="n().label ?? ''"
+                [placeholder]="n().placeholder ?? ''"
+                [value]="fieldValue(n().id) || (n().value ?? '')"
+                data-testid="genui-input"
+                (inputEvent)="onText($event, n().id)"
+                (changeEvent)="onText($event, n().id, n().action)"
+              ></ngx-decaf-input>
+            }
+          </div>
+        }
+
+        @case ("textarea") {
+          <div [class]="theme.field">
+            <ngx-decaf-text-area
+              [rows]="n().rows ?? 3"
+              [autoGrow]="false"
+              [for]="fieldId('textarea')"
+              [name]="'textarea'"
+              [label]="n().label ?? ''"
+              [placeholder]="n().placeholder ?? ''"
+              [value]="fieldValue(n().id) || (n().value ?? '')"
+              data-testid="genui-textarea"
+              (inputEvent)="onText($event, n().id)"
+              (blurEvent)="onText($event, n().id, n().action)"
+            ></ngx-decaf-text-area>
+          </div>
+        }
+
+        @case ("editor") {
+          <div [class]="theme.field">
+            <ngx-decaf-text-area
+              [rows]="n().rows ?? 8"
+              [autoGrow]="false"
+              [for]="fieldId('editor')"
+              [name]="'editor'"
+              [label]="n().label ?? ''"
+              [placeholder]="n().placeholder ?? ''"
+              [value]="fieldValue(n().id) || (n().value ?? '')"
+              data-testid="genui-editor"
+              (inputEvent)="onText($event, n().id)"
+            ></ngx-decaf-text-area>
+          </div>
+        }
+
+        @case ("slider") {
+          <div [class]="theme.field">
+            <ngx-decaf-range
+              [for]="fieldId('slider')"
+              [name]="'slider'"
+              [label]="n().label ?? ''"
+              [min]="n().min ?? 0"
+              [max]="n().max ?? 100"
+              [step]="n().step ?? 1"
+              [value]="sliderValue(node())"
+              data-testid="genui-slider"
+              (inputEvent)="onNumber($event, n().id)"
+              (changeEvent)="onNumber($event, n().id, n().action)"
+            ></ngx-decaf-range>
+            <output [class]="theme.fieldOutput">{{ fieldValue(n().id) || (n().value ?? n().min ?? 0) }}</output>
+          </div>
+        }
+
+        @case ("select") {
+          <div [class]="theme.field">
+            <ngx-decaf-select
+              [for]="fieldId('select')"
+              [name]="'select'"
+              [label]="n().label ?? ''"
+              [placeholder]="selectPlaceholder(node())"
+              [options]="selectOptions(node())"
+              [value]="selectValue(node())"
+              data-testid="genui-select"
+              (changeEvent)="onSelect($event, n().id, n().action)"
+            ></ngx-decaf-select>
+          </div>
+        }
+
+        @case ("segmented-control") {
+          <div [class]="theme.segmented" role="group" [attr.aria-label]="n().label ?? null">
+            @for (option of n().options; track $index) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="segmentedOptionClass(option)"
+                [ariaPressed]="segmentedActive(option)"
+                (clickEvent)="onSegmented(n().id, option, n().action)"
+              >{{ option }}</ngx-decaf-button>
+            }
+          </div>
+        }
+
+        @case ("date-picker") {
+          <div [class]="theme.field">
+            @if (n().mode === "range") {
+              @if (n().label) { <span [class]="theme.fieldLabel">{{ n().label }}</span> }
+              <span [class]="theme.fieldRange">
+                <ngx-decaf-label
+                  [for]="fieldId('date-start')"
+                  [label]="dateLabel(node(), '.start')"
+                  [className]="theme.srOnly"
+                ></ngx-decaf-label>
+                <ngx-decaf-input
+                  type="date"
+                  [for]="fieldId('date-start')"
+                  [name]="dateKey(node(), '.start')"
+                  [value]="fieldValue(dateKey(node(), '.start'))"
+                  [min]="n().min ?? ''"
+                  [max]="n().max ?? ''"
+                  data-testid="genui-date-start"
+                  (inputEvent)="onText($event, dateKey(node(), '.start'))"
+                  (changeEvent)="onText($event, dateKey(node(), '.start'))"
+                ></ngx-decaf-input>
+                <ngx-decaf-label
+                  [for]="fieldId('date-end')"
+                  [label]="dateLabel(node(), '.end')"
+                  [className]="theme.srOnly"
+                ></ngx-decaf-label>
+                <ngx-decaf-input
+                  type="date"
+                  [for]="fieldId('date-end')"
+                  [name]="dateKey(node(), '.end')"
+                  [value]="fieldValue(dateKey(node(), '.end'))"
+                  [min]="n().min ?? ''"
+                  [max]="n().max ?? ''"
+                  data-testid="genui-date-end"
+                  (inputEvent)="onText($event, dateKey(node(), '.end'))"
+                  (changeEvent)="onText($event, dateKey(node(), '.end'))"
+                ></ngx-decaf-input>
+              </span>
+            } @else {
+              <ngx-decaf-label
+                [for]="fieldId('date')"
+                [label]="dateLabel(node(), '')"
+                [className]="n().label ? '' : theme.srOnly"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="date"
+                [for]="fieldId('date')"
+                [name]="dateKey(node(), '')"
+                [value]="fieldValue(dateKey(node(), '')) || (n().value ?? '')"
+                [min]="n().min ?? ''"
+                [max]="n().max ?? ''"
+                data-testid="genui-date"
+                (inputEvent)="onText($event, dateKey(node(), ''))"
+                (changeEvent)="onText($event, dateKey(node(), ''))"
+              ></ngx-decaf-input>
+            }
+          </div>
+        }
+
+        @case ("button") {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="nodeButtonClass(node())"
+            [attr.data-tone]="n().tone ?? 'primary'"
+            data-testid="genui-button"
+            (clickEvent)="fire(n().action, { label: n().label })"
+          >{{ n().label }}</ngx-decaf-button>
+        }
+
+        @case ("link") {
+          @if (href(n().href); as target) {
+            <a [class]="theme.link" [href]="target" target="_blank" rel="noopener noreferrer" (click)="onLink($event, n().href)">{{ n().label }}</a>
+          } @else {
+            <span [class]="theme.linkPlain">{{ n().label }}</span>
+          }
+        }
+
+        @case ("image") {
+          @if (safeUrl(n().src); as src) {
+            <figure [class]="theme.figure">
+              @if (n().alt) { <figcaption [class]="theme.imageAlt">{{ n().alt }}</figcaption> }
+              <ngx-decaf-image [src]="src" [alt]="n().alt ?? ''" [className]="theme.image"></ngx-decaf-image>
+              @if (n().caption) { <figcaption [class]="theme.imageCaption">{{ n().caption }}</figcaption> }
+            </figure>
+          } @else {
+            <p [class]="theme.empty">{{ t("image.failed") }}</p>
+          }
+        }
+
+        @case ("image-group") {
+          <div [class]="theme.imageGroup">
+            @if (n().title) { <h4>{{ n().title }}</h4> }
+            @for (item of n().items; track $index) {
+              @if (safeUrl(item.src); as src) {
+                <figure [class]="theme.figure">
+                  <ngx-decaf-image [src]="src" [alt]="item.alt ?? ''" [className]="theme.image"></ngx-decaf-image>
+                  @if (item.caption) { <figcaption [class]="theme.imageCaption">{{ item.caption }}</figcaption> }
+                </figure>
+              }
+            }
+          </div>
+        }
+
+        @case ("compare") {
+          <div
+            [class]="compareClass(node())"
+            [attr.data-mode]="n().mode ?? 'side'"
+            [ngStyle]="{ '--compare-height': (n().height ?? 260) + 'px' }"
+          >
+            @if (n().title) { <h4>{{ n().title }}</h4> }
+            @for (panel of [n().before, n().after]; track $index) {
+              @if (safeUrl(panel.src); as src) {
+                <figure [class]="theme.figure">
+                  @if (panel.label) { <span [class]="theme.compareChip">{{ panel.label }}</span> }
+                  <ngx-decaf-image [src]="src" [alt]="panel.alt ?? ''" [className]="theme.compareImage"></ngx-decaf-image>
+                  @if (panel.caption) { <figcaption [class]="theme.imageCaption">{{ panel.caption }}</figcaption> }
+                </figure>
+              }
+            }
+          </div>
+        }
+
+        @case ("audio") {
+          @if (safeUrl(n().src); as src) {
+            <figure [class]="theme.figure">
+              <figcaption [class]="theme.imageCaption">{{ n().alt ?? t("audio.label") }}</figcaption>
+              <audio [class]="theme.media" [src]="src" [loop]="n().loop" [attr.aria-label]="n().alt ?? t('audio.label')" controls></audio>
+            </figure>
+          } @else {
+            <p [class]="theme.empty">{{ t("media.failed") }}</p>
+          }
+        }
+
+        @case ("video") {
+          @if (safeUrl(n().src); as src) {
+            <figure [class]="theme.figure">
+              <video [class]="theme.media" [src]="src" [poster]="safeUrl(n().poster) ?? ''" [loop]="n().loop" [muted]="n().muted" [attr.aria-label]="n().alt ?? t('video.label')" controls></video>
+              @if (n().alt) { <figcaption [class]="theme.imageCaption">{{ n().alt }}</figcaption> }
+            </figure>
+          } @else {
+            <p [class]="theme.empty">{{ t("media.failed") }}</p>
+          }
+        }
+
+        @case ("carousel") {
+          <div>
+            @if (n().title) { <h4>{{ n().title }}</h4> }
+            <div [class]="theme.carouselTrack">
+              @for (child of children(node()); track $index) {
+                <div [class]="theme.carouselSlide" [ngStyle]="{ 'min-width': (n().itemWidth ?? 240) + 'px' }">
+                  <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        @case ("entity-card") {
+          <ngx-decaf-card size="small" [title]="n().name" [theme]="cardThemeOverride" data-testid="genui-entity-card">
+            <div [class]="theme.entity">
+            @if (safeUrl(n().image); as src) {
+              <ngx-decaf-image [src]="src" [alt]="n().imageAlt ?? n().name" [className]="theme.entityImage"></ngx-decaf-image>
+            }
+            <div [class]="theme.entityBody">
+              @if (n().description) { <p [class]="theme.entityDesc">{{ n().description }}</p> }
+              @if (n().metadata) {
+                <dl [class]="theme.keyvalue">
+                  @for (entry of n().metadata; track $index) {
+                    <div [class]="theme.keyvalueRow"><dt [class]="theme.keyvalueTerm">{{ entry.label }}</dt><dd [class]="theme.keyvalueValue">{{ entry.value }}</dd></div>
+                  }
+                </dl>
+              }
+              @if (n().href) {
+                <a [class]="theme.link" [href]="href(n().href) ?? '#'" target="_blank" rel="noopener noreferrer">{{ n().sourceLabel ?? t("entityCard.source") }}</a>
+              }
+              @if (n().actions) {
+                <div [class]="theme.entityActions">
+                  @for (action of n().actions; track $index) {
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="buttonClass(action.tone ?? 'primary')"
+                      [attr.data-tone]="action.tone ?? 'primary'"
+                      data-testid="genui-action"
+                      (clickEvent)="fire(action.action, { label: action.label })"
+                    >{{ action.label }}</ngx-decaf-button>
+                  }
+                </div>
+              }
+            </div>
+            </div>
+          </ngx-decaf-card>
+        }
+
+        @case ("popover") {
+          <details>
+            <summary [class]="theme.popoverSummary">{{ n().label }}</summary>
+            <p [class]="theme.popoverBody">{{ n().content }}</p>
+          </details>
+        }
+
+        @case ("svg") {
+          <ngx-decaf-harness-gen-ui-svg [code]="n().code" [title]="n().title ?? null" [height]="n().height ?? null" />
+        }
+
+        @case ("mermaid") {
+          <ngx-decaf-harness-gen-ui-mermaid [code]="n().code" />
+        }
+
+        @case ("visual") {
+          <ngx-decaf-harness-gen-ui-visual [html]="n().html" [title]="n().title ?? null" />
+        }
+
+        @case ("plot") {
+          <ngx-decaf-harness-gen-ui-plot [node]="node()" />
+        }
+
+        @case ("echart") {
+          <ngx-decaf-harness-gen-ui-chart [node]="node()" [state]="state()" />
+        }
+
+        @case ("scene3d") {
+          <ngx-decaf-harness-gen-ui-scene3d [node]="node()" />
+        }
+
+        @case ("map") {
+          <ngx-decaf-harness-gen-ui-map [node]="node()" [state]="state()" />
+        }
+
+        @case ("schedule") {
+          <ngx-decaf-harness-gen-ui-schedule [node]="node()" [state]="state()" />
+        }
+
+        @case ("gantt") {
+          <ngx-decaf-harness-gen-ui-gantt [node]="node()" [state]="state()" />
+        }
+
+        @case ("x-post") {
+          <ngx-decaf-harness-gen-ui-social-post [node]="node()" [state]="state()" />
+        }
+
+        @case ("linkedin-post") {
+          <ngx-decaf-harness-gen-ui-social-post [node]="node()" [state]="state()" />
+        }
+
+        @case ("diagram") {
+          <ngx-decaf-harness-gen-ui-diagram [node]="node()" />
+        }
+
+        @default {
+          <p [class]="theme.fallback" data-testid="genui-fallback">{{ t("block.fallback", { type: n().type }) }}</p>
+        }
+      }
+    }
+  </div>
+}

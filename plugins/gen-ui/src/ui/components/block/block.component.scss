@@ -1,0 +1,5 @@
+/* Host geometry only: the visuals live as Tailwind utilities in theme.ts. */
+:host {
+  display: block;
+  font: inherit;
+}

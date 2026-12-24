@@ -4,7 +4,7 @@ import {
   GENUI_VALIDATE_TOOL_NAME,
   RenderUiTool,
   ValidateGenuiTool,
-} from "../../../../plugins/gen-ui/src/tools/genui.tools";
+} from "../../../../plugins/gen-ui/src/backend/tools/genui.tools";
 
 const VALID_SPEC = { items: [{ type: "text", content: "hello" }] };
 

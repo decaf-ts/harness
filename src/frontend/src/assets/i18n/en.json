@@ -2291,7 +2291,168 @@
       "chat_navigation": {
         "aria": "Chat navigation",
         "jump": "Jump to message {index}: {title}"
+      },
+      "artifact_diff": {
+        "label": "Differences",
+        "caption": "Changes",
+        "added": "Added lines",
+        "removed": "Removed lines",
+        "mode": "View mode",
+        "side_by_side": "Side by side",
+        "inline": "Inline",
+        "previous": "Previous",
+        "current": "Current",
+        "no_changes": "No changes",
+        "added_line": "added",
+        "removed_line": "removed"
+      },
+      "artifact_console": {
+        "clear": "Clear",
+        "clear_label": "Clear console",
+        "empty": "No output yet",
+        "resize": "Resize console"
+      },
+      "chat_reasoning": {
+        "streaming": "Thinking…",
+        "title": "Reasoning"
       }
+    },
+    "chart": {
+      "loading": "Loading chart…",
+      "empty": "No data to display",
+      "load_error": "The chart could not be loaded",
+      "total": "Total",
+      "table_truncated": "Showing {shown} of {total} rows",
+      "aria_label": "{type} chart",
+      "type": {
+        "bar": "Bar",
+        "line": "Line",
+        "pie": "Pie",
+        "radial": "Radial",
+        "funnel": "Funnel",
+        "heatmap": "Heatmap",
+        "radar": "Radar",
+        "scatter": "Scatter",
+        "treemap": "Treemap"
+      },
+      "a11y": {
+        "legend_item": "Legend item",
+        "visible": "visible",
+        "hidden": "hidden",
+        "zoomed_in": "Zoomed in",
+        "zoomed_out": "Zoomed out",
+        "zoom_reset": "Zoom reset",
+        "panned_left": "Panned left",
+        "panned_right": "Panned right"
+      }
+    },
+    "add_properties": {
+      "add": "Add {name}",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "new_prop_value": "New value",
+      "prop_name": "Property name",
+      "prop_value": "Value",
+      "property_value_placeholder": "Enter a value",
+      "save": "Save"
+    },
+    "alert": {
+      "close": "Close"
+    },
+    "empty_state": {
+      "button_create": "Create"
+    },
+    "input_field": {
+      "clear": "Clear"
+    },
+    "loading": {
+      "loading": "Loading…"
+    },
+    "multi_select": {
+      "remove_option": "Remove {option}",
+      "toggle_options": "Toggle options"
+    },
+    "pagination": {
+      "page_label": "Page {number}"
+    },
+    "pin": {
+      "digit": "Digit {0} of {1}",
+      "mismatch": "The codes do not match"
+    },
+    "range": {
+      "aria_label": "Range"
+    },
+    "select": {
+      "clear": "Clear selection",
+      "no_results": "No results",
+      "search": "Search"
+    },
+    "spinner": {
+      "loading": "Loading"
+    },
+    "time_picker": {
+      "clear": "Clear time"
+    },
+    "toast": {
+      "close": "Close"
+    },
+    "gantt": {
+      "label": "Project timeline",
+      "empty": "No tasks to display",
+      "loading": "Loading timeline",
+      "retry": "Retry",
+      "task_column": "Task",
+      "progress_column": "Progress",
+      "toolbar": "Timeline scale",
+      "edit_task": "Edit {title}",
+      "edit_task_unselected": "Select a task to edit",
+      "keyboard_help": "Focus a task bar. Enter or Space selects, E edits, Escape closes details, Alt+Arrow moves, Alt+Shift+Arrow resizes, and [ or ] changes progress.",
+      "keyboard_help_readonly": "This timeline is read only. Focus a task bar. Enter or Space selects, E opens the details, and Escape closes them.",
+      "keyboard_help_disabled": "This timeline is disabled and cannot be changed. Focus a task bar. Enter or Space selects, E opens the details, and Escape closes them.",
+      "view_day": "Day",
+      "view_week": "Week",
+      "view_month": "Month",
+      "view_quarter": "Quarter",
+      "view_year": "Year",
+      "view_hour": "Hour",
+      "close": "Close",
+      "detail_start": "Start date",
+      "detail_end": "End date",
+      "detail_progress": "Progress (%)",
+      "detail_rejected": "Change rejected: {reason}",
+      "issues": "Timeline data warnings",
+      "bar_label": "{title}, {start} to {end}, {progress}{milestone}{tooltip}",
+      "bar_progress": "{value} percent complete",
+      "bar_milestone": "milestone",
+      "progress_value": "{value}%",
+      "progress_unknown": "No progress recorded",
+      "duration_days": "{value} d",
+      "duration_hours": "{hours}h {minutes}m",
+      "group_ungrouped": "No group",
+      "date_unknown": "No date",
+      "announcement_scale": "{scale} scale",
+      "announcement_moving": "Moving {title}",
+      "announcement_retry": "Retry requested",
+      "announcement_date_changed": "{title} {action} to {start} through {end}",
+      "announcement_progress_changed": "{title} progress {value} percent",
+      "announcement_date_rejected": "{title} date change rejected: {reason}",
+      "announcement_progress_rejected": "{title} progress change rejected: {reason}",
+      "announcement_selected": "{title} selected",
+      "announcement_edit_requested": "Edit requested for {title}",
+      "announcement_editing": "Editing {title}",
+      "move": "moved",
+      "resize": "resized",
+      "reason_disabled": "disabled",
+      "reason_readonly": "read only",
+      "reason_invalid-date": "invalid date",
+      "reason_milestone": "milestone",
+      "reason_dependency-violation": "dependency violation",
+      "reason_unknown-task": "unknown task",
+      "reason_unchanged": "unchanged",
+      "reason_invalid-progress": "invalid progress"
     }
+  },
+  "errors": {
+    "not_found": "No records found with <span class=\"font-bold\">{0}: {1} in {2}</span>."
   }
 }

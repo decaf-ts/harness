@@ -13,7 +13,7 @@ import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import { DcfCardTitleComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsGroupComponent, DcfHarnessSettingsTabsComponent, harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessDummyGuestComponent } from "../components/guest/guest.component";
 import { DcfHarnessDummyNotesComponent } from "../components/notes/notes.component";
 import { DummySettings } from "../models";

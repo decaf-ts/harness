@@ -11,13 +11,13 @@
       ],
       "@harness/ui": ["../ui/harness/public-api.ts"],
       "@harness/files": ["../ui/files/public-api.ts"],
-      "@harness/slots": ["../ui/slots/public-api.ts"],
-      "@harness/gen-ui": ["../ui/gen-ui/public-api.ts"],
+      "@decaf-ts/harness-core/ui/slots": ["../../plugins/core/src/ui/slots/public-api.ts"],
       "@harness/agent": ["../ui/agent/public-api.ts"],
       "@decaf-ts/harness-browser/ui": ["../../plugins/browser/src/ui/public-api.ts"],
       "@decaf-ts/harness-browser/ui/shell": ["../../plugins/browser/src/ui/shell.ts"],
       "@decaf-ts/harness-files/ui": ["../../plugins/files/src/ui/public-api.ts"],
       "@decaf-ts/harness-files/ui/shell": ["../../plugins/files/src/ui/shell.ts"],
+      "@decaf-ts/harness-genui/ui": ["../../plugins/gen-ui/src/ui/public-api.ts"],
       "@decaf-ts/harness-genui/ui/shell": ["../../plugins/gen-ui/src/ui/shell.ts"],
       "@decaf-ts/harness-memory/ui/shell": ["../../plugins/memory/src/ui/shell.ts"],
       "@decaf-ts/harness-modlens/ui/shell": ["../../plugins/modlens/src/ui/shell.ts"],
@@ -90,6 +90,7 @@
     "../../../../../plugins/workspaces/src/shared/**/*.ts",
     "../../../../../plugins/chat/src/ui/**/*.ts",
     "../../../../../plugins/chat/src/shared/**/*.ts",
+    "../../../../../plugins/gen-ui/src/ui/**/*.ts",
     "../../../../../plugins/voice/src/ui/**/*.ts",
     "../../../../../plugins/voice/src/shared/**/*.ts"
   ],
@@ -108,6 +109,7 @@
     "../../../../../plugins/core/src/ui/**/*.spec.ts",
     "../../../../../plugins/usage/src/ui/**/*.spec.ts",
     "../../../../../plugins/workspaces/src/ui/**/*.spec.ts",
+    "../../../../../plugins/gen-ui/src/ui/**/*.spec.ts",
     "../../../../../plugins/chat/src/ui/**/*.spec.ts",
     "../../../../../plugins/voice/src/ui/**/*.spec.ts"
   ]

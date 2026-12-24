@@ -5,7 +5,7 @@ import {
   fenceFingerprint,
   FENCE_REPAIR_MARKER_PREFIX,
   MAX_CORRECTIONS_PER_SEQUENCE,
-} from "../../../../plugins/gen-ui/src/fences/feedback";
+} from "../../../../plugins/gen-ui/src/backend/fences/feedback";
 
 const fenced = (body: string, label = "decaf-ui") => `before\n\`\`\`${label}\n${body}\n\`\`\`\nafter`;
 
@@ -85,6 +85,31 @@ describe("genui fence failure classification", () => {
     expect(failures).toHaveLength(1);
     expect(failures[0].detail).toContain("error=unterminated_fence");
     expect(failures[0].detail).toContain("required=closing_fence");
+  });
+
+  it.each([
+    [150, '{"items":[{"type":"progress","value":150}]}', "items[0]"],
+    [-1, '{"items":[{"type":"progress","value":-1}]}', "items[0]"],
+    [101, '{"items":[{"type":"card","items":[{"type":"progress","value":101}]}]}', "items[0].items[0]"],
+  ])("reports a `progress` of %s that is drawn at its limit, naming the node and the range", (_value, body, node) => {
+    const failures = fenceFailures(fenced(body));
+    expect(failures).toHaveLength(1);
+    expect(failures[0].detail).toBe(
+      `error=value_out_of_range\nrendered=true\ndiagnostic="${node}: type 'progress' requires value (number 0..100)"`
+    );
+    const text = fenceCorrectionText(failures);
+    expect(text).toContain("status=rendered_with_held_values");
+    expect(text).not.toContain("render_failed");
+  });
+
+  it("says the render failed when one of the reported fences was not drawn", () => {
+    const failures = fenceFailures(`${fenced('{"items":[{"type":"progress","value":150}]}')}\n${fenced("not json")}`);
+    expect(failures).toHaveLength(2);
+    expect(fenceCorrectionText(failures)).toContain("status=render_failed");
+  });
+
+  it("reports nothing for a `progress` within the range", () => {
+    expect(fenceFailures(fenced('{"items":[{"type":"progress","value":0},{"type":"progress","value":100}]}'))).toEqual([]);
   });
 
   it("uses a stable 12-character fingerprint", () => {

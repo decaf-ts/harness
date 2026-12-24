@@ -24,17 +24,16 @@ allowlist.
 - `src/backend/` — prompt sections, the two model tools, the bundled skill
   provider, the action/asset/fence-feedback services, the `/genui` controller,
   and the `genuiBundle` registration for the imperative seams.
-- `src/ui/` — the client-facing entry; re-exports the shared decorated model and
-  the pure spec surface so the client contribution plane can resolve
-  `genui.settings` by manifest id.
+- `src/ui/` — the client side: `plugin.ts` and `shell.ts` (what the application
+  loads at start, no component), `public-api.ts` (`/ui`), one folder per
+  component in `components/`, the pure and state helpers in `helpers/` and the
+  injectables in `services/`.
 - `scripts/build-assets.mjs` — build step that copies the installed lazy engine
   packages into `dist/assets` under the route names the client loader requests
-  (`echarts.js`, `mermaid.js`, `three.js`, `maplibre.js`); uninstalled engines
+  (`mermaid.js`, `three.js`, `maplibre.js`); uninstalled engines
   are skipped. `dist` is part of the published `files`.
-- Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `errors.ts`,
-  `prompts.ts`, `genui/`, `fences/`, `tools/`, `skill/`, `services/`, and `http/`
-  are thin re-export shims kept for existing deep-import consumers; new code
-  imports the `shared/`/`backend/` roots directly.
+- Root-level `index.ts` and `bundle.ts` are the package entries; code imports the
+  `shared/` and `backend/` roots directly.
 
 ## Boundaries
 
@@ -46,12 +45,10 @@ allowlist.
   and `linkedin-post` kinds: schema/spec types, `shared/genui/schedule-data.ts`
   (time scales, axis ticks, repair, gantt-axis inference, semantic validation),
   guard repair/validate branches, and the `GENUI_LIMITS` entries. The matching
-  browser renderers (and the `social-text` counting/fold helper) remain in
-  `for-angular/gen-ui`.
+  browser renderers and the `social-text` counting/fold helper are in `src/ui/`.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
   `ToolRegistry`, `SystemPromptService`, `SkillRegistryService`,
-  `SessionsApiService`). The Angular renderer lives in `for-angular/src/gen-ui`
-  (`@decaf-ts/for-angular/gen-ui`) and consumes the parses this package owns.
+  `SessionsApiService`). The renderer consumes the parses this package owns.
 - `harness/upstream/plugins/**` is reference-only. Never modify it, never
   import from it, and never reference `upstream/` from shipped code.
 
@@ -59,7 +56,7 @@ allowlist.
 
 - The guard pipeline is the security core. Every allowlist stays as audited:
   component whitelist, `safeHref` (https/mailto), `safeMediaSrc`
-  (http(s)/relative, control chars rejected), ECharts danger regex plus
+  (http(s)/relative, control chars rejected), chart option danger regex plus
   `url(` stripping and forced `tooltip.renderMode: 'richText'`, KaTeX
   `trust:false` with caps, safe-math whitelist.
 - Map specs carry no style/source/worker/credential fields; the default map is
@@ -69,8 +66,8 @@ allowlist.
 - The asset route keeps the audited flat-name regex byte-for-byte, sets an
   explicit JavaScript content type, ETag revalidation, and
   `X-Content-Type-Options: nosniff` (audit A-2).
-- Renderer SVG sanitization must be allowlist-based (audit A-1) — that work
-  belongs with the `for-angular` renderer, not this package.
+- Renderer SVG sanitization is allowlist-based (audit A-1):
+  `src/ui/helpers/sanitize.ts`.
 - Resource limits are the unrestricted-resource-consumption control: 200 nodes,
   depth 8, option/table/chart budgets, 2 fence corrections per repair sequence,
   and the 16 KiB action payload cap.

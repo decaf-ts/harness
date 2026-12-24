@@ -417,9 +417,9 @@ merged shell there is no plugin panel outlet (`decaf-slot`), page outlet
 (`decaf-desktop-overlay`) — those pre-merge client surfaces were not ported.
 The merged client routes are the fixed `AppRoutes` set (`/login`, `/home`,
 `/workspace`, `/usage`, `/settings`, `/settings/:plugin`), and the host shell slots
-(`shell.top|main|bottom|footer|right|absolute` in `@harness/slots`) are filled
+(`shell.top|main|bottom|footer|right|absolute` in `@decaf-ts/harness-core/ui/slots`, sources in `plugins/core/src/ui/slots`) are filled
 by `@uislot` page models through `PageSlotsService` and rendered by
-`SlotOutletComponent`. Plugin catalog contributions are consumed by
+`DcfHarnessSlotOutletComponent`. Plugin catalog contributions are consumed by
 `ContributionCatalog` and the workspace right-panel registry; a contributed
 component payload has no generic client renderer yet in the merged shell.
 

@@ -1,0 +1,115 @@
+import { Component, ElementRef, computed, effect, inject, input, model, output, untracked } from '@angular/core';
+import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import type { IDecafComponent } from '@decaf-ts/for-angular';
+import type { IGenuiFenceTheme } from './theme';
+import { genuiFenceTheme } from './theme';
+import { splitGenuiFences } from '../../helpers/fence';
+import { GenuiI18nService } from '../../services/genui-i18n';
+import { GenuiPanelService } from '../../services/genui-panel.service';
+import { EMPTY_GENUI_CONTEXT, genuiSegmentContext, type GenuiActionRequest, type GenuiOpenLinkEvent, type GenuiRenderContext } from '../../helpers/render-context';
+import { DcfHarnessGenUiBlockComponent } from '../block/block.component';
+
+/**
+ * @description Renders assistant markdown, expanding embedded GenUI fences
+ * @summary Splits `text` through {@link splitGenuiFences} into plain text and
+ * GenUI segments. Inline specs render as blocks; specs marked `panel: true` are
+ * published once to {@link GenuiPanelService} for the session instead of being
+ * rendered inline. The host's `action` and `openLink` outputs are re-emitted
+ * upward.
+ *
+ * The component renders through an external template and stylesheet, takes its
+ * Tailwind class slots from {@link genuiFenceTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
+ * host geometry.
+ * @class DcfHarnessGenUiFenceComponent
+ * @example
+ * ```html
+ * <ngx-decaf-harness-gen-ui-fence [text]="message.content" [context]="context" />
+ * ```
+ */
+@Dynamic()
+@Component({
+  selector: 'ngx-decaf-harness-gen-ui-fence',
+  templateUrl: './fence.component.html',
+  styleUrl: './fence.component.scss',
+  imports: [DcfHarnessGenUiBlockComponent],
+  standalone: true,
+})
+export class DcfHarnessGenUiFenceComponent implements IDecafComponent {
+  /** Theme slots (Tailwind class strings) of the fence renderer. */
+  readonly theme: IGenuiFenceTheme = genuiFenceTheme;
+  private readonly panels = inject(GenuiPanelService);
+  private readonly i18n = inject(GenuiI18nService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly mediaService = inject(NgxMediaService);
+  private readonly published = new Set<string>();
+
+  /** @description Localized hint shown for panel-routed fences. */
+  readonly panelHint = this.i18n.t('block.panelFallback');
+
+  /** @description Assistant message text containing zero or more GenUI fences. */
+  readonly text = input.required<string>();
+  /** @description Base block identity for the part; inline segments derive per-fence contexts from it. */
+  readonly context = input<GenuiRenderContext>(EMPTY_GENUI_CONTEXT);
+
+  /** @description Re-emitted action from an inline block. */
+  readonly action = output<GenuiActionRequest>();
+  /** @description Re-emitted link request from an inline block. */
+  readonly openLink = output<GenuiOpenLinkEvent>();
+
+  /** @description Parsed text/GenUI segments for the message. */
+  readonly segments = computed(() => splitGenuiFences(this.text()));
+
+  /** @description Number of GenUI segments in the message text. */
+  readonly genuiSegmentCount = computed(
+    () => this.segments().filter((segment) => segment.kind === 'genui').length,
+  );
+
+  /** @description Render context aligned with {@link DcfHarnessGenUiFenceComponent.segments}; multi-fence parts get one distinct identity per fence. */
+  readonly segmentContexts = computed<GenuiRenderContext[]>(() => {
+    const base = this.context();
+    const total = this.genuiSegmentCount();
+    let genuiIndex = 0;
+    return this.segments().map((segment) => {
+      if (segment.kind !== 'genui') return base;
+      const index = genuiIndex;
+      genuiIndex += 1;
+      return genuiSegmentContext(base, index, total);
+    });
+  });
+
+  /** Caller-provided classes joined to the root slot. */
+  readonly className = input('');
+  /** Unique component instance id. */
+  readonly uid = input(`dcf-genui-fence-${generateRandomValue()}`);
+  /** Application locale. */
+  readonly locale = model('');
+  /** Whether the component is refreshing. */
+  readonly refreshing = model(false);
+  /** Whether the component follows the media service's dark palette. */
+  readonly enableDarkMode = input(true);
+
+  /** Root theme classes joined with caller classes. */
+  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  constructor() {
+    effect(() => {
+      const context = this.context();
+      for (const segment of this.segments()) {
+        if (segment.kind !== 'genui' || segment.spec === null || segment.spec.panel !== true) continue;
+        const fingerprint = `${context.sessionId}:${segment.spec.append === true ? 'append' : 'replace'}:${JSON.stringify(segment.spec)}`;
+        if (this.published.has(fingerprint)) continue;
+        this.published.add(fingerprint);
+        this.panels.publish(context.sessionId, segment.spec);
+      }
+    });
+
+    effect(() => {
+      const enabled = this.enableDarkMode();
+      const isDark = enabled && this.mediaService.isDarkModeSignal();
+      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+    });
+  }
+}

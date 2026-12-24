@@ -111,7 +111,7 @@
               </p>
             } @else if (hasGenui(text.text)) {
               <div [ngClass]="[t.text, text.streaming ? t.textStreaming : '']" data-slot="text" [attr.data-streaming]="text.streaming ? 'true' : null">
-                <ngx-decaf-genui-fence [text]="text.text" [context]="genuiContext(part)" />
+                <ngx-decaf-harness-gen-ui-fence [text]="text.text" [context]="genuiContext(part)" />
               </div>
             } @else if (renderMarkdown() && role() !== 'user') {
               <ngx-decaf-harness-chat-markdown [text]="text.text" [streaming]="streaming() && (text.streaming ?? false)" [theme]="markdownTheme()" [codeBlockTheme]="codeBlockTheme()" />
@@ -188,7 +188,7 @@
                 </details>
               }
               @if (presentationSpec(tool); as spec) {
-                <ngx-decaf-genui-block [spec]="spec" [context]="genuiContext(part)" />
+                <ngx-decaf-harness-gen-ui-block [spec]="spec" [context]="genuiContext(part)" />
               }
             </div>
             }

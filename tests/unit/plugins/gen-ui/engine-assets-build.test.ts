@@ -3,7 +3,7 @@
  * @description Guards the GenUI lazy engine bundle build step.
  * @summary BUG-22-12-2026-29: `GenuiEnvironment.genui.assets.directory` defaults to
  * `dist/assets` inside the plugin package and the client requests flat route files
- * (`GET /genui/assets/echarts.js`), but the plugin build never created that folder, so
+ * (`GET /genui/assets/mermaid.js`), but the plugin build never created that folder, so
  * every engine answered 404. The build must copy the engines that are installed in this
  * repository into `dist/assets` under the loader's route file names, and the packed
  * package must include `dist`.
@@ -17,7 +17,7 @@ import { GenuiEnvironment } from "../../../../plugins/gen-ui/src/shared/config";
 const ROOT = resolve(__dirname, "../../../..");
 const PLUGIN = join(ROOT, "plugins/gen-ui");
 const LOADER = readFileSync(
-  join(ROOT, "src/ui/gen-ui/genui-asset-loader.service.ts"),
+  join(ROOT, "plugins/gen-ui/src/ui/services/genui-asset-loader.service.ts"),
   "utf8"
 );
 const pkg = JSON.parse(readFileSync(join(PLUGIN, "package.json"), "utf8")) as {
@@ -54,18 +54,21 @@ describe("genui engine asset build", () => {
       const files = readdirSync(out).sort();
       const routes = loaderFiles();
       expect(routes).toEqual(
-        expect.arrayContaining(["echarts.js", "mermaid.js", "three.js", "maplibre.js"])
+        expect.arrayContaining(["mermaid.js", "three.js", "maplibre.js"])
       );
       for (const file of files) {
         expect(routes).toContain(file);
       }
 
-      const echarts = installed("echarts/dist/echarts.min.js");
-      expect(echarts).toBeDefined();
-      expect(files).toContain("echarts.js");
-      expect(readFileSync(join(out, "echarts.js")).equals(readFileSync(echarts!))).toBe(
-        true
-      );
+      // every engine installed here is copied byte for byte
+      for (const [file, path] of [
+        ["mermaid.js", "mermaid/dist/mermaid.min.js"],
+        ["three.js", "three/build/three.min.js"],
+        ["maplibre.js", "maplibre-gl/dist/maplibre-gl.js"],
+      ] as const) {
+        const engine = installed(path);
+        if (engine) expect(readFileSync(join(out, file)).equals(readFileSync(engine))).toBe(true);
+      }
 
       // An engine package that is not installed must produce no file, so the loader
       // keeps its clear "Failed to load GenUI asset '<file>'" error for it.
