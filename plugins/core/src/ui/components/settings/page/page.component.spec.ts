@@ -7,7 +7,7 @@ import { harnessSettingsPageTheme } from "./theme";
 
 @Component({
   imports: [DcfHarnessSettingsPageComponent],
-  template: `<ngx-decaf-harness-settings-page title="Settings" [bare]="bare()" [tabs]="tabs()" [(activeIndex)]="active">
+  template: `<ngx-decaf-harness-settings-page size="small" title="Settings" [bare]="bare()" [tabs]="tabs()" [(activeIndex)]="active">
     <ng-template let-tab><p>{{ tab ? tab.title : "single" }}</p></ng-template>
   </ngx-decaf-harness-settings-page>`,
 })
@@ -32,6 +32,7 @@ describe("DcfHarnessSettingsPageComponent", () => {
     expect(headings()[0].className).not.toContain("sr-only");
     // The groups in it bring the cards.
     expect(root.querySelector(".dcf-card")).toBeNull();
+    expect(root.querySelector(".dcf-container-small")).not.toBeNull();
     expect(texts()).toEqual(["single"]);
     for (const name of harnessSettingsPageTheme.root.split(" "))
       expect(root.querySelector(".dcf-page-settings")!.innerHTML).toContain(name);

@@ -2,6 +2,7 @@
   <ng-container [ngTemplateOutlet]="content" />
 } @else {
   <ngx-decaf-harness-settings-page
+    [size]="contentSize"
     [title]="resolvedTitle()"
     [page]="page()"
     [bare]="ownCard()"

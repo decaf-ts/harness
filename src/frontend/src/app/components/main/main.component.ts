@@ -72,6 +72,7 @@ import type {
 import type { PluginSettingsEntry } from "../../pages/settings/plugin-settings.registry";
 import type { IMainTheme } from "./main.theme";
 import { mainTheme } from "./main.theme";
+import { SHELL_CONTENT_SIZE } from "../shell/theme";
 
 /** Minimal FormControl contract used to refresh a row and attach server validation errors to it. */
 interface SettingsFieldControl {
@@ -162,6 +163,9 @@ export class MainComponent {
   private readonly renderer = viewChild(DcfRendererComponent);
   /** Shared preferences store for the settings-backed groups. */
   private readonly preferences = inject(HarnessPreferencesService);
+
+  /** Content width of the settings page. */
+  protected readonly contentSize = SHELL_CONTENT_SIZE;
 
   /** Tailwind class slots of the component. */
   readonly theme: IMainTheme = mainTheme;

@@ -173,26 +173,38 @@
       [style]="gridVars()"
       data-testid="root-shell-grid"
     >
-      @if (sidebarHidden()) {
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="shellTheme.expandSidebarButton"
-          [ariaLabel]="'shell.expandSidebar' | translate"
-          [ngx-decaf-tooltip]="'shell.expandSidebar' | translate"
-          data-testid="root-shell-expand-sidebar"
-          (clickEvent)="handleExpandSidebar()"
-        >
-          <ngx-decaf-icon name="ti-layout-sidebar-left-expand" aria-hidden="true" />
-        </ngx-decaf-button>
-      }
+      <!-- Hidden sidebar: the logo reopens it, as the first item of the header or, without one, of the top region. -->
+      <ng-template #expandSidebarLogo>
+        @if (sidebarHidden()) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="shellTheme.expandSidebarButton"
+            [ariaLabel]="'shell.expandSidebar' | translate"
+            [ngx-decaf-tooltip]="'shell.expandSidebar' | translate"
+            data-testid="root-shell-expand-sidebar"
+            (clickEvent)="handleExpandSidebar()"
+          >
+            <ngx-decaf-logo
+              [collapsed]="true"
+              [iconSrc]="logoIconSrc()"
+              [logoSrc]="logoLightSrc()"
+              [logoSrcDark]="logoDarkSrc()"
+              [iconSize]="shellModel().logo.iconSize"
+              [alt]="logoText(shellModel().logo.alt || ('shell.menuActions.brand' | translate))"
+            />
+          </ngx-decaf-button>
+        }
+      </ng-template>
 
       <!-- The expanded right panel covers the whole grid; the header would paint over its bar. -->
       @if (headerOn() && !expanded()) {
         <app-shell-header
           class="col-start-2 row-start-3 min-w-0"
           [background]="headerBackground()"
-          [showSearch]="shellModel().header.showSearch"
+          [showSearch]="searchOn()"
+          [contentSize]="headerContentSize()"
+          [hideMenuButton]="sidebarHidden()"
           [searchBreakpoint]="shellModel().header.searchBreakpoint"
           [showFooterToggle]="footerToggleOn()"
           [showRightToggle]="showRightToggle()"
@@ -204,11 +216,18 @@
           [rightExpanded]="toggleExpanded()"
           (footerToggleEvent)="handleToggleFooter()"
           (rightToggleEvent)="handleToggleRight()"
-        ></app-shell-header>
+        >
+          <ng-container ngProjectAs="[start]" [ngTemplateOutlet]="expandSidebarLogo" />
+        </app-shell-header>
       }
 
       @if (hasSlot('top') && !minimal()) {
         <app-shell-top [layoutHidden]="expanded()" [(visibility)]="topVisibility">
+          @if (sidebarHidden() && !headerOn()) {
+            <div [class]="shellTheme.topLogo">
+              <ng-container [ngTemplateOutlet]="expandSidebarLogo" />
+            </div>
+          }
           <ng-content select="[top]"></ng-content>
           @if ((footerToggleOn() || showRightToggle()) && !headerOn()) {
             <div [class]="shellTheme.topToggle">

@@ -19,6 +19,7 @@ export type ShellHeaderBackground = 'transparent' | 'theme';
  * `dark:` pair; colors come from the library palette.
  * @property {string} header - Top-bar root element.
  * @property {Readonly<Record<ShellHeaderBackground, string>>} background - Background variant classes.
+ * @property {string} row - Row of the three zones, inside the content container.
  * @property {string} left - Left zone holding the menu/back buttons, title and `[left]` content.
  * @property {string} main - Main zone holding the search box and `[main]` content.
  * @property {string} right - Right zone holding the control group and `[right]` content.
@@ -40,6 +41,7 @@ export interface IShellHeaderTheme {
   readonly title: string;
   readonly controls: string;
   readonly themeToggle: string;
+  readonly row: string;
   readonly left: string;
   readonly main: string;
   readonly right: string;
@@ -54,11 +56,12 @@ export interface IShellHeaderTheme {
  */
 export const shellHeaderTheme = {
   header:
-    'dcf-header sticky top-0 z-40 flex w-full min-w-0 items-center gap-2 px-3.75 py-3 min-[640px]:px-7.5 min-[992px]:px-10 sm:gap-4',
+    'dcf-header sticky top-0 z-40 block w-full min-w-0 py-3',
   background: {
     transparent: 'border-b-0 bg-transparent',
     theme: 'border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)]',
   },
+  row: 'flex w-full min-w-0 items-center gap-2 sm:gap-4',
   left: 'flex min-w-0 flex-1 items-center gap-2 sm:gap-3',
   main: 'flex min-w-0 flex-1 items-center gap-2 sm:gap-3',
   right: 'ml-auto flex shrink-0 items-center gap-2 sm:gap-3',

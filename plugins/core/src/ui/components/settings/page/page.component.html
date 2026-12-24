@@ -1,6 +1,6 @@
 <div class="dcf-page-{{ page() }}">
   <ngx-decaf-container
-    size="small"
+    [size]="size()"
     [className]="resolvedTheme().root + ' ' + className()"
     data-testid="main"
   >

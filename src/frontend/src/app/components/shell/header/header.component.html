@@ -2,72 +2,77 @@
   data-testid="root-shell-header"
   [class]="resolvedTheme().header + ' ' + resolvedTheme().background[background()] + ' ' + elementClass()"
 >
-  <div [class]="resolvedTheme().left">
-    @if (showMenuButton()) {
-      <ngx-decaf-button
-        [className]="resolvedTheme().menuToggle"
-        fill="clear"
-        shape="round"
-        [ariaLabel]="menuToggleLabelKey() | translate"
-        [ariaExpanded]="menuExpanded()"
-        (clickEvent)="handleMenuToggle()"
-      >
-        <ngx-decaf-icon name="menu-deep" aria-hidden="true" />
-      </ngx-decaf-button>
-    }
-    @if (showBackButton()) {
-      <ngx-decaf-button
-        [className]="resolvedTheme().backButton"
-        fill="clear"
-        shape="round"
-        [ariaLabel]="'component.crud_form.back' | translate"
-        (clickEvent)="handleNavigationBack()"
-      >
-        <ngx-decaf-icon name="chevron-left" aria-hidden="true" />
-      </ngx-decaf-button>
-    }
-    @if (title()) {
-      <h1 [class]="resolvedTheme().title">{{ title() }}</h1>
-    }
-    <ng-content select="[left]"></ng-content>
-  </div>
+  <ngx-decaf-container [size]="contentSize()" [flex]="false" [verticalPadding]="false">
+    <div [class]="resolvedTheme().row">
+      <div [class]="resolvedTheme().left">
+        <ng-content select="[start]"></ng-content>
+        @if (showMenuButton() && !hideMenuButton()) {
+          <ngx-decaf-button
+            [className]="resolvedTheme().menuToggle"
+            fill="clear"
+            shape="round"
+            [ariaLabel]="menuToggleLabelKey() | translate"
+            [ariaExpanded]="menuExpanded()"
+            (clickEvent)="handleMenuToggle()"
+          >
+            <ngx-decaf-icon name="menu-deep" aria-hidden="true" />
+          </ngx-decaf-button>
+        }
+        @if (showBackButton()) {
+          <ngx-decaf-button
+            [className]="resolvedTheme().backButton"
+            fill="clear"
+            shape="round"
+            [ariaLabel]="'component.crud_form.back' | translate"
+            (clickEvent)="handleNavigationBack()"
+          >
+            <ngx-decaf-icon name="chevron-left" aria-hidden="true" />
+          </ngx-decaf-button>
+        }
+        @if (title()) {
+          <h1 [class]="resolvedTheme().title">{{ title() }}</h1>
+        }
+        <ng-content select="[left]"></ng-content>
+      </div>
 
-  <div [class]="resolvedTheme().main">
-    @if (showSearch()) {
-      <ngx-decaf-searchbar [class]="searchClass()" [showShortcutBadge]="true" />
-    }
-    <ng-content select="[main]"></ng-content>
-  </div>
+      <div [class]="resolvedTheme().main">
+        @if (showSearch()) {
+          <ngx-decaf-searchbar [class]="searchClass()" [showShortcutBadge]="true" />
+        }
+        <ng-content select="[main]"></ng-content>
+      </div>
 
-  <div [class]="resolvedTheme().right">
-    <div [class]="resolvedTheme().controls">
-      @if (showFooterToggle()) {
-        <ngx-decaf-button
-          [unstyled]="true"
-          [className]="resolvedTheme().toggle"
-          [ariaLabel]="footerToggleLabel()"
-          [ariaControls]="footerControls()"
-          [ariaPressed]="footerPressed()"
-          data-testid="root-shell-footer-toggle"
-          (clickEvent)="handleFooterToggle()"
-        >
-          <ngx-decaf-icon name="layout-bottombar" size="small" aria-hidden="true" />
-        </ngx-decaf-button>
-      }
-      @if (showRightToggle()) {
-        <ngx-decaf-button
-          [unstyled]="true"
-          [className]="resolvedTheme().toggle"
-          [ariaLabel]="rightToggleLabel()"
-          [ariaControls]="rightControls()"
-          [aria-expanded]="rightExpanded()"
-          data-testid="root-shell-right-toggle"
-          (clickEvent)="handleRightToggle()"
-        >
-          <ngx-decaf-icon name="layout-sidebar-right" size="small" aria-hidden="true" />
-        </ngx-decaf-button>
-      }
+      <div [class]="resolvedTheme().right">
+        <div [class]="resolvedTheme().controls">
+          @if (showFooterToggle()) {
+            <ngx-decaf-button
+              [unstyled]="true"
+              [className]="resolvedTheme().toggle"
+              [ariaLabel]="footerToggleLabel()"
+              [ariaControls]="footerControls()"
+              [ariaPressed]="footerPressed()"
+              data-testid="root-shell-footer-toggle"
+              (clickEvent)="handleFooterToggle()"
+            >
+              <ngx-decaf-icon name="layout-bottombar" size="small" aria-hidden="true" />
+            </ngx-decaf-button>
+          }
+          @if (showRightToggle()) {
+            <ngx-decaf-button
+              [unstyled]="true"
+              [className]="resolvedTheme().toggle"
+              [ariaLabel]="rightToggleLabel()"
+              [ariaControls]="rightControls()"
+              [aria-expanded]="rightExpanded()"
+              data-testid="root-shell-right-toggle"
+              (clickEvent)="handleRightToggle()"
+            >
+              <ngx-decaf-icon name="layout-sidebar-right" size="small" aria-hidden="true" />
+            </ngx-decaf-button>
+          }
+        </div>
+        <ng-content select="[right]"></ng-content>
+      </div>
     </div>
-    <ng-content select="[right]"></ng-content>
-  </div>
+  </ngx-decaf-container>
 </header>
