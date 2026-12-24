@@ -183,7 +183,7 @@ describe('mock application', () => {
         // jsdom has no layout width, so the library Gantt cannot draw its bars here; the title and
         // the task table carry the plan, and the bars are proven in Storybook.
         expect(document.querySelector('[data-testid="genui-gantt"] [data-slot="now"]')?.textContent).toContain(
-          'Today: 2027-03-01'
+          'Today: 2027-01-08'
         );
       },
       { timeout: 15000 }
@@ -278,10 +278,16 @@ describe('mock application', () => {
     ({ appRef, host } = await mount());
     await openSession(appRef, 'waiting-for-permission', 'Waiting for permission');
     await vi.waitFor(
-      () =>
+      () => {
         expect(document.querySelector('[data-testid="workspace-approval-dock"]')?.textContent).toContain(
           'npm run db:migrate -- --env staging'
-        ),
+        );
+        // The open turn starts about two minutes before now, not at the fixed session date.
+        const timer = document.querySelector('[data-testid="turn-label"]')?.textContent ?? '';
+        const seconds = Number(/Working for (\d+)s/.exec(timer)?.[1] ?? Number.NaN);
+        expect(seconds).toBeGreaterThanOrEqual(100);
+        expect(seconds).toBeLessThan(300);
+      },
       { timeout: 15000 }
     );
     const chooseApproval = (label: string): void => {

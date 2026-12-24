@@ -13,6 +13,7 @@ export const waitingForPermission: MockSession = {
   id: 'waiting-for-permission',
   title: 'Waiting for permission',
   at: '2026-12-21T13:40:00Z',
+  relativeToNow: true,
   turns: [
     {
       ask: 'Prepare staging for the first real invoice run.',

@@ -85,6 +85,8 @@ export interface MockSession {
   id: string;
   title: string;
   at: string;
+  /** When true, the turns start two minutes before now instead of at {@link at}, so an open turn looks live. */
+  relativeToNow?: boolean;
   turns: MockTurn[];
 }
 
@@ -123,6 +125,9 @@ interface PendingCall {
  * @memberOf module:stories/pages/session-fixture
  */
 export const ui = (spec: GenuiSpec): string => '\n\n```decaf-ui\n' + JSON.stringify(spec) + '\n```\n\n';
+
+/** Age of the open turn of a relative session when the mock builds its events: two minutes. */
+const OPEN_TURN_START_OFFSET_MS = 2 * 60 * 1000;
 
 /** Token estimate of one text: characters divided by four, rounded up. */
 function tokensOf(text: string): number {
@@ -631,7 +636,7 @@ export function closingTurnEvents(
  * @memberOf module:stories/pages/session-fixture
  */
 export function sessionEvents(session: MockSession): HarnessSessionEvent[] {
-  const start = Date.parse(session.at);
+  const start = session.relativeToNow ? Date.now() - OPEN_TURN_START_OFFSET_MS : Date.parse(session.at);
   const events: HarnessSessionEvent[] = [];
   session.turns.forEach((turn, index) => {
     events.push(...turnEvents(session.id, events.length, `${session.id}:user:${index}`, turn, start + index * 10000));
