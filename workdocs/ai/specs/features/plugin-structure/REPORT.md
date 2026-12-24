@@ -52,6 +52,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer core: not available
 - reviewer core: not available
 - implementer creator: not available
+- reviewer creator: not available
 
 ## S1 - workspaces
 
@@ -391,6 +392,21 @@ Checks:
 Deviations: none. Flagged decisions: none beyond the planner's (models to `src/backend/models/`, `package-lock.json` edited by hand). Bugs filed: none. `PARITY.md` and the plugin `*.md` searched for `console/models`: no hit; the README line on the generated routes is still true. Simpler: one entry less in `PENDING`; each model declares itself off the generated routes. Documented symbols: `CreatorRequest`, `CreatorAuditEvent` (the `expose` sentence).
 
 ### Reviewer
+
+**APPROVED**, head `e3ade884`, slice `08078af7`. No refusing finding.
+
+- C25: `creator` out of `PENDING`; struct 111/111.
+- C26 to C28: the three named tests green; creator 14 suites, 131 passed, 8 skipped (baseline).
+- Build: root, app, spec and creator `tsc` 0; `eslint plugins/creator tests/unit/structure` 0.
+- `tests/unit` structure and creator: 4 failures, all known (usage `C48`, 3 of `creator-scaffold`).
+- `plugin-rules.ts` and `plugins/voice` equal to `88a5f661`; no other `PENDING` entry changed.
+- Table names, columns, order and keys of both models unchanged in the diff; `expose` from `@decaf-ts/for-nest` (1.2.0 installed); `package.json` and lock agree; the four new mocks are only in suites that simulate Nest; the map of `module.ts` still has both; no tracked file outside `workdocs` names `console/models`.
+- Broke: removed `@expose("never")` from `CreatorAuditEvent`; `structure/plugin-structure` failed (`backend-expose`, 1 of 95); restored. No new spec in this slice.
+- `code-reviewer` scripts: Approve, 100/100, 0 issues. Manual scan: no sensitive data.
+
+Notes: `for-nest` is an optional peer but imported statically by the models, so the bundle needs it to load (planner's choice, as `plugins/commands`). The suites that mock `expose` do not exercise the real decorator; `creator-wp6` suites load it unmocked and pass.
+
+Flagged decisions for the owner: the planner's two for this slice (models in `src/backend/models/` with `@expose("never")`; `package-lock.json` edited by hand).
 
 ## S7 - browser
 
