@@ -137,7 +137,7 @@ Checks:
 - Build: root `tsc` exit 0; `tsc -p plugins/memory/tsconfig.json` exit 0; frontend `tsc` app and spec exit 0 (`rtk proxy ../../node_modules/.bin/tsc`, 6.0.3).
 - `eslint plugins/memory/src tests/unit/plugins/memory tests/unit/structure`: exit 0. The `eslint` line of `checks.md` exits 1, only on files under build folders (`lib`, `dist`, `content`, `tools`); with those filtered out, 0 files with errors.
 
-Can it fail: `export const digestJson = 1;` appended to `src/shared/constants.ts` turns `C4 exports both from the root and the backend, not from shared` red; line removed after. No component spec in this slice.
+Can it fail: `export const digestJson = 1;` appended to `src/shared/defaults.ts` turns `C4 exports both from the root and the backend, not from shared` red (C3 too, the name clashes at the root); line removed after. The same line in `src/shared/constants.ts` leaves C4 green, as `shared/index` does not export it from there. No component spec in this slice.
 
 Difficulties: `npx tsc` in `src/frontend` through the `rtk` wrapper answers `TS5103` on `ignoreDeprecations`; the local compiler passes.
 
