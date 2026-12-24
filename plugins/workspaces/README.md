@@ -22,7 +22,7 @@ and branch coordination live outside it.
   `src/shared/models/WorkspaceSettings.ts`; a new option is a field of it, and a default (`DEFAULT_WORKSPACE_SETTINGS`) and a reader in `src/shared/settings.ts`.
 
 - **Slots of the Workspace page** — `src/ui/slots.ts` declares where the panels of other plugins go: the tabs of the right
-  panel, the branch seat under the chat and the bottom part. `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them.
+  panel, the branch seat under the chat, the microphone seat of the composer and the bottom part. `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them.
 
 The live `GET /plugins/:id/detail` catalogue lists the exact contribution ids
 this package registers at runtime; this README covers intent and usage.
