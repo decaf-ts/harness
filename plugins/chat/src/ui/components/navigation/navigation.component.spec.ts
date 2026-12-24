@@ -68,5 +68,10 @@ describe('DcfHarnessChatNavigationComponent', () => {
     expect(card()).not.toBeNull();
     point('mouseleave');
     expect(card()).toBeNull();
+
+    const silent = mount([{ id: 'm3', title: 'Unanswered question', preview: '' }]);
+    silent.wraps()[0].dispatchEvent(new MouseEvent('mouseenter'));
+    expect(silent.card()!.textContent!.trim()).toBe('Unanswered question');
+    expect(silent.card()!.querySelector('[data-slot="preview-text"]')).toBeNull();
   });
 });
