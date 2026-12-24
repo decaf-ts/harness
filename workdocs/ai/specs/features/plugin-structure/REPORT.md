@@ -60,6 +60,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer files: not available
 - implementer commands: not available
 - reviewer commands: not available
+- implementer chat: not available
 
 ## S1 - workspaces
 
@@ -534,6 +535,33 @@ Flagged decisions: none. Bugs filed: none. Documented symbols: none new (the two
 ## S10 - chat
 
 ### Implementer
+
+Commit `60203518` (product).
+
+What changed:
+
+- New specs beside `at-file-picker`, `markdown`, `mic-button` and `navigation`: each mounts its component alone.
+- The four component READMEs: a "Spec" line.
+- `tests/unit/structure/plugin-structure.test.ts`: `chat` left `PENDING`.
+- `workdocs/ai/artifacts/`: `BUG-24-12-2026-01` and `BUG-24-12-2026-02`.
+
+No component, template, parser or layout source changed. `components/chat/README.md` and `theme.ts` untouched. `PARITY.md` searched (`harness-chat`, `chat/src/ui`): only specs added, nothing stale. The Tests section of the plugin `AGENTS.md` already covers the specs of `src/ui`.
+
+Proofs:
+
+- C45: `chat` out of `PENDING`; struct `✓ every plugin of the folder follows the rules, but for the pending ones`, `Tests: 111 passed, 111 total`.
+- C46 to C55: run chat `Test Files 44 passed (44)`, `Tests 665 passed (665)`, with `✓ C46 keeps the active row inside the list`, `✓ C47 emits one terminal event after the leave, and navigates folders only`, `✓ C48 tells its states apart`, `✓ C49 draws each block as its element`, `✓ C50 draws an unsafe target as text and opens only http links in a new tab`, `✓ C51 keeps an open fence as code and draws one caret on streaming text`, `✓ C52 stays focusable and silent while disabled, its default`, `✓ C53 toggles once for each click, reflects recording and takes the label`, `✓ C54 emits the message of the pressed mark, marks the active one and draws nothing when empty`, `✓ C55 keeps the card while the mark is pointed at or focused`.
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`, the known `usage plugin structure > C48`.
+- Build: root `tsc`, frontend app and spec `tsc`, `eslint` (line of `checks.md`): all 0.
+- Can it fail, four lines broken in one run and put back with `git checkout` (`Tests 4 failed | 661 passed (665)`): `at-file-picker.component.ts` clamp of `safeActiveIndex` reduced to `Math.max(this.activeIndex(), 0)`, C46 red; `markdown.component.html` `[attr.target]` always `_blank`, C50 red; `mic-button.component.ts` `toggleEvent.emit()` doubled, C53 red; `navigation.component.ts` `handleBlur` clearing focus and hover, C55 red.
+
+Flagged decisions:
+
+- DECISION FLAGGED FOR REVIEW: C47 asserts `navigateActive` and that nothing more is emitted after a click, and asserts nothing about the double click, vs pinning that a double click does not navigate - it is a bug (`BUG-24-12-2026-01`, confirmed with the full event sequence: `pick` 1, `navigate` 0), and the queue forbids a test that fixes it in place.
+- DECISION FLAGGED FOR REVIEW: the navigation JSDoc says the marks appear from two messages on, while the template draws them from one; C54 pins none (no `nav`) and two, vs changing either - the host already decides with `showTurnRail` (`items > turnRailThreshold`, `chat.component.ts:360`), so only the JSDoc of the class is inaccurate and no source was to change.
+- DECISION FLAGGED FOR REVIEW: the four READMEs got a "Spec" line although `## Files to change` does not list them, vs leaving them - the playbook asks for the READMEs the spec makes stale, as in the commands slice.
+
+Bugs filed: `BUG-24-12-2026-01` (double click on a folder never navigates), `BUG-24-12-2026-02` (markdown link ends at the first `)`). Documented symbols: none new (each spec has its module header). Simpler: one pending row less.
 
 ### Reviewer
 
