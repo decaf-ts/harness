@@ -104,6 +104,7 @@ describe("a message to Claude Code", () => {
             mode: DEFAULT_PERMISSION_PRESETS[preset].sandbox,
             workspaceRoot: cwd,
             protectedRoots: [join(cwd, "data")],
+            persistenceRoot: join(cwd, "data"),
           }),
         },
         "harness-approval-broker": { request: async () => false },

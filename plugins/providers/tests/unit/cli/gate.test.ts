@@ -19,6 +19,7 @@ describe("the gate of a CLI", () => {
   let cwd: string;
   let outside: string;
   let data: string;
+  let home: string;
   let preset: string;
   let chosen: boolean;
   let answer: () => Promise<boolean | { approved: boolean }>;
@@ -30,7 +31,8 @@ describe("the gate of a CLI", () => {
     cwd = join(root, "workspace");
     outside = join(root, "outside");
     data = join(cwd, "data");
-    for (const folder of [cwd, outside, data]) mkdirSync(folder, { recursive: true });
+    home = join(root, "home");
+    for (const folder of [cwd, outside, data, home]) mkdirSync(folder, { recursive: true });
     writeFileSync(join(outside, "file"), "");
     symlinkSync(outside, join(cwd, "to-outside"));
     symlinkSync(join(outside, "file"), join(cwd, "file-outside"));
@@ -58,7 +60,8 @@ describe("the gate of a CLI", () => {
         resolve: ({ workspaceRoot }: { workspaceRoot: string }) => ({
           mode: sandboxOf(preset),
           workspaceRoot,
-          protectedRoots: [data],
+          protectedRoots: [data, home],
+          persistenceRoot: data,
         }),
       },
       "harness-approval-broker": {
@@ -243,6 +246,29 @@ describe("the gate of a CLI", () => {
     ).rejects.toThrow(/data of the server/);
     expect(await guard().forbids(claudeToolCall("Write", { file_path: join(cwd, "a") }, "t"))).toBeUndefined();
     expect(await guard().forbids(claudeToolCall("Bash", { command: "ls" }, "t"))).toBeUndefined();
+  });
+
+  it("C26 keeps the home of the harness from the confined modes only", async () => {
+    const target = join(home, "skills", "x.md");
+    const call = claudeToolCall("Write", { file_path: target }, "t-1");
+    for (preset of CONFINED) {
+      expect([preset, await did(() => write(target))]).toEqual([preset, "deny"]);
+      expect(await guard().forbids(call)).toContain("is data of the harness");
+    }
+    preset = "danger-full-access";
+    expect(await did(() => write(target))).toBe("allow");
+    expect(await guard().forbids(call)).toBeUndefined();
+    // The home may be the persistence root itself: then no mode writes it.
+    services["harness-sandbox-policy"] = {
+      resolve: () => ({
+        mode: "danger-full-access",
+        workspaceRoot: cwd,
+        protectedRoots: [home],
+        persistenceRoot: home,
+      }),
+    };
+    expect(await did(() => write(target))).toBe("deny");
+    expect(await guard().forbids(call)).toContain("is data of the harness");
   });
 
   it("C68 asks for every write in read-only", async () => {

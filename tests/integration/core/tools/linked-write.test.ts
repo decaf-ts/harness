@@ -16,6 +16,7 @@ import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { PermissionPresetService } from "../../../../src/backend/core/interaction/PermissionPresetService";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { ApprovalBrokerService } from "../../../../src/backend/core/tools/ApprovalBrokerService";
+import { FileSystemService } from "../../../../src/backend/core/tools/FileSystemService";
 import { SandboxPolicyService } from "../../../../src/backend/core/tools/SandboxPolicy";
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
@@ -26,7 +27,7 @@ import { PatchTool } from "../../../../src/backend/core/tools/builtin/patch.tool
 import { StrReplaceTool } from "../../../../src/backend/core/tools/builtin/str-replace.tool";
 import { TOOL_PRE_EXECUTE_EVENT } from "../../../../src/backend/core/tools/pipeline";
 import { removeDir, tempDir } from "../../../unit/core/tools/support";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Real tools, presets, broker and files: a write that a link takes out of the workspace. */
 describe("integration: a write through a link that leaves the workspace", () => {
@@ -405,6 +406,66 @@ describe("integration: a write through a link that leaves the workspace", () => 
     expect(broker.list()).toHaveLength(0);
     expect(await readdir(outside)).toEqual([]);
     expect((await lstat(at("link"))).isFile()).toBe(true);
+  });
+
+  it("replaces a loop of links in full access, as before", async () => {
+    await link(at("loop"), "loop");
+    await presets.select(sessionId, "danger-full-access");
+    expect((await write("loop")).isError).toBe(false);
+    expect((await lstat(at("loop"))).isFile()).toBe(true);
+  });
+
+  it("writes the path that was checked when a link or a folder changes before the write", async () => {
+    await mkdir(at("real"));
+    await mkdir(at("kept"));
+    await link("real/file", "link");
+    const original = FileSystemService.prototype.write;
+    const swapBefore = (swap: () => Promise<void>) =>
+      vi
+        .spyOn(FileSystemService.prototype, "write")
+        .mockImplementationOnce(async function (this: FileSystemService, ...args) {
+          await swap();
+          return original.apply(this, args);
+        });
+    try {
+      swapBefore(async () => {
+        await rm(at("link"));
+        await link("kept/file", "link");
+      });
+      expect((await write("link")).isError).toBe(false);
+      expect(readFileSync(at("real/file"), "utf8")).toBe("new");
+      swapBefore(async () => {
+        await rm(at("real"), { recursive: true });
+        await link(at("kept"), "real");
+      });
+      expect((await write("real/file")).isError).toBe(true);
+      expect(await readdir(at("kept"))).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("keeps only the folder of the session writable when the home is inside the workspace", async () => {
+    const home = at(".harness");
+    const own = `.harness/sessions/${sessionId}`;
+    sandbox.configure({
+      protectedRoots: [home],
+      persistenceRoot: join(home, "data"),
+    });
+    expect((await write(`${own}/note`)).isError).toBe(false);
+    for (const path of ["harness.patch.json", "plugins/x", "made-later/x", "data/x", "sessions/other/x"]) {
+      await refused(write(`.harness/${path}`));
+    }
+    // A link in place of the folder opens nothing.
+    await rm(at(own), { recursive: true });
+    await mkdir(join(home, "plugins"));
+    await link(join(home, "plugins"), own);
+    await refused(write(`${own}/x`));
+    await rm(at(own));
+    // The home may be the persistence root itself.
+    sandbox.configure({ persistenceRoot: home });
+    await refused(write(`${own}/note`));
+    expect(await readdir(join(home, "plugins"))).toEqual([]);
   });
 
   it("refuses a patch of several files through such a link", async () => {

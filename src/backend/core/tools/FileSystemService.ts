@@ -402,6 +402,8 @@ export class FileSystemService {
   private readonly root: string;
   /** Whether a path that became a link is refused instead of followed. */
   private exact = false;
+  /** Root the paths of the results are relative to. */
+  private shownRoot: string;
   readonly maxReadBytes: number;
   readonly maxWriteBytes: number;
   readonly maxReadLines: number;
@@ -411,6 +413,7 @@ export class FileSystemService {
 
   constructor(options: FileSystemServiceOptions) {
     this.root = resolve(options.workspaceRoot);
+    this.shownRoot = this.root;
     this.maxReadBytes =
       options.maxReadBytes ?? DEFAULT_FILE_SYSTEM_LIMITS.maxReadBytes;
     this.maxWriteBytes =
@@ -434,21 +437,29 @@ export class FileSystemService {
   }
 
   /**
-   * @description The service to write one approved path outside this root
-   * @summary Same limits, rooted at the folder of the file, so the proof of the
-   * folder refuses a parent that became a link after the approval, and a file
-   * that became one is not followed.
-   * @param {string} file - resolved path the user allowed.
+   * @description The service to write one path that was already checked
+   * @summary Same limits. No link is followed any more: a file or a folder on the
+   * way that became one after the check is refused. A path outside this root, which
+   * only the sandbox decision allows, is rooted at its own folder.
+   * @param {string} file - real path that was checked.
    * @return {FileSystemService} a service for that file.
    */
-  forApproved(file: string): FileSystemService {
+  exactly(file: string): FileSystemService {
     const service = new FileSystemService({
-      workspaceRoot: dirname(file),
+      workspaceRoot: isPathInside(this.root, file) ? this.root : dirname(file),
       maxReadBytes: this.maxReadBytes,
       maxWriteBytes: this.maxWriteBytes,
     });
     service.exact = true;
+    service.shownRoot = this.root;
     return service;
+  }
+
+  /** Path of a written file as a result shows it: absolute when it is outside. */
+  private shown(target: string): string {
+    return isPathInside(this.shownRoot, target)
+      ? relative(this.shownRoot, target)
+      : target;
   }
 
   private async resolveExisting(requested: string): Promise<string> {
@@ -503,7 +514,9 @@ export class FileSystemService {
       const info = await handle.stat();
       const opened = await openedPath(handle.fd);
       if (opened !== null) {
-        if (!isPathInside(this.root, opened)) throw escape();
+        const swapped =
+          this.exact && !canonical.startsWith("/proc/self/fd/") && opened !== canonical;
+        if (!isPathInside(this.root, opened) || swapped) throw escape();
       } else {
         for (let pass = 0; pass < 2; pass++) {
           const real = await realpath(canonical);
@@ -540,9 +553,10 @@ export class FileSystemService {
    * `FS_NOT_DIRECTORY` when a segment is a file, or the mapped I/O error.
    */
   private async openFolder(parent: string, requested: string) {
-    const open = async (folder: string) => {
+    const open = async (folder: string, expected: string) => {
       const canonical = await realpath(folder);
-      if (!isPathInside(this.root, canonical)) {
+      const swapped = this.exact && canonical !== expected;
+      if (!isPathInside(this.root, canonical) || swapped) {
         throw new FileSystemError(
           "FS_PATH_ESCAPE",
           `Path "${requested}" resolves outside the workspace root "${this.root}"`,
@@ -565,14 +579,16 @@ export class FileSystemService {
     let folder: Awaited<ReturnType<typeof open>> | undefined;
     try {
       await mkdir(this.root, { recursive: true });
-      folder = await open(this.root);
+      folder = await open(this.root, this.root);
+      let expected = this.root;
       for (const segment of relative(this.root, parent).split(sep)) {
         if (!segment) continue;
         const child = join(folder.path, segment);
         await mkdir(child).catch((error: NodeJS.ErrnoException) => {
           if (error.code !== "EEXIST") throw error;
         });
-        const next = await open(child);
+        expected = join(expected, segment);
+        const next = await open(child, expected);
         await folder.handle.close();
         folder = next;
       }
@@ -862,7 +878,10 @@ export class FileSystemService {
       );
     if (target === this.root) throw isDirectory();
     // A link that ends inside the root stays, and the file it leads to is written.
-    const real = this.exact ? target : await realTarget(target);
+    // A loop leads nowhere: the link itself is replaced.
+    const real = this.exact
+      ? target
+      : await realTarget(target).catch(() => target);
     const landing = isPathInside(this.root, real) ? real : target;
     if (landing === this.root) throw isDirectory();
     const folder = await this.openFolder(dirname(landing), requested);
@@ -887,7 +906,7 @@ export class FileSystemService {
     }
     return {
       path: target,
-      relativePath: relative(this.root, target),
+      relativePath: this.shown(target),
       bytes,
       workspace: this.root,
     };
@@ -948,7 +967,7 @@ export class FileSystemService {
     options: { oldText: string; newText?: string; replaceAll?: boolean }
   ): Promise<FsEditResult> {
     const { target, directory, handle } = file;
-    const relativePath = relative(this.root, target);
+    const relativePath = this.shown(target);
     const probe = await readHead(
       handle,
       Math.min(this.binaryProbeBytes, file.size)

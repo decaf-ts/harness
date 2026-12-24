@@ -1,10 +1,12 @@
 import "reflect-metadata";
-import { isAbsolute } from "node:path";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
 import { HarnessError } from "../../../shared/errors";
 import { SessionLogService } from "../session/SessionLogService";
 import { sessionEventTypes } from "../../../shared/session/models";
+import { isPathInside } from "./FileSystemService";
 import type { ToolPostExecutionContext } from "./pipeline";
 
 /**
@@ -62,9 +64,16 @@ export interface SandboxPolicyConfig {
   additionalWritableRoots?: ReadonlyArray<string>;
   /**
    * Directories no confined mode writes, even inside a writable root: the data
-   * of the server. A writable root nested inside one stays writable.
+   * of the server. A writable root nested inside one stays writable, and so does
+   * the folder of the session, `<workspace>/.harness/sessions/<id>`.
    */
   protectedRoots?: ReadonlyArray<string>;
+  /**
+   * The folder of the modes and the session log. Protected like
+   * `protectedRoots`, holding no writable session folder, and the only one a CLI
+   * with full access does not write either.
+   */
+  persistenceRoot?: string;
 }
 
 /**
@@ -95,8 +104,10 @@ export interface SandboxExecutionPolicy {
   mode: SandboxMode;
   workspaceRoot: string;
   additionalWritableRoots?: ReadonlyArray<string>;
-  /** See {@link SandboxPolicyConfig.protectedRoots}. */
+  /** See {@link SandboxPolicyConfig.protectedRoots}; holds the persistence root too. */
   protectedRoots?: ReadonlyArray<string>;
+  /** See {@link SandboxPolicyConfig.persistenceRoot}. */
+  persistenceRoot?: string;
   sessionId?: string;
   profile?: "standard" | "build";
   network?: "none" | "host";
@@ -669,11 +680,16 @@ export class SandboxPolicyService extends Service {
       config.protectedRoots !== undefined
         ? normalizeAdditionalRoots(config.protectedRoots)
         : this.config.protectedRoots;
+    const persistenceRoot =
+      config.persistenceRoot !== undefined
+        ? assertNonEmptyPath(config.persistenceRoot, "persistence root")
+        : this.config.persistenceRoot;
     this.config = {
       defaultMode: mode,
       workspaceRoot,
       additionalWritableRoots,
       protectedRoots,
+      persistenceRoot,
     };
     this.configured = true;
     log.info("Configured harness sandbox policy", {
@@ -800,15 +816,24 @@ export class SandboxPolicyService extends Service {
       request.additionalWritableRoots !== undefined
         ? normalizeAdditionalRoots(request.additionalWritableRoots)
         : this.config.additionalWritableRoots;
+    const { persistenceRoot } = this.config;
+    const protectedRoots = [
+      ...(persistenceRoot === undefined ? [] : [persistenceRoot]),
+      ...(this.config.protectedRoots ?? []),
+    ];
+    const sessionFolder = this.sessionFolder(request);
+    const writableRoots =
+      sessionFolder === undefined
+        ? additionalWritableRoots
+        : [...(additionalWritableRoots ?? []), sessionFolder];
     const policy: SandboxExecutionPolicy = {
       mode,
       workspaceRoot,
-      ...(additionalWritableRoots === undefined
+      ...(writableRoots === undefined
         ? {}
-        : { additionalWritableRoots }),
-      ...(this.config.protectedRoots === undefined
-        ? {}
-        : { protectedRoots: this.config.protectedRoots }),
+        : { additionalWritableRoots: writableRoots }),
+      ...(protectedRoots.length ? { protectedRoots } : {}),
+      ...(persistenceRoot === undefined ? {} : { persistenceRoot }),
       ...(request.sessionId === undefined
         ? {}
         : { sessionId: request.sessionId }),
@@ -821,6 +846,38 @@ export class SandboxPolicyService extends Service {
       sessionId: policy.sessionId,
     });
     return policy;
+  }
+
+  /**
+   * The folder of the session of a request, when a protected folder other than the
+   * persistence root holds it: `<workspace>/.harness` may be the harness home. A
+   * link on the way gives nothing, so it cannot open another protected folder.
+   */
+  private sessionFolder(request: SandboxModelContext): string | undefined {
+    const { persistenceRoot, protectedRoots } = this.config;
+    // The name `ToolRegistry` gives the folder.
+    const name = request.sessionId?.replace(/[^a-zA-Z0-9._-]/g, "_");
+    if (!protectedRoots?.length || !name || /^\.+$/.test(name)) return undefined;
+    const real = (path: string): string => {
+      try {
+        return realpathSync(path);
+      } catch {
+        return path;
+      }
+    };
+    let folder = real(
+      request.workspaceRoot ?? this.config.workspaceRoot ?? process.cwd()
+    );
+    for (const part of [".harness", "sessions", name]) {
+      folder = join(folder, part);
+      if (lstatSync(folder, { throwIfNoEntry: false })?.isSymbolicLink()) {
+        return undefined;
+      }
+    }
+    const held = protectedRoots.some((root) => isPathInside(real(root), folder));
+    const data =
+      persistenceRoot !== undefined && isPathInside(real(persistenceRoot), folder);
+    return held && !data ? folder : undefined;
   }
 
   /**
@@ -1035,7 +1092,20 @@ export class SandboxPolicyService extends Service {
   ): Promise<SandboxConfinedArgvLike> {
     const policy = this.resolve(request, ...args);
     const provider = await this.provider();
-    const confined = await provider.confine(argv, policy, options.signal);
+    // A runner mounts what exists; the folder of a session is made on first use.
+    const sessionFolder = this.sessionFolder(request);
+    const confined = await provider.confine(
+      argv,
+      sessionFolder === undefined || existsSync(sessionFolder)
+        ? policy
+        : {
+            ...policy,
+            additionalWritableRoots: policy.additionalWritableRoots?.filter(
+              (root) => root !== sessionFolder
+            ),
+          },
+      options.signal
+    );
     assertSandboxEnforced(policy, confined);
     if (policy.sessionId !== undefined && options.record !== false) {
       await this.record(

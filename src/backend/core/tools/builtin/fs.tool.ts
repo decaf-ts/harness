@@ -352,7 +352,7 @@ export class FsWriteTool extends Tool {
       workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
     });
     const target = service.resolve(requested);
-    const approved = await assertSandboxWrite(
+    const checked = await assertSandboxWrite(
       this.sandbox,
       {
         sessionId: context.sessionId,
@@ -361,15 +361,15 @@ export class FsWriteTool extends Tool {
       [{ path: target, subject: `"${requested}"` }],
       context.writeGrant
     );
-    const files = approved ? service.forApproved(approved) : service;
+    const files = checked ? service.exactly(checked) : service;
     const content = typeof args.content === "string" ? args.content : "";
-    await sessionSecrets().assertUnmasked(context.sessionId, approved ?? target, content);
-    const result = await files.write(approved ?? requested, content);
+    await sessionSecrets().assertUnmasked(context.sessionId, checked ?? target, content);
+    const result = await files.write(checked ?? requested, content);
     return {
-      content: `Wrote ${result.bytes} byte(s) to ${approved ?? result.relativePath}`,
+      content: `Wrote ${result.bytes} byte(s) to ${result.relativePath}`,
       meta: {
         path: result.path,
-        relativePath: approved ?? result.relativePath,
+        relativePath: result.relativePath,
         bytes: result.bytes,
         workspace: context.workspaceRoot,
       },
@@ -570,7 +570,7 @@ export class FsEditTool extends Tool {
       workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
     });
     const target = service.resolve(requested);
-    const approved = await assertSandboxWrite(
+    const checked = await assertSandboxWrite(
       this.sandbox,
       {
         sessionId: context.sessionId,
@@ -581,11 +581,11 @@ export class FsEditTool extends Tool {
     );
     await sessionSecrets().assertUnmasked(
       context.sessionId,
-      approved ?? target,
+      checked ?? target,
       String(args.new_string ?? "")
     );
-    const files = approved ? service.forApproved(approved) : service;
-    const result = await files.edit(approved ?? requested, {
+    const files = checked ? service.exactly(checked) : service;
+    const result = await files.edit(checked ?? requested, {
       oldText:
         typeof args.old_string === "string" ? args.old_string : "",
       newText:
@@ -596,10 +596,10 @@ export class FsEditTool extends Tool {
       return editFailureOutput(result, context.workspaceRoot);
     }
     return {
-      content: `Replaced ${result.replacements} occurrence(s) in ${approved ?? result.relativePath}`,
+      content: `Replaced ${result.replacements} occurrence(s) in ${result.relativePath}`,
       meta: {
         path: result.path,
-        relativePath: approved ?? result.relativePath,
+        relativePath: result.relativePath,
         replacements: result.replacements,
         occurrences: result.occurrences,
         bytesBefore: result.bytesBefore,

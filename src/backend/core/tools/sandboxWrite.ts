@@ -43,40 +43,54 @@ function denied(mode: SandboxMode, reason: string): HarnessError {
 /**
  * @description Whether a path is data of the server
  * @summary What the path and its links resolve to is inside a `protectedRoots`
- * folder, and no writable root nested inside that folder holds it. It says
- * nothing about the sandbox mode: the caller decides what a mode does with it.
- * @param {SandboxExecutionPolicy} policy - the resolved policy.
+ * folder, and no writable root nested inside that folder holds it. With
+ * `danger-full-access` only the `persistenceRoot` counts.
+ * @param {SandboxExecutionPolicy} policy - the resolved policy; without a mode it
+ * is taken as confined.
  * @param {string} path - absolute path of the target.
- * @returns {Promise<boolean>} true when a confined mode must not write it.
+ * @returns {Promise<boolean>} true when the mode must not write it.
  * @function isSandboxData
  * @category Tools
  */
 export async function isSandboxData(
   policy: Pick<
     SandboxExecutionPolicy,
-    "workspaceRoot" | "additionalWritableRoots" | "protectedRoots"
-  >,
+    | "workspaceRoot"
+    | "additionalWritableRoots"
+    | "protectedRoots"
+    | "persistenceRoot"
+  > & { mode?: SandboxMode },
   path: string
 ): Promise<boolean> {
   const roots = await Promise.all(
     [policy.workspaceRoot, ...(policy.additionalWritableRoots ?? [])].map(realTarget)
   );
-  const kept = await Promise.all((policy.protectedRoots ?? []).map(realTarget));
+  const { persistenceRoot } = policy;
+  const data = persistenceRoot === undefined ? [] : [persistenceRoot];
+  const kept = await Promise.all(
+    (policy.mode === "danger-full-access"
+      ? data
+      : [...data, ...(policy.protectedRoots ?? [])]
+    ).map(realTarget)
+  );
   const real = await realTarget(path);
   return kept.some(
-    (data) =>
-      isPathInside(data, real) &&
+    (place) =>
+      isPathInside(place, real) &&
       !roots.some(
-        (root) => root !== data && isPathInside(data, root) && isPathInside(root, real)
+        (root) => root !== place && isPathInside(place, root) && isPathInside(root, real)
       )
   );
 }
 
-/** Why `workspace-write` refuses one target; `outside` when only a link takes it out. */
+/**
+ * Where one target lands and why `workspace-write` refuses it; `outside` when only
+ * a link takes it out.
+ */
 async function refusalOf(
   policy: SandboxExecutionPolicy,
   target: SandboxWriteTarget
-): Promise<{ error: HarnessError; outside?: string } | undefined> {
+): Promise<{ real?: string; error?: HarnessError; outside?: string }> {
   const roots = [
     policy.workspaceRoot,
     ...(policy.additionalWritableRoots ?? []),
@@ -94,6 +108,7 @@ async function refusalOf(
     const places = await Promise.all(forbiddenPlaces().map(realTarget));
     const kept = data || places.some((place) => isPathInside(place, real));
     return {
+      real,
       error: new FileSystemError(
         "FS_PATH_ESCAPE",
         `${sandboxDenialMarker("workspace-write")} ${reason}`,
@@ -103,14 +118,17 @@ async function refusalOf(
       ...(kept ? {} : { outside: real }),
     };
   }
-  return data
-    ? {
-        error: denied(
-          "workspace-write",
-          `${target.subject} is data of the server and is not writable`
-        ),
-      }
-    : undefined;
+  return {
+    real,
+    ...(data
+      ? {
+          error: denied(
+            "workspace-write",
+            `${target.subject} is data of the server and is not writable`
+          ),
+        }
+      : {}),
+  };
 }
 
 /**
@@ -138,7 +156,7 @@ export async function judgeLinkedWrite(
   }
   try {
     const refused = await refusalOf(policy, target);
-    if (!refused) return undefined;
+    if (!refused.error) return undefined;
     return refused.outside === undefined
       ? { refusal: refused.error.message }
       : { outside: refused.outside };
@@ -163,8 +181,9 @@ export async function judgeLinkedWrite(
  * @param {string} [approved] - real path outside the workspace the user allowed
  * for this call, from {@link ToolExecutionContext.writeGrant}. Each target must
  * still lead exactly there.
- * @returns {Promise<string | undefined>} `approved` when the write has to go
- * there instead of to the path the tool was given.
+ * @returns {Promise<string | undefined>} the real path that was checked, for a
+ * call with one target: the write goes there and nowhere else, see
+ * `FileSystemService.exactly`. `undefined` when nothing was checked.
  * @throws {HarnessError} with `SANDBOX_DENIED` (403).
  * @throws {FileSystemError} `FS_PATH_ESCAPE` (403) when a link leads out.
  * @function assertSandboxWrite
@@ -193,18 +212,20 @@ export async function assertSandboxWrite(
   if (!targets) {
     throw denied("workspace-write", "the write targets could not be determined");
   }
+  let checked: string | undefined;
   for (const target of targets) {
-    const refusal = await refusalOf(policy, target);
+    const { real, error, outside } = await refusalOf(policy, target);
+    checked = real;
     if (approved === undefined) {
-      if (refusal) throw refusal.error;
-    } else if (refusal?.outside !== approved) {
+      if (error) throw error;
+    } else if (outside !== approved) {
       throw denied(
         "workspace-write",
         `${target.subject} no longer leads to the place that was approved; nothing was written`
       );
     }
   }
-  return approved;
+  return targets.length === 1 ? checked : undefined;
 }
 
 /**

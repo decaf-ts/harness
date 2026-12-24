@@ -49,6 +49,9 @@ describe("the home of the harness is data of the server", () => {
     expect(await data(workspace, join(root, "data", "x"))).toBe(true);
     expect(await data(workspace, join(home, "harness.patch.json"))).toBe(true);
     expect(await data(workspace, join(home, "plugins", "x"))).toBe(true);
+    const policy = sandbox.resolve({ workspaceRoot: workspace });
+    expect(policy.persistenceRoot).toBe(join(root, "data"));
+    expect(policy.protectedRoots).toEqual([join(root, "data"), home]);
     const own = join(home, "worktrees", "one");
     expect(await data(own, join(own, "file"))).toBe(false);
     expect(await data(own, join(home, "harness.patch.json"))).toBe(true);

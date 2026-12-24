@@ -219,6 +219,13 @@ describe("protected directories in a writable root", () => {
       });
       return args.slice(args.indexOf("--ro-bind-try")).join(" ");
     };
+    for (const siblings of [["/w/h/data", "/w/h/home"], ["/w/h/home", "/w/h/data"]]) {
+      const args = bwrapProfileArgs({ mode: "workspace-write", workspaceRoot: "/w", protectedRoots: siblings });
+      expect(args.slice(args.indexOf("--bind-try"))).toEqual([
+        "--bind-try", "/w/h", "/w/h",
+        ...siblings.flatMap((path) => ["--ro-bind-try", path, path]),
+      ]);
+    }
     for (const order of [["/w/a", "/w/a/b/c"], ["/w/a/b/c", "/w/a"]]) {
       expect(mounts(order)).toBe("--ro-bind-try /w/a /w/a");
       expect(mounts(order, ["/w/a/b"])).toBe(

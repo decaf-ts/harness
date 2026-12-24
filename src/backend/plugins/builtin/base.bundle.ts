@@ -541,7 +541,7 @@ export const baseBundle: HarnessBundle = {
     const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
     // The data of the server holds the modes and the session log, and its home the
     // vault key, the plugins and the patch file: no confined tool or command writes
-    // them. The RAM adapter has no folder.
+    // them. A CLI with full access writes the home. The RAM adapter has no folder.
     const dataRoot = (
       Adapter.get(ctx.sessions.adapterAlias as string) as
         | { rootDir?: string }
@@ -551,10 +551,8 @@ export const baseBundle: HarnessBundle = {
       {
         defaultMode: resolveSandboxMode(),
         workspaceRoot,
-        protectedRoots: [
-          ...(dataRoot ? [resolve(dataRoot)] : []),
-          resolveHarnessHome(),
-        ],
+        protectedRoots: [resolveHarnessHome()],
+        ...(dataRoot ? { persistenceRoot: resolve(dataRoot) } : {}),
       },
       ctx.context
     );

@@ -211,10 +211,10 @@ function writableRootsOf(policy: SandboxBwrapPolicy): string[] {
  * @description Mounts that keep protected directories read-only
  * @summary For each protected directory inside a writable root: every directory
  * between the two is bound onto itself, which makes it a mount point that cannot
- * be renamed away, then the protected one is bound read-only. A writable root
- * nested inside a protected directory is bound writable again. A protected
- * directory inside another one keeps the bind of the outer one. They go after
- * the writable binds.
+ * be renamed away, and the protected one is bound read-only. A writable root
+ * nested inside a protected directory is bound writable again. Each path is bound
+ * once and after every folder above it, because a bind covers the ones already
+ * made below it. They go after the writable binds.
  * @param {SandboxBwrapPolicy} policy - the policy, with canonical paths.
  * @return {string[]} profile arguments.
  * @function protectedMounts
@@ -222,32 +222,34 @@ function writableRootsOf(policy: SandboxBwrapPolicy): string[] {
  */
 function protectedMounts(policy: SandboxBwrapPolicy): string[] {
   const roots = writableRootsOf(policy);
+  const all = policy.protectedRoots ?? [];
   const inside = (parent: string, child: string): boolean =>
     child === parent || child.startsWith(`${parent.replace(/\/$/, "")}/`);
-  const args: string[] = [];
-  // Outermost first: a later bind of a folder above would open an inner one again.
-  const all = [...(policy.protectedRoots ?? [])].sort((a, b) => a.length - b.length);
-  for (const [index, kept] of all.entries()) {
+  const mounts = new Map<string, string>();
+  const readOnly: string[] = [];
+  for (const kept of all) {
     const root = roots
       .filter((entry) => inside(entry, kept))
       .sort((a, b) => b.length - a.length)[0];
     if (!root) continue;
-    // Already read-only, with no writable root in between.
-    if (all.slice(0, index).some((outer) => inside(root, outer) && inside(outer, kept))) continue;
-    const parts = kept.slice(root.length).split("/").filter(Boolean);
+    // Inside another protected one, with no writable root in between: already read-only.
+    if (all.some((outer) => outer !== kept && inside(root, outer) && inside(outer, kept))) continue;
+    readOnly.push(kept);
     let path = root.replace(/\/$/, "");
-    for (const part of parts.slice(0, -1)) {
+    for (const part of kept.slice(root.length).split("/").filter(Boolean).slice(0, -1)) {
       path = `${path}/${part}`;
-      args.push("--bind-try", path, path);
+      if (!mounts.has(path)) mounts.set(path, "--bind-try");
     }
-    args.push("--ro-bind-try", kept, kept);
     for (const nested of roots) {
-      if (nested !== kept && inside(kept, nested)) {
-        args.push("--bind", nested, nested);
-      }
+      if (nested !== kept && inside(kept, nested)) mounts.set(nested, "--bind");
     }
   }
-  return args;
+  // Last, so that a protected folder never keeps the writable bind of another one.
+  for (const kept of readOnly) mounts.set(kept, "--ro-bind-try");
+  // A folder is always shorter than what it holds.
+  return [...mounts]
+    .sort(([a], [b]) => a.length - b.length)
+    .flatMap(([path, flag]) => [flag, path, path]);
 }
 
 /**

@@ -6,7 +6,8 @@ import { cliPermission, type CliPermission, type CliPresetRule } from "./permiss
 /** Longest command shown in the reason of an approval. */
 const MAX_SHOWN = 200;
 
-type SandboxPolicy = Parameters<LlmCore["isSandboxData"]>[0] & { mode: string };
+type SandboxMode = NonNullable<Parameters<LlmCore["isSandboxData"]>[0]["mode"]>;
+type SandboxPolicy = Parameters<LlmCore["isSandboxData"]>[0] & { mode: SandboxMode };
 
 /** The services of the harness the gate asks. */
 interface GateServices {
@@ -67,8 +68,9 @@ function untilStopped<T>(answer: Promise<T>, signal?: AbortSignal): Promise<T> {
 /**
  * @description Decide the tools of a CLI for one conversation
  * @summary Each call reads the mode of the conversation again, by {@link cliPermission}. A write to
- * the data of the server, or to a path that may land elsewhere than it reads, is denied in every
- * mode, without asking. Full access allows the rest. In the other modes a tool that only reads passes
+ * the persistence root of the server, or to a path that may land elsewhere than it reads, is denied
+ * in every mode, without asking. Full access allows the rest; the other modes deny all the data of
+ * the server, its home included. In the other modes a tool that only reads passes
  * and every other one that reaches the gate is asked to the person: which ones reach it is the mode of
  * the program. A doubt denies or asks, never allows: a service that does not answer denies.
  * @param {CliGateOptions} options - the conversation.
@@ -99,9 +101,14 @@ export function createCliGate(options: CliGateOptions): CliGate {
     if (!path || !isAbsolute(path) || path.split(/[\\/]/).includes("..")) {
       return `${call.name} was refused: give an absolute file path without ".."`;
     }
+    return serverData(call, { ...sandbox(), mode: "danger-full-access" });
+  };
+
+  /** Why a write to the data the mode of a policy protects may not happen. */
+  const serverData = async (call: CliToolCall, policy: SandboxPolicy): Promise<string | undefined> => {
     if (!core) throw new Error("the sandbox rules are not available");
-    return (await core.isSandboxData(sandbox(), path))
-      ? `${call.name} was refused: ${path} is data of the harness and is not writable`
+    return (await core.isSandboxData(policy, call.path ?? ""))
+      ? `${call.name} was refused: ${call.path} is data of the harness and is not writable`
       : undefined;
   };
 
@@ -145,9 +152,11 @@ export function createCliGate(options: CliGateOptions): CliGate {
         // Read last: nothing that takes time comes between the mode and what it decides.
         const allowed = await permission();
         if (allowed === "full" || call.access === "read") return { allowed: true };
-        const { mode } = sandbox();
+        const policy = sandbox();
+        const { mode } = policy;
         if (call.access === "write") {
-          return await askWrite(call, mode);
+          const why = await serverData(call, policy);
+          return why ? deny(why) : await askWrite(call, mode);
         }
         if (call.access !== "command") {
           return await ask(call, `Use the tool "${call.name}" while the sandbox mode is "${mode}"`);
@@ -166,7 +175,9 @@ export function createCliGate(options: CliGateOptions): CliGate {
     async forbids(call) {
       if (call.access !== "write") return undefined;
       try {
-        return await unwritable(call);
+        const why = await unwritable(call);
+        if (why || (await permission()) === "full") return why;
+        return await serverData(call, sandbox());
       } catch {
         return `${call.name} was refused: nobody could decide it`;
       }
