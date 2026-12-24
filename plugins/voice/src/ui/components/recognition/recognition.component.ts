@@ -4,6 +4,7 @@
  */
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import {
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfInputFieldComponent,
   DcfSelectComponent,
@@ -44,6 +45,7 @@ type NumberField = "silenceSeconds" | "noiseGate";
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,

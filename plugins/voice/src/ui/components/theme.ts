@@ -3,6 +3,7 @@
  * @description Classes the cards of the voice section share.
  */
 export const voiceSectionTheme = {
+  cards: "flex w-full flex-col gap-6",
   list: "m-0 flex list-none flex-col p-0",
   block: "flex flex-col gap-3 px-6 py-4",
   actions: "flex flex-wrap items-center justify-end gap-2 px-6 py-3",

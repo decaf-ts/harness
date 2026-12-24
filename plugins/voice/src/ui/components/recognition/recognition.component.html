@@ -10,9 +10,16 @@
         [value]="values.backend"
         (changeEvent)="choose('backend', $event)"
       />
+      @if (store.unknownLanguage(); as language) {
+        <div itemText>
+          <ngx-decaf-badge size="small" shape="rounded" fill="light" color="warning" data-testid="voice-language-warning">
+            {{ "voice.engine.notIn" | translate: { language: language } }}
+          </ngx-decaf-badge>
+        </div>
+      }
       @if (store.fallback(); as reason) {
         <p itemText [class]="theme.text" data-testid="voice-backend-fallback">
-          {{ "voice.engine.usingBrowser" | translate: { reason: (reason | translate) } }}
+          {{ "voice.engine.usingBrowser" | translate: { reason: (reason | translate: { language: store.languageName() }) } }}
         </p>
       }
       @if (store.errors()["backend"]; as reason) {

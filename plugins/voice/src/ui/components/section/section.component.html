@@ -1,0 +1,12 @@
+@if (store.values()) {
+  <ngx-decaf-harness-voice-health />
+  <ngx-decaf-harness-voice-recognition />
+  @if (cards()?.models) {
+    <ngx-decaf-harness-voice-models />
+  }
+  @if (cards()?.gpu) {
+    <ngx-decaf-harness-voice-acceleration />
+  }
+  <ngx-decaf-harness-voice-microphone />
+  <ngx-decaf-harness-voice-shortcut />
+}

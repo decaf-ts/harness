@@ -26,6 +26,19 @@ export function textOf(event: unknown): string {
 }
 
 /**
+ * @description The name of the language to recognise, in the language of the application
+ * @param {string} language - the language of the settings; `auto` is the one of the application.
+ * @param {string} application - language tag of the application.
+ * @return {string} the name, such as `português`; empty when neither is known.
+ * @function languageName
+ */
+export function languageName(language: string, application: string): string {
+  const [primary] = (language === "auto" ? application : language).split(/[-_]/);
+  if (!primary) return "";
+  return new Intl.DisplayNames(application.replace("_", "-") || [], { type: "language" }).of(primary) ?? primary;
+}
+
+/**
  * @description The sentence of a local engine that failed, from the message of the server
  * @param {string} message - `voice.engine.failed:<engine>:<detail>`, after anything else.
  * @param {function} translate - gives the text of a key in the language of the application.

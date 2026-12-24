@@ -289,6 +289,43 @@ export const VOICE_OPTION_ENGINES: Readonly<Record<string, readonly VoiceEngineI
   language: ["native", "browser", "whisper", "remote"],
 };
 
+/** Which cards and which health rows of the settings an engine has. */
+export interface VoiceEngineCards {
+  /** The card of the models of the engine. */
+  readonly models: boolean;
+  /** The card of the graphics acceleration; drawn only on a machine with a card. */
+  readonly gpu: boolean;
+  /** Ids of the health rows the engine needs; none is an engine with nothing to install. */
+  readonly health: readonly string[];
+}
+
+/** The cards and health rows of each engine. */
+export const VOICE_ENGINE_CARDS: Readonly<Record<VoiceEngineId, VoiceEngineCards>> = {
+  native: { models: false, gpu: false, health: ["for-os", "ffmpeg"] },
+  browser: { models: false, gpu: false, health: [] },
+  whisper: { models: true, gpu: true, health: ["whisper-engine", "model", "gpu"] },
+  parakeet: { models: true, gpu: false, health: ["parakeet-engine", "model"] },
+  remote: { models: false, gpu: false, health: [] },
+};
+
+/** The languages of each engine that does not know them all; an engine that is not here takes any. */
+export const VOICE_ENGINE_LANGUAGES: Readonly<Partial<Record<VoiceEngineId, readonly string[]>>> = {
+  native: VOICE_FOR_OS_LANGUAGES,
+};
+
+/**
+ * @description The language an engine does not know
+ * @param {VoiceEngineId} engine - the chosen engine.
+ * @param {string} [tag] - language tag to recognise, such as `pt-BR`.
+ * @return {string | undefined} its primary subtag, or `undefined` when the engine takes it or there is none.
+ * @function voiceUnknownLanguage
+ */
+export function voiceUnknownLanguage(engine: VoiceEngineId, tag?: string): string | undefined {
+  const known = VOICE_ENGINE_LANGUAGES[engine];
+  const language = tag?.split(/[-_]/)[0]!.toLowerCase();
+  return known && language && !known.includes(language) ? language : undefined;
+}
+
 /** Whether one engine can be used now, and why not. */
 export interface VoiceEngineState {
   readonly id: VoiceEngineId;

@@ -65,7 +65,7 @@ with "detect") is not one of en, de, fr, es, it, nl, pl; Whisper without an acti
 engine; Parakeet without its model or engine; the endpoint without an address. A local engine that
 does not load, stops or takes too long ends that recording with its reason
 (`voice.engine.failed:<engine>:<detail>`, written out by the screen in the language of the application) and is left
-out until the settings or the installs change. The health row of the model shows only for Whisper and Parakeet. The endpoint is never left out.
+out until the settings or the installs change. The server sends the health row of the model only for Whisper and Parakeet. The endpoint is never left out.
 
 `GET /voice/status` answers `resolved` (the chosen engine or `browser`) and `fallback` (translation
 key of the reason, absent when there is none). It and `POST /voice/transcriptions` take
@@ -89,9 +89,13 @@ cancel a recording. The text goes where the caret was, through
 `DcfHarnessComposerInsertService`. The tooltip says why dictation is off or failed, or why the
 browser takes the place of the chosen engine.
 
-Settings, Voice is a layout (`src/ui/layout/VoiceLayoutModel.ts`) of six cards, each a
-component: graphics card (only with a card), microphone, recognition, models, shortcut and
-health. The capture test is a row of the recognition card, under the language. An option that not
+Settings, Voice is a layout (`src/ui/layout/VoiceLayoutModel.ts`): the title and one component
+(`components/section`) that draws the cards 24 px apart, each a component: health, recognition,
+models (Whisper or Parakeet, only the ones of that engine), graphics card (Whisper, on a machine
+with one), microphone and shortcut. `VOICE_ENGINE_CARDS` of `shared` says which cards and health
+rows an engine has; the health card filters the rows of the server with it, and says that nothing
+has to be installed for the browser and the endpoint. While the chosen engine does not know the
+language to recognise, a warning badge under the choice names it. The capture test is a row of the recognition card, under the language. An option that not
 every engine uses shows one badge for each of its engines (`components/engine-badges`). Each change is saved by itself. While the microphone card is looked at it
 keeps the chosen microphone open without recording, which asks the permission, gives the names and
 drives 8 level bars. The models and health cards ask again once a

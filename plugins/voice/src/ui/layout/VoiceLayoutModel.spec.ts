@@ -184,21 +184,94 @@ const restart = async (api: ReturnType<typeof server>, patch: object): Promise<v
 };
 
 describe("voice section of the settings", () => {
-  it("C1 draws the cards in order", async () => {
+  const nvidia = { vendor: "nvidia", name: "RTX", computeCapability: 8 };
+  /** Every row the server may send. */
+  const everyRow = (): VoiceHealthRow[] =>
+    ["ffmpeg", "for-os", "whisper-engine", "parakeet-engine", "model", "gpu"].map((row) => ({
+      id: row,
+      ok: true,
+      level: "error",
+      detail: "d",
+    }));
+
+  it("S1 draws health first", async () => {
     const api = server();
-    api.card = { vendor: "nvidia", name: "RTX", computeCapability: 8 };
+    api.card = nvidia;
+    api.set({ backend: "whisper" });
     await open(api);
     await until(() => expect(titles()).toHaveLength(6));
-    expect(titles()).toEqual([
-      "Aceleração por GPU",
-      "Microfone",
-      "Reconhecimento",
-      "Modelos",
-      "Atalho",
-      "Saúde",
-    ]);
+    expect(titles()).toEqual(["Saúde", "Reconhecimento", "Modelos", "Aceleração por GPU", "Microfone", "Atalho"]);
     for (const title of all('[data-testid="settings-card-title"]')) expect(title.closest(".dcf-card")).toBeNull();
     expect(text('[role="heading"][aria-level="1"]')).toBe("Voz");
+  });
+
+  it("S2 shows the cards of the chosen engine", async () => {
+    const api = server();
+    api.card = nvidia;
+    api.resolved = "";
+    api.items = [...["tiny", "base", "small", "medium", "large", "turbo"].map((name) => model(name)), model("parakeet-tdt-0.6b-v3")];
+    await open(api);
+    const rows = (): number => all('[data-testid="voice-models"] li').length;
+    const microphone = id("voice-microphone");
+    for (const [label, models, gpu] of [
+      ["Whisper local", 6, true],
+      ["Parakeet local", 1, false],
+      ["Reconhecimento do navegador", 0, false],
+      ["Compatível com OpenAI", 0, false],
+      ["Modelo leve (for-os, sem português)", 0, false],
+    ] as const) {
+      await pick("backend", label);
+      await until(() => expect([label, rows(), id("voice-gpu") !== null]).toEqual([label, models, gpu]));
+      expect(id("voice-models") !== null).toBe(models > 0);
+    }
+    // A card that stays is not drawn again.
+    expect(id("voice-microphone")).toBe(microphone);
+    await pick("backend", "Whisper local");
+    await until(() => expect(titles().slice(1, 3)).toEqual(["Reconhecimento", "Modelos"]));
+    api.card = null;
+    await restart(api, {});
+    await until(() => expect(rows()).toBe(6));
+    expect(id("voice-gpu")).toBeNull();
+  });
+
+  it("S3 shows the health of the chosen engine", async () => {
+    const api = server();
+    api.rows = everyRow();
+    const shown = (): string[] =>
+      all('[data-testid="voice-health"] li').map((row) => row.dataset["testid"]!.replace("voice-health-", ""));
+    await open(api);
+    for (const [patch, rows] of [
+      [{ backend: "native" }, ["ffmpeg", "for-os"]],
+      [{ backend: "whisper", gpuEnabled: false }, ["whisper-engine", "model"]],
+      [{ backend: "whisper", gpuEnabled: true }, ["whisper-engine", "model", "gpu"]],
+      [{ backend: "parakeet" }, ["parakeet-engine", "model"]],
+      [{ backend: "browser" }, []],
+      [{ backend: "remote" }, []],
+    ] as const) {
+      await restart(api, patch);
+      expect([patch, shown()]).toEqual([patch, rows]);
+      expect(text('[data-testid="voice-health-nothing"]')).toBe(
+        rows.length ? "" : "Nada precisa ser instalado para este mecanismo."
+      );
+    }
+  });
+
+  it("S4 leaves no space for a hidden card", async () => {
+    const api = server();
+    api.set({ backend: "browser" });
+    await open(api);
+    const column = find("ngx-decaf-harness-voice-section")!;
+    expect(column.classList).toContain("flex-col");
+    expect(column.classList).toContain("gap-6");
+    const drawn = (): string[] => [...column.children].map((child) => child.tagName.toLowerCase().replace("ngx-decaf-harness-voice-", ""));
+    expect(drawn()).toEqual(["health", "recognition", "microphone", "shortcut"]);
+    // Whisper on a machine without a card: its host is there and takes no space.
+    await restart(api, { backend: "whisper" });
+    expect(find("ngx-decaf-harness-voice-acceleration")!.classList).toContain("hidden");
+    api.card = nvidia;
+    await restart(api, {});
+    await until(() => expect(id("voice-gpu")).not.toBeNull());
+    expect(find("ngx-decaf-harness-voice-acceleration")!.classList).not.toContain("hidden");
   });
 
   it("C3 shows the remote fields only for the remote engine", async () => {
@@ -285,7 +358,7 @@ describe("voice section of the settings", () => {
     expect(api.save).toHaveBeenCalledOnce();
   });
 
-  it("C8 says that it is reading and that it failed", async () => {
+  it("S5 says that it is reading and that it failed", async () => {
     const api = server();
     let fail: (error: Error) => void = () => undefined;
     api.settings.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)));
@@ -308,7 +381,7 @@ describe("voice section of the settings", () => {
     expect(keys(en).sort()).toEqual(keys(pt).sort());
     const api = server();
     api.card = { vendor: "nvidia", name: "RTX", computeCapability: 8 };
-    api.set({ backend: "remote" });
+    api.set({ backend: "whisper" });
     api.rows = [{ id: "for-os", ok: true, level: "error", detail: "voice.health.forOs.present" }];
     for (const language of ["pt", "en"]) {
       await open(api, language);
@@ -346,7 +419,9 @@ describe("voice section of the settings", () => {
   });
 
   it("C10 draws the card only when there is one", async () => {
-    const api = await open();
+    const api = server();
+    api.set({ backend: "whisper" });
+    await open(api);
     expect(id("voice-gpu")).toBeNull();
     api.card = { vendor: "nvidia", name: "NVIDIA GeForce RTX 5060 Ti", computeCapability: 8 };
     api.gpuView = { ...api.gpuView, sizeBytes: 100_000_000 };
@@ -358,6 +433,7 @@ describe("voice section of the settings", () => {
 
   it("C11 shows the driver being installed", async () => {
     const api = server();
+    api.set({ backend: "whisper" });
     api.card = { vendor: "nvidia", name: "RTX", computeCapability: 8 };
     await open(api);
     await until(() => expect(id("voice-gpu")).not.toBeNull());
@@ -383,7 +459,9 @@ describe("voice section of the settings", () => {
   });
 
   it("C12 downloads, activates and removes a model", async () => {
-    const api = await open();
+    const api = server();
+    api.set({ backend: "whisper" });
+    await open(api);
     const row = () => id("voice-model-small")!;
     const to = (state: string, progress?: number) => async () => {
       api.items = [model("small", state, { state: { id: "small", state, progress } })];
@@ -401,7 +479,6 @@ describe("voice section of the settings", () => {
     api.installModel.mockImplementationOnce(to("ready"));
     await click(button("voice-model-download", row()));
     await click(button("voice-model-activate", row()));
-    // for-os is the default engine, which would not use a Whisper model.
     expect(api.save).toHaveBeenCalledWith({ whisperModel: "small", backend: "whisper" });
 
     expect(api.removeModel).not.toHaveBeenCalled();
@@ -414,8 +491,9 @@ describe("voice section of the settings", () => {
     expect(api.removeModel).toHaveBeenCalledWith("small");
   });
 
-  const whisper = (ready: string[], language = "pt") => {
+  const whisper = (ready: string[], language = "pt", backend = "whisper") => {
     const api = server();
+    api.set({ backend });
     api.items = ["tiny", "small", "turbo", "parakeet-tdt-0.6b-v3"].map((name) =>
       model(name, ready.includes(name) ? "ready" : "absent")
     );
@@ -448,7 +526,7 @@ describe("voice section of the settings", () => {
 
     for (const [ready, name] of [[["parakeet-tdt-0.6b-v3"], "turbo"], [["small"], "parakeet-tdt-0.6b-v3"]] as const) {
       close();
-      api = await whisper([...ready]);
+      api = await whisper([...ready], "pt", name === "turbo" ? "whisper" : "parakeet");
       await download(name);
       expect(dialog()).toBeNull();
       expect(api.installModel).toHaveBeenLastCalledWith(name);
@@ -508,22 +586,19 @@ describe("voice section of the settings", () => {
     expect(api.models).toHaveBeenCalledTimes(reads);
   });
 
-  it("C13 an active model chooses its engine", async () => {
+  it("C13 activates a Whisper model; the Parakeet one is active with its engine", async () => {
     const api = server();
+    api.set({ backend: "whisper" });
     api.items = [model("small", "ready"), model("parakeet-tdt-0.6b-v3", "ready")];
     await open(api);
-    for (const [backend, name, patch] of [
-      ["whisper", "small", { whisperModel: "small", backend: "whisper" }],
-      ["parakeet", "small", { whisperModel: "small", backend: "whisper" }],
-      ["native", "small", { whisperModel: "small", backend: "whisper" }],
-      ["browser", "parakeet-tdt-0.6b-v3", { backend: "parakeet" }],
-      ["remote", "small", { whisperModel: "small", backend: "whisper" }],
-    ] as const) {
-      await restart(api, { backend, whisperModel: "" });
-      await until(() => expect(id(`voice-model-${name}`)).not.toBeNull());
-      await click(button("voice-model-activate", id(`voice-model-${name}`)!));
-      expect(api.save).toHaveBeenLastCalledWith(patch);
-    }
+    await click(button("voice-model-activate", id("voice-model-small")!));
+    expect(api.save).toHaveBeenLastCalledWith({ whisperModel: "small", backend: "whisper" });
+    expect(id("voice-model-small")!.querySelector('[data-testid="voice-model-activate"]')).toBeNull();
+
+    await restart(api, { backend: "parakeet" });
+    const row = id("voice-model-parakeet-tdt-0.6b-v3")!;
+    expect(row.textContent).toContain("Ativo");
+    expect(row.querySelector('[data-testid="voice-model-activate"]')).toBeNull();
   });
 
   it("C14 draws the health rows", async () => {
@@ -534,22 +609,26 @@ describe("voice section of the settings", () => {
       { id: "gpu", ok: false, level: "warn", detail: "voice.health.gpu.missingLibrary", fix: { kind: "admin", command: "sudo apt-get install -y libvulkan1" } },
       { id: "ffmpeg", ok: false, level: "error", detail: "voice.health.ffmpeg.missing", fix: { kind: "manual", command: "brew install ffmpeg" } },
     ];
+    api.set({ backend: "whisper", gpuEnabled: true });
     await open(api);
     const row = (name: string) => id(`voice-health-${name}`)!;
     const state = (name: string) => row(name).querySelector('[data-testid="voice-health-state"]')!.textContent!.trim();
-    expect(["for-os", "whisper-engine", "gpu", "ffmpeg"].map(state)).toEqual(["Ok", "Atenção", "Atenção", "Falta"]);
-    expect(row("for-os").querySelector("button")).toBeNull();
+    expect(["whisper-engine", "gpu"].map(state)).toEqual(["Atenção", "Atenção"]);
     expect(button("voice-health-fix", row("whisper-engine")).textContent!.trim()).toBe("Instalar");
     expect(button("voice-health-fix", row("gpu")).textContent!.trim()).toBe("Rodar com direitos de administrador");
-    expect(row("ffmpeg").querySelector("code")!.textContent).toBe("brew install ffmpeg");
-    expect(button("voice-health-copy", row("ffmpeg")).textContent!.trim()).toBe("Copiar comando");
     await click(button("voice-health-fix", row("whisper-engine")));
     expect(api.fix).toHaveBeenCalledWith("whisper-engine");
+    await restart(api, { backend: "native" });
+    expect(["for-os", "ffmpeg"].map(state)).toEqual(["Ok", "Falta"]);
+    expect(row("for-os").querySelector("button")).toBeNull();
+    expect(row("ffmpeg").querySelector("code")!.textContent).toBe("brew install ffmpeg");
+    expect(button("voice-health-copy", row("ffmpeg")).textContent!.trim()).toBe("Copiar comando");
   });
 
   it("C15 gives the command when the password was not given", async () => {
     for (const [code, reason] of [["declined", "A senha de administrador não foi informada."], ["unavailable", "Não foi possível pedir a senha de administrador nesta máquina."]] as const) {
       const api = server();
+      api.set({ backend: "whisper" });
       api.rows = [
         {
           id: "gpu",
@@ -574,6 +653,7 @@ describe("voice section of the settings", () => {
     const running: VoiceHealthRow = { id: "whisper-engine", ok: false, level: "warn", detail: "d", install: { id: "x", state: "downloading", progress: 0.1 } };
     for (const end of ["ends", "closes"]) {
       const api = server();
+      api.set({ backend: "whisper" });
       api.rows = [running];
       await draw(api);
       vi.useFakeTimers();
@@ -1139,7 +1219,7 @@ describe("voice section of the settings", () => {
   const composed = (reason: string): string => `${reason} Usando o reconhecimento do navegador.`;
   const NO_PORTUGUESE = "O for-os não reconhece português.";
   /** The server says that the browser takes the place of the chosen engine. */
-  const replaced = (backend = "native", key = "voice.engine.noPortuguese") => {
+  const replaced = (backend = "native", key = "voice.engine.noLanguage") => {
     const api = server();
     api.set({ backend });
     api.resolved = "browser";
@@ -1326,6 +1406,52 @@ describe("voice section of the settings", () => {
     expect(after).toBe(before + 3);
   });
 
+  const warning = (): string => text('[data-testid="voice-language-warning"]');
+
+  it("S6 warns that the engine does not know the language", async () => {
+    const api = server();
+    api.resolved = "";
+    api.set({ backend: "native" });
+    await open(api);
+    expect(warning()).toBe("Não funciona em português");
+    const badge = id("voice-language-warning")!;
+    expect(badge.closest('[data-testid="settings-item"]')!.querySelector('[data-testid="voice-backend"]')).not.toBeNull();
+    await pick("backend", "Whisper local");
+    expect(id("voice-language-warning")).toBeNull();
+    await pick("backend", "Modelo leve (for-os, sem português)");
+    expect(warning()).toBe("Não funciona em português");
+    await pick("language", "en");
+    expect(id("voice-language-warning")).toBeNull();
+    close();
+
+    // The application in Chinese: the name is the Chinese one.
+    api.set({ language: "auto" });
+    await draw(api, "en");
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("zh", en);
+    translate.use("zh");
+    await until(() => expect(warning()).toBe("Does not work in 中文"));
+  });
+
+  it("S7 names the language in the sentence", async () => {
+    const api = await open(replaced());
+    const mic = await drawMic();
+    try {
+      const said = composed(NO_PORTUGUESE);
+      await until(() => expect(text('[data-testid="voice-backend-fallback"]')).toBe(said));
+      expect(text('[data-testid="voice-test-fallback"]')).toBe(said);
+      expect(mic.tooltip()).toContain(said);
+
+      // The language of the settings, not the one of the application, when one is chosen.
+      await pick("language", "pt");
+      api.set({ language: "it" });
+      await restart(api, {});
+      expect(text('[data-testid="voice-backend-fallback"]')).toBe(composed("O for-os não reconhece italiano."));
+    } finally {
+      mic.chat.destroy();
+    }
+  });
+
   it("P9 dictates with the browser in its place", async () => {
     const api = await open(replaced("whisper", "voice.engine.noModel"));
     const mic = await drawMic();
@@ -1363,22 +1489,6 @@ describe("voice section of the settings", () => {
       expect(api.save).toHaveBeenLastCalledWith(expect.objectContaining({ backend: "native" }));
     } finally {
       mic.chat.destroy();
-    }
-  });
-
-  it("shows a Whisper model as active only while Whisper is chosen", async () => {
-    const api = server();
-    api.items = [model("small", "ready")];
-    const row = () => id("voice-model-small")!;
-    for (const backend of ["native", "browser", "remote", "parakeet", "whisper"]) {
-      api.set({ backend, whisperModel: "small" });
-      close();
-      await open(api);
-      await until(() => expect(row()).not.toBeNull());
-      expect([backend, !!row().querySelector('[data-testid="voice-model-activate"]')]).toEqual([
-        backend,
-        backend !== "whisper",
-      ]);
     }
   });
 

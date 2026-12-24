@@ -27,7 +27,7 @@ import { DcfHarnessVoiceSettingsService, reasonOf } from "../../services/setting
 import { VOICE_SETTINGS_TRANSPORT } from "../../transport/voice.client";
 import { voiceSectionTheme } from "../theme";
 
-/** Download, activate and remove the models. */
+/** Download, activate and remove the models of the chosen engine. */
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-voice-models",
@@ -76,17 +76,16 @@ export class DcfHarnessVoiceModelsComponent {
 
   protected readonly rows = computed(() => {
     const values = this.store.values();
-    return (this.models.value() ?? []).map((model) => ({
+    // Only the models of the chosen engine.
+    return (this.models.value() ?? []).filter((model) => model.engine === values?.backend).map((model) => ({
       ...model,
       installing: isInstalling(model.state.state),
       ready: model.state.state === "ready",
       percent: percent(model.state.progress),
       size: formatBytes(model.bytes),
       paramsText: model.params >= 1e9 ? `${(model.params / 1e9).toFixed(1)}B` : `${Math.round(model.params / 1e6)}M`,
-      active:
-        model.engine === "parakeet"
-          ? values?.backend === "parakeet"
-          : values?.backend === "whisper" && values.whisperModel === model.id,
+      // A model is listed only under its engine, and Parakeet has one.
+      active: model.engine === "parakeet" || values?.whisperModel === model.id,
     }));
   });
 
@@ -125,12 +124,8 @@ export class DcfHarnessVoiceModelsComponent {
     return this.act(id, () => this.transport.cancelModel(id));
   }
 
-  /** Activating a model chooses its engine. */
+  /** Activates a Whisper model; the Parakeet one is active while its engine is chosen. */
   protected activate(model: VoiceModelView): void {
-    if (model.engine === "parakeet") {
-      void this.store.save({ backend: "parakeet" });
-      return;
-    }
     void this.store.save({ whisperModel: model.id as never, backend: "whisper" });
   }
 

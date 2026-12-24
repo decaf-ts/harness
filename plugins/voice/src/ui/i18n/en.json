@@ -47,8 +47,8 @@
       "unavailable": "The engine does not work on this machine.",
       "noForOs": "The recording package is not installed.",
       "noFfmpeg": "FFmpeg is not installed.",
-      "noPortuguese": "for-os does not recognise Portuguese.",
-      "noLanguage": "for-os does not recognise the language of the application.",
+      "noLanguage": "for-os does not recognise {language}.",
+      "notIn": "Does not work in {language}",
       "usingBrowser": "{reason} Using the recognition of the browser.",
       "noActiveModel": "No Whisper model is active. Download or activate one under Models.",
       "failed": "{engine} failed: {detail}. The next recording uses the recognition of the browser."
@@ -135,6 +135,7 @@
     },
     "health": {
       "allOk": "Everything the voice plugin needs is in place.",
+      "nothing": "Nothing has to be installed for this engine.",
       "install": "Install",
       "runAdmin": "Run with administrator rights",
       "copy": "Copy command",

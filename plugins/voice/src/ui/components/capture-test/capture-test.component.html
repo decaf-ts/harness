@@ -24,7 +24,7 @@
       </p>
       @if (store.fallback(); as reason) {
         <p [class]="theme.text" data-testid="voice-test-fallback">
-          {{ "voice.engine.usingBrowser" | translate: { reason: (reason | translate) } }}
+          {{ "voice.engine.usingBrowser" | translate: { reason: (reason | translate: { language: store.languageName() }) } }}
         </p>
       }
       @if (run.phase() === "recording" && engine() !== "browser") {

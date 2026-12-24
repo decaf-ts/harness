@@ -119,9 +119,14 @@ describe("voice choice of the engine", () => {
     });
   });
 
+  it("S7 gives one reason for any unknown language", async () => {
+    await rebuild({ load: async () => ({}) as never });
+    for (const locale of ["pt", "zh-CN", "ja", "ru"]) expect(await used(locale)).toEqual(["browser", "voice.engine.noLanguage"]);
+  });
+
   it("P3 leaves Portuguese to the browser", async () => {
     await rebuild({ load: async () => ({}) as never });
-    const portuguese = ["browser", "voice.engine.noPortuguese"];
+    const portuguese = ["browser", "voice.engine.noLanguage"];
     for (const locale of ["pt", "pt-BR", "pt_PT"]) expect(await used(locale)).toEqual(portuguese);
     expect(await used("en")).toEqual(["native"]);
     expect(await used("en-US")).toEqual(["native"]);

@@ -38,7 +38,7 @@ describe("voice plugin structure", () => {
     expect(manifest.decaf.plugin.settings).toBeUndefined();
     const layout = read("ui/layout/VoiceLayoutModel.ts");
     const positions = [...layout.matchAll(/@ui(?:slot|element)\([^\n]*\n\s*(?:override )?(\w+)!/g)].map((match) => match[1]);
-    expect(positions.length).toBeGreaterThan(9);
+    expect(positions.length).toBeGreaterThan(2);
     for (const position of positions) expect(["top", "left", "main", "right", "bottom", "footer"]).toContain(position);
     const ui = readdirSync(join(PLUGIN_SRC, "ui"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
     expect(ui.filter((file) => /from ["'][^"']*backend/.test(read(join("ui", file))))).toEqual([]);

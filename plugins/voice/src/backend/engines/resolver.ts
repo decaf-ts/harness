@@ -6,7 +6,7 @@
  */
 import { PARAKEET_MODEL_ID } from "../../shared/catalog.js";
 import {
-  VOICE_FOR_OS_LANGUAGES,
+  voiceUnknownLanguage,
   type VoiceEngineId,
   type VoiceEngineState,
   type VoiceSettings,
@@ -44,9 +44,7 @@ export function localeOf(value: unknown): string | undefined {
 /** Why for-os cannot recognise the chosen language, or the one of the application under `auto`. */
 function languageReason(settings: VoiceSettings, locale?: string): string | undefined {
   const tag = settings.language === "auto" ? localeOf(locale) : settings.language;
-  const language = tag?.split(/[-_]/)[0]!.toLowerCase();
-  if (!language || VOICE_FOR_OS_LANGUAGES.includes(language)) return undefined;
-  return language === "pt" ? "noPortuguese" : "noLanguage";
+  return voiceUnknownLanguage("native", tag) ? "noLanguage" : undefined;
 }
 
 /**

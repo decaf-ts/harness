@@ -11,6 +11,7 @@ import {
   harnessSettingsRowsClass,
 } from "@decaf-ts/harness-core/ui";
 import type { VoiceHealthRow } from "../../../shared/health";
+import { VOICE_ENGINE_CARDS } from "../../../shared/models/VoiceSettings";
 import { keepFocus } from "../../helpers/focus";
 import { isInstalling, percent } from "../../helpers/format";
 import { VoicePoll } from "../../helpers/poll";
@@ -40,7 +41,8 @@ function rowOf(row: VoiceHealthRow) {
 }
 
 /**
- * One row for each thing the plugin needs, with its repair. Read when drawn, after installs, and
+ * One row for each thing the chosen engine needs, with its repair; the server sends every row and
+ * the card shows those of `VOICE_ENGINE_CARDS`. Read when drawn, after installs, and
  * once a change of the engine or of the active Whisper model is saved.
  */
 @Dynamic()
@@ -70,7 +72,21 @@ export class DcfHarnessVoiceHealthComponent {
     (view) => view.items.some((row) => isInstalling(row.install?.state)),
     () => this.store.installs.update((count) => count + 1)
   );
-  protected readonly rows = computed(() => (this.health.value()?.items ?? []).map(rowOf));
+  /** The ids of the rows the chosen engine needs; `undefined` while the settings are read. */
+  private readonly needed = computed(() => {
+    const values = this.store.values();
+    return values && (VOICE_ENGINE_CARDS[values.backend]?.health ?? []);
+  });
+  /** Whether the chosen engine has nothing to install. */
+  protected readonly nothing = computed(() => this.needed()?.length === 0);
+  protected readonly rows = computed(() => {
+    const needed = this.needed() ?? [];
+    const accelerated = this.store.values()?.gpuEnabled;
+    return (this.health.value()?.items ?? [])
+      // A library that is missing turns the acceleration off again: its repair stays on the screen.
+      .filter((row) => needed.includes(row.id) && (row.id !== "gpu" || accelerated || !row.ok))
+      .map(rowOf);
+  });
   protected readonly allOk = computed(() => this.rows().length > 0 && this.rows().every((row) => row.ok));
   protected readonly errors = signal<Readonly<Record<string, string>>>({});
   protected readonly copied = signal("");

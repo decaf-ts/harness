@@ -164,7 +164,7 @@ export class DcfHarnessVoiceCaptureTestComponent {
     this.cancel();
     const said = engineFailure(reasonOf(error), (key, params) => this.translate.instant(key, params));
     // A refusal of the server may name why an engine is not usable by its translation key.
-    const reason = said ?? reasonOf(error).replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key));
+    const reason = said ?? reasonOf(error).replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key, { language: this.store.languageName() }));
     if (kind !== "cancelled") this.failure.set({ kind: said ? "failed" : kind, reason });
     // An engine that failed is left out from now on: the reason shows without another change.
     if (kind === "refused") void this.store.askEngine();

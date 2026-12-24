@@ -47,8 +47,8 @@
       "unavailable": "O mecanismo não funciona nesta máquina.",
       "noForOs": "O pacote de gravação não está instalado.",
       "noFfmpeg": "O FFmpeg não está instalado.",
-      "noPortuguese": "O for-os não reconhece português.",
-      "noLanguage": "O for-os não reconhece o idioma da aplicação.",
+      "noLanguage": "O for-os não reconhece {language}.",
+      "notIn": "Não funciona em {language}",
       "usingBrowser": "{reason} Usando o reconhecimento do navegador.",
       "noActiveModel": "Nenhum modelo do Whisper está ativo. Baixe ou ative um em Modelos.",
       "failed": "O {engine} falhou: {detail}. A próxima gravação usa o reconhecimento do navegador."
@@ -135,6 +135,7 @@
     },
     "health": {
       "allOk": "Tudo o que o plugin de voz precisa está no lugar.",
+      "nothing": "Nada precisa ser instalado para este mecanismo.",
       "install": "Instalar",
       "runAdmin": "Rodar com direitos de administrador",
       "copy": "Copiar comando",

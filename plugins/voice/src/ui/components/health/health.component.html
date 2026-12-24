@@ -3,6 +3,9 @@
     @if (health.error(); as reason) {
       <p [class]="theme.cardNote" role="alert">{{ reason }}</p>
     }
+    @if (nothing()) {
+      <p [class]="theme.cardNote" data-testid="voice-health-nothing">{{ "voice.health.nothing" | translate }}</p>
+    }
     @if (allOk()) {
       <p [class]="theme.cardNote">{{ "voice.health.allOk" | translate }}</p>
     }

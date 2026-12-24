@@ -16,7 +16,7 @@ import { DcfHarnessVoiceSettingsService, reasonOf } from "../../services/setting
 import { VOICE_SETTINGS_TRANSPORT } from "../../transport/voice.client";
 import { voiceSectionTheme } from "../theme";
 
-/** The card and its switch; nothing is drawn on a machine without one. */
+/** The card and its switch; on a machine without one nothing is drawn and the host takes no space. */
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-voice-acceleration",
@@ -30,7 +30,7 @@ import { voiceSectionTheme } from "../theme";
     DcfTranslatePipe,
   ],
   templateUrl: "./acceleration.component.html",
-  host: { class: "block w-full" },
+  host: { class: "block w-full", "[class.hidden]": "!gpu.value()?.card" },
 })
 export class DcfHarnessVoiceAccelerationComponent {
   protected readonly store = inject(DcfHarnessVoiceSettingsService);

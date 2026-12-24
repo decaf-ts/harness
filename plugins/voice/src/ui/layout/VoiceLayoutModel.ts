@@ -1,20 +1,15 @@
 /**
  * @module harness-voice/ui/layout/VoiceLayoutModel
  * @description Layout of the voice section of the settings.
- * @summary `top` the title and the state of the reading, then six cards in order, more positions
- * than the six of one model. Each card draws its own title.
+ * @summary `top` the title and the state of the reading, `main` the cards, which one component
+ * draws so that a hidden card leaves no space. Each card draws its own title.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout } from "@decaf-ts/ui-decorators";
 import { DcfSectionComponent } from "@decaf-ts/for-angular";
 import { harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
-import { DcfHarnessVoiceAccelerationComponent } from "../components/acceleration/acceleration.component";
-import { DcfHarnessVoiceHealthComponent } from "../components/health/health.component";
-import { DcfHarnessVoiceMicrophoneComponent } from "../components/microphone/microphone.component";
-import { DcfHarnessVoiceModelsComponent } from "../components/models/models.component";
-import { DcfHarnessVoiceRecognitionComponent } from "../components/recognition/recognition.component";
-import { DcfHarnessVoiceShortcutComponent } from "../components/shortcut/shortcut.component";
+import { DcfHarnessVoiceSectionComponent } from "../components/section/section.component";
 import { DcfHarnessVoiceStateComponent } from "../components/state/state.component";
 
 /** The title of the section, and whether the settings are being read. */
@@ -32,42 +27,6 @@ export class VoiceHeadingModel extends Model {
   main!: string;
 }
 
-/** The first four cards. */
-@uilayout("ngx-decaf-section", 1)
-@model()
-export class VoiceSetupModel extends Model {
-  constructor(args: ModelArg<VoiceSetupModel> = {}) {
-    super(args);
-  }
-
-  @uislot(DcfHarnessVoiceAccelerationComponent)
-  top!: string;
-
-  @uislot(DcfHarnessVoiceMicrophoneComponent)
-  main!: string;
-
-  @uislot(DcfHarnessVoiceRecognitionComponent)
-  bottom!: string;
-
-  @uislot(DcfHarnessVoiceModelsComponent)
-  footer!: string;
-}
-
-/** The last two cards. */
-@uilayout("ngx-decaf-section", 1)
-@model()
-export class VoiceUseModel extends Model {
-  constructor(args: ModelArg<VoiceUseModel> = {}) {
-    super(args);
-  }
-
-  @uislot(DcfHarnessVoiceShortcutComponent)
-  main!: string;
-
-  @uislot(DcfHarnessVoiceHealthComponent)
-  bottom!: string;
-}
-
 /**
  * @description Voice section of the settings
  * @class VoiceLayoutModel
@@ -82,12 +41,7 @@ export class VoiceLayoutModel extends HarnessLayoutModel {
   static ngxProviders = [
     DcfSectionComponent,
     DcfHarnessVoiceStateComponent,
-    DcfHarnessVoiceAccelerationComponent,
-    DcfHarnessVoiceMicrophoneComponent,
-    DcfHarnessVoiceRecognitionComponent,
-    DcfHarnessVoiceModelsComponent,
-    DcfHarnessVoiceShortcutComponent,
-    DcfHarnessVoiceHealthComponent,
+    DcfHarnessVoiceSectionComponent,
   ];
 
   constructor(args: ModelArg<VoiceLayoutModel> = {}) {
@@ -97,9 +51,6 @@ export class VoiceLayoutModel extends HarnessLayoutModel {
   @uislot(VoiceHeadingModel)
   override top!: string;
 
-  @uislot(VoiceSetupModel)
+  @uislot(DcfHarnessVoiceSectionComponent)
   override main!: string;
-
-  @uislot(VoiceUseModel)
-  override bottom!: string;
 }

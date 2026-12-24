@@ -7,7 +7,8 @@ skill `harness-settings`.
 ## Boundaries
 
 - `src/shared/`: the `VoiceSettings` row (`harness_voice_settings`, singleton `voice`), the
-  status view, the piece of each engine (`VOICE_PIECE_SECONDS`), the engines of each option
+  status view, the piece of each engine (`VOICE_PIECE_SECONDS`), the cards and health rows of each
+  engine (`VOICE_ENGINE_CARDS`), its languages (`VOICE_ENGINE_LANGUAGES`), the engines of each option
   (`VOICE_OPTION_ENGINES`) and the `VoiceError` hierarchy. No `node:*`, Nest or Angular import.
 - `src/backend/`: `bundle.ts` registers the model, the controller and the service; `loopback.ts`
   holds the machine-only decision (same rule as `plugins/open-with/src/backend/loopback.ts`);
@@ -21,7 +22,7 @@ skill `harness-settings`.
   CUDA/Vulkan order, install, fallback and libraries are the core `GpuDriverService`.
 - `src/ui/`: `plugin.ts` (`VoicePlugin`), `panels.ts` (the `chat-region.composer.microphone`
   seat), `transport/voice.client.ts` (routes, the `VOICE_TRANSPORT` and `VOICE_SETTINGS_TRANSPORT`
-  tokens), `components/mic-button/`, `components/capture-bar/`, the settings section (`layout/`, one component for each card,
+  tokens), `components/mic-button/`, `components/capture-bar/`, the settings section (`layout/`, `components/section/` for the column of cards, one component for each card,
   `services/` for what they share) and `helpers/` (`DictationRun`, the recorder, the recognition of
   the browser). `src/ui` never imports `src/backend`.
 - The microphone of the browser opens when the user dictates or tests, and when the card

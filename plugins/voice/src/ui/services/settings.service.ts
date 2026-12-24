@@ -6,7 +6,13 @@ import { Injectable, computed, effect, inject, signal, untracked } from "@angula
 import { toSignal } from "@angular/core/rxjs-interop";
 import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
 import { TranslateService } from "@ngx-translate/core";
-import type { VoiceEngineId, VoiceSettings, VoiceStatusView } from "../../shared/models/VoiceSettings";
+import {
+  voiceUnknownLanguage,
+  type VoiceEngineId,
+  type VoiceSettings,
+  type VoiceStatusView,
+} from "../../shared/models/VoiceSettings";
+import { languageName } from "../helpers/format";
 import { VOICE_SETTINGS_TRANSPORT } from "../transport/voice.client";
 
 /** The fields of the row. */
@@ -50,8 +56,22 @@ export class DcfHarnessVoiceSettingsService {
   readonly fallback = computed(() => this.current()?.fallback ?? "");
   /** The whole row: a saved change also asks again about an engine that had failed. */
   private readonly inputs = computed(() => JSON.stringify(this.values()));
+  private readonly translate = inject(TranslateService);
   /** The language of the application, which the server is told. */
-  private readonly language = toSignal(inject(TranslateService).onLangChange);
+  private readonly language = toSignal(this.translate.onLangChange);
+  private readonly application = computed(() => {
+    this.language();
+    return this.translate.currentLang ?? "";
+  });
+  /** Name of the language to recognise, for the sentences that say an engine does not know it. */
+  readonly languageName = computed(() => languageName(this.values()?.language ?? "auto", this.application()));
+  /** That name while the chosen engine does not know the language; empty when it does. */
+  readonly unknownLanguage = computed(() => {
+    const values = this.values();
+    if (!values) return "";
+    const tag = values.language === "auto" ? this.application() : values.language;
+    return voiceUnknownLanguage(values.backend, tag) ? this.languageName() : "";
+  });
   /** Goes up at each question, so only the last answer counts. */
   private asked = 0;
 

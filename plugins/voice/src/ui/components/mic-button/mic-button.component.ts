@@ -43,7 +43,7 @@ import type { VoiceStatusView } from "../../../shared/models/VoiceSettings";
 import { VoiceCaptureError } from "../../helpers/capture-error";
 import { DictationRun } from "../../helpers/dictation";
 import { keepFocus } from "../../helpers/focus";
-import { engineFailure } from "../../helpers/format";
+import { engineFailure, languageName } from "../../helpers/format";
 import { DcfHarnessVoiceSettingsService, reasonOf } from "../../services/settings.service";
 import { VOICE_TRANSPORT, VoiceClient, type VoiceTransport } from "../../transport/voice.client";
 import { DcfHarnessVoiceCaptureBarComponent } from "../capture-bar/capture-bar.component";
@@ -102,6 +102,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     ...this.theme(),
   }));
   private readonly status = signal<VoiceStatusView | null>(null);
+  /** Language of the settings, read when a reason has to name it. */
+  private readonly spoken = signal("auto");
   /** Text of the last failure; `whole` already says that the browser takes over. */
   private readonly notice = signal<{ text: string; whole?: boolean }>({ text: "" });
   /** A text whose conversation was not the open one when it arrived. */
@@ -160,9 +162,14 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       ? `${this.translate.instant("voice.mic.error")}: ${error}`
       : this.translate.instant(this.held() !== null ? "voice.mic.insertHere" : "voice.mic.idle");
     if (!status?.fallback || whole) return said;
-    const reason = this.translate.instant(status.fallback);
+    const reason = this.why(status.fallback);
     return `${said} — ${this.translate.instant("voice.engine.usingBrowser", { reason })}`;
   });
+
+  /** The text of a reason of the server, with the name of the language to recognise. */
+  private why(key: string): string {
+    return this.translate.instant(key, { language: languageName(this.spoken(), this.translate.currentLang ?? "") });
+  }
 
   /** What a screen reader is told. */
   protected readonly announcement = computed(() => {
@@ -221,7 +228,9 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   private async refresh(): Promise<void> {
     const asked = this.notice();
     try {
-      const status = await this.transport().status();
+      const transport = this.transport();
+      const status = await transport.status();
+      if (status.fallback === "voice.engine.noLanguage") this.spoken.set((await transport.settings()).language);
       this.status.set(status);
       if (asked.whole && !status.fallback && this.notice() === asked) this.notice.set({ text: "" });
     } catch {
@@ -241,6 +250,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       const transport = this.transport();
       const [status, settings] = await Promise.all([transport.status(), transport.settings()]);
       if (generation !== this.generation) return;
+      this.spoken.set(settings.language);
       this.status.set(status);
       if (!status.enabled) return;
       this.at = at;
@@ -311,7 +321,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       said = whole ?? this.translate.instant(`voice.capture.${error.kind}`, { reason: error.detail ?? "" });
     } else said = reasonOf(error);
     // A refusal of the server may name why an engine is not usable by its translation key.
-    this.notice.set({ text: said.replace(/voice\.engine\.\w+/g, (key) => this.translate.instant(key)), whole: !!whole });
+    this.notice.set({ text: said.replace(/voice\.engine\.\w+/g, (key) => this.why(key)), whole: !!whole });
     void this.refresh();
     void this.settingsService.askEngine();
   }
