@@ -9,30 +9,34 @@
  *    root, falling back to `.env.local` with a warning when that file is
  *    absent; with no flag the default is `.env.local`. A missing `.env.local`
  *    is left to `bin/patch-env.mjs`, which then uses the template defaults.
- * 2. Resolve the API port (`HARNESS__PORT` from the environment or the loaded
+ * 2. Build what is missing or older than its source (`bin/stale-builds.mjs`: the
+ *    plugin SDK, the server, then each plugin), naming each part; a failed build
+ *    exits 1 and starts nothing. `environment.ts` is put back after each build.
+ *    Skipped with `--no-build`.
+ * 3. Resolve the API port (`HARNESS__PORT` from the environment or the loaded
  *    env file, default 3080) and the web dev-server port
  *    (`src/frontend/angular.json` serve port, default 4210). A free port is used
  *    as is; a port held by a process started from this repository is
  *    terminated and reused; a foreign holder moves the service to the next
  *    free port within 20. Every decision is logged, and no free port exits 3.
- * 3. Apply the frontend environment patch from the selected file, with the
+ * 4. Apply the frontend environment patch from the selected file, with the
  *    resolved API port (skipped with `--no-patch`), and write the list of the
  *    client plugins (`bin/plugin-list.mjs`).
- * 4. Remove the Angular build cache (`src/frontend/.angular`, and a root
+ * 5. Remove the Angular build cache (`src/frontend/.angular`, and a root
  *    `.angular` when present) so a library re-synced under an unchanged
  *    version is never served from a stale cache; skipped with `--keep-cache`.
  *    A removal failure only logs a warning.
- * 5. Spawn the `concurrently` command, loading the same env file in the API
+ * 6. Spawn the `concurrently` command, loading the same env file in the API
  *    process, forwarding SIGINT/SIGTERM, and exiting with the child's code.
  *    `HARNESS__CORS__ORIGINS` is merged from the process environment (which
  *    wins over the env file) and the resolved loopback web origins, and passed
  *    through the child environment rather than the shell command.
- * 6. Three seconds after spawning, open the frontend URL in the first Chrome
+ * 7. Three seconds after spawning, open the frontend URL in the first Chrome
  *    binary found on PATH; `HARNESS__OPEN_BROWSER` set to `false`, `0`, `no` or
  *    `off` skips it. The timer never delays the servers, and a browser that
  *    fails to start only logs the manual URL.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   accessSync,
   constants,
@@ -40,12 +44,14 @@ import {
   readFileSync,
   readlinkSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
 import { delimiter, isAbsolute, join, resolve, sep } from "node:path";
 
 import { main as patchEnv, parseEnvFile } from "./patch-env.mjs";
 import { main as writePluginList } from "./plugin-list.mjs";
+import { buildParts, isStale } from "./stale-builds.mjs";
 
 const root = process.cwd();
 const args = process.argv.slice(2);
@@ -408,13 +414,36 @@ function clearAngularCache(directories) {
   }
 }
 
+/**
+ * Build each part whose build is missing or old. The build of the server patches `environment.ts`
+ * with its own values, so the file is put back. A failed build exits 1.
+ * @returns {void}
+ */
+function buildStale() {
+  const environment = join(root, "src", "frontend", "src", "environments", "environment.ts");
+  for (const part of buildParts(root)) {
+    if (!isStale(part)) continue;
+    console.log(`harness: building ${part.name} (missing or older than its source)`);
+    const saved = existsSync(environment) ? readFileSync(environment) : null;
+    const { status } = spawnSync("npm", part.args, { cwd: root, stdio: "inherit" });
+    if (saved) writeFileSync(environment, saved);
+    if (status !== 0) {
+      console.error(`harness: the build of ${part.name} failed; nothing was started`);
+      process.exit(1);
+    }
+  }
+}
+
+let skipBuild = false;
 let skipPatch = false;
 let keepCache = false;
 let envName;
 
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index];
-  if (arg === "--no-patch") {
+  if (arg === "--no-build") {
+    skipBuild = true;
+  } else if (arg === "--no-patch") {
     skipPatch = true;
   } else if (arg === "--keep-cache") {
     keepCache = true;
@@ -439,10 +468,13 @@ if (!existsSync(join(root, envFile))) {
 console.log(`harness: using env file ${envFile}`);
 
 /**
- * Resolve both ports, patch the frontend environment, and start the servers.
+ * Build what is old, resolve both ports, patch the frontend environment, and start the servers.
  * @returns {Promise<void>}
  */
 async function main() {
+  // First: a failed build must not cost the server that is running.
+  if (!skipBuild) buildStale();
+
   const envPath = join(root, envFile);
   const fileValues = existsSync(envPath)
     ? parseEnvFile(readFileSync(envPath, "utf8"))

@@ -628,6 +628,12 @@ dev-only `@decaf-ts/cli`, which the server never imports. It still fails on any
 other symlink and on any duplicate runtime copy. `npm run check:deps:strict` is
 the published-install variant: no workspace links, exactly one physical copy
 each — run it against a tarball/consumer install, not this working tree.
+Before anything starts, `npm run start` builds what is missing or older than its
+source: the plugin SDK, the server (`src/shared`, `src/backend`) and then each
+plugin of `build:plugins` (its `src` except `src/ui`, and its `package.json`), so
+no separate build step is needed. A failed build starts nothing;
+`npm run start -- --no-build` skips the step.
+
 `npm run start` also sets the dev CORS allowlist to
 `http://127.0.0.1:4210,http://localhost:4210`; override
 `HARNESS__CORS__ORIGINS` to change it.

@@ -41,7 +41,7 @@ npm run build:prod   # library build (production)
 The Angular client is a separate Angular CLI project in `src/frontend` (excluded from the root library program). From the harness root:
 
 ```bash
-npm run start                  # API + Angular dev server together (bin/ng-serve.mjs)
+npm run start                  # builds what is old, then API + Angular dev server (bin/ng-serve.mjs; --no-build skips)
 npm run start:web              # Angular dev server only, port 4220: cd src/frontend && ng serve --port 4220
 cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 ```

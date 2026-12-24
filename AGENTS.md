@@ -404,7 +404,8 @@ plus the plugin context types; the public shared subpath is
 
 - `npm run build` / `npm run build:prod`
 - `npm run build:plugins` — builds `harness-plugin-sdk` and every `plugins/*`
-  package; required before booting with a plugin allowlisted
+  package; required before booting with a plugin allowlisted (`npm start` builds
+  what is missing or older than its source by itself; `--no-build` skips that)
 - `npm run test:unit` / `npm run test:integration`
 - `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:ui`
   / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);
