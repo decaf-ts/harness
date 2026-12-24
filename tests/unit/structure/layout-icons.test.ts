@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const PLUGINS = resolve(__dirname, "../../../plugins");
 

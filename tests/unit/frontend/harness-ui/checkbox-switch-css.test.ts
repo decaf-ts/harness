@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
+import { describe, it, expect, beforeAll } from "vitest";
 
 /** Joins the declarations of every rule in `css` whose selector is exactly `selector`. */
 function declarations(css: string, selector: string): string {

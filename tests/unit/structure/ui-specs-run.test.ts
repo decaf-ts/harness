@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, matchesGlob, resolve } from "node:path";
 import * as ts from "typescript";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const FRONTEND = join(ROOT, "src/frontend");

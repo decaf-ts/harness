@@ -9,6 +9,7 @@ import {
   type ChatMarkdownListBlock,
   type ChatMarkdownTableBlock,
 } from "../../../../plugins/chat/src/shared/markdown";
+import { describe, it, expect } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const PREVIEW_DIR =

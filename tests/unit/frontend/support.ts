@@ -1,5 +1,6 @@
 import "@angular/compiler";
 import "reflect-metadata";
+import { vi, type Mock } from "vitest";
 import { HttpClient } from "@angular/common/http";
 import {
   Injector,
@@ -86,7 +87,7 @@ export function createFakeDocument(visibilityState: "visible" | "hidden" = "visi
 }
 
 export interface SseFetchHarness {
-  readonly fetch: jest.Mock;
+  readonly fetch: Mock;
   readonly requests: string[];
   readonly sseSignals: AbortSignal[];
   /** Enqueues one raw SSE block on the current catalog stream. */
@@ -121,7 +122,7 @@ export function createSseFetch(options: {
   const encoder = new TextEncoder();
   let sseController: ReadableStreamDefaultController<Uint8Array> | undefined;
 
-  const fetchMock = jest.fn((input: unknown, init?: RequestInit) => {
+  const fetchMock = vi.fn((input: unknown, init?: RequestInit) => {
     const url = String(input);
     requests.push(url);
 

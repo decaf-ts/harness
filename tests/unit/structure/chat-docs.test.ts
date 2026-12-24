@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { MOVED_FROM } from "../frontend/harness-ui/chat-moved-folders";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");

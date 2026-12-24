@@ -1,13 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join, relative, sep } from "node:path";
+import { join, matchesGlob, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
+import vitestConfig from "../../vitest.config";
 
 const ROOT = join(__dirname, "../..");
-const UNIT = join(ROOT, "tests/unit");
-const VITEST_UNIT_EXCLUDES = ["structure", "frontend", "plugins/gen-ui"].map((dir) =>
-  join(UNIT, dir)
-);
 
 /** Every test file Jest's `testRegex` can select in the repository. */
 function collectTestFiles(dir: string, out: string[] = []): string[] {
@@ -21,11 +18,6 @@ function collectTestFiles(dir: string, out: string[] = []): string[] {
     }
   }
   return out;
-}
-
-function under(file: string, dir: string): boolean {
-  const rel = relative(dir, file);
-  return rel !== "" && !rel.startsWith("..") && !rel.startsWith(sep);
 }
 
 describe("Node test runner partition", () => {
@@ -54,10 +46,16 @@ describe("Node test runner partition", () => {
   const jestRuns = (file: string): boolean =>
     testRegex.test(file) && !jestIgnores.some((pattern) => pattern.test(file));
 
-  const vitestRuns = (file: string): boolean =>
-    file.endsWith(".test.ts") &&
-    under(file, UNIT) &&
-    !VITEST_UNIT_EXCLUDES.some((dir) => under(file, dir));
+  const vitestTest = vitestConfig.test ?? {};
+  const vitestInclude = ([] as string[]).concat(vitestTest.include ?? []);
+  const vitestExclude = ([] as string[]).concat(vitestTest.exclude ?? []);
+  const vitestRuns = (file: string): boolean => {
+    const rel = relative(ROOT, file).split(sep).join("/");
+    return (
+      vitestInclude.some((glob) => matchesGlob(rel, glob)) &&
+      !vitestExclude.some((glob) => matchesGlob(rel, glob))
+    );
+  };
 
   it("runs every Node test file in exactly one runner", () => {
     const none: string[] = [];

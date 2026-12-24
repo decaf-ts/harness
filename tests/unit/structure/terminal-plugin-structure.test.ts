@@ -14,6 +14,7 @@ import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
 import { TerminalEnvironment } from "../../../plugins/terminal/src/backend/config";
 import { TERMINAL_DEFAULTS } from "../../../plugins/terminal/src/shared/constants";
 import { TerminalSettings } from "../../../plugins/terminal/src/shared/models/TerminalSettings";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const PLUGIN = join(ROOT, "plugins/terminal");

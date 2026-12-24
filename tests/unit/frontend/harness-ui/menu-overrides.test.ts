@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const MENU_REL = "src/ui/harness/styles/menu.css";

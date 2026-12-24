@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
+import { describe, it, expect, beforeAll } from "vitest";
 
 describe("state border of library fields", () => {
   let css: string;

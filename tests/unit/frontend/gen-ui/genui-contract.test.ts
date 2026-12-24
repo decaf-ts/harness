@@ -11,6 +11,7 @@ import {
   splitGenuiFences,
 } from "../../../../plugins/gen-ui/src/ui/helpers/fence";
 import { genuiSegmentContext } from "../../../../plugins/gen-ui/src/ui/helpers/render-context";
+import { describe, it, expect } from "vitest";
 
 const FIXTURE_ROOT = resolve(process.cwd(), "tests/fixtures");
 

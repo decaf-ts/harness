@@ -8,6 +8,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import * as ts from "typescript";
 
 import moved from "./stories.moved.json";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");

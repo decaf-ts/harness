@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
 
 describe("text on the solid primary fill", () => {
   it("uses the primary contrast token instead of white", () => {

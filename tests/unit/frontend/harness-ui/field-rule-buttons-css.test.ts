@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
 import { JSDOM } from "jsdom";
+import { describe, it, expect, beforeAll } from "vitest";
 
 // Real class strings of the two screens that lost their fill: projects page primary/ghost
 // buttons (src/ui/harness/projects/harness-projects-page/theme.ts) and the library select box

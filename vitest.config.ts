@@ -62,8 +62,8 @@ export default defineConfig({
       "**/node_modules/**",
       "**/.claude/**",
       "**/upstream/**",
-      "tests/unit/structure/**",
-      "tests/unit/frontend/**",
+      // Only `gen-ui` stays on Jest for the next step; the backend, structure
+      // and frontend unit folders run here.
       "tests/unit/plugins/gen-ui/**",
     ],
     setupFiles: ["tests/vitest.setup.ts"],

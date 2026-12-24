@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import * as path from "node:path";
+import { describe, it, expect, beforeAll } from "vitest";
 
 interface Rule {
   media: string;
@@ -14,8 +16,7 @@ describe("the base text size in the stylesheet of the application", () => {
       encoding: "utf8",
       maxBuffer: 32 * 1024 * 1024,
     });
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const postcss = require("postcss");
+    const postcss = createRequire(import.meta.url)("postcss");
     rules = [];
     postcss.parse(css).walkDecls("--dcf-font-size", (decl: any) => {
       const media: string[] = [];

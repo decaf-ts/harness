@@ -11,6 +11,7 @@ import { GenuiSettings } from "../../../plugins/gen-ui/src/shared/models/GenuiSe
 import { MemorySettings } from "../../../plugins/memory/src/shared/models/MemorySettings";
 import { ModlensSettings } from "../../../plugins/modlens/src/shared/models/ModlensSettings";
 import { WorkflowPreferences } from "../../../plugins/workflow/src/shared/models/WorkflowPreferences";
+import { describe, it, expect } from "vitest";
 
 describe("settings declared in package.json", () => {
   it.each([

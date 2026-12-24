@@ -10,6 +10,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
 const PROJECTS_THEME = readFileSync(
