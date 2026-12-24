@@ -423,7 +423,7 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     ['scene3d', { type: 'scene3d', meshes: [{ shape: 'box' }] }, 'scene3d'],
     ['svg', { type: 'svg', code: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }, 'svg'],
     ['visual', { type: 'visual', html: '<p>v</p>' }, 'visual'],
-    ['x-post', { type: 'x-post', author: { name: 'Ada' }, text: 't' }, 'social-post'],
+    ['x-post', { type: 'x-post', author: { name: 'Ada' }, posts: [{ text: 't' }] }, 'social-post'],
     ['linkedin-post', { type: 'linkedin-post', author: { name: 'Ada' }, text: 't' }, 'social-post'],
   ])('GU34: draws %s with the component of the plugin', async (_type, node, name) => {
     expect((await drawn(node)).querySelector(`ngx-decaf-harness-gen-ui-${name}`)).not.toBeNull();

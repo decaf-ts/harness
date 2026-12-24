@@ -380,6 +380,8 @@ describe('DcfHarnessGenUiBlockComponent', () => {
     const fixture = mount({
       computed: [{ id: 'total', expr: 'a+b' }],
       items: [
+        { type: 'input', id: 'a', label: 'A', value: '' },
+        { type: 'input', id: 'b', label: 'B', value: '' },
         {
           type: 'table',
           columns: ['Item', 'Total'],
