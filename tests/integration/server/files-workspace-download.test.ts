@@ -15,6 +15,7 @@ import { removeDir } from "../../unit/core/tools/support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { request, serverUrl } from "./server-support";
 import { FILES_PLUGIN } from "./files-server-support";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "files-workspace-download-token";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-ws-download-"));
@@ -35,7 +36,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.FILES__DOWNLOAD__MAX_BYTES = "16";
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: workspace files download route", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

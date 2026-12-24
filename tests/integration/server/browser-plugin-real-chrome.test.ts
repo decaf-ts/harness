@@ -4,10 +4,11 @@ import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootBrowser, browserHome, libService, openStream } from "./browser-plugin-support";
 import { postJson, putJson, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const home = browserHome();
 
-jest.setTimeout(120_000);
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const PAGE = `<!doctype html><title>Shop</title><h1>Shop</h1><button onclick="this.textContent='Sold'">Buy</button>
 <img alt="pic" width="80" height="60" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=">`;

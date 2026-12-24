@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
 import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const TOKEN = "voice-pieces-token";
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-voice-pieces-home-"));
@@ -16,7 +17,7 @@ process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: voice pieces, models and card", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

@@ -15,6 +15,7 @@ import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { postJson, request, serverUrl } from "./server-support";
 import { FILES_PLUGIN } from "./files-server-support";
 import { MemoryFs, desktopEntry } from "../../unit/plugins/open-with/support";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "files-workspace-open-token";
 const OPEN_WITH_PLUGIN = "@decaf-ts/harness-open-with";
@@ -43,7 +44,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.FILES__OPEN__DRY_RUN = "1";
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: per-file open routes", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

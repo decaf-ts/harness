@@ -14,6 +14,7 @@ import { scaffoldFiles } from "../../../plugins/creator/src/backend/console/scaf
 import { removeDir } from "../../unit/core/tools/support";
 import { postJson, request, SERVER_FIXTURES_ROOT, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const root = mkdtempSync(join(process.cwd(), ".creator-scaffold-"));
 const modules = join(process.cwd(), "node_modules");
@@ -22,7 +23,7 @@ process.env.HARNESS__HOME = join(root, "home");
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = root;
 
-jest.setTimeout(240000);
+vi.setConfig({ testTimeout: 240000, hookTimeout: 240000 });
 
 const PLUGINS = {
   notes: { screen: true, settings: true, tool: true },

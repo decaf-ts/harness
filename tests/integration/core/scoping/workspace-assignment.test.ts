@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { TaskError } from "../../../../src/backend/core/task/errors";
 import { bootScopingUnit, type ScopingUnit } from "./support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {

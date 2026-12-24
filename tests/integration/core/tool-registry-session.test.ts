@@ -14,6 +14,7 @@ import {
   submitReport,
   tempDir,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: tool registry, fixture workspace and RAM session log", () => {
   const reporter = installReporter("integration-tool-registry");

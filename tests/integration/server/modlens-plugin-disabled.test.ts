@@ -21,6 +21,7 @@ import {
   MODLENS_TOOL,
   type LibToolRegistry,
 } from "./modlens-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-modlens-disabled-"));
 
@@ -29,7 +30,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.MODLENS__ENABLED = "false";
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: MODLENS__ENABLED=false suppresses every registration", () => {
   const reporter = installReporter("integration-server-modlens-disabled");

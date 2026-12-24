@@ -18,6 +18,7 @@ import {
   type LibSessionsService,
   type LibToolRegistry,
 } from "./workflow-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-workflow-readonly-"));
 
@@ -26,7 +27,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__SANDBOX__MODE = "workspace-write";
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 interface ReadonlyService {
   markReadonly(sessionId: string): void;

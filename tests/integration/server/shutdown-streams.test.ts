@@ -10,8 +10,9 @@ import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const ROOT = join(__dirname, "../../..");
 

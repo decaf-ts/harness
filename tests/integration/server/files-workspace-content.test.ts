@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { request, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "files-workspace-content-token";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-ws-content-"));
@@ -34,7 +35,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 describe("harness server integration: workspace files content routes", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

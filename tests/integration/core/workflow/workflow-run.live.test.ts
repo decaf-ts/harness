@@ -14,6 +14,8 @@ import {
   waitForSseFrame,
   type SseFrame,
 } from "../../server/server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
 
 const repoRoot = process.cwd();
 
@@ -44,7 +46,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(180000);
+vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
 const liveDescribe = hasLiveCredentials ? describe : describe.skip;
 
@@ -92,7 +94,7 @@ liveDescribe(
   () => {
     let server: HarnessServer;
     let baseUrl = "";
-    let streamSpy: jest.SpyInstance | undefined;
+    let streamSpy: MockInstance | undefined;
     let workspaceRoot = "";
     let harnessHome = "";
 
@@ -120,7 +122,7 @@ liveDescribe(
         "harness-llm"
       );
       // Counting spy: calls the real provider stream unchanged.
-      streamSpy = jest.spyOn(selector, "stream");
+      streamSpy = vi.spyOn(selector, "stream");
     });
 
     afterAll(async () => {

@@ -6,10 +6,11 @@ import { join } from "node:path";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { bootHarness, postJson, request, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-provider-list-home-"));
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("providers are listed only when configured", () => {
   let server: HarnessServer;

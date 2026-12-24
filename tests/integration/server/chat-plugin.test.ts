@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const CHAT = "@decaf-ts/harness-chat";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-chat-ws-"));
@@ -24,7 +25,7 @@ for (const key of Object.keys(process.env)) {
 // The kill-switch is on for the whole boot: C6 reads it, and C5 shows that the plugin is active all the same.
 process.env.PLUGINS__DISABLED__0 = CHAT;
 
-jest.setTimeout(240000);
+vi.setConfig({ testTimeout: 240000, hookTimeout: 240000 });
 
 describe("harness server integration: the chat plugin", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

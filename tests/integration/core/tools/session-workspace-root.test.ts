@@ -30,6 +30,7 @@ import {
   tempDir,
   toolCall,
 } from "../../../unit/core/tools/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 function resetService(key: string): void {
   const cache = (
@@ -99,7 +100,7 @@ function harnessPtyWithRuntime(
 function fakeJobService() {
   const calls: Array<Record<string, any>> = [];
   const service = {
-    createCommandJob: jest.fn(async (input: Record<string, any>, caller?: string) => {
+    createCommandJob: vi.fn(async (input: Record<string, any>, caller?: string) => {
       calls.push({ ...input, owner: caller });
       return {
         id: `job-${calls.length}`,

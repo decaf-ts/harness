@@ -9,6 +9,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-mode-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-mode-home-"));
@@ -22,7 +23,7 @@ process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__APPROVAL__TOKEN = TOKEN;
 delete process.env.HARNESS__SANDBOX__MODE;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: the approval mode of a session", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

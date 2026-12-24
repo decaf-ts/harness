@@ -11,6 +11,7 @@ import "reflect-metadata";
 import type { BoardSourceProvider } from "../../../../src/backend/core/board/types";
 import type { ExternalTaskInput } from "../../../../src/backend/core/task/types";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const JIRA_ITEMS: ExternalTaskInput[] = [
   {

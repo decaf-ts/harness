@@ -12,6 +12,7 @@ import {
   submitReport,
 } from "../../unit/core/tools/support";
 import { bootHarness, toolsOf } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 /**
  * SAA-1883 live-boot regression (follows the SAA-1871 indexed-env precedent):
@@ -46,7 +47,7 @@ process.env.HARNESS__HOME = harnessHome;
 process.env[`${SHELL_KEY}__0`] = INDEXED_SHELL;
 process.env[`${WEB_KEY}__0`] = INDEXED_HOST;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 function shellConfigOf(tool: unknown): { allowedCommands: unknown } {
   return (tool as { config: { allowedCommands: unknown } }).config;

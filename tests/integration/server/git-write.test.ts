@@ -10,6 +10,7 @@ import {
   createWorkspace,
   gitCommand,
 } from "./git-server-support";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "git-write-token";
 const rootDir = mkdtempSync(join(tmpdir(), "harness-git-write-"));
@@ -21,7 +22,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = rootDir;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 function seed(dir: string, files: Record<string, string>): string {
   mkdirSync(dir, { recursive: true });

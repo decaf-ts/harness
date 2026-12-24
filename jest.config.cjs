@@ -49,8 +49,8 @@ const config = {
     // 12.6.3. Two physical copies mean two `ModuleRef` classes and Nest DI
     // aborts at boot. Pin the Nest runtime to the harness copy so a plain
     // `npx jest` run boots in-process without `--preserve-symlinks` (the
-    // `test:integration` script still passes the flag so spawned launcher
-    // subprocesses dedupe the same way).
+    // `test:integration` script still passes the flag to its Jest run so
+    // spawned launcher subprocesses dedupe the same way).
     "^@nestjs/(core|common|platform-express)$":
       "<rootDir>/node_modules/@nestjs/$1",
   },

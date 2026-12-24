@@ -17,6 +17,7 @@ import { removeDir } from "../../unit/core/tools/support";
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { libEventBus } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const SESSION_AUTO_RESUME_PLUGIN = "@decaf-ts/harness-session-auto-resume";
 const SESSION_EVENT_CHANNEL = "session/event";
@@ -33,7 +34,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90_000);
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 describe("harness server integration: allowlisted session auto-resume plugin", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

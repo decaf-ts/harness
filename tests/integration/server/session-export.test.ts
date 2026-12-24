@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { request, serverUrl, type JsonResponse } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-session-export-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-session-export-home-"));
@@ -16,7 +17,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 interface SessionView {
   sessionId: string;

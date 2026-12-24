@@ -10,6 +10,7 @@ import {
   newReport,
   submitReport,
 } from "../../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 const NOW = Date.UTC(2026, 0, 1, 9, 0, 0);
 

@@ -24,6 +24,7 @@ import {
   serverUrl,
   toolsOf,
 } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-server-workspace-"));
 const patchDirectory = mkdtempSync(join(tmpdir(), "harness-server-patch-"));
@@ -112,7 +113,7 @@ export const bundles = [precedenceBundle];
   );
 }
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 describe("harness server integration: base profile, patch overlay and plugin toggles", () => {
   const reporter = installReporter("integration-server-profiles-patch");

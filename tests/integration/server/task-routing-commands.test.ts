@@ -7,6 +7,7 @@ import { allPluginDirs, request, serverUrl, type JsonResponse } from "./server-s
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { CommandError } from "../../../src/backend/plugins/commands/errors";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-routing-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-routing-home-"));
@@ -20,7 +21,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS_TEST_ROUTE_SECRET = ENV_SECRET;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface TaskView {
   id: string;

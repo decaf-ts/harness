@@ -21,6 +21,7 @@ import {
   PROVIDERS_PLUGIN,
   providersPluginDirectory,
 } from "./providers-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-providers-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-providers-home-"));
@@ -40,7 +41,7 @@ for (const key of Object.keys(process.env)) {
 }
 process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS = "PROVIDERS_TEST_KEY";
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface ProviderView {
   id: string;

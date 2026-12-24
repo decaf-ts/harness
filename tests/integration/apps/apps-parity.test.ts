@@ -24,8 +24,9 @@ import {
   type AppsParityTranscript,
 } from "./scenario";
 import { SDK_PROTOCOL_VERSION, SDK_SERVER_NAME } from "../../../src/backend/sdk/protocol";
+import { describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(600_000);
+vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
 // Service appends are INFO-loud; keep the parity run quiet and deterministic.
 process.env.LEVEL = "error";

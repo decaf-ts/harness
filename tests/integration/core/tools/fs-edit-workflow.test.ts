@@ -21,6 +21,7 @@ import {
   tempDir,
   toolCall,
 } from "../../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: filesystem tools and str_replace through a real ToolRegistry", () => {
   const reporter = installReporter("integration-fs-edit-workflow");

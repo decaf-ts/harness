@@ -18,8 +18,9 @@ import {
   SDK_SERVER_NAME,
   SdkVersionMismatchError,
 } from "../../../src/backend/sdk/protocol";
+import { describe, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const ROOT = resolve(__dirname, "../../..");
 const BUILT_SERVER = resolve(ROOT, "lib/cjs/backend/sdk/server.cjs");

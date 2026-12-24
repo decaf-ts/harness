@@ -9,6 +9,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-root-ws-"));
 // The default layout: the data root sits inside the workspace.
@@ -19,7 +20,7 @@ process.env.HARNESS__GUARD = "ask";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 delete process.env.HARNESS__SANDBOX__MODE;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: tools never write the server's own data", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

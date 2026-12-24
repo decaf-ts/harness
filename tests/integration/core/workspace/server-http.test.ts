@@ -17,6 +17,7 @@ import {
   serverUrl,
   waitForSseFrame,
 } from "../../server/server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-workspace-http-ws-"));
 const dataRoot = mkdtempSync(join(tmpdir(), "harness-workspace-http-data-"));
@@ -34,7 +35,7 @@ process.env.HARNESS__ATTACHMENTS__ROOT = join(
   "attachments"
 );
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 const bootOptions = {
   persistence: { adapter: "fs" as const, root: dataRoot, alias: "saa-2625-workspace-http" },

@@ -11,6 +11,7 @@ import {
 } from "../../unit/core/tools/support";
 import { postJson, putJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const RUNNERS_PLUGIN = "@decaf-ts/harness-runners";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-runners-ws-"));
@@ -25,7 +26,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface AuthView {
   state: string;

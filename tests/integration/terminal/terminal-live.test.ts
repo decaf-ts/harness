@@ -19,8 +19,14 @@ import {
   resetTerminalServices,
 } from "../../unit/plugins/terminal/support";
 import { bootHarnessFromLib } from "../server/terminal-server-support";
-import { postJson, request, serverUrl } from "../server/server-support";
+import {
+  postJson,
+  request,
+  resetHarnessProcessState,
+  serverUrl,
+} from "../server/server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const POSIX = process.platform !== "win32";
 let nodePtyAvailable: boolean;
@@ -37,7 +43,7 @@ if (!nodePtyAvailable) {
 }
 const describeLive = nodePtyAvailable && POSIX ? describe : describe.skip;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 class CapturingSink implements TerminalStreamSink {
   readonly events: TerminalStreamEvent[] = [];
@@ -339,7 +345,7 @@ describeLive("terminal live service with real shells", () => {
     const backend = (live as any).overrides.backend as NodePtyBackend;
     const pids: number[] = [];
     const original = backend.spawn.bind(backend);
-    jest.spyOn(backend, "spawn").mockImplementation(async (spec) => {
+    vi.spyOn(backend, "spawn").mockImplementation(async (spec) => {
       const session = await original(spec);
       pids.push(session.pid as number);
       return session;
@@ -386,7 +392,7 @@ describeLive("terminal live service with real shells", () => {
       command: "",
     });
     const moved = mkdtempSync(join(tmpdir(), "terminal-live-moved-"));
-    jest
+    vi
       .spyOn(live as any, "resolveFolder")
       .mockResolvedValue({ root: moved, workspaceId: "other" });
     client("look3");
@@ -407,7 +413,7 @@ describeLive("terminal live service with real shells", () => {
       a: mkdtempSync(join(tmpdir(), "terminal-live-a-")),
       b: mkdtempSync(join(tmpdir(), "terminal-live-b-")),
     };
-    jest
+    vi
       .spyOn(live as any, "resolveFolder")
       .mockImplementation(async (...found: any[]) => ({
         root: roots[found[0]] ?? workspaceRoot,
@@ -570,6 +576,7 @@ describeLive("terminal live routes over HTTP", () => {
   }
 
   beforeAll(async () => {
+    resetHarnessProcessState();
     setEnv("HARNESS__AUTH__TOKEN", TOKEN);
     setEnv("HARNESS__LLM__PROVIDER", "mock");
     setEnv("HARNESS__GUARD", "auto");

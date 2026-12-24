@@ -4,8 +4,9 @@ import { existsSync } from "node:fs";
 import { spawn, type ChildProcess } from "node:child_process";
 import { resolve } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(240000);
+vi.setConfig({ testTimeout: 240000, hookTimeout: 240000 });
 
 const ROOT = resolve(__dirname, "../../..");
 const LAUNCHER = resolve(ROOT, "bin/harness.cjs");

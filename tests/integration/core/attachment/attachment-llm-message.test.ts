@@ -16,6 +16,7 @@ import type {
   LlmResponse,
 } from "../../../../src/backend/core/llm/LlmService";
 import { AttachmentService } from "../../../../src/backend/core/attachment/AttachmentService";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";

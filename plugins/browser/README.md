@@ -188,14 +188,14 @@ their own `IBrowserFeed` through `[feed]`.
 ## Verification
 
 - Typecheck plugin: `npx tsc -p plugins/browser/tsconfig.json --noEmit`
-- Shared unit tests: `NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="tests/unit/plugins/browser"`
+- Shared unit tests: `npx vitest run tests/unit/plugins/browser`
 - Helper specs: `npx vitest run plugins/browser/src/ui/helpers --cache=false`
 - Frontend app typecheck: `./node_modules/.bin/tsc -p src/frontend/tsconfig.app.json --noEmit --rootDir src`
   (`tsconfig.app.json` and `tsconfig.browser-app.json` map `@decaf-ts/harness-browser/ui` to its sources).
 - Angular specs: `npm run test:frontend -- "../../../plugins/browser/src/ui/**/*.spec.ts"` (the paths
   are relative to `src/frontend/src`)
 - Server tests: `npm --prefix plugins/browser run build`, then
-  `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks" npx jest --testPathPatterns="tests/integration/server/browser-plugin" --runInBand`.
+  `NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" npx vitest run tests/integration/server/browser-plugin --no-file-parallelism`.
   `browser-plugin-real-chrome` drives an installed browser and passes without one;
   `browser-plugin-real-install` downloads the real build only with `BROWSER_REAL_INSTALL=1`.
 - Visual verification (worktree dev server on 127.0.0.1:4320, `/home?browserFixture=1`, expanded

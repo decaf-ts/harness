@@ -18,6 +18,7 @@ import {
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { postJson, request, serverUrl } from "./server-support";
 import { createCreatorWithAiFixture } from "./creator-with-ai-fixture";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-creator-routes-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-creator-routes-home-"));
@@ -68,7 +69,7 @@ let fixtureCleanup: (() => void) | undefined;
 const previousKey = process.env[WITH_AI_KEY_ENV];
 const previousEnabled = process.env[WITH_AI_ENABLED_ENV];
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 function bootCreator(
   overrides: Partial<HarnessBootstrapOptions> = {}

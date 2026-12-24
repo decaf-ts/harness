@@ -18,6 +18,7 @@ import {
   JobRegistry,
   createCommandSpec,
 } from "@decaf-ts/integrations";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const OUTPUT_SCRIPT =
   "console.log('first'); setTimeout(() => console.log('second'), 150)";

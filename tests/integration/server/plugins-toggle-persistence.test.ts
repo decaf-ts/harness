@@ -21,8 +21,10 @@ import {
   UNLISTED_PLUGIN,
   postJson,
   request,
+  resetHarnessProcessState,
   serverUrl,
 } from "./server-support";
+import { afterAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-toggle-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-toggle-home-"));
@@ -42,18 +44,20 @@ const previousPluginEnv = new Map(
 );
 for (const key of MANAGED_PLUGIN_ENV) delete process.env[key];
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 /**
- * Boots a genuinely cold harness: resets the Jest module registry first so the
- * decaf `Service` registry (and therefore the `PluginLoaderService` singleton)
- * is recreated, exactly like a process restart. That is what makes a
- * patch-file round trip meaningful instead of reading leftover in-memory state.
+ * Boots a genuinely cold harness: clears the live service instances and the
+ * adapter and repository caches, then resets the module registry so the decaf
+ * `Service` registry (and therefore the `PluginLoaderService` singleton) is
+ * recreated, exactly like a process restart. That is what makes a patch-file
+ * round trip meaningful instead of reading leftover in-memory state.
  */
 async function coldBoot(
   options: HarnessBootstrapOptions
 ): Promise<HarnessServer> {
-  jest.resetModules();
+  resetHarnessProcessState();
+  vi.resetModules();
   const [fixtureModels, unlistedModels] = await Promise.all([
     import("./fixtures/plugins/harness-fixture-plugin/models"),
     import("./fixtures/plugins/harness-fixture-plugin-unlisted/models"),

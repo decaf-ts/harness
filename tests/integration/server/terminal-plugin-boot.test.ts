@@ -16,6 +16,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-terminal-boot-"));
@@ -25,7 +26,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 interface RawResponse {
   status: number;

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { DeliverableService } from "../../../../src/backend/core/deliverables/DeliverableService";
 import { PresentTool } from "../../../../src/backend/core/tools/builtin/present.tool";
 import type { ToolOutput } from "../../../../src/backend/core/tools/Tool";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SESSION_ID = "session-deliverable-integration";
 

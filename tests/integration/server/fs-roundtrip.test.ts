@@ -17,6 +17,7 @@ import {
   sessionsApi,
   type SessionsApiLike,
 } from "./server-support";
+import { afterAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-server-workspace-"));
 const dataRoot = mkdtempSync(join(tmpdir(), "harness-server-data-"));
@@ -24,7 +25,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(40000);
+vi.setConfig({ testTimeout: 40000, hookTimeout: 40000 });
 
 const bootOptions = {
   persistence: { adapter: "fs" as const, root: dataRoot, alias: "saa-1785-fs" },

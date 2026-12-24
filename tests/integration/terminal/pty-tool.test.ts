@@ -12,8 +12,9 @@ import {
   pollUntil,
   toolContext,
 } from "./support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-jest.setTimeout(30_000);
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 describePosix("PtyTool over the PTY runtime", () => {
   const sessionId = "pty-tool-session";

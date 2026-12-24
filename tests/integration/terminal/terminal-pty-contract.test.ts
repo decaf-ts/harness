@@ -8,8 +8,9 @@
  */
 import { PtyError } from "@decaf-ts/integrations";
 import { createTerminalPty, describePosix, pollUntil } from "./support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-jest.setTimeout(30_000);
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 describePosix("TerminalPtyService PTY parity integration", () => {
   let service: ReturnType<typeof createTerminalPty>;

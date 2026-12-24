@@ -10,8 +10,9 @@ import {
   isRunning,
   type FakeClaude,
 } from "./fixtures/fake-claude";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(180000);
+vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
 const SECRET = "the-secret-value-of-the-user";
 

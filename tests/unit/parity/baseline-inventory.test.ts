@@ -494,12 +494,14 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     ).scripts;
     expect(scripts).toEqual(
       expect.objectContaining({
-        "test:unit": expect.stringContaining("jest"),
-        "test:integration": expect.stringContaining("jest"),
-        "test:all": expect.stringContaining("jest"),
+        "test:unit": expect.stringContaining("vitest"),
+        "test:integration": expect.stringContaining("vitest"),
+        "test:all": expect.stringContaining("vitest"),
         "parity:contract": expect.stringContaining("vitest"),
       })
     );
+    expect(scripts["test:unit"]).toContain("jest");
+    expect(scripts["test:all"]).toContain("jest");
   });
 
   it("test-support: records each pre-existing baseline failure with its suite and command", () => {

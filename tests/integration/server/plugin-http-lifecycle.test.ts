@@ -20,6 +20,7 @@ import { removeDir } from "../../unit/core/tools/support";
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { PLUGIN_FIXTURES_ROOT } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const FIXTURE_PLUGIN = "harness-http-lifecycle-fixture";
 const CONTROLLER_PATH = "/http-lifecycle/controller";
@@ -39,7 +40,7 @@ process.env.HARNESS__HOME = harnessHome;
 // (plugin registerRoute responses bypassing `enableCors`) is observable.
 process.env.HARNESS__CORS__ORIGINS = CORS_ORIGIN;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: plugin HTTP lifecycle (SAA-3565)", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

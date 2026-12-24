@@ -3,11 +3,12 @@ import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
 import { bootBrowser, browserHome, libService } from "./browser-plugin-support";
 import { putJson, request, serverUrl } from "./server-support";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 const home = browserHome();
 const root = join(home, "data");
 
-jest.setTimeout(90_000);
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 afterAll(() => removeDir(home));
 

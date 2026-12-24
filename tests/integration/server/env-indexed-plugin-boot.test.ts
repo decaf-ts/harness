@@ -19,6 +19,7 @@ import {
   serverUrl,
   toolsOf,
 } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 /**
  * The live-boot regression only configures plugins through the indexed env
@@ -50,7 +51,7 @@ process.env.PLUGINS__ENABLED__0 = FIXTURE_PLUGIN;
 
 installFixtureModels();
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 describe("harness server integration: indexed-form env plugin boot (SAA-1848 PoC regression)", () => {
   const reporter = installReporter("integration-server-env-indexed-plugin-boot");

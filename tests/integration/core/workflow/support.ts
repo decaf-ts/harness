@@ -9,6 +9,8 @@ import "../../../../src/backend/core/cost/CostService";
 import type { WorkflowService } from "../../../../src/backend/core/workflow/WorkflowService";
 import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
 import type { CostService } from "../../../../src/backend/core/cost/CostService";
+import { vi } from "vitest";
+import type { Mock } from "vitest";
 
 const SERVICE_KEYS = [
   "harness-workflows",
@@ -155,7 +157,7 @@ export function stubLlm(text = "llm-output") {
   return {
     provider: "deepseek",
     modelName: "deepseek-chat",
-    stream: jest.fn(async (_request: unknown, onChunk: any) => {
+    stream: vi.fn(async (_request: unknown, onChunk: any) => {
       onChunk({ type: "text-delta", text });
       return {
         message: { id: "m", role: "assistant", content: text },
@@ -168,10 +170,10 @@ export function stubLlm(text = "llm-output") {
 }
 
 export function stubCost(): {
-  record: jest.Mock;
+  record: Mock;
 } {
   return {
-    record: jest.fn((input: any) => ({
+    record: vi.fn((input: any) => ({
       totalCost: 0.25,
       inputCost: 0.1,
       outputCost: 0.15,

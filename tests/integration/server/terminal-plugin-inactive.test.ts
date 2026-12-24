@@ -15,6 +15,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
 const workspaceRoot = mkdtempSync(
@@ -26,7 +27,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 describe("harness server integration: terminal plugin stays disabled when not allowlisted", () => {
   const reporter = installReporter("integration-server-terminal-inactive");

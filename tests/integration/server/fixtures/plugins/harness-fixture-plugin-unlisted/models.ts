@@ -8,7 +8,7 @@ import {
 } from "@decaf-ts/decorator-validation";
 
 /**
- * Global key the plain-ESM bundle reads to find the Jest-transformed model.
+ * Global key the plain-ESM bundle reads to find the test-transformed model.
  */
 export const UNLISTED_MODELS_GLOBAL = "__HARNESS_FIXTURE_UNLISTED_MODELS__";
 

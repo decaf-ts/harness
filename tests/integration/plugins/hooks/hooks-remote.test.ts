@@ -5,10 +5,11 @@ import { join } from "node:path";
 import { postJson, request } from "../../server/server-support";
 import { bootHarnessFromLib } from "../../server/terminal-server-support";
 import { HOOKS_PLUGIN } from "./hooks-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const WEBHOOK_PLUGIN = "@decaf-ts/harness-webhook";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-hooks-remote-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-hooks-remote-home-"));

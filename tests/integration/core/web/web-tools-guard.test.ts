@@ -22,6 +22,7 @@ import type {
   WebServiceLike,
 } from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
 import { WebSearchTool } from "../../../../src/backend/core/tools/builtin/web-search.tool";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("integration: web_fetch and web_search through the registry guard pipeline", () => {
   let workspaceRoot: string;

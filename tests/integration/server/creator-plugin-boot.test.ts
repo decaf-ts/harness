@@ -14,6 +14,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-creator-boot-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-creator-boot-home-"));
@@ -35,7 +36,7 @@ const previousAmbientKeys = new Map(
 );
 for (const name of AMBIENT_KEY_ENVS) delete process.env[name];
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 const CREATOR_PLUGIN = "@decaf-ts/harness-creator";
 const CREATOR_PLUGIN_DIRECTORY = realpathSync(

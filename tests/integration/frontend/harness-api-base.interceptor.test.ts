@@ -4,10 +4,11 @@ import "zone.js";
 import { HttpRequest, HttpResponse } from "@angular/common/http";
 import { firstValueFrom, of } from "rxjs";
 import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/services/harness-api-base.interceptor";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // `environment.ts` is generated from the developer's env file, so its API host changes per machine.
 // Without an `api` section the client falls back to its own default, which is what this suite pins.
-jest.mock("../../../src/frontend/src/environments/environment", () => ({
+vi.mock("../../../src/frontend/src/environments/environment", () => ({
   Environment: {},
 }));
 

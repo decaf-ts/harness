@@ -22,6 +22,7 @@ import {
   GIT_PLUGIN,
 } from "./git-server-support";
 import { PollGuard } from "../../../plugins/git/src/backend/poll-guard";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const TOKEN = "git-branches-token";
 const rootDir = mkdtempSync(join(tmpdir(), "harness-git-branches-"));
@@ -34,7 +35,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__SANDBOX__MODE = "workspace-write";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = rootDir;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface LibTool {
   name: string;

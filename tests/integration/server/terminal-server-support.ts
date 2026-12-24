@@ -7,11 +7,11 @@ import type {
  * Boots the harness from the built `lib/esm` tree.
  *
  * The terminal plugin is a real ESM package (`"type": "module"`) whose bundle
- * imports Nest/for-nest decorators. Booting the CJS `src` tree under ts-jest
- * loads a second copy of those packages, so the plugin controller's DI tokens
- * differ from the harness module's providers. Booting the ESM `lib` tree keeps
- * one module instance for both sides -- the same shape production runs -- while
- * still exercising the real plugin loader, server, controllers, and adapters.
+ * imports Nest/for-nest decorators. Booting the `src` tree through the test
+ * transform loads a second copy of those packages, so the plugin controller's DI
+ * tokens differ from the harness module's providers. Booting the ESM `lib` tree
+ * keeps one module instance for both sides -- the same shape production runs --
+ * while still exercising the real plugin loader, server, controllers, and adapters.
  */
 export async function bootHarnessFromLib(
   options: HarnessBootstrapOptions

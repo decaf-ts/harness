@@ -9,8 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { allPluginDirs, putJson, request } from "../../server/server-support";
 import { bootHarnessFromLib, libService } from "../../server/terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const PLUGIN = "@decaf-ts/harness-workflow";
 const home = mkdtempSync(join(tmpdir(), "harness-workflow-off-"));

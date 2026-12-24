@@ -21,6 +21,7 @@ import {
 } from "../../../src/backend/core/llm/LlmService";
 import type { SessionEvent } from "../../../src/shared/session/models";
 import { EchoTool } from "./fixtures/echo.tool";
+import { afterEach, beforeEach, describe } from "vitest";
 
 function installReporter(suite: string): TestReporter {
   const reporter = new TestReporter(suite);

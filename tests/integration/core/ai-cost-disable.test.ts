@@ -16,6 +16,7 @@ import { CostService } from "../../../src/backend/core/cost/CostService";
 import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
 import { aiBundle } from "../../../src/backend/plugins/builtin/ai.bundle";
 import type { BundleContext } from "../../../src/backend/plugins/types";
+import { afterEach, beforeEach, describe } from "vitest";
 
 const MODEL = "mock-model";
 

@@ -3,8 +3,9 @@ import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { executeRun } from "../../../src/backend/cli";
+import { describe, expect, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 async function suppressStdout<T>(work: () => Promise<T>): Promise<T> {
   const originalOut = process.stdout.write;
@@ -20,7 +21,7 @@ describe("integration: headless executeRun (mock provider + RAM persistence)", (
   void itReportsOnFailure(
     "echoes the mock text, reports a stop finish reason and durable events without opening a port",
     async () => {
-      const listen = jest.spyOn(net.Server.prototype, "listen");
+      const listen = vi.spyOn(net.Server.prototype, "listen");
       try {
         const alias = `harness-cli-headless-${randomUUID()}`;
         const outcome = await suppressStdout(() =>

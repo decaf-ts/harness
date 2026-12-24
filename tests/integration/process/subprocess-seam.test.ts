@@ -2,8 +2,9 @@ import { ProcessManager } from "@decaf-ts/integrations";
 import { SubprocessService } from "../../../src/backend/core/tools/SubprocessService";
 import { Tool } from "../../../src/backend/core/tools/Tool";
 import type { ToolExecutionContext, ToolOutput } from "../../../src/backend/core/tools/Tool";
+import { describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 const SEAM_SCRIPT = [
   'process.stdout.write("seam-stdout-0123456789-ABCDEFGHIJ");',

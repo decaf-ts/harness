@@ -16,8 +16,9 @@ import {
   ACP_PROTOCOL_VERSION,
   ACP_SERVER_NAME,
 } from "../../../src/backend/acp/protocol";
+import { describe, it, vi } from "vitest";
 
-jest.setTimeout(180000);
+vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
 const ROOT = resolve(__dirname, "../../..");
 const BUILT_SERVER = resolve(ROOT, "lib/cjs/backend/acp/server.cjs");
@@ -79,7 +80,7 @@ interface RawFlowResult {
 function driveRawStdio(): Promise<RawFlowResult> {
   const child = spawn(process.execPath, ["-e", STDIO_BOOTSTRAP], {
     cwd: ROOT,
-    // Jest keeps its own copy of the environment: without it the child reads the home of the user.
+    // The runner's setup sets a private HARNESS__HOME: the child inherits it or reads the home of the user.
     env: { ...process.env },
     stdio: ["pipe", "pipe", "pipe"],
   });

@@ -21,6 +21,7 @@ import {
   MODLENS_TOOL,
   type LibToolRegistry,
 } from "./modlens-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-modlens-inactive-"));
 
@@ -28,7 +29,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: modlens stays inactive when not allowlisted", () => {
   const reporter = installReporter("integration-server-modlens-inactive");

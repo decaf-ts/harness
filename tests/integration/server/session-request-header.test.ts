@@ -19,6 +19,7 @@ import {
   type SessionsApiLike,
 } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-request-header-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-request-header-home-"));
@@ -28,7 +29,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 function installReporter(suite: string): TestReporter {
   const reporter = new TestReporter(suite);

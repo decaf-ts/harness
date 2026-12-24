@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { cliServices, executeRun, withCliRuntime } from "../../../src/backend/cli";
 import type { SessionEvent } from "../../../src/shared/session/models";
+import { describe, expect, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 async function suppressStdout<T>(work: () => Promise<T>): Promise<T> {
   const originalOut = process.stdout.write;

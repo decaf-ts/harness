@@ -12,6 +12,7 @@ import {
   toolCall,
 } from "../../unit/core/tools/support";
 import { bootHarness, toolsOf } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 delete process.env.HARNESS__GUARD;
 delete process.env.HARNESS__GUARD__MODE;
@@ -20,7 +21,7 @@ const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-guard-ask-workspace-")
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 describe("harness server integration: guard fails closed by default", () => {
   const reporter = installReporter("integration-server-guard-fail-closed");

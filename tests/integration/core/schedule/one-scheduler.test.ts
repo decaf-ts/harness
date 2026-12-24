@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ScheduleService } from "../../../../src/backend/core/schedule/ScheduleService";
 import { otherProcess } from "../session/other-process";
+import { afterAll, describe, expect, test } from "vitest";
 
 const NOW = Date.UTC(2026, 0, 1, 9, 0, 0);
 
@@ -21,7 +22,7 @@ describe("integration: one scheduler per data root", () => {
   const services: ScheduleService[] = [];
 
   async function harness(alias: string) {
-    const loaded = otherProcess();
+    const loaded = await otherProcess();
     const sessions = new loaded.SessionLogService();
     await sessions.initialize({ adapter: "fs", alias, root });
     const schedules = new loaded.ScheduleService();

@@ -14,6 +14,7 @@ import {
   request,
   serverUrl,
 } from "../../server/server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const repoRoot = process.cwd();
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-hierarchy-live-ws-"));
@@ -48,7 +49,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(180000);
+vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
 type SessionEventLike = {
   type: string;

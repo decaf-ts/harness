@@ -59,6 +59,7 @@ export default defineConfig({
     globals: true,
     include: [
       "tests/unit/**/*.test.ts",
+      "tests/integration/**/*.test.ts",
       "tests/parity/**/*.test.ts",
     ],
     exclude: [
@@ -66,6 +67,14 @@ export default defineConfig({
       "**/.claude/**",
       "**/upstream/**",
     ],
+    server: {
+      deps: {
+        // Built outputs under `lib/esm` load natively, as the plugin entries
+        // that import them do; one module instance keeps their class
+        // identity and Decaf metadata shared with the plugin loader.
+        external: [/[\\/]lib[\\/]esm[\\/]/],
+      },
+    },
     setupFiles: ["tests/vitest.setup.ts"],
     globalSetup: ["tests/vitest.global-setup.ts"],
     // Jest defaults: `testTimeout` also bounds hooks there.

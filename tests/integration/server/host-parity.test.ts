@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { bootHarness, request, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const HOST_ENV_KEYS = [
   "HARNESS__HOST__MODE",

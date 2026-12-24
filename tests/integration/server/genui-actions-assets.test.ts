@@ -18,6 +18,7 @@ import {
   libSessions,
   libSessionsApi,
 } from "./genui-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-genui-actions-"));
 const assetRoot = mkdtempSync(join(tmpdir(), "harness-genui-assets-"));
@@ -29,7 +30,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: genui action relay and engine asset route", () => {
   const reporter = installReporter("integration-server-genui-actions-assets");

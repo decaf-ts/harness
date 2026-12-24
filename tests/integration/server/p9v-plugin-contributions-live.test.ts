@@ -12,6 +12,7 @@ import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { allPluginDirs } from "./server-support";
 import { P9V_ROWS, type P9VRow } from "./fixtures/p9v-plug-rows";
 import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * SAA-3802 — live e2e for the 121 residual P9-V `PLUG-*` contribution rows.
@@ -105,7 +106,7 @@ if (LLM_LIVE) {
 }
 if (WITH_AI_KEY) process.env.CREATOR__WITH_AI__KEY = WITH_AI_KEY;
 
-jest.setTimeout(600_000);
+vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
 interface CatalogueEntry {
   surface: string;

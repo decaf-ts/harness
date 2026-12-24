@@ -5,11 +5,12 @@ import {
   type LibMockLlmService,
 } from "../../server/workflow-server-support";
 import { postJson, request, serverUrl } from "../../server/server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 interface AgentView {
   id: string;

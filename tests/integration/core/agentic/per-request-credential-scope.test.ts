@@ -13,6 +13,7 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
+import { afterEach, beforeEach, describe } from "vitest";
 
 function installReporter(suite: string): TestReporter {
   const reporter = new TestReporter(suite);

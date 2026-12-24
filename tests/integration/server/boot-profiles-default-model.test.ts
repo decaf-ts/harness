@@ -10,6 +10,7 @@ import {
   removeDir,
   submitReport,
 } from "../../unit/core/tools/support";
+import { afterAll, describe, vi } from "vitest";
 
 const homeRoot = mkdtempSync(join(tmpdir(), "harness-boot-profiles-home-"));
 const patchDirectory = mkdtempSync(join(tmpdir(), "harness-boot-profiles-patch-"));
@@ -18,7 +19,7 @@ process.env.HARNESS__HOME = homeRoot;
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 
-jest.setTimeout(40000);
+vi.setConfig({ testTimeout: 40000, hookTimeout: 40000 });
 
 interface Failure {
   code?: number;

@@ -19,6 +19,7 @@ import {
   WORKFLOW_PLUGIN,
   type CatalogBody,
 } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-plugins-v2-baseline-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-plugins-v2-home-"));
@@ -28,7 +29,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: plugin loader v2 baseline parity", () => {
   const reporter = installReporter("integration-server-plugins-v2-baseline");

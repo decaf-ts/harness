@@ -16,8 +16,9 @@ import {
   bootWebhookServer,
   postWebhook,
 } from "./webhook-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const home = mkdtempSync(join(tmpdir(), "harness-webhook-off-"));
 const previous = { home: process.env.HARNESS__HOME, user: process.env.HOME, secret: process.env[WEBHOOK_SECRET_ENV] };

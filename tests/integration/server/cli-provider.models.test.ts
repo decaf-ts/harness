@@ -5,8 +5,9 @@ import { removeDir } from "../../unit/core/tools/support";
 import { postJson, putJson, request } from "./server-support";
 import { startServer, type ServerLife } from "./providers-driver-support";
 import { EMPTY_SEARCH_PATH, installFakeClaude, type FakeClaude } from "./fixtures/fake-claude";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(180000);
+vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
 describe("the models and the quota of a CLI, in the built server", () => {
   let root: string;

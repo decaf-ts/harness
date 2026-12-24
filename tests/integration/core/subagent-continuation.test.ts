@@ -14,6 +14,7 @@ import {
   submitReport,
   tempDir,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: continued subagent child survives a restart", () => {
   const reporter = installReporter(

@@ -9,6 +9,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-escalation-ws-"));
 const TOKEN = "escalation-human-token";
@@ -20,7 +21,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__APPROVAL__TOKEN = TOKEN;
 delete process.env.HARNESS__SANDBOX__MODE;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 const WIDER = {
   sandbox_permissions: "danger-full-access",

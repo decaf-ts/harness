@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { describe, expect, it } from "vitest";
 
 const I18N_DIR = path.join(__dirname, "..", "..", "..", "src", "frontend", "src", "assets", "i18n");
 

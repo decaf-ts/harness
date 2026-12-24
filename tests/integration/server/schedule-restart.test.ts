@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarness, toolsOf } from "./server-support";
+import { afterAll, describe, expect, test, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-schedule-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-schedule-home-"));
@@ -13,7 +14,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 const tool = (name: string) =>
   toolsOf().get(name) as {

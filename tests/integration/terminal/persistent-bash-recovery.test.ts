@@ -37,8 +37,9 @@ import {
   describePosix,
   toolContext,
 } from "./support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-jest.setTimeout(40_000);
+vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
 
 /** Build the real harness PTY runtime (portable shell backend). */
 function realPtyRuntime(): PtyRuntimeLike {

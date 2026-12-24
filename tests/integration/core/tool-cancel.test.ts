@@ -22,8 +22,9 @@ import {
   submitReport,
   toolCall,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe, vi } from "vitest";
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 function deferred<T>(): {
   promise: Promise<T>;

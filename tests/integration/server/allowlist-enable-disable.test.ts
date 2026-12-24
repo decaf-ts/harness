@@ -22,6 +22,7 @@ import {
   serverUrl,
   toolsOf,
 } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-allowlist-enable-")
@@ -32,7 +33,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 installFixtureModels();
 installUnlistedModels();
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 describe("harness server integration: allowlist boot plus explicit operator toggles", () => {
   const reporter = installReporter("integration-server-allowlist-enable");

@@ -17,6 +17,7 @@ import {
 } from "./server-support";
 import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-symmetry-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-symmetry-home-"));
@@ -30,7 +31,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(240000);
+vi.setConfig({ testTimeout: 240000, hookTimeout: 240000 });
 
 interface RealPlugin {
   name: string;

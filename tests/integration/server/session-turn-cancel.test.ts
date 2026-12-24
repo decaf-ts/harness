@@ -22,6 +22,7 @@ import {
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-turn-cancel-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-turn-cancel-home-"));
@@ -31,7 +32,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 function installReporter(suite: string): TestReporter {
   const reporter = new TestReporter(suite);

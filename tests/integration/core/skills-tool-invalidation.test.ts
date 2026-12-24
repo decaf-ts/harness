@@ -30,6 +30,7 @@ import {
   toolCall,
   waitFor,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: tool writes invalidate the skill catalog through the base bundle observer", () => {
   const reporter = installReporter("integration-skills-tool-invalidation");
@@ -123,7 +124,7 @@ describe("integration: tool writes invalidate the skill catalog through the base
         effects.push(dispose);
       },
     };
-    baseBundle.register(context);
+    await baseBundle.register(context);
 
     const session = await sessions.createSession({ title: "skill writes" });
     sessionId = session.sessionId;

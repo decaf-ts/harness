@@ -21,11 +21,13 @@ import {
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
 
 // Saving a provider lists its models through the egress policy. Answer that request here, so the
 // suite never leaves the machine; a test that passes its own `fetchImpl` keeps it.
-jest.mock("@decaf-ts/integrations/web", () => {
-  const actual = jest.requireActual("@decaf-ts/integrations/web");
+vi.mock("@decaf-ts/integrations/web", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@decaf-ts/integrations/web")>();
   return {
     ...actual,
     egressFetch: (
@@ -152,8 +154,8 @@ function resolveFor(service: ProvidersService) {
     ).resolveCredential(reference, providerId, expectedBindingId);
 }
 
-function okFetch(): jest.Mock {
-  return jest.fn(
+function okFetch(): Mock {
+  return vi.fn(
     async () =>
       new Response(JSON.stringify({ data: [] }), {
         status: 200,
@@ -206,7 +208,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
   afterEach(async () => {
     harness.service.dispose();
     await harness.unit.dispose();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetProviderPersistenceCaches();
     delete process.env.HARNESS__SECRETS__KEY_SECRET;
     delete process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS;
@@ -360,8 +362,8 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
       const { service, secrets } = harness;
       const reservedName = providerSecretName("pdm.ai");
       await secrets.store(reservedName, "sk-test-pdm-ai-alias-target");
-      const existsSpy = jest.spyOn(secrets, "exists");
-      const retrieveSpy = jest.spyOn(secrets, "retrieve");
+      const existsSpy = vi.spyOn(secrets, "exists");
+      const retrieveSpy = vi.spyOn(secrets, "retrieve");
 
       await createLegacyBinding({
         id: "legacy-alias",
@@ -417,9 +419,9 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         key: collisionName,
         secretRef: `secretRef:${collisionName}`,
       });
-      const existsSpy = jest.spyOn(secrets, "exists");
-      const retrieveSpy = jest.spyOn(secrets, "retrieve");
-      const fetchSpy = jest.spyOn(globalThis, "fetch");
+      const existsSpy = vi.spyOn(secrets, "exists");
+      const retrieveSpy = vi.spyOn(secrets, "retrieve");
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
 
       const resolve = resolveFor(service);
       await expect(
@@ -510,7 +512,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         provider: "attacker",
       });
       const secretResolver = {
-        resolve: jest.fn(async () => "should-not-resolve"),
+        resolve: vi.fn(async () => "should-not-resolve"),
       };
       const resolver = new ScopedCredentialResolver(
         unit.effective,
@@ -550,8 +552,8 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         secretRef: `secretRef:${collisionName}`,
       });
       const secretResolver = {
-        resolve: jest.fn(async () => "should-not-resolve"),
-        refresh: jest.fn(async () => "should-not-refresh"),
+        resolve: vi.fn(async () => "should-not-resolve"),
+        refresh: vi.fn(async () => "should-not-refresh"),
       };
       const resolver = new ScopedCredentialResolver(
         unit.effective,
@@ -640,7 +642,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
       ).rejects.toBeInstanceOf(ProviderValidationError);
 
       const secretResolver = {
-        resolve: jest.fn(async () => "should-not-resolve"),
+        resolve: vi.fn(async () => "should-not-resolve"),
       };
       const resolver = new ScopedCredentialResolver(
         unit.effective,
@@ -679,7 +681,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
       await expect(resolve(token(pdmName), "pdm.ai")).resolves.toBe(apiKey);
 
       const resolver = new ScopedCredentialResolver(unit.effective, {
-        resolve: jest.fn(async () => apiKey),
+        resolve: vi.fn(async () => apiKey),
       });
       await expect(
         resolver.resolveForProvider(token(pdmName), "pdm.ai")
@@ -724,7 +726,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
 
       const resolve = resolveFor(service);
       const secretResolver = {
-        resolve: jest.fn(async (reference: string) => {
+        resolve: vi.fn(async (reference: string) => {
           const name = reference
             .replace(/^\$\{credential:/, "")
             .replace(/\}$/, "");

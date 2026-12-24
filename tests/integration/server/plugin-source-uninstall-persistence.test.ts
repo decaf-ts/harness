@@ -6,6 +6,8 @@ import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import type { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import type { PluginStatus } from "../../../src/backend/plugins/types";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { resetHarnessProcessState } from "./server-support";
 
 const base = mkdtempSync(join(tmpdir(), "harness-wp8-uninstall-int-"));
 const sourceRoot = join(base, "source");
@@ -29,7 +31,7 @@ const previousPluginEnv = new Map(
 );
 for (const key of MANAGED_PLUGIN_ENV) delete process.env[key];
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 function writeFixture(): void {
   mkdirSync(sourceDirectory, { recursive: true });
@@ -66,7 +68,8 @@ async function coldBoot(
   alias: string,
   enabledPlugins: string[]
 ): Promise<HarnessServer> {
-  jest.resetModules();
+  resetHarnessProcessState();
+  vi.resetModules();
   const { bootstrapHarnessServer } = await import(
     "../../../src/backend/server/bootstrap"
   );
