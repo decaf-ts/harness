@@ -16,7 +16,6 @@ const PENDING: Pending = {
     "public-api": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent"],
     "component-spec": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent", "DcfHarnessCommandsListComponent"],
   },
-  files: { "public-api": ["DcfHarnessFileEditorComponent", "DcfHarnessFilesExtrasComponent", "DcfHarnessFileFrameComponent", "HarnessWorkspaceFilesTab"] },
   providers: {
     "public-api": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
     "component-spec": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],

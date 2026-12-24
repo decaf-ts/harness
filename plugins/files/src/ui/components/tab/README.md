@@ -6,7 +6,7 @@ touching the component internals.
 ## What it is
 
 Host-agnostic workspace files navigator of the files plugin, exported as
-`@decaf-ts/harness-files/ui` from `plugins/files/src/ui/index.ts`. It renders a
+`@decaf-ts/harness-files/ui` from `plugins/files/src/ui/public-api.ts`. It renders a
 tree under a root row (name order with folders first, sort menu,
 chevrons, link marks, one state line per directory), a header with the search
 field, hidden-entry and rules controls, sort, refresh and the row menus,
