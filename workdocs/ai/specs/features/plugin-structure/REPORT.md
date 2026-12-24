@@ -41,10 +41,31 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 ## Tokens
 
 - planner: not available
+- implementer workspaces: not available
 
 ## S1 - workspaces
 
 ### Implementer
+
+Commits: `08ed9384` (owner approval in `plan.md`, `PLANNER-STATUS.md`), `43889f2b` (slice).
+
+Files:
+- `plugins/workspaces/AGENTS.md`: new, 33 lines.
+- `plugins/workspaces/README.md`: removed the claim that this plugin contributes the Files tab (`plugins/files` does); "harness core" owner of registry and files API corrected to "outside it".
+- `plugins/workspaces/src/backend/bundle.ts`: JSDoc of `workspacesBundle` corrected, no code change.
+- `tests/unit/structure/plugin-structure.test.ts`: `workspaces` out of `PENDING`.
+
+Proofs:
+- C1: both shell proofs exit 0 (`C1a ok`, `C1c ok`); run struct: `✓ every plugin of the folder follows the rules, but for the pending ones (1007 ms)`, `Tests: 111 passed, 111 total`.
+- `tests/unit/structure/` with `tests/unit/plugins/workspaces`: `Tests: 1 failed, 299 passed, 300 total`; the failure is the known `usage plugin structure > C48`.
+- Build: root `tsc`, frontend `tsc` app and spec, `eslint plugins/workspaces tests/unit/structure`: exit 0.
+
+No new spec, so no line was broken to see one red. Nothing in `src/ui/components/chat/` touched. `PARITY.md` searched for `workspaces`: the slice moves and renames nothing, nothing made stale.
+
+Flagged:
+- DECISION FLAGGED FOR REVIEW: `plugins/workspaces/src/backend/bundle.ts` (outside `Files to change`) got its JSDoc corrected vs leaving it and filing a ticket - the comment claimed a files inspector tab the bundle does not contribute, and the new guide would contradict it.
+
+Bugs filed: none. Simpler: one entry less in `PENDING`. Documented symbols: `workspacesBundle`.
 
 ### Reviewer
 
