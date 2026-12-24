@@ -1,0 +1,42 @@
+# Voice 5c verification
+
+**Verdict**: FAIL
+**Proofs**: `proofs.md` at 80a8caa9; the groups run again at 2b8e8f5a (server 89 pass)
+**Verifier**: independent sub-agent (author != verifier)
+
+"Broken by hand" means that the code was changed so the claim is false, and the test was seen to fail.
+
+## Checks
+
+| Check | Test | Holds |
+| --- | --- | --- |
+| C1 | `voice-settings.test.ts` `P1 has no automatic mode` | yes - broken by hand (stored `auto` kept) |
+| C2 | `voice-transcription.test.ts` `P2 falls to the browser and to no other engine` | yes - broken by hand (first usable engine taken). It also fixes `noModel` for a downloaded model that is not active: see the first finding |
+| C3 | `voice-transcription.test.ts` `P3 leaves Portuguese to the browser` | yes - broken by hand (`pt-BR` not split; the application before the chosen language; no language taken as unknown; the tag not validated) |
+| C4 | `voice-transcription.test.ts` `P4 uses the browser after an engine that failed` | yes - broken by hand (nothing left out; `504` not left out; the settings not asking again). `remote` left out on a `504` falls only in `N7 gives a long recording more time` |
+| C5 | `voice-transcription.test.ts` `P5 saves the remote engine without an address` | yes - read |
+| C6 | `VoiceLayoutModel.spec.ts` `P6 tells the language of the application` | yes - broken by hand (no `locale` in the transcription; the section, then the button, deaf to a change of language) |
+| C7 | `VoiceLayoutModel.spec.ts` `P7 lists five engines` | yes - exact list, in order |
+| C8 | `VoiceLayoutModel.spec.ts` `P8 says why the browser is used` | yes - broken by hand (the reason taken from each of the three places; no question after a failure of the test, then of the chat) |
+| C9 | `VoiceLayoutModel.spec.ts` `P9 dictates with the browser in its place` | yes - broken by hand (the chat, then the test, recording with the chosen engine) |
+| C10 | `VoiceLayoutModel.spec.ts` `P10 says when nothing can recognise` | yes - exact text in the two places |
+
+## Findings
+
+| Finding | Evidence | Fix | Closed |
+| --- | --- | --- | --- |
+| Major: with Whisper chosen, a model that was downloaded but not activated still shows "O modelo não está instalado. Usando o reconhecimento do navegador." under the engine, in the test and in the tooltip. The sentence is false, and the user who just downloaded it is not told to press "Ativar" | `resolver.ts` `whisper: !whisperModel ? "noModel"`, also true for an empty `whisperModel`. Temporary server test: `downloaded: modelReady(turbo)=true engineReady=true resolved=browser fallback=voice.engine.noModel`; `activated: resolved=whisper`. Temporary screen test, the real resolver behind the fake server: the row reads "Ativar Remover" while the three places say that the model is not installed | a reason of its own when no model is active, for example `noActiveModel`, "Nenhum modelo do Whisper está ativo. Baixe ou ative um em Modelos.", in the two languages; the case in P2 with the model ready and `whisperModel` empty | |
+
+## Notes, not refusing
+
+- `models.component.ts` `active` and `activate`: with the browser or OpenAI chosen, a Whisper model reads "Ativo" and has no "Ativar"; pressing "Ativar" there changes no
+  engine. The base has it and the models card is out of scope. Without `auto` the rule can be: active only with `backend: "whisper"`, and activating always chooses Whisper.
+- The message of a failed engine is English inside a Portuguese sentence; the Portuguese reason follows it in the tooltip.
+- Two rules no test holds: the language of a browser is not part of what clears a failed engine (`resolver.ts`, `installs`), and the answer about
+  another engine is ignored (`settings.service.ts`, `current`). Both are right at HEAD; breaking them leaves every test green.
+
+## Own examples
+
+- New row in Portuguese: browser, with the reason in the three places. English chosen: for-os. OpenAI with no address: browser, with its reason.
+- Questions of the status: 0 while idle, 0 for three keys typed and not committed, 3 for one saved change (1 of the section, 2 of the button of the chat).
+- A key typed before the address is refused with the address (`400`, type it again); address and key together are saved. A server that gives no answer: `504`, and it stays the engine.
