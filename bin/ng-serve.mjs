@@ -12,6 +12,8 @@
  * 2. Build what is missing or older than its source (`bin/stale-builds.mjs`: the
  *    plugin SDK, the server, then each plugin), naming each part; a failed build
  *    exits 1 and starts nothing. `environment.ts` is put back after each build.
+ *    A build that failed or was cut (SIGINT, SIGTERM) leaves its outputs dated 0,
+ *    so the next start builds that part again.
  *    Skipped with `--no-build`.
  * 3. Resolve the API port (`HARNESS__PORT` from the environment or the loaded
  *    env file, default 3080) and the web dev-server port
@@ -44,6 +46,7 @@ import {
   readFileSync,
   readlinkSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
@@ -416,22 +419,39 @@ function clearAngularCache(directories) {
 
 /**
  * Build each part whose build is missing or old. The build of the server patches `environment.ts`
- * with its own values, so the file is put back. A failed build exits 1.
- * @returns {void}
+ * with its own values, so the file is put back however the build ends. A build that failed or was
+ * cut by SIGINT or SIGTERM dates the outputs of the part 0, as `tsc` writes them even when it
+ * fails: the next start builds it again. A failure or a cut exits 1.
+ * @returns {Promise<void>}
  */
-function buildStale() {
+async function buildStale() {
   const environment = join(root, "src", "frontend", "src", "environments", "environment.ts");
+  let cut = false;
+  // The listeners keep this process alive on a cut, so it can clean up after the build.
+  const onSignal = () => (cut = true);
+  const signals = ["SIGINT", "SIGTERM"];
+  for (const signal of signals) process.on(signal, onSignal);
   for (const part of buildParts(root)) {
     if (!isStale(part)) continue;
     console.log(`harness: building ${part.name} (missing or older than its source)`);
     const saved = existsSync(environment) ? readFileSync(environment) : null;
-    const { status } = spawnSync("npm", part.args, { cwd: root, stdio: "inherit" });
+    const child = spawn("npm", part.args, { cwd: root, stdio: "inherit" });
+    // A signal sent to this process only still has to end the build.
+    const forward = (signal) => child.kill(signal);
+    for (const signal of signals) process.on(signal, forward);
+    const status = await new Promise((done) => {
+      child.on("error", () => done(1));
+      child.on("close", done);
+    });
+    for (const signal of signals) process.off(signal, forward);
     if (saved) writeFileSync(environment, saved);
-    if (status !== 0) {
-      console.error(`harness: the build of ${part.name} failed; nothing was started`);
+    if (status !== 0 || cut) {
+      for (const output of part.outputs) if (existsSync(output)) utimesSync(output, 0, 0);
+      console.error(`harness: the build of ${part.name} ${cut ? "was cut" : "failed"}; nothing was started`);
       process.exit(1);
     }
   }
+  for (const signal of signals) process.off(signal, onSignal);
 }
 
 let skipBuild = false;
@@ -473,7 +493,7 @@ console.log(`harness: using env file ${envFile}`);
  */
 async function main() {
   // First: a failed build must not cost the server that is running.
-  if (!skipBuild) buildStale();
+  if (!skipBuild) await buildStale();
 
   const envPath = join(root, envFile);
   const fileValues = existsSync(envPath)

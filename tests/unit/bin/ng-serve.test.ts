@@ -654,11 +654,13 @@ describe("ng-serve.mjs", () => {
   const NPM_STUB = `#!/bin/sh
 printf '%s\\n' "$*" >> "$NPM_LOG"
 printf 'left by the build' > src/frontend/src/environments/environment.ts
-if [ "$*" = "$NPM_FAIL" ]; then exit 2; fi
 case "$1" in
   --prefix) /bin/touch "$2/dist/index.js" ;;
   *) /bin/touch lib/index.js ;;
 esac
+# As plain tsc: the output is written, then the build fails or is cut.
+if [ "$*" = "$NPM_CUT" ]; then kill -TERM "$PPID"; /bin/sleep 1; fi
+if [ "$*" = "$NPM_FAIL" ]; then exit 2; fi
 `;
 
   const HOUR = 3_600_000;
@@ -719,6 +721,14 @@ esac
     }
     expect(built()).toEqual([]);
 
+    // Two outputs, one of them older than the source: built.
+    dated(project, "plugins/voice/package.json", -2, JSON.stringify({ main: "./dist/index.js", types: "./dist/index.d.ts" }));
+    dated(project, "plugins/voice/dist/index.d.ts", -3);
+    expect(built()).toEqual([voice]);
+    rmSync(join(project.dir, "plugins/voice/dist/index.d.ts"));
+    dated(project, "plugins/voice/package.json", -2, JSON.stringify({ main: "./dist/index.js" }));
+    dated(project, "plugins/voice/dist/index.js", -1);
+
     dated(project, "src/backend/a.ts", -0.5);
     const result = serve(project);
     expect(result.stdout).toContain("harness: building the server");
@@ -747,6 +757,12 @@ esac
     expect(builds(project)).toEqual(["run build"]);
     expect(existsSync(join(project.dir, "concurrently.log"))).toBe(false);
 
+    // The output the failed build wrote does not count: built again, failed again.
+    const again = serve(project, [], { NPM_FAIL: "run build" });
+    expect(again.status).not.toBe(0);
+    expect(builds(project)).toEqual(["run build"]);
+    expect(existsSync(join(project.dir, "concurrently.log"))).toBe(false);
+
     const skipped = serve(project, ["--no-build"]);
     expect(skipped.status).toBe(0);
     expect(builds(project).filter(Boolean)).toEqual([]);
@@ -759,6 +775,22 @@ esac
     dated(project, "lib/index.js", -1);
     expect(serve(project).status).toBe(0);
     expect(environmentOf(project)).toContain("LoggedEnvironment.accumulate");
+  });
+
+  it("S9 puts environment.ts back and builds again after a cut", async () => {
+    const project = await builtProject();
+    dated(project, "src/shared/a.ts", -0.5);
+    const environment = join(project.dir, "src", "frontend", "src", "environments", "environment.ts");
+    writeFileSync(environment, "before the build");
+
+    const cut = serve(project, [], { NPM_CUT: "run build" });
+    expect(cut.status).not.toBe(0);
+    expect(cut.stderr).toContain("the build of the server was cut");
+    expect(environmentOf(project)).toBe("before the build");
+    expect(existsSync(join(project.dir, "concurrently.log"))).toBe(false);
+
+    expect(serve(project, ["--no-patch"]).status).toBe(0);
+    expect(builds(project)).toEqual(["run build"]);
   });
 
   it("skips Chrome when HARNESS__OPEN_BROWSER is false", async () => {
