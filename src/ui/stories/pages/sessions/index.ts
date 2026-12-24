@@ -6,6 +6,7 @@
 import type { MockSession } from '../session-fixture';
 import { bugFix } from './bug-fix';
 import { customerRegistration } from './customer-registration';
+import { longConversation } from './long-conversation';
 import { mapAndDiagrams } from './map-and-diagrams';
 import { projectPlan } from './project-plan';
 import { salesReport } from './sales-report';
@@ -25,4 +26,5 @@ export const SESSIONS: readonly MockSession[] = [
   waitingForPermission,
   mapAndDiagrams,
   withProblems,
+  longConversation,
 ];
