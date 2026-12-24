@@ -238,7 +238,9 @@ const BROKEN: [Rule, string, Files][] = [
 /** Plugins that are right without having everything. */
 const RIGHT: [string, Files][] = [
   ["everything in place", {}],
-  ["a cast on what @uislot takes", { [LAYOUT]: layouts(INNER, "@uislot(DemoHeadModel) override top!: string; @uislot(PartComponent as any) override main!: string;") }],
+  ["a cast on what @uislot takes", {
+    [`${P}/src/ui/layout/WideModel.ts`]: `${SCREEN_DATA} @uilayout("ngx-decaf-section", 1) @model() export class WideModel extends DemoLayoutModel { @uislot(DemoHeadModel as any) override top!: string; }`,
+  }],
   ["ui left out by include", { [`${P}/tsconfig.json`]: '{ "include": ["src/index.ts", "src/shared", "src/backend"] }' }],
   ["ui left out by a glob", { [`${P}/tsconfig.json`]: '{ "include": ["src"], "exclude": ["src/ui/**/*.ts"] }' }],
   ["a backend model closed by a call", {
@@ -281,6 +283,11 @@ describe("the structure of a plugin", () => {
       expect([plugin, file, fix].every(Boolean)).toBe(true);
       expect(line).toBeGreaterThan(0);
     }
+  });
+
+  it("asks for a literal when the selector is in a const", () => {
+    const [problem] = problemsOf({ [`${PART}.ts`]: component().replace('selector: "ngx-decaf-harness-demo-part"', "selector: SELECTOR") });
+    expect(problem?.fix).toContain("write the selector as a literal");
   });
 
   it("has a proof for every rule", () => {
