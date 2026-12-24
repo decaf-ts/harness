@@ -20,8 +20,8 @@ Draws the `popover` node of Gen UI: a text that opens a panel with an explanatio
 - **Hover:** the panel opens under the pointer without taking the focus, and closes 150 ms after the pointer leaves the
   trigger and the panel. Opened by keyboard focus, it stays until the focus leaves. A click only opens, so that the tap of a
   touch screen does not close what its own focus opened.
-- **Closing:** Escape, the close button, a click outside, or the focus going elsewhere. Escape closes only this panel: the
-  event goes no further. The focus returns to the trigger, unless the user has it out of the popover, as in the composer.
+- **Closing:** Escape, the close button, a click outside, or the focus going elsewhere. Escape closes only the last opened panel:
+  the event goes no further. The focus returns to the trigger, unless the user has it out of the popover, as in the composer.
 - **Placement** (`position.ts`): the asked side when the panel fits, else the opposite one; at the sides of a narrow screen,
   over or under. It stays 12 px inside the viewport, and a panel that fits nowhere is cut and scrolls.
 - The panel follows its trigger on every frame while it is open: scroll inside shadow roots and text that streams above send

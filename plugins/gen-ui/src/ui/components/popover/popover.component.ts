@@ -16,6 +16,8 @@ import { genuiPopoverTheme } from './theme';
 
 /** Time the pointer has to go from the trigger to the panel. */
 const LEAVE_DELAY = 150;
+/** The open panels of the page, the last opened at the end: Escape closes only that one. */
+const opened: HTMLElement[] = [];
 
 /**
  * @description Draws the `popover` node: a text that opens a panel with an explanation
@@ -104,8 +106,9 @@ export class DcfHarnessGenUiPopoverComponent implements IDecafComponent {
     this.open.set(true);
   }
 
-  protected handlePointerLeave(): void {
-    if (!this.hover() || !this.open()) return;
+  protected handlePointerLeave(event: PointerEvent): void {
+    // A finger always leaves when it is lifted, before the click of its own tap.
+    if (!this.hover() || !this.open() || event.pointerType === 'touch') return;
     clearTimeout(this.leaving);
     this.leaving = setTimeout(() => {
       if (!this.byFocus && !this.panel()?.nativeElement.contains(document.activeElement)) this.close();
@@ -145,7 +148,7 @@ export class DcfHarnessGenUiPopoverComponent implements IDecafComponent {
     // Without the Popover API the panel is still fixed over the page, but a parent may cut it.
     if (typeof panel.showPopover === 'function') panel.showPopover();
     const handleKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || opened.at(-1) !== panel) return;
       // Only this panel closes, not the dialog around it, and the running turn goes on.
       event.preventDefault();
       event.stopPropagation();
@@ -154,6 +157,7 @@ export class DcfHarnessGenUiPopoverComponent implements IDecafComponent {
     const handleOutside = (event: MouseEvent): void => {
       if (!event.composedPath().includes(this.root().nativeElement)) this.close();
     };
+    opened.push(panel);
     document.addEventListener('keydown', handleKey, true);
     document.addEventListener('click', handleOutside, true);
     let frame = 0;
@@ -180,6 +184,7 @@ export class DcfHarnessGenUiPopoverComponent implements IDecafComponent {
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(this.leaving);
+      opened.splice(opened.indexOf(panel), 1);
       document.removeEventListener('keydown', handleKey, true);
       document.removeEventListener('click', handleOutside, true);
     };

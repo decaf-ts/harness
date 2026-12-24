@@ -148,13 +148,23 @@ describe('DcfHarnessGenUiPopoverComponent', () => {
     expect(isOpen(fixture)).toBe(false);
   });
 
-  it('opens by touch in hover mode: the tap opens and does not close it again', () => {
+  it('opens by a tap in hover mode and stays open after the finger is lifted, also at a second tap', () => {
+    vi.useFakeTimers();
     const fixture = mount({ trigger: 'hover' });
-    pointer(slot(fixture, 'root')!, 'pointerenter', 'touch');
-    expect(isOpen(fixture)).toBe(false);
-    button(fixture).focus();
-    button(fixture).click();
+    const root = slot(fixture, 'root')!;
+    // Some touch browsers never focus a button, so the click alone has to open it.
+    const tap = (): void => {
+      pointer(root, 'pointerenter', 'touch');
+      pointer(root, 'pointerleave', 'touch');
+      button(fixture).click();
+      vi.advanceTimersByTime(1000);
+    };
+    tap();
     expect(isOpen(fixture)).toBe(true);
+    tap();
+    expect(isOpen(fixture)).toBe(true);
+    outside.click();
+    expect(isOpen(fixture)).toBe(false);
   });
 
   it.each(['click', 'hover'])('closes a %s popover on Escape, alone, with the focus back on the button', (trigger) => {
@@ -172,6 +182,20 @@ describe('DcfHarnessGenUiPopoverComponent', () => {
 
     expect(escape().defaultPrevented).toBe(false);
     document.removeEventListener('keydown', heard);
+  });
+
+  it('closes the last opened of two on Escape, then the other', () => {
+    const first = mount();
+    const second = mount({ trigger: 'hover' });
+    button(first).click();
+    expect(isOpen(first)).toBe(true);
+    pointer(slot(second, 'root')!, 'pointerenter');
+    expect(isOpen(second)).toBe(true);
+
+    escape();
+    expect([isOpen(first), isOpen(second)]).toEqual([true, false]);
+    escape();
+    expect(isOpen(first)).toBe(false);
   });
 
   it('leaves the focus where the user is writing when Escape closes a hovered popover', () => {
@@ -225,6 +249,27 @@ describe('DcfHarnessGenUiPopoverComponent', () => {
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
     }
+  });
+
+  it('follows its trigger while it is open, and cuts a panel taller than the room', async () => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100);
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(500, 400, 60, 20));
+    const fixture = mount({ placement: 'bottom' });
+    button(fixture).click();
+    expect(isOpen(fixture)).toBe(true);
+    const panel = slot(fixture, 'panel')!;
+    expect([panel.style.top, panel.style.maxHeight]).toEqual(['428px', '']);
+
+    // No event tells it: the page scrolled, or text above the block arrived.
+    rect.mockReturnValue(new DOMRect(500, 300, 60, 20));
+    await vi.waitFor(() => expect(panel.style.top).toBe('328px'));
+
+    height.mockReturnValue(420);
+    rect.mockReturnValue(new DOMRect(500, 390, 60, 20));
+    await vi.waitFor(() => expect(panel.style.maxHeight).toBe('370px'));
   });
 
   it('stops following the trigger and listening when it is destroyed open', () => {
