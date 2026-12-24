@@ -128,6 +128,19 @@ interface AttachmentView {
   url: string;
 }
 
+interface GenuiActionReceipt {
+  accepted: true;
+  sessionId: string;
+  name: string;
+  queuedAt: number;
+}
+
+const GENUI_ACTION_SOURCE = 'plugin:@decaf-ts/harness-genui';
+
+function isPlainPayload(value: unknown): value is Record<string, unknown> | unknown[] {
+  return Array.isArray(value) || (value !== null && typeof value === 'object');
+}
+
 const SETTINGS_SECTIONS: readonly SettingsSectionView[] = [
   { pluginId: 'browser', id: 'browser.settings', title: 'Browser', description: 'Browser launch, viewport, approval, time and output limits.', order: 5, enabled: true },
   { pluginId: 'genui', id: 'genui.settings', title: 'Gen UI', description: 'Configure generative UI rendering and validation.', order: 6, enabled: true },
@@ -271,6 +284,7 @@ export class WorkspaceMockServer extends MockServer {
       ...this.terminalRoutes(),
       ...this.openWithRoutes(),
       ...this.budgetRoutes(),
+      ...this.genuiRoutes(),
     ];
   }
 
@@ -1573,5 +1587,61 @@ export class WorkspaceMockServer extends MockServer {
       },
     ];
   }
-}
+  private genuiRoutes(): MockRoute[] {
+    return [
+      {
+        method: 'POST',
+        pattern: /^\/genui\/actions$/,
+        handler: (_match, context) => this.relayGenuiAction(context),
+      },
+      {
+        method: 'GET',
+        pattern: /^\/genui\/assets\/([^/]+)$/,
+        handler: () => json({ message: 'The mock environment does not ship the GenUI engine assets' }, 404),
+      },
+    ];
+  }
 
+  /**
+   * Relays one rendered-component action the way `GenuiActionService` does: it appends
+   * the durable `genui/action` event, then enqueues the `[genui-action]` message through
+   * the base message route so the same live turn runs and answers.
+   */
+  private async relayGenuiAction(context: MockRouteContext): Promise<unknown> {
+    const body = recordOf(context.body);
+    const sessionId = textOf(body['sessionId']).trim();
+    const name = textOf(body['name']).trim();
+    if (!sessionId || !name) return json({ message: 'A genui action requires a sessionId and a name' }, 400);
+    if (!this.sessionRow(sessionId)) return json({ message: 'Session not found' }, 404);
+    if (body['payload'] !== undefined && !isPlainPayload(body['payload'])) {
+      return json({ message: 'A genui action payload must be a JSON object or array' }, 400);
+    }
+    const payload = body['payload'] ?? {};
+    const specId = textOf(body['specId']);
+    const blockId = textOf(body['blockId']);
+    const seq = this.sessionEventsOf(sessionId).length;
+    this.appendEvent(sessionId, {
+      id: `${sessionId}:${seq}`,
+      sessionId,
+      seq,
+      type: 'genui/action',
+      payload: {
+        sessionId,
+        name,
+        payload,
+        ...(specId ? { specId } : {}),
+        ...(blockId ? { blockId } : {}),
+        source: GENUI_ACTION_SOURCE,
+      },
+      ts: Date.now(),
+    });
+    const message = `[genui-action] ${name}\n${JSON.stringify(payload, null, 2)}`;
+    await this.fetch(`${this.apiBase}/sessions/${encodeURIComponent(sessionId)}/messages`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ content: message }),
+    });
+    const receipt: GenuiActionReceipt = { accepted: true, sessionId, name, queuedAt: Date.now() };
+    return receipt;
+  }
+}
