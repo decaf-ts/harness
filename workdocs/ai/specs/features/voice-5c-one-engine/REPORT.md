@@ -78,6 +78,19 @@ TypeScript files; `npm run build` and `npm run build:plugins` (then `environment
 For the owner to know: with `browser` or `remote` chosen, an activated Whisper model is marked active but not used
 (the models card is out of scope).
 
+## Fix round after verification (`64676321`)
+
+- Whisper with no active model answers `noActiveModel`; `noModel` stays for an active model that is not on disk.
+- The model health row shows only for Whisper and Parakeet (C32 now chooses Whisper).
+- A Whisper model reads as active only while Whisper is chosen; "Activate" always chooses it. This replaces the note above
+  about `browser` and `remote`.
+- A failed local engine answers `voice.engine.failed:<engine>:<detail>` (status unchanged); the screen writes it in the
+  language of the application. New tests in `voice-models.test.ts` and `VoiceLayoutModel.spec.ts`; C12, P2, P4, C13 adjusted.
+- DECISION FLAGGED FOR REVIEW: after a failed engine the chat tooltip is that sentence alone (it already says the browser
+  takes over) vs also the C8 form "<reason> Using the recognition of the browser.", which returns at the next press.
+- Proofs at `64676321`: see `proofs.md`. Voice server 90/90, screen 141/141, integration and raw body 10/10, types, lint,
+  `build` and `build:plugins`.
+
 ## Not verified
 
 No browser, real microphone, real engine, FFmpeg install or remote server, and no look at the screen (light, dark,
