@@ -286,6 +286,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     return badge.trim().length > 0 ? badge : null;
   });
   private readonly composer = viewChild(DcfHarnessChatComposerComponent);
+  /** Transcript of the open conversation, asked to follow the latest message when the composer sends. */
+  private readonly conversationView = viewChild(DcfHarnessChatConversationComponent);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private appliedInsertId = 0;
   /** Reference chips of the open conversation. */
@@ -584,6 +586,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     const blocks = [text, ...sent.map((chip) => chip.reference.text)];
     try {
       await this.host().sendMessage(blocks.filter(Boolean).join("\n\n"), staged, interrupt);
+      this.conversationView()?.followLatest();
       for (const { writer, reference } of sent) {
         if (this.composerInsert.readReference(key, writer) !== reference) continue;
         reference.remove?.();

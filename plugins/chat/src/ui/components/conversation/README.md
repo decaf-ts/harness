@@ -31,16 +31,20 @@ The `download` output emits the filename and the generated markdown.
   reflects the streaming state in `aria-busy`.
 - The empty state renders while `isEmpty()` is true (no messages and not running); the projected
   `chatConversationEmpty` slot sits above the optional default message.
-- `autoscroll` follows new content unless the reader scrolled above `scrollThreshold`. A
-  `ResizeObserver` on the content wrapper keeps a transcript at the end when content grows after
-  render (charts, images, fonts); while scrolled up it never pulls the reader back and raises the
-  `unread` mark instead. Reaching the end, clicking the jump button or sending a user message
-  clears the mark and resumes following. A replaced message list (session switch or history load)
-  resets both `scrolledUp` and `unread` without treating the history as unread.
-- The jump button renders in flow at the right edge above the composer: an arrow (`chevron-down`)
-  with an unread dot when new assistant content arrived, and the kit `dots` glyph with a soft
-  pulse and accent colour while `running()`. The accessible name reflects each state
-  (`new_messages_jump_to_latest`, `answering_jump_to_latest`).
+- `autoscroll` follows new content unless the reader moved `scrollTop` upward away from
+  `scrollThreshold`; growth alone never stops following. A `ResizeObserver` on the content wrapper
+  and the transcript keeps a following transcript at the end when content grows after render
+  (charts, images, fonts) or the transcript box shrinks (approval card, taller composer); while
+  scrolled up it never pulls the reader back and never marks unread.
+- `unread` is raised only when the last message is assistant and its visible text arrives or
+  grows (`streaming`/`pending` flags and non-text parts do not count). Reaching the end, clicking
+  the jump button or calling `followLatest()` (the composer send action) clears the mark and
+  resumes following. A replaced message list (session switch or history load) resets both
+  `scrolledUp` and `unread` without treating the history as unread.
+- The jump button renders in flow at the right edge above the composer: stacked arrow
+  (`chevron-down`) and unread dot, and the kit `dots` glyph stacked in the same box with the
+  accent colour and a pulse that is present only while `running()`. The accessible name reflects
+  each state (`new_messages_jump_to_latest`, `answering_jump_to_latest`).
 - `handleDownloadTranscript` emits `{ filename, markdown }`: `downloadText` wins over the
   `agentChatTranscriptMarkdown` generation of `messages`, and the object URL is revoked after the
   download click.

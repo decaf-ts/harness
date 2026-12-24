@@ -26,7 +26,7 @@
           name="more"
           [size]="20"
           data-slot="scroll-dots"
-          [className]="t.scrollDots + ' ' + (running() ? 'opacity-100' : 'opacity-0')"
+          [className]="t.scrollDots + ' ' + (running() ? 'animate-pulse motion-reduce:animate-none opacity-100' : 'opacity-0')"
         />
       </span>
       @if (!running() && unread()) {

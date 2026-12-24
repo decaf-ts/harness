@@ -33,16 +33,6 @@ import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { chatConversationTheme } from './theme';
 import type { IChatConversationTheme } from './theme';
 
-/** Snapshot of one rendered message used to tell an appended/grown message from a replaced history. */
-interface MessageSignature {
-  /** Message id. */
-  id: string;
-  /** Message role. */
-  role: AgentChatMessageView['role'];
-  /** Content, parts and streaming flags serialized for change detection. */
-  value: string;
-}
-
 /** Scrollable transcript container: renders the message list, empty state, configurable scroll-to-bottom affordance, and optional transcript download (markdown export). */
 @Dynamic()
 @Component({
@@ -121,9 +111,12 @@ export class DcfHarnessChatConversationComponent
   });
 
   private scrollPending = false;
-  private previousSignatures: MessageSignature[] = [];
+  private previousFirstId: string | null = null;
+  private previousLast: AgentChatMessageView | null = null;
   private resizeObserver?: ResizeObserver;
   private lastScrollHeight = 0;
+  private lastClientHeight = 0;
+  private lastScrollTop = 0;
 
   constructor() {
     effect(() => {
@@ -146,14 +139,17 @@ export class DcfHarnessChatConversationComponent
     this.scrollToBottom();
   }
 
-  /** Starts watching the transcript content for size changes that happen after render. */
+  /** Starts watching the transcript content and the transcript box for size changes that happen after render. */
   ngAfterViewInit(): void {
     const transcript = this.transcript()?.nativeElement;
     const content = this.transcriptContent()?.nativeElement;
     if (!transcript || !content || typeof ResizeObserver === 'undefined') return;
     this.lastScrollHeight = transcript.scrollHeight;
-    this.resizeObserver = new ResizeObserver(() => this.handleContentResize());
+    this.lastClientHeight = transcript.clientHeight;
+    this.lastScrollTop = transcript.scrollTop;
+    this.resizeObserver = new ResizeObserver(() => this.handleTranscriptResize());
     this.resizeObserver.observe(content);
+    this.resizeObserver.observe(transcript);
   }
 
   /** Stops watching the transcript content. */
@@ -162,13 +158,25 @@ export class DcfHarnessChatConversationComponent
     this.resizeObserver = undefined;
   }
 
-  /** Tracks whether the container is scrolled away from the bottom; reaching it clears the unread mark. */
+  /**
+   * Tracks whether the reader scrolled away from the bottom.
+   * @summary Only an upward scroll of `scrollTop` stops following, so content growth between two
+   * frames never turns it off; reaching the bottom clears the unread mark.
+   * @param event - Scroll event of the transcript.
+   * @return {void}
+   */
   handleScroll(event: Event): void {
     const element = event.target as HTMLElement;
-    const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-    const up = distance > this.scrollThreshold();
-    this.scrolledUp.set(up);
-    if (!up) this.unread.set(false);
+    const top = element.scrollTop;
+    const movedUp = top < this.lastScrollTop - 1;
+    this.lastScrollTop = top;
+    const distance = element.scrollHeight - top - element.clientHeight;
+    if (distance <= this.scrollThreshold()) {
+      this.scrolledUp.set(false);
+      this.unread.set(false);
+      return;
+    }
+    if (movedUp) this.scrolledUp.set(true);
   }
 
   /** Scrolls the transcript to the newest message. */
@@ -176,80 +184,95 @@ export class DcfHarnessChatConversationComponent
     const element = this.transcript()?.nativeElement;
     if (!element) return;
     element.scrollTop = element.scrollHeight;
+    this.lastScrollTop = element.scrollTop;
     this.scrolledUp.set(false);
     this.unread.set(false);
   }
 
   /**
+   * @description Resumes following the newest message after the user sends a message
+   * @summary Called from the composer send action, never inferred from message ids: a followed
+   * turn can add a user message of another sender.
+   * @return {void}
+   */
+  followLatest(): void {
+    this.scrolledUp.set(false);
+    this.unread.set(false);
+    if (this.autoscroll()) this.scrollPending = true;
+    this.scrollToBottom();
+  }
+
+  /**
    * Updates follow and unread state from the new messages.
    * @summary A replaced list (session switch or history load) resets to the end without marking
-   * unread; a new user message resumes following; assistant content that arrives or grows while
-   * the reader is scrolled up raises the unread mark instead of pulling the transcript.
+   * unread. Only the last message is compared, and only its visible assistant text, so layout
+   * changes or streaming/pending flags do not mark unread. Assistant text that arrives or grows
+   * while the reader is scrolled up raises the unread mark; follow resumes from the composer send
+   * action ({@link followLatest}), reaching the end, or the jump button.
    * @param messages - Messages currently rendered.
    * @param running - Whether the assistant is answering.
    * @param autoscroll - Whether the transcript follows new content automatically.
    * @return {void}
    */
   private syncMessages(messages: AgentChatMessageView[], running: boolean, autoscroll: boolean): void {
-    const previous = this.previousSignatures;
-    const previousIds = new Set(previous.map((entry) => entry.id));
-    const next = messages.map((message) => this.signatureOf(message));
-    const replaced = previous.length > 0 && !messages.some((message) => previousIds.has(message.id));
-    if (previous.length === 0 || replaced) {
+    const previousFirst = this.previousFirstId;
+    const previousLast = this.previousLast;
+    const previousLastId = previousLast?.id;
+    const replaced =
+      previousFirst !== null &&
+      !(
+        messages.some((message) => message.id === previousFirst) &&
+        (previousLastId === undefined || messages.some((message) => message.id === previousLastId))
+      );
+    if (previousFirst === null || replaced) {
       this.scrolledUp.set(false);
       this.unread.set(false);
       if (autoscroll) this.scrollPending = true;
-      this.previousSignatures = next;
-      return;
+    } else {
+      const last = messages[messages.length - 1];
+      const grown = last?.role === 'assistant' && this.assistantGrew(last, previousLast);
+      if (grown) {
+        if (this.scrolledUp()) this.unread.set(true);
+        else if (autoscroll) this.scrollPending = true;
+      } else if (!this.scrolledUp() && running && autoscroll) {
+        this.scrollPending = true;
+      }
     }
-    const previousById = new Map(previous.map((entry) => [entry.id, entry]));
-    const userSent = messages.some((message) => message.role === 'user' && !previousById.has(message.id));
-    const assistantChanged = messages.some((message) => {
-      if (message.role !== 'assistant') return false;
-      const before = previousById.get(message.id);
-      return !before || before.value !== this.signatureOf(message).value;
-    });
-    this.previousSignatures = next;
-    if (userSent) {
-      this.scrolledUp.set(false);
-      this.unread.set(false);
-      if (autoscroll) this.scrollPending = true;
-      return;
-    }
-    if (assistantChanged) {
-      if (this.scrolledUp()) this.unread.set(true);
-      else if (autoscroll) this.scrollPending = true;
-      return;
-    }
-    if (!this.scrolledUp() && running) {
-      if (autoscroll) this.scrollPending = true;
-    }
+    this.previousFirstId = messages[0]?.id ?? null;
+    this.previousLast = messages[messages.length - 1] ?? null;
   }
 
-  /** Keeps the transcript at the end on content growth, or marks unread when the reader is scrolled up. */
-  private handleContentResize(): void {
+  /** Whether an assistant message now shows more text than the one before, or new text. */
+  private assistantGrew(current: AgentChatMessageView, previous: AgentChatMessageView | null): boolean {
+    const text = (current.content ?? '').trim();
+    if (!text) return false;
+    const before =
+      previous && previous.id === current.id && previous.role === 'assistant'
+        ? (previous.content ?? '').trim()
+        : '';
+    return text !== before;
+  }
+
+  /**
+   * Keeps a following transcript at the end on late layout changes.
+   * @summary Content growth (charts, images, fonts) and a shorter transcript box (approval card,
+   * taller composer) scroll back to the end while following; a scrolled-up reader is never moved
+   * and is never marked here. The unread mark comes from visible assistant text only.
+   * @return {void}
+   */
+  private handleTranscriptResize(): void {
     const transcript = this.transcript()?.nativeElement;
     if (!transcript) return;
     const height = transcript.scrollHeight;
-    if (height <= this.lastScrollHeight) {
-      this.lastScrollHeight = height;
-      return;
-    }
+    const client = transcript.clientHeight;
+    const grew = height > this.lastScrollHeight;
+    const shrank = client < this.lastClientHeight;
     this.lastScrollHeight = height;
-    if (this.scrolledUp()) {
-      this.unread.set(true);
-    } else if (this.autoscroll()) {
+    this.lastClientHeight = client;
+    if (this.scrolledUp()) return;
+    if ((grew || shrank) && this.autoscroll()) {
       this.scrollToBottom();
     }
-  }
-
-  /** Serializes one message for change detection, including its streaming parts. */
-  private signatureOf(message: AgentChatMessageView): MessageSignature {
-    return {
-      id: message.id,
-      role: message.role,
-      value: `${message.content}|${JSON.stringify(message.parts ?? [])}|${message.streaming ? 1 : 0}|${message.pending ? 1 : 0}`,
-    };
   }
 
   /** Emits and saves the transcript as markdown. */

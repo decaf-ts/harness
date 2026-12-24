@@ -59,16 +59,16 @@ export const chatConversationTheme = {
   root: 'dcf-chat-conversation relative grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',
   transcript:
     'flex min-h-32 min-w-0 flex-col gap-2 overflow-y-auto p-3 scroll-smooth motion-reduce:scroll-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
-  content: 'flex min-h-full min-w-0 flex-1 flex-col gap-2',
+  content: 'flex min-w-0 flex-[1_0_auto] flex-col gap-2',
   empty: 'flex flex-1 items-center justify-center p-6 text-center',
   emptyMessage: 'm-0 max-w-xl text-sm text-[var(--dcf-harness-fg-muted)]',
   scroll:
     'dcf-touch-target relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-theme-sm focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
   scrollHost: 'flex w-full justify-end px-3 py-2',
   scrollIcon: 'relative inline-flex size-5 items-center justify-center',
-  scrollArrow: 'transition-opacity duration-150 ease-out motion-reduce:transition-none',
+  scrollArrow: 'absolute inset-0 transition-opacity duration-150 ease-out motion-reduce:transition-none',
   scrollDots:
-    'animate-pulse text-[var(--dcf-harness-color-brand-primary)] transition-opacity duration-150 ease-out motion-reduce:animate-none motion-reduce:transition-none',
+    'absolute inset-0 text-[var(--dcf-harness-color-brand-primary)] transition-opacity duration-150 ease-out motion-reduce:transition-none',
   unreadDot:
     'absolute right-1 top-1 size-3 rounded-[var(--dcf-harness-radius)] bg-[var(--dcf-harness-color-brand-primary)]',
   toolbar:
