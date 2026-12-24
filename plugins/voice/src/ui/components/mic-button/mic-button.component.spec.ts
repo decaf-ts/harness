@@ -243,9 +243,46 @@ describe("the voice mic button", () => {
     expect(mic().hasAttribute("aria-disabled")).toBe(false);
   });
 
+  const failure = () => new HarnessError("voice.engine.failed:parakeet:no cactus", "VoiceClientError", 503);
+
+  it("P8 says why the engine failed while the status is still being asked", async () => {
+    await mount();
+    transport.answer = failure();
+    await record();
+    transport.status = () => new Promise<VoiceStatusView>(() => undefined);
+    await stop();
+    expect(tooltip()).toContain("voice.engine.failed");
+  });
+
+  it("P8 keeps the sentence of a failed engine when the status request fails", async () => {
+    await mount();
+    transport.answer = failure();
+    await record();
+    transport.status = () => Promise.reject(new Error("offline"));
+    await stop();
+    await tick(5000);
+    expect(tooltip()).toContain("voice.engine.failed");
+  });
+
+  it("P8 an answer asked before the failure does not drop its sentence", async () => {
+    await mount();
+    transport.answer = failure();
+    await record();
+    let late!: (status: VoiceStatusView) => void;
+    transport.status = () => new Promise<VoiceStatusView>((resolve) => (late = resolve));
+    TestBed.inject(DcfHarnessVoiceSettingsService).installs.update((count) => count + 1);
+    await tick();
+    transport.status = () => Promise.reject(new Error("offline"));
+    await stop();
+    late(transport.statusView);
+    await tick();
+    expect(tooltip()).toContain("voice.engine.failed");
+    expect(live()).toContain("voice.engine.failed");
+  });
+
   it("P8 drops the sentence of a failed engine once it can be used again", async () => {
     await mount();
-    transport.answer = new HarnessError("voice.engine.failed:parakeet:no cactus", "VoiceClientError", 503);
+    transport.answer = failure();
     await record();
     transport.statusView = { ...transport.statusView, resolved: "browser", fallback: "voice.engine.unavailable" };
     await stop();
@@ -256,6 +293,7 @@ describe("the voice mic button", () => {
     TestBed.inject(DcfHarnessVoiceSettingsService).installs.update((count) => count + 1);
     await tick();
     expect(tooltip()).toBe("voice.mic.idle");
+    expect(live()).toBe("");
   });
 
   it("C15 is disabled with a reason", async () => {
