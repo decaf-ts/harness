@@ -61,6 +61,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer commands: not available
 - reviewer commands: not available
 - implementer chat: not available
+- reviewer chat: not available
 
 ## S1 - workspaces
 
@@ -564,6 +565,29 @@ Flagged decisions:
 Bugs filed: `BUG-24-12-2026-01` (double click on a folder never navigates), `BUG-24-12-2026-02` (markdown link ends at the first `)`). Documented symbols: none new (each spec has its module header). Simpler: one pending row less.
 
 ### Reviewer
+
+Verdict: **CHANGES REQUESTED** (head `45ca49e8`, one documentation commit after it: `4d482542`).
+
+Checks:
+
+- C45: passes; struct `Tests: 111 passed, 111 total`. C46 to C54: pass; run chat `Test Files 44 passed (44)`, `Tests 665 passed (665)`. C55: runs green, but does not prove its "no reply, no reply text" example (below).
+- Build: root `tsc`, frontend app and spec `tsc`, `eslint` (line of `checks.md`): all 0 (run through `rtk proxy`; the rtk wrapper picks another binary and prints false errors).
+- `tests/unit/structure/`: 1 failed, 284 passed (known `usage plugin structure > C48`).
+- `chat` left `PENDING`, no other entry changed; `plugin-rules.ts` and `plugins/voice` as in the base; no component source in the slice diff; `components/chat/README.md` and `theme.ts` untouched.
+- `code-reviewer` scripts: 80/100, approve with suggestions (only non-null assertions in specs). No sensitive data.
+
+Broken lines (all restored with `git checkout`): `at-file-picker` loading branch off, C48 red; `markdown` `[attr.start]="1"`, C49 red; `mic-button` `disabled = input(false)`, C52 red; `navigation` `aria-current` always `true`, C54 red.
+
+Refusing finding:
+
+- `navigation.component.spec.ts`, C55: no item has an empty `preview`, so "no reply, no reply text" (checks.md C55; the README says the card then shows only the title) is not asserted. Proof: in `navigation.component.html` changed `@if (item.preview) {` to `@if (true) {` and `{{ item.preview }}` to `{{ item.preview || item.title }}`, then run chat: `Test Files 44 passed (44)`, `Tests 665 passed (665)`. Required: C55 red. Fix: in C55, point at a mark whose `preview` is `''` and assert the card has the title and no `[data-slot="preview-text"]`.
+
+Notes:
+
+- DOC FIXED: `plugins/chat/src/ui/components/navigation/navigation.component.ts:35` - the class comment said the marks need two items; the host decides.
+- `BUG-24-12-2026-01` and `-02` filed and not fixed, as the slice requires.
+
+Flagged decisions for the owner: the three of the implementer stand (C47 pins nothing about double click; navigation draws from one mark; READMEs outside the file list). The second is now settled in the comment.
 
 ## S11 - providers
 
