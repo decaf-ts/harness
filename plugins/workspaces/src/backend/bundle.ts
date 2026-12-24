@@ -45,10 +45,9 @@ export function contribute(
 
 /**
  * @description Workspaces bundle.
- * @summary Contributes the workspaces page and the files inspector tab. The
- * workspace registry, files API, and branch coordination live in harness core
- * and DevOps integration; this plugin contributes the surfaces and keeps the
- * workspace settings.
+ * @summary Contributes the workspaces page and registers the settings model and
+ * its controller. The workspace registry, files API, and branch coordination live
+ * in harness core and DevOps integration.
  * @const workspacesBundle
  * @type {HarnessBundle}
  * @memberOf module:harness-workspaces

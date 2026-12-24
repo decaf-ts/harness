@@ -36,7 +36,6 @@ const PENDING: Pending = {
     "component-spec": ["DcfHarnessVoiceAccelerationComponent", "DcfHarnessVoiceCaptureTestComponent", "DcfHarnessVoiceHealthComponent", "DcfHarnessVoiceMicrophoneComponent", "DcfHarnessVoiceModelsComponent", "DcfHarnessVoiceRecognitionComponent", "DcfHarnessVoiceShortcutComponent", "DcfHarnessVoiceStateComponent"],
     "component-dynamic": ["DcfHarnessVoiceCaptureBarComponent"],
   },
-  workspaces: { agents: ["AGENTS.md"] },
 };
 
 type Files = Record<string, string | undefined>;

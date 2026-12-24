@@ -1,24 +1,20 @@
 # @decaf-ts/harness-workspaces
 
 Workspaces surface for the decaf harness. The plugin adds the page where a
-person browses and switches project workspaces, plus the workspace file tree in
-the session inspector.
+person browses and switches project workspaces, owns the slots of the Workspace
+page and keeps the workspace settings.
 
 ## What it does
 
 A **harness workspace** is a folder on the computer that an agent can browse and
 work in. It is not an npm workspace and it is not a plugin-loading root. This
 plugin contributes the browsing surfaces; the workspace registry, the files API,
-and branch coordination live in harness core.
+and branch coordination live outside it.
 
 ## What it contributes
 
 - **Workspaces page** at `/workspaces` — browse, select, and switch the
   workspaces registered to a project.
-- **Workspace Files inspector tab** — a file tree for the selected workspace,
-  scoped to workspace sessions. Selecting files feeds the workspace explorer and
-  the `@path` reference flow.
-
 - **Workspace settings** — the Workspace group of Settings > General. `GET /workspace-settings` answers every
   field; `PUT /workspace-settings` saves the fields of the body and keeps the others. An invalid field answers 400 with
   a message that starts with it. The values are one row, `harness_workspace_settings`, with no generated route; until it
@@ -60,8 +56,8 @@ See [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
 ## Troubleshooting
 
 - **The Workspaces page is missing** — the package is not built. Run `npm run build:plugins` and restart.
-- **The file tree is empty** — the selected session has no workspace, or the
-  workspace has not been browsed/registered yet.
+- **The file tree is empty or missing** — it is the tab of the files plugin
+  (`plugins/files`): check that it is on and that the session has a workspace.
 - **A path is rejected** — the core workspace policy rejected it
   (`WORKSPACE_FORBIDDEN_ROOT`/`WORKSPACE_PATH_NOT_ALLOWED`); choose a path inside
   an allowed root.
