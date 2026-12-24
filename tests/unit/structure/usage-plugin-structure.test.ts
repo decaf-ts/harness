@@ -19,6 +19,8 @@ const files = (folder: string): string[] =>
     .filter((entry) => !entry.isDirectory())
     .map((entry) => relative(SRC, join(entry.parentPath, entry.name)));
 const names = readdirSync(COMPONENTS);
+/** A story and its spec keep the name they came with (`stories.test.ts`). */
+const isStory = (file: string): boolean => /\.stories(\.spec)?\.ts$/.test(file);
 
 describe("usage plugin structure", () => {
   it("C33 names only the usage plugin", () => {
@@ -86,7 +88,7 @@ describe("usage plugin structure", () => {
     expect(names.sort()).toEqual(["attribution", "screens", "summary"]);
     const entry = read(join(SRC, "ui/public-api.ts"));
     for (const name of names) {
-      expect(readdirSync(join(COMPONENTS, name)).sort()).toEqual(
+      expect(readdirSync(join(COMPONENTS, name)).filter((file) => !isStory(file)).sort()).toEqual(
         [
           "README.md",
           `${name}.component.html`,
@@ -102,7 +104,7 @@ describe("usage plugin structure", () => {
       expect(source).toContain(`selector: "ngx-decaf-harness-usage-${name}"`);
       expect(entry).toContain(`export { ${type} } from "./components/${name}/${name}.component";`);
     }
-    expect(files(join(SRC, "ui")).filter((file) => /harness|usage|page/i.test(file.slice(3)))).toEqual([]);
+    expect(files(join(SRC, "ui")).filter((file) => !isStory(file) && /harness|usage|page/i.test(file.slice(3)))).toEqual([]);
   });
 
   it("C48 uses the library and the tokens", () => {

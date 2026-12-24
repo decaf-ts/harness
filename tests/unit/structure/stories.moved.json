@@ -1,0 +1,791 @@
+{
+ "at-file-composer.stories.ts": {
+  "title": "Libraries/Files/At File Composer",
+  "stories": [
+   "Default",
+   "Running",
+   "Disabled",
+   "BackendUnavailable",
+   "Settings",
+   "DarkMode"
+  ]
+ },
+ "at-file-dock.stories.ts": {
+  "title": "Libraries/Files/At File Dock",
+  "stories": [
+   "Default",
+   "Disabled",
+   "NoMentions",
+   "DarkMode"
+  ]
+ },
+ "at-file-picker.stories.ts": {
+  "title": "Libraries/Files/At File Picker",
+  "stories": [
+   "Default",
+   "Query",
+   "Loading",
+   "Truncated",
+   "Disabled",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "at-file-settings.stories.ts": {
+  "title": "Libraries/Files/At File Settings",
+  "stories": [
+   "atFileServiceStub",
+   "Default",
+   "Workspace",
+   "DarkMode"
+  ]
+ },
+ "genui-action-provenance.stories.ts": {
+  "title": "Libraries/Gen UI/Action provenance",
+  "stories": [
+   "Default",
+   "Pending",
+   "Failed",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "genui-block.stories.ts": {
+  "title": "Libraries/Gen UI/Block",
+  "stories": [
+   "Default",
+   "Panel",
+   "ActionProvenance",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "genui-diagram.stories.ts": {
+  "title": "Libraries/Gen UI/Diagram",
+  "stories": [
+   "Default",
+   "Empty",
+   "Variants",
+   "NodeTypes",
+   "LongLabels",
+   "DarkMode"
+  ]
+ },
+ "genui-echart.stories.ts": {
+  "title": "Libraries/Gen UI/Echart",
+  "stories": [
+   "Default",
+   "Presets",
+   "Options",
+   "Error",
+   "Dispose",
+   "DarkMode"
+  ]
+ },
+ "genui-fence.stories.ts": {
+  "title": "Libraries/Gen UI/Fence",
+  "stories": [
+   "Default",
+   "PlainText",
+   "MultipleFences",
+   "PanelRouted",
+   "Unresolved",
+   "DarkMode"
+  ]
+ },
+ "genui-gantt.stories.ts": {
+  "title": "Libraries/Gen UI/Gantt",
+  "stories": [
+   "Default",
+   "GroupedAxis",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "genui-map.stories.ts": {
+  "title": "Libraries/Gen UI/Map",
+  "stories": [
+   "Default",
+   "Selection",
+   "Empty",
+   "SchematicFallback",
+   "DarkMode"
+  ]
+ },
+ "genui-mermaid.stories.ts": {
+  "title": "Libraries/Gen UI/Mermaid",
+  "stories": [
+   "Default",
+   "Loading",
+   "UnsupportedKind",
+   "Failure",
+   "DarkMode"
+  ]
+ },
+ "genui-node.stories.ts": {
+  "title": "Libraries/Gen UI/Node",
+  "stories": [
+   "Default",
+   "Container",
+   "Primitives",
+   "Gated",
+   "Fallback",
+   "DarkMode"
+  ]
+ },
+ "genui-panel-dock.stories.ts": {
+  "title": "Libraries/Gen UI/Panel Dock",
+  "stories": [
+   "Default",
+   "Empty",
+   "Tabs",
+   "Close",
+   "DarkMode"
+  ]
+ },
+ "genui-plot.stories.ts": {
+  "title": "Libraries/Gen UI/Plot",
+  "stories": [
+   "Default",
+   "SeriesKinds",
+   "Axes",
+   "Params",
+   "LongLabels",
+   "Empty",
+   "Failure",
+   "DarkMode"
+  ]
+ },
+ "genui-renderers.stories.ts": {
+  "title": "Libraries/Gen UI/Renderers",
+  "stories": [
+   "ScheduleWeek",
+   "ScheduleTimeline",
+   "Gantt",
+   "XPost",
+   "LinkedInPost",
+   "DarkMode"
+  ]
+ },
+ "genui-scene3d.stories.ts": {
+  "title": "Libraries/Gen UI/Scene 3D",
+  "stories": [
+   "Default",
+   "MinimalScene",
+   "Error",
+   "Dispose",
+   "DarkMode"
+  ]
+ },
+ "genui-schedule.stories.ts": {
+  "title": "Libraries/Gen UI/Schedule",
+  "stories": [
+   "Default",
+   "Timeline",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "genui-social-post.stories.ts": {
+  "title": "Libraries/Gen UI/Social Post",
+  "stories": [
+   "Default",
+   "Single",
+   "LinkedIn",
+   "DarkMode"
+  ]
+ },
+ "genui-svg.stories.ts": {
+  "title": "Libraries/Gen UI/Svg",
+  "stories": [
+   "Default",
+   "Sanitized",
+   "NoTitle",
+   "Empty",
+   "InvalidMarkup",
+   "Malformed",
+   "DarkMode"
+  ]
+ },
+ "genui-visual.stories.ts": {
+  "title": "Libraries/Gen UI/Visual",
+  "stories": [
+   "Default",
+   "NoTitle",
+   "InvalidBlank",
+   "InvalidType",
+   "Oversized",
+   "ReportedError",
+   "DarkMode"
+  ]
+ },
+ "harness-agent-editor.stories.ts": {
+  "title": "Libraries/Harness/Agent Editor",
+  "stories": [
+   "Default",
+   "Draft",
+   "NewProfile",
+   "Validation",
+   "Save",
+   "Publish",
+   "DarkMode"
+  ]
+ },
+ "harness-agent-hierarchy-page.stories.ts": {
+  "title": "Libraries/Harness/Agent Hierarchy",
+  "stories": [
+   "Default",
+   "SelectHierarchy",
+   "NodePanel",
+   "ReorderNode",
+   "AddChild",
+   "EditInstructions",
+   "ValidationIssues",
+   "CreateHierarchy",
+   "DeleteHierarchy",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-agent-library.stories.ts": {
+  "title": "Libraries/Harness/Agent Library",
+  "stories": [
+   "Default",
+   "Selection",
+   "Filter",
+   "NewProfile",
+   "Save",
+   "Publish",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-agent-test-bench.stories.ts": {
+  "title": "Libraries/Harness/Agent Test Bench",
+  "stories": [
+   "Default",
+   "RunResult",
+   "NoAgent",
+   "Busy",
+   "Error",
+   "DarkMode"
+  ]
+ },
+ "harness-agentic-run-page.stories.ts": {
+  "title": "Libraries/Harness/Agentic Run",
+  "stories": [
+   "Default",
+   "Streamed",
+   "StartRun",
+   "StopRun",
+   "HierarchyRun",
+   "NoAgents",
+   "Loading",
+   "RunError",
+   "DarkMode"
+  ]
+ },
+ "harness-block-inspector.stories.ts": {
+  "title": "Libraries/Harness/Block Inspector",
+  "stories": [
+   "Default",
+   "Empty",
+   "AgentBlock",
+   "CommandBlock",
+   "BranchBlock",
+   "HumanBlock",
+   "NotifyBlock",
+   "BlockKinds",
+   "DarkMode"
+  ]
+ },
+ "harness-block-palette.stories.ts": {
+  "title": "Libraries/Harness/Block Palette",
+  "stories": [
+   "Default",
+   "DarkMode"
+  ]
+ },
+ "harness-board-page.stories.ts": {
+  "title": "Libraries/Harness/Board",
+  "stories": [
+   "Default",
+   "ProjectScoped",
+   "TaskDrawer",
+   "Intake",
+   "IntakeError",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-breadcrumb.stories.ts": {
+  "title": "Libraries/Harness/Breadcrumb",
+  "stories": [
+   "Default",
+   "Buttons",
+   "SingleItem",
+   "Empty",
+   "LongContent",
+   "DarkMode"
+  ]
+ },
+ "harness-command-palette.stories.ts": {
+  "title": "Libraries/Harness/Command Palette",
+  "stories": [
+   "Default",
+   "Closed",
+   "Hr",
+   "Empty",
+   "Disabled",
+   "Filter",
+   "Keyboard",
+   "Dismiss",
+   "DarkMode"
+  ]
+ },
+ "harness-cost-attribution-page.stories.ts": {
+  "title": "Libraries/Harness/Cost Attribution",
+  "stories": [
+   "Default",
+   "Hr",
+   "HardStop",
+   "ProviderLimits",
+   "GuardrailsOff",
+   "NoBudget",
+   "Error",
+   "Empty",
+   "BreakdownScope",
+   "DarkMode"
+  ]
+ },
+ "harness-decisions.stories.ts": {
+  "title": "Libraries/Harness/Decisions",
+  "stories": [
+   "Default",
+   "Approval",
+   "States",
+   "Empty",
+   "LongContent",
+   "DarkMode"
+  ]
+ },
+ "harness-eval-results-page.stories.ts": {
+  "title": "Libraries/Harness/Eval Results",
+  "stories": [
+   "Default",
+   "HrScenario",
+   "FailedRun",
+   "NoFailures",
+   "WithoutComparison",
+   "Loading",
+   "Error",
+   "DarkMode"
+  ]
+ },
+ "harness-eval-run-page.stories.ts": {
+  "title": "Libraries/Harness/Eval Run",
+  "stories": [
+   "Default",
+   "HrScenario",
+   "FailingCase",
+   "RunningRun",
+   "EmptyResults",
+   "Loading",
+   "Error",
+   "DarkMode"
+  ]
+ },
+ "harness-evals-page.stories.ts": {
+  "title": "Libraries/Harness/Evals",
+  "stories": [
+   "Default",
+   "HrScenario",
+   "Tabs",
+   "RunsTab",
+   "Search",
+   "SearchEmpty",
+   "NoSelection",
+   "Empty",
+   "Loading",
+   "Error",
+   "DarkMode"
+  ]
+ },
+ "harness-file-preview.stories.ts": {
+  "title": "Libraries/Harness/File Preview",
+  "stories": [
+   "Default",
+   "Markdown",
+   "Image",
+   "ImageLoading",
+   "Text",
+   "Code",
+   "SafeLinks",
+   "Empty",
+   "LongContent",
+   "CallerClasses",
+   "DarkMode"
+  ]
+ },
+ "harness-graph-canvas.stories.ts": {
+  "title": "Libraries/Harness/Graph Canvas",
+  "stories": [
+   "Default",
+   "AutoSelected",
+   "SuppliedGraph",
+   "RootSubtree",
+   "TallCanvas",
+   "Selection",
+   "Keyboard",
+   "Help",
+   "Cycle",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-integrations-page.stories.ts": {
+  "title": "Libraries/Harness/Integrations",
+  "stories": [
+   "Default",
+   "ProviderSelection",
+   "WorkspaceBindings",
+   "NoScopes",
+   "EmptyBindings",
+   "DarkMode"
+  ]
+ },
+ "harness-memory-skills.stories.ts": {
+  "title": "Libraries/Harness/Memory Skills",
+  "stories": [
+   "Default",
+   "Unavailable",
+   "Empty",
+   "Busy",
+   "Error",
+   "Rename",
+   "RenameValidation",
+   "Merge",
+   "Settings",
+   "History",
+   "Refresh",
+   "DarkMode"
+  ]
+ },
+ "harness-plan-table.stories.ts": {
+  "title": "Libraries/Harness/Plan Table",
+  "stories": [
+   "Default",
+   "Empty",
+   "LongContent",
+   "DarkMode"
+  ]
+ },
+ "harness-project-settings.stories.ts": {
+  "title": "Libraries/Harness/Project Settings",
+  "stories": [
+   "Default",
+   "EditPanel",
+   "Save",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-projects-page.stories.ts": {
+  "title": "Libraries/Harness/Projects",
+  "stories": [
+   "Default",
+   "Selection",
+   "CreateDialog",
+   "EditDialog",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-prompt-eval-page.stories.ts": {
+  "title": "Libraries/Harness/Prompt Eval",
+  "stories": [
+   "Default",
+   "HrScenario",
+   "Running",
+   "Error",
+   "WithoutCaseDetail",
+   "EmptyResults",
+   "DarkMode"
+  ]
+ },
+ "harness-provider-manager.stories.ts": {
+  "title": "Libraries/Harness/Provider Manager",
+  "stories": [
+   "Default",
+   "HrScenario",
+   "AddForm",
+   "CredentialOptional",
+   "ValidationErrors",
+   "EditForm",
+   "BusyTest",
+   "RemovalConfirm",
+   "RemovalWithoutPinned",
+   "SubmitError",
+   "SuccessMessage",
+   "EmptyRecords",
+   "DarkMode"
+  ]
+ },
+ "harness-providers-page.stories.ts": {
+  "title": "Libraries/Harness/Providers",
+  "stories": [
+   "Default",
+   "HrScenario",
+   "NoBudget",
+   "HardStopBudget",
+   "UnsetBudget",
+   "NoManagement",
+   "EmptyCatalog",
+   "BusyTest",
+   "RemovalConfirm",
+   "SubmitError",
+   "SubmitSuccess",
+   "DarkMode"
+  ]
+ },
+ "harness-rail.stories.ts": {
+  "title": "Libraries/Harness/Rail",
+  "stories": [
+   "Default",
+   "States",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-recoverable-group.stories.ts": {
+  "title": "Libraries/Harness/Recoverable Group",
+  "stories": [
+   "Default",
+   "Empty",
+   "Untitled",
+   "LongContent",
+   "DarkMode"
+  ]
+ },
+ "harness-recovery-card.stories.ts": {
+  "title": "Libraries/Harness/Recovery Card",
+  "stories": [
+   "Default",
+   "CrashLoop",
+   "SelectionLimit",
+   "EarlierRuns",
+   "Busy",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-rewind-confirm.stories.ts": {
+  "title": "Libraries/Harness/Rewind Confirm",
+  "stories": [
+   "Default",
+   "Running",
+   "Busy",
+   "Error",
+   "NoPreview",
+   "Closed",
+   "FocusAndKeyboard",
+   "CallerClasses",
+   "CustomText",
+   "DarkMode"
+  ]
+ },
+ "harness-run-graph-mini.stories.ts": {
+  "title": "Libraries/Harness/Run Graph Mini",
+  "stories": [
+   "Default",
+   "SuppliedGraph",
+   "RootSubtree",
+   "CustomLabel",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-runners-page.stories.ts": {
+  "title": "Libraries/Harness/Runners",
+  "stories": [
+   "Default",
+   "HrScenario",
+   "CatalogOnly",
+   "Pending",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-scoped-credentials.stories.ts": {
+  "title": "Libraries/Harness/Scoped Credentials",
+  "stories": [
+   "Default",
+   "WorkspaceScope",
+   "NoScope",
+   "AddForm",
+   "ValidationError",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-scoped-integrations.stories.ts": {
+  "title": "Libraries/Harness/Scoped Integrations",
+  "stories": [
+   "Default",
+   "WorkspaceScope",
+   "NoScope",
+   "AddForm",
+   "ValidationError",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-session-activities.stories.ts": {
+  "title": "Libraries/Harness/Session Activities",
+  "stories": [
+   "Default",
+   "Statuses",
+   "Uncounted",
+   "Empty",
+   "HiddenSections",
+   "Collapsed",
+   "DarkMode"
+  ]
+ },
+ "harness-shell.stories.ts": {
+  "title": "Libraries/Harness/Shell",
+  "stories": [
+   "Default",
+   "SidebarHidden",
+   "InspectorHidden",
+   "DockHidden",
+   "CustomLabels",
+   "MobileDrawer",
+   "DarkMode"
+  ]
+ },
+ "harness-usage-page.stories.ts": {
+  "title": "Libraries/Harness/Usage",
+  "stories": [
+   "Default",
+   "Hr",
+   "CatalogWidgets",
+   "RawWidgets",
+   "MultiCurrency",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-workflow-canvas.stories.ts": {
+  "title": "Libraries/Harness/Workflow Canvas",
+  "stories": [
+   "Default",
+   "SelectNode",
+   "AddBlock",
+   "CanvasScroll",
+   "LastUsed",
+   "Save",
+   "Publish",
+   "RecordedRun",
+   "Run",
+   "ValidValidation",
+   "InvalidValidation",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-workspace-files-tab.stories.ts": {
+  "title": "Libraries/Harness/Workspace Files Tab",
+  "stories": [
+   "Default",
+   "DirectoryNavigation",
+   "FileSelected",
+   "PreviewError",
+   "NoWorkspace",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-workspace-picker.stories.ts": {
+  "title": "Libraries/Harness/Workspace Picker",
+  "stories": [
+   "Default",
+   "Empty",
+   "Selected",
+   "Unknown",
+   "Disabled",
+   "LongContent",
+   "DarkMode"
+  ]
+ },
+ "harness-workspace-session-page.stories.ts": {
+  "title": "Libraries/Harness/Workspace Session",
+  "stories": [
+   "Default",
+   "SessionSwitch",
+   "GraphTab",
+   "FilesAndChecksTabs",
+   "UsageTab",
+   "TranscriptError",
+   "Loading",
+   "Error",
+   "Empty",
+   "DarkMode"
+  ]
+ },
+ "harness-workspaces-page.stories.ts": {
+  "title": "Libraries/Harness/Workspaces",
+  "stories": [
+   "Default",
+   "WorkspaceSwitch",
+   "FilePreview",
+   "DirectoryNavigation",
+   "PreviewError",
+   "SessionOpen",
+   "ArchiveSession",
+   "TerminalInteractions",
+   "NewWorkspaceDialog",
+   "CreateWorkspace",
+   "Loading",
+   "Error",
+   "Empty",
+   "EmptyFiles",
+   "DarkMode"
+  ]
+ },
+ "slot-outlet.stories.ts": {
+  "title": "Libraries/Slots/Outlet",
+  "stories": [
+   "Default",
+   "ProjectedFallback",
+   "DarkMode"
+  ]
+ }
+}

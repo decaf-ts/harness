@@ -95,6 +95,7 @@
     "../../../../../plugins/voice/src/shared/**/*.ts"
   ],
   "exclude": [
+    "../../../../../plugins/*/src/ui/**/*.stories.ts",
     "../../../../../plugins/browser/src/ui/**/*.spec.ts",
     "../../../../../plugins/files/src/ui/**/*.spec.ts",
     "../../../../../plugins/terminal/src/ui/**/*.spec.ts",

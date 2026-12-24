@@ -49,7 +49,7 @@ function scopedFiles(): string[] {
 }
 
 function codeFiles(): string[] {
-  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".spec.ts"));
+  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !/\.(spec|stories)\.ts$/.test(file));
 }
 
 function themeOf(folder: string): string {

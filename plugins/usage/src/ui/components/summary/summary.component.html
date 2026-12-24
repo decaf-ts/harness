@@ -29,7 +29,7 @@
     <ul [ngClass]="slots.totals" role="list">
       @for (total of totals(); track total.currency) {
         <li data-slot="total">
-          <ngx-decaf-card class="block h-full" size="small" className="h-full">
+          <ngx-decaf-card [ngClass]="slots.card" size="small" className="h-full">
             <div [ngClass]="slots.total">
               <p [ngClass]="slots.currency" data-slot="total-currency">{{ total.currency }}</p>
               <p [ngClass]="slots.value" data-slot="total-value">{{ money(total.totalCost, total.currency) }}</p>

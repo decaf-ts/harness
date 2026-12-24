@@ -59,7 +59,7 @@ function scopedFiles(): string[] {
 
 function codeFiles(): string[] {
   return scopedFiles().filter(
-    (file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".spec.ts")
+    (file) => /\.(ts|html|scss)$/.test(file) && !/\.(spec|stories)\.ts$/.test(file)
   );
 }
 

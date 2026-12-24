@@ -1,4 +1,4 @@
-import { NgStyle, NgTemplateOutlet } from "@angular/common";
+import { NgTemplateOutlet } from "@angular/common";
 import {
   Component,
   ElementRef,
@@ -123,7 +123,6 @@ function handleOf(author: { handle?: string }): string | undefined {
   templateUrl: "./social-post.component.html",
   styleUrl: "./social-post.component.scss",
   imports: [
-    NgStyle,
     NgTemplateOutlet,
     DcfButtonComponent,
     DcfIconComponent,

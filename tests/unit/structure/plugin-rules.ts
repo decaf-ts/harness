@@ -138,6 +138,8 @@ interface Source {
 export function readRepository(root: string): Map<string, string> {
   const files = new Map<string, string>();
   const add = (file: string): void => {
+    // A story and its spec sit beside the component they show: they are no part of the plugin (`stories.test.ts`).
+    if (/\.stories(\.spec)?\.ts$/.test(file)) return;
     if (existsSync(join(root, file))) files.set(file, /\.(ts|json|css)$/.test(file) ? readFileSync(join(root, file), "utf8") : "");
   };
   const walk = (folder: string): void => {

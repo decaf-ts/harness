@@ -19,8 +19,8 @@ const files = (folder: string): string[] =>
 describe("the generated UI in its plugin", () => {
   it("GU35: the screen of the plugin has no token, size or colour of its own", () => {
     const own = /--(?:dcf-g|dcf-alias|dcf-static|genui|gantt|decaf)-|text-\[length:|#[0-9a-fA-F]{3,8}\b|\brgba?\(\s*\d/;
-    // Specs carry the colours an agent would send, which are data.
-    const found = files(UI).filter((file) => !file.endsWith(".spec.ts") && own.test(read(file)));
+    // Specs and stories carry the colours an agent would send, which are data.
+    const found = files(UI).filter((file) => !/\.(spec|stories)\.ts$/.test(file) && own.test(read(file)));
     expect(found).toEqual([]);
     expect(files("src").concat(files("plugins")).filter((file) => file.endsWith("_genui-palette.scss"))).toEqual([]);
   });

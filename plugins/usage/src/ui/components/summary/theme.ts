@@ -11,6 +11,7 @@
  * @property {string} intro - the text.
  * @property {string} status - the line shown while the calls are read.
  * @property {string} totals - the cards of the currencies.
+ * @property {string} card - the box of one of them.
  * @property {string} total - one of them.
  * @property {string} currency - its currency.
  * @property {string} value - its amount.
@@ -34,6 +35,7 @@ export interface IHarnessUsageSummaryTheme {
   readonly intro: string;
   readonly status: string;
   readonly totals: string;
+  readonly card: string;
   readonly total: string;
   readonly currency: string;
   readonly value: string;
@@ -59,6 +61,7 @@ export const harnessUsageSummaryTheme = {
   intro: "max-w-prose text-sm",
   status: "flex items-center gap-2 text-[var(--dcf-harness-fg-muted)]",
   totals: "m-0 grid auto-rows-fr list-none grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 p-0",
+  card: "block h-full",
   total: "flex flex-col gap-2",
   currency: "m-0 text-xs font-semibold text-[var(--dcf-harness-fg-muted)]",
   value: "m-0 text-2xl leading-tight font-bold tabular-nums",

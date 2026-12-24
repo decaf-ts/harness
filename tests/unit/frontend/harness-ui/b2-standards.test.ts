@@ -70,7 +70,7 @@ function scopedFiles(): string[] {
 }
 
 function codeFiles(): string[] {
-  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file));
+  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".stories.ts"));
 }
 
 function nativeLines(file: string, source: string): string[] {
