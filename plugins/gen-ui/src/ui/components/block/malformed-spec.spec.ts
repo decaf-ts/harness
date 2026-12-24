@@ -98,7 +98,7 @@ const NODES: Record<string, Record<string, unknown>> = {
   gantt: {
     type: 'gantt', title: 't', axis: { start: '2026-01-01', end: '2026-01-31' }, now: '2026-01-02',
     rows: [
-      { group: 'g', items: [{ label: 'e', start: '2026-01-01', end: '2026-01-05', progress: 40, color: 'red', hint: 'h', action: 'go' }] },
+      { group: 'g', items: [{ label: 'e', start: '2026-01-01', end: '2026-01-05', progress: 40, color: '#ff0000', hint: 'h', action: 'go' }] },
       { label: 'm', start: '2026-01-10', milestone: true },
     ],
   },

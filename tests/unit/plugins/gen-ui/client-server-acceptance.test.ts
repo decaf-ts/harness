@@ -93,6 +93,14 @@ const REFUSED_AND_SHOWN: { proves: string; spec: unknown }[] = [
     spec: { items: [{ type: "visual", html: "   " }] },
   },
   {
+    proves: "criterion 22: a `gantt` `progress` over 100 is drawn full",
+    spec: { type: "gantt", rows: [{ label: "a", start: "2026-11-01", end: "2026-11-02", progress: 150 }] },
+  },
+  {
+    proves: "criterion 27: a `gantt` with no valid date shows the empty state",
+    spec: { type: "gantt", rows: [{ label: "a", start: "soon", end: "later" }] },
+  },
+  {
     proves: "unsafe input: a `schedule` colour that is not a literal is not applied",
     spec: { type: "schedule", axis: { start: "08:00", end: "12:00" }, rows: [{ label: "Unsafe", start: "09:00", end: "10:00", color: "expression(alert(1))" }] },
   },
