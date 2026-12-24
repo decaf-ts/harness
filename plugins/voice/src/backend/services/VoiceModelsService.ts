@@ -64,6 +64,8 @@ export class VoiceModelsService extends Service {
   /** Models whose engine is being installed first. */
   private readonly chains = new Map<string, AbortController>();
   private readonly used = new Map<string, number>();
+  /** Old models to remove once the model of the key is ready; `waiting` while one of them is in use. */
+  private readonly intents = new Map<string, { abort: AbortController; waiting?: boolean }>();
   /** Models whose engine failed to install, until the next try. */
   private readonly failed = new Map<string, VoiceInstallState>();
 
@@ -103,6 +105,7 @@ export class VoiceModelsService extends Service {
     return () => {
       for (const chain of this.chains.values()) chain.abort();
       this.chains.clear();
+      for (const id of [...this.intents.keys()]) this.drop(id);
       for (const dispose of disposers) dispose();
       this.installer = undefined;
     };
@@ -174,7 +177,12 @@ export class VoiceModelsService extends Service {
     return items;
   }
 
-  /** The state of one model; while its engine is installed, the state of the engine. */
+  /**
+   * @description The state of one model
+   * @summary While its engine is installed, the state of the engine. A model that is ready and still
+   * has old ones to remove is `verifying`, so the screen reads again only once they are gone, unless
+   * one of them is in use.
+   */
   async state(id: string): Promise<VoiceInstallState> {
     const model = this.model(id);
     if (this.chains.has(id)) {
@@ -184,19 +192,49 @@ export class VoiceModelsService extends Service {
     const own = await this.planState(modelPlanId(id));
     const failure = this.failed.get(id);
     if (failure && own.state === "absent" && !(await this.engineReady(model.engine))) return { ...failure, id };
+    const intent = this.intents.get(id);
+    if (own.state === "ready" && intent && !intent.waiting) return { id, state: "verifying", progress: 1 };
     return { ...own, id };
   }
 
   /**
    * @description Installs a model, its engine first
    * @param {string} id - model id.
+   * @param {unknown} [replace] - ids of Whisper models to remove once this one is ready. Each call
+   * takes the place of what an earlier call of the same model asked.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<VoiceInstallState>} the state of what is running now.
-   * @throws {VoiceError} (404) unknown model.
+   * @throws {VoiceError} (404) unknown model; (400) `replace` is not a list of other Whisper models.
+   * @example await models.install("turbo", ["small"]);
    */
-  async install(id: string, ...args: MaybeContextualArg<any>): Promise<VoiceInstallState> {
+  async install(id: string, replace?: unknown, ...args: MaybeContextualArg<any>): Promise<VoiceInstallState> {
     const { log } = (await this.logCtx(args, "install", true)).for(this.install);
     const model = this.model(id);
+    const old = this.replaced(model, replace);
+    this.required();
+    this.drop(id);
+    const intent = { abort: new AbortController() };
+    if (old.length) this.intents.set(id, intent);
+    const state = await this.begin(model, log);
+    if (old.length && this.intents.get(id) === intent) {
+      if (state.state === "failed") this.drop(id);
+      else
+        void this.replaceWhenReady(id, old, intent, log, args)
+          .catch((error: unknown) => {
+            log.warn("The old voice models were not removed", {
+              error: error instanceof Error ? error.message : String(error),
+            });
+          })
+          .finally(() => {
+            if (this.intents.get(id) === intent) this.intents.delete(id);
+          });
+    }
+    return state;
+  }
+
+  /** Starts the model, or its engine when that is not on disk yet. */
+  private async begin(model: VoiceModel, log: { info(message: string, meta?: object): void; warn(message: string, meta?: object): void }): Promise<VoiceInstallState> {
+    const { id } = model;
     const installer = this.required();
     if (this.chains.has(id)) return this.state(id);
     this.failed.delete(id);
@@ -235,6 +273,7 @@ export class VoiceModelsService extends Service {
     const model = this.model(id);
     const installer = this.required();
     this.failed.delete(id);
+    this.drop(id);
     const chain = this.chains.get(id);
     if (chain) {
       chain.abort();
@@ -271,6 +310,71 @@ export class VoiceModelsService extends Service {
     return this.state(id);
   }
 
+  private drop(id: string): void {
+    this.intents.get(id)?.abort.abort();
+    this.intents.delete(id);
+  }
+
+  /** The list of `replace`, checked: nothing starts with a wrong one. */
+  private replaced(model: VoiceModel, replace: unknown): string[] {
+    if (replace === undefined) return [];
+    const whisper = (id: unknown) => VOICE_MODELS.some((entry) => entry.id === id && entry.engine === "whisper");
+    if (
+      !Array.isArray(replace) ||
+      !replace.every((id) => whisper(id) && id !== model.id) ||
+      (replace.length && model.engine !== "whisper")
+    ) {
+      throw new VoiceError("`replace` must list other Whisper models", "VoiceReplaceError", 400);
+    }
+    return replace as string[];
+  }
+
+  private pause(): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, this.options.pollMs ?? 500));
+  }
+
+  /**
+   * Waits for the install of the new model to end; only when it is ready does the new one take the
+   * place of the active one and the old ones leave.
+   */
+  private async replaceWhenReady(
+    id: string,
+    old: string[],
+    intent: { abort: AbortController; waiting?: boolean },
+    log: { info(message: string, meta?: object): void; warn(message: string, meta?: object): void },
+    args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { signal } = intent.abort;
+    const installer = this.required();
+    while (!signal.aborted && (this.chains.has(id) || RUNNING.includes((await installer.state(modelPlanId(id))).state))) {
+      await this.pause();
+    }
+    if (signal.aborted || !(await this.modelReady(id))) return;
+    for (const previous of old) {
+      // Asked again for each one and after each wait: the user may choose another meanwhile.
+      while (!signal.aborted && (await this.modelReady(id))) {
+        const settings = await this.settings?.get(...(args as []));
+        if (settings?.whisperModel === previous) await this.settings?.update({ whisperModel: id }, ...(args as []));
+        try {
+          await this.remove(previous, ...(args as []));
+          break;
+        } catch (error: unknown) {
+          const busy =
+            error instanceof VoiceError && error.code === 409 && !RUNNING.includes((await this.state(previous)).state);
+          if (!busy) {
+            log.warn("An old voice model was not removed", {
+              model: previous,
+              error: error instanceof Error ? error.message : String(error),
+            });
+            break;
+          }
+          intent.waiting = true;
+          await this.pause();
+        }
+      }
+    }
+  }
+
   private machine(): string {
     return `${this.options.platform ?? process.platform}-${this.options.arch ?? process.arch}`;
   }
@@ -280,7 +384,7 @@ export class VoiceModelsService extends Service {
     const installer = this.required();
     let state = await installer.state(enginePlanId(model.engine));
     while (!chain.signal.aborted && RUNNING.includes(state.state)) {
-      await new Promise((resolve) => setTimeout(resolve, this.options.pollMs ?? 500));
+      await this.pause();
       state = await installer.state(enginePlanId(model.engine));
     }
     if (chain.signal.aborted) return;

@@ -1,6 +1,8 @@
 import "reflect-metadata";
+import { jest } from "@jest/globals";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { RamAdapter } from "@decaf-ts/core/ram";
+import { VoiceModelsController } from "../../src/backend/http/VoiceModelsController.js";
 import { PARAKEET_MODEL_ID, VOICE_MODELS } from "../../src/shared/catalog.js";
 import { piece, until, voiceStack } from "./support.js";
 
@@ -142,5 +144,145 @@ describe("voice models", () => {
       await stack.settings.update({ backend });
       expect(await row()).toMatchObject({ ok: false, detail: "voice.health.model.missing" });
     }
+  });
+
+  /** Whisper with `base` (active) and `small` on the disk, and `turbo` held while it downloads. */
+  async function replacing(active = "base") {
+    stack = await voiceStack();
+    stack.installer.ready("voice.engine.whisper");
+    for (const id of ["base", "small"]) await stack.models.install(id);
+    await until(async () => (await stack.models.state("small")).state === "ready");
+    await stack.settings.update({ backend: "whisper", whisperModel: active });
+    stack.installer.held.add("voice.model.turbo");
+  }
+  const folder = (id: string) => stack.installer.path("models/whisper", id);
+  const state = async (id: string) => (await stack.models.state(id)).state;
+  const activeModel = async () => (await stack.settings.get()).whisperModel;
+  /** Ends the held download of `turbo` as the installer would. */
+  async function end(how: "ready" | "failed" = "ready", code?: string) {
+    if (how === "ready") {
+      mkdirSync(folder("turbo"), { recursive: true });
+      stack.installer.ready("voice.model.turbo");
+    } else {
+      (stack.installer as any).states.set("voice.model.turbo", { id: "voice.model.turbo", state: how, code });
+    }
+  }
+  const later = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+  it("R3 removes the old models at the end", async () => {
+    await replacing();
+    await stack.models.install("turbo", ["base", "small"]);
+    await later();
+    expect([existsSync(folder("base")), existsSync(folder("small")), await activeModel()]).toEqual([true, true, "base"]);
+    await end();
+    await until(async () => (await state("turbo")) === "ready");
+    expect([existsSync(folder("base")), existsSync(folder("small"))]).toEqual([false, false]);
+  });
+
+  it("R3 removes the old models after an engine installed first", async () => {
+    stack = await voiceStack();
+    mkdirSync(folder("base"), { recursive: true });
+    await stack.models.install("turbo", ["base"]);
+    await until(async () => (await state("turbo")) === "ready");
+    expect(stack.installer.started).toEqual(["voice.engine.whisper", "voice.model.turbo"]);
+    expect(existsSync(folder("base"))).toBe(false);
+  });
+
+  it("R4 keeps the old models when the download does not end well", async () => {
+    for (const how of ["failed", "verify", "cancel", "again"]) {
+      await stack?.close();
+      await replacing();
+      await stack.models.install("turbo", ["base", "small"]);
+      if (how === "cancel") await stack.models.cancel("turbo");
+      else if (how === "again") {
+        await stack.models.install("turbo");
+        await end();
+      } else await end("failed", how);
+      await later();
+      // A later install without `replace` removes nothing.
+      await stack.models.install("turbo");
+      await end();
+      await later();
+      expect([how, existsSync(folder("base")), existsSync(folder("small")), await activeModel()]).toEqual([how, true, true, "base"]);
+    }
+  });
+
+  it("R5 passes the place of the active model to the new one", async () => {
+    for (const [active, after] of [["base", "turbo"], ["tiny", "tiny"]]) {
+      await stack?.close();
+      await replacing(active);
+      const updates: unknown[] = [];
+      const update = stack.settings.update.bind(stack.settings);
+      jest.spyOn(stack.settings, "update").mockImplementation((patch: any, ...args: any[]) => {
+        updates.push([patch.whisperModel, existsSync(folder("base"))]);
+        return update(patch, ...args);
+      });
+      await stack.models.install("turbo", ["base"]);
+      await end();
+      await until(async () => (await state("turbo")) === "ready");
+      expect([await activeModel(), (await stack.settings.get()).backend]).toEqual([after, "whisper"]);
+      // The new one is stored while the old one is still on the disk, and the model is never empty.
+      expect(updates).toEqual(active === "base" ? [["turbo", true]] : []);
+    }
+  });
+
+  it("R6 waits for a model in use", async () => {
+    await replacing();
+    const release = stack.models.use("base");
+    await stack.models.install("turbo", ["base", "tiny"]);
+    await end();
+    await until(async () => (await state("turbo")) === "ready");
+    await later();
+    expect([existsSync(folder("base")), await activeModel()]).toEqual([true, "turbo"]);
+    release();
+    await until(() => !existsSync(folder("base")));
+
+    // One that cannot be removed stays, the new one is ready and the log says it.
+    await stack.close();
+    await replacing();
+    const remove = stack.models.remove.bind(stack.models);
+    const logged: string[] = [];
+    const spies = (["log", "warn", "error", "info", "debug"] as const).map((level) =>
+      jest.spyOn(console, level).mockImplementation((...parts: unknown[]) => void logged.push(parts.join(" ")))
+    );
+    jest.spyOn(stack.models, "remove").mockImplementation(async (id: string, ...args: any[]) => {
+      if (id === "base") throw new Error("EACCES");
+      return remove(id, ...args);
+    });
+    await stack.models.install("turbo", ["base", "small"]);
+    await end();
+    await until(async () => (await state("turbo")) === "ready");
+    spies.forEach((spy) => spy.mockRestore());
+    expect([existsSync(folder("base")), existsSync(folder("small")), await state("turbo")]).toEqual([true, false, "ready"]);
+    expect(logged.join("\n")).toContain("An old voice model was not removed");
+  });
+
+  it("R6 stops waiting when the plugin goes off", async () => {
+    await replacing();
+    stack.models.use("base");
+    await stack.models.install("turbo", ["base"]);
+    await end();
+    await until(async () => (await state("turbo")) === "ready");
+    const remove = jest.spyOn(stack.models, "remove");
+    await stack.close();
+    await later();
+    remove.mockClear();
+    await later();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("R7 refuses a wrong list", async () => {
+    await replacing();
+    const started = stack.installer.started.length;
+    const controller = new VoiceModelsController(undefined as never);
+    const local = { socket: { remoteAddress: "127.0.0.1" } };
+    for (const replace of [["huge"], [PARAKEET_MODEL_ID], ["turbo"], "base", [1], null]) {
+      await expect(controller.install("turbo", local, { replace })).rejects.toMatchObject({ code: 400 });
+    }
+    await expect(stack.models.install(PARAKEET_MODEL_ID, ["base"])).rejects.toMatchObject({ code: 400 });
+    expect(() => controller.install("turbo", { socket: { remoteAddress: "10.0.0.2" } }, { replace: ["base"] })).toThrow(
+      expect.objectContaining({ code: 403 })
+    );
+    expect(stack.installer.started).toHaveLength(started);
   });
 });

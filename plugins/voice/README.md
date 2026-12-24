@@ -25,6 +25,10 @@ the message. The server opens no microphone: it takes the whole recording at
   TDT 0.6B v3, in `<harness home>/externals/models/<engine>/<id>/`, checked by size and SHA-256;
   the engine is installed first, from pinned npm archives (SHA-512) into
   `externals/voice/runtime/`. What installs or removes answers only to the machine itself.
+  The install takes an optional body `{ "replace": ["small"] }` (`400` unless it lists other Whisper
+  models): once the new model is ready, it becomes the active one if the active one is in the list, and
+  the listed ones are removed (a model in use, when that use ends). A failed or cancelled download
+  removes nothing. The intention lives in memory: a server restart forgets it and nothing is removed.
 - `GET /voice/gpu`, `POST /voice/gpu/enable` (`202`, `409` with no card) and `.../disable`. The
   card decides: CUDA then Vulkan, Vulkan, or the processor. Each pack
   (`externals/voice/gpu/<driver>/`) is loaded once in a process apart before it counts. The view

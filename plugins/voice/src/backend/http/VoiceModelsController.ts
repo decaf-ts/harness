@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { Controller, Delete, Get, HttpCode, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type { VoiceGpuView, VoiceModelView } from "../../shared/catalog.js";
@@ -26,7 +26,7 @@ function assertLocal(request: VoiceHttpRequest): void {
 /**
  * @description The routes of the models and the graphics card
  * @summary Reading answers like the status; what installs or removes answers only to the
- * machine itself. No body is read.
+ * machine itself. Only the install reads a body, the optional `{ replace }`.
  * @param {DecafRequestContext} context - the decaf request context injected by `for-nest`.
  * @class VoiceModelsController
  * @category Plugins
@@ -43,12 +43,20 @@ export class VoiceModelsController {
     return { items: await models().list(this.context) };
   }
 
-  /** Starts the install of a model and of its engine; 403 from another machine, 404 unknown. */
+  /**
+   * Starts the install of a model and of its engine; 403 from another machine, 404 unknown. The
+   * optional body `{ replace: string[] }` names Whisper models to remove once this one is ready;
+   * 400 when it is not a list of other Whisper models.
+   */
   @Post("models/:id/install")
   @HttpCode(202)
-  install(@Param("id") id: string, @Req() request: VoiceHttpRequest): Promise<VoiceInstallState> {
+  install(
+    @Param("id") id: string,
+    @Req() request: VoiceHttpRequest,
+    @Body() body?: { replace?: unknown }
+  ): Promise<VoiceInstallState> {
     assertLocal(request);
-    return models().install(id, this.context);
+    return models().install(id, body?.replace, this.context);
   }
 
   /** Stops that install; 403 from another machine, 404 unknown. */
