@@ -2305,6 +2305,16 @@
         "no_changes": "No changes",
         "added_line": "added",
         "removed_line": "removed"
+      },
+      "artifact_console": {
+        "clear": "Clear",
+        "clear_label": "Clear console",
+        "empty": "No output yet",
+        "resize": "Resize console"
+      },
+      "chat_reasoning": {
+        "streaming": "Thinking…",
+        "title": "Reasoning"
       }
     },
     "chart": {
@@ -2318,7 +2328,12 @@
         "bar": "Bar",
         "line": "Line",
         "pie": "Pie",
-        "radial": "Radial"
+        "radial": "Radial",
+        "funnel": "Funnel",
+        "heatmap": "Heatmap",
+        "radar": "Radar",
+        "scatter": "Scatter",
+        "treemap": "Treemap"
       },
       "a11y": {
         "legend_item": "Legend item",
@@ -2330,6 +2345,59 @@
         "panned_left": "Panned left",
         "panned_right": "Panned right"
       }
+    },
+    "add_properties": {
+      "add": "Add {name}",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "new_prop_value": "New value",
+      "prop_name": "Property name",
+      "prop_value": "Value",
+      "property_value_placeholder": "Enter a value",
+      "save": "Save"
+    },
+    "alert": {
+      "close": "Close"
+    },
+    "empty_state": {
+      "button_create": "Create"
+    },
+    "input_field": {
+      "clear": "Clear"
+    },
+    "loading": {
+      "loading": "Loading…"
+    },
+    "multi_select": {
+      "remove_option": "Remove {option}",
+      "toggle_options": "Toggle options"
+    },
+    "pagination": {
+      "page_label": "Page {number}"
+    },
+    "pin": {
+      "digit": "Digit {0} of {1}",
+      "mismatch": "The codes do not match"
+    },
+    "range": {
+      "aria_label": "Range"
+    },
+    "select": {
+      "clear": "Clear selection",
+      "no_results": "No results",
+      "search": "Search"
+    },
+    "spinner": {
+      "loading": "Loading"
+    },
+    "time_picker": {
+      "clear": "Clear time"
+    },
+    "toast": {
+      "close": "Close"
     }
+  },
+  "errors": {
+    "not_found": "No records found with <span class=\"font-bold\">{0}: {1} in {2}</span>."
   }
 }

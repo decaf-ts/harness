@@ -2210,6 +2210,16 @@
         "no_changes": "Sem alterações",
         "added_line": "adicionada",
         "removed_line": "removida"
+      },
+      "artifact_console": {
+        "clear": "Limpar",
+        "clear_label": "Limpar consola",
+        "empty": "Ainda sem saída",
+        "resize": "Redimensionar consola"
+      },
+      "chat_reasoning": {
+        "streaming": "A pensar…",
+        "title": "Raciocínio"
       }
     },
     "chart": {
@@ -2223,7 +2233,12 @@
         "bar": "barras",
         "line": "linhas",
         "pie": "pizza",
-        "radial": "anel"
+        "radial": "anel",
+        "funnel": "Funil",
+        "heatmap": "Mapa de calor",
+        "radar": "Radar",
+        "scatter": "Dispersão",
+        "treemap": "Mapa em árvore"
       },
       "a11y": {
         "legend_item": "Item da legenda",
@@ -2235,6 +2250,59 @@
         "panned_left": "Deslocado para a esquerda",
         "panned_right": "Deslocado para a direita"
       }
+    },
+    "add_properties": {
+      "add": "Adicionar {name}",
+      "cancel": "Cancelar",
+      "delete": "Eliminar",
+      "new_prop_value": "Novo valor",
+      "prop_name": "Nome da propriedade",
+      "prop_value": "Valor",
+      "property_value_placeholder": "Introduza um valor",
+      "save": "Guardar"
+    },
+    "alert": {
+      "close": "Fechar"
+    },
+    "empty_state": {
+      "button_create": "Criar"
+    },
+    "input_field": {
+      "clear": "Limpar"
+    },
+    "loading": {
+      "loading": "A carregar…"
+    },
+    "multi_select": {
+      "remove_option": "Remover {option}",
+      "toggle_options": "Mostrar ou ocultar opções"
+    },
+    "pagination": {
+      "page_label": "Página {number}"
+    },
+    "pin": {
+      "digit": "Dígito {0} de {1}",
+      "mismatch": "Os códigos não coincidem"
+    },
+    "range": {
+      "aria_label": "Intervalo"
+    },
+    "select": {
+      "clear": "Limpar seleção",
+      "no_results": "Sem resultados",
+      "search": "Pesquisar"
+    },
+    "spinner": {
+      "loading": "A carregar"
+    },
+    "time_picker": {
+      "clear": "Limpar hora"
+    },
+    "toast": {
+      "close": "Fechar"
     }
+  },
+  "errors": {
+    "not_found": "Não foram encontrados registos com <span class=\"font-bold\">{0}: {1} em {2}</span>."
   }
 }
