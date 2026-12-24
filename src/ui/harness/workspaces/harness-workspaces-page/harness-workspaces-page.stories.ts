@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { applicationConfig } from '@storybook/angular-vite';
+import { provideRouter } from '@angular/router';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { NEVER, of, throwError } from 'rxjs';
 import { HarnessWorkspacesPage } from '@harness/ui';
@@ -153,6 +154,11 @@ export const PreviewError: Story = {
 
 export const SessionOpen: Story = {
   name: 'Session open',
+  decorators: [
+    applicationConfig({
+      providers: [provideRouter([{ path: 'workspaces/:workspaceId', children: [] }])],
+    }),
+  ],
   play: async ({ canvasElement, args }) => {
     const open = await waitFor(() => {
       const button = canvasElement.querySelector(
