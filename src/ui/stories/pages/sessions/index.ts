@@ -4,6 +4,7 @@
  * @summary A new session is one file here and one name added to {@link SESSIONS}.
  */
 import type { MockSession } from '../session-fixture';
+import { projectPlan } from './project-plan';
 import { salesReport } from './sales-report';
 
 /**
@@ -11,4 +12,7 @@ import { salesReport } from './sales-report';
  * @const SESSIONS
  * @memberOf module:stories/pages/sessions
  */
-export const SESSIONS: readonly MockSession[] = [salesReport];
+export const SESSIONS: readonly MockSession[] = [
+  salesReport,
+  projectPlan,
+];
