@@ -29,13 +29,18 @@ export function textOf(event: unknown): string {
  * @description The name of the language to recognise, in the language of the application
  * @param {string} language - the language of the settings; `auto` is the one of the application.
  * @param {string} application - language tag of the application.
- * @return {string} the name, such as `português`; empty when neither is known.
+ * @return {string} the name, such as `português`; empty when neither is known; the tag itself
+ * when `Intl` refuses it.
  * @function languageName
  */
 export function languageName(language: string, application: string): string {
   const [primary] = (language === "auto" ? application : language).split(/[-_]/);
   if (!primary) return "";
-  return new Intl.DisplayNames(application.replace("_", "-") || [], { type: "language" }).of(primary) ?? primary;
+  try {
+    return new Intl.DisplayNames(application.replaceAll("_", "-") || [], { type: "language" }).of(primary) ?? primary;
+  } catch {
+    return primary;
+  }
 }
 
 /**

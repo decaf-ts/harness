@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@harness/ui";
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings, type VoiceStatusView } from "../../../shared/models/VoiceSettings";
 import { fakeBrowser, type FakeBrowser } from "../../helpers/fakes";
+import { languageName } from "../../helpers/format";
 import { VoiceRecorder } from "../../helpers/recorder";
 import {
   VOICE_SETTINGS_TRANSPORT,
@@ -566,6 +567,24 @@ describe("the voice mic button", () => {
       cancelButton().click();
       await tick();
     }
+  });
+
+  it("S7 names the language chosen in the tooltip", async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", {
+      "voice.engine.usingBrowser": "{{reason}}",
+      "voice.engine.noLanguage": "no {{language}}",
+    });
+    translate.use("en");
+    transport.statusView = { ...transport.statusView, resolved: "browser", fallback: "voice.engine.noLanguage" };
+    transport.values = { silenceSeconds: 0, language: "it" };
+    await mount();
+    expect(tooltip()).toContain("no Italian");
+  });
+
+  it("S6 names a language of any tag and never throws", () => {
+    expect(languageName("zh", "zh_Hant_TW")).toBe(new Intl.DisplayNames("zh-Hant-TW", { type: "language" }).of("zh"));
+    expect(languageName("x", "en")).toBe("x");
   });
 
   it("M19 listens in the language of the application", async () => {
