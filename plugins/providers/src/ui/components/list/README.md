@@ -14,3 +14,5 @@ The library `ngx-decaf-tab` has no place for the dot, `ngx-decaf-menu` navigates
 `ngx-decaf-list` is fed by a repository and has no selected item.
 
 Proof: `layout/ProvidersLayoutModel.spec.ts` and `../../cli/ui/layout/CliLayoutModel.spec.ts`.
+
+Spec: `list.component.spec.ts`, run with `npm run test:frontend`.

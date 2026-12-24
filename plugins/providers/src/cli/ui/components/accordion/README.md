@@ -9,4 +9,4 @@ The CLIs as collapsible rows inside one settings card. `CliLayoutModel.main`.
 - It reads the CLIs on init, saves what was typed on destroy and gives `CliHeadingHandler` the service: the
   refresh button works with every row closed.
 
-Contract spec: `../../layout/CliLayoutModel.spec.ts`, run with `npm run test:frontend`.
+Spec: `accordion.component.spec.ts` and `../../layout/CliLayoutModel.spec.ts`, run with `npm run test:frontend`.
