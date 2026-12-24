@@ -7,6 +7,7 @@ import type { MockSession } from '../session-fixture';
 import { bugFix } from './bug-fix';
 import { customerRegistration } from './customer-registration';
 import { emptySession } from './empty';
+import { genUiComponents } from './gen-ui-components';
 import { longConversation } from './long-conversation';
 import { mapAndDiagrams } from './map-and-diagrams';
 import { projectPlan } from './project-plan';
@@ -28,5 +29,6 @@ export const SESSIONS: readonly MockSession[] = [
   mapAndDiagrams,
   withProblems,
   longConversation,
+  genUiComponents,
   emptySession,
 ];

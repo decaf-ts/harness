@@ -263,14 +263,23 @@ export class MockServer implements MockServerContract {
     return handle;
   }
 
+  /**
+   * The answer of a typed message, by the first rule that matches: a turn whose `ask` is the message
+   * (trimmed, case ignored), a turn with one of its `words` inside the message, a turn whose one-word
+   * `ask` is a whole token of the message (`-` belongs to the token; the longest first), or the
+   * default answer.
+   */
   private answerFor(message: string): string {
-    const lower = message.toLowerCase();
-    for (const session of this.mockSessions) {
-      for (const turn of session.turns) {
-        if (turn.words.some((word) => lower.includes(word.toLowerCase()))) return turn.answer;
-      }
-    }
-    return DEFAULT_ANSWER;
+    const lower = message.trim().toLowerCase();
+    const turns = this.mockSessions.flatMap((session) => session.turns);
+    const tokens = new Set(lower.match(/[\p{L}\p{N}_-]+/gu));
+    const found =
+      turns.find((turn) => turn.ask.trim().toLowerCase() === lower) ??
+      turns.find((turn) => turn.words.some((word) => lower.includes(word.toLowerCase()))) ??
+      turns
+        .filter((turn) => tokens.has(turn.ask.toLowerCase()))
+        .sort((a, b) => b.ask.length - a.ask.length)[0];
+    return found?.answer ?? DEFAULT_ANSWER;
   }
 
   private startTurn(sessionId: string, messageId: string, content: string): void {
