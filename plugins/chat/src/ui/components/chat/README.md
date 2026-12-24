@@ -63,10 +63,23 @@ Behind the host, the workspace service works like this: `turns` folds durable hi
 the Nth turn and renders `ngx-decaf-harness-chat-telemetry variant="turn"` after that user message,
 between the user bubble and the assistant messages. The telemetry header/panel shows the timer,
 injected context rows (one per `system/message.sections` entry plus latest-reminder and skill
-catalog rows; old logs fall back to one "System prompt" row), and the failed-turn error block
-with Retry wired to the existing `retryFailedTurn()`. Tool rows stay in the assistant message
+catalog rows; old logs fall back to one "System prompt" row). Tool rows stay in the assistant message
 (`groupTools` + `ngx-decaf-harness-chat-tool variant="row"`) below the injected-context group and the
 reply follows. Turns without a `turn/start` render no timer.
+
+## Failed turn
+
+One failed turn has one failure row (`workspace-error-turn`, `role="alert"`) in the place of the answer: the
+title, the reason in a scrollable focusable block and one Retry. The rows come from `../../helpers/failed-turns.ts`:
+
+- What the reply said before it failed stays above the row, live too (`splitFailedReplies`).
+- A cancelled turn has no failure row; the turn line says `Stopped`.
+- A failed turn that only the session log knows gets the row as well (`withFailedTurns`), once nothing runs.
+- Without a reason the row says `harness.workspace.turn.error_unknown`.
+- Retry sends again the message that opened that turn. The last turn is replaced; an older one goes as a new
+  message through `host.sendMessage`, so the turns after it stay on the screen.
+- The top banner (`workspace-chat-error`) is hidden while the row of the last turn tells the same error, also
+  with a command row after it.
 
 ## Attach button and composer
 

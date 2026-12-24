@@ -377,9 +377,7 @@
         "title": "No que você quer trabalhar?"
       },
       "turn": {
-        "error_title": "O turno falhou",
-        "error_unknown": "O turno terminou sem resultado.",
-        "retry": "Tentar novamente"
+        "error_unknown": "O turno terminou sem resultado."
       },
       "no_provider": "Nenhum provedor de IA está configurado.",
       "no_provider_link": "Adicionar provedor",
@@ -2172,7 +2170,6 @@
           "announce_working": "Trabalhando",
           "announce_completed": "Concluído",
           "announce_stopped": "Interrompido",
-          "announce_failed": "Falhou",
           "panel": "Detalhes do turno",
           "injected_context": "Contexto injetado",
           "loaded": "carregado",

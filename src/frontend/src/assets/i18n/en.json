@@ -377,9 +377,7 @@
         "title": "What do you want to work on?"
       },
       "turn": {
-        "error_title": "The turn failed",
-        "error_unknown": "The turn ended without a result.",
-        "retry": "Retry"
+        "error_unknown": "The turn ended without a result."
       },
       "no_provider": "No AI provider is configured.",
       "no_provider_link": "Add a provider",
@@ -2267,7 +2265,6 @@
           "announce_working": "Working",
           "announce_completed": "Completed",
           "announce_stopped": "Stopped",
-          "announce_failed": "Failed",
           "panel": "Turn details",
           "injected_context": "Injected context",
           "loaded": "loaded",

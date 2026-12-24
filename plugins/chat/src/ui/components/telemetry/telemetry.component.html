@@ -1,6 +1,6 @@
 @let t = resolvedTheme();
 @if (variant() === 'turn') {
-  @if (turn(); as current) {
+  @if (turn()) {
     <section [ngClass]="turnRootClass()" data-slot="root" data-testid="turn-telemetry">
       <div [ngClass]="t.turnHeader" data-slot="turn-header">
         <ngx-decaf-button
@@ -19,37 +19,6 @@
           <span [ngClass]="t.turnLabel" data-slot="turn-label" data-testid="turn-label">{{ turnLabel() }}</span>
         </ngx-decaf-button>
       </div>
-      @if (current.status === 'failed') {
-        <ngx-decaf-card
-          size="blank"
-          [borders]="true"
-          [enableDarkMode]="enableDarkMode()"
-          [ngClass]="[t.turnCardHost, t.turnError]"
-          [className]="t.turnBody"
-          data-slot="turn-error"
-          role="alert"
-          data-testid="turn-error"
-        >
-          <div [ngClass]="t.turnCardContent">
-            <div [ngClass]="t.turnErrorTitleRow">
-              <ngx-decaf-harness-chat-icon name="alert-circle" [size]="16" />
-              <span [ngClass]="t.turnErrorTitle">{{ 'harness.workspace.turn.error_title' | translate }}</span>
-            </div>
-            <pre [ngClass]="t.turnErrorMessage" data-slot="error-message" tabindex="0">{{ errorText() }}</pre>
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="t.turnRetry"
-              [ariaLabel]="'harness.workspace.turn.retry' | translate"
-              data-testid="turn-retry"
-              (clickEvent)="handleRetry()"
-            >
-              <ngx-decaf-harness-chat-icon name="refresh" [size]="14" />
-              <span>{{ 'harness.workspace.turn.retry' | translate }}</span>
-            </ngx-decaf-button>
-          </div>
-        </ngx-decaf-card>
-      }
       @if (panelOpen()) {
         <div [ngClass]="t.turnPanel" data-slot="panel" [id]="contentId()" role="region" [attr.aria-label]="'component.agent.chat_telemetry.turn.panel' | translate" data-testid="turn-panel">
           <div [ngClass]="t.turnGroup" data-slot="injected-context">

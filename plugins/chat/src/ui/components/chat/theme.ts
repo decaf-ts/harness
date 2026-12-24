@@ -94,7 +94,7 @@ export const harnessWorkspaceChatTheme = {
   errorTitleRow: 'inline-flex items-center gap-1.5 text-[var(--dcf-harness-color-danger)]',
   errorTitle: 'text-xs font-medium leading-[calc(var(--dcf-font-size)*16/14)]',
   errorMessage:
-    'm-0 w-full whitespace-pre-wrap break-words rounded-md bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
+    'm-0 max-h-52 w-full overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
   errorRetry:
     'inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs leading-none text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] forced-colors:border-[ButtonText]',
   commandRow:

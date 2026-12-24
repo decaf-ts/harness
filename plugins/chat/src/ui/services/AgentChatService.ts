@@ -377,7 +377,7 @@ function errorTextOf(err: unknown): string {
 /**
  * @description Project SDK `UIMessage`s into the decaf transcript read model
  * @summary Maps the SDK messages the chat renders into {@link AgentChatMessageView}
- * rows: error data parts become `error` rows, durable `data-command` parts
+ * rows: error data parts become `error` rows, whose `parts` hold what the reply said before it failed, durable `data-command` parts
  * become `command` rows with a `command` part, and every other message is a
  * `user`, `system` or `assistant` row. Exported for hosts that keep their own
  * message store (the workspace transcript merge).
@@ -409,7 +409,7 @@ export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentCh
       .filter((part): part is { type: 'text'; text: string; state?: 'streaming' | 'done' } => part.type === 'text')
       .map((part) => part.text)
       .join('');
-    const parts = role === 'assistant' || role === 'command' ? projectParts(message.parts) : undefined;
+    const parts = role === 'assistant' || role === 'command' || role === 'error' ? projectParts(message.parts) : undefined;
     const streaming = message.parts.some(
       (part) => (part.type === 'text' || part.type === 'reasoning') && 'state' in part && part.state === 'streaming'
     );

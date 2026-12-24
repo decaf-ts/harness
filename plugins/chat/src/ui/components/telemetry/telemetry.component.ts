@@ -49,8 +49,6 @@ export interface ChatTelemetryTurn {
   durationMs?: number;
   /** Folded turn panel entries in log order. */
   entries: TurnPanelEntry[];
-  /** Provider error message of a failed turn, when recorded. */
-  error?: string;
 }
 
 /**
@@ -102,8 +100,6 @@ export class DcfHarnessChatTelemetryComponent implements IDecafComponent {
   /** Emits every expanded/collapsed transition. */
   // Public event name is already in use.
   readonly toggle = output<boolean>();
-  /** Emits when the user activates Retry on a failed turn. */
-  readonly retryEvent = output<void>();
   readonly className = input('');
   readonly uid = input('');
   readonly locale = model('');
@@ -172,27 +168,17 @@ export class DcfHarnessChatTelemetryComponent implements IDecafComponent {
         return this.translateText('component.agent.chat_telemetry.turn.failed');
     }
   });
-  /** Live-region announcement: once at start, once at the settled status. */
+  /** Live-region announcement: once at start, once at the settled status. The failure row of the chat announces a failure. */
   readonly announcement = computed<string>(() => {
     const status = this.turn()?.status;
-    if (!status) return '';
+    if (!status || status === 'failed') return '';
     const key =
       status === 'live'
         ? 'announce_working'
         : status === 'completed'
           ? 'announce_completed'
-          : status === 'stopped'
-            ? 'announce_stopped'
-            : 'announce_failed';
+          : 'announce_stopped';
     return this.translateText(`component.agent.chat_telemetry.turn.${key}`);
-  });
-  /** Failed-turn error text, falling back to the translated unknown message. */
-  readonly errorText = computed<string>(() => {
-    const error = this.turn()?.error;
-    if (typeof error === 'string' && error.trim().length > 0) {
-      return error.startsWith('harness.') ? this.translateText(error) : error;
-    }
-    return this.translateText('harness.workspace.turn.error_unknown');
   });
 
   constructor() {
@@ -284,11 +270,6 @@ export class DcfHarnessChatTelemetryComponent implements IDecafComponent {
   /** Expanded body header: producer title followed by the translated loaded label. */
   loadedLabel(entry: TurnPanelEntry): string {
     return `${entry.title} · ${this.translateText('component.agent.chat_telemetry.turn.loaded')}`;
-  }
-
-  /** Emits the retry request for a failed turn. */
-  handleRetry(): void {
-    this.retryEvent.emit();
   }
 
   /** Formatted duration for a roundtrip, or `null` when unknown. */

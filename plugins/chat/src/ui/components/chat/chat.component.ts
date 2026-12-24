@@ -96,6 +96,7 @@ import {
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 import { errorMessageOf } from "../../helpers/error-message";
+import { openerOf, splitFailedReplies, tellsError, withFailedTurns } from "../../helpers/failed-turns";
 import { messageTextOf, normalizeNavigationText } from "../../helpers/message-text";
 import { DcfHarnessChatAtFileController } from "../../services/at-file.controller";
 import { DcfHarnessChatQuestionController } from "../../services/question.controller";
@@ -364,8 +365,10 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   protected get sessionId(): string {
     return this.chat.sessionId;
   }
-  /** Transcript messages. */
-  protected readonly messages = this.chat.messages;
+  /** Transcript messages; what a failed reply already said is a row of its own. */
+  protected readonly messages = computed(() => splitFailedReplies(this.chat.messages()));
+  /** Rows on the screen: the messages, with one failure row for each failed turn. */
+  protected readonly rows = computed(() => withFailedTurns(this.messages(), this.host().turns(), this.running()));
   /** Ids of the assistant messages that a later user message follows, so there is something to roll back. */
   protected readonly rollbackTargets = computed<Set<string>>(() => {
     const messages = this.messages();
@@ -391,11 +394,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   protected readonly running = this.chat.running;
   /** Last surfaced error, or `null`. */
   protected readonly error = this.chat.error;
-  /** Whether the last transcript message is an error row (hides the top banner). */
-  protected readonly lastMessageIsError = computed(() => {
-    const messages = this.messages();
-    return messages.length > 0 && messages[messages.length - 1].role === "error";
-  });
+  /** Whether the failure row of the last turn already tells the error (hides the top banner). */
+  protected readonly errorHasRow = computed(() => tellsError(this.rows(), this.error()));
   /** Thinking placeholder shows while a turn runs and no assistant text has streamed yet. */
   protected readonly showThinking = computed(() => {
     if (!this.running()) return false;
@@ -679,31 +679,32 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   /**
    * @description Translate a known error message key, or return the raw text unchanged
    * @summary Turn-level failures carry plain provider text; interrupted-turn rows carry a
-   * translation key, which is resolved here for the error block.
+   * translation key, which is resolved here for the error block. A failure without a reason says so.
    * @param {string} content Raw error message or known key.
    * @returns {string} Display text.
    */
   protected errorText(content: string): string {
-    if (!content.startsWith("harness.")) return content;
-    const translated = this.translate?.instant(content);
-    return translated && translated !== content ? translated : content;
+    const text =
+      !content.trim() || content === "agent.chat.status.failed" ? "harness.workspace.turn.error_unknown" : content;
+    return text.startsWith("harness.") ? this.translateText(text) : text;
   }
   /**
-   * @description Retry the failed turn by resending the last user message
-   * @summary Drops the failed turn through {@link AgentChatService.editMessage}, which
-   * re-sends the last user prompt through the transport.
+   * @description Retry a failed turn by sending again the message that opened it
+   * @summary The last turn is dropped and sent again through {@link AgentChatService.editMessage}. An older one
+   * goes as a new message, because dropping it would take the turns after it off the screen.
+   * @param {AgentChatMessageView} failure Failure row of the turn.
    * @returns Nothing.
    */
-  protected retryFailedTurn(): void {
-    const messages = this.messages();
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const message = messages[index];
-      if (message.role !== "user") continue;
-      void this.chat.editMessage(message.id, message.content).catch((error: unknown) => {
-        this.chat.error.set(error instanceof Error ? error.message : String(error));
-      });
-      return;
-    }
+  protected retryFailedTurn(failure: AgentChatMessageView): void {
+    const opener = openerOf(this.rows(), failure);
+    if (!opener) return;
+    const sent =
+      opener.id === this.messages().filter((message) => message.role === "user").at(-1)?.id
+        ? this.chat.editMessage(opener.id, opener.content)
+        : this.host().sendMessage(opener.content, opener.attachments);
+    void sent.catch((error: unknown) => {
+      this.chat.error.set(error instanceof Error ? error.message : String(error));
+    });
   }
   /**
    * @description Ask before rolling the conversation back to an assistant message

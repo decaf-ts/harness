@@ -1,6 +1,6 @@
 <section [class]="theme.root" [style.--dcf-chat-width]="columnWidth()" data-testid="workspace-chat">
   @if (error(); as message) {
-    @if (!lastMessageIsError()) {
+    @if (!errorHasRow()) {
       <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
     }
   }
@@ -23,7 +23,7 @@
         />
       </div>
       <div [class]="theme.messageColumn">
-        @for (message of messages(); track message.id) {
+        @for (message of rows(); track message.id) {
           @if (shouldRenderMessage(message)) {
           @if (message.role === 'error') {
             <div [class]="theme.errorBlock" role="alert" data-testid="workspace-error-turn">
@@ -31,14 +31,14 @@
                 <ngx-decaf-harness-chat-icon name="alert-circle" [size]="16" />
                 <span [class]="theme.errorTitle">{{ 'harness.workspace.chat.error.title' | translate }}</span>
               </div>
-              <pre [class]="theme.errorMessage" data-slot="error-message">{{ errorText(message.content) }}</pre>
+              <pre [class]="theme.errorMessage" data-slot="error-message" tabindex="0">{{ errorText(message.content) }}</pre>
               <ngx-decaf-button
                 type="button"
                 [unstyled]="true"
                 [className]="theme.errorRetry"
                 [ariaLabel]="'harness.workspace.chat.error.retry' | translate"
                 data-testid="workspace-error-retry"
-                (clickEvent)="retryFailedTurn()"
+                (clickEvent)="retryFailedTurn(message)"
               >
                 <ngx-decaf-harness-chat-icon name="refresh" [size]="14" />
                 <span>{{ 'harness.workspace.chat.error.retry' | translate }}</span>
@@ -139,11 +139,7 @@
           </div>
           @if (message.role === 'user') {
             @if (turnByMessage().get(message.id); as turn) {
-              <ngx-decaf-harness-chat-telemetry
-                variant="turn"
-                [turn]="turn"
-                (retryEvent)="retryFailedTurn()"
-              />
+              <ngx-decaf-harness-chat-telemetry variant="turn" [turn]="turn" />
             }
           }
           }

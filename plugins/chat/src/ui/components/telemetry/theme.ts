@@ -44,11 +44,6 @@ export interface IChatTelemetryTheme {
   readonly turnBody: string;
   readonly turnBodyHeader: string;
   readonly turnPre: string;
-  readonly turnError: string;
-  readonly turnErrorTitleRow: string;
-  readonly turnErrorTitle: string;
-  readonly turnErrorMessage: string;
-  readonly turnRetry: string;
   readonly turnSrOnly: string;
 }
 
@@ -108,11 +103,5 @@ export const chatTelemetryTheme = {
   turnBody: chatCard,
   turnBodyHeader: 'min-w-0 px-4 pt-3 pb-2 text-sm text-[var(--dcf-harness-fg-muted)]',
   turnPre: `${chatBlock} text-[var(--dcf-harness-fg-muted)]`,
-  turnError: 'mt-2',
-  turnErrorTitleRow: 'flex items-center gap-2 px-4 pt-3 pb-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
-  turnErrorTitle: 'font-medium',
-  turnErrorMessage: `${chatBlock} text-[var(--dcf-harness-fg-muted)]`,
-  turnRetry:
-    'mx-1.5 mb-2 inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs leading-none text-[var(--dcf-harness-fg-muted)] transition-colors duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none forced-colors:border-[ButtonText]',
   turnSrOnly: 'sr-only',
 } as const satisfies IChatTelemetryTheme;

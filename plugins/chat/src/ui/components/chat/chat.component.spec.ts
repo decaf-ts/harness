@@ -559,6 +559,143 @@ describe('DcfHarnessChatComponent with any host', () => {
     });
   });
 
+  describe('failed turn', () => {
+    const user = (id: string, text: string) => ({ id, role: 'user', parts: [{ type: 'text', text }] });
+    const failure = (id: string, text: string, ...before: object[]) => ({
+      id,
+      role: 'assistant',
+      parts: [...before, { type: 'data-error', data: { message: text } }],
+    });
+    const turn = (inputId: string, status: string, text?: string, error?: string) => ({
+      turnId: `turn-${inputId}`,
+      inputId,
+      status,
+      startedAt: 0,
+      ...(error ? { error: { message: error } } : {}),
+      usage: {},
+      steps: 0,
+      entries: [{ kind: 'input', seq: 1, title: 'Input', text: text ?? inputId }],
+    });
+    const cards = () => [...root().querySelectorAll<HTMLElement>('[data-testid="workspace-error-turn"]')];
+    const reasons = () => cards().map((card) => card.querySelector('[data-slot="error-message"]')!.textContent);
+    const alerts = () => root().querySelectorAll('[role="alert"]');
+    const retry = (index: number) =>
+      cards()[index].querySelector<HTMLButtonElement>('[data-testid="workspace-error-retry"] button')!.click();
+    const show = async (messages: object[], turns: object[] = []) => {
+      chat.sdkMessages.set(messages);
+      chat.host.turns.set(turns);
+      await chat.flush();
+    };
+
+    it('has one card, one Retry and one alert, before any text', async () => {
+      chat.service.error.set('Provider down');
+      await show([user('u1', 'first'), failure('e1', 'Provider down')], [turn('u1', 'failed', 'first', 'Provider down')]);
+
+      expect(reasons()).toEqual(['Provider down']);
+      expect(alerts()).toHaveLength(1);
+      expect(root().querySelectorAll('[data-testid$="retry"]')).toHaveLength(1);
+      const reason = cards()[0].querySelector('pre')!;
+      expect(reason.getAttribute('tabindex')).toBe('0');
+      expect(reason.className).toContain('max-h-52');
+      retry(0);
+      expect(chat.service.editMessage).toHaveBeenCalledExactlyOnceWith('u1', 'first');
+    });
+
+    it('keeps the text the reply had when it failed', async () => {
+      await show([user('u1', 'first'), failure('e1', 'Cut', { type: 'text', text: 'Half an answer', state: 'done' })]);
+
+      const messages = root().querySelectorAll('ngx-decaf-harness-chat-message');
+      expect(messages).toHaveLength(2);
+      expect(messages[1].textContent).toContain('Half an answer');
+      expect(messages[1].textContent).not.toContain('Cut');
+      expect(messages[1].compareDocumentPosition(cards()[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(reasons()).toEqual(['Cut']);
+    });
+
+    it('is not a cancelled turn, which keeps its text', async () => {
+      await show(
+        [user('u1', 'first'), failure('e1', 'agent.chat.status.cancelled', { type: 'text', text: 'Half', state: 'done' })],
+        [turn('u1', 'stopped', 'first')]
+      );
+
+      expect(cards()).toHaveLength(0);
+      expect(alerts()).toHaveLength(0);
+      expect(root().querySelector('[data-role="assistant"]')!.textContent).toContain('Half');
+    });
+
+    it('repeats the message of its own turn, and keeps the later turns on the screen', async () => {
+      await show([user('u1', 'first'), failure('e1', 'One'), user('u2', 'second'), failure('e2', 'Two')], [
+        turn('u1', 'failed', 'first', 'One'),
+        turn('u2', 'failed', 'second', 'Two'),
+      ]);
+
+      expect(reasons()).toEqual(['One', 'Two']);
+      retry(0);
+      expect(chat.host.sendMessage).toHaveBeenCalledExactlyOnceWith('first', []);
+      expect(chat.service.editMessage).not.toHaveBeenCalled();
+      retry(1);
+      expect(chat.service.editMessage).toHaveBeenCalledExactlyOnceWith('u2', 'second');
+    });
+
+    it('is told when only the session log knows it, and stays the same card when the transcript has it', async () => {
+      const turns = [turn('u1', 'failed', 'first', 'Lost'), turn('u2', 'completed', 'second')];
+      const second = [user('u2', 'second'), { id: 'a2', role: 'assistant', parts: [{ type: 'text', text: 'done' }] }];
+      await show([user('u1', 'first'), ...second], turns);
+
+      expect(reasons()).toEqual(['Lost']);
+      const [card] = cards();
+      await show([user('u1', 'first'), failure('e1', 'Lost'), ...second], turns);
+      expect(cards()).toEqual([card]);
+      retry(0);
+      expect(chat.host.sendMessage).toHaveBeenCalledExactlyOnceWith('first', []);
+    });
+
+    it('waits for the row of the running turn, and does not blame a retried one for the old failure', async () => {
+      chat.service.running.set(true);
+      await show([user('u1', 'first')], [turn('u1', 'failed', 'first', 'Lost')]);
+      expect(cards()).toHaveLength(0);
+      chat.service.running.set(false);
+      await chat.flush();
+      expect(reasons()).toEqual(['Lost']);
+
+      const again = { ...user('client-2', 'first'), metadata: { durableId: 'u2' } };
+      await show(
+        [again, { id: 'a2', role: 'assistant', parts: [{ type: 'text', text: 'done' }] }],
+        [turn('u1', 'failed', 'first', 'Lost'), turn('u2', 'completed', 'first')]
+      );
+      expect(cards()).toHaveLength(0);
+    });
+
+    it('says so when it has no reason', async () => {
+      const key = 'harness.workspace.turn.error_unknown';
+      await show([
+        user('u1', 'first'),
+        failure('e1', ''),
+        user('u2', 'second'),
+        failure('e2', 'agent.chat.status.failed'),
+      ]);
+      // The translate double of the setup answers with the key.
+      expect(reasons()).toEqual([key, key]);
+      expect(TestBed.inject(TranslateService).instant(key)).toBe('The turn ended without a result.');
+    });
+
+    it('is not told again by the banner after a command, which still tells another error', async () => {
+      const command = {
+        id: 'c1',
+        role: 'assistant',
+        parts: [{ type: 'data-command', data: { commandId: 'c1', name: 'help', status: 'success' } }],
+      };
+      const banner = () => root().querySelector('[data-testid="workspace-chat-error"]');
+      chat.service.error.set('Down');
+      await show([user('u1', 'first'), failure('e1', 'Down'), command]);
+      expect(banner()).toBeNull();
+      expect(alerts()).toHaveLength(1);
+      chat.service.error.set('Another');
+      await chat.flush();
+      expect(banner()!.textContent).toBe('Another');
+    });
+  });
+
   it('shows the missing provider with its link, and projects nothing of its own in the page places', async () => {
     chat.host.noProvider.set(true);
     await chat.flush();

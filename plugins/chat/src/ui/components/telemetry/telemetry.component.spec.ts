@@ -449,20 +449,19 @@ describe('DcfHarnessChatTelemetryComponent', () => {
     expect((badge.nativeElement.firstElementChild as HTMLElement).className).not.toMatch(/(^|[\s:])bg-/);
   });
 
-  it('renders a failed turn as an alert card with a scrollable message and retry', () => {
-    const f = mount({
-      variant: 'turn',
-      turn: { status: 'failed', startedAt: 0, entries: [], error: 'Provider down' },
-    });
-    let retries = 0;
-    f.componentInstance.retryEvent.subscribe(() => retries++);
-    const card = element(f).querySelector('ngx-decaf-card[data-testid="turn-error"]')!;
+  it('only says that a turn failed: the card, its alert and its Retry belong to the chat', () => {
+    translate.setTranslation('en', { component: { agent: { chat_telemetry: { turn: { failed: 'Failed' } } } } }, true);
+    const host = element(
+      mount({
+        variant: 'turn',
+        turn: { status: 'failed', startedAt: 0, entries: [{ seq: 1, kind: 'input', title: 'Input', text: 'Hello' }] },
+      })
+    );
 
-    expect(card.getAttribute('role')).toBe('alert');
-    expect(card.querySelector('pre')?.textContent).toBe('Provider down');
-    expect(card.querySelector('pre')?.getAttribute('tabindex')).toBe('0');
-    card.querySelector<HTMLButtonElement>('[data-testid="turn-retry"] button')!.click();
-    expect(retries).toBe(1);
+    expect(normalize(host.querySelector('[data-testid="turn-label"]')!.textContent)).toBe('Failed');
+    expect(host.querySelectorAll('button')).toHaveLength(1);
+    expect(host.querySelector('[role="alert"], ngx-decaf-card')).toBeNull();
+    expect(host.querySelector('[data-testid="turn-announce"]')!.textContent).toBe('');
   });
 
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {

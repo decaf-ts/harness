@@ -383,6 +383,10 @@ describe('mock application', () => {
       },
       { timeout: 15000 }
     );
+    // One failed turn: one card with one Retry, and nothing of it in the turn line but the word.
+    expect(document.querySelectorAll('[data-testid="workspace-error-turn"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-testid="workspace-error-retry"]')).toHaveLength(1);
+    expect(document.querySelector('ngx-decaf-harness-chat-telemetry [role="alert"]')).toBeNull();
     const failedTool = document.querySelector<HTMLElement>('ngx-decaf-harness-chat-tool');
     expect(failedTool).not.toBeNull();
     failedTool!.querySelector<HTMLButtonElement>('button[data-slot="trigger"]')!.click();

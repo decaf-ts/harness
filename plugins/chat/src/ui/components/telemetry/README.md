@@ -2,8 +2,8 @@
 
 `ngx-decaf-harness-chat-telemetry` has two presentation variants. The default `strip` variant is a
 disclosure for telemetry rows supplied by the caller and performs no I/O. The `turn` variant
-renders one turn's timer header, injected-context panel, expandable producer bodies and
-failed-turn error block. It is presentational only: the host folds the turn and supplies it.
+renders one turn's timer header, injected-context panel and expandable producer bodies. A failed
+turn only reads `Failed` here: the chat draws its failure row, with the reason and Retry. It is presentational only: the host folds the turn and supplies it.
 
 ## Consumer API
 
@@ -16,12 +16,10 @@ Import `DcfHarnessChatTelemetryComponent` from `@decaf-ts/harness-chat/ui`.
 | `turn` | input signal | `ChatTelemetryTurn` rendered by the `turn` variant; `null` renders nothing. |
 | `roundtrips`, `open`, `title` | input signals | Strip variant rows, controlled expanded state and optional heading override. |
 | `toggle` | output | Strip variant: emits the expanded state after each trigger activation. |
-| `retryEvent` | output | Turn variant: emits when Retry is activated on a failed turn. |
 | `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` | component contract signals | Shared Decaf component values. |
 
 `ChatTelemetryTurn` carries `status` (`live` | `completed` | `stopped` | `failed`), `startedAt`,
-optional `durationMs`, `entries: TurnPanelEntry[]` (from `@decaf-ts/harness/shared`) and an
-optional `error` message.
+optional `durationMs` and `entries: TurnPanelEntry[]` (from `@decaf-ts/harness/shared`).
 
 ## Rendering and accessibility
 
@@ -37,7 +35,8 @@ optional `error` message.
   `1h 2m`). When the turn has no panel entries (no injected context and no Input, Thinking, Usage
   or Request rows) the chevron is hidden and `aria-expanded` / `aria-controls` are omitted while
   the timer label remains. A visually hidden `role="status" aria-live="polite"` region announces
-  only the status words (`Working`, `Completed`, `Stopped`, `Failed`) once each.
+  only the status words (`Working`, `Completed`, `Stopped`) once each. It says nothing of a failure,
+  which the `role="alert"` of the chat's failure row announces.
 - Activating the header toggles the panel (`aria-expanded` / `aria-controls`); the panel contains
   a collapsible "Injected context" group with one row per injected entry in log order labelled
   `Injected context · <producer>` followed by the remaining non-tool turn entries in log order
@@ -49,17 +48,15 @@ optional `error` message.
   entry text or its stringified data; a second
   activation collapses it. Each body starts collapsed. Tool rows stay inline in the assistant
   message and are not repeated in the panel.
-- Failed turns render an `ngx-decaf-card` alert under the header with the translated danger title and
-  icon, the provider message (or `harness.workspace.turn.error_unknown`) in the same monospace block
-  and, at the bottom, a Retry button wired to `retryEvent`.
 - All controls are keyboard operable with a visible focus ring; hover/chevron transitions are
   suppressed under `prefers-reduced-motion`, and the injected context column uses the
   `--dcf-harness-*` tokens in both palettes.
 - Strip translations live under `component.agent.chat_telemetry`; the turn variant uses the
-  `turn.*` keys plus injected-context labels from `harness.workspace.turn.*`.
+  `turn.*` keys.
 
 ## Do not regress
 
+- Never draw a failure card or a Retry here: the chat has the only one (`../chat/README.md`, Failed turn).
 - Preserve `durationMs` precedence and ignore invalid or incomplete timestamp pairs.
 - Keep optional metadata absent when the row provides no corresponding values.
 - Keep the empty result in `ngx-decaf-empty-state` and keep row errors as alerts.
@@ -76,5 +73,5 @@ optional `error` message.
 ## Verification
 
 `telemetry.component.spec.ts` preserves all 13 upstream tests and adds the eight generic
-component checks, and covers the `turn` variant rows, cards, badge and failed state. `src/stories/agent/chat-telemetry.stories.ts` ports collapsed, expanded,
+component checks, and covers the `turn` variant rows, cards, badge and the failed turn without a card. `src/stories/agent/chat-telemetry.stories.ts` ports collapsed, expanded,
 single-run and empty states, with Controls, status coverage and dark mode.

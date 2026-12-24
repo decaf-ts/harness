@@ -83,10 +83,12 @@ describe("the move of the chat into its plugin", () => {
       files
         .filter((file) => /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"))
         .reduce((total, file) => total + (source(file).match(/data-testid/g)?.length ?? 0), 0);
+    // The second failure card of a turn was removed on purpose (one card, in the chat): only its two hooks are gone.
+    const removed = /data-testid="turn-(error|retry)"/g;
     for (const [folder, old] of Object.entries(MOVED_FROM)) {
       const before = filesAt(BEFORE_MOVE, old);
       expect({ old, files: before.length > 0 }).toEqual({ old, files: true });
-      expect({ folder, kept: hooks(folder === SCREEN ? [...filesIn(folder), ...filesIn(SPLIT), SLASH] : filesIn(folder), read) >= hooks(before, (file) => git("show", `${BEFORE_MOVE}:${file}`)) }).toEqual({ folder, kept: true });
+      expect({ folder, kept: hooks(folder === SCREEN ? [...filesIn(folder), ...filesIn(SPLIT), SLASH] : filesIn(folder), read) >= hooks(before, (file) => git("show", `${BEFORE_MOVE}:${file}`).replace(removed, "")) }).toEqual({ folder, kept: true });
     }
   });
 
