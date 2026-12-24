@@ -9,21 +9,34 @@
 import { resolve } from "node:path";
 import { checkPlugins, compare, readRepository, RULES, type Pending, type Problem, type Rule } from "./plugin-rules";
 
-/** What fails today, by plugin and rule. A count only falls: correct the plugin, then the number here. */
+/** What fails today, by plugin, rule and what has the problem. It only goes down: correct the plugin, then take the name out. */
 const PENDING: Pending = {
-  browser: { "public-api": 2, "component-selector": 1 },
-  chat: { "component-spec": 4 },
-  commands: { "public-api": 2, "component-spec": 3 },
-  core: { "component-spec": 2 },
-  creator: { "table-place": 2 },
-  files: { "public-api": 4 },
-  git: { "component-spec": 2, "component-selector": 1 },
-  memory: { "shared-import": 1 },
-  providers: { "public-api": 5, "component-spec": 5 },
-  skills: { "component-spec": 1 },
-  terminal: { "component-selector": 1 },
-  voice: { "public-api": 8, "component-spec": 8, "component-dynamic": 1 },
-  workspaces: { agents: 1 },
+  browser: { "public-api": ["DcfHarnessBrowserChromeInstallComponent", "BrowserPanelComponent"] },
+  chat: { "component-spec": ["DcfHarnessChatAtFilePickerComponent", "DcfHarnessChatMarkdownComponent", "DcfHarnessChatMicButtonComponent", "DcfHarnessChatNavigationComponent"] },
+  commands: {
+    "public-api": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent"],
+    "component-spec": ["DcfHarnessCommandsFormComponent", "DcfHarnessCommandsImportComponent", "DcfHarnessCommandsListComponent"],
+  },
+  core: { "component-spec": ["DcfHarnessSettingsFormComponent", "DcfHarnessSettingsPreviewComponent"] },
+  // The server registers both models (`registerConsole` of the bundle) when the console is on.
+  creator: {
+    "table-place": ["CreatorRequest", "CreatorAuditEvent"],
+    "backend-expose": ["CreatorRequest", "CreatorAuditEvent"],
+  },
+  files: { "public-api": ["DcfHarnessFileEditorComponent", "DcfHarnessFilesExtrasComponent", "DcfHarnessFileFrameComponent", "HarnessWorkspaceFilesTab"] },
+  git: { "component-spec": ["DcfHarnessGitCommitRowsComponent", "DcfHarnessGitSessionComponent"] },
+  memory: { "shared-import": ["src/shared/defaults.ts imports node:crypto"] },
+  providers: {
+    "public-api": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
+    "component-spec": ["DcfHarnessProvidersAccordionComponent", "DcfHarnessProvidersQuotaComponent", "DcfHarnessProvidersListComponent", "DcfHarnessProvidersModelsComponent", "DcfHarnessProvidersPaneComponent"],
+  },
+  skills: { "component-spec": ["DcfHarnessSkillsPreferencesComponent"] },
+  voice: {
+    "public-api": ["DcfHarnessVoiceAccelerationComponent", "DcfHarnessVoiceCaptureTestComponent", "DcfHarnessVoiceHealthComponent", "DcfHarnessVoiceMicrophoneComponent", "DcfHarnessVoiceModelsComponent", "DcfHarnessVoiceRecognitionComponent", "DcfHarnessVoiceShortcutComponent", "DcfHarnessVoiceStateComponent"],
+    "component-spec": ["DcfHarnessVoiceAccelerationComponent", "DcfHarnessVoiceCaptureTestComponent", "DcfHarnessVoiceHealthComponent", "DcfHarnessVoiceMicrophoneComponent", "DcfHarnessVoiceModelsComponent", "DcfHarnessVoiceRecognitionComponent", "DcfHarnessVoiceShortcutComponent", "DcfHarnessVoiceStateComponent"],
+    "component-dynamic": ["DcfHarnessVoiceCaptureBarComponent"],
+  },
+  workspaces: { agents: ["AGENTS.md"] },
 };
 
 type Files = Record<string, string | undefined>;
@@ -50,9 +63,11 @@ const DATA = `
   import { Model, model, required } from "@decaf-ts/decorator-validation";
   import { hideOn, uichild, uielement, uilayout, uilayoutprop, uimodel, uionclick } from "@decaf-ts/ui-decorators";
   import { panel } from "@decaf-ts/ui-decorators/plugin";
+  import { odd } from "../validators";
+`;
+const SCREEN_DATA = `${DATA}
   import { HarnessLayoutModel, uislot } from "@harness/slots";
   import { PartComponent } from "../components/part/part.component";
-  import { odd } from "../validators";
 `;
 const component = (change: { selector?: string; dynamic?: string; body?: string; options?: string } = {}): string => `
   import { Component, HostListener } from "@angular/core";
@@ -61,7 +76,7 @@ const component = (change: { selector?: string; dynamic?: string; body?: string;
   ${change.dynamic ?? "@Dynamic()"}
   @Component({ selector: "${change.selector ?? "ngx-decaf-harness-demo-part"}", templateUrl: "./part.component.html" })
   export class PartComponent { ${change.body ?? '@HostListener("click") click(): void {}'} }`;
-const layouts = (inner: string, main = "@uislot(DemoHeadModel, { gap: 1 }) override top!: string; @uislot(PartComponent) override main!: string;"): string => `${DATA}
+const layouts = (inner: string, main = "@uislot(DemoHeadModel, { gap: 1 }) override top!: string; @uislot(PartComponent) override main!: string;"): string => `${SCREEN_DATA}
   @uilayout("ngx-decaf-section", 1) @model()
   export class DemoHeadModel extends Model { ${inner} }
   @uilayout("ngx-decaf-section", 1) @model()
@@ -73,8 +88,9 @@ const INNER = `
 const settings = (extra = "", head = ""): string => `${DATA}
   @table("demo") @panel({ id: "demo.settings" }) @uimodel("ngx-decaf-crud-form") ${head} @model()
   export class DemoSettings extends Model { @pk() @hideOn("create") @uielement("ngx-decaf-crud-field") id!: string; @odd() @required() reply!: string; ${extra} }`;
-const row = (extra = "@required()"): string => `${DATA}
-  @table("demo_row") @model()
+const row = (extra = "@required()", closed = '@expose("never")'): string => `${DATA}
+  import { expose } from "@decaf-ts/for-nest";
+  @table("demo_row") @model() ${closed}
   export class DemoRow extends Model { @pk() id!: string; @column() ${extra} text!: string; }`;
 
 /** A plugin that follows every rule. */
@@ -153,17 +169,17 @@ const BROKEN: [Rule, string, Files][] = [
   ["component-readme", "no file", { [`${P}/src/ui/components/part/README.md`]: undefined }],
   ["component-dynamic", "no @Dynamic", { [`${PART}.ts`]: component({ dynamic: "" }) }],
   ["component-selector", "another prefix", { [`${PART}.ts`]: component({ selector: "ngx-decaf-part" }) }],
-  ["shared-model", "@uislot", { [SHARED]: settings("@uislot(PartComponent) top!: string;") }],
+  ["shared-model", "@uichild", { [SHARED]: settings("@uichild(DemoSettings.name, \"x\") top!: string;") }],
   ["backend-model", "@uielement", { [BACKEND]: row(HEAD) }],
   ["layout-position", "@uielement", { [LAYOUT]: layouts(INNER, `${HEAD} override main!: string;`) }],
   ["layout-position", "a layout out of the folder, through a base", {
-    [`${P}/src/ui/views/ViewModel.ts`]: `${DATA} export class ViewModel extends DemoLayoutModel { @uichild(DemoHeadModel.name, "x") override top!: string; }`,
+    [`${P}/src/ui/views/ViewModel.ts`]: `${DATA} @uilayout("ngx-decaf-section", 1) @model() export class ViewModel extends DemoLayoutModel { @uichild(DemoHeadModel.name, "x") override top!: string; }`,
   }],
   ["layout-width", "with @uislot in an inner class", { [LAYOUT]: layouts('@uislot(PartComponent) @uilayoutprop("full") left!: string;') }],
   ["layout-width", "in the main layout", { [LAYOUT]: layouts(INNER, '@uilayoutprop("full") override main!: string;') }],
   ["one-per-position", "two on a property", { [LAYOUT]: layouts(`@uislot(PartComponent) ${HEAD} left!: string;`) }],
   ["one-per-position", "a component over a model of the base", {
-    [`${P}/src/ui/layout/WideModel.ts`]: `${DATA} export class WideModel extends DemoLayoutModel { @uislot(PartComponent) override top!: string; }`,
+    [`${P}/src/ui/layout/WideModel.ts`]: `${SCREEN_DATA} @uilayout("ngx-decaf-section", 1) @model() export class WideModel extends DemoLayoutModel { @uislot(PartComponent) override top!: string; }`,
   }],
   ["panel-class", "another decorator on the class", { [`${P}/src/ui/plugin.ts`]: `${DATA} @model() @panel({}) export class DemoPlugin {}` }],
   ["panel-class", "a decorator on a property", { [`${P}/src/ui/panels.ts`]: `${DATA} @panel({}) export class DemoPanel { ${HEAD} top!: string; }` }],
@@ -175,11 +191,60 @@ const BROKEN: [Rule, string, Files][] = [
     "plugins/other/package.json": manifest({}),
     "plugins/other/src/backend/models/DemoRow.ts": row(),
   }],
+  ["shared-import", "../backend/service", { [`${P}/src/shared/contracts.ts`]: 'export * from "../backend/service";' }],
+  ["shared-import", "../ui/shell", { [`${P}/src/shared/contracts.ts`]: 'export * from "../ui/shell";' }],
+  ["shared-import", "@harness/slots", { [`${P}/src/shared/contracts.ts`]: 'export * from "@harness/slots";' }],
+  ["shared-import", "@harness/ui", { [`${P}/src/shared/contracts.ts`]: 'export * from "@harness/ui";' }],
+  ["shared-import", "@decaf-ts/harness-git/ui", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-git/ui";' }],
+  ["shared-import", "@decaf-ts/harness-git/backend", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-git/backend";' }],
+  ["model-class", "a table with no @model", { [BACKEND]: row().replace("@model()", "") }],
+  ["model-class", "a form with no @model", { [SHARED]: settings().replace(" @model()", "") }],
+  ["model-class", "a layout with no @uilayout", { [LAYOUT]: layouts(INNER).replace('@uilayout("ngx-decaf-section", 1) @model()\n  export class DemoLayoutModel', "@model()\n  export class DemoLayoutModel") }],
+  ["model-class", "an inner class with no @model", { [LAYOUT]: layouts(INNER).replace("@model()", "") }],
+  ["backend-expose", "a table open to a generated route", { [BACKEND]: row("@required()", "") }],
+  ["direct-form", "a namespace import of decorators", { [LAYOUT]: `import * as ui from "@decaf-ts/ui-decorators"; ${layouts(INNER)} @ui.uimodel("form") export class OddModel {}` }],
+  ["direct-form", "a namespace import of bases", { [LAYOUT]: `import * as slots from "@harness/slots"; ${layouts(INNER)} export class OddModel extends slots.HarnessLayoutModel {}` }],
+  ["direct-form", "a default import under another name", { [LAYOUT]: `import slot from "@harness/slots"; ${layouts(INNER, "@slot(PartComponent) override main!: string;")}` }],
+  ["direct-form", "an anonymous default class", { [LAYOUT]: `${layouts(INNER)} export default class extends Model {}` }],
+  ["direct-form", "a class expression", { [LAYOUT]: `${layouts(INNER)} export const OddModel = class extends Model {};` }],
+  ["direct-form", "a decorator a local file exports again", {
+    [`${P}/src/ui/layout/slot.ts`]: 'export { uislot as place } from "@harness/slots";',
+    [LAYOUT]: `import { place } from "./slot"; ${layouts(INNER, "@place(PartComponent) override main!: string;")}`,
+  }],
+  ["shared-model", "@uionclick", { [SHARED]: settings("@uionclick(() => 1) top!: string;") }],
+  ["shared-model", "@uionrender", { [SHARED]: `import { uionrender } from "@decaf-ts/ui-decorators"; ${settings("@uionrender(() => 1) top!: string;")}` }],
+  ["layout-width", "with @uichild", { [LAYOUT]: layouts('@uichild(DemoHeadModel.name, "x", {}) @uilayoutprop("full") left!: string;') }],
+  ["layout-position", "@uichild on a main layout", { [LAYOUT]: layouts(INNER, '@uichild(DemoHeadModel.name, "x") override main!: string;') }],
+  ["panel-class", "a class of panels.ts with no @panel", { [`${P}/src/ui/panels.ts`]: "export class DemoPanel {}" }],
+  ["component-decorator", "a component out of components/", {
+    [`${PART}.ts`]: component(),
+    [`${P}/src/ui/views/view.component.ts`]: component({ body: `${HEAD} top!: string;` }).replace("class PartComponent", "class ViewComponent").replace("part.component.html", "view.component.html"),
+    [`${P}/src/ui/views/view.component.html`]: "",
+    [`${P}/src/ui/views/view.component.spec.ts`]: "",
+    [`${P}/src/ui/views/README.md`]: "",
+    [`${P}/src/ui/public-api.ts`]: `${GOOD[`${P}/src/ui/public-api.ts`]} export { ViewComponent } from "./views/view.component";`,
+  }],
+  ["unique-name", "a model of the application", { "src/shared/models/DemoRow.ts": row() }],
+  ["component-spec", "a second component in one file", {
+    [`${PART}.ts`]: `${component()} @Dynamic() @Component({ selector: "ngx-decaf-harness-demo-other", templateUrl: "./part.component.html" }) export class OtherComponent {}`,
+    [`${P}/src/ui/public-api.ts`]: `${GOOD[`${P}/src/ui/public-api.ts`]} export { OtherComponent } from "./components/part/part.component";`,
+  }],
+  ["component-html", "an inline template", { [`${PART}.ts`]: component().replace('templateUrl: "./part.component.html"', 'template: ""') }],
+  ["tailwind-source", "a commented line", { "src/frontend/src/tailwind.css": `/* @source "../../../${P}/src/ui/**/*.{html,ts}"; */` }],
+  ["component-selector", "a const", { [`${PART}.ts`]: component().replace('selector: "ngx-decaf-harness-demo-part"', "selector: SELECTOR") }],
+  ["server-tsconfig", "ui taken by include", { [`${P}/tsconfig.json`]: '{ "include": ["src/**/*.ts"] }' }],
 ];
 
 /** Plugins that are right without having everything. */
 const RIGHT: [string, Files][] = [
   ["everything in place", {}],
+  ["a cast on what @uislot takes", { [LAYOUT]: layouts(INNER, "@uislot(DemoHeadModel) override top!: string; @uislot(PartComponent as any) override main!: string;") }],
+  ["ui left out by include", { [`${P}/tsconfig.json`]: '{ "include": ["src/index.ts", "src/shared", "src/backend"] }' }],
+  ["ui left out by a glob", { [`${P}/tsconfig.json`]: '{ "include": ["src"], "exclude": ["src/ui/**/*.ts"] }' }],
+  ["a backend model closed by a call", {
+    [BACKEND]: row("@required()", ""),
+    [`${P}/src/backend/bundle.ts`]: 'import { expose } from "@decaf-ts/for-nest"; import { DemoRow } from "./models/DemoRow"; expose("never")(DemoRow);',
+  }],
   ["no texts of its own", { [`${P}/src/ui/i18n/en.json`]: undefined, [`${P}/src/ui/i18n/pt.json`]: undefined }],
   ["a reference plugin, not wired", {
     [`${P}/package.json`]: manifest({ decaf: { plugin: { id: "demo", reference: true } } }),
@@ -191,7 +256,7 @@ const RIGHT: [string, Files][] = [
   ["the core, the base with no plugin.ts", { ...moved("core"), "plugins/core/src/ui/plugin.ts": undefined }],
   ["a server only plugin", Object.fromEntries(Object.keys(GOOD).filter((file) => file.includes("/src/ui/") || file.endsWith("AGENTS.md")).map((file) => [file, undefined]))],
   ["a child that gives another component to a position", {
-    [`${P}/src/ui/layout/WideModel.ts`]: `${DATA} export class WideModel extends DemoLayoutModel { @uislot(OtherComponent) override main!: string; @uislot(DemoHeadModel) override top!: string; }`,
+    [`${P}/src/ui/layout/WideModel.ts`]: `${SCREEN_DATA} @uilayout("ngx-decaf-section", 1) @model() export class WideModel extends DemoLayoutModel { @uislot(OtherComponent) override main!: string; @uislot(DemoHeadModel) override top!: string; }`,
   }],
   ["decorators only in a text, as the generator of plugins writes them", {
     [`${P}/src/backend/scaffold.ts`]: 'export const code = `@table("x") @uielement("y") export class Any {}`;',
@@ -226,17 +291,19 @@ describe("the structure of a plugin", () => {
     const problems = problemsOf({ [LAYOUT]: layouts('\n@uislot(PartComponent)\n@uilayoutprop("full") left!: string;') });
     const line = layouts("").split("\n").findIndex((text) => text.includes("class DemoHeadModel")) + 3;
     expect(compare(problems, {})).toEqual([
-      `demo: layout-width (${RULES["layout-width"]}), 1 found and 0 allowed\n  ${LAYOUT}:${line} DemoHeadModel: left: the width goes in the options of @uislot: { layout: n }`,
+      `demo: layout-width (${RULES["layout-width"]})\n  ${LAYOUT}:${line} DemoHeadModel: left: the width goes in the options of @uislot: { layout: n }`,
     ]);
   });
 
-  it("refuses a count that grows, one that falls and a plugin left in the table with nothing pending", () => {
+  it("refuses a new problem, one that was solved and a plugin left in the table with nothing pending", () => {
     const problems = problemsOf({ [`${P}/README.md`]: undefined });
-    expect(compare(problems, { demo: { readme: 1 } })).toEqual([]);
+    expect(compare(problems, { demo: { readme: ["README.md"] } })).toEqual([]);
     expect(compare(problems, {})).toHaveLength(1);
-    expect(compare(problems, { demo: { readme: 2 } })).toEqual(["demo: readme fell from 2 to 1, write the new count in the table"]);
-    expect(compare([], { demo: { readme: 1 } })).toEqual(["demo: readme fell from 1 to 0, take it out of the table"]);
-    expect(compare([], { demo: { readme: 0 } })).toHaveLength(1);
+    // A new problem does not hide behind an old one that was solved.
+    expect(compare(problems, { demo: { readme: ["OLD.md"] } })).toHaveLength(2);
+    expect(compare(problems, { demo: { readme: ["README.md", "OLD.md"] } })).toEqual(["demo: readme is right now, take it out of the table\n  OLD.md"]);
+    expect(compare([], { demo: { readme: ["README.md"] } })).toEqual(["demo: readme is right now, take it out of the table\n  README.md"]);
+    expect(compare([], { demo: { readme: [] } })).toHaveLength(1);
     expect(compare([], { demo: {} })).toEqual(["demo: nothing pending, take it out of the table"]);
   });
 });

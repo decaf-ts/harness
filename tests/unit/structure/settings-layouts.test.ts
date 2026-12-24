@@ -1,9 +1,9 @@
 /**
  * The contract of a settings layout (skill `harness-settings`): in a class of `plugins/<id>/src/ui/layout/` that
  * extends `HarnessLayoutModel`, and in every model it draws, a drawn property is named after a position. The
- * arrangement is declared in the model, so the folder holds no theme and no style sheet. In a class that reaches
- * `HarnessLayoutModel` a position is declared with `@uislot`; an inner class may use `@uielement` and `@uichild` too.
- * No class writes `"main"` over another name. The structure of the plugin is in `plugin-structure.test.ts`.
+ * arrangement is declared in the model, so the folder holds no theme and no style sheet. No class writes `"main"`
+ * over another name. The structure of the plugin, and which decorator a position takes, is in
+ * `plugin-structure.test.ts`.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -64,7 +64,7 @@ function check(
         const decorator = nameOf(call);
         const [first, second] = call.arguments;
         const overName = !!second && ts.isStringLiteral(second) && second.text === "main" && property.name.getText() !== "main";
-        if (decorator === "uislot" ? overName : layouts.includes(name)) old.push(`${name}.${property.name.getText()}`);
+        if (decorator === "uislot" && overName) old.push(`${name}.${property.name.getText()}`);
         const child = decorator === "uielement" ? undefined : first?.getText().replace(/\.name$/, "");
         if (child && classes.has(child)) queue.add(child);
       }
@@ -128,7 +128,7 @@ describe("the contract of a settings layout", () => {
     expect(check([layout, heading], POSITIONS)).toEqual({
       layouts: ["PageModel"],
       invented: ["PageModel.list", "HeadingModel.title", "FooterModel.status"],
-      old: ["PageModel.top", "PageModel.list", "PageModel.left", "PageModel.right", "PageModel.main", "HeadingModel.bottom"],
+      old: ["PageModel.list", "PageModel.left", "HeadingModel.bottom"],
     });
   });
 });
