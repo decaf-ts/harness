@@ -96,17 +96,23 @@ This guide covers installing, configuring, building, running, and extending `@de
 ## Requirements
 
 - Node.js `>= 20` and npm `>= 10` (see `engines` in `package.json`).
-- The `decaf-ts` workspace checkout that contains this module. `@decaf-ts/for-angular` is a normal registry dependency (`^1.0.0`, resolved to `1.0.0`), not a `file:` link, so no sibling `for-angular` build is required to resolve the harness dependencies. (The client build still uses the sibling `for-angular` Angular CLI; see [Building](#building).)
+- A checkout of the `for-angular` repository on the branch `DECAF-26_newForAngular`. The new `@decaf-ts/for-angular` is not in production yet: the version on npm is the old one, so the client uses a local build of it (see [Installation](#installation)).
 
 ## Installation
 
 From the `harness/` directory:
 
 ```bash
-npm run do-install
+npm run init       # install, build the plugins and the library, write .env.local
+npm run lib:sync   # build the new for-angular and link it here
 ```
 
-This installs dependencies using the scaffold-managed `.npmtoken`. Plain `npm install` works when every registry in `.npmrc` is already reachable.
+To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-install` with the scaffold-managed `.npmtoken`. Run `npm run lib:sync` again after every install.
+
+> **Temporary: the new for-angular is not in production yet.** Until it is published, two things are needed:
+>
+> - **`legacy-peer-deps=true` in `.npmrc`.** The harness uses Ionic 9 and the published `for-angular` accepts only Ionic 8, so without this option npm stops with `ERESOLVE`. It is already set: do not remove it, and do not use `--force`, which runs npm out of memory.
+> - **`npm run lib:sync` after an install.** npm puts the published `for-angular` in place of the link to the local build (`angular-lib/`). The command builds the `for-angular` checkout and links it again. It asks for the path of that checkout once and keeps it in `.env.local` (`DECAF_FOR_ANGULAR_DIR`). It also stops the server on port 4210: start it again.
 
 ## Building
 

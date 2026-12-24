@@ -39,7 +39,7 @@ WORKDIR $WORKDIR
 
 # Install the dependencies from package-lock.json
 # Make the workfolder available to the the 'node' user. The `node` user is built in the Node image.
-RUN --mount=type=secret,id=TOKEN TOKEN=$(cat /run/secrets/TOKEN) npm ci --omit=dev && npm cache clean --force && chown -R node:node .
+RUN --mount=type=secret,id=TOKEN TOKEN=$(cat /run/secrets/TOKEN) npm ci --omit=dev --legacy-peer-deps && npm cache clean --force && chown -R node:node .
 
 
 ENTRYPOINT ["node", "bin/server.cjs"]

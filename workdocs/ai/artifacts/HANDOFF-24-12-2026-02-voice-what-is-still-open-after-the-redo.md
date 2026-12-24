@@ -17,7 +17,7 @@ Take the points the owner reports from walking the voice screen. Do not start ne
 - `plugins/voice/package.json` has `@decaf-ts/for-os` `^1.2.0` and `cactus-needle` `0.3.0` (the model package for-os loads and does not declare) in `dependencies`.
 - The root `package.json` also has `cactus-needle` `0.3.0`, with an override of its `@ai-sdk/provider` to `^4.0.0`. Without both, npm puts a second provider inside
   the folder of `cactus-needle` and the integrity check of for-os refuses it. The override does not apply when only the plugin declares the package.
-- Install with `npm install --legacy-peer-deps` or `npm ci --legacy-peer-deps`: Ionic 9 against the peer `^8` of `for-angular`. `--force` ran out of memory.
+- `.npmrc` has `legacy-peer-deps=true`, so plain `npm install` and `npm ci` work: Ionic 9 against the peer `^8` of the published `for-angular`. `--force` ran out of memory.
   After an install, run `npm run lib:sync`: npm replaces the link of `for-angular`. The script stops the server on port 4210.
 - The lock was old, so its diff also has changes that are not of voice.
 - Passed: clean `npm ci --legacy-peer-deps`, for-os loads `cactus-needle` with its check, 101 voice tests, both type checks, structure tests except usage C48.
