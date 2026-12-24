@@ -22,6 +22,8 @@ the seat; recording, the `capture-bar`; transcribing, four small bars.
   conversation open it is kept and the button is "Insert here". The message is never sent.
 - The tooltip is the accessible name: why it is off or failed, or why the browser takes the place
   of the chosen engine. A live region says the state.
+- The sentence of an engine that failed stays in the tooltip only while the status has a `fallback`
+  (do not regress). Other errors stay until the next press.
 - The key listener is a capture listener on `document`, owned by this component.
 
 ## Inputs

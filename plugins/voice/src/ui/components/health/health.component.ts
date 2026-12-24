@@ -39,7 +39,10 @@ function rowOf(row: VoiceHealthRow) {
   };
 }
 
-/** One row for each thing the plugin needs, with its repair. */
+/**
+ * One row for each thing the plugin needs, with its repair. Read when drawn, after installs, and
+ * once a change of the engine or of the active Whisper model is saved.
+ */
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-voice-health",
@@ -81,6 +84,18 @@ export class DcfHarnessVoiceHealthComponent {
     effect(() => {
       this.store.installs();
       untracked(() => void this.health.refresh());
+    });
+    // A string, so a change of any other field reads nothing.
+    const chosen = computed(() => {
+      const values = this.store.values();
+      return values ? `${values.backend} ${values.whisperModel}` : "";
+    });
+    let seen = "";
+    effect(() => {
+      const next = chosen();
+      if (!next) return;
+      if (seen && next !== seen) untracked(() => void this.store.settled().then(() => this.health.refresh()));
+      seen = next;
     });
   }
 

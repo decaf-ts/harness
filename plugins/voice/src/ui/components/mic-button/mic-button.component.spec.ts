@@ -11,6 +11,7 @@ import {
   VOICE_TRANSPORT,
   type VoiceTransport,
 } from "../../transport/voice.client";
+import { DcfHarnessVoiceSettingsService } from "../../services/settings.service";
 import { DcfHarnessVoiceMicButtonComponent } from "./mic-button.component";
 
 class FakeTransport implements VoiceTransport {
@@ -240,6 +241,21 @@ describe("the voice mic button", () => {
     await stop();
     expect(tooltip()).toContain("voice.capture.refused");
     expect(mic().hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("P8 drops the sentence of a failed engine once it can be used again", async () => {
+    await mount();
+    transport.answer = new HarnessError("voice.engine.failed:parakeet:no cactus", "VoiceClientError", 503);
+    await record();
+    transport.statusView = { ...transport.statusView, resolved: "browser", fallback: "voice.engine.unavailable" };
+    await stop();
+    expect(tooltip()).toContain("voice.engine.failed");
+
+    // A saved change: the status is asked again and has no fallback.
+    transport.statusView = { ...transport.statusView, resolved: "parakeet", fallback: undefined };
+    TestBed.inject(DcfHarnessVoiceSettingsService).installs.update((count) => count + 1);
+    await tick();
+    expect(tooltip()).toBe("voice.mic.idle");
   });
 
   it("C15 is disabled with a reason", async () => {

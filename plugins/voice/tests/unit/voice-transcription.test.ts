@@ -91,6 +91,9 @@ describe("voice choice of the engine", () => {
     // Downloaded and not active.
     await stack.settings.update({ whisperModel: "" });
     expect(await used()).toEqual(browser("noActiveModel"));
+    // Active and not on the disk.
+    await stack.settings.update({ whisperModel: "small" });
+    expect(await used()).toEqual(browser("noModel"));
     await stack.settings.update({ whisperModel: "turbo" });
     const engine = jest.spyOn(stack.models, "engineReady").mockResolvedValue(false);
     expect(await used()).toEqual(browser("noEngine"));

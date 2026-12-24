@@ -151,10 +151,14 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     return !!status && !status.enabled;
   });
 
-  /** Accessible name and tooltip; why the browser is used is said once, also after a failure. */
+  /**
+   * Accessible name and tooltip; why the browser is used is said once, also after a failure. The
+   * sentence of an engine that failed lasts only while the status has a `fallback`.
+   */
   protected readonly label = computed(() => {
-    const { text: error, whole } = this.notice();
+    const { text, whole } = this.notice();
     const status = this.status();
+    const error = whole && !status?.fallback ? "" : text;
     if (!error && status && !status.enabled) return this.translate.instant("voice.mic.off");
     const said = error
       ? `${this.translate.instant("voice.mic.error")}: ${error}`

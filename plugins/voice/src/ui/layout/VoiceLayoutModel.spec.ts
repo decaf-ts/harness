@@ -1192,6 +1192,46 @@ describe("voice section of the settings", () => {
     }
   });
 
+  it("P8 reads the health again after the engine or the Whisper model is saved", async () => {
+    const api = server();
+    api.health.mockImplementation(async () => ({
+      os: "linux",
+      items:
+        api.stored()["backend"] === "whisper" && !api.stored()["whisperModel"]
+          ? [{ id: "model", ok: false, level: "warn" as const, detail: "voice.health.model.none" }]
+          : [],
+    }));
+    await open(api);
+    expect(id("voice-health-model")).toBeNull();
+
+    // Not before the save is done.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const save = api.save.getMockImplementation()!;
+    api.save.mockImplementationOnce(async (patch) => {
+      await held;
+      return save(patch);
+    });
+    const before = api.health.mock.calls.length;
+    await pick("backend", "Whisper local");
+    expect(api.health.mock.calls.length).toBe(before);
+    release();
+    await until(() => expect(id("voice-health-model")).not.toBeNull());
+
+    const store = TestBed.inject(DcfHarnessVoiceSettingsService);
+    await store.save({ whisperModel: "small" });
+    await until(() => expect(id("voice-health-model")).toBeNull());
+    await store.save({ backend: "native" });
+    await settle();
+
+    // Any other field reads nothing.
+    const after = api.health.mock.calls.length;
+    await store.save({ keywords: "again" });
+    await settle();
+    expect(api.health.mock.calls.length).toBe(after);
+    expect(after).toBe(before + 3);
+  });
+
   it("P9 dictates with the browser in its place", async () => {
     const api = await open(replaced("whisper", "voice.engine.noModel"));
     const mic = await drawMic();
