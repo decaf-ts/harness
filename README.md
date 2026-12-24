@@ -172,7 +172,7 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 
 | Key | Env override | Default | Description |
 |:--|:--|:--|:--|
-| `harness.home` | `HARNESS__HOME` | `~/.decaf-harness` | Harness home directory (patch overlay, plugins, user skills) |
+| `harness.home` | `HARNESS__HOME` | `~/.decaf-harness` | Harness home directory (patch overlay, plugins, user skills). The base bundle creates the folder at boot when missing; a creation failure outside the workspace logs a warning and continues, inside the workspace it stops boot. |
 | `harness.host` | `HARNESS__HOST` | `127.0.0.1` | HTTP bind host |
 | `harness.port` | `HARNESS__PORT` | `3080` | HTTP port |
 | `harness.profile` | `HARNESS__PROFILE` | `web` | Built-in profile: `base` (headless) or `web` (default; adds the SSE bridge and web prompt section) |

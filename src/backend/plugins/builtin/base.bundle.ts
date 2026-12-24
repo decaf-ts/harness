@@ -4,7 +4,7 @@ import { Adapter, Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { mkdir, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { registerContextLoaders } from "../../core/context/wiring";
 import { TokenMeterService } from "../../core/llm/TokenMeterService";
 import { BasicCompactionService } from "../../core/session/BasicCompactionService";
@@ -145,6 +145,19 @@ function workspaceRootOf(ctx: BundleContext): string {
     return resolve(configured);
   }
   return resolve(HarnessToolsEnvironment.harness.tools.workspaceRoot);
+}
+
+/**
+ * @description Whether one absolute path equals another or sits inside it.
+ * @param {string} child - path to test.
+ * @param {string} parent - containing root.
+ * @return {boolean} `true` when child is parent or under it.
+ * @function isPathWithin
+ * @category Plugins
+ */
+function isPathWithin(child: string, parent: string): boolean {
+  const rel = relative(parent, child);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 }
 
 
@@ -543,7 +556,15 @@ export const baseBundle: HarnessBundle = {
     // silently skips a missing folder, so a confined command inside the workspace
     // could create it and plant the patch file there.
     const harnessHome = resolveHarnessHome();
-    await mkdir(harnessHome, { recursive: true, mode: 0o700 });
+    try {
+      await mkdir(harnessHome, { recursive: true, mode: 0o700 });
+    } catch (error) {
+      if (isPathWithin(harnessHome, workspaceRoot)) throw error;
+      log.warn("Could not create the harness home; continuing without it", {
+        home: harnessHome,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
     // The data of the server holds the modes and the session log, and its home the
     // vault key, the plugins and the patch file: no confined tool or command writes
     // them. A CLI with full access writes the home. The RAM adapter has no folder.

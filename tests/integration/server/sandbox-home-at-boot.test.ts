@@ -23,7 +23,9 @@ describe("the harness home is created before the sandbox protects it", () => {
     process.env.HARNESS__LLM__PROVIDER = "mock";
     process.env.HARNESS__HOME = home;
     process.env.HARNESS__SANDBOX__MODE = "workspace-write";
+    process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspace;
     server = await bootHarness({
+      workspaceRoot: workspace,
       persistence: { adapter: "fs", root: join(root, "data"), alias: "home-boot" },
       port: 0,
       host: "127.0.0.1",
@@ -37,6 +39,7 @@ describe("the harness home is created before the sandbox protects it", () => {
   afterAll(async () => {
     await server?.close();
     delete process.env.HARNESS__SANDBOX__MODE;
+    delete process.env.HARNESS__TOOLS__WORKSPACE_ROOT;
     await removeDir(root);
   });
 
