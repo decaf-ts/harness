@@ -197,6 +197,12 @@ const BROKEN: [Rule, string, Files][] = [
   ["shared-import", "@harness/ui", { [`${P}/src/shared/contracts.ts`]: 'export * from "@harness/ui";' }],
   ["shared-import", "@decaf-ts/harness-git/ui", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-git/ui";' }],
   ["shared-import", "@decaf-ts/harness-git/backend", { [`${P}/src/shared/contracts.ts`]: 'export * from "@decaf-ts/harness-git/backend";' }],
+  ["shared-import", "the root entry, by package", { [`${P}/src/shared/contracts.ts`]: 'import type { Row } from "@decaf-ts/harness-git";' }],
+  ["shared-import", "the root entry, by ../index", { [`${P}/src/shared/contracts.ts`]: 'export * from "../index";' }],
+  ["ui-backend", "the root entry, by package", { [`${P}/src/ui/shell.ts`]: 'export * from "@decaf-ts/harness-demo";' }],
+  ["ui-backend", "the root entry, by ../index", { [`${P}/src/ui/shell.ts`]: 'import type { Row } from "../index.js";' }],
+  ["direct-form", "a call as the base of a layout", { [LAYOUT]: `${layouts(INNER)} export class OddModel extends mix(HarnessLayoutModel) {}` }],
+  ["direct-form", "a call as the base of a model", { [SHARED]: settings().replace("extends Model", "extends mix(Model)") }],
   ["model-class", "a table with no @model", { [BACKEND]: row().replace("@model()", "") }],
   ["model-class", "a form with no @model", { [SHARED]: settings().replace(" @model()", "") }],
   ["model-class", "a layout with no @uilayout", { [LAYOUT]: layouts(INNER).replace('@uilayout("ngx-decaf-section", 1) @model()\n  export class DemoLayoutModel', "@model()\n  export class DemoLayoutModel") }],
@@ -288,6 +294,12 @@ describe("the structure of a plugin", () => {
   it("asks for a literal when the selector is in a const", () => {
     const [problem] = problemsOf({ [`${PART}.ts`]: component().replace('selector: "ngx-decaf-harness-demo-part"', "selector: SELECTOR") });
     expect(problem?.fix).toContain("write the selector as a literal");
+  });
+
+  it("names the right entry when the root one is imported", () => {
+    const fixOf = (side: string): string | undefined => problemsOf({ [`${P}/src/${side}`]: 'export * from "@decaf-ts/harness-git";' })[0]?.fix;
+    expect(fixOf("shared/contracts.ts")).toContain("@decaf-ts/harness-git/shared");
+    expect(fixOf("ui/shell.ts")).toContain("@decaf-ts/harness-git/ui");
   });
 
   it("has a proof for every rule", () => {

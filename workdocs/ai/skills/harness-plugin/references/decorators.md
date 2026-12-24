@@ -72,7 +72,9 @@ NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="structure/pl
 ```
 
 The rules read only the direct form: a decorator, a base or a part imported by its name from where it is declared, on a
-class declaration with a name. Another form is refused, not skipped.
+class declaration with a name. Another form is refused, not skipped; a call as the base of a model or layout
+(`extends mix(HarnessLayoutModel)`) too. The `expose("never")(Row)` of a bundle must name the class: a loop over a list is
+not read.
 
 Its `PENDING` table names each thing older plugins still owe: it only goes down, and a new plugin starts at zero, with no row
 there. `settings-layouts.test.ts` checks the names of the positions.
@@ -83,7 +85,9 @@ there. `settings-layouts.test.ts` checks the names of the positions.
 - a class name that does not start with the plugin's name (only that no two are equal);
 - the values of a width, and the sum of a row;
 - a decorator applied by a call (`uielement(...)(Model.prototype, "x")`), except `expose("never")(Row)`;
-- the decorators of the application (`src/`), read only for the names of its models.
+- the decorators of the application (`src/`), read only for the names of its models;
+- `require()` in `shared/`;
+- `@uion*` on a property that draws nothing.
 
 ## Width of a part
 

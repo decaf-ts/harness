@@ -77,6 +77,10 @@ const ANGULAR = /^(@angular\/|@ngx-translate\/|@ionic\/angular$|@decaf-ts\/for-a
 const SIDE = /(?:^|\/)src\/(?:cli\/)?(shared|ui|backend)(?:\/|$)/;
 /** A package only one side loads. */
 const PACKAGE_SIDE = /^@decaf-ts\/harness-[^/]+\/(ui|backend)(?:\/|$)/;
+/** The root entry of a plugin, by package: it exports its backend. `harness-plugin-sdk` is not a plugin. */
+const PACKAGE_ROOT = /^@decaf-ts\/harness-(?!plugin-sdk$)[^/]+$/;
+/** The same entry by a relative path, the `src/index.ts` of a plugin. */
+const FILE_ROOT = /(^|\/)src(\/index(\.[jt]s)?)?\/?$/;
 /** Written on a `@uislot` by the rule and by its proof. */
 export const WIDTH = "the width goes in the options of @uislot: { layout: n }";
 /** The providers plugin has a second entry, with a screen of its own. */
@@ -105,6 +109,8 @@ interface ClassInfo {
   base?: string;
   /** The base as the file writes it. */
   written?: string;
+  /** The base is what a call returns, `extends mix(Base)`. */
+  called: boolean;
   decorators: Decorator[];
   properties: Property[];
   source: Source;
@@ -205,12 +211,14 @@ function parse(plugin: string, file: string, text: string): Source {
       if (nameOf(at.expression.expression) === "expose" && at.arguments[0] && flavour && ts.isStringLiteralLike(flavour) && flavour.text === "never")
         source.closed.push(nameOf(at.arguments[0]));
     } else if (ts.isClassLike(at)) {
-      const base = at.heritageClauses?.find(({ token }) => token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression.getText();
+      const extended = at.heritageClauses?.find(({ token }) => token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
+      const base = extended?.getText();
       source.classes.push({
         name: ts.isClassDeclaration(at) ? (at.name?.text ?? "") : "",
         line: line(at.name ?? at),
         base: base && (source.names.get(base)?.name ?? base),
         written: base,
+        called: !!extended && ts.isCallExpression(bare(extended)),
         decorators: decoratorsOf(at),
         properties: at.members
           .filter((member): member is ts.PropertyDeclaration | ts.AccessorDeclaration | ts.MethodDeclaration =>
@@ -382,6 +390,12 @@ export function checkPlugins(files: ReadonlyMap<string, string>): Problem[] {
           add("shared-import", id, file, line, key, `${from}: both sides load shared/, move what needs it to backend/ or ui/, and a type both need to shared/`);
         if ((side === "ui" && target === "backend") || (side === "backend" && target === "ui"))
           add("ui-backend", id, file, line, key, `${from}: put what both sides need in shared/`);
+        const whole = from.startsWith(".") ? FILE_ROOT.test(posix.join(posix.dirname(path), from)) : PACKAGE_ROOT.test(from);
+        if (whole && (side === "shared" || side === "ui")) {
+          const name = from.startsWith(".") ? "@decaf-ts/harness-<id>" : from;
+          const entries = side === "ui" ? `${name}/shared or ${name}/ui` : `${name}/shared`;
+          add(side === "ui" ? "ui-backend" : "shared-import", id, file, line, key, `${from}: the root entry exports backend/, import ${entries}`);
+        }
       }
     }
 
@@ -482,6 +496,9 @@ export function checkPlugins(files: ReadonlyMap<string, string>): Problem[] {
       const why = hidden(source, form.written, sources);
       return why ? [{ ...form, why }] : [];
     });
+    // A call hides what the base is; a mixin of a component is no business of these rules.
+    if (info.called && (/Model\b/.test(info.written!) || /(^|\/)(layout|models)\//.test(path) || MODEL.some(onClass)))
+      forms.push({ written: info.written!, line: info.line, part: "@extends", why: "a call is the base" });
     for (const { written, line, part, why } of forms) at("direct-form", line, part, `write ${written} directly, imported by its name from where it is declared: ${why}`);
     const nameless = !info.name && (all.length > 0 || isModel(info));
     if (nameless) at("direct-form", info.line, "", "write it directly, as a class declaration with a name: the rules read no other form");
