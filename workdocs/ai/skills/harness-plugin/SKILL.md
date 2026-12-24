@@ -406,5 +406,5 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 6. Build, add to `plugins.enabled`, check `GET /plugins` and look at the panel on its page, with the plugin on and off.
 7. Update `PARITY.md` (harness-change rule) and the plugin's `AGENTS.md`.
 8. `tests/unit/structure/plugin-structure.test.ts` passes: files, entries, wiring, components and decorators of every plugin. A new
-   plugin starts at zero, with no row in its table of pending work, whose counts only go down. How to run only it:
+   plugin starts at zero, with no row in its table of pending work, which only goes down. How to run only it:
    [decorators](./references/decorators.md), The test.

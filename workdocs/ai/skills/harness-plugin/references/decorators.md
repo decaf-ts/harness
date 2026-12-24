@@ -3,7 +3,7 @@
 | File | Class | Property |
 |:--|:--|:--|
 | `src/shared/models/`: data a screen shows | `@table`, `@panel` (form page), `@uimodel`, `@model` | any data decorator (`@pk`, `@prop`, `@required`, `@list`, `@column`, `@transient`, validators, own ones); of the screen, `@readonly`, `@hideOn`, `@hidden`, `@uielement`. Never `@uislot`: the server imports the file and `@uislot` takes an Angular class |
-| `src/backend/models/`: data no screen sees | `@table`, `@model`, `@expose("never")`: without it a generated CRUD route writes the row around the checks of the service | `@pk`, `@prop`, `@required`; nothing of the screen |
+| `src/backend/models/`: data no screen sees | `@table`, `@model`, `@expose("never")` (or `expose("never")(Row)` in the bundle), so that no generated CRUD route writes the row around the checks of the service | `@pk`, `@prop`, `@required`; nothing of the screen |
 | `src/ui/layout/`, class that extends `HarnessLayoutModel` | `@uilayout`, `@model` | only `@uislot` |
 | `src/ui/layout/`, inner class that extends `Model` | `@uilayout`, `@model` | `@uielement`, `@uislot` or `@uichild`; `@uionclick` and `@uionrender` may go with it, and `@uilayoutprop` with `@uielement` |
 | `src/ui/plugin.ts` | `@panel`, only when the page is a layout (a form page has it on the model) | none |
@@ -16,6 +16,9 @@
   become one, with the parts of both. Older names stay.
 - **`@uislot` in the main layout is a convention**, not a need of the engine: one way to write what agents copy, and it brings
   the `@uilayout` of the model.
+- **A part named like the position over it loses `@uilayoutprop`, `@uionclick` and `@uionrender`**: under `@uislot(HeadingModel)
+  main`, the `main` of `HeadingModel` gets none; the engine gives them to the first part of that model. Put the width in the
+  props of the part, and give a part with a handler another name (`plugins/commands/src/ui/layout/CommandsLayoutModel.ts`).
 - **Routed pages of the application** (`src/frontend`, `HarnessPageModel`) are outside that rule: there `@uislot` names a
   region, and `@uielement` draws in the body.
 
@@ -68,8 +71,19 @@ entries, wiring, and the template, spec, README, `@Dynamic` and selector of each
 NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="structure/plugin-structure"
 ```
 
-Its `PENDING` table holds what older plugins still owe: a count only goes down, and a new plugin starts at zero, with no row there.
-`settings-layouts.test.ts` checks the names of the positions.
+The rules read only the direct form: a decorator, a base or a part imported by its name from where it is declared, on a
+class declaration with a name. Another form is refused, not skipped.
+
+Its `PENDING` table names each thing older plugins still owe: it only goes down, and a new plugin starts at zero, with no row
+there. `settings-layouts.test.ts` checks the names of the positions.
+
+**Not checked, so read it yourself:**
+
+- a part with `@uilayoutprop` or `@uion*` named like the position over it;
+- a class name that does not start with the plugin's name (only that no two are equal);
+- the values of a width, and the sum of a row;
+- a decorator applied by a call (`uielement(...)(Model.prototype, "x")`), except `expose("never")(Row)`;
+- the decorators of the application (`src/`), read only for the names of its models.
 
 ## Width of a part
 

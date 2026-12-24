@@ -53,6 +53,9 @@ export class HooksHeadingModel extends Model {
 @uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
 @model()
 export class HooksLayoutModel extends HarnessLayoutModel {
+  static readonly ownCard = true; // the section draws its own title and cards, so the settings page draws none
+  static ngxProviders = [DcfSectionComponent /* , each component drawn by name: listed here, the build keeps it */];
+
   constructor(args: ModelArg<HooksLayoutModel> = {}) { super(args); }
 
   @uislot(HooksHeadingModel, { flexMode: true, breakpoint: "medium" }) override top!: string;
@@ -61,7 +64,10 @@ export class HooksLayoutModel extends HarnessLayoutModel {
 
 // plugins/hooks/src/ui/plugin.ts
 @panel({ id: "hooks.settings", pluginId: "hooks", slot: "sidebar.settings", title: "settings.menu.hooks", order: -2 })
-export class HooksPlugin extends HarnessPlugin { /* id, texts, layout */ }
+export class HooksPlugin extends HarnessPlugin {
+  readonly id = "hooks";
+  // texts, layout
+}
 
 // plugins/dummy/src/ui/panels.ts
 @panel({ id: "dummy.ping", pluginId: "dummy", slot: "sidebar.right.pane.tab", title: "dummy.ping.title", component: "DcfHarnessDummyPingComponent" })

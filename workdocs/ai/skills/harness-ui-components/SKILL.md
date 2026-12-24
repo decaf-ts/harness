@@ -73,7 +73,7 @@ Copy the structure of `plugins/core/src/ui/components/settings/tabs/`: `<name>.c
 | `plugins/providers/src/ui/components/list/list.component.ts` | `DcfHarnessProvidersListComponent` | `ngx-decaf-harness-providers-list` |
 | `plugins/core/src/ui/components/settings/card/card.component.ts` | `DcfHarnessSettingsCardComponent` | `ngx-decaf-harness-settings-card` |
 
-These rules apply to what is created now and win over the `decaf-*` skills for names. Older names stay: they are public API, so never rename them as a side task and never copy them.
+These rules apply to what is created now and win over the `decaf-*` skills for names. The selector of a component of a plugin always follows them, an older one too: the structure test refuses another. Other older names stay, as does what is still in `src/ui`: they are public API, so never rename them as a side task and never copy them.
 
 ## Wiring a new plugin `ui/`
 
