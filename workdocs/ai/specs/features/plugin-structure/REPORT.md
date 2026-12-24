@@ -51,6 +51,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - reviewer git: not available
 - implementer core: not available
 - reviewer core: not available
+- implementer creator: not available
 
 ## S1 - workspaces
 
@@ -364,6 +365,30 @@ Notes: C20 stands for "leaving the field" with a synthetic `change` event, which
 ## S6 - creator
 
 ### Implementer
+
+Commits: `08078af7` (slice).
+
+Files (under `plugins/creator/` unless said):
+- `src/backend/models/CreatorRequest.ts` (`git mv` of `src/backend/console/models.ts`), `src/backend/models/CreatorAuditEvent.ts` (split out of it): one model per file, each with `@expose("never")`; table names, columns and field order unchanged.
+- `src/backend/bundle.ts`, `src/backend/console/CreatorPipelineService.ts`, `src/backend/console/index.ts`: new import paths; the barrel still exports both.
+- `tests/unit/creator-console-bundle`, `tests/integration/creator-wp6`, `creator-wp6-integrity`, `creator-console-pipeline`: import paths.
+- `tests/unit/creator-bundle`, `creator-console-bundle`, `tests/integration/creator-unlock`, `creator-console-pipeline`: `jest.mock` of `@decaf-ts/for-nest`, because each simulates only part of `@nestjs/common`.
+- `package.json` and root `package-lock.json` (entry `plugins/creator`): `@decaf-ts/for-nest` `^1.2.0` as optional peer. No install.
+- `tests/unit/structure/plugin-structure.test.ts`: `creator` and its comment left `PENDING`.
+
+Pin: the existing creator suites (C26 to C28); no new spec, so no separate pin commit and no break-to-red proof. Equivalence: the same suites, `Tests: 8 skipped, 131 passed, 139 total`, as in `evidence/BASELINE.md`.
+
+Checks:
+
+- C25: command exit 0; run struct: `✓ every plugin of the folder follows the rules, but for the pending ones (1017 ms)`, `Tests: 111 passed, 111 total`.
+- Run creator: `Test Suites: 14 passed, 14 total`.
+- C26: `✓ mounts the requests controller, models, and pipeline when registerModel is exposed (8 ms)`
+- C27: `✓ keeps CreatorRequest and CreatorAuditEvent off the generated CRUD routes (2 ms)`. This test simulates `expose`, so it guards the map of `module.ts`; the decorator itself is guarded statically by the structure rule `backend-expose` (C25).
+- C28: `✓ drives install request -> plan -> build -> approve -> apply -> rollback end to end (367 ms)`
+- `tests/unit/structure/`: `Tests: 1 failed, 284 passed, 285 total`, the known `usage plugin structure > C48`. `creator-scaffold`: `3 failed, 16 passed`, the three known ones.
+- Build: `tsc` of `plugins/creator`, root `tsc`, frontend `tsc` app and spec, the `eslint` line of `checks.md`: all 0.
+
+Deviations: none. Flagged decisions: none beyond the planner's (models to `src/backend/models/`, `package-lock.json` edited by hand). Bugs filed: none. `PARITY.md` and the plugin `*.md` searched for `console/models`: no hit; the README line on the generated routes is still true. Simpler: one entry less in `PENDING`; each model declares itself off the generated routes. Documented symbols: `CreatorRequest`, `CreatorAuditEvent` (the `expose` sentence).
 
 ### Reviewer
 
