@@ -52,6 +52,7 @@ const config: StorybookConfig = {
   },
   staticDirs: [
     { from: '../src/frontend/src/assets', to: '/assets' },
+    { from: '../node_modules/@decaf-ts/for-angular/assets', to: '/assets' },
     { from: '../node_modules/@decaf-ts/for-angular/assets/images', to: '/assets/images' },
     { from: '../src/ui/harness/assets/icons', to: '/assets/harness/icons' },
   ],
