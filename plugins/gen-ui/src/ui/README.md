@@ -80,9 +80,9 @@ other node, and route author avatars and attached images through the shared
   3 000-character limit.
 
 The `schedule` kind is rendered by `DcfHarnessGenUiScheduleComponent` (`components/schedule/`) and the `gantt`
-kind by `DcfHarnessGenUiGanttComponent` (`components/gantt/`, on the library Gantt, read-only; the `tone`, `now`,
-`nowLabel` and group `axis` members are accepted and not drawn there; an `axis` only counts, with the tasks, for
-the scale of its chart). Both are exported from the entry point.
+kind by `DcfHarnessGenUiGanttComponent` (`components/gantt/`, on the library Gantt, read-only; `color`, else `tone`,
+paints a bar, `now`/`nowLabel` are text lines under the charts, and an `axis` only counts, with the tasks, for the
+scale of its chart; a group in another time format has its own chart). Both are exported from the entry point.
 
 The `x-post` and `linkedin-post` kinds are rendered by `DcfHarnessGenUiSocialPostComponent`
 (`components/social-post/`), exported from the entry point with `@Dynamic()`,
