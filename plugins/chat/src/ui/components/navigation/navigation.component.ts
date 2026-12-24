@@ -32,7 +32,7 @@ export interface ChatNavigationItem {
 
 /**
  * @description Chat navigation rail of short horizontal marks in the trailing gutter
- * @summary Shows one mark per user message when at least two items exist and the chat container
+ * @summary Shows one mark per user message (the host decides when to mount it) while the chat container
  * is wide enough for a 48 px gutter; hover or focus reveals a preview card to the left of the
  * mark; activation emits `navigate` with the item id.
  * @class DcfHarnessChatNavigationComponent
