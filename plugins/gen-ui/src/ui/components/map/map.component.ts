@@ -81,6 +81,11 @@ interface MapLibreGlobalLike {
   Marker: new (options: { element: HTMLElement }) => MapLibreMarkerLike;
 }
 
+/** Whether a route point is a coordinate pair: the browser draws the fence as written. */
+function isPair(point: unknown): point is [number, number] {
+  return Array.isArray(point) && point.length >= 2;
+}
+
 /**
  * @description Renders a coordinate map with selectable locations
  * @summary Draws a `GenuiMap` node either through a real MapLibre map or, when
@@ -258,7 +263,7 @@ export class DcfHarnessGenUiMapComponent implements IDecafComponent, OnDestroy {
     const coords: [number, number][] = [];
     for (const location of raw.locations ?? [])
       coords.push(location.coordinates);
-    for (const route of raw.routes ?? []) coords.push(...route.coordinates);
+    for (const route of raw.routes ?? []) coords.push(...route.coordinates.filter(isPair));
     const lons = coords.map(([lon]) => lon);
     const lats = coords.map(([, lat]) => lat);
     return {
@@ -308,6 +313,7 @@ export class DcfHarnessGenUiMapComponent implements IDecafComponent, OnDestroy {
     return routes.map((route) => ({
       id: route.id,
       points: route.coordinates
+        .filter(isPair)
         .slice(0, GENUI_LIMITS.maxMapRoutePoints)
         .map(
           ([lon, lat]) =>

@@ -109,6 +109,9 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} statDelta - Stat delta typography.
  * @property {string} progressRing - Ring progress column.
  * @property {string} progressValue - Progress value/label typography.
+ * @property {string} chartKeys - List of the point colours a line chart cannot paint.
+ * @property {string} chartKey - One entry of that list.
+ * @property {string} chartKeySwatch - Colour dot of an entry.
  * @property {string} divider - Divider row with before/after pseudo-element lines.
  * @property {string} avatar - Circular avatar surface.
  * @property {string} spacer - Vertical spacer block.
@@ -254,6 +257,9 @@ export interface IGenuiNodeTheme {
   readonly statDelta: string;
   readonly progressRing: string;
   readonly progressValue: string;
+  readonly chartKeys: string;
+  readonly chartKey: string;
+  readonly chartKeySwatch: string;
   readonly divider: string;
   readonly avatar: string;
   readonly spacer: string;
@@ -443,6 +449,9 @@ export const genuiNodeTheme = {
   statDelta: 'text-xs text-success-700 dark:text-success-400',
   progressRing: 'flex flex-col items-center gap-2',
   progressValue: 'text-xs',
+  chartKeys: 'm-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-xs text-gray-600 dark:text-gray-400',
+  chartKey: 'flex items-center gap-1',
+  chartKeySwatch: 'size-2 rounded-full',
   divider:
     "flex items-center gap-2 text-xs text-gray-500 before:h-px before:flex-1 before:bg-gray-200 before:content-[''] after:h-px after:flex-1 after:bg-gray-200 after:content-[''] dark:text-gray-400 dark:before:bg-gray-700 dark:after:bg-gray-700",
   avatar:

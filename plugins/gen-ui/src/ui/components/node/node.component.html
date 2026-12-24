@@ -134,7 +134,8 @@
 
         @case ("progress") {
           @if (n().variant === "ring") {
-            <div [class]="theme.progressRing">
+            <!-- The chart names itself by its family; the group carries the label of the node. -->
+            <div [class]="theme.progressRing" role="group" [attr.aria-label]="n().label ?? 'progress'">
               @if (chartFailed()) {
                 <p [class]="theme.empty">{{ t("chart.failed") }}</p>
               } @else {
@@ -330,6 +331,16 @@
               }
             } @error {
               <p [class]="theme.empty">{{ t("chart.failed") }}</p>
+            }
+            @if (chartKeys().length) {
+              <ul [class]="theme.chartKeys" data-slot="keys">
+                @for (key of chartKeys(); track $index) {
+                  <li [class]="theme.chartKey">
+                    <span [class]="theme.chartKeySwatch" [ngStyle]="{ backgroundColor: key.color }" aria-hidden="true"></span>
+                    {{ key.label }}: {{ key.value }}
+                  </li>
+                }
+              </ul>
             }
           }
         }

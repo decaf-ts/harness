@@ -37,7 +37,7 @@ media service's dark palette; its stylesheet keeps only the `:host` geometry.
 | `copied`          | `null`    | Signal; key of the most recently copied value.                                    |
 | `localRadio`      | `null`    | Signal; ungrouped radio selection.                                                |
 | `chartFailed` | `false` | Signal; the chart or ring of the node failed to load or draw and shows `chart.failed`. |
-| `chartRows`, `chartColors`, `chartConfig`, `ringRows` | Computed | Inputs of the Apex charts of the node. Series colours are given only when the spec colours every datum. |
+| `chartRows`, `chartColors`, `chartConfig`, `ringRows` | Computed | Inputs of the Apex charts of the node. Series colours are given when the spec colours a datum (`chart-view`, `markColors`); `chartKeys` lists the point colours of a line. |
 | `uid`             | Generated | `dcf-genui-node-<random>` `IDecafComponent` instance id.                          |
 | `className`       | `''`      | Caller classes appended to the root slot.                                         |
 | `elementClass`    | Computed  | Root slot plus caller classes, bound on the root `div`.                           |

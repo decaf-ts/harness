@@ -61,7 +61,19 @@ describe('DcfHarnessGenUiChartComponent', () => {
       const chart = fixture.debugElement.query(By.css(`ngx-decaf-apex-${family}-chart`)).componentInstance;
       expect(chart.config()).toMatchObject({ title: 'Sessions', ...config });
       expect(chart.height()).toBe(220);
-      expect(chart.data()).toHaveLength(series ? 4 : 2);
+      expect(chart.data()).toEqual(
+        series
+          ? [
+              { x: 'Jan', y: 12, series: 'A' },
+              { x: 'Feb', y: 19, series: 'A' },
+              { x: 'Jan', y: 12, series: 'B' },
+              { x: 'Feb', y: 19, series: 'B' },
+            ]
+          : [
+              { name: 'Jan', value: 12 },
+              { name: 'Feb', value: 19 },
+            ]
+      );
       if (series) expect(chart.colors()).toEqual(['#ff0000', '#00ff00']);
     });
 

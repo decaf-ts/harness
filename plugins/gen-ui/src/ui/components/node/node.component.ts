@@ -52,6 +52,7 @@ import type {
 } from './theme';
 import { genuiNodeTheme } from './theme';
 import { GenuiI18nService } from '../../services/genui-i18n';
+import { KIT_SERIES, markColors, paintRows } from '../../helpers/chart-view';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
 import { type GenuiBlockState } from '../../helpers/render-context';
 import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
@@ -603,18 +604,29 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
 
   /** @description Rows of the chart node, stable while its data and computed values do not change. */
   readonly chartRows = computed(() => this.chartData(this.node()));
-  /** @description Series colors of the chart, only when the spec colours every datum; else the kit palette. */
-  readonly chartColors = computed(() => {
-    const colors = this.chartRows().map((row) => row.color);
-    return colors.length > 0 && colors.every(Boolean) ? (colors as string[]) : undefined;
-  });
-  /** @description Configuration of the `ngx-decaf-apex-*-chart` of the chart node. */
-  readonly chartConfig = computed(() => {
+  /** @description Configuration and colours of the chart node, the colours the spec gives included. */
+  private readonly chartDrawing = computed(() => {
     const raw = this.loose(this.node()) as LooseNode & { kind?: string };
-    if (raw.kind === 'donut') return { nameField: 'label', valueField: 'value', donut: true };
+    const rows = this.chartRows();
+    const colors = rows.map((row) => row.color);
+    const kit = KIT_SERIES[this.enableDarkMode() && this.mediaService.isDarkModeSignal() ? 'dark' : 'light'];
+    if (raw.kind === 'donut') {
+      return { config: { nameField: 'label', valueField: 'value', donut: true }, colors: markColors(colors, kit) };
+    }
     const axes = { xField: 'label', yField: 'value' };
-    return raw.kind === 'line' ? { ...axes, area: false } : { ...axes, horizontal: raw.horizontal === true };
+    // A line has one colour; the ones of its points are listed under it.
+    if (raw.kind === 'line') {
+      return { config: { ...axes, area: false }, colors: undefined, keys: rows.filter((row) => Boolean(row.color)) };
+    }
+    const painted = paintRows(rows, 'label', colors, kit);
+    return { config: { ...axes, horizontal: raw.horizontal === true, ...painted?.config }, colors: painted?.colors };
   });
+  /** @description Series colors of the chart when the spec colours a datum; else `undefined`, the kit palette. */
+  readonly chartColors = computed(() => this.chartDrawing().colors);
+  /** @description Configuration of the `ngx-decaf-apex-*-chart` of the chart node. */
+  readonly chartConfig = computed(() => this.chartDrawing().config);
+  /** @description Coloured points of a line chart, listed under it. */
+  readonly chartKeys = computed(() => this.chartDrawing().keys ?? []);
   /** @description Single row of the progress ring. */
   readonly ringRows = computed(() => {
     const raw = this.loose(this.node());
@@ -744,7 +756,7 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
    * @returns {string} Display text (empty for node entries).
    */
   listText(item: string | { title: string; desc?: string } | GenuiNode): string {
-    if (typeof item === 'string') return item;
+    if (typeof item !== 'object') return String(item);
     if ('type' in item) return '';
     return `${item.title}${item.desc === undefined ? '' : ` — ${item.desc}`}`;
   }
@@ -1246,7 +1258,7 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
    */
   tableRows(node: GenuiNode): unknown[][] {
     const table = node as unknown as { rows?: unknown[][] };
-    return (table.rows ?? []).slice(0, GENUI_LIMITS.maxTableRows);
+    return (table.rows ?? []).filter((row) => Array.isArray(row)).slice(0, GENUI_LIMITS.maxTableRows);
   }
 
   /**

@@ -1,3 +1,4 @@
+import { NgStyle } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, linkedSignal, model, untracked } from '@angular/core';
 import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
@@ -15,7 +16,7 @@ import {
 import { GenuiI18nService } from '../../services/genui-i18n';
 import { type GenuiBlockState } from '../../helpers/render-context';
 import { type GenuiComputedRef, type GenuiNode } from '../../helpers/types';
-import { chartView, type IChartNode } from '../../helpers/chart-view';
+import { KIT_SERIES, chartView, type IChartNode } from '../../helpers/chart-view';
 import type { IDcfHarnessGenUiChartTheme } from './theme';
 import { dcfHarnessGenUiChartTheme } from './theme';
 
@@ -36,6 +37,7 @@ import { dcfHarnessGenUiChartTheme } from './theme';
   templateUrl: './chart.component.html',
   styleUrl: './chart.component.scss',
   imports: [
+    NgStyle,
     DcfApexBarChartComponent,
     DcfApexFunnelChartComponent,
     DcfApexHeatmapChartComponent,
@@ -79,10 +81,13 @@ export class DcfHarnessGenUiChartComponent implements IDecafComponent {
   readonly height = computed(() => this.raw().height ?? 300);
   /** @description What the node draws. */
   readonly view = computed(() =>
-    chartView(this.raw(), (value) =>
-      value !== null && typeof value === 'object'
-        ? (this.state()?.resolveComputedRef(value as GenuiComputedRef) ?? 0)
-        : Number(value ?? 0)
+    chartView(
+      this.raw(),
+      (value) =>
+        value !== null && typeof value === 'object'
+          ? (this.state()?.resolveComputedRef(value as GenuiComputedRef) ?? 0)
+          : Number(value ?? 0),
+      KIT_SERIES[this.enableDarkMode() && this.mediaService.isDarkModeSignal() ? 'dark' : 'light']
     )
   );
   /** @description Whether the chart of the current node failed to draw. */

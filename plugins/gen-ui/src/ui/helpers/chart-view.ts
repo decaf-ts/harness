@@ -30,9 +30,71 @@ export interface IChartDatum {
   color?: string;
 }
 
+/** One mark of a spec colour the Apex chart cannot paint, listed under it. */
+export interface IChartKey {
+  label: string;
+  value: number;
+  color: string;
+}
+
+/**
+ * The series colours of the library, which it does not export: its own token chains (`CHART_LIGHT_SERIES_TOKENS`,
+ * `CHART_DARK_SERIES_TOKENS`), used where a spec colours only some marks.
+ */
+export const KIT_SERIES = {
+  light: ["primary-shade", "secondary-shade", "tertiary-shade", "danger-shade", "medium-shade"].map(
+    (name) => `var(--dcf-color-${name}, var(--dcf-color-${name.replace("-shade", "")}))`
+  ),
+  dark: ["primary", "secondary", "tertiary", "danger", "warning"].map(
+    (name) => `var(--dcf-color-${name}, var(--dcf-color-${name}-shade))`
+  ),
+} as const;
+
+/**
+ * @description The colour of each mark when a spec colours some of them.
+ * @param {Array<string|undefined>} colors - The colour the spec gives each mark, in order.
+ * @param {string[]} kit - The series colours of the kit, taken by a mark without one.
+ * @return {string[]|undefined} One colour by mark; `undefined` when the spec gives none.
+ */
+export function markColors(colors: (string | undefined)[], kit: readonly string[]): string[] | undefined {
+  return colors.some(Boolean) ? colors.map((color, index) => color || (kit[index % kit.length] as string)) : undefined;
+}
+
+/**
+ * @description Paint a single-series bar chart mark by mark.
+ * @summary The library colours by series, so each category becomes a series of its own and the columns are
+ * stacked, which keeps one full column per category.
+ * @param {Array<Object>} rows - Rows of the chart.
+ * @param {string} field - The category field of the rows.
+ * @param {Array<string|undefined>} colors - The colour the spec gives each row.
+ * @param {string[]} kit - The series colours of the kit.
+ * @return {Object|undefined} What to add to the configuration and the colours; `undefined` when the spec gives none.
+ */
+export function paintRows(
+  rows: Record<string, unknown>[],
+  field: string,
+  colors: (string | undefined)[],
+  kit: readonly string[]
+): { config: Record<string, unknown>; colors: string[] } | undefined {
+  if (!colors.some(Boolean)) return undefined;
+  // One series per category, in the order the categories first appear.
+  const byCategory = new Map(rows.map((row, index) => [String(row[field]), colors[index]]));
+  return {
+    config: { seriesField: field, stack: true, legend: false },
+    colors: markColors([...byCategory.values()], kit) as string[],
+  };
+}
+
 /** Result of {@link chartView}. */
 export type ChartView =
-  | { kind: "chart"; family: ChartFamily; config: Record<string, unknown>; rows: Record<string, unknown>[]; colors?: string[] }
+  | {
+      kind: "chart";
+      family: ChartFamily;
+      config: Record<string, unknown>;
+      rows: Record<string, unknown>[];
+      colors?: string[];
+      keys?: IChartKey[];
+    }
   | { kind: "table"; columns: ChartColumn[]; rows: string[][] }
   | { kind: "unsupported" }
   | { kind: "empty" };
@@ -55,23 +117,35 @@ const FAMILIES: Record<string, ChartFamily> = {
 /** Families with one mark per row: they read the first series when the node has no `data`, and colour by row. */
 const BY_NAME: ReadonlySet<ChartFamily> = new Set<ChartFamily>(["pie", "radial", "funnel", "treemap"]);
 
-function every(colors: (string | undefined)[]): string[] | undefined {
-  return colors.length > 0 && colors.every(Boolean) ? (colors as string[]) : undefined;
+/** The object entries of a list; none when it is no list. */
+function records<T>(list: unknown): T[] {
+  return Array.isArray(list) ? list.filter((entry): entry is T => entry !== null && typeof entry === "object") : [];
 }
 
 /**
  * @description Convert an `echart` node into what the chart component draws.
  * @summary `data`/`series` win over `option`; a node with only a raw `option` is not drawn. Colours come from
- * `palette`, else from the node when every mark has one, else the kit palette (`colors` absent). A node
- * without a preset is a bar chart.
+ * `palette`, else from the node, a mark without one taking the kit colour of its place, else the kit palette
+ * (`colors` absent). A single-series bar chart is painted column by column ({@link paintRows}); the colours a
+ * line, or a bar chart of several series, gives by datum are listed in `keys`, as the library paints by series.
+ * A node without a preset is a bar chart.
  * @param {IChartNode} node - The validated node.
  * @param {function(unknown): number} value - Reads an authored value, computed references included.
+ * @param {string[]} [kit] - The series colours of the kit in the current scheme.
  * @return {ChartView} The view.
  */
-export function chartView(node: IChartNode, value: (raw: unknown) => number): ChartView {
-  const data = node.data ?? [];
-  const series = node.series ?? [];
-  const links = node.links ?? [];
+export function chartView(
+  node: IChartNode,
+  value: (raw: unknown) => number,
+  kit: readonly string[] = KIT_SERIES.light
+): ChartView {
+  // The browser draws the fence as written: an entry that is no object, or a series without `data`, draws nothing.
+  const data = records<IChartDatum>(node.data);
+  const series = records<NonNullable<IChartNode["series"]>[number]>(node.series).map((s) => ({
+    ...s,
+    data: records<IChartDatum>(s.data),
+  }));
+  const links = records<NonNullable<IChartNode["links"]>[number]>(node.links);
   if (!data.length && !series.length && !links.length) {
     return { kind: node.option === undefined ? "empty" : "unsupported" };
   }
@@ -102,7 +176,7 @@ export function chartView(node: IChartNode, value: (raw: unknown) => number): Ch
       family,
       config: { title, nameField: "name", valueField: "value", ...shape },
       rows: points.map((d) => ({ name: d.label, value: value(d.value) })),
-      colors: node.palette ?? every(points.map((d) => d.color)),
+      colors: node.palette ?? markColors(points.map((d) => d.color), kit),
     };
   }
 
@@ -111,17 +185,24 @@ export function chartView(node: IChartNode, value: (raw: unknown) => number): Ch
     ? series.flatMap((s) => s.data.map((d) => ({ x: d.label, y: value(d.value), series: s.label })))
     : data.map((d) => ({ x: d.label, y: value(d.value) }));
   if (!rows.length) return { kind: "empty" };
-  return {
-    kind: "chart",
-    family,
-    config: {
-      title,
-      xField: "x",
-      yField: "y",
-      ...(multi ? { seriesField: "series" } : {}),
-      ...(family === "line" ? { area: preset === "area" } : {}),
-    },
-    rows,
-    colors: node.palette ?? every(multi ? series.map((s) => s.color) : data.map((d) => d.color)),
+  const config: Record<string, unknown> = {
+    title,
+    xField: "x",
+    yField: "y",
+    ...(multi ? { seriesField: "series" } : {}),
+    ...(family === "line" ? { area: preset === "area" } : {}),
   };
+  const chart = { kind: "chart" as const, family, rows };
+  if (node.palette) return { ...chart, config, colors: node.palette };
+  const marks = multi
+    ? series.flatMap((s) => s.data.map((d) => ({ label: `${s.label} · ${d.label}`, value: value(d.value), color: d.color })))
+    : data.map((d) => ({ label: d.label, value: value(d.value), color: d.color }));
+  const seriesColors = multi ? markColors(series.map((s) => s.color), kit) : undefined;
+  if (family === "bar" && !multi) {
+    const painted = paintRows(rows, "x", data.map((d) => d.color), kit);
+    return painted ? { ...chart, config: { ...config, ...painted.config }, colors: painted.colors } : { ...chart, config };
+  }
+  const keys =
+    family === "bar" || family === "line" ? marks.filter((mark): mark is IChartKey => Boolean(mark.color)) : [];
+  return { ...chart, config, colors: seriesColors, ...(keys.length ? { keys } : {}) };
 }

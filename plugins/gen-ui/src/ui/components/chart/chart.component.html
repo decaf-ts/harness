@@ -34,6 +34,16 @@
     } @error {
       <p [class]="theme.empty" data-slot="failed">{{ t("chart.failed") }}</p>
     }
+    @if (drawn.keys) {
+      <ul [class]="theme.keys" data-slot="keys">
+        @for (key of drawn.keys; track $index) {
+          <li [class]="theme.key">
+            <span [class]="theme.keySwatch" [ngStyle]="{ backgroundColor: key.color }" aria-hidden="true"></span>
+            {{ key.label }}: {{ key.value }}
+          </li>
+        }
+      </ul>
+    }
   } @else {
     @if (title()) {
       <p [class]="theme.title" data-slot="title">{{ title() }}</p>

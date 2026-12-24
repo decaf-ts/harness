@@ -1,5 +1,6 @@
 import { GENUI_NATIVE_TYPES } from '../../shared/genui/runtime/schema';
 import type { GenuiNode, GenuiSpec } from './types';
+import { wellFormed } from './well-formed';
 
 /** Canonical GenUI fence language label. */
 export const GENUI_FENCE_LANGUAGE = 'decaf-ui';
@@ -290,6 +291,7 @@ export function isGenuiSpec(value: unknown): value is GenuiSpec {
  * @description Parse a fence body into a spec, accepting single components
  * @summary Returns `null` for empty or non-JSON input, a spec when the envelope
  * validates, and a wrapped one-item spec when the model wrote a bare component.
+ * Every member is fitted to its declared kind ({@link wellFormed}), so no renderer fails on it.
  * @param {string} raw The fence body.
  * @returns {GenuiSpec|null} The parsed spec, or `null` when unusable.
  * @function
@@ -304,8 +306,8 @@ export function parseGenuiSpec(raw: string): GenuiSpec | null {
   } catch {
     return null;
   }
-  if (isGenuiSpec(value)) return value;
-  return wrapSingleComponentRoot(value);
+  const spec = isGenuiSpec(value) ? value : wrapSingleComponentRoot(value);
+  return spec === null ? null : wellFormed(spec);
 }
 
 /**

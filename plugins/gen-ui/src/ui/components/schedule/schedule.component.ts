@@ -35,6 +35,8 @@ interface AxisLayout {
 
 function positionEvents(events: GenuiScheduleEvent[]): PositionedEvent[] {
   const sorted = events
+    // An event without both clock times has no place on the axis.
+    .filter((event) => typeof event.start === 'string' && typeof event.end === 'string')
     .map((event) => ({
       event,
       start: scheduleMinutes(event.start),
@@ -68,11 +70,15 @@ function positionEvents(events: GenuiScheduleEvent[]): PositionedEvent[] {
 }
 
 function layoutRow(row: GenuiScheduleRow): RowLayout {
-  const grouped = 'group' in row;
-  const events = positionEvents(grouped ? row.items.slice(0, GENUI_LIMITS.maxScheduleItemsPerGroup) : [row]);
+  // The browser draws the fence as written: a row may name a group and have no events, or the other way round.
+  const loose = row as { group?: string; label?: string; items?: GenuiScheduleEvent[] };
+  const grouped = 'group' in row || Array.isArray(loose.items);
+  const events = positionEvents(
+    grouped ? (loose.items ?? []).slice(0, GENUI_LIMITS.maxScheduleItemsPerGroup) : [row as GenuiScheduleEvent]
+  );
   return {
-    ...(grouped ? { group: row.group } : {}),
-    label: grouped ? row.group : row.label,
+    ...(loose.group === undefined ? {} : { group: loose.group }),
+    label: loose.group ?? loose.label ?? '',
     events,
     tracks: events.reduce((count, entry) => Math.max(count, entry.tracks), 1),
   };

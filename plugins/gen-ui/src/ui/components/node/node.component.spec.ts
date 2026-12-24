@@ -441,14 +441,22 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect(shape.getAttribute('class')).toMatch(/dark:fill-/);
   });
 
-  it('GU36: a plot colour and a chart colour given by the spec win; without one the chart passes none', async () => {
+  it('GU36: a plot colour given by the spec wins', async () => {
     const plot = await drawn({ type: 'plot', series: [{ expr: 'x', color: 'rgb(1, 2, 3)' }] });
     expect(plot.querySelector('path')?.getAttribute('style')).toContain('rgb(1, 2, 3)');
 
-    const own = mountNode({ type: 'chart', kind: 'bars', data: [{ label: 'A', value: 1, color: 'rgb(1, 2, 3)' }] } as GenuiNode);
-    expect(own.componentInstance.chartColors()).toEqual(['rgb(1, 2, 3)']);
-    const kit = mountNode({ type: 'chart', kind: 'bars', data: DATA } as GenuiNode);
-    expect(kit.componentInstance.chartColors()).toBeUndefined();
+  });
+
+  it('names the progress ring by the label of the node', async () => {
+    const root = await drawn({ type: 'progress', variant: 'ring', value: 40, label: 'Upload' });
+
+    expect(root.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Upload');
+  });
+
+  it('keeps a progress value above 100 as a block with the bar full', async () => {
+    const root = await drawn({ type: 'progress', value: 150 });
+
+    expect(root.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('100');
   });
 
   it('GU17: a card holds its children in ngx-decaf-card with p-3 on the body and on the title', async () => {
