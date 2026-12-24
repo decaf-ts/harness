@@ -192,7 +192,7 @@ describe("the saved calls", () => {
 
   it("C10 the day is the one of the server", () => {
     alias = "none";
-    // Jest gives the tests a copy of the environment, so the zone is set for a process of its own.
+    // The spawned process gets its own environment, so the zone is set for that process only.
     const { outputText } = ts.transpileModule(
       readFileSync(join(__dirname, "../../../../src/backend/core/cost/days.ts"), "utf8"),
       { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }

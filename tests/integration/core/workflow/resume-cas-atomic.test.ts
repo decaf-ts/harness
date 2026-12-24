@@ -127,7 +127,6 @@ function spawnResumeWorker(params: {
     WORKER_LABEL: `w${params.index}`,
   };
   // A nested runner must not inherit the outer runner's worker identity.
-  delete workerEnv.JEST_WORKER_ID;
   delete workerEnv.VITEST_WORKER_ID;
   delete workerEnv.VITEST_POOL_ID;
   const child = spawn(

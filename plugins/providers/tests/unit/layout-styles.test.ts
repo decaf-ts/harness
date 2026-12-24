@@ -7,7 +7,7 @@ import { JSDOM } from "jsdom";
 const APP = join(__dirname, "../../../../src/frontend");
 
 // The files `angular.json` lists as styles, in its order, compiled as the build does. Tailwind
-// registers Node module hooks, which Jest refuses: all of it runs in a process of its own.
+// registers Node module hooks: all of it runs in a process of its own.
 const COMPILE = `
 const { readFileSync } = require("node:fs");
 const { dirname, join, resolve } = require("node:path");

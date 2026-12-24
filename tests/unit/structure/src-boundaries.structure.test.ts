@@ -164,7 +164,7 @@ describe("src-boundaries structure", () => {
   });
 
   it("C18 root tsconfig and jest config do not cite src/client", () => {
-    for (const path of ["tsconfig.json", "jest.config.cjs", "vitest.config.ts"]) {
+    for (const path of ["tsconfig.json", "tsconfig.vitest.json", "vitest.config.ts", "vitest.coverage.config.ts", "vitest.package-coverage.config.ts"]) {
       expect({ path, cites: read(path).includes("src/client") }).toEqual({
         path,
         cites: false,

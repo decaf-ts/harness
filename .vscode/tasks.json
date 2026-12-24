@@ -65,9 +65,8 @@
     {
       "label": "Integration Tests",
       "type": "npm",
-      "script": "test",
-      "args": ["--testPathPattern=/tests/integration", "--detectOpenHandles"],
-      "problemMatcher": ["$jest-stderr", "$jest-parser"],
+      "script": "test:integration",
+      "problemMatcher": [],
       "group": {
         "kind": "test",
         "isDefault": false
@@ -91,7 +90,7 @@
         "kind": "test",
         "isDefault": false
       },
-      "problemMatcher": ["$jest-stderr", "$jest-parse"]
+      "problemMatcher": []
     },
     {
       "label": "UML Generation",
@@ -106,13 +105,12 @@
     {
       "label": "Unit Tests",
       "type": "npm",
-      "script": "test",
-      "args": ["--testPathPattern=/tests/unit", "--detectOpenHandles"],
+      "script": "test:unit",
       "group": {
         "kind": "test",
         "isDefault": true
       },
-      "problemMatcher": ["$jest-stare"],
+      "problemMatcher": [],
       "env": {
         "NODE_ENV": "test"
       }

@@ -110,7 +110,7 @@
     "test:all": "vitest run --root ../.. plugins/gen-ui/tests --passWithNoTests --maxWorkers=16",
     "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
     "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
-    "coverage": "rimraf ./workdocs/reports/data/*.json && npm run test:all -- --coverage --config=./workdocs/reports/jest.coverage.config.cjs",
+    "coverage": "rimraf ./workdocs/reports/data/*.json && HARNESS_COVERAGE_PACKAGE=plugins/gen-ui vitest run --root ../.. plugins/gen-ui/tests --passWithNoTests --maxWorkers=16 --config plugins/gen-ui/../../vitest.package-coverage.config.ts",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
     "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",

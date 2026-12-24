@@ -16,5 +16,5 @@
 Dockerfile
 eslint.config.js
 gulpfile.js
-jest.config.ts
+vitest.config.ts
 tsconfig.json

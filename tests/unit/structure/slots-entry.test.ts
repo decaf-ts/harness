@@ -31,7 +31,7 @@ function reached(file: string, seen = new Set<string>()): Set<string> {
 describe("the slots are part of the core plugin", () => {
   it("has no root folder nor alias of its own, and nothing imports them", () => {
     expect(existsSync(join(ROOT, "src/ui/slots"))).toBe(false);
-    const configs = ["jest.config.cjs", "vitest.config.ts", "eslint.config.js", "src/frontend/angular.json"];
+    const configs = ["vitest.config.ts", "vitest.coverage.config.ts", "vitest.package-coverage.config.ts", "eslint.config.js", "src/frontend/angular.json"];
     const old = /@harness\/slots|(?<!plugins\/core\/)src\/ui\/slots\/|\.\.\/ui\/slots\//;
     const found = [...sources, ...configs].filter((file) => file !== "tests/unit/structure/slots-entry.test.ts" && old.test(read(file)));
     expect(found).toEqual([]);

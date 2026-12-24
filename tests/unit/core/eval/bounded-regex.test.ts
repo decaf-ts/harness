@@ -9,7 +9,7 @@ describe("BoundedRegexExecutor", () => {
   const executor = new BoundedRegexExecutor();
 
   afterAll(async () => {
-    // Terminate the reusable worker so Jest can exit cleanly even if the
+    // Terminate the reusable worker so Vitest can exit cleanly even if the
     // executor is still holding one.
     await (executor as any).dropWorker((executor as any).worker);
   });

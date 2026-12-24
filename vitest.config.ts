@@ -10,7 +10,7 @@ export default defineConfig({
       // ESM module, so `PluginLoaderService.isCommonJsHost()` would see a CJS
       // host and import each plugin's CJS build while the harness runs the
       // ESM build; the two Decaf metadata stores then differ. Native ESM hosts
-      // (and the Jest ESM run) import the ESM build, so report an ESM host.
+      // import the ESM build, so report an ESM host.
       name: "decaf-esm-plugin-host",
       enforce: "pre",
       transform(code: string, id: string) {
@@ -41,11 +41,11 @@ export default defineConfig({
     decorator: { legacy: true, emitDecoratorMetadata: true },
   },
   resolve: {
-    // Same relative `.js` -> `.ts` mapping as the Jest `moduleNameMapper`.
+    // Same relative `.js` -> `.ts` mapping the previous runner mapped.
     extensions: [".ts", ".tsx", ".mjs", ".js", ".mts", ".jsx", ".json"],
     alias: [
       { find: /^(\.{1,2}\/.*)\.js$/, replacement: "$1" },
-      // Mirrors `jest.config.cjs` `moduleNameMapper`.
+      // Shared-package aliases to the source tree.
       { find: /^@decaf-ts\/harness\/shared$/, replacement: root("./src/shared/index.ts") },
       { find: /^@decaf-ts\/harness\/llm$/, replacement: root("./src/backend/core/llm/public.ts") },
       { find: /^@harness\/ui$/, replacement: root("./src/ui/harness/public-api.ts") },
@@ -84,7 +84,7 @@ export default defineConfig({
     },
     setupFiles: ["tests/support/vitest.setup.ts"],
     globalSetup: ["tests/support/vitest.global-setup.ts"],
-    // Jest defaults: `testTimeout` also bounds hooks there.
+    // Vitest `testTimeout` runs separately from `hookTimeout`; both match the old runner's 30 s.
     testTimeout: 30000,
     hookTimeout: 30000,
   },

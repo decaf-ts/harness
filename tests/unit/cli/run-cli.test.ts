@@ -11,7 +11,7 @@ interface CapturedRun<T> {
 
 /**
  * Runs `runCli` while capturing the process output streams so Commander help
- * and usage text neither leaks into the Jest report nor races the assertion.
+ * and usage text neither leaks into the Vitest report nor races the assertion.
  */
 async function capture<T>(work: () => Promise<T>): Promise<CapturedRun<T>> {
   const stdout: string[] = [];
