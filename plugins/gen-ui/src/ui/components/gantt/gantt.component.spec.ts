@@ -245,4 +245,27 @@ describe('DcfHarnessGenUiGanttComponent', () => {
   it('groups sharing the time format of the root stay in one chart', async () => {
     expect(libraries(await mount(PLAN))).toHaveLength(1);
   });
+
+  const nows = (fixture: ComponentFixture<unknown>): (string | undefined)[] =>
+    [...host(fixture).querySelectorAll('[data-slot="now"]')].map((line) => line.textContent?.trim());
+
+  it('an authored `now` is a text line, and the today of the browser is off', async () => {
+    const rows = [{ label: 'a', start: '2026-11-01', end: '2026-11-05' }];
+    const fixture = await mount({ type: 'gantt', now: '2026-11-03', nowLabel: 'Freeze', rows });
+    expect(nows(fixture)).toEqual(['Freeze: 2026-11-03']);
+    expect([library(fixture).showTodayLine(), library(fixture).showTodayMarker()]).toEqual([false, false]);
+
+    expect(nows(await mount({ type: 'gantt', now: '2026-11-03', rows }))).toEqual(['Now: 2026-11-03']);
+
+    const without = await mount({ type: 'gantt', rows });
+    expect(nows(without)).toEqual([]);
+    expect([library(without).showTodayLine(), library(without).showTodayMarker()]).toEqual([true, true]);
+  });
+
+  it('the `now` of a group with its own axis is named after its group', async () => {
+    const [main, day] = TWO_FORMATS.rows;
+    const fixture = await mount({ type: 'gantt', rows: [main, { ...day, now: '09:30', nowLabel: 'Cutover' }] });
+    expect(nows(fixture)).toEqual(['Launch day · Cutover: 09:30']);
+    expect(libraries(fixture).map((gantt) => gantt.showTodayLine())).toEqual([false, false]);
+  });
 });
