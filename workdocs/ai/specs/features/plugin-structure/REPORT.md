@@ -63,6 +63,7 @@ digest and the ids. They guard behaviour nothing guards at the level of the comp
 - implementer chat: not available
 - reviewer chat: not available
 - implementer providers: not available
+- reviewer providers: not available
 
 ## S1 - workspaces
 
@@ -648,6 +649,43 @@ DECISION FLAGGED FOR REVIEW: the five READMEs and `AGENTS.md` got the spec menti
 Bugs filed: none. Documented symbols: none new (each spec has its module header). Simpler: one pending entry less; `PENDING` holds only `voice`.
 
 ### Reviewer
+
+Verdict: **CHANGES REQUESTED** (round 1), diff `2cba3d38..87256691`.
+
+Checks run at the head:
+
+- Run providers: 10 files, 83/83. Struct 111/111. `unit/structure` with `plugin-ui-exports`: 290 passed, 1 failed (known usage C48). Run outside: 125/125.
+- Build: root `tsc`, frontend app and spec `tsc`, `eslint`: 0.
+- `providers` left `PENDING` (only `voice`), no other entry touched; `plugin-rules.ts` and `plugins/voice` equal the base; no component source in the diff.
+- C56 to C70 assert their criteria. C71 does not (below).
+- Docs (READMEs, `AGENTS.md`) match the code.
+
+Can it fail (one line broken in each component, one run: 5 failed, 13 passed of 18; restored):
+
+| Line broken | Red |
+| --- | --- |
+| `list.component.ts`: `discardDraft()` removed | C59 |
+| `pane.component.ts`: `escapeHtml(title)` removed | C61 |
+| `models.component.ts`: `enabled: true` on added models | C65 |
+| `accordion.component.ts`: `commitForm()` on destroy removed | C68 |
+| `quota.component.ts`: token not cleared | C70 |
+
+Refusing finding:
+
+1. `quota.component.spec.ts` C71 does not assert two examples of AC 71.
+   - `stale` must give the windows with a note; every answer of the spec has `windows: []`. Broke `quota.component.html` to
+     `@if (view.installed && view.signedIn && !usage()?.stale)` and ran Run providers: `Test Files 10 passed (10)`, `Tests 83 passed (83)`. Required: C71 red.
+   - Signed out must ask to sign in (`quotaSignIn`); no case of the spec has `view.signedIn: false` (it asserts only the profile row). Replaced the
+     `quotaSignIn` text by `BROKEN`: C71 stays green; only `CliLayoutModel.spec.ts` C55 goes red. Required: C71 red.
+   - Fix: give the `stale` answer one window and assert its `cli-quota-row`; add a signed-out CLI and assert `text.quotaSignIn`.
+
+Notes:
+
+- `review_report_generator.py`: BLOCK 55/100, one "critical" `hardcoded_secrets` in `quota.component.spec.ts:105-112`. It is the literal placeholder of the token test, not a credential. The owner may list it in `secret-allowlist.md`.
+- C61 stands in for the confirmation window by replacing `confirmRemoval`.
+- The other medium items of the scripts are non-null assertions in specs.
+
+DECISION FLAGGED FOR REVIEW: the scripts' secret hit is a note vs a refusal - the value is an invented placeholder, and the review prompt's criterion is a token that looks like a real one.
 
 ## S12 - the end of the queue
 
