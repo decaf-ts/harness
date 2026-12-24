@@ -275,6 +275,8 @@
     "@storybook/addon-docs": "^10.6.0",
     "@storybook/angular-vite": "^10.6.0",
     "@tailwindcss/postcss": "^4.3.5",
+    "@vitest/coverage-istanbul": "4.1.12",
+    "@vitest/ui": "4.1.12",
     "@worktile/gantt": "^21.0.0",
     "apexcharts": "^8.10.1",
     "axe-core": "^4.14.1",
