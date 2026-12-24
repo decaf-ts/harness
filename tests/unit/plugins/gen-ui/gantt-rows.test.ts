@@ -27,6 +27,23 @@ describe("gantt scale", () => {
     expect(ganttRows({ rows }).scale).toBe("day");
     expect(ganttRows({ axis: { start: "2026-01-01", end: "2026-12-31" }, rows }).scale).toBe("month");
   });
+
+  const far = (start: string, end: string) => ({ group: "g", axis: { start, end }, items: [{ label: "a", start, end }] });
+
+  it.each([
+    ["2026-11-01", "2026-11-08", "1930-01-01", "1930-01-08"],
+    ["2026-01-01 08:00", "2026-01-01 18:00", "2027-01-01 08:00", "2027-01-01 18:00"],
+  ])("GU23: the axis %s to %s with a group of its own axis at %s spans both", (start, end, from, to) => {
+    expect(ganttRows({ axis: { start, end }, rows: [far(from, to)] }).scale).toBe("month");
+  });
+
+  it("GU23: a chart that is not the main one spans its group axes and its tasks", () => {
+    const { charts } = ganttRows({
+      axis: { start: "08:00", end: "18:00" },
+      rows: [far("2026-11-01", "2026-11-08"), { label: "b", start: "2027-11-01", end: "2027-11-02" }],
+    });
+    expect(charts.map((chart) => [chart.format, chart.scale])).toEqual([["date", "month"]]);
+  });
 });
 
 describe("gantt rows", () => {
