@@ -126,6 +126,8 @@ for-os `Config` object is built in code: `parseConfig` would read `VOICE_*` vari
 `voice.config.json` of the current folder, and neither may reach a transcription. The capture,
 the hotkey service, the clipboard paste and the tool routing of for-os are never started.
 
+`@decaf-ts/for-os` is in `optionalDependencies`: npm installs it by itself, and skips it where its
+install script fails, as on Alpine. There the voice uses the browser and says why.
 `cactus-needle` is a dependency of the plugin because the light model of for-os loads it at run time
 without declaring it. It is pinned to `0.3.0`, the only version for-os accepts: it checks each file
 of the package by hash.

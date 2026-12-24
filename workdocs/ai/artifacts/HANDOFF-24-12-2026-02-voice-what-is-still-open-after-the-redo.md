@@ -12,16 +12,17 @@ goal: "voice: what is still open after the redo"
 
 Take the points the owner reports from walking the voice screen. Do not start new voice work without his word.
 
-## for-os as a normal dependency: done
+## for-os as an optional dependency: done
 
-- `plugins/voice/package.json` has `@decaf-ts/for-os` `^1.2.0` and `cactus-needle` `0.3.0` (the model package for-os loads and does not declare) in `dependencies`.
+- `plugins/voice/package.json` has `@decaf-ts/for-os` `^1.2.0` in `optionalDependencies` and `cactus-needle` `0.3.0` in `dependencies` (the model package for-os loads and does not declare).
 - The root `package.json` also has `cactus-needle` `0.3.0`, with an override of its `@ai-sdk/provider` to `^4.0.0`. Without both, npm puts a second provider inside
   the folder of `cactus-needle` and the integrity check of for-os refuses it. The override does not apply when only the plugin declares the package.
 - `.npmrc` has `legacy-peer-deps=true`, so plain `npm install` and `npm ci` work: Ionic 9 against the peer `^8` of the published `for-angular`. `--force` ran out of memory.
   After an install, run `npm run lib:sync`: npm replaces the link of `for-angular`. The script stops the server on port 4210.
 - The lock was old, so its diff also has changes that are not of voice.
 - Passed: clean `npm ci --legacy-peer-deps`, for-os loads `cactus-needle` with its check, 101 voice tests, both type checks, structure tests except usage C48.
-- `postinstall` of for-os (read, not measured) can make an install fail on Alpine (musl), Windows arm64 and FreeBSD.
+- The `postinstall` of for-os fails where it has no tray binary (Alpine, Windows arm64, FreeBSD). npm then skips for-os and goes on: proven with a simulated
+  architecture, not with the Docker image.
 
 ## State of play
 

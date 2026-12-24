@@ -1,7 +1,7 @@
 # AGENTS.md - voice
 
 `@decaf-ts/harness-voice` (id `voice`): microphone dictation for the chat composer, over
-`@decaf-ts/for-os`, a dependency of the plugin. Layout and rules: skill `harness-plugin`; the settings page:
+`@decaf-ts/for-os`, an optional dependency (npm skips it where it cannot be installed). Layout and rules: skill `harness-plugin`; the settings page:
 skill `harness-settings`.
 
 ## Boundaries
