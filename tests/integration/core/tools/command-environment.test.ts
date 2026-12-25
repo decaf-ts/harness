@@ -194,7 +194,8 @@ describe.skipIf(process.platform === "win32")("child process environment", () =>
     expect(parseSeen(output.content)).toEqual(clean);
   });
 
-  it("pty sees no server key or DATABASE_URL, and keeps PATH and HOME", async () => {
+  it("pty sees no server key or DATABASE_URL, and keeps PATH, HOME and the session secret", async () => {
+    await answer();
     const tool = new PtyTool(pty, { workspaceRoot: root });
     const opened = await tool.execute(
       { action: "open", argv: ["node", "-e", SHOW] },
@@ -212,7 +213,7 @@ describe.skipIf(process.platform === "win32")("child process environment", () =>
             )
           ).content
       );
-      expect(seen).toEqual(clean);
+      expect(seen).toEqual({ ...clean, secret: "***" });
     } finally {
       await tool.execute({ action: "close", session_id: id }, context);
     }
