@@ -731,14 +731,18 @@ describe('WorkspaceService fork and rewind', () => {
     });
     const privateDrafts = () => (service as unknown as { drafts: Map<string, string> }).drafts;
     /** Composer holding one text and one file, as the page registers it. */
-    const composer = (text = '', files: string[] = []) => ({
-      content: { text, attachments: files.map((name, index) => ({ id: `attachment:${index + 1}`, name })) },
-      read() {
-        return this.content as never;
-      },
-      mayFocus: vi.fn(() => true),
-      show: vi.fn(),
-    });
+    const composer = (text = '', files: string[] = [], shown?: string) => {
+      const conversation = shown ?? service.conversationId() ?? service.activeSessionId() ?? service.draftSessionId() ?? '';
+      return {
+        conversation: () => conversation,
+        content: { text, attachments: files.map((name, index) => ({ id: `attachment:${index + 1}`, name })) },
+        read() {
+          return this.content as never;
+        },
+        mayFocus: vi.fn(() => true),
+        show: vi.fn(),
+      };
+    };
 
     it('keeps a new conversation in its workspace when a slash command comes first', async () => {
       const provider = provided();
@@ -1804,6 +1808,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     service.noteComposerDraft({ text: 'with a file', attachments: [] });
     const attachment = { id: 'attachment:1', name: 'notes.txt', mime: 'text/plain', size: 5 } as never;
     const dispose = service.registerComposer({
+      conversation: () => 'source',
       read: () => ({ text: 'with a file', attachments: [attachment] }),
       show: vi.fn(),
       mayFocus: () => true,
@@ -1826,6 +1831,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     build('ws-1', 'source');
     expect(service.takeComposerDraft()).toEqual({ text: 'from the other tab', attachments: [] });
     service.registerComposer({
+      conversation: () => 'source',
       read: () => ({ text: 'from the other tab', attachments: [] }),
       show: vi.fn(),
       mayFocus: () => true,
@@ -1833,6 +1839,49 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     saveDraft(localStorage, 'ws-1', 'source', 'newer text from the other tab');
     await service.selectWorkspace('ws-2');
     expect(read('ws-1', 'source')).toContain('newer text from the other tab');
+  });
+
+  it('files a draft under the conversation the registered composer shows, not under the one selected meanwhile', async () => {
+    build('ws-1', 'A');
+    saveDraft(localStorage, 'ws-1', 'B', 'draft of B');
+    service.keepDraft('B', { text: 'draft of B', attachments: [] });
+    const file = { id: 'attachment:1', name: 'a.txt', mime: 'text/plain', size: 1 } as never;
+    const unregister = service.registerComposer({
+      conversation: () => 'A',
+      read: () => ({ text: 'draft of A', attachments: [file] }),
+      show: vi.fn(),
+      mayFocus: () => true,
+    } as never);
+    const first = service.openSession('B', 'B', 'ws-1');
+    const second = service.openSession('C', 'C', 'ws-1');
+    await Promise.all([first, second]);
+    unregister();
+    const drafts = (service as unknown as { composerDrafts: Map<string, { text: string; attachments: unknown[] }> }).composerDrafts;
+    expect(drafts.get('A')?.text).toBe('draft of A');
+    expect(drafts.get('A')?.attachments.map((item: any) => item.name)).toEqual(['a.txt']);
+    expect(drafts.get('B')?.text).toBe('draft of B');
+    expect(read('ws-1', 'A')).toContain('draft of A');
+    expect(read('ws-1', 'B')).toContain('draft of B');
+  });
+
+  it('does not erase the other conversation when the registered composer is empty during two changes', async () => {
+    build('ws-1', 'A');
+    service.keepDraft('B', { text: 'draft of B', attachments: [] });
+    const unregister = service.registerComposer({
+      conversation: () => 'A',
+      read: () => ({ text: '', attachments: [] }),
+      show: vi.fn(),
+      mayFocus: () => true,
+    } as never);
+    const first = service.openSession('B', 'B', 'ws-1');
+    const second = service.openSession('C', 'C', 'ws-1');
+    await Promise.all([first, second]);
+    unregister();
+    const drafts = (service as unknown as { composerDrafts: Map<string, { text: string }> }).composerDrafts;
+    expect(drafts.get('B')?.text).toBe('draft of B');
+    expect(drafts.has('A')).toBe(false);
+    service.activeSessionId.set('B');
+    expect(service.takeComposerDraft()).toEqual({ text: 'draft of B', attachments: [] });
   });
 
   it('keeps the composer working when browser storage is full, off or broken', async () => {

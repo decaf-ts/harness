@@ -56,8 +56,11 @@ went to type somewhere else keeps it.
 The unsent text of each conversation is kept under `dcf-harness-workspace-draft:<workspaceId>:<conversationId>`
 (`workspace-draft-state.ts`). The workspace is part of the key, so the unstarted conversation of a workspace
 (`<workspaceId>:`) and an unsent `+` tab of its own id never share a text, and a text never appears in another
-conversation. `WorkspaceService.noteComposerDraft` receives every change from the chat (`host.draftChanged`),
-writes after a 300 ms pause (`DRAFT_WRITE_DELAY_MS`) and flushes at `pagehide` and `visibilitychange` hidden;
+conversation. The registered composer reports the conversation it is showing (`WorkspaceComposer.conversation`),
+and that conversation is the draft key in memory and in storage, even when the page has already selected another
+conversation before the effect redraws. `WorkspaceService.noteComposerDraft` receives every change from the chat
+(`host.draftChanged`), writes after a 300 ms pause (`DRAFT_WRITE_DELAY_MS`) and flushes at `pagehide` and
+`visibilitychange` hidden;
 200 KB stays a single write. A send, an emptied draft, or the `session-removed` notice (deleted or archived)
 removes the stored text. `WorkspaceService` never clears the stored text on a tab that did not edit it, and a
 stored record with a later `updatedAt` wins over an older pending write, so one tab does not erase what the

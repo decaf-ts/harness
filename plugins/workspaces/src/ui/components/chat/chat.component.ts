@@ -328,7 +328,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
         // Text typed while the first conversation was still being opened belongs to it.
         if (draft || (shown != null && shown !== conversation)) chat.showDraft(draft);
         shown = conversation;
-        onCleanup(this.page.registerComposer({ read: () => chat.readDraft(), show: (kept) => chat.showDraft(kept), mayFocus: () => this.mayFocus() }));
+        onCleanup(this.page.registerComposer({ conversation: () => conversation ?? "", read: () => chat.readDraft(), show: (kept) => chat.showDraft(kept), mayFocus: () => this.mayFocus() }));
       });
     });
     // The library empties each field when a navigation starts, and the draft would stay without its text.
