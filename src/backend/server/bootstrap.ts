@@ -7,6 +7,7 @@ import "../core/registry/HarnessRegistry";
 import "../core/session/SessionLogService";
 import "../core/session/graphInvolvement";
 import "../core/interaction/InteractionService";
+import type { InteractionService } from "../core/interaction/InteractionService";
 import "../core/interaction/PermissionPresetService";
 import "../core/prompt/SystemPromptService";
 import "../core/skills/SkillRegistryService";
@@ -247,6 +248,11 @@ export interface HarnessBootstrapOptions {
    * the patch overlay; an invalid provider/model fails boot.
    */
   agentDefaultModel?: AgentDefaultModelConfig;
+  /**
+   * `false` when the host never calls `listen()`, as a one-shot command or a
+   * stdio protocol: nobody can answer a question, so it fails at once.
+   */
+  listens?: boolean;
 }
 
 /**
@@ -1998,7 +2004,16 @@ export async function bootstrapHarnessServer(
   const contextFor = (plugin: InstalledPlugin): BundleContext =>
     createBaseContext(plugin, new PluginServiceScope(registry));
 
+  // The answer routes exist in every profile, but only a listening server serves
+  // them. A web server counts from the start: a turn resumed at boot may ask
+  // before `listen()`. Any other profile counts from `listen()` on.
+  const interactions = Service.get<InteractionService>("harness-interactions");
+  let detachSurface: (() => void) | undefined;
+  if (options.listens !== false && includesWebSurface(profile)) {
+    detachSurface = interactions.attachSurface();
+  }
   const unwinders: Array<EffectDisposer> = [];
+  unwinders.push(() => detachSurface?.());
   // Pushed first, so it runs last: plugins remove their plans before the jobs are awaited.
   unwinders.push(() => installer.dispose());
   log.info(`Mounting harness profile "${profile.name}"`, {
@@ -2419,6 +2434,7 @@ export async function bootstrapHarnessServer(
     async listen(): Promise<HarnessServer> {
       Service.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).bind(host);
       await app.listen(port, host);
+      detachSurface ??= interactions.attachSurface();
       log.info(`Harness server listening on http://${host}:${port}`, {
         profile: profile.name,
       });
@@ -2426,6 +2442,8 @@ export async function bootstrapHarnessServer(
     },
     async close(): Promise<void> {
       streams.drain();
+      // First: a plugin that waits for its turns must not wait for a person.
+      await interactions.stop();
       stopPluginWatcher?.();
       stopPluginWatcher = undefined;
       stopPatchWatcher?.();

@@ -248,6 +248,7 @@ export async function runWorkflowStateParityScenario(): Promise<WorkflowStatePar
 
   const interactions = new InteractionService();
   await interactions.initialize({ adapter: "ram", alias: interactionAlias });
+  interactions.attachSurface();
 
   const planMode = new PlanModeService();
   planMode.initialize({ sessions, prompts, bus });

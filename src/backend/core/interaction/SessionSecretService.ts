@@ -118,6 +118,19 @@ export class SessionSecretService extends Service {
   }
 
   /**
+   * @description Take back what {@link capture} kept for an answer that was not used
+   * @summary The variables go away; the values stay hidden and the numbers are not reused.
+   * @param {string} sessionId - session of the questions.
+   * @param {Array<InteractionAnswer>} answers - answers returned by {@link capture}.
+   * @returns {void}
+   */
+  release(sessionId: string, answers: readonly InteractionAnswer[]): void {
+    for (const { variable } of answers) {
+      if (variable) this.store.get(sessionId)?.values.delete(variable);
+    }
+  }
+
+  /**
    * @description What to tell the model about the secret answers
    * @param {Array<InteractionAnswer>} answers - answers returned by {@link capture}.
    * @returns {string} the text to add after the answers; empty when none is secret.

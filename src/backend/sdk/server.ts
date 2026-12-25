@@ -236,6 +236,8 @@ export async function bootHarnessSdkRuntime(
       enabledPlugins: options.enabledPlugins,
       disabledPlugins: options.disabledPlugins,
       patchPath: options.patchPath,
+      // The stdio protocols have no method to answer a question.
+      listens: false,
     });
     const agents = Service.get<AgentLoopService>("harness-agents");
     const bus = Service.get<EventBus>("harness-event-bus");

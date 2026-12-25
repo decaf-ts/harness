@@ -19,7 +19,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
-import { InteractionCancelledError } from "../../../../src/backend/core/interaction/errors";
+import { InteractionCancelledError, QuestionUnavailableError } from "../../../../src/backend/core/interaction/errors";
 import { describe, beforeEach, afterEach } from "vitest";
 
 interface RecordedAsk {
@@ -278,6 +278,24 @@ describe("ExitPlanModeTool (unit)", () => {
         status: 200,
         data: { keepPlanning, approveWithCustom, multiSelect, state },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "stays in plan mode at once when nobody can review the plan",
+    async () => {
+      await planMode.enter(sessionId);
+      interactions.error = new QuestionUnavailableError();
+      const output = (await tool.execute(
+        { plan: "# Plan\n\nCarry it out" },
+        context
+      )) as ToolOutput;
+      const state = await planMode.get(sessionId);
+      const report = newReport();
+      report.assertToBe("PLAN_REVIEW_UNAVAILABLE", output.error?.code, "error code");
+      report.assertToContain(output.content, "complete plan as your final answer", "what to do instead");
+      report.assertToEqual({ active: true, entered: true }, state, "plan mode stays on");
+      await submitReport(reporter, report, { status: 200, data: { output, state } });
     }
   );
 

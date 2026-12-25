@@ -1,3 +1,4 @@
+import type { LockOwner } from "../persistence/lockOwner";
 import type { SandboxMode } from "../tools/SandboxPolicy";
 
 /**
@@ -39,20 +40,12 @@ export const INTERACTION_END_REASONS = [
 export type InteractionEndReason = (typeof INTERACTION_END_REASONS)[number];
 
 /**
- * Identity of the live waiter that owns one pending interaction.
- * @summary Recorded when the row is opened so a later server can tell a row
- * left by a crash from a row another live process is still waiting on.
+ * Identity of the server that waits for one pending interaction.
+ * @summary The identity of the persistence locks, with the token of the owning
+ * InteractionService instance. It tells a row left by a crash from a row another
+ * live server is still waiting for.
  */
-export interface InteractionWaiter {
-  /** Process id of the owning server. */
-  pid: number;
-  /** Process start time tag, when it could be read. */
-  startedAt?: string;
-  /** Host name of the owning server. */
-  host: string;
-  /** Unique token of the owning InteractionService instance. */
-  token: string;
-}
+export type InteractionWaiter = LockOwner;
 
 /**
  * Approval policies accepted by the permission layer.

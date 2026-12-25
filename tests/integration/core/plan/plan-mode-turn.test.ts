@@ -98,6 +98,7 @@ describe("integration: planned turn end-to-end (AgentLoopService + MockLlmServic
 
     interactionsAlias = `harness-plan-it-interactions-${randomUUID()}`;
     interactions = new InteractionService();
+    interactions.attachSurface();
     await interactions.initialize({ adapter: "ram", alias: interactionsAlias });
     track(registerPlanModeTools(tools, { planMode, interactions }));
 

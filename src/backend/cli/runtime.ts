@@ -28,6 +28,8 @@ export interface CliRuntimeOptions {
   enabledPlugins?: string[];
   disabledPlugins?: string[];
   patchPath?: string | false;
+  /** `false` for a command that never listens, so nobody can answer a question. */
+  listens?: boolean;
 }
 
 export interface CliServices {
@@ -60,6 +62,7 @@ export function resolveBootstrapOptions(
     disabledPlugins:
       options.disabledPlugins ?? envStringArray(env.plugins.disabled),
     patchPath: options.patchPath,
+    listens: options.listens,
   };
 }
 
@@ -77,7 +80,7 @@ export async function withCliRuntime<T>(
   options: CliRuntimeOptions,
   work: (server: HarnessServer) => Promise<T>
 ): Promise<T> {
-  const server = await bootCliRuntime(options);
+  const server = await bootCliRuntime({ ...options, listens: false });
   try {
     return await work(server);
   } finally {

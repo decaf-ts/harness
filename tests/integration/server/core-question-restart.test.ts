@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { hostname, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import type { InteractionService } from "../../../src/backend/core/interaction/InteractionService";
@@ -147,9 +147,9 @@ describe("harness server integration: questions across a restart", () => {
     const repo = (interactions as any).repo();
     const stored = await repo.read(row.id);
     stored.waiter = {
+      ...stored.waiter,
       pid: 999999,
-      startedAt: "proc:1",
-      host: hostname(),
+      startedAt: "1",
       token: "crashed-server-token",
     };
     await repo.update(stored);

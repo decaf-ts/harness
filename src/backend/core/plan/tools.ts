@@ -2,6 +2,7 @@ import type { MaybeContextualArg } from "@decaf-ts/core";
 import {
   InteractionCancelledError,
   InteractionDelegatedError,
+  QuestionUnavailableError,
 } from "../interaction/errors";
 import type { InteractionService } from "../interaction/InteractionService";
 import type { InteractionQuestion } from "../interaction/types";
@@ -46,7 +47,9 @@ function planFailure(code: PlanModeErrorCode | string, message: string): ToolOut
  * leaves plan mode; anything else (keep planning, custom feedback alongside
  * approve, multiple selections) returns a `PLAN_REVISION_REQUESTED` failure so
  * the model revises and presents again. A timeout or server stop returns
- * `PLAN_REVIEW_INTERRUPTED` with its own text; a delegated sub-agent gets
+ * `PLAN_REVIEW_INTERRUPTED` with its own text. With no surface that can answer
+ * (headless, SDK, ACP) it returns `PLAN_REVIEW_UNAVAILABLE` at once and plan mode
+ * stays on: an unreviewed plan is never carried out. A delegated sub-agent gets
  * `DELEGATED_CALLER`.
  * @class ExitPlanModeTool
  * @category Plan
@@ -139,6 +142,12 @@ export class ExitPlanModeTool extends Tool {
             message: error.message,
           },
         };
+      }
+      if (error instanceof QuestionUnavailableError) {
+        return planFailure(
+          "PLAN_REVIEW_UNAVAILABLE",
+          "Nobody can review the plan in this run: no user interface is attached. Plan mode remains active, so carry out nothing. Do not present the plan again: give the complete plan as your final answer and say what you assumed."
+        );
       }
       if (error instanceof InteractionCancelledError) {
         if (context.signal?.aborted) throw error;

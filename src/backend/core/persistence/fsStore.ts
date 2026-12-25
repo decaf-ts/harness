@@ -15,6 +15,8 @@ export interface FsStore {
   getTablePath(tableName: string): string;
   hydrateTable(tableName: string): Promise<void>;
   applyRecord(tableName: string, payload: unknown): unknown;
+  /** The cache: the stored records of each table by primary key. */
+  readonly client: Map<string, Map<unknown, Record<string, any>>>;
 }
 
 /**
@@ -70,6 +72,8 @@ export async function claimRecord(
  * @param {FsStore} store - the fs adapter.
  * @param {string} tableName - the table to read.
  * @param {string} idPrefix - only ids starting with this text.
+ * @param {function(string): boolean} [skip] - ids whose cached record is already
+ * right; asked before the file is read and again before it enters the cache.
  * @return {Promise<void>} resolves once the records are cached.
  * @function loadRecords
  * @category Persistence
@@ -77,7 +81,8 @@ export async function claimRecord(
 export async function loadRecords(
   store: FsStore,
   tableName: string,
-  idPrefix: string
+  idPrefix: string,
+  skip?: (id: string) => boolean
 ): Promise<void> {
   const directory = store.getTablePath(tableName);
   const prefix = encodeURIComponent(idPrefix);
@@ -85,9 +90,12 @@ export async function loadRecords(
   for (const name of names) {
     if (!name.startsWith(prefix) || !name.endsWith(".json")) continue;
     try {
+      const id = decodeURIComponent(name.slice(0, -".json".length));
+      if (skip?.(id)) continue;
       const payload = JSON.parse(
         await readFile(join(directory, name), "utf8")
       );
+      if (skip?.(id)) continue;
       store.applyRecord(tableName, payload);
     } catch {
       // reserved and not written yet, or removed meanwhile

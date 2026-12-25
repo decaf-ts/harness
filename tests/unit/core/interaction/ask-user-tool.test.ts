@@ -22,6 +22,7 @@ describe("AskUserQuestionTool (core interaction service)", () => {
   let interactions: InteractionService;
   let tool: AskUserQuestionTool;
   let sessionId: string;
+  let detach: () => void;
 
   beforeEach(async () => {
     context = await bootInteractionUnit("core-ask-user-tool");
@@ -31,11 +32,13 @@ describe("AskUserQuestionTool (core interaction service)", () => {
       alias: `harness-ask-user-${randomUUID()}`,
       questionTimeoutMs: 2000,
     });
+    detach = interactions.attachSurface();
     tool = new AskUserQuestionTool(interactions);
     sessionId = (await context.sessions.createSession({ title: "ask_user" })).sessionId;
   });
 
   afterEach(async () => {
+    detach();
     await interactions.dispose();
   });
 
@@ -203,7 +206,7 @@ describe("AskUserQuestionTool (core interaction service)", () => {
 
   it("has no default wait limit, while an explicit caller limit still expires", async () => {
     expect(DEFAULT_INTERACTION_CONFIG.questionTimeoutMs).toBe(0);
-    expect(DEFAULT_INTERACTION_CONFIG.approvalTimeoutMs).toBe(0);
+    expect(DEFAULT_INTERACTION_CONFIG.approvalTimeoutMs).toBe(300_000);
     const fresh = new InteractionService();
     await fresh.initialize({
       adapter: "ram",
@@ -234,6 +237,21 @@ describe("AskUserQuestionTool (core interaction service)", () => {
     } finally {
       await fresh.dispose();
     }
+  });
+
+  it("returns NO_PROVIDER at once and creates no row when no surface can answer", async () => {
+    detach();
+    const output = await tool.execute(
+      { questions: [{ question: "Anyone there?" }] },
+      execution(sessionId)
+    );
+    expect(output).toMatchObject({
+      isError: true,
+      error: { name: "UserQuestionError", code: "NO_PROVIDER" },
+    });
+    expect(output.content).toContain("best judgement");
+    expect(output.content).toContain("what you assumed");
+    expect(await context.sessions.history(sessionId)).toEqual([]);
   });
 
   it("refuses a live sub-agent with DELEGATED_CALLER and creates no row", async () => {

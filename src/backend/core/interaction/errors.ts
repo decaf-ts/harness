@@ -69,8 +69,20 @@ export class ApprovalUnavailableError extends InteractionError {
   }
 }
 
+/**
+ * @description Failure (503) raised when a question has no surface that can answer it
+ * @summary A headless run, the SDK and ACP have no way to answer. The default
+ * message is written for the agent.
+ * @class QuestionUnavailableError
+ * @category Interaction
+ */
 export class QuestionUnavailableError extends InteractionError {
-  constructor(message: string | Error | unknown) {
+  constructor(
+    message:
+      | string
+      | Error
+      | unknown = "Nobody can answer questions in this run: no user interface is attached. Do not ask again. Go on with your best judgement and say in your final answer what you assumed."
+  ) {
     super(message, "QuestionUnavailableError", 503);
   }
 }

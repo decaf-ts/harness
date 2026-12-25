@@ -7,6 +7,7 @@ import {
   InteractionCancelledError,
   InteractionDelegatedError,
   InteractionValidationError,
+  QuestionUnavailableError,
 } from "./errors";
 import type { InteractionQuestion } from "./types";
 
@@ -94,6 +95,17 @@ export class AskUserQuestionTool extends Tool {
           error: {
             name: "UserQuestionError",
             code: "DELEGATED_CALLER",
+            message: error.message,
+          },
+        };
+      }
+      if (error instanceof QuestionUnavailableError) {
+        return {
+          content: error.message,
+          isError: true,
+          error: {
+            name: "UserQuestionError",
+            code: "NO_PROVIDER",
             message: error.message,
           },
         };
