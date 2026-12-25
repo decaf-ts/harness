@@ -603,11 +603,11 @@ export interface HarnessServer {
   /**
    * Stops the server: disables active plugins under their per-plugin lifecycle
    * locks (each plugin disposer bounded by the loader's
-   * `effectDisposeTimeoutMs`), drains every registered bundle effect in reverse
-   * order awaiting sync or async disposers with a fixed 30000ms bound per
-   * disposer, disposes the contribution catalog, and closes the Nest
-   * application. Bundle unwind failures are secret-redacted and logged without
-   * aborting the remaining unwinds.
+   * `effectDisposeTimeoutMs`), drains every registered bundle effect and every
+   * always-registered plugin effect in reverse order awaiting sync or async
+   * disposers with a fixed 30000ms bound per disposer, disposes the contribution
+   * catalog, and closes the Nest application. Bundle unwind failures are
+   * secret-redacted and logged without aborting the remaining unwinds.
    * @returns {Promise<void>} resolves once the server has closed.
    */
   close(): Promise<void>;
@@ -2534,6 +2534,7 @@ export async function bootstrapHarnessServer(
         for (const status of statuses) {
           if (status.enabled) await loader.disable(status.name);
         }
+        await loader.unwindAlwaysEffects();
       } catch (error) {
         log.error(
           "Failed to unwind plugins during shutdown",

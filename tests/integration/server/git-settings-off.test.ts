@@ -22,8 +22,6 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = rootDir;
 
 vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
-// A file of its own: a server booted second in one process loses the routes that outlive a disable
-// (BUG-23-12-2026-13).
 describe("harness server integration: git settings of a plugin turned off", () => {
   test("the settings save after the plugin is turned off, and the catalogue says when it is on", async () => {
     const booted = await bootGitServer("git-plugin-settings-off");

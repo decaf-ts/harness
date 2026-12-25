@@ -3088,6 +3088,35 @@ export class PluginLoaderService extends Service {
   }
 
   /**
+   * @description Unwinds the always-registered effects of every installed plugin
+   * @summary Drains each entry's always-registered effects in reverse order and
+   * clears `alwaysRegistered` without changing the plugin's enabled state. The
+   * server close calls this after disabling plugins so a later boot in the
+   * same process mounts those routes again; a plugin disabled while the server
+   * runs keeps its always effects until then.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<PluginUnwindFailure[]>} failures recorded across entries.
+   * @method
+   */
+  async unwindAlwaysEffects(
+    ...args: MaybeContextualArg<any>
+  ): Promise<PluginUnwindFailure[]> {
+    const { log } = (await this.logCtx(args, "unwindAlwaysEffects", true)).for(
+      this.unwindAlwaysEffects
+    );
+    this.assertInitialized();
+    const failures: PluginUnwindFailure[] = [];
+    for (const name of [...this.installed.keys()]) {
+      await this.withLifecycleLock(name, async () => {
+        const current = this.installed.get(name);
+        if (!current) return;
+        failures.push(...(await this.unwindAlways(current, log)));
+      });
+    }
+    return failures;
+  }
+
+  /**
    * @description Enables an installed plugin (alias for {@link activate})
    * @param {string} name - plugin package name or manifest id.
    * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
