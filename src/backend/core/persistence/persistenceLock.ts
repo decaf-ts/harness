@@ -153,7 +153,8 @@ async function readLockId(path: string): Promise<string | undefined> {
  */
 async function createLock(
   path: string,
-  owner: LockOwner
+  owner: LockOwner,
+  remember?: (token: string) => void
 ): Promise<string | undefined> {
   const temp = `${path}.${owner.token}.tmp`;
   const record = JSON.stringify(owner);
@@ -165,8 +166,11 @@ async function createLock(
     const code = errorCode(error);
     if (code === "EEXIST") {
       // A network file system can create the link and still answer EEXIST; a
-      // read that fails right after must not lose our own lock.
-      return readOwnToken(path, owner.token);
+      // read that fails right after must not lose our own lock. The token is
+      // kept so the lock is recognised when a read works again.
+      const id = await readOwnToken(path, owner.token);
+      if (id === undefined && remember) remember(owner.token);
+      return id;
     }
     if (NO_HARD_LINKS.includes(code) || DISK_FULL.includes(code)) {
       return createInPlace(path, record, owner.token);
@@ -364,21 +368,27 @@ class PersistenceTableLock extends Lock {
     for (;;) {
       const found = await readLock(this.path);
       if (!found) {
-        const id = await createLock(this.path, await newLockOwner());
+        this.unreleased = undefined;
+        const id = await createLock(this.path, await newLockOwner(), (token) => {
+          this.unreleased = token;
+        });
         if (!id) continue;
         this.unreleased = undefined;
         this.blocked = undefined;
         this.keptOutSince = undefined;
         return id;
       }
-      // A lock this process made and could not release is ours still: reuse it
-      // instead of waiting on the live owner it names.
+      // A lock this process made and could not release, or whose link answered
+      // EEXIST while its read failed, is ours still: reuse it instead of
+      // waiting on the live owner it names.
       if (this.unreleased && found.id === this.unreleased) {
         this.unreleased = undefined;
         this.blocked = undefined;
         this.keptOutSince = undefined;
         return found.id;
       }
+      // A readable lock with another id is someone else's: forget our token.
+      if (this.unreleased && !found.unreadable) this.unreleased = undefined;
       const state = await lockState(
         this.path,
         found.owner,

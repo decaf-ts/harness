@@ -288,6 +288,29 @@ describe("integration: a persistence lock on systems and disks this machine is n
     await vi.waitFor(() => expect(existsSync(file)).toBe(false));
   });
 
+  test("a link that answered EEXIST recovers when the read fault outlasts the retry window", async () => {
+    faults.fs.link = async (real, ...paths) => {
+      await real(...paths);
+      throw failure("EEXIST");
+    };
+    const began = Date.now();
+    faults.fs.readFile = (real, path, ...rest) => {
+      if (path === file && Date.now() - began < 400)
+        return Promise.reject(failure("EMFILE"));
+      return real(path, ...rest);
+    };
+    const { lock } = await startProcess();
+    const started = performance.now();
+    await lock.acquire("t");
+    const waited = performance.now() - started;
+    expect(waited).toBeGreaterThanOrEqual(350);
+    expect(waited).toBeLessThan(2000);
+    expect(JSON.parse(readFileSync(file, "utf8")).pid).toBe(process.pid);
+    faults.fs = {};
+    lock.release("t");
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+  });
+
   test("an in-place delete lock retries the token read after its write fails", async () => {
     faults.fs.writeFile = () => Promise.reject(failure("ENOSPC"));
     faults.fs.open = async (real, path, ...rest) => {
