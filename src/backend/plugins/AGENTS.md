@@ -111,7 +111,7 @@ collector:
 | `skillCatalog` | `harness-skill-catalog` | optional: `SkillCatalogPublisher`, for bundles that republish skill-catalog changes into active sessions |
 | `agents` | `harness-agents` | turn/step loop |
 | `llm` | `harness-llm` | provider selector |
-| `commandEnvironment` | — | optional (capability `services`): the builders of the environment of a command. `childEnvironment` for Node's `spawn` and a PTY, `isolatedEnvironment` for a packaged runner that spreads what it receives over `process.env`. A plugin that starts a command uses them, never its own list |
+| `commandEnvironment` | — | optional (capability `services`): the builders of the environment of a command. `childEnvironment` for Node's `spawn` and a PTY, `environmentWithoutInternalNames` for a terminal tab that takes the whole server environment minus internal names, `isolatedEnvironment` for a packaged runner that spreads what it receives over `process.env`. A plugin that starts a command uses them, never its own list |
 | `plugins` | `harness-plugins` | optional: the live `PluginLoaderService`, present only when the harness booted with plugin management |
 | `plugin` | — | `InstalledPlugin` identity (name, version, directory, manifest) |
 | `enableSse()` | — | optional: mount the SSE bridge for plugins that stream live frames |

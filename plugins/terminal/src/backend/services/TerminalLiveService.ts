@@ -11,6 +11,7 @@ import { TerminalEnvironment } from "../config";
 import type {
   TerminalEnvironmentBuilder,
   TerminalSessionSecrets,
+  TerminalWholeEnvironmentBuilder,
 } from "../../shared/contracts";
 import { TERMINAL_LIVE_LIMITS, isBottomTerminal } from "../../shared/live";
 import type {
@@ -305,6 +306,13 @@ export interface TerminalLiveServiceOptions {
    * it. Without it an agent terminal gets no server variable.
    */
   childEnvironment?: TerminalEnvironmentBuilder;
+  /**
+   * Host builder of the whole server environment minus its internal names,
+   * received from `BundleContext.commandEnvironment`; every user terminal gets
+   * its environment through it. Without it a user terminal gets no server
+   * variable.
+   */
+  environmentWithoutInternalNames?: TerminalWholeEnvironmentBuilder;
 }
 
 /** A page whose stream moves nothing for this long is dropped. */
@@ -1058,7 +1066,13 @@ export class TerminalLiveService extends Service {
     const env =
       spec.kind === "agent"
         ? this.agentEnvironment(variables)
-        : buildTerminalEnvironment(process.env, variables, "user");
+        : buildTerminalEnvironment(
+            process.env,
+            variables,
+            "user",
+            this.overrides.childEnvironment,
+            this.overrides.environmentWithoutInternalNames
+          );
     this.assertStarting(start);
     let ptyId: string;
     try {

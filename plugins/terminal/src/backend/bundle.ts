@@ -107,10 +107,12 @@ export const terminalBundle: TerminalHarnessBundle = {
       void pty.dispose();
     });
     const live = Service.get<TerminalLiveService>("harness-terminal-live");
-    // Without it an agent terminal gets no variable of the server.
+    // Without the builders a terminal gets no variable of the server.
     if (ctx.commandEnvironment) {
       live.configure({
         childEnvironment: ctx.commandEnvironment.childEnvironment,
+        environmentWithoutInternalNames:
+          ctx.commandEnvironment.environmentWithoutInternalNames,
       });
     }
     let agentToolsDisposer: (() => void) | undefined;

@@ -164,6 +164,22 @@ export type TerminalEnvironmentBuilder = (
 ) => Record<string, string | undefined>;
 
 /**
+ * @description Builder of the whole server environment minus internal names
+ * @summary Structural type of `environmentWithoutInternalNames` of the host,
+ * received in `BundleContext.commandEnvironment`; the editable command filter
+ * does not apply to it.
+ * @typedef {function} TerminalWholeEnvironmentBuilder
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export type TerminalWholeEnvironmentBuilder = (
+  overrides?: Record<string, string | undefined>,
+  options?: {
+    source?: Record<string, string | undefined>;
+  }
+) => Record<string, string | undefined>;
+
+/**
  * @description Runtime handed to a terminal bundle registration
  * @summary Mirrors the subset of the harness `BundleContext` the terminal
  * plugin uses. Every registration must return a disposer and be pushed through
@@ -183,9 +199,12 @@ export interface TerminalBundleContext {
   readonly tools: TerminalToolRegistry;
   /** The installed plugin being registered. */
   readonly plugin: TerminalInstalledPlugin;
-  /** The host's builder of a command environment, used for an agent terminal (capability `services`). */
+  /** The host's builders of a terminal environment (capability `services`). */
   readonly commandEnvironment?: {
+    /** Filtered environment builder, used by an agent terminal with an empty filter. */
     readonly childEnvironment: TerminalEnvironmentBuilder;
+    /** Whole server environment minus internal names, used by a terminal of the user. */
+    readonly environmentWithoutInternalNames: TerminalWholeEnvironmentBuilder;
   };
   /**
    * @param {any} model - persisted model class to register with the adapter.

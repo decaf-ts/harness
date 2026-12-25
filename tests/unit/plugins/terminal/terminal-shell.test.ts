@@ -8,11 +8,11 @@ import {
   splitShellArgs,
   unquotePath,
 } from "../../../../plugins/terminal/src/backend/pty/shell";
+import { buildTerminalEnvironment } from "../../../../plugins/terminal/src/backend/pty/environment";
 import {
-  buildTerminalEnvironment,
-  isHarnessConfigurationVariable,
-} from "../../../../plugins/terminal/src/backend/pty/environment";
-import { childEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
+  childEnvironment,
+  environmentWithoutInternalNames,
+} from "../../../../src/backend/core/tools/childEnvironment";
 import { trimTranscript } from "../../../../plugins/terminal/src/backend/pty/transcript";
 import { describe, it, expect } from "vitest";
 
@@ -210,14 +210,6 @@ describe("terminal shell resolution", () => {
       TERM: "xterm-256color",
       COLORTERM: "truecolor",
     });
-    expect(isHarnessConfigurationVariable("HARNESS__X__Y")).toBe(true);
-    expect(isHarnessConfigurationVariable("HARNESS_HOME")).toBe(true);
-    expect(isHarnessConfigurationVariable("ENCRYPTION_KEY")).toBe(true);
-    expect(isHarnessConfigurationVariable("TERMINAL__LIVE__GRACE_MS")).toBe(true);
-    expect(isHarnessConfigurationVariable("TERM")).toBe(false);
-    expect(isHarnessConfigurationVariable("_PRIVATE__KEY")).toBe(false);
-    expect(isHarnessConfigurationVariable("AIRFLOW__CORE__DAGS_FOLDER")).toBe(false);
-    expect(isHarnessConfigurationVariable("ConnectionStrings__Default")).toBe(false);
   });
 
   it("the user terminal takes the whole environment minus internal names and sets TERM", () => {
@@ -234,7 +226,9 @@ describe("terminal shell resolution", () => {
         PLAIN_VALUE: "kept",
       },
       {},
-      "user"
+      "user",
+      undefined,
+      environmentWithoutInternalNames
     );
     expect(env).toEqual({
       PATH: "/usr/bin",
@@ -246,15 +240,21 @@ describe("terminal shell resolution", () => {
     });
   });
 
-  it("an agent terminal without the core builder gets no server variable", () => {
-    const env = buildTerminalEnvironment({
-      PATH: "/usr/bin",
-      PLAIN_VALUE: "kept",
-    });
-    expect(env).toEqual({
-      TERM: "xterm-256color",
-      COLORTERM: "truecolor",
-    });
+  it("a terminal without a core builder gets no server variable", () => {
+    for (const kind of ["agent", "user"] as const) {
+      const env = buildTerminalEnvironment(
+        {
+          PATH: "/usr/bin",
+          PLAIN_VALUE: "kept",
+        },
+        {},
+        kind
+      );
+      expect(env, kind).toEqual({
+        TERM: "xterm-256color",
+        COLORTERM: "truecolor",
+      });
+    }
   });
 
   it("an agent terminal receives every server variable except the internal names", () => {
@@ -327,7 +327,9 @@ describe("terminal shell resolution", () => {
         SSH_AUTH_SOCK: "/run/agent",
       },
       {},
-      "user"
+      "user",
+      undefined,
+      environmentWithoutInternalNames
     );
     expect(Object.keys(env).sort()).toEqual([
       "AWS_SECRET_ACCESS_KEY",

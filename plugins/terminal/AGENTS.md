@@ -106,8 +106,9 @@ SAA-2194): nothing here imports or reads it at runtime.
   the whole server environment minus the internal names (`HARNESS_*`, `GROUP__NAME`,
   `ENCRYPTION_KEY`), plus `TERM=xterm-256color`, `COLORTERM=truecolor` and the explicit secret
   answers of its session (without the builder wired it fails closed and gets no server variable). A
-  user shell takes the whole server environment minus the internal names. Both keep `-l`. A close
-  ends the shell's whole session, never anything outside it.
+  user shell calls `BundleContext.commandEnvironment.environmentWithoutInternalNames`, which takes
+  the whole server environment minus the internal names; without it wired it fails closed too. Both
+  keep `-l`. A close ends the shell's whole session, never anything outside it.
 - `TerminalStream` (`src/backend/live`) and `DcfHarnessTerminalStream` (`src/ui/transport/stream.ts`) carry the same events on the live
   channel of the tab; nothing opens them while `LIVE_TRANSPORT` is `"sse"`. A sink with `onPageGone` tells the page from its stream: a page
   dropped for reading slowly keeps its terminals, and the grace starts when its socket ends.

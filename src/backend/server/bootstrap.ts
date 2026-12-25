@@ -1891,6 +1891,8 @@ export async function bootstrapHarnessServer(
         ? commandEnvironment
         : {
             childEnvironment: commandEnvironment.childEnvironment,
+            environmentWithoutInternalNames:
+              commandEnvironment.environmentWithoutInternalNames,
             isolatedEnvironment: commandEnvironment.isolatedEnvironment,
           };
     const services: BundleServices = {

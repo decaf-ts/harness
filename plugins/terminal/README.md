@@ -207,8 +207,9 @@ minus the harness's own internal variables: every name starting with `HARNESS_`,
 `ENCRYPTION_KEY`. The terminal variables `TERM=xterm-256color` and `COLORTERM=truecolor` are
 forced. The user's own tokens stay, so `gh` or `npm` work as in any terminal. The only additional
 variables an agent terminal receives are the [secret answers](#secret-answers) of its own session;
-the editable command environment filter (Settings > General) does not apply to terminal tabs. Both
-kinds of shell keep `-l` on POSIX.
+the editable command environment filter (Settings > General) does not apply to terminal tabs. The
+environment of both kinds comes from the host's `BundleContext.commandEnvironment` builders; without
+them a terminal fails closed to its explicit terminal variables. Both kinds of shell keep `-l` on POSIX.
 
 This is not an isolation boundary. A shell runs as the server's user, so it can still read what that
 user can read, the server's own process environment included.

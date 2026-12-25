@@ -1,5 +1,7 @@
-import { isInternalEnvironmentName } from "@decaf-ts/harness/shared";
-import type { TerminalEnvironmentBuilder } from "../../shared/contracts";
+import type {
+  TerminalEnvironmentBuilder,
+  TerminalWholeEnvironmentBuilder,
+} from "../../shared/contracts";
 import type { TerminalKind } from "../../shared/live";
 
 /** Terminal type passed to every spawned shell. */
@@ -28,23 +30,30 @@ export function terminalEnvironmentOverrides(
   };
 }
 
-export { isInternalEnvironmentName as isHarnessConfigurationVariable } from "@decaf-ts/harness/shared";
+function explicitOnly(explicit: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const result: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(explicit)) {
+    if (value !== undefined) result[key] = value;
+  }
+  return result;
+}
 
 /**
  * @description Build the environment handed to a terminal program
- * @summary A terminal of the agent uses the host's core builder
- * (`BundleContext.commandEnvironment`, passed as `childEnvironment`) with an
- * empty filter, so it receives the whole server environment minus the internal
- * names of the harness; `TERM=xterm-256color` and `COLORTERM=truecolor` are
- * forced and the overrides are applied last. Without the builder wired an
- * agent terminal gets no source variable at all, only those explicit entries.
- * A terminal of the user receives the whole server environment minus the
- * internal names of the harness, with `TERM` and `COLORTERM` forced and the
- * overrides applied last. Undefined entries are removed in both kinds.
+ * @summary Both kinds take the whole server environment minus the internal
+ * names of the harness from the host builders received through
+ * `BundleContext.commandEnvironment`: an agent terminal calls the filtered
+ * builder with an empty filter and adds the explicit entries of its session;
+ * a terminal of the user calls `environmentWithoutInternalNames`, so the
+ * editable command filter does not apply. `TERM=xterm-256color` and
+ * `COLORTERM=truecolor` are forced and the overrides are applied last. Without
+ * the builder wired a terminal gets no source variable at all, only those
+ * explicit entries. Undefined entries are removed.
  * @param {NodeJS.ProcessEnv} [source] - source environment; defaults to `process.env`.
  * @param {NodeJS.ProcessEnv} [overrides] - extra variables applied after the copy.
  * @param {TerminalKind} [kind] - whose terminal; the agent's by default.
- * @param {TerminalEnvironmentBuilder} [childEnvironment] - the core builder for an agent terminal.
+ * @param {TerminalEnvironmentBuilder} [childEnvironment] - the host builder for an agent terminal.
+ * @param {TerminalWholeEnvironmentBuilder} [environmentWithoutInternalNames] - the host builder for a user terminal.
  * @returns {NodeJS.ProcessEnv} the terminal environment.
  * @function buildTerminalEnvironment
  * @category Plugins
@@ -54,30 +63,19 @@ export function buildTerminalEnvironment(
   source: NodeJS.ProcessEnv = process.env,
   overrides: NodeJS.ProcessEnv = {},
   kind: TerminalKind = "agent",
-  childEnvironment?: TerminalEnvironmentBuilder
+  childEnvironment?: TerminalEnvironmentBuilder,
+  environmentWithoutInternalNames?: TerminalWholeEnvironmentBuilder
 ): NodeJS.ProcessEnv {
+  const explicit = terminalEnvironmentOverrides(overrides);
   if (kind === "agent") {
-    const explicit = terminalEnvironmentOverrides(overrides);
-    if (childEnvironment) {
-      return childEnvironment(explicit, { source, filter: [] });
-    }
-    // Fail closed: without the core builder no server variable reaches the agent.
-    const result: NodeJS.ProcessEnv = {};
-    for (const [key, value] of Object.entries(explicit)) {
-      if (value !== undefined) result[key] = value;
-    }
-    return result;
+    if (!childEnvironment) return explicitOnly(explicit);
+    return childEnvironment(explicit, { source, filter: [] });
   }
-  const result: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(source)) {
-    if (value === undefined) continue;
-    if (!isInternalEnvironmentName(key)) result[key] = value;
+  if (environmentWithoutInternalNames) {
+    return environmentWithoutInternalNames(explicit, { source });
   }
-  result.TERM = TERMINAL_ENV_TERM;
-  result.COLORTERM = TERMINAL_ENV_COLORTERM;
-  for (const [key, value] of Object.entries(overrides)) {
-    if (value === undefined) delete result[key];
-    else result[key] = value;
+  if (childEnvironment) {
+    return childEnvironment(explicit, { source, filter: [] });
   }
-  return result;
+  return explicitOnly(explicit);
 }

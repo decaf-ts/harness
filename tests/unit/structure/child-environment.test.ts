@@ -43,11 +43,7 @@ interface Accepted {
   usedBy?: Record<string, readonly string[]>;
 }
 
-const MCP_LSP = "BUG-25-12-2026-04";
-const GIT = "BUG-25-12-2026-05";
-const OFFICE = "BUG-25-12-2026-08";
 const CLI = "BUG-25-12-2026-09";
-const SEARCH = "BUG-25-12-2026-10";
 /** The bug of a known leak, by name only: the bug files are not in every checkout. */
 const leak = (bug: string, what: string): string => `known leak, ${bug}: ${what}`;
 
@@ -353,7 +349,7 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
       "loadNodePtyModule: hands on module":
         "the loader of node-pty; its spawn is read on its own",
       'NodePtyBackend.spawn: loaded.module.spawn(executable) env spec.env | buildTerminalEnvironment(process.env, {}, "user")':
-        "the env of the request, or the filter of a terminal of the user; TerminalLiveService builds the one of an agent terminal",
+        "the env of the request, or a terminal of the user with no host builder wired (it fails closed); TerminalLiveService builds the env of both tabs",
     },
     usedBy: {
       NodePtyBackend: ["plugins/terminal/src/backend/services/TerminalLiveService.ts"],
@@ -369,8 +365,8 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
   },
   "plugins/terminal/src/backend/services/TerminalLiveService.ts": {
     calls: {
-      'TerminalLiveService.spawnRecord: registry.spawn(spec.id) env buildTerminalEnvironment(process.env, variables, "user")':
-        "the branch of a terminal of the user, with the filter of the plugin; the branch of the agent is built by the builder",
+      'TerminalLiveService.spawnRecord: registry.spawn(spec.id) env buildTerminalEnvironment( process.env, variables, "user", this.overrides.childEnvironment, this.overrides.environmentWithoutInternalNames )':
+        "the branch of a terminal of the user, with the host whole-environment builder received from ctx.commandEnvironment; the branch of the agent is built by the host filtered builder",
     },
   },
   "plugins/voice/src/backend/engines/worker.ts": {

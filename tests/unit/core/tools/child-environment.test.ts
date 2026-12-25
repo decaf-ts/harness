@@ -6,6 +6,7 @@ import {
   commandEnvironment,
   commandEnvironmentFilter,
   configureCommandEnvironmentFilter,
+  environmentWithoutInternalNames,
   isInternalEnvironmentName,
   isolatedEnvironment,
 } from "../../../../src/backend/core/tools/childEnvironment";
@@ -276,5 +277,30 @@ describe("the one child process environment", () => {
     commandEnvironment.configureFilter(["FAKE"]);
     expect(childEnvironment({}, { source })).not.toHaveProperty("FAKE_API_KEY");
     expect(commandEnvironmentFilter()).toEqual(["FAKE"]);
+  });
+
+  it("copies the whole environment minus the internal names, ignoring the editable filter", () => {
+    configureCommandEnvironmentFilter(["PATH"]);
+    const env = environmentWithoutInternalNames(
+      { LANG: "C.UTF-8", HARNESS_SECRET_1: "explicit-value", PATH: undefined },
+      { source, platform: "linux" }
+    );
+    expect(env).toMatchObject({
+      LANG: "C.UTF-8",
+      FAKE_API_KEY: "fake-server-key",
+      FAKE_TOKEN: "fake-token",
+      fake_password: "fake-password",
+      FAKE_SECRET: "fake-secret",
+      DATABASE_URL: "postgres://user:fake@db/app",
+      HARNESS_SECRET_1: "explicit-value",
+    });
+    expect(env).not.toHaveProperty("PATH");
+    expect(env).not.toHaveProperty("HARNESS__X");
+    expect(env).not.toHaveProperty("PLUGINS__ENABLED__0");
+    expect(env).not.toHaveProperty("HARNESS_PROVIDER_AB_API_KEY");
+    expect(env).not.toHaveProperty("ENCRYPTION_KEY");
+    expect(commandEnvironment.environmentWithoutInternalNames).toBe(
+      environmentWithoutInternalNames
+    );
   });
 });

@@ -55,22 +55,28 @@ describe("terminal bundle under the capabilities of its manifest", () => {
   const restricted = (capabilities: readonly string[]) =>
     restrictBundleContext(full, normalizePluginCapabilities(capabilities));
 
-  it("gives the agent terminal a builder that keeps the whole environment minus the internal names", async () => {
+  it("gives both terminals builders that keep the whole environment minus the internal names", async () => {
     vi.stubEnv("HARNESS__X", "fake-internal");
     const configure = vi.spyOn(TerminalLiveService.prototype, "configure");
     await terminalBundle.register(
       restricted(manifest.capabilities) as unknown as TerminalBundleContext
     );
-    const builder = configure.mock.calls
-      .map(([options]) => options.childEnvironment)
-      .find((given) => given !== undefined);
+    const options = configure.mock.calls
+      .map(([given]) => given)
+      .find((given) => given.childEnvironment !== undefined);
     configure.mockRestore();
+    expect(options?.childEnvironment).toBeTypeOf("function");
+    expect(options?.environmentWithoutInternalNames).toBeTypeOf("function");
     const live = new TerminalLiveService();
-    live.configure({ workspaceRoot: process.cwd(), childEnvironment: builder });
+    live.configure({ workspaceRoot: process.cwd(), ...options });
     const env = (live as unknown as { agentEnvironment(overrides: Record<string, string>): Record<string, string | undefined> }).agentEnvironment({});
     expect(env).toMatchObject({ TERM: "xterm-256color", PATH: process.env.PATH });
     expect(env).toHaveProperty("FAKE_PROVIDER_API_KEY", "fake-provider-key");
     expect(env).not.toHaveProperty("HARNESS__X");
+    const user = options!.environmentWithoutInternalNames!({}, { source: process.env });
+    expect(user).toMatchObject({ PATH: process.env.PATH });
+    expect(user).toHaveProperty("FAKE_PROVIDER_API_KEY", "fake-provider-key");
+    expect(user).not.toHaveProperty("HARNESS__X");
     await live.dispose();
   });
 

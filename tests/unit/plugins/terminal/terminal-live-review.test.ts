@@ -12,7 +12,7 @@ import {
 import type { TerminalStreamSink } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/NodePtyBackend";
 import { buildTerminalEnvironment } from "../../../../plugins/terminal/src/backend/pty/environment";
-import { childEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
+import { childEnvironment, environmentWithoutInternalNames } from "../../../../src/backend/core/tools/childEnvironment";
 import { createTerminalTools } from "../../../../plugins/terminal/src/backend/tools/terminal.tools";
 import { terminalBundle } from "../../../../plugins/terminal/src/backend/bundle";
 import type { TerminalBundleContext } from "../../../../plugins/terminal/src/shared/contracts";
@@ -298,7 +298,17 @@ describe("terminal live review", () => {
       ENCRYPTION_KEY: "enc-key-123456",
     };
     const expected = ["ALSO", "COLORTERM", "COPY_OF_KEY", "DEEPSEEK_API_KEY", "GH_TOKEN", "NPM_TOKEN", "OPENAI_API_KEY", "PATH", "TERM"];
-    expect(Object.keys(buildTerminalEnvironment(source, {}, "user")).sort()).toEqual(expected);
+    expect(
+      Object.keys(
+        buildTerminalEnvironment(
+          source,
+          {},
+          "user",
+          undefined,
+          environmentWithoutInternalNames
+        )
+      ).sort()
+    ).toEqual(expected);
     expect(Object.keys(buildTerminalEnvironment(source, {}, "agent", childEnvironment)).sort()).toEqual(expected);
   });
 
@@ -319,7 +329,8 @@ describe("terminal live review", () => {
             source,
             {},
             kind,
-            kind === "agent" ? childEnvironment : undefined
+            kind === "agent" ? childEnvironment : undefined,
+            kind === "user" ? environmentWithoutInternalNames : undefined
           )
         ).sort()
       ).toEqual(["ACME_KEY", "COLORTERM", "COPY", "MINIMAX_API_KEY", "PATH", "TERM", "ZED_API_KEY", "ZED_PROVIDER"]);

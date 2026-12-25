@@ -144,6 +144,45 @@ export function childEnvironment(
 }
 
 /**
+ * @description Inputs that select the source environment for a whole copy
+ * @interface EnvironmentWithoutInternalNamesOptions
+ * @category Tools
+ */
+export interface EnvironmentWithoutInternalNamesOptions {
+  /** Environment the values are copied from; defaults to `process.env`. */
+  source?: NodeJS.ProcessEnv;
+  /**
+   * Platform whose name rules apply; defaults to `process.platform`. Names are
+   * compared exactly on every platform for the override of an internal name.
+   */
+  platform?: NodeJS.Platform;
+}
+
+/**
+ * @description Copy the whole source environment minus the harness internal names
+ * @summary Used by the terminal tabs of the user and of the agent, which receive
+ * every server variable except the internal names of the harness (`HARNESS_*`,
+ * the known configuration groups, `ENCRYPTION_KEY`). The editable command filter
+ * does not apply here. Explicit entries are applied last and survive the internal
+ * rule; an explicit `undefined` removes that entry.
+ * @param {NodeJS.ProcessEnv} [overrides={}] - explicit entries applied last.
+ * @param {EnvironmentWithoutInternalNamesOptions} [options={}] - source environment and platform.
+ * @returns {NodeJS.ProcessEnv} the copied environment plus the explicit entries.
+ * @function environmentWithoutInternalNames
+ * @category Tools
+ */
+export function environmentWithoutInternalNames(
+  overrides: NodeJS.ProcessEnv = {},
+  options: EnvironmentWithoutInternalNamesOptions = {}
+): NodeJS.ProcessEnv {
+  return childEnvironment(overrides, {
+    ...(options.source !== undefined ? { source: options.source } : {}),
+    ...(options.platform !== undefined ? { platform: options.platform } : {}),
+    filter: [],
+  });
+}
+
+/**
  * @description Environment for a runner that spreads what it receives over the
  * environment of the server
  * @summary `@decaf-ts/integrations` `createCommandSpec` starts the process with
@@ -194,6 +233,8 @@ export function isolatedEnvironment(
 export interface CommandEnvironment {
   /** For Node's `spawn` and for a PTY: {@link childEnvironment}. */
   readonly childEnvironment: typeof childEnvironment;
+  /** For a terminal that takes every server variable minus internal names: {@link environmentWithoutInternalNames}. */
+  readonly environmentWithoutInternalNames: typeof environmentWithoutInternalNames;
   /** For a runner that spreads what it receives over `process.env`: {@link isolatedEnvironment}. */
   readonly isolatedEnvironment: typeof isolatedEnvironment;
   /** Applies the editable filter to the next commands: {@link configureCommandEnvironmentFilter}. */
@@ -202,8 +243,8 @@ export interface CommandEnvironment {
 
 /**
  * @description The {@link CommandEnvironment} a plugin receives
- * @summary Every plugin gets the two builders; only the core plugin, which
- * owns the settings row, gets `configureFilter`.
+ * @summary Every plugin gets the environment builders; only the core plugin,
+ * which owns the settings row, gets `configureFilter`.
  * @interface PluginCommandEnvironment
  * @category Tools
  */
@@ -218,6 +259,7 @@ export type PluginCommandEnvironment = Omit<CommandEnvironment, "configureFilter
  */
 export const commandEnvironment: CommandEnvironment = Object.freeze({
   childEnvironment,
+  environmentWithoutInternalNames,
   isolatedEnvironment,
   configureFilter: configureCommandEnvironmentFilter,
 });
