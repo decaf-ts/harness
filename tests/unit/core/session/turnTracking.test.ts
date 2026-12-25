@@ -241,4 +241,23 @@ describe("turn tracking against a real RAM session log", () => {
     await sessions.append(session.sessionId, "turn/start", {});
     expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
   });
+
+  it("keeps a session running while another turn of the same session is still open", async () => {
+    const session = await sessions.createSession({ title: "Overlapping" });
+    tracking.attach(bus);
+
+    await sessions.append(session.sessionId, "turn/start", { turnId: "turn-long" });
+    await sessions.append(session.sessionId, "turn/start", { turnId: "turn-short" });
+    await sessions.append(session.sessionId, "turn/end", {
+      turnId: "turn-short",
+      status: "done",
+    });
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(true);
+
+    await sessions.append(session.sessionId, "turn/end", {
+      turnId: "turn-long",
+      status: "done",
+    });
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
+  });
 });

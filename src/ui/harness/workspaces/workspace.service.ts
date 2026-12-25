@@ -1517,6 +1517,7 @@ export class WorkspaceService {
    * @param {boolean} gaveUp - whether the page stopped waiting for that next turn.
    */
   private async goOnAfterTurn(gaveUp: boolean): Promise<void> {
+    if (this.loadingTranscript !== null) return;
     const sessionId = this.activeSessionId();
     if (sessionId && this.staleSession === sessionId) {
       await this.showTranscript(sessionId);
@@ -1818,7 +1819,11 @@ export class WorkspaceService {
     if (this.activeSessionId() === sessionId && this.loadingTranscript === null) this.armRestoredQueue(sessionId);
   }
 
-  /** Reads the log of the open session, and follows its turn when the server runs one or has one to run. */
+  /**
+   * Reads the log of the open session, and follows its turn when the server runs one or has one to run.
+   * @summary An open turn at the end is treated as running when `pendingMessages` names its input,
+   * even if the server reports `running: false`: the accepted message is still pending settlement.
+   */
   private async loadTranscript(sessionId: string): Promise<void> {
     const seq = ++this.transcriptSeq;
     this.loadingTranscript = seq;
@@ -1826,12 +1831,20 @@ export class WorkspaceService {
     this.staleSession = null;
     try {
       let [session, events] = await Promise.all([this.sessionNow(sessionId), this.api.history(sessionId)]);
-      let cut = session?.running === false ? openTurnStart(events) : undefined;
+      const settled = (): HarnessSessionEvent | undefined => {
+        if (!session || session.running !== false) return undefined;
+        const open = openTurnStart(events);
+        if (!open) return undefined;
+        const inputId = open.payload?.['inputId'];
+        if (typeof inputId === 'string' && (session.pendingMessages ?? []).includes(inputId)) return undefined;
+        return open;
+      };
+      let cut = settled();
       if (cut) {
         // The turn can have begun or ended between the two reads: the log read after the answer tells.
         session = await this.sessionNow(sessionId);
         events = await this.api.history(sessionId);
-        if (session?.running !== false || openTurnStart(events)?.seq !== cut.seq) cut = undefined;
+        if (settled()?.seq !== cut.seq) cut = undefined;
       }
       if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
       const list = endSettledTurns(Array.isArray(events) ? events : [], !cut);

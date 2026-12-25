@@ -180,11 +180,13 @@ export interface TurnTrackingBus {
 /**
  * @description Tracks live turns and projects interrupted tails
  * @summary The small core hook behind session auto-resume. It subscribes to the
- * durable `session/event` channel to remember which sessions currently have an
- * open turn in this process, and projects a session's latest turn state from
- * its append-only log so a caller can tell whether a crash left an unsealed
- * tail. The durable marker is the `turn/start` event itself, so no separate
- * marker row is required for detection.
+ * durable `session/event` channel to remember the turn ids currently open per
+ * session in this process, and projects a session's latest turn state from its
+ * append-only log so a caller can tell whether a crash left an unsealed tail.
+ * The durable marker is the `turn/start` event itself, so no separate marker
+ * row is required for detection. The live state is in memory and per process:
+ * with two servers on one data root, a turn run by the other process is not
+ * seen here and its open tail reads as interrupted.
  * @class TurnTrackingService
  * @extends Service
  * @category Session
@@ -204,7 +206,7 @@ export class TurnTrackingService extends Service {
   @service("harness-sessions")
   protected sessions!: SessionLogService;
 
-  private readonly inProgress = new Set<string>();
+  private readonly inProgress = new Map<string, Set<string>>();
   private readonly subscriptions = new Set<() => void>();
 
   constructor() {
@@ -262,36 +264,49 @@ export class TurnTrackingService extends Service {
   }
 
   /**
-   * @description Record a session as running a turn in this process
+   * @description Record one turn as open for a session in this process
    * @param {string} sessionId - the session with the open turn.
+   * @param {string} [turnId] - the turn that opened; sessions keep the set of open turn ids.
    * @returns {void}
    * @method
    * @memberOf TurnTrackingService
    */
-  markTurnInProgress(sessionId: string): void {
-    if (sessionId) this.inProgress.add(sessionId);
+  markTurnInProgress(sessionId: string, turnId?: string): void {
+    if (!sessionId) return;
+    const key = turnId ?? "";
+    let turns = this.inProgress.get(sessionId);
+    if (!turns) {
+      turns = new Set<string>();
+      this.inProgress.set(sessionId, turns);
+    }
+    turns.add(key);
   }
 
   /**
-   * @description Clear a session's in-process run state
+   * @description Clear one turn's in-process run state
    * @param {string} sessionId - the session whose turn ended.
+   * @param {string} [turnId] - the turn that ended; other open turns of the session stay running.
    * @returns {void}
    * @method
    * @memberOf TurnTrackingService
    */
-  markTurnEnded(sessionId: string): void {
-    if (sessionId) this.inProgress.delete(sessionId);
+  markTurnEnded(sessionId: string, turnId?: string): void {
+    if (!sessionId) return;
+    const turns = this.inProgress.get(sessionId);
+    if (!turns) return;
+    turns.delete(turnId ?? "");
+    if (turns.size === 0) this.inProgress.delete(sessionId);
   }
 
   /**
    * @description Whether a session has an open turn in this process
    * @param {string} sessionId - the session to test.
-   * @returns {boolean} true while the turn is open in this process.
+   * @returns {boolean} true while any turn of the session is open in this process.
    * @method
    * @memberOf TurnTrackingService
    */
   isTurnInProgress(sessionId: string): boolean {
-    return this.inProgress.has(sessionId);
+    return (this.inProgress.get(sessionId)?.size ?? 0) > 0;
   }
 
   /**
@@ -369,15 +384,17 @@ export class TurnTrackingService extends Service {
         ? (event as any).sessionId
         : undefined;
     if (!sessionId) return;
+    const rawTurn = (event as any)?.payload?.turnId;
+    const turnId = typeof rawTurn === "string" && rawTurn.length > 0 ? rawTurn : undefined;
     if (event.type === "turn/start") {
-      this.markTurnInProgress(sessionId);
+      this.markTurnInProgress(sessionId, turnId);
       return;
     }
     if (
       event.type === "turn/end" ||
       event.type === TURN_INTERRUPTED_EVENT
     ) {
-      this.markTurnEnded(sessionId);
+      this.markTurnEnded(sessionId, turnId);
     }
   }
 }

@@ -662,3 +662,136 @@ describe('WorkspaceService and the chat engine', () => {
     expect(messages).toBe(before);
   });
 });
+
+describe('WorkspaceService transcript opening while a turn ends', () => {
+  const event = (sessionId: string, seq: number, type: string, payload: Record<string, unknown>) => ({
+    id: `${sessionId}:${seq}`,
+    sessionId,
+    seq,
+    type,
+    payload,
+    ts: seq,
+  });
+  const finishedB = [
+    event('b', 0, 'turn/start', { turnId: 'tb1', inputId: 'u1' }),
+    event('b', 1, 'user/message', { id: 'u1', content: 'o1' }),
+    event('b', 2, 'assistant/message', { message: { id: 'a1', role: 'assistant', content: 'old one' } }),
+    event('b', 3, 'turn/end', { turnId: 'tb1', status: 'done' }),
+    event('b', 4, 'turn/start', { turnId: 'tb2', inputId: 'u2' }),
+    event('b', 5, 'user/message', { id: 'u2', content: 'o2' }),
+    event('b', 6, 'assistant/message', { message: { id: 'a2', role: 'assistant', content: 'old two' } }),
+    event('b', 7, 'turn/end', { turnId: 'tb2', status: 'done' }),
+  ];
+  let messages: unknown[];
+  let transcript: { messages: unknown[] } | null;
+  const engine = {
+    running: signal(false),
+    error: signal<string | null>(null),
+    sessionId: 'engine-session',
+    configure: vi.fn(),
+    send: vi.fn(async () => undefined),
+    cancel: vi.fn(async () => undefined),
+    detach: vi.fn(),
+    reset: vi.fn(),
+    replay: vi.fn(),
+    transcript: () => transcript,
+  };
+  const api = {
+    history: vi.fn(),
+    getSession: vi.fn(),
+    startEventStream: vi.fn(),
+    branch: vi.fn(async () => ({ branch: null })),
+    pendingInteractions: vi.fn(async () => []),
+    answerInteraction: vi.fn(async () => ({})),
+    cancelInteraction: vi.fn(async () => ({})),
+    terminalInteractions: vi.fn(async () => []),
+    sessionPermission: vi.fn(async () => ({ mode: 'edits', enforced: true })),
+    selectSessionPermission: vi.fn(),
+    sessionApprovals: vi.fn(async () => []),
+    respondApproval: vi.fn(async () => ({})),
+    approvalAccess: vi.fn(async () => ({ secret: 'token' })),
+    lastUsedModels: vi.fn(async () => ({ workspaces: {}, providers: {} })),
+    listWorkspaces: vi.fn(async () => []),
+    listSessions: vi.fn(async () => []),
+  };
+  let service: WorkspaceService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    messages = [];
+    transcript = {
+      get messages() {
+        return messages;
+      },
+      set messages(value: unknown[]) {
+        messages = value;
+      },
+    };
+    engine.running.set(false);
+    engine.error.set(null);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: HARNESS_WORKSPACE_API, useValue: api },
+        { provide: HARNESS_PROVIDERS_API, useValue: api },
+        { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
+        { provide: HARNESS_CHAT_ENGINE, useValue: engine as unknown as HarnessChatEngine },
+      ],
+    });
+    service = TestBed.inject(WorkspaceService);
+    service.activeWorkspaceId.set('ws-1');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  });
+
+  it('does not follow a finished session that is still opening while the previous turn ends', async () => {
+    api.getSession.mockImplementation(async (sessionId: string) => ({
+      sessionId,
+      running: false,
+      pendingMessages: [],
+    }));
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let firstRead = true;
+    api.history.mockImplementation(async (sessionId: string) => {
+      if (sessionId === 'b' && firstRead) {
+        firstRead = false;
+        await slow;
+      }
+      return finishedB;
+    });
+
+    service.activeSessionId.set('a');
+    engine.running.set(true);
+    TestBed.tick();
+    const opening = service.openSession('b', 'B', 'ws-1');
+    await vi.waitFor(() => expect(api.history).toHaveBeenCalledWith('b'));
+    engine.running.set(false);
+    TestBed.tick();
+    await vi.waitFor(() => expect(api.listSessions).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    release();
+    await opening;
+    await vi.waitFor(() => expect(messages).toEqual(sessionTranscript(finishedB).messages));
+    expect(engine.replay).not.toHaveBeenCalled();
+  });
+
+  it('treats an open turn as running when pendingMessages names its input', async () => {
+    const live = [
+      event('s', 0, 'turn/start', { turnId: 't1', inputId: 'u-live' }),
+      event('s', 1, 'user/message', { id: 'u-live', content: 'question' }),
+    ];
+    api.getSession.mockResolvedValue({ sessionId: 's', running: false, pendingMessages: ['u-live'] });
+    api.history.mockResolvedValue(live);
+
+    await service.openSession('s', 'S', 'ws-1');
+
+    expect(engine.replay).toHaveBeenCalledTimes(1);
+    expect(engine.replay.mock.calls[0][0]).toMatchObject({
+      eventsUrl: '/events/stream?sessionId=s&after=-1',
+    });
+    expect(JSON.stringify(messages)).not.toContain('interrupted');
+  });
+});
