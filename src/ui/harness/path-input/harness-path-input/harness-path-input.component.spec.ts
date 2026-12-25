@@ -173,14 +173,13 @@ describe('DcfHarnessPathInputComponent', () => {
   }
 
   describe('S1 input and opening the list', () => {
-    it('[C1] writes the typed text to value and emits it, clearing included', () => {
+    it('[C1] writes the typed text to value and emits it', () => {
       const { fixture, component, emitted } = mount();
       type(fixture, '/srv');
       expect(component.value()).toBe('/srv');
       expect(emitted).toEqual(['/srv']);
 
-      inputOf(fixture).parentElement!.querySelector('button')!.click();
-      fixture.detectChanges();
+      type(fixture, '');
       expect(component.value()).toBe('');
       expect(emitted).toEqual(['/srv', '']);
       expect(inputOf(fixture).value).toBe('');
@@ -635,18 +634,14 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(fixture.componentInstance.open()).toBe(false);
     });
 
-    it('[C40] closes the list before the modal after the clear button of the field', async () => {
+    it('[C40] closes the list before the modal from the field', async () => {
       const fixture = TestBed.createComponent(ModalHostComponent);
       fixture.detectChanges();
       await fixture.whenStable();
       type(fixture, '/srv');
       browse(fixture);
-      const clear = inputOf(fixture).parentElement!.querySelector('button')!;
-      clear.focus();
-      clear.click();
-      fixture.detectChanges();
-      expect(inputOf(fixture).value).toBe('');
-      expect(document.activeElement).toBe(inputOf(fixture));
+      const field = inputOf(fixture);
+      field.focus();
       press(fixture, 'Escape');
       expect(byId(fixture, 'path-input-list')).toBeNull();
       expect(fixture.componentInstance.open()).toBe(true);
@@ -851,11 +846,12 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(rowsOf(fixture).map(textOf)).toEqual(['new']);
     });
 
-    it('[C27] empties the name with the clear button of its input, and only the name', () => {
+    it('[C27] empties the name when the field is emptied, and only the name', () => {
       const { fixture, component } = mount({ value: '/srv', createFolder: () => of('') });
       browse(fixture);
       type(fixture, 'new', 'path-input-folder-name');
-      inputOf(fixture, 'path-input-folder-name').parentElement!.querySelector('button')!.click();
+      expect(component.folderName()).toBe('new');
+      type(fixture, '', 'path-input-folder-name');
       fixture.detectChanges();
       expect(component.folderName()).toBe('');
       expect(inputOf(fixture, 'path-input-folder-name').value).toBe('');

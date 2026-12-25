@@ -235,8 +235,6 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
       if (this.disabled()) untracked(() => this.closeList());
     });
     this.destroyRef.onDestroy(() => this.closeList());
-    // In the capture phase: the kit stops the click of its clear button.
-    this.host.nativeElement.addEventListener("click", this.handleClear, true);
   }
 
   /**
@@ -418,27 +416,9 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
   };
 
   /**
-   * @description Empty the text of the kit input whose clear button was clicked.
-   * @summary Runs before the kit drops its own value, so {@link syncText} finds the text empty. The
-   * kit then removes the button, so its input takes the focus: with the focus nowhere, Escape would
-   * close the dialog instead of the list.
-   * @param {Event} event - the click, in the capture phase.
-   * @returns {void}
-   * @method
-   */
-  private readonly handleClear = (event: Event): void => {
-    const button = (event.target as Element).closest("ngx-decaf-input button");
-    if (!button) return;
-    const list = this.listRef()?.nativeElement;
-    (list?.contains(button) ? this.folderName : this.value).set("");
-    button.closest("ngx-decaf-input")?.querySelector("input")?.focus();
-  };
-
-  /**
    * @description Copy the text of a kit input to its signal.
-   * @summary The kit input drops its value (`undefined`) when its clear button is clicked, when any
-   * router navigation starts and when it is destroyed. That is never a text of the user: the kit input
-   * gets the text back, which {@link handleClear} has already emptied after a real clear.
+   * @summary The kit input drops its value (`undefined`) when any router navigation starts and
+   * when it is destroyed. That is never a text of the user: the kit input gets the text back.
    * @param {DcfInputFieldComponent} field - the kit input whose value changed.
    * @param {WritableSignal<string>} text - signal that holds its text.
    * @returns {void}
