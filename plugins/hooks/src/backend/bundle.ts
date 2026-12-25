@@ -20,6 +20,7 @@ import {
   type HookBusLike,
   type HookRedactionLike,
   type HookSessionsLike,
+  type HookSessionEventTypesLike,
   type HookToolsLike,
 } from "./services/HookBridgeService.js";
 import { HookTrustStore } from "./services/HookTrustStore.js";
@@ -46,6 +47,7 @@ interface HooksBundleContext {
   registerController?(controller: unknown, options?: { always?: boolean }): () => void;
   resolve?<T>(key: string): T;
   require?<T>(key: string): T;
+  sessionEventTypes?: HookSessionEventTypesLike;
   effect(disposer: () => void | Promise<void>, options?: any): void;
   context: unknown;
 }
@@ -106,6 +108,7 @@ export const hooksBundle = defineBundle({
         subprocess,
         redaction,
         trustStore,
+        sessionEventTypes: ctx.sessionEventTypes,
         userSources: (...args) => store.userSources(...args),
         getSettings,
         workspaceRoot: () => {

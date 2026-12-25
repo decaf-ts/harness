@@ -173,6 +173,7 @@ import { LiveDoor } from "./live/LiveDoor";
 import { NoticesStream } from "./live/streams";
 import type { LiveService } from "../core/live/LiveService";
 import type { LiveStreamLike } from "../../shared/live";
+import { sessionEventTypes } from "../../shared/session/models";
 import { HarnessExceptionFilter } from "./exception-filter";
 import {
   HARNESS_SERVER_MODELS,
@@ -1913,6 +1914,7 @@ export async function bootstrapHarnessServer(
       agents,
       llm,
       llmCore,
+      sessionEventTypes,
       secrets: secretStore,
       installer,
       gpu,
@@ -2016,6 +2018,7 @@ export async function bootstrapHarnessServer(
       "context",
       "registry",
       "llmCore",
+      "sessionEventTypes",
       "installer",
       "gpu",
       "commandEnvironment",

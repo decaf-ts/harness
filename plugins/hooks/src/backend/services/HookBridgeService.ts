@@ -108,6 +108,11 @@ export interface HookLoggerLike {
   error?(message: string, ...args: any[]): void;
 }
 
+/** Structural session event type registry accepted by the bridge. */
+export interface HookSessionEventTypesLike {
+  register(definition: { type: string; description?: string }): () => void;
+}
+
 /** Dependencies supplied by the bundle. */
 export interface HookBridgeDependencies {
   bus: HookBusLike;
@@ -116,6 +121,11 @@ export interface HookBridgeDependencies {
   subprocess: HookSubprocessLike;
   redaction: HookRedactionLike;
   trustStore: Pick<HookTrustStore, "isTrusted">;
+  /**
+   * Host registry for session event types. The bundle receives it from the
+   * host context because a built plugin cannot import the shared registry.
+   */
+  sessionEventTypes?: HookSessionEventTypesLike;
   getSettings: () => HooksSettings;
   workspaceRoot: () => string;
   workspaceRegistry?: () =>
@@ -222,22 +232,43 @@ function waitAbortable(
   });
 }
 
-async function registerHookEventTypes(): Promise<() => void> {
+async function resolveSessionEventTypes(
+  registry: HookSessionEventTypesLike | undefined,
+  logger: HookLoggerLike | undefined
+): Promise<HookSessionEventTypesLike | undefined> {
+  if (registry) return registry;
   try {
     const specifier: string = "@decaf-ts/harness/shared";
     const module = (await import(specifier)) as {
-      sessionEventTypes?: {
-        register(definition: { type: string; description?: string }): () => void;
-      };
+      sessionEventTypes?: HookSessionEventTypesLike;
     };
-    const registry = module?.sessionEventTypes;
-    if (!registry) return () => undefined;
-    const disposeInvoked = registry.register({
+    return module?.sessionEventTypes;
+  } catch (error) {
+    logger?.warn(
+      `Failed to resolve the session event type registry: ${errorMessage(error)}`
+    );
+    return undefined;
+  }
+}
+
+async function registerHookEventTypes(
+  registry: HookSessionEventTypesLike | undefined,
+  logger: HookLoggerLike | undefined
+): Promise<() => void> {
+  const target = await resolveSessionEventTypes(registry, logger);
+  if (!target) {
+    logger?.warn(
+      "Session event type registry unavailable; hook event types are not registered"
+    );
+    return () => undefined;
+  }
+  try {
+    const disposeInvoked = target.register({
       type: "hook/invoked",
       description:
         "A hook command was invoked at a hook point (log-only; no message role)",
     });
-    const disposeResult = registry.register({
+    const disposeResult = target.register({
       type: "hook/result",
       description:
         "The decoded result of one hook invocation (log-only; no message role)",
@@ -246,7 +277,10 @@ async function registerHookEventTypes(): Promise<() => void> {
       disposeResult();
       disposeInvoked();
     };
-  } catch {
+  } catch (error) {
+    logger?.warn(
+      `Failed to register hook event types: ${errorMessage(error)}`
+    );
     return () => undefined;
   }
 }
@@ -306,7 +340,9 @@ export class HookBridgeService extends Service {
     this.states.clear();
     this.disposers.length = 0;
     this.initialized = true;
-    this.disposers.push(await registerHookEventTypes());
+    this.disposers.push(
+      await registerHookEventTypes(deps.sessionEventTypes, this.logger)
+    );
     const contextArgs = deps.context === undefined ? [] : [deps.context];
     this.disposers.push(
       deps.bus.register(

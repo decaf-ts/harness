@@ -32,6 +32,7 @@ import type { CommandRegistration } from "./commands/types";
 import type { CommandRegistry } from "./commands/CommandRegistry";
 import type { ContributionRegistry } from "./contributions/ContributionRegistry";
 import type { PluginHttpRegistry } from "./PluginHttpRegistry";
+import type { SessionEventTypeRegistry } from "../../shared/session/models";
 
 /**
  * @description Server capability a bundle may toggle from a plugin
@@ -154,6 +155,12 @@ export interface BundleContext extends HarnessServerSurface {
    * copy would have its own credential resolver.
    */
   readonly llmCore?: LlmCore;
+  /**
+   * The host's shared session event type registry (`sessionEventTypes` from
+   * `@decaf-ts/harness/shared`): a built plugin cannot import it by value, and
+   * a second copy would have its own registry.
+   */
+  readonly sessionEventTypes?: SessionEventTypeRegistry;
   /** Encrypted provider credential store, when the server wired one. */
   readonly secrets?: ProviderSecretStoreLike;
   /** Installs what a plugin needs from a fixed plan, inside `externals`. */
