@@ -579,6 +579,83 @@ describe("InteractionService event store retry", () => {
     else expect(ended.error).toMatchObject({ code: how === "stop" ? "ASK_STOPPED" : "ASK_CANCELLED" });
   });
 
+  it.each(["requestApproval", "handleApproval"] as const)(
+    "ends an approval at once when the turn signal aborts, through %s",
+    async (how) => {
+      const controller = new AbortController();
+      const toolDefinition = {
+        name: "shell",
+        description: "Run a command",
+        parameters: { type: "object", properties: {} },
+      };
+      const pending =
+        how === "requestApproval"
+          ? interactions.requestApproval({
+              sessionId,
+              toolName: "shell",
+              arguments: { command: "true" },
+              signal: controller.signal,
+            })
+          : interactions.handleApproval({
+              sessionId,
+              call: { id: "call-1", name: "shell", args: { command: "true" } },
+              tool: toolDefinition,
+              signal: controller.signal,
+            });
+      const [row] = await waitFor(
+        () => interactions.listPending(sessionId),
+        (rows) => rows.length === 1
+      );
+      controller.abort();
+      const outcome = await pending.then(
+        () => undefined,
+        (error: unknown) => error
+      );
+      expect(outcome).toBeInstanceOf(ApprovalUnavailableError);
+      expect(interactions.answerable(sessionId)).toEqual([]);
+      expect((await interactions.read(row.id)).status).toBe("cancelled");
+      await expect(
+        interactions.submit(row.id, { answer: { approved: true } })
+      ).rejects.toThrow(/already cancelled|was not found|not pending/i);
+    }
+  );
+
+  it("waits for an end being written before stop returns", async () => {
+    const original = context.sessions.append.bind(context.sessions);
+    let release!: () => void;
+    let held = false;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(context.sessions, "append").mockImplementation(
+      async (...args: any[]) => {
+        if (!held && args[1] === "interaction/question") {
+          held = true;
+          await gate;
+        }
+        return original(...(args as Parameters<typeof original>));
+      }
+    );
+    const opening = interactions
+      .create({
+        id: "opening-ended-by-stop",
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Stopped while opening?" }] },
+      })
+      .catch((error: unknown) => error);
+    await waitFor(() => Promise.resolve(held), Boolean);
+    let stopped = false;
+    const stopping = interactions.stop().then(() => {
+      stopped = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(stopped).toBe(false);
+    release();
+    await stopping;
+    expect(stopped).toBe(true);
+    expect(await opening).toBeInstanceOf(Error);
+    expect(await interactions.listPending(sessionId)).toEqual([]);
+  });
+
   it("has ended the row in the store when stop returns, by deleting it when it cannot be updated", async () => {
     vi.spyOn(context.sessions, "append").mockRejectedValue(new Error("store unavailable"));
     const repo = (interactions as unknown as { repo(): { update: unknown; delete(id: string): Promise<unknown> } }).repo();
