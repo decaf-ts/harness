@@ -9,12 +9,13 @@ import type { Mock } from 'vitest';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { getNgxToast } from '@decaf-ts/for-angular';
 import { HarnessPreferencesService, setActivePlugins } from '@harness/ui';
 import type { HarnessGeneralValues } from '@harness/ui';
-import { HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-core/ui';
+import { DcfHarnessSettingsFormComponent, HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { DcfHarnessNoticesService, applyPluginStatuses } from '@decaf-ts/harness-core/ui/shell';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
@@ -306,6 +307,36 @@ describe('settings form save', () => {
     await until(() => expect(failure).toHaveBeenCalledTimes(1));
     await until(() => expect(toggle('enabled').checked).toBe(true));
     expect(api['setPluginEnabled']).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves an optional number left blank as no value, not 0', async () => {
+    const status = { name: '@decaf-ts/harness-browser', id: 'browser', enabled: true };
+    api['pluginStatuses'].mockResolvedValue([status]);
+    api['uiContributions'].mockResolvedValue({
+      settings: [{ pluginId: 'browser', id: 'browser.settings', title: 'Browser', order: 5, enabled: true }],
+    });
+    let stored: Record<string, unknown> = { headless: false, approvalMode: 'always', viewportWidth: 1440 };
+    let body: Record<string, unknown> | undefined;
+    const send = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        body = JSON.parse(init.body as string);
+        stored = { ...stored, ...(body!['settings'] as Record<string, unknown>) };
+      }
+      return new Response(JSON.stringify({ settings: stored }));
+    });
+    vi.stubGlobal('fetch', send);
+    const width = await open('browser', 'viewportWidth', '1440');
+
+    type(width, '');
+    await until(() => expect(body).toBeDefined());
+    const settings = body!['settings'] as Record<string, unknown>;
+    expect(settings).not.toHaveProperty('viewportWidth');
+    expect(width.value).not.toBe('0');
+    expect(width.closest('ngx-decaf-harness-settings-item')!.querySelector('ngx-decaf-field-error, [role="alert"]')).toBeNull();
+
+    body = undefined;
+    type(width, '1600');
+    await until(() => expect((body?.['settings'] as Record<string, unknown> | undefined)?.['viewportWidth']).toBe(1600));
   });
 
   it('keeps the form mounted without the spinner and shows the values the server returns', async () => {
@@ -1279,7 +1310,7 @@ describe('settings form save', () => {
     }
 
     beforeEach(() => {
-      send = vi.fn(async () => new Response(JSON.stringify({ shell: '/bin/zsh', fontSize: 12 })));
+      send = vi.fn(async () => new Response(JSON.stringify({ shell: '/bin/zsh', fontSize: 12, approvalTimeoutMs: 30000 })));
       vi.stubGlobal('fetch', send);
     });
 
@@ -1357,6 +1388,100 @@ describe('settings form save', () => {
     it('says that a section nobody lists was not found', async () => {
       await mount('terminal');
       await until(() => expect(root().querySelector('[data-testid="settings-not-found"]')).not.toBeNull());
+    });
+
+    it('refuses a blank required number instead of saving 0, and saves the number typed after it', async () => {
+      serve(true);
+      await mount('terminal');
+      await until(() => expect(field('approvalTimeoutMs')?.value).toBe('30000'));
+      const input = field('approvalTimeoutMs')!;
+      const row = input.closest('ngx-decaf-harness-settings-item')!;
+      const puts = (): unknown[] => send.mock.calls.filter(([, init]) => init?.method === 'PUT');
+      const error = (): string | undefined =>
+        row.querySelector('ngx-decaf-field-error, [role="alert"]')?.textContent?.trim();
+
+      type(input, '');
+      expect(puts()).toHaveLength(0);
+      await until(() => expect(error()).toBeTruthy());
+      expect(input.value).toBe('');
+
+      type(input, '15000');
+      await until(() => expect(puts()).toHaveLength(1));
+      expect(JSON.parse((puts()[0] as [unknown, RequestInit])[1].body as string)).toEqual(
+        expect.objectContaining({ approvalTimeoutMs: 15000 })
+      );
+    });
+
+    it('counts spaces as blank on a required number', async () => {
+      serve(true);
+      await mount('terminal');
+      await until(() => expect(field('approvalTimeoutMs')?.value).toBe('30000'));
+      const input = field('approvalTimeoutMs')!;
+      const form = fixture.debugElement.query(By.directive(DcfHarnessSettingsFormComponent))
+        .componentInstance as DcfHarnessSettingsFormComponent;
+      const control = form.resolvedFormGroup.get('approvalTimeoutMs')!;
+      const row = input.closest('ngx-decaf-harness-settings-item')!;
+      const puts = (): unknown[] => send.mock.calls.filter(([, init]) => init?.method === 'PUT');
+
+      control.setValue('   ');
+      fixture.detectChanges();
+      expect(control.value).toBeUndefined();
+      expect(control.invalid).toBe(true);
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+      await until(() => expect(row.querySelector('ngx-decaf-field-error, [role="alert"]')?.textContent?.trim()).toBeTruthy());
+      expect(puts()).toHaveLength(0);
+    });
+
+    it('saves 0 only when 0 is typed', async () => {
+      serve(true);
+      await mount('terminal');
+      await until(() => expect(field('approvalTimeoutMs')?.value).toBe('30000'));
+      const input = field('approvalTimeoutMs')!;
+      const puts = (): unknown[] => send.mock.calls.filter(([, init]) => init?.method === 'PUT');
+
+      type(input, '0');
+      await until(() => expect(puts()).toHaveLength(1));
+      expect(JSON.parse((puts()[0] as [unknown, RequestInit])[1].body as string)).toEqual(
+        expect.objectContaining({ approvalTimeoutMs: 0 })
+      );
+    });
+
+    it('keeps a stored 0 valid and does not send it again', async () => {
+      serve(true);
+      send.mockImplementation(async (_url: string, init?: RequestInit) => {
+        const stored = { shell: '/bin/zsh', fontSize: 12, approvalTimeoutMs: 0 };
+        return new Response(JSON.stringify(init?.method === 'PUT' ? { ...stored, ...JSON.parse(init.body as string) } : stored));
+      });
+      await mount('terminal');
+      await until(() => expect(field('approvalTimeoutMs')?.value).toBe('0'));
+      const input = field('approvalTimeoutMs')!;
+      expect(input.closest('ngx-decaf-harness-settings-item')!.querySelector('ngx-decaf-field-error, [role="alert"]')).toBeNull();
+      const puts = (): unknown[] => send.mock.calls.filter(([, init]) => init?.method === 'PUT');
+
+      type(field('shell')!, '/bin/fish');
+      await until(() => expect(puts()).toHaveLength(1));
+      const body = JSON.parse((puts()[0] as [unknown, RequestInit])[1].body as string);
+      expect(body).toEqual(expect.objectContaining({ shell: '/bin/fish' }));
+      expect(body).not.toHaveProperty('approvalTimeoutMs');
+    });
+
+    it('saves nothing while a number is cleared to type another', async () => {
+      serve(true);
+      await mount('terminal');
+      await until(() => expect(field('approvalTimeoutMs')?.value).toBe('30000'));
+      const input = field('approvalTimeoutMs')!;
+      const puts = (): unknown[] => send.mock.calls.filter(([, init]) => init?.method === 'PUT');
+
+      typing(input, '');
+      typing(input, '1');
+      typing(input, '15');
+      expect(puts()).toHaveLength(0);
+      type(input, '15000');
+      await until(() => expect(puts()).toHaveLength(1));
+      expect(JSON.parse((puts()[0] as [unknown, RequestInit])[1].body as string)).toEqual(
+        expect.objectContaining({ approvalTimeoutMs: 15000 })
+      );
     });
   });
 

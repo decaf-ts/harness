@@ -12,6 +12,11 @@ drawn from a decorated model.
   switch at once. `MainComponent` listens to the lists itself and does the saving.
 - `fields`: names of the fields to draw, all by default; the groups of the General section draw
   different fields of one model. `gate` goes to the section.
+- Number fields: a blank or spaces-only text (`""`, `"   "`) is cleared to no value as soon as it is
+  written, so the library's required validator refuses it (error under the field, nothing saved) and
+  an optional number is never parsed as 0. `0` is kept only when typed or loaded as 0. Clearing a
+  field to type another number sends nothing in between: the page saves when the field is left or on
+  Enter.
 - Each field definition loses `label` and `helperText`, which go to its `harness-settings-item`
   through `section`. Any
   tag works as a field, for example `ngx-decaf-harness-branding-asset-row`.
