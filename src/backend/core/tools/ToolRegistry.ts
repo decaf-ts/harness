@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { LoggedEnvironment } from "@decaf-ts/logging";
 import { withHarnessContext } from "../context";
-import { asHarnessError, HarnessError } from "../../../shared/errors";
+import { asHarnessError, HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { EventBus } from "../events/EventBus";
 import { SessionSecretService } from "../interaction/SessionSecretService";
 import { SessionLogService } from "../session/SessionLogService";
@@ -768,7 +768,9 @@ export class ToolRegistry extends Service {
    * registered workspace through `harness-workspace-registry` with
    * `requireRoot` (canonical realpath plus allowed/forbidden-root validation)
    * and propagates any fail-closed resolution error. Falls back to the
-   * configured `workspaceRoot` only when the session has no workspace scope.
+   * configured `workspaceRoot` when the session has no workspace scope or has
+   * no persisted row yet (an unsaved conversation); the approval guard still
+   * runs before the tool.
    * @param {string} sessionId - the session executing the tool call.
    * @param {...MaybeContextualArg<any>} args - trailing context arguments.
    * @returns {Promise<string>} the absolute workspace root to expose to tools.
@@ -780,7 +782,14 @@ export class ToolRegistry extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>[]
   ): Promise<string> {
-    const session = await this.sessions.getSession(sessionId, ...args);
+    let session: unknown;
+    try {
+      session = await this.sessions.getSession(sessionId, ...args);
+    } catch (error: unknown) {
+      // A conversation that has no row yet (the first write of an unsaved one)
+      // runs in the configured root; the approval guard still runs before it.
+      if (!(error instanceof SessionNotFoundError)) throw error;
+    }
     const workspaceId = (session as { workspaceId?: string } | undefined)?.workspaceId;
     if (typeof workspaceId === "string" && workspaceId.trim().length > 0) {
       const registry = Service.get<any>("harness-workspace-registry") as {

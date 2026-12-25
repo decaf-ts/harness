@@ -475,4 +475,17 @@ describe("integration: a write through a link that leaves the workspace", () => 
     expect((await refused(run("apply_patch", { input }))).content).toContain("outside");
     expect(await readdir(outside)).toEqual([]);
   });
+
+  it("asks for a linked write in a session that is not saved yet", async () => {
+    const unsaved = "session-not-saved-yet";
+    await presets.select(unsaved, "ask");
+    await link(join(outside, "new"), "link");
+    const call = write("link", "new", unsaved);
+    const request = await answer(true);
+    expect(request.reason).toContain('"link"');
+    expect(request.reason).toContain(join(outside, "new"));
+    const result = await call;
+    expect(result.isError).toBe(false);
+    expect(readFileSync(join(outside, "new"), "utf8")).toBe("new");
+  });
 });
