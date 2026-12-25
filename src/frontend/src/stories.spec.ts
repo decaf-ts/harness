@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { reflectComponentType, type Type } from '@angular/core';
 import { join, resolve } from 'node:path';
+import { NgxMediaService } from '@decaf-ts/for-angular';
 import { moduleMetadata, setProjectAnnotations } from '@storybook/angular-vite';
 import { composeStories, composeStory } from 'storybook/preview-api';
 import { configure } from 'storybook/test';
@@ -183,9 +184,11 @@ class NoopResizeObserver {
 }
 vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 // What the stories leave would change the specs that run after in this worker: a component that finds a
-// ResizeObserver acts as in a browser, and the live map adds its style sheet to the page.
+// ResizeObserver acts as in a browser, the live map adds its style sheet to the page, and a story with the whole
+// application allows dark mode on a static of the library.
 afterAll(() => {
   vi.unstubAllGlobals();
+  (NgxMediaService as unknown as { darkModeAllowed: boolean }).darkModeAllowed = false;
   document.getElementById('genui-maplibre-css')?.remove();
 });
 /**
