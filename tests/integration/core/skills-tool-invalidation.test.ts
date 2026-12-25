@@ -104,7 +104,8 @@ describe("integration: tool writes invalidate the skill catalog through the base
     });
 
     const context: BundleContext = {
-      context: new Context(),
+      // As the server boots it: the services read `operation` from the context they receive.
+      context: new Context().accumulate({ operation: "plugin" }),
       bus,
       registry,
       sessions,
