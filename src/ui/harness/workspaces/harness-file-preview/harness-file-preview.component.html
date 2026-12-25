@@ -35,6 +35,22 @@
           data-testid="harness-file-preview-markdown"
           (click)="handleLink($event)"
         >
+          @if (frontMatter(); as block) {
+            <div [class]="theme.frontmatter" data-testid="harness-file-preview-frontmatter">
+              @if (block.fields; as fields) {
+                <dl [class]="theme.frontmatterFields">
+                  @for (field of fields; track $index) {
+                    <div [class]="theme.frontmatterField">
+                      <dt [class]="theme.frontmatterKey">{{ field.key }}</dt>
+                      <dd [class]="field.block ? theme.frontmatterBlock : theme.frontmatterValue">{{ field.value }}</dd>
+                    </div>
+                  }
+                </dl>
+              } @else {
+                <pre [class]="theme.frontmatterSource">{{ block.source }}</pre>
+              }
+            </div>
+          }
           @if (headings().length) {
             <details [class]="theme.toc" data-testid="harness-file-preview-toc">
               <summary>{{ 'harness.workspaces.preview.contents' | translate }}</summary>

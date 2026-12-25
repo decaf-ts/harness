@@ -487,24 +487,42 @@ export function parseMarkdown(source: string): MarkdownNode[] {
   return drawableBlocks(readMarkdown(limitLineMarkers(source ?? '')));
 }
 
+/** Names of the references a source uses, normalized as the reader normalizes them. */
+function referencedNames(source: string): Set<string> {
+  const names = new Set<string>();
+  for (const [, label] of source.matchAll(/\[([^[\]]*)\]/g)) {
+    const name = label.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (name) names.add(name);
+  }
+  return names;
+}
+
 /**
  * Lets the parts of one document that are read apart use the definitions of each other.
  *
  * @param sources - The parts, in document order.
- * @returns The parts, each one after the definitions of all of them, which draw nothing.
+ * @returns The parts, each one after only the definitions of the other parts whose name it uses, which draw nothing.
  */
 export function shareDefinitions(sources: readonly string[]): string[] {
   if (sources.length < 2 || !sources.some((source) => source.includes(']:'))) return [...sources];
-  const shared = new Map<string, string>();
-  for (const source of sources.map(limitLineMarkers)) {
+  const shared = new Map<string, { line: string; from: number }>();
+  for (const [index, source] of sources.entries()) {
+    const text = limitLineMarkers(source);
     const found = new Map<string, Definition>();
-    collectDefinitions(readMarkdown(source).children, found);
+    collectDefinitions(readMarkdown(text).children, found);
     for (const [name, { position }] of found) {
       // Those of a footnote are drawn as text. The line of a quote starts with its marker.
       if (name.startsWith('^') || shared.has(name) || !position) continue;
-      shared.set(name, source.slice(position.start.offset, position.end.offset).replace(/\r?\n[ \t>]*/g, ' '));
+      shared.set(name, { line: text.slice(position.start.offset, position.end.offset).replace(/\r?\n[ \t>]*/g, ' '), from: index });
     }
   }
-  const first = [...shared.values()].join('\n');
-  return sources.map((source) => (first ? `${first}\n\n${source}` : source));
+  if (!shared.size) return [...sources];
+  const used = sources.map(referencedNames);
+  return sources.map((source, index) => {
+    const prefix = [...shared]
+      .filter(([name, definition]) => definition.from !== index && used[index].has(name))
+      .map(([, definition]) => definition.line)
+      .join('\n');
+    return prefix ? `${prefix}\n\n${source}` : source;
+  });
 }

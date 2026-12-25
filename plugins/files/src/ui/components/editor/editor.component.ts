@@ -159,10 +159,6 @@ export class DcfHarnessFileEditorComponent {
   protected readonly sheetsBytes = signal<ArrayBuffer | null>(null);
   /** Why the table preview could not load, or `null`. */
   protected readonly sheetsError = signal<string | null>(null);
-  /** Preview text: a closed YAML block at the start is not shown. */
-  protected readonly previewText = computed(() =>
-    this.text().replace(/^---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/u, "")
-  );
   protected readonly modes = [
     { id: "preview", preview: true, key: "harness.workspaces.files.editor.preview" },
     { id: "edit", preview: false, key: "harness.workspaces.files.editor.edit" },

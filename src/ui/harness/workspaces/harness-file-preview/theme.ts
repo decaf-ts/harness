@@ -48,6 +48,13 @@ export type HarnessFilePreviewKind = 'markdown' | 'image' | 'text' | 'code' | 'l
  * @property {string} inlineCode - Inline code, in the font of the page as the code blocks of the preview.
  * @property {string} link - Safe markdown link.
  * @property {string} empty - Loading text beside the spinner.
+ * @property {string} frontmatter - Box of the leading YAML front matter above the page.
+ * @property {string} frontmatterFields - Key/value grid of a front matter mapping.
+ * @property {string} frontmatterField - Row wrapper of one front matter field.
+ * @property {string} frontmatterKey - Field key of a front matter mapping.
+ * @property {string} frontmatterValue - Resolved scalar value of a front matter field.
+ * @property {string} frontmatterBlock - Authored YAML of a nested value, list or flow collection.
+ * @property {string} frontmatterSource - Verbatim front matter source when it is not a mapping.
  * @interface IHarnessFilePreviewTheme
  * @memberOf module:harness-ui/workspaces/harness-file-preview/theme
  */
@@ -75,6 +82,13 @@ export interface IHarnessFilePreviewTheme {
   readonly inlineCode: string;
   readonly link: string;
   readonly empty: string;
+  readonly frontmatter: string;
+  readonly frontmatterFields: string;
+  readonly frontmatterField: string;
+  readonly frontmatterKey: string;
+  readonly frontmatterValue: string;
+  readonly frontmatterBlock: string;
+  readonly frontmatterSource: string;
   readonly toc: string;
   readonly tocItem: string;
   readonly html: string;
@@ -121,6 +135,14 @@ export const harnessFilePreviewTheme = {
   inlineCode: 'rounded bg-[var(--dcf-harness-bg-2)] px-1 py-0.5 font-[inherit]! text-[0.85em] text-[var(--dcf-harness-fg)]',
   link: 'text-[var(--dcf-harness-fg)] underline underline-offset-2 hover:text-[var(--dcf-harness-fg)]',
   empty: 'm-0 text-xs text-[var(--dcf-harness-fg-muted)]',
+  frontmatter:
+    'mb-3 min-w-0 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-2 text-xs text-[var(--dcf-harness-fg)]',
+  frontmatterFields: 'm-0 grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1',
+  frontmatterField: 'contents',
+  frontmatterKey: 'min-w-0 font-mono whitespace-pre-wrap text-[var(--dcf-harness-fg-muted)] [overflow-wrap:anywhere]',
+  frontmatterValue: 'm-0 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]',
+  frontmatterBlock: 'm-0 min-w-0 whitespace-pre-wrap font-mono [overflow-wrap:anywhere]',
+  frontmatterSource: 'm-0 min-w-0 whitespace-pre-wrap font-mono [overflow-wrap:anywhere]',
   toc: 'mb-2 rounded-md border border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs',
   tocItem: 'block w-full cursor-pointer truncate border-0 bg-transparent py-0.5 text-left text-[var(--dcf-harness-fg)] hover:underline',
   html: '[&_img]:max-w-full [&_a]:underline',

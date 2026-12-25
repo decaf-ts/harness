@@ -37,7 +37,7 @@ other one does, which would close an import cycle.
 | `streaming.ts` | `completeMarkdown` closes what is open at the end; `StreamingMarkdown` reads only the last parts again |
 | `fade.ts` | Which text is new |
 
-`shareDefinitions(sources)` is for a host that reads one document in parts: each part gets the definitions of all of them.
+`shareDefinitions(sources)` is for a host that reads one document in parts: each part gets only the definitions whose name it uses.
 
 They import no Angular: their tests are `plugins/core/tests/unit/markdown.test.ts`.
 
@@ -54,7 +54,7 @@ Beyond CommonMark, as people write it:
 
 As CommonMark says, a line such as `[ERROR]: timeout` is the definition of a reference and draws nothing; with more words
 (`[ERROR]: timeout in the server`) it is text. Write it in a code block to be sure. YAML front matter is the job of the host: the file preview
-leaves it out.
+splits it from the body and draws it above the page.
 
 ## Do not regress
 

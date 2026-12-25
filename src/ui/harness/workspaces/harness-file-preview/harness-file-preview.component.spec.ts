@@ -258,12 +258,81 @@ describe('HarnessFilePreviewComponent', () => {
       ]);
     });
 
-    it('leaves the front matter out of the page and of the contents', () => {
-      const root = harnessRoot(render({ kind: 'markdown', text: '---\ntitle: Notes\ntags: [a]\n---\n\n# One\n\n## Two\n\n## Three' }));
-      const titles = Array.from(root.querySelectorAll('[data-testid="harness-file-preview-toc"] button')).map((item) => item.textContent!.trim());
-      expect(titles).toEqual(['One', 'Two', 'Three']);
-      expect(root.querySelector('[data-testid="harness-file-preview-markdown"]')!.textContent).not.toContain('title: Notes');
+    it('draws a front matter closed with ... as fields above the whole body', () => {
+      const root = harnessRoot(
+        render({
+          kind: 'markdown',
+          text: '---\ntitle: a\n...\n# Body\n\nreal text\n\n---\n\nafter',
+        })
+      );
+      const box = root.querySelector('[data-testid="harness-file-preview-frontmatter"]')!;
+      expect(box.querySelector('dt')?.textContent).toBe('title');
+      expect(box.querySelector('dd')?.textContent).toBe('a');
+      expect(root.querySelector('h1')?.textContent?.trim()).toBe('Body');
+      expect(root.querySelector('hr')).not.toBeNull();
+      expect(root.querySelector('[data-testid="harness-file-preview-markdown"]')!.textContent).toContain('real text');
+      expect(root.querySelector('[data-testid="harness-file-preview-markdown"]')!.textContent).toContain('after');
+    });
+
+    it('draws prose between two rules as written, keeping it on screen', () => {
+      const root = harnessRoot(
+        render({
+          kind: 'markdown',
+          text: '---\nThis file is a note.\n\nLong real text.\n\n---\nafter',
+        })
+      );
+      const box = root.querySelector('[data-testid="harness-file-preview-frontmatter"]')!;
+      expect(box.querySelector('dl')).toBeNull();
+      expect(box.querySelector('pre')?.textContent).toBe('This file is a note.\n\nLong real text.\n');
+      expect(root.querySelector('[data-testid="harness-file-preview-markdown"]')!.textContent).toContain('after');
+    });
+
+    it('keeps the first slide as written and draws the rest of the slides', () => {
+      const root = harnessRoot(
+        render({
+          kind: 'markdown',
+          text: '---\n# Slide 1\ntext one\n---\n# Slide 2\ntext two',
+        })
+      );
+      const box = root.querySelector('[data-testid="harness-file-preview-frontmatter"]')!;
+      expect(box.querySelector('pre')?.textContent).toBe('# Slide 1\ntext one');
+      expect(Array.from(root.querySelectorAll('h1')).map((heading) => heading.textContent?.trim())).toEqual(['Slide 2']);
+      expect(root.querySelector('[data-testid="harness-file-preview-markdown"]')!.textContent).toContain('text one');
+      expect(root.querySelector('[data-testid="harness-file-preview-markdown"]')!.textContent).toContain('text two');
+    });
+
+    it('shows the name and description of a SKILL.md above its body, with lists and nested values readable', () => {
+      const root = harnessRoot(
+        render({
+          kind: 'markdown',
+          text: '---\nname: my-skill\ndescription: |\n  Does things.\n  More text.\ntags:\n  - one\n  - two\nmeta:\n  owner: me\n---\n\n# Usage\n\nBody',
+        })
+      );
+      const box = root.querySelector('[data-testid="harness-file-preview-frontmatter"]')!;
+      expect(Array.from(box.querySelectorAll('dt')).map((item) => item.textContent)).toEqual(['name', 'description', 'tags', 'meta']);
+      const values = Array.from(box.querySelectorAll('dd'));
+      expect(values[0].textContent).toBe('my-skill');
+      expect(values[1].textContent).toBe('Does things.\nMore text.');
+      expect(values[2].textContent).toBe('- one\n- two');
+      expect(values[3].textContent).toBe('owner: me');
+      expect(root.querySelector('h1')?.textContent?.trim()).toBe('Usage');
+      expect(root.querySelector('[data-testid="harness-file-preview-markdown"]')!.textContent).toContain('Body');
+    });
+
+    it('keeps a long value wrapping and never interprets its text as HTML', () => {
+      const hidden = '<img src=x onerror="alert(1)">';
+      const root = harnessRoot(render({ kind: 'markdown', text: `---\ntitle: '${hidden}'\nlong: ${'word '.repeat(80)}\n---\n\nbody` }));
+      const box = root.querySelector('[data-testid="harness-file-preview-frontmatter"]')!;
+      expect(box.querySelector('img')).toBeNull();
+      expect(box.querySelector('dd')?.textContent).toBe(hidden);
+      for (const value of Array.from(box.querySelectorAll('dd'))) expect(value.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
+    });
+
+    it('hides an empty front matter block and does not read it as a rule', () => {
+      const root = harnessRoot(render({ kind: 'markdown', text: '---\n---\ntext' }));
+      expect(root.querySelector('[data-testid="harness-file-preview-frontmatter"]')).toBeNull();
       expect(root.querySelector('hr')).toBeNull();
+      expect(root.querySelector('p')?.textContent).toBe('text');
     });
 
     it('finds a definition on the other side of raw HTML', () => {
@@ -334,6 +403,8 @@ describe('HarnessFilePreviewComponent', () => {
       const image = render({ kind: 'image', path: 'image.png', imageUrl: 'blob:http://127.0.0.1/example' });
       const loading = render({ kind: 'image', path: 'image.png', imageUrl: null });
       const markdown = render({ kind: 'markdown', text: ALL_BLOCKS });
+      const fields = render({ kind: 'markdown', text: '---\ntitle: a\ntags: [x]\n---\n\nbody' });
+      const prose = render({ kind: 'markdown', text: '---\nnot a mapping\n---\n\nbody' });
 
       expectSlotRendered(text, harnessFilePreviewTheme.root);
       expectSlotRendered(text, harnessFilePreviewTheme.surface);
@@ -357,6 +428,13 @@ describe('HarnessFilePreviewComponent', () => {
       expectSlotRendered(markdown, harnessFilePreviewTheme.quote);
       expectSlotRendered(markdown, harnessFilePreviewTheme.hr);
       expectSlotRendered(markdown, harnessFilePreviewTheme.link);
+      expectSlotRendered(fields, harnessFilePreviewTheme.frontmatter);
+      expectSlotRendered(fields, harnessFilePreviewTheme.frontmatterFields);
+      expectSlotRendered(fields, harnessFilePreviewTheme.frontmatterField);
+      expectSlotRendered(fields, harnessFilePreviewTheme.frontmatterKey);
+      expectSlotRendered(fields, harnessFilePreviewTheme.frontmatterValue);
+      expectSlotRendered(fields, harnessFilePreviewTheme.frontmatterBlock);
+      expectSlotRendered(prose, harnessFilePreviewTheme.frontmatterSource);
     });
 
     it('renders headings one to five and both list marker styles', () => {

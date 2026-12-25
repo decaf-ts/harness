@@ -35,7 +35,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessMarkdownComponent, headingSlug, markdownText, parseMarkdown, shareDefinitions, type MarkdownImage, type MarkdownNode } from "@decaf-ts/harness-core/ui/markdown";
 import { HARNESS_MERMAID_RENDERER } from "./mermaid-renderer.token";
-import { jsonlRecords, markdownSegments, withoutFrontMatter, type MarkdownSegment } from "./preview-content";
+import { frontMatterFields, jsonlRecords, markdownSegments, splitFrontMatter, type MarkdownSegment } from "./preview-content";
 import type { HarnessFilePreviewKind, IHarnessFilePreviewTheme } from "./theme";
 import { harnessFilePreviewMarkdownTheme, harnessFilePreviewTheme } from "./theme";
 
@@ -236,9 +236,22 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
   /** The reader is near the end of the text. */
   readonly endReached = output<void>();
 
+  /** Leading YAML front matter split from {@link text}, or `null` when there is none. */
+  private readonly frontMatterBlock = computed(() => splitFrontMatter(this.text()));
+  /**
+   * Leading YAML front matter shown above the page: the block and its fields, `undefined` for a
+   * non-mapping source shown verbatim, or `null` when there is none or the block is an empty document.
+   */
+  readonly frontMatter = computed(() => {
+    const block = this.frontMatterBlock();
+    if (!block) return null;
+    const fields = frontMatterFields(block.source);
+    if (fields && fields.length === 0) return null;
+    return { ...block, fields };
+  });
   /** Runs of {@link text}: Markdown already read, and raw HTML kept apart. */
   readonly markdownRuns = computed(() => {
-    const segments = markdownSegments(withoutFrontMatter(this.text()));
+    const segments = markdownSegments(this.frontMatterBlock()?.body ?? this.text());
     // A reference may be before a run of raw HTML and its definition after it.
     const shared = shareDefinitions(segments.map((segment) => (segment.html === undefined ? segment.markdown : "")));
     return segments

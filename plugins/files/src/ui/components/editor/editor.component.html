@@ -97,7 +97,7 @@
         <ngx-decaf-harness-file-preview
           [path]="path()"
           [kind]="previewKind() === 'jsonl' ? 'jsonl' : 'markdown'"
-          [text]="previewText()"
+          [text]="text()"
           [resolveImage]="resolveImage"
           (linkOpened)="handleLink($event)"
         />

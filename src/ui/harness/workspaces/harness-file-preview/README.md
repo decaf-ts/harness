@@ -47,8 +47,8 @@ GFM. This component keeps, around it:
 
 - **Raw HTML**: `markdownSegments` cuts the text into Markdown and blocks of raw HTML, and only those go through
   `[innerHTML]`, sanitized by Angular. Tags inside a paragraph stay text. Each Markdown run is read by itself, with
-  the definitions of the whole file (`shareDefinitions`).
-- **Front matter**: a YAML block between two `---` that starts on the first line is not drawn (`withoutFrontMatter`).
+  only the definitions each run uses (`shareDefinitions`).
+- **Front matter**: a YAML block between two `---` or `...` that starts on the first line is split from the body and drawn above the page (`splitFrontMatter`, `frontMatterFields`): its top-level fields when it is a mapping, else its source verbatim.
 - **Images**: `resolveImage` loads the relative ones; until it does, or without it, the description shows.
 - **Code**: `pre` with the language in `data-lang`, or the Mermaid renderer.
 - **Contents and anchors**: from three headings up; each heading carries its anchor in `data-slug`.
