@@ -44,6 +44,9 @@ function sourceFiles(dir: string): string[] {
 const STREAM_OPENER =
   /\b(readSseStream|readEventStream|subscribeSharedEvents)\s*\(|\.(startEventStream|openSessionStream|startApprovalStream|startRecoveryStream|startCatalogStream)\s*\(|fetch\([^\n]*NOTICE_STREAM_PATH|["'`][^"'`]*\/notices\/stream/;
 
+/** Browser-native long-lived stream constructors. */
+const DIRECT_STREAM_OPENER = /\bnew\s+(?:EventSource|WebSocket)\s*\(/;
+
 /** Whether a line is real code that opens a stream (not a comment, an import or a helper definition). */
 function isOpenerLine(line: string): boolean {
   const trimmed = line.trim();
@@ -56,11 +59,39 @@ function isOpenerLine(line: string): boolean {
     return false;
   }
   if (/\bfunction\s+\w+/.test(line)) return false;
-  return STREAM_OPENER.test(line);
+  return STREAM_OPENER.test(line) || DIRECT_STREAM_OPENER.test(line);
+}
+
+/** Whether a raw `fetch` call reads an event stream (SSE headers or a body reader nearby). */
+function isFetchStreamOpener(lines: string[], index: number): boolean {
+  const line = lines[index];
+  const trimmed = line.trim();
+  if (
+    trimmed.startsWith("*") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/*") ||
+    trimmed.startsWith("import ") ||
+    /\bfunction\s+\w+/.test(line)
+  ) {
+    return false;
+  }
+  if (!/\bfetch\s*\(/.test(line)) return false;
+  const around = lines
+    .slice(Math.max(0, index - 6), index + 16)
+    .join("\n");
+  return (
+    /text\/event-stream/i.test(around) ||
+    (/\bgetReader\s*\(/.test(around) && /\.body\b/.test(around))
+  );
+}
+
+function isStreamOpenerAt(lines: string[], index: number): boolean {
+  return isOpenerLine(lines[index]) || isFetchStreamOpener(lines, index);
 }
 
 function opensStream(file: string): boolean {
-  return readFileSync(file, "utf8").split("\n").some(isOpenerLine);
+  const lines = readFileSync(file, "utf8").split("\n");
+  return lines.some((_, index) => isStreamOpenerAt(lines, index));
 }
 
 describe("persistent client connections", () => {
@@ -84,7 +115,7 @@ describe("persistent client connections", () => {
       const lines = readFileSync(file, "utf8").split("\n");
       return lines
         .map((line, index) => ({ line, index }))
-        .filter(({ line }) => isOpenerLine(line))
+        .filter(({ index }) => isStreamOpenerAt(lines, index))
         .filter(({ index }) => {
           // A tag within the 14 lines above the opener (a method may have doc lines in between).
           const window = lines.slice(Math.max(0, index - 14), index + 1).join("\n");
@@ -93,6 +124,19 @@ describe("persistent client connections", () => {
         .map(({ index }) => `${relative(ROOT, file)}:${index + 1}`);
     });
     expect(untagged).toEqual([]);
+  });
+
+  it("finds raw fetch streams, EventSource and WebSocket openers", () => {
+    const lines = [
+      'const response = await fetch(url, { headers: { Accept: "text/event-stream" }, signal });',
+      'const note = "EventSource and WebSocket are not opened here";',
+      'const es = new EventSource(url);',
+      'const ws = new WebSocket(url);',
+    ];
+    expect(isStreamOpenerAt(lines, 0)).toBe(true);
+    expect(isStreamOpenerAt(lines, 1)).toBe(false);
+    expect(isStreamOpenerAt(lines, 2)).toBe(true);
+    expect(isStreamOpenerAt(lines, 3)).toBe(true);
   });
 
   it("never opens the removed catalog stream", () => {

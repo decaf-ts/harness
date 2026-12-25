@@ -80,6 +80,7 @@ export async function readAgenticSseStream(url: string, options: ReadAgenticSseO
   const { signal } = options;
   let response: Response;
   try {
+    // PERSISTENT-CONNECTION: one, for the agentic run stream, until the run ends or the view leaves.
     response = await fetch(url, {
       method: 'GET',
       headers: { Accept: 'text/event-stream' },

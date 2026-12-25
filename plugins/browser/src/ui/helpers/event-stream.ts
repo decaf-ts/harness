@@ -57,6 +57,7 @@ export async function readEventStream(url: string, options: IEventStreamOptions)
   const { signal, token } = options;
   try {
     const headers = { accept: "text/event-stream", ...authorization(token) };
+    // PERSISTENT-CONNECTION: one, for a browser panel view or install feed, until its caller closes it.
     const response = await fetch(url, { headers, cache: "no-store", signal });
     if (!response.ok || response.body === null) return { status: response.status };
     options.onOpen?.();

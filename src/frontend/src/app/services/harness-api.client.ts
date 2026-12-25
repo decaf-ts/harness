@@ -2805,6 +2805,7 @@ export class HarnessApiClient {
     if (token) headers["Authorization"] = `Bearer ${token}`;
     if (cursor !== undefined) headers["Last-Event-ID"] = `${sessionId}:${cursor}`;
     try {
+      // PERSISTENT-CONNECTION: one, for the open session, only while its turn runs.
       return await fetch(url, {
         headers,
         signal,
@@ -2829,6 +2830,7 @@ export class HarnessApiClient {
       };
       const token = resolveHarnessApiToken();
       if (token) headers["Authorization"] = `Bearer ${token}`;
+      // PERSISTENT-CONNECTION: one, for the stream's caller, until the returned controller aborts it.
       response = await fetch(url, {
         headers,
         signal: controller.signal,
