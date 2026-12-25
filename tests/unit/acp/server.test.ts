@@ -41,6 +41,11 @@ interface FakeState {
   closeCount: number;
   runTurnCalls: number;
   selected: Array<{ provider?: string; model?: string }>;
+  cancelledTurns: Array<{ sessionId: string; reason: unknown }>;
+  pausedGoals: Array<{
+    sessionId: string;
+    ref: { id: string; revision: number };
+  }>;
 }
 
 interface FakeRuntime {
@@ -77,6 +82,8 @@ function fakeRuntime(): FakeRuntime {
     closeCount: 0,
     runTurnCalls: 0,
     selected: [],
+    cancelledTurns: [],
+    pausedGoals: [],
   };
 
   const runtime = {
@@ -91,6 +98,19 @@ function fakeRuntime(): FakeRuntime {
         known.add(data.sessionId);
         created.push(data.sessionId);
         return { ...data };
+      },
+      cancelRunningTurns(sessionId: string, reason?: unknown) {
+        state.cancelledTurns.push({ sessionId, reason });
+        return 1;
+      },
+    },
+    goals: {
+      async get() {
+        return { id: "goal-1", revision: 2, phase: "active" };
+      },
+      async pause(sessionId: string, ref: { id: string; revision: number }) {
+        state.pausedGoals.push({ sessionId, ref });
+        return {};
       },
     },
     agents: {
@@ -492,6 +512,60 @@ describe("ACP JSON-RPC server protocol (unit)", () => {
         status: 200,
         data: { errors: "invalidRequest/methodNotFound/invalidParams" },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 4 - session/cancel and session/close stop the running turns and pause the active goal",
+    async () => {
+      const report = newReport();
+      const fake = fakeRuntime();
+      const link = connect(fake.runtime);
+      try {
+        await link.clientTransport.request("initialize", {
+          protocolVersion: 1,
+        });
+        const session = (await link.clientTransport.request("session/new", {
+          cwd: process.cwd(),
+          mcpServers: [],
+        })) as Record<string, any>;
+        const sessionId = session.sessionId as string;
+
+        await link.clientTransport.request("session/cancel", { sessionId });
+        report.assertToBe(
+          1,
+          fake.state.cancelledTurns.length,
+          "cancel stops the running turns"
+        );
+        report.assertToBe(
+          sessionId,
+          fake.state.cancelledTurns[0]?.sessionId,
+          "cancel targets the session"
+        );
+        report.assertToEqual(
+          [{ sessionId, ref: { id: "goal-1", revision: 2 } }],
+          fake.state.pausedGoals,
+          "cancel pauses the active goal"
+        );
+
+        await link.clientTransport.request("session/close", { sessionId });
+        report.assertToBe(
+          2,
+          fake.state.cancelledTurns.length,
+          "close stops the running turns"
+        );
+        report.assertToEqual(
+          [
+            { sessionId, ref: { id: "goal-1", revision: 2 } },
+            { sessionId, ref: { id: "goal-1", revision: 2 } },
+          ],
+          fake.state.pausedGoals,
+          "close pauses the active goal"
+        );
+      } finally {
+        link.close();
+      }
+      await submitReport(reporter, report, { status: 200, data: { ok: true } });
     }
   );
 });

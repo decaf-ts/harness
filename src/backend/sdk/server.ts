@@ -14,6 +14,7 @@ import {
   SESSION_EVENT_CHANNEL,
 } from "../core/events/EventBus";
 import { LlmSelector } from "../core/llm/LlmSelector";
+import type { GoalService } from "../core/goal/GoalService";
 import { SessionLogService } from "../core/session/SessionLogService";
 import type { SessionEvent } from "../../shared/session/models";
 import { sessionEventTypes } from "../../shared/session/models";
@@ -103,9 +104,29 @@ export interface HarnessSdkPresetRuntime {
 }
 
 /**
+ * @description Minimal goal surface the SDK runtime exposes to transports
+ * @summary Lets ACP stop autonomous work of a session by pausing its active
+ * goal without importing the core goal service directly.
+ * @interface HarnessSdkGoalRuntime
+ * @category Sdk
+ */
+export interface HarnessSdkGoalRuntime {
+  get(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<{ id: string; revision: number; phase: string } | undefined>;
+  pause(
+    sessionId: string,
+    ref: { id: string; revision: number },
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<unknown>;
+}
+
+/**
  * @description Booted SDK runtime surface
  * @summary Exposes the session log, agent loop, event bus, optional preset
- * runtime, model selection, and lifecycle close used by the JSON-RPC server.
+ * runtime, optional goal runtime, model selection, and lifecycle close used by
+ * the JSON-RPC server.
  * @interface HarnessSdkRuntime
  * @category Sdk
  */
@@ -122,6 +143,8 @@ export interface HarnessSdkRuntime {
    * preset.
    */
   readonly presets?: HarnessSdkPresetRuntime;
+  /** Goal lifecycle surface when the profile registered `harness-goals`. */
+  readonly goals?: HarnessSdkGoalRuntime;
   /** Select the provider/model used by subsequent turns. */
   selectModel?(provider?: string, model?: string): Promise<void>;
   /** Shut the runtime down and release its registrations. */
@@ -242,6 +265,12 @@ export async function bootHarnessSdkRuntime(
     const agents = Service.get<AgentLoopService>("harness-agents");
     const bus = Service.get<EventBus>("harness-event-bus");
     const llm = Service.get<LlmSelector>("harness-llm");
+    let goals: HarnessSdkGoalRuntime | undefined;
+    try {
+      goals = Service.get<GoalService>("harness-goals");
+    } catch {
+      goals = undefined;
+    }
     let presetRuntime:
       | { presets: HarnessSdkPresetRuntime; dispose: () => void }
       | undefined;
@@ -263,6 +292,7 @@ export async function bootHarnessSdkRuntime(
       agents,
       bus,
       ...(presetRuntime === undefined ? {} : { presets: presetRuntime.presets }),
+      ...(goals === undefined ? {} : { goals }),
       selectModel: runtimeSelectModel(llm),
       close: async () => {
         try {

@@ -132,7 +132,7 @@ export class AcpJsonRpcServer extends Service {
       case "session/close":
         return this.closeSession(params);
       case "session/cancel":
-        this.cancel(params);
+        await this.cancel(params);
         return {};
       case "ping":
         return { pong: true, at: Date.now() };
@@ -152,7 +152,7 @@ export class AcpJsonRpcServer extends Service {
     params: Record<string, unknown> = {}
   ): void {
     if (method === "session/cancel") {
-      this.cancel(params);
+      void this.cancel(params);
     }
   }
 
@@ -293,20 +293,48 @@ export class AcpJsonRpcServer extends Service {
         "session/close requires a non-empty sessionId"
       );
     }
-    this.prompts.get(sessionId)?.controller.abort(
-      new AcpProtocolError("ACP session closed")
-    );
+    await this.stopSessionActivity(sessionId, "ACP session closed");
     this.prompts.delete(sessionId);
     this.sessions.delete(sessionId);
     return {};
   }
 
-  private cancel(params: Record<string, unknown>): void {
+  private async cancel(params: Record<string, unknown>): Promise<void> {
     const sessionId = stringParam(params, "sessionId");
     if (!sessionId) return;
+    await this.stopSessionActivity(sessionId, "ACP prompt cancelled");
+  }
+
+  /**
+   * Stop every turn of the session and pause its active goal.
+   */
+  private async stopSessionActivity(
+    sessionId: string,
+    reason: string
+  ): Promise<void> {
     this.prompts
       .get(sessionId)
-      ?.controller.abort(new AcpProtocolError("ACP prompt cancelled"));
+      ?.controller.abort(new AcpProtocolError(reason));
+    try {
+      const cancel = this.runtime.sessions.cancelRunningTurns;
+      if (typeof cancel === "function") {
+        cancel.call(this.runtime.sessions, sessionId, reason);
+      }
+    } catch {
+      // Stopping turns is best effort; the goal pause still runs below.
+    }
+    try {
+      const goals = this.runtime.goals;
+      if (!goals) return;
+      const goal = await goals.get(sessionId);
+      if (goal?.phase !== "active") return;
+      await goals.pause(sessionId, {
+        id: goal.id,
+        revision: goal.revision,
+      });
+    } catch {
+      // A goal that is already paused or gone needs no second stop.
+    }
   }
 
   private async ensureSession(
