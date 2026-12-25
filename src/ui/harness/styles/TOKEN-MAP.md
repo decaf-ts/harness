@@ -159,7 +159,7 @@ Columns: `current-name` (current `--dcf-*` token in `tokens.css` before the S1 r
 | `--dcf-tracking-wide-xl` | `--dcf-harness-tracking-widest` | `--tracking-widest` | `0.12em` | `0.12em` | `--dcf-tracking-wide-xl` tokens.css:352 |
 | `--dcf-elevation-sm` | `--dcf-harness-shadow-theme-xs` | `--shadow-theme-xs` | `0 1px 0 color-mix(in oklch, oklch(0.18 0 0) 6%, transparent)` | `0 1px 0 color-mix(in oklch, oklch(0.210 0.002 250) 35%, transparent)` | `--dcf-elevation-sm` tokens.css:362, 624 |
 
-## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 95 rows)
+## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 96 rows)
 
 Columns as Table A; the for-angular column is `— (new harness token)`.
 
