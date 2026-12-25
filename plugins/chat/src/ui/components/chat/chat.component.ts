@@ -582,6 +582,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
       params[name] !== undefined ? String(params[name]) : match
     );
   }
+  /** Whether user text carries at least one file, folder or skill reference. */
+  protected hasReferences(text: string): boolean {
+    return hasReferenceTokens(text);
+  }
+
   /**
    * @description Routes one composer submission
    * @summary A claimed draft dispatches its command line, a line starting with
@@ -594,11 +599,6 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
    * "Send behaviour while busy" preference does not name.
    * @return {Promise<void>}
    */
-  /** Whether user text carries at least one file, folder or skill reference. */
-  protected hasReferences(text: string): boolean {
-    return hasReferenceTokens(text);
-  }
-
   async handleSend(message: string, alternate = false): Promise<void> {
     if (this.host().composerBusy()) return;
     const text = (message ?? "").trim();

@@ -147,6 +147,19 @@ describe("ThemePaletteService", () => {
 
   it.each(modes)("$name: the brand colours stay legible", ({ palette, page }) => {
     const tokens = rule(buildPaletteStylesheet(), page);
+    const channelsOf = (hex: string): number[] => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+    const bubble = (() => {
+      const active = /^color-mix\(in srgb, (#[0-9a-f]{6}) ([\d.]+)%, transparent\)$/i.exec(
+        tokens["--dcf-harness-interactive-active"]
+      );
+      expect(active, "interactive-active mix").not.toBeNull();
+      const fg = channelsOf(active![1]);
+      const alpha = Number(active![2]) / 100;
+      const bg = channelsOf(palette.bg);
+      return `#${fg
+        .map((value, index) => Math.round(value * alpha + bg[index] * (1 - alpha)).toString(16).padStart(2, "0"))
+        .join("")}`;
+    })();
     const surfaces = [palette.panel, palette.bg, palette.element, palette.sidebar];
     for (const brand of ["color-brand-primary", "color-brand-secondary"])
       for (const surface of surfaces)
@@ -159,7 +172,7 @@ describe("ThemePaletteService", () => {
         contrast(tokens["--dcf-harness-color-brand-tertiary"], surface),
         `brand-tertiary on ${surface}`
       ).toBeGreaterThanOrEqual(4.5);
-    for (const surface of [palette.panel, palette.bg, palette.element])
+    for (const surface of [palette.panel, palette.bg, palette.element, bubble])
       expect(
         contrast(tokens["--dcf-harness-color-brand-primary-shade"], surface),
         `brand-primary-shade on ${surface}`
@@ -301,11 +314,24 @@ describe("ThemePaletteService", () => {
       if (mix![2] === "black") return fromOklch(L * pct, C * pct, h);
       return fromOklch(L * pct + (1 - pct), C * pct, h);
     };
+    const compositedBubble = (block: string): [number, number, number] => {
+      const active = token(block, "interactive-active");
+      const mix = /^color-mix\(\s*in oklch,\s*(oklch\([^)]+\))\s+([\d.]+)%,\s*transparent\s*\)$/.exec(active);
+      expect(mix, active).not.toBeNull();
+      const fg = rgb(mix![1]);
+      const alpha = Number(mix![2]) / 100;
+      const bg = rgb(token(block, "bg"));
+      return fg.map((value, index) => Math.round(value * alpha + bg[index] * (1 - alpha))) as [number, number, number];
+    };
     const cases = [
       {
         name: "light",
         shade: shadeOf(lightBlock),
-        surfaces: [token(lightBlock, "color-bg-elevated"), token(lightBlock, "bg-2")],
+        surfaces: [
+          token(lightBlock, "color-bg-elevated"),
+          token(lightBlock, "bg-2"),
+          compositedBubble(lightBlock),
+        ],
       },
       {
         name: "dark",
@@ -313,13 +339,14 @@ describe("ThemePaletteService", () => {
         surfaces: [
           token(darkBlock, "color-bg-secondary") || token(lightBlock, "color-bg-secondary"),
           token(darkBlock, "bg-2"),
+          compositedBubble(darkBlock),
         ],
       },
     ];
     for (const item of cases)
       for (const surface of item.surfaces) {
-        const measured = ratio(item.shade, rgb(surface));
-        expect(measured, `${item.name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        const measured = ratio(item.shade, typeof surface === "string" ? rgb(surface) : surface);
+        expect(measured, `${item.name} on ${typeof surface === "string" ? surface : "bubble"}`).toBeGreaterThanOrEqual(4.5);
       }
   });
 

@@ -59,7 +59,8 @@ the `ReferenceTokenKind`, `ReferenceToken`, `ReferenceTextToken`, `ReferenceChip
   (`data-reference-kind` `file` or `folder`, raw in `title`) with the
   `--dcf-harness-color-brand-primary-shade` colour, `wrap-anywhere` wrapping, no surface, border,
   padding, icon or monospace font. A file token is a native `<button type="button">` with hover
-  underline and focus-visible underline/outline; click and keyboard call `openFile(value)` on
+  underline and focus-visible underline/outline; click and keyboard (Enter/Space, native click
+  cancelled so it opens once) call `openFile(value)` on
   `DcfHarnessComposerInsertService` when an opener is registered. A folder token is a `<span>`
   and asks nothing of the opener.
 - A skill token keeps the pill (`data-slot="chip"`, `data-reference-kind="skill"`): inline icon

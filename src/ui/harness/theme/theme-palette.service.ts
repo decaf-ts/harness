@@ -28,6 +28,17 @@ const mix = (color: string, amount: number, other = "transparent"): string =>
 const channels = (hex: string): number[] =>
   [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 
+/** Opaque `#rrggbb` of `amount`% of `color` composited over `base` in sRGB. */
+const blend = (color: string, amount: number, base: string): string =>
+  `#${channels(color)
+    .map((value, at) => {
+      const alpha = amount / 100;
+      return Math.round(value * alpha + channels(base)[at] * (1 - alpha))
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+
 /** WCAG relative luminance of a `#rrggbb` colour. */
 function luminance(hex: string): number {
   const [r, g, b] = channels(hex).map((value) => {
@@ -82,7 +93,8 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
   const text = (color: string): string => legible(color, surfaces, 4.5);
   const code = (color: string): string => legible(color, [p.element], 4.5);
   const brandPrimary = legible(p.purple, focusSurfaces, 3);
-  const brandShade = legible(brandPrimary, [p.panel, p.bg, p.element], 4.5);
+  const bubble = blend(p.text, 7, p.bg);
+  const brandShade = legible(brandPrimary, [p.panel, p.bg, p.element, bubble], 4.5);
   const danger = mark(p.red);
   const success = mark(p.green);
   const tertiary = text(p.accent);

@@ -59,10 +59,11 @@
      palette; the decaf primary, secondary and tertiary are other colours. */
   --dcf-harness-color-brand-primary: #9c67d2;
   /* Readable @ mention link: one step darker than brand-primary, same hue, >=4.5 on the
-     composer and sent-message surfaces. Follows brand-primary when a theme replaces it. */
+     composer, sent-message and user-bubble surfaces. Follows brand-primary when a theme
+     replaces it. */
   --dcf-harness-color-brand-primary-shade: color-mix(
     in oklch,
-    var(--dcf-harness-color-brand-primary) 89%,
+    var(--dcf-harness-color-brand-primary) 87%,
     black
   );
   --dcf-harness-color-brand-secondary: #338ad3;

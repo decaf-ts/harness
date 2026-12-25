@@ -42,6 +42,7 @@
         data-reference-kind="file"
         [attr.title]="asReference(token).raw"
         (click)="openReference(asReference(token))"
+        (keydown)="onLinkKeydown($event, asReference(token))"
       >{{ asReference(token).raw }}</button>
     } @else {
       <span

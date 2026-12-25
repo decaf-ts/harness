@@ -201,10 +201,19 @@ describe('DcfHarnessChatReferenceTextComponent', () => {
 
       expect(file.tagName).toBe('BUTTON');
       expect(file.getAttribute('type')).toBe('button');
+      expect(file.tabIndex).toBe(0);
       file.click();
       expect(open).toHaveBeenCalledWith('README.md');
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      file.dispatchEvent(enter);
+      expect(enter.defaultPrevented).toBe(true);
+      expect(open).toHaveBeenCalledTimes(2);
+      const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      file.dispatchEvent(space);
+      expect(space.defaultPrevented).toBe(true);
+      expect(open).toHaveBeenCalledTimes(3);
       folder.click();
-      expect(open).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledTimes(3);
       expect(folder.tagName).toBe('SPAN');
     } finally {
       dispose();
