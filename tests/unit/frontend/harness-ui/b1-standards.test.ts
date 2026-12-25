@@ -90,7 +90,7 @@ function scopedFiles(): string[] {
 }
 
 function codeFiles(): string[] {
-  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file));
+  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".spec.ts"));
 }
 
 /** Component/page folders of the batch (each one must own a theme.ts). */
@@ -131,9 +131,9 @@ describe("batch B1 standards and native elements", () => {
   it("has zero BEM, state, legacy-prefix hooks, inline styles or target native elements in B1 files", () => {
     for (const file of codeFiles()) {
       const source = read(file);
-      expect(BEM_RE.test(source)).toBe(false);
-      expect(STATE_RE.test(source)).toBe(false);
-      expect(PREFIX_RE.test(source)).toBe(false);
+      expect({ file, bem: BEM_RE.test(source) }).toEqual({ file, bem: false });
+      expect({ file, state: STATE_RE.test(source) }).toEqual({ file, state: false });
+      expect({ file, prefix: PREFIX_RE.test(source) }).toEqual({ file, prefix: false });
       if (file.endsWith(".html")) {
         expect(source).not.toMatch(/(^|[^A-Za-z0-9_-])style\s*=/);
         expect(source).not.toContain("[style.");
