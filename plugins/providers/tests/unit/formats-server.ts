@@ -246,3 +246,7 @@ export const answerHalf = (format: Format): string[] => {
 /** A `ping` call whose arguments the token limit cut: after `fragments`, or before any. */
 export const answerCut = (format: Format, fragments: string[] = ['{"word":"h']): string[] =>
   BUILDERS[format]({ text: "writing", call: fragments, cut: true });
+
+/** A stream that stops while the model thinks, before any text. */
+export const answerThinking = (format: Format): string[] =>
+  BUILDERS[format]({ reasoning: "thinking it over" }).slice(0, format === "anthropic-messages" ? 3 : format === "openai-responses" ? 4 : 1);

@@ -22,7 +22,7 @@ import {
   testProviderModel,
 } from "../../src/backend/services/connection-test";
 import { providerApiBase } from "../../src/shared/address";
-import { answerCall, answerCut, answerHalf, answerText, FormatServer, type Format } from "./formats-server";
+import { answerCall, answerCut, answerHalf, answerText, answerThinking, FormatServer, type Format } from "./formats-server";
 
 const MARKER = "MARKER-FROM-THE-ENVIRONMENT";
 const ENVIRONMENT = [
@@ -475,6 +475,30 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
     await expect(bare.stream(say("hi"), () => undefined)).rejects.toThrow();
     expect(other.requests).toHaveLength(0);
     await other.stop();
+  });
+
+  it("goes on after a stop while the model was thinking, without an empty answer", async () => {
+    server.replies.push({ frames: answerThinking(format), hang: true });
+    const { sessionId } = await sessions.createSession({ model });
+    const controller = new AbortController();
+    const stopped = await new AgentLoopService().runTurn(sessionId, "hello", {
+      model: { provider: "row", model },
+      signal: controller.signal,
+      onChunk: (chunk: any) => {
+        if (chunk.type === "reasoning-delta") controller.abort();
+      },
+    });
+    expect(stopped.cancelled).toBe(true);
+    const kept = (await sessions.history(sessionId)).find((entry) => entry.type === "assistant/message");
+    expect(kept?.payload).toMatchObject({ interrupted: true, message: { reasoningContent: "thinking it over" } });
+
+    server.reset();
+    const next = await run(sessionId);
+    expect(next.finishReason).toBe("stop");
+    const body = server.requests[0].body;
+    const roles = (body.input ?? body.messages ?? body.contents).map((entry: any) => entry.role);
+    expect(roles.filter((role: string) => role === "assistant" || role === "model")).toEqual([]);
+    expect(sent()).not.toContain("thinking it over");
   });
 
   it("stops when the caller aborts in the middle of the answer", async () => {

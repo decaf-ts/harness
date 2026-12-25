@@ -91,7 +91,7 @@ describe("a tool call cut by the output token limit", () => {
     expect(JSON.stringify(await sessions.deriveMessages(sessionId))).not.toContain("toolCalls");
   });
 
-  it("sends an answer of only reasoning as openai-completions always did", () => {
+  it("leaves an answer of only reasoning out of an openai-completions request, never an empty message", () => {
     const thought = (id: string): any => ({
       id,
       role: "assistant",
@@ -103,9 +103,14 @@ describe("a tool call cut by the output token limit", () => {
     const ask = { id: "u", role: "user" as const, content: "write it" };
     const again = { id: "v", role: "user" as const, content: "again" };
     const user = (content: string): unknown => ({ role: "user", content });
-    const empty = { role: "assistant", content: "" };
 
-    expect(sent([ask, thought("a"), again])).toEqual([user("write it"), empty, user("again")]);
+    expect(sent([ask, thought("a"), again])).toEqual([user("write it"), user("again")]);
+    // As logs written before hold it, and with nothing but blanks.
+    expect(sent([ask, { id: "a", role: "assistant", content: "" }, again])).toEqual([user("write it"), user("again")]);
+    expect(sent([ask, { id: "a", role: "assistant", content: [{ type: "text", text: " \n" }] }, again])).toEqual([
+      user("write it"),
+      user("again"),
+    ]);
     const call = { id: "c1", name: "write", arguments: "{}" };
     expect(
       sent([
@@ -119,7 +124,6 @@ describe("a tool call cut by the output token limit", () => {
       user("write it"),
       { role: "assistant", content: "", tool_calls: [{ id: "c1", type: "function", function: { name: "write", arguments: "{}" } }] },
       { role: "tool", content: "written", tool_call_id: "c1" },
-      empty,
       user("again"),
     ]);
   });
