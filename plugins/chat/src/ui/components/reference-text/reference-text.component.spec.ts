@@ -86,6 +86,16 @@ describe('chat reference text parser', () => {
     ]);
   });
 
+  it('parses quoted paths with spaces and a trailing folder slash', () => {
+    expect(parseReferenceTokens('read @"my docs/" and @"space file.md" now')).toEqual([
+      { kind: 'text', value: 'read ' },
+      { kind: 'reference', reference: 'folder', value: 'my docs', label: 'my docs', raw: '@"my docs/"' },
+      { kind: 'text', value: ' and ' },
+      { kind: 'reference', reference: 'file', value: 'space file.md', label: 'space file.md', raw: '@"space file.md"' },
+      { kind: 'text', value: ' now' },
+    ]);
+  });
+
   it('returns no tokens for empty text', () => {
     expect(parseReferenceTokens('')).toEqual([]);
   });

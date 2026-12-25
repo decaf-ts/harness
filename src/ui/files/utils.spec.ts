@@ -10,6 +10,7 @@ import {
   draftMentions,
   ignoreRuleKey,
   insertReference,
+  mentionToken,
   isProtectedMentionToken,
   protectPastedMentions,
   rankEntries,
@@ -116,6 +117,22 @@ describe('at-file utils', () => {
 
   it('scans plain mentions with deduplication and trailing-slash normalization', () => {
     expect(scanMentions('@a.txt @b/ @a.txt @ spaced')).toEqual(['a.txt', 'b']);
+  });
+
+  it('scans and inserts quoted mentions for paths with spaces', () => {
+    expect(scanMentions('see @"my docs/" and @"space file.md"')).toEqual(['my docs', 'space file.md']);
+    expect(draftMentions('see @"my docs/" and @"space file.md"', new Set(['my docs', 'space file.md'])).map((m) => m.relative)).toEqual([
+      'my docs',
+      'space file.md',
+    ]);
+    expect(mentionToken('space file.md', 'file')).toBe('@"space file.md"');
+    expect(mentionToken('my docs', 'dir')).toBe('@"my docs/"');
+    expect(mentionToken('src/a.ts', 'file')).toBe('@src/a.ts');
+    const query = activeAtQuery('hi @sr')!;
+    expect(insertReference('hi @sr', query, 'my docs', 'dir')).toEqual({
+      text: 'hi @"my docs/" ',
+      caret: 15,
+    });
   });
 
   it('protects and strips pasted mention markers', () => {

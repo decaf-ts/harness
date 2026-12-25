@@ -37,6 +37,23 @@ export interface DraftSegment {
   readonly mention?: DraftMention;
 }
 
+/**
+ * @description Tell whether a path can be spelled as an `@` mention
+ * @summary Spaces and `@` are quoted by {@link mentionToken}; a quote or a control character cannot
+ * be represented and is left out of the menu.
+ * @param {string} path - Workspace-relative path.
+ * @returns {boolean} `true` when the path can be mentioned.
+ * @function canMentionPath
+ */
+export function canMentionPath(path: string): boolean {
+  if (path.length === 0) return false;
+  for (const char of path) {
+    const code = char.codePointAt(0) as number;
+    if (char === '"' || code < 0x20 || (code >= 0x7f && code <= 0x9f)) return false;
+  }
+  return true;
+}
+
 /** Build a lookup map from known path entries. */
 export function knownPathMap(entries: readonly KnownDraftPath[]): ReadonlyMap<string, "file" | "dir"> {
   return new Map(entries.map((entry) => [entry.relative, entry.kind]));

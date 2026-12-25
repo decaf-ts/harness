@@ -17,13 +17,13 @@ import {
 } from "../shared/paste";
 
 const USER_ROLE = "user";
-const MENTION_PATTERN = /@([^\s@]+)/g;
+const MENTION_PATTERN = /@(?:"[^"\n]*"?|[^\s@]+)/g;
 
 /**
  * @description Extract `@path` tokens from text
- * @summary Matches `@` followed by a non-empty run of non-space, non-`@`
- * characters, strips one trailing `/`, and deduplicates the results in
- * first-seen order. When `ignorePastedMentions` is `true`, tokens carrying the
+ * @summary Matches `@` followed by a quoted path (`@"my docs/"`) or a
+ * non-empty run of non-space, non-`@` characters, unquotes quoted paths,
+ * strips one trailing `/`, and deduplicates the results in first-seen order. When `ignorePastedMentions` is `true`, tokens carrying the
  * pasted-mention marker are skipped; when `false`, the marker is removed and
  * the token is kept.
  * @param {string} text - message text to scan.
@@ -46,11 +46,16 @@ export function scanMentions(
   const seen = new Set<string>();
   const out: string[] = [];
   for (const match of text.matchAll(MENTION_PATTERN)) {
-    const raw = match[1] as string;
+    const raw = match[0].slice(1);
     if (ignorePastedMentions && isProtectedMentionToken(raw)) continue;
-    const unmarked = ignorePastedMentions
+    let unmarked = ignorePastedMentions
       ? raw
       : stripPastedMentionMarkers(raw);
+    if (unmarked.startsWith('"')) {
+      const closed = unmarked.length > 2 && unmarked.endsWith('"');
+      if (!closed && !unmarked.endsWith("/")) continue;
+      unmarked = unmarked.slice(1, closed ? -1 : undefined);
+    }
     const relative = unmarked.endsWith("/") ? unmarked.slice(0, -1) : unmarked;
     if (relative === "" || seen.has(relative)) continue;
     seen.add(relative);

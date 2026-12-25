@@ -138,9 +138,11 @@ describe("files tree helpers", () => {
     ]);
   });
 
-  it("mentions reject whitespace and @", () => {
+  it("mentions accept spaces and @ by quoting, and reject quotes and control characters", () => {
     expect(canMentionPath("src/a.ts")).toBe(true);
-    expect(canMentionPath("my file.ts")).toBe(false);
-    expect(canMentionPath("a@b.ts")).toBe(false);
+    expect(canMentionPath("my file.ts")).toBe(true);
+    expect(canMentionPath("a@b.ts")).toBe(true);
+    expect(canMentionPath('bad"name.ts')).toBe(false);
+    expect(canMentionPath("")).toBe(false);
   });
 });

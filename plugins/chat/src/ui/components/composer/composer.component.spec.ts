@@ -801,6 +801,22 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(fixture.componentInstance.draft()).toBe('look @READ');
     });
 
+    it('accepts and removes a quoted path with spaces', async () => {
+      const fixture = mount({
+        atFileEnabled: true,
+        knownPaths: [{ relative: 'my docs', kind: 'dir' as const }],
+      });
+      typeInto(fixture, 'look @my');
+      fixture.componentInstance.acceptAtFileReference('my docs', 'dir');
+      await flush();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.draft()).toBe('look @"my docs/" ');
+      const token = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"] [data-mention-path="my docs"]');
+      expect(token?.textContent).toBe('@"my docs/"');
+      fixture.componentInstance.removeMention('my docs');
+      expect(fixture.componentInstance.draft()).toBe('look  ');
+    });
+
     it('keeps the layer aligned with the textarea scroll', () => {
       const fixture = mount({ value: 'line1\nline2\nline3', knownPaths: known });
       const textarea = textareaOf(fixture);

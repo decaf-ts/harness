@@ -35,6 +35,7 @@ import type {
   IChatComposerMentionTheme,
   IChatComposerTheme,
 } from './theme';
+import { mentionToken } from '@harness/files';
 import { draftSegments, knownPathMap, scanDraftMentions } from '../../helpers/draft-mentions';
 import type { DraftMention, DraftSegment, KnownDraftPath } from '../../helpers/draft-mentions';
 
@@ -337,7 +338,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
    */
   acceptAtFileReference(relative: string, kind: 'file' | 'dir'): void {
     if (this.disabled()) return;
-    const token = `@${relative}${kind === 'dir' ? '/' : ''} `;
+    const token = `${mentionToken(relative, kind)} `;
     const span = this.atToken ?? { start: this.draft().length, end: this.draft().length };
     this.recordUndo();
     const next = this.draft().slice(0, span.start) + token + this.draft().slice(span.end);
@@ -621,6 +622,17 @@ function activeAtPathQuery(text: string, caret: number): { query: string; start:
   const start = before.lastIndexOf('@');
   if (start < 0) return null;
   const token = before.slice(start + 1);
+  if (token.startsWith('"')) {
+    if (token.includes('\u2060')) return null;
+    const close = token.indexOf('"', 1);
+    if (close >= 0) {
+      if (close !== token.length - 1) return null;
+      return { query: token.slice(1, close), start, end: caret };
+    }
+    const suffix = /^[^"\n]*/u.exec(text.slice(caret))?.[0] ?? '';
+    if (suffix.includes('@') || suffix.includes('\u2060')) return null;
+    return { query: `${token.slice(1)}${suffix}`, start, end: caret + suffix.length };
+  }
   if (token.length > 0 && /[\s@]/u.test(token)) return null;
   if (token.includes('\u2060')) return null;
   const suffix = /^\S*/u.exec(text.slice(caret))?.[0] ?? '';

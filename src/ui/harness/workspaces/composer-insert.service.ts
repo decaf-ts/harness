@@ -9,6 +9,7 @@
  * (`registerFileOpener` / `openFile`) so chip and mention clicks open the Files tab.
  */
 import { Injectable, signal } from "@angular/core";
+import { mentionToken } from "../../files/utils";
 
 /**
  * One text insertion request published to the Workspace chat composer.
@@ -163,7 +164,8 @@ export class DcfHarnessComposerInsertService {
    * @returns {void}
    */
   addReference(path: string): void {
-    this.insert(`@${path} `);
+    const kind = path.endsWith("/") ? "dir" : "file";
+    this.insert(`${mentionToken(path, kind)} `);
   }
 
   private readonly references = signal<

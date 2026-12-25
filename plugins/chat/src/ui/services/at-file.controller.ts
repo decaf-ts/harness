@@ -8,6 +8,7 @@ import {
   MAX_CANDIDATES,
   activeAtQuery,
   candidateRows,
+  mentionToken,
   protectPastedMentions,
   rankEntries,
 } from "@harness/files";
@@ -16,6 +17,7 @@ import type { HarnessAtFileCandidate } from "../components/at-file-picker/at-fil
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from "@harness/ui";
 import { errorMessageOf } from "../helpers/error-message";
 import {
+  canMentionPath,
   knownPathMap,
   scanDraftMentions,
   uniqueDraftMentions,
@@ -78,7 +80,7 @@ export class DcfHarnessChatAtFileController {
       if (query === null) return [];
       return candidateRows(
         rankEntries(
-          this.atEntries().filter((entry) => !/[\s@]/.test(entry.relative)),
+          this.atEntries().filter((entry) => canMentionPath(entry.relative)),
           query,
           MAX_CANDIDATES
         )
@@ -149,7 +151,7 @@ export class DcfHarnessChatAtFileController {
     const token =
       activeAtQuery(text, caret) ?? activeAtQuery(text, text.length);
     if (!token) return;
-    const replacement = `@${candidate.relative}/`;
+    const replacement = mentionToken(candidate.relative, "dir");
     const nextCaret = token.start + replacement.length;
     if (!textarea) {
       const next =

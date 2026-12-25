@@ -49,7 +49,7 @@ export type ReferenceToken = ReferenceTextToken | ReferenceChipToken;
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}]+$/u;
 
 /** Mention/skill scanner: a reference must start at text start or after whitespace. */
-const REFERENCE_PATTERN = /(^|\s)(@[^\s@]+|\/[A-Za-z][\w./-]*)/gu;
+const REFERENCE_PATTERN = /(^|\s)(@(?:"[^"\n]*"?|[^\s@]+)|\/[A-Za-z][\w./-]*)/gu;
 
 /**
  * @description One recognized reference token with its source offsets
@@ -104,6 +104,24 @@ export function scanReferenceTokens(text: string): ReferenceTokenRange[] {
     const rawCandidate = match[2] ?? '';
     const start = match.index + lead.length;
     let raw = rawCandidate;
+    if (raw.startsWith('@"')) {
+      const closed = raw.length > 3 && raw.endsWith('"');
+      if (!closed && !raw.endsWith('/')) continue;
+      const path = raw.slice(2, closed ? -1 : undefined);
+      if (path === '') continue;
+      const folder = path.endsWith('/');
+      const value = folder ? path.slice(0, -1) : path;
+      tokens.push({
+        kind: 'reference',
+        reference: folder ? 'folder' : 'file',
+        value,
+        label: referenceBasename(value),
+        raw,
+        start,
+        end: start + raw.length,
+      });
+      continue;
+    }
     if (raw.startsWith('@')) {
       const trailing = TRAILING_PUNCTUATION.exec(raw);
       if (trailing) raw = raw.slice(0, raw.length - trailing[0].length);

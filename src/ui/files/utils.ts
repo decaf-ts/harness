@@ -34,7 +34,45 @@ export const INDEX_TTL_MS = 30_000;
  */
 export const PASTED_MENTION_MARKER = '\u2060';
 
-const MENTION_PATTERN = /@([^\s@]+)/g;
+const MENTION_PATTERN = /@(?:"[^"\n]*"?|[^\s@]+)/g;
+
+/**
+ * Path named by one matched mention token, or `null` when the spelling is not a complete mention.
+ * Quoted tokens keep spaces and an `@`; an unclosed quote is accepted only as a folder drill with
+ * a trailing slash.
+ */
+function mentionPath(raw: string): string | null {
+  let value = raw;
+  if (value.startsWith('"')) {
+    const closed = value.length > 2 && value.endsWith('"');
+    if (!closed && !value.endsWith('/')) return null;
+    value = value.slice(1, closed ? -1 : undefined);
+  }
+  if (value === '') return null;
+  return value.endsWith('/') ? value.slice(0, -1) : value;
+}
+
+/**
+ * @description Spell one workspace-relative path as an `@path` mention
+ * @summary Paths with whitespace or `@` are quoted as `@"..."`; a folder keeps its trailing
+ * slash inside the quote.
+ * @param {string} relative - workspace-relative path.
+ * @param {"file" | "dir"} [kind="file"] - whether the path is a folder.
+ * @returns {string} the mention spelling, without a trailing space.
+ * @function mentionToken
+ * @memberOf module:harness-ui/files
+ * @example
+ * ```typescript
+ * import { mentionToken } from "@harness/files";
+ *
+ * console.log(mentionToken("my docs", "dir")); // '@"my docs/"'
+ * ```
+ */
+export function mentionToken(relative: string, kind: 'file' | 'dir' = 'file'): string {
+  const path = relative.replace(/\/+$/, '');
+  const target = kind === 'dir' ? `${path}/` : path;
+  return /[\s@]/u.test(target) ? `@"${target}"` : `@${target}`;
+}
 
 /**
  * @description Basename of a workspace-relative path
@@ -144,6 +182,18 @@ export function activeAtQuery(text: string, caret: number = text.length): AtFile
   if (token.length === 0) {
     return { query: '', start, end: caret };
   }
+  if (token.startsWith('"')) {
+    if (isProtectedMentionToken(token)) return null;
+    const close = token.indexOf('"', 1);
+    if (close >= 0) {
+      if (close !== token.length - 1) return null;
+      return { query: token.slice(1, close), start, end: caret };
+    }
+    const after = text.slice(caret);
+    const suffix = /^[^"\n]*/u.exec(after)?.[0] ?? '';
+    if (suffix.includes('@') || isProtectedMentionToken(suffix)) return null;
+    return { query: `${token.slice(1)}${suffix}`, start, end: caret + suffix.length };
+  }
   if (/[\s@]/u.test(token) || isProtectedMentionToken(token)) return null;
   const after = text.slice(caret);
   const suffix = /^\S*/u.exec(after)?.[0] ?? '';
@@ -171,10 +221,10 @@ export function scanMentions(text: string): readonly string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const match of text.matchAll(MENTION_PATTERN)) {
-    const raw = match[1] as string;
+    const raw = match[0].slice(1);
     if (isProtectedMentionToken(raw)) continue;
-    const relative = raw.endsWith('/') ? raw.slice(0, -1) : raw;
-    if (relative === '' || seen.has(relative)) continue;
+    const relative = mentionPath(raw);
+    if (relative === null || seen.has(relative)) continue;
     seen.add(relative);
     out.push(relative);
   }
@@ -203,10 +253,10 @@ export function draftMentions(draft: string, indexed: ReadonlySet<string>): read
   const seen = new Set<string>();
   const out: AtFileDraftMention[] = [];
   for (const match of draft.matchAll(MENTION_PATTERN)) {
-    const raw = match[1] as string;
+    const raw = match[0].slice(1);
     if (isProtectedMentionToken(raw)) continue;
-    const relative = raw.endsWith('/') ? raw.slice(0, -1) : raw;
-    if (relative === '' || !indexed.has(relative) || seen.has(relative)) {
+    const relative = mentionPath(raw);
+    if (relative === null || !indexed.has(relative) || seen.has(relative)) {
       continue;
     }
     seen.add(relative);
@@ -257,8 +307,7 @@ export function insertReference(
   relative: string,
   kind: 'file' | 'dir'
 ): { text: string; caret: number } {
-  const suffix = kind === 'dir' ? '/' : '';
-  const token = `@${relative}${suffix} `;
+  const token = `${mentionToken(relative, kind)} `;
   const text = draft.slice(0, query.start) + token + draft.slice(query.end);
   return { text, caret: query.start + token.length };
 }

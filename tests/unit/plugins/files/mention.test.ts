@@ -45,6 +45,8 @@ describe("files plugin @mention grammar and confinement", () => {
     await mkdir(join(root, "assets"), { recursive: true });
     await writeFile(join(root, "notes.md"), "notes");
     await writeFile(join(root, "assets", "logo.svg"), "<svg />");
+    await mkdir(join(root, "my docs"), { recursive: true });
+    await writeFile(join(root, "space file.md"), "spaced");
   });
 
   afterAll(async () => {
@@ -55,6 +57,23 @@ describe("files plugin @mention grammar and confinement", () => {
     expect(
       scanMentions("@a.txt @b/c.ts @a.txt @dir/ @dir/ @ spaced")
     ).toEqual(["a.txt", "b/c.ts", "dir"]);
+  });
+
+  it("scans quoted paths with spaces and keeps them usable by the request rewrite", async () => {
+    expect(scanMentions('see @"my docs/" and @"space file.md" and @"missing file"')).toEqual([
+      "my docs",
+      "space file.md",
+      "missing file",
+    ]);
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user('look at @"my docs/" and @"space file.md"')] },
+      root,
+      signal,
+      true
+    );
+    const text = textOf(rewritten.messages[0]);
+    expect(text).toContain('<workspace-reference path="my docs" kind="directory" />');
+    expect(text).toContain('<workspace-reference path="space file.md" kind="file" />');
   });
 
   it("recognizes the paste marker in tokens", () => {

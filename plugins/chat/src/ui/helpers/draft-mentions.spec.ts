@@ -44,6 +44,25 @@ describe("draft mentions", () => {
     ]);
   });
 
+  it("marks a quoted path with spaces and records its quoted raw token", () => {
+    const spaces = knownPathMap([
+      { relative: "my docs", kind: "dir" },
+      { relative: "space file.md", kind: "file" },
+    ]);
+    const text = 'veja @"my docs/" e @"space file.md"';
+    const mentions = scanDraftMentions(text, spaces);
+    expect(mentions.map((mention) => [mention.relative, mention.kind, mention.raw])).toEqual([
+      ["my docs", "dir", '@"my docs/"'],
+      ["space file.md", "file", '@"space file.md"'],
+    ]);
+    expect(draftSegments(text, mentions).map((segment) => segment.text)).toEqual([
+      "veja ",
+      '@"my docs/"',
+      " e ",
+      '@"space file.md"',
+    ]);
+  });
+
   it("leaves a pasted mention with its marker as plain text", () => {
     expect(scanDraftMentions("@\u2060README.md", known)).toEqual([]);
   });

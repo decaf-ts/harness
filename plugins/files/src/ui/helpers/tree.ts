@@ -410,15 +410,20 @@ function fileExtension(name: string): string {
 
 /**
  * @description Tell whether a path can be inserted as an `@` mention
- * @summary Mentions cannot carry whitespace or `@` (AC 20). A path with either
- * disables Add to chat.
+ * @summary Paths with whitespace or `@` are quoted by the mention spelling; only a quote or a
+ * control character cannot be represented, and an empty path names nothing.
  * @param {string} path - workspace-relative path.
  * @returns {boolean} `true` when the path can be mentioned.
  * @function canMentionPath
  * @memberOf module:harness-files/ui/helpers/tree
  */
 export function canMentionPath(path: string): boolean {
-  return path.length > 0 && !/[\s@]/.test(path);
+  if (path.length === 0) return false;
+  for (const char of path) {
+    const code = char.codePointAt(0) as number;
+    if (char === '"' || code < 0x20 || (code >= 0x7f && code <= 0x9f)) return false;
+  }
+  return true;
 }
 
 /**

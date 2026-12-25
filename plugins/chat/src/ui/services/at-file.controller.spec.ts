@@ -185,20 +185,37 @@ describe('DcfHarnessChatAtFileController', () => {
     expect(textarea.getAttribute('aria-activedescendant')).toBe(active.id);
   });
 
-  it('leaves paths with spaces out of the menu and consumes Tab while the index loads', async () => {
+  it('offers paths with spaces and inserts them quoted, and consumes Tab while the index loads', async () => {
     chat.host.loadFileIndex.mockResolvedValue({
       files: [
         { relative: 'my docs', kind: 'dir', name: 'my docs' },
+        { relative: 'space file.md', kind: 'file', name: 'space file.md' },
         { relative: 'a.ts', kind: 'file', name: 'a.ts' },
       ],
       truncated: false,
     });
-    chat.type('@');
+    chat.type('@my');
     await chat.flush();
     await chat.flush();
     const rows = Array.from(chat.root().querySelectorAll('[role="option"]')).map((row) => row.textContent?.trim());
-    expect(rows.join(' ')).not.toContain('my docs');
-    expect(rows.join(' ')).toContain('a.ts');
+    expect(rows.join(' ')).toContain('my docs');
+    chat.key('Tab');
+    await chat.flush();
+    expect(chat.textarea().value).toBe('@"my docs/"');
+    chat.type('@"my docs/" @space');
+    await chat.flush();
+    await chat.flush();
+    chat.key('Enter');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@"my docs/" @"space file.md" ');
+    });
+    await chat.flush();
+    const chips = () => Array.from(chat.root().querySelectorAll('[data-testid="composer-chips"] ngx-decaf-harness-chat-reference-chip'));
+    expect(chips().map((chip) => chip.querySelector('[data-testid="composer-reference-chip"]')?.textContent?.trim())).toEqual([
+      'my docs',
+      'space file.md',
+    ]);
 
     chat.destroy();
     let resolveIndex: (value: { files: never[]; truncated: boolean }) => void = () => undefined;

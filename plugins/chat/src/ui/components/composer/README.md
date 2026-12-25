@@ -118,7 +118,7 @@ included) and scroll offset, and auto-grow resizes it with the textarea.
 
 | Input | Type | Default | Purpose |
 | --- | --- | --- | --- |
-| `knownPaths` | `readonly KnownDraftPath[]` | `[]` | Workspace-relative paths (`{ relative, kind }`) that count as known; only `@path` tokens resolving to one get colour and click handling. Unknown hand-typed paths stay plain text. |
+| `knownPaths` | `readonly KnownDraftPath[]` | `[]` | Workspace-relative paths (`{ relative, kind }`) that count as known; only `@path` tokens resolving to one get colour and click handling, including quoted `@"my docs/"` spellings. Unknown hand-typed paths stay plain text. |
 | `mentionOpen` | `output<string>` | — | Emits the relative path when a single click lands on a highlighted file mention (double-click keeps native word selection). |
 
 `removeMention(relative)` removes every occurrence of a known mention from the draft. Both
