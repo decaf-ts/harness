@@ -147,7 +147,7 @@ export interface TerminalInstalledPlugin {
 }
 
 /**
- * @description Builder of a command environment from the core allowlist
+ * @description Builder of a command environment from the core filter
  * @summary Structural type of `childEnvironment` of the host, received in
  * `BundleContext.commandEnvironment`.
  * @typedef {function} TerminalEnvironmentBuilder
@@ -158,6 +158,7 @@ export type TerminalEnvironmentBuilder = (
   overrides?: Record<string, string | undefined>,
   options?: {
     source?: Record<string, string | undefined>;
+    filter?: readonly string[];
     allowlist?: readonly string[];
   }
 ) => Record<string, string | undefined>;

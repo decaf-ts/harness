@@ -55,7 +55,8 @@ describe("terminal bundle under the capabilities of its manifest", () => {
   const restricted = (capabilities: readonly string[]) =>
     restrictBundleContext(full, normalizePluginCapabilities(capabilities));
 
-  it("gives the agent terminal a builder that works and withholds the key of the server", async () => {
+  it("gives the agent terminal a builder that keeps the whole environment minus the internal names", async () => {
+    vi.stubEnv("HARNESS__X", "fake-internal");
     const configure = vi.spyOn(TerminalLiveService.prototype, "configure");
     await terminalBundle.register(
       restricted(manifest.capabilities) as unknown as TerminalBundleContext
@@ -64,9 +65,13 @@ describe("terminal bundle under the capabilities of its manifest", () => {
       .map(([options]) => options.childEnvironment)
       .find((given) => given !== undefined);
     configure.mockRestore();
-    const env = builder?.({ TERM: "xterm-256color" });
+    const live = new TerminalLiveService();
+    live.configure({ workspaceRoot: process.cwd(), childEnvironment: builder });
+    const env = (live as unknown as { agentEnvironment(overrides: Record<string, string>): Record<string, string | undefined> }).agentEnvironment({});
     expect(env).toMatchObject({ TERM: "xterm-256color", PATH: process.env.PATH });
-    expect(env).not.toHaveProperty("FAKE_PROVIDER_API_KEY");
+    expect(env).toHaveProperty("FAKE_PROVIDER_API_KEY", "fake-provider-key");
+    expect(env).not.toHaveProperty("HARNESS__X");
+    await live.dispose();
   });
 
   it("does not open the LLM core to the terminal plugin", () => {

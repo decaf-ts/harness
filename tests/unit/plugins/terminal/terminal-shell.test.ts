@@ -185,7 +185,7 @@ describe("terminal shell resolution", () => {
     expect(unquotePath("/bin/zsh'")).toBe("/bin/zsh'");
   });
 
-  it("an agent terminal uses the core allowlist and sets TERM and COLORTERM", () => {
+  it("an agent terminal takes the whole environment minus internal names and sets TERM and COLORTERM", () => {
     const env = buildTerminalEnvironment(
       {
         PATH: "/usr/bin",
@@ -202,16 +202,18 @@ describe("terminal shell resolution", () => {
     );
     expect(env).toEqual({
       PATH: "/usr/bin",
+      PLAIN_VALUE: "kept",
       TERM: "xterm-256color",
       COLORTERM: "truecolor",
     });
     expect(isHarnessConfigurationVariable("HARNESS__X__Y")).toBe(true);
+    expect(isHarnessConfigurationVariable("HARNESS_HOME")).toBe(true);
     expect(isHarnessConfigurationVariable("ENCRYPTION_KEY")).toBe(true);
     expect(isHarnessConfigurationVariable("TERM")).toBe(false);
     expect(isHarnessConfigurationVariable("_PRIVATE__KEY")).toBe(false);
   });
 
-  it("the user terminal keeps the wider filter and sets TERM", () => {
+  it("the user terminal takes the whole environment minus internal names and sets TERM", () => {
     const env = buildTerminalEnvironment(
       {
         PATH: "/usr/bin",
@@ -244,7 +246,7 @@ describe("terminal shell resolution", () => {
     });
   });
 
-  it("an agent terminal carries no secret of the server", () => {
+  it("an agent terminal receives every server variable except the internal names", () => {
     const env = buildTerminalEnvironment(
       {
         PATH: "/usr/bin",
@@ -270,10 +272,28 @@ describe("terminal shell resolution", () => {
       "agent",
       childEnvironment
     );
-    expect(Object.keys(env).sort()).toEqual(["COLORTERM", "PATH", "TERM"]);
+    expect(Object.keys(env).sort()).toEqual([
+      "AWS_SECRET_ACCESS_KEY",
+      "CLIENT_SECRET",
+      "COLORTERM",
+      "COPY_OF_KEY",
+      "DATABASE_URL",
+      "DB_PASSWORD",
+      "DEEPSEEK_API_KEY",
+      "EDITOR",
+      "GITHUB_TOKEN",
+      "GOOGLE_APPLICATION_CREDENTIALS",
+      "OPENAI_API_KEY",
+      "PATH",
+      "PGPASSWORD",
+      "REDIS",
+      "SSH_AUTH_SOCK",
+      "TERM",
+      "TOKENIZERS_PARALLELISM",
+    ]);
   });
 
-  it("the user terminal carries no key of the server or the model providers", () => {
+  it("the user terminal receives every server variable except the internal names", () => {
     const env = buildTerminalEnvironment(
       {
         PATH: "/usr/bin",
@@ -298,9 +318,25 @@ describe("terminal shell resolution", () => {
       {},
       "user"
     );
-    expect(Object.keys(env).sort()).toEqual(
-      ["COLORTERM", "EDITOR", "PATH", "SSH_AUTH_SOCK", "TERM", "TOKENIZERS_PARALLELISM"]
-    );
+    expect(Object.keys(env).sort()).toEqual([
+      "AWS_SECRET_ACCESS_KEY",
+      "CLIENT_SECRET",
+      "COLORTERM",
+      "COPY_OF_KEY",
+      "DATABASE_URL",
+      "DB_PASSWORD",
+      "DEEPSEEK_API_KEY",
+      "EDITOR",
+      "GITHUB_TOKEN",
+      "GOOGLE_APPLICATION_CREDENTIALS",
+      "OPENAI_API_KEY",
+      "PATH",
+      "PGPASSWORD",
+      "REDIS",
+      "SSH_AUTH_SOCK",
+      "TERM",
+      "TOKENIZERS_PARALLELISM",
+    ]);
   });
 
   it("a trimmed replay starts on a whole character and outside a sequence", () => {

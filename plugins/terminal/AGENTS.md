@@ -13,7 +13,7 @@ SAA-2194): nothing here imports or reads it at runtime.
   the error hierarchy. Imported by both the backend and the client; no Node, Nest,
   Angular or logging import.
 - `src/backend/` — the interaction, approval, surface, live and settings
-  services; the real-terminal `NodePtyBackend` (shell resolution, environment scrub and
+  services; the real-terminal `NodePtyBackend` (shell resolution, environment building and
   optional `node-pty` loader) behind the `@decaf-ts/integrations` `PtyBackend`; the
   eight `terminal_*` agent tools; the `/terminal/interactions`,
   `/terminal/pty` and `/terminal/live/:client` controller; the `TerminalEnvironment`
@@ -102,11 +102,12 @@ SAA-2194): nothing here imports or reads it at runtime.
   no copy. Only an agent terminal gets the variables of its session, and `handleData` scrubs the secrets of
   the family of the session before the transcript and the stream.
 - An agent shell (from `terminal_create`) uses the host's core builder
-  (`BundleContext.commandEnvironment.childEnvironment`, capability `services`): only the core allowlist,
-  `TERM=xterm-256color`, `COLORTERM=truecolor` and the explicit secret answers of its session cross
-  (without the builder wired it fails closed and gets no server variable). A user shell keeps the
-  plugin filter: none of the harness's own variables or the model providers' keys, while the user's
-  own tokens stay. A close ends the shell's whole session, never anything outside it.
+  (`BundleContext.commandEnvironment.childEnvironment`, capability `services`) with an empty filter:
+  the whole server environment minus the internal names (`HARNESS_*`, `GROUP__NAME`,
+  `ENCRYPTION_KEY`), plus `TERM=xterm-256color`, `COLORTERM=truecolor` and the explicit secret
+  answers of its session (without the builder wired it fails closed and gets no server variable). A
+  user shell takes the whole server environment minus the internal names. Both keep `-l`. A close
+  ends the shell's whole session, never anything outside it.
 - One event stream per page: tabs never open their own. A view that leaves parks its terminal; only
   `closeTerminal(id)` (the closed tab) kills it. Typed input and output are never logged.
 - A tab is keyed by its terminal id; a pinned terminal in another session's panel by

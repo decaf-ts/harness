@@ -295,9 +295,9 @@ export interface TerminalLiveServiceOptions {
   stallBytes?: number;
   /**
    * Core builder of a command environment, received from the host's
-   * `BundleContext.commandEnvironment`; every agent terminal gets the core allowlist and
-   * its session secrets through it. Without it an agent terminal gets no
-   * server variable.
+   * `BundleContext.commandEnvironment`; every agent terminal gets the whole
+   * server environment minus its internal names and the session secrets through
+   * it. Without it an agent terminal gets no server variable.
    */
   childEnvironment?: TerminalEnvironmentBuilder;
 }
@@ -1102,10 +1102,12 @@ export class TerminalLiveService extends Service {
   }
 
   /**
-   * @description Environment of an agent terminal: the core allowlist plus its session secrets
-   * @summary Calls the core builder the bundle hands in `childEnvironment` with the terminal
-   * variables and the session secrets as explicit entries. Without that builder it fails closed:
-   * only those explicit entries reach the program, no variable of the server.
+   * @description Environment of an agent terminal: the whole environment minus
+   * the internal names, the terminal variables and its session secrets
+   * @summary Calls the core builder the bundle hands in `childEnvironment` with an empty
+   * filter, so every server variable except the internal names reaches the terminal, with the
+   * terminal variables and the session secrets as explicit entries. Without that builder it fails
+   * closed: only those explicit entries reach the program, no variable of the server.
    * @param {NodeJS.ProcessEnv} overrides - secret answers of the session.
    * @returns {NodeJS.ProcessEnv} the environment of the agent terminal.
    */
@@ -1119,7 +1121,7 @@ export class TerminalLiveService extends Service {
       }
       return result;
     }
-    return childEnvironment(explicit, { source: process.env });
+    return childEnvironment(explicit, { source: process.env, filter: [] });
   }
 
   private sessionSecrets(): TerminalSessionSecrets | undefined {

@@ -11,7 +11,6 @@ import {
 } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import type { TerminalStreamSink } from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
 import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/NodePtyBackend";
-import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { buildTerminalEnvironment } from "../../../../plugins/terminal/src/backend/pty/environment";
 import { childEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
 import { createTerminalTools } from "../../../../plugins/terminal/src/backend/tools/terminal.tools";
@@ -285,23 +284,7 @@ describe("terminal live review", () => {
     expect(page.events.filter((e) => e.type === "list").at(-1)).toMatchObject({ limit: 5 });
   });
 
-  /** The model service of the core, asked for the credential variables. */
-  const withCatalogue = (run: () => void) => {
-    const selector = new LlmSelector();
-    vi.spyOn(selector, "providers").mockReturnValue([
-      { id: "zed", settings: { fields: [{ key: "apiKey", envVar: "ZED_PROVIDER" }] } },
-    ] as any);
-    const get = vi
-      .spyOn(Service, "get")
-      .mockImplementation(((name: string) => (name === "harness-llm" ? selector : undefined)) as any);
-    try {
-      run();
-    } finally {
-      get.mockRestore();
-    }
-  };
-
-  it("[C7-child-env] C2 the user's shell keeps the user's tokens; the agent's does not", () => {
+  it("[C7-child-env] C2 both terminals receive the server variables except the internal names", () => {
     const source = {
       PATH: "/bin",
       GH_TOKEN: "gh-user-token-123",
@@ -314,20 +297,12 @@ describe("terminal live review", () => {
       ALSO: "sk-harness-123456",
       ENCRYPTION_KEY: "enc-key-123456",
     };
-    withCatalogue(() => {
-      const user = buildTerminalEnvironment(source, {}, "user");
-      expect(Object.keys(user).sort()).toEqual(["COLORTERM", "GH_TOKEN", "NPM_TOKEN", "PATH", "TERM"]);
-      expect(Object.keys(buildTerminalEnvironment(source, {}, "agent", childEnvironment)).sort()).toEqual(["COLORTERM", "PATH", "TERM"]);
-    });
-    // Without anyone to name the variables, nothing secret reaches the user's shell either.
-    const none = vi.spyOn(Service, "get").mockImplementation((() => {
-      throw new Error("no model service");
-    }) as any);
-    expect(Object.keys(buildTerminalEnvironment(source, {}, "user")).sort()).toEqual(["COLORTERM", "PATH", "TERM"]);
-    none.mockRestore();
+    const expected = ["ALSO", "COLORTERM", "COPY_OF_KEY", "DEEPSEEK_API_KEY", "GH_TOKEN", "NPM_TOKEN", "OPENAI_API_KEY", "PATH", "TERM"];
+    expect(Object.keys(buildTerminalEnvironment(source, {}, "user")).sort()).toEqual(expected);
+    expect(Object.keys(buildTerminalEnvironment(source, {}, "agent", childEnvironment)).sort()).toEqual(expected);
   });
 
-  it("C2 no shell receives a variable the configuration names as a credential", () => {
+  it("C2 both terminals hide the internal names of the server", () => {
     const source: NodeJS.ProcessEnv = {
       PATH: "/bin",
       HARNESS__PROVIDERS__ENV_CREDENTIALS: "ACME_KEY, MINIMAX_API_KEY",
@@ -337,23 +312,18 @@ describe("terminal live review", () => {
       ZED_PROVIDER: "zed-secret-123456",
       ZED_API_KEY: "zed-secret-654321",
     };
-    withCatalogue(() => {
-      for (const kind of ["user", "agent"] as const) {
-        expect(
-          Object.keys(
-            buildTerminalEnvironment(
-              source,
-              {},
-              kind,
-              kind === "agent" ? childEnvironment : undefined
-            )
-          ).sort()
-        ).toEqual(["COLORTERM", "PATH", "TERM"]);
-      }
-      // Read at each start: the next shell follows the configuration as it is now.
-      source.HARNESS__PROVIDERS__ENV_CREDENTIALS = "";
-      expect(Object.keys(buildTerminalEnvironment(source, {}, "user"))).toContain("ACME_KEY");
-    });
+    for (const kind of ["user", "agent"] as const) {
+      expect(
+        Object.keys(
+          buildTerminalEnvironment(
+            source,
+            {},
+            kind,
+            kind === "agent" ? childEnvironment : undefined
+          )
+        ).sort()
+      ).toEqual(["ACME_KEY", "COLORTERM", "COPY", "MINIMAX_API_KEY", "PATH", "TERM", "ZED_API_KEY", "ZED_PROVIDER"]);
+    }
   });
 
   it("C15 a wait pending on a terminal the user closes says so", async () => {

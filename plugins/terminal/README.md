@@ -199,23 +199,19 @@ on the pipes.
   against the per-session limit; archived sessions and plugin disposal close their terminals. The terminal of the bottom
   part of the page belongs to its workspace: it does not count, survives an archived session and ends with its workspace.
 
-### What a shell does not receive
+### What a shell receives
 
-A terminal of the **user** starts from the server's environment without the harness's own
-variables (`HARNESS_*`, `GROUP__NAME`, `ENCRYPTION_KEY`), without every variable the configuration
-names as a credential (`HARNESS__PROVIDERS__ENV_CREDENTIALS`, the key variable of each model
-provider and the ones a provider declares, read at each start of a shell) and without any variable
-whose value equals one of those secrets. The user's own tokens stay, so `gh` or `npm` work as in
-any terminal.
-
-A terminal of the **agent** also loses every variable named `*_API_KEY`, `*_TOKEN`, `*_SECRET`,
-`*PASSWORD*`, `*_CREDENTIALS` or a connection string, any URL that carries a password, and their
-values under other names. The user's own startup files still set what they set. The only secrets it
-receives are the [secret answers](#secret-answers) of its own session.
+A terminal of the **user** and a terminal of the **agent** receive the whole server environment
+minus the harness's own internal variables: every name starting with `HARNESS_`, every
+`GROUP__NAME` configuration group (`PLUGINS__*`, `PERSISTENCE__*`, `TERMINAL__*`, ...), and
+`ENCRYPTION_KEY`. The terminal variables `TERM=xterm-256color` and `COLORTERM=truecolor` are
+forced. The user's own tokens stay, so `gh` or `npm` work as in any terminal. The only additional
+variables an agent terminal receives are the [secret answers](#secret-answers) of its own session;
+the editable command environment filter (Settings > General) does not apply to terminal tabs. Both
+kinds of shell keep `-l` on POSIX.
 
 This is not an isolation boundary. A shell runs as the server's user, so it can still read what that
-user can read, the server's own process environment included. A secret that reaches the server
-only through its encrypted store, under no variable, is not compared by value.
+user can read, the server's own process environment included.
 
 ### Who can start what, and what closing ends
 
