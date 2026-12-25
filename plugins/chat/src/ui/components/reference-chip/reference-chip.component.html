@@ -33,23 +33,26 @@
   <span [class]="theme.pill">
     <ngx-decaf-button
       type="button"
+      class="min-w-0 max-w-full [&>div]:min-w-0 [&>div]:max-w-full"
       [unstyled]="true"
       [className]="theme.chip"
       [ariaExpanded]="open()"
+      [ariaLabel]="fullLabel() || label()"
+      [attr.title]="fullLabel() || label()"
       data-testid="composer-reference-chip"
       (clickEvent)="open.set(true); openEvent.emit()"
       (keydown.backspace)="removeEvent.emit()"
       (keydown.delete)="removeEvent.emit()"
     >
       <ngx-decaf-icon [name]="icon()" [size]="14" aria-hidden="true" />
-      <span>{{ label() }}</span>
+      <span [class]="theme.label" [attr.title]="fullLabel() || label()">{{ label() }}</span>
     </ngx-decaf-button>
     <ngx-decaf-button
       type="button"
       [unstyled]="true"
       [className]="theme.pillRemove"
-      [ariaLabel]="'harness.workspace.composer.reference.removeChip' | translate: { label: label() }"
-      [attr.title]="'harness.workspace.composer.reference.removeChip' | translate: { label: label() }"
+      [ariaLabel]="'harness.workspace.composer.reference.removeChip' | translate: { label: fullLabel() || label() }"
+      [attr.title]="'harness.workspace.composer.reference.removeChip' | translate: { label: fullLabel() || label() }"
       data-testid="composer-reference-remove"
       (focusin)="$event.stopPropagation()"
       (clickEvent)="removeEvent.emit()"

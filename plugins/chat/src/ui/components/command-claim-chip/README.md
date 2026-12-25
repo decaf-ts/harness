@@ -39,3 +39,5 @@ Keys: `harness.commands.claim.remove`.
 ```bash
 npm run test:frontend -- '../../../plugins/chat/src/ui/components/command-claim-chip/*.spec.ts'
 ```
+
+The title and hint truncate (`min-w-0 truncate`) so a long command title keeps the remove button on screen; the remove button has a `focus-visible:outline-solid` ring.

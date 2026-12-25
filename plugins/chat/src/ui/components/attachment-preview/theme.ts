@@ -41,7 +41,7 @@ export const chatAttachmentPreviewTheme = {
   meta: 'flex shrink-0 flex-wrap gap-1',
   chip: 'rounded-lg bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg)]',
   removeButton:
-    'inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   pillList: 'm-0 flex flex-wrap items-center gap-1.5 p-0',
   pillItem:
     'flex h-[26px] max-w-full items-center gap-0 rounded-md bg-[var(--dcf-harness-interactive-hover)] py-px pl-1.5 pr-0 text-[var(--dcf-harness-fg-muted)]',
@@ -53,7 +53,7 @@ export const chatAttachmentPreviewTheme = {
   pillName:
     'ml-1.5 block max-w-[120px] truncate text-xs text-[var(--dcf-harness-fg-muted)]',
   pillRemove:
-    'inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-[var(--dcf-harness-fg-muted)] outline-none hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
+    'inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-[var(--dcf-harness-fg-muted)] outline-none hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
   pillRemoveGlyph:
     'inline-block size-3 bg-current [mask-image:url(/assets/harness/icons/x.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
 } as const satisfies IChatAttachmentPreviewTheme;

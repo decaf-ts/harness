@@ -87,6 +87,9 @@ export class DcfHarnessFilesChatService implements WorkspaceFilesChat {
   private show(session: string, record: FileQuote): void {
     const { path, lines, kind } = record;
     const where = quoteWhere(path, lines);
+    const fullLabel = lines
+      ? `${path} L${lines.start}${lines.end > lines.start ? `-${lines.end}` : ''}`
+      : path;
     this.composer.writeReference(
       session,
       {
@@ -94,6 +97,7 @@ export class DcfHarnessFilesChatService implements WorkspaceFilesChat {
         text: record.text,
         rows: [],
         icon: kind === 'folder' ? 'folder' : kind === 'file' ? 'file' : 'quote',
+        data: { fullLabel },
         removeRow: () => undefined,
         open: kind === 'folder' ? undefined : () => this.openAt(record),
         remove: () => {

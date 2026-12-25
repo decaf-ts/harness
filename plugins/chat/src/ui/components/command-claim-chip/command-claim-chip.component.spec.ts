@@ -56,7 +56,15 @@ describe('DcfHarnessChatCommandClaimChipComponent', () => {
     fixture.componentInstance.remove.subscribe(() => removed++);
     const button = root(fixture).querySelector('[data-testid="harness-command-claim-remove"] button') as HTMLButtonElement;
     expect(button.getAttribute('aria-label')).toContain('Remove command');
+    expect(button.className).toContain('focus-visible:outline-solid');
     button.click();
     expect(removed).toBe(1);
+  });
+
+  it('truncates a long title instead of pushing the remove button out', () => {
+    const fixture = mount({ command: 'goal', token: '/goal', title: 'a very long command title', hint: '[x]' });
+    const title = root(fixture).querySelector('[data-slot="title"]')!;
+    expect(title.className).toContain('min-w-0');
+    expect(title.className).toContain('truncate');
   });
 });

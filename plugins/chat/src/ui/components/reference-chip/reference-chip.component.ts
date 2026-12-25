@@ -31,6 +31,8 @@ export class DcfHarnessChatReferenceChipComponent {
 
   /** Chip label. */
   readonly label = input('');
+  /** Full target shown in the title and the remove button name, when the visible label is short. */
+  readonly fullLabel = input<string | undefined>();
   /** Rows of the list. */
   readonly rows = input<ComposerReference['rows']>([]);
 

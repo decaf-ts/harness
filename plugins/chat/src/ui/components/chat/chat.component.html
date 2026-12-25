@@ -323,6 +323,7 @@
         <ngx-decaf-harness-chat-reference-chip
           chatComposerTop
           [label]="chip.reference.label"
+          [fullLabel]="$any(chip.reference.data)?.fullLabel"
           [rows]="chip.reference.rows"
           [icon]="chip.reference.icon || 'pointer'"
           (openEvent)="chip.reference.open?.()"

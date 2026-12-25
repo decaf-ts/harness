@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
+import { TranslateModule, TranslateService, provideTranslateParser } from '@ngx-translate/core';
+import { AngularEngineKeys, I18nParser, NgxMediaService } from '@decaf-ts/for-angular';
 import { vi } from 'vitest';
 import type { AgentChatStagedAttachment } from '../../../shared/types';
 import { DcfHarnessChatAttachmentPreviewComponent } from './attachment-preview.component';
@@ -102,6 +102,7 @@ describe('DcfHarnessChatAttachmentPreviewComponent', () => {
     TestBed.configureTestingModule({
       imports: [DcfHarnessChatAttachmentPreviewComponent, TranslateModule.forRoot()],
       providers: [
+        provideTranslateParser(I18nParser),
         {
           provide: NgxMediaService,
           useValue: {
@@ -115,6 +116,7 @@ describe('DcfHarnessChatAttachmentPreviewComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       component: { agent: { attachment_preview: { label: 'Attachments', remove: 'Remove attachment' } } },
+      harness: { workspace: { composer: { reference: { removeChip: 'Remove {label}' } } } },
     });
     translate.setDefaultLang('en');
     translate.use('en');
@@ -333,7 +335,7 @@ describe('DcfHarnessChatAttachmentPreviewComponent', () => {
     const removed: string[] = [];
     fixture.componentInstance.remove.subscribe((id) => removed.push(id));
     const button = removeButton(fixture);
-    expect(button.getAttribute('aria-label')).toBe('Remove attachment');
+    expect(button.getAttribute('aria-label')).toBe('Remove remove.txt');
     button.click();
     expect(removed).toEqual(['remove-me']);
   });
@@ -428,7 +430,7 @@ describe('DcfHarnessChatAttachmentPreviewComponent', () => {
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
     const fixture = mount({ attachments: [IMAGE] });
     expect(element(fixture).querySelector('section')?.getAttribute('aria-label')).toBe('Attachments');
-    expect(removeButton(fixture).getAttribute('aria-label')).toBe('Remove attachment');
+    expect(removeButton(fixture).getAttribute('aria-label')).toBe('Remove photo.png');
     fixture.componentRef.setInput('ariaLabel', 'Files attached to this message');
     fixture.detectChanges();
     expect(element(fixture).querySelector('section')?.getAttribute('aria-label')).toBe(
@@ -443,6 +445,7 @@ describe('DcfHarnessChatAttachmentPreviewComponent', () => {
     const fixture = mount({ attachments: [IMAGE, FILE] });
     for (const button of Array.from(element(fixture).querySelectorAll('button')) as HTMLButtonElement[]) {
       compiledOutline(button);
+      expect(button.className).toContain('focus-visible:outline-solid');
       expect(button.classList.contains('min-h-6')).toBe(true);
       expect(button.classList.contains('min-w-6')).toBe(true);
     }

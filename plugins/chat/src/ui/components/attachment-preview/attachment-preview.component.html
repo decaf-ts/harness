@@ -35,8 +35,8 @@
             <ngx-decaf-button
               [className]="resolvedTheme().pillRemove"
               [unstyled]="true"
-              [aria-label]="'component.agent.attachment_preview.remove' | translate"
-              [attr.title]="'component.agent.attachment_preview.remove' | translate"
+              [aria-label]="'harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }"
+              [attr.title]="'harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }"
               data-action="remove"
               (clickEvent)="removeAttachment(attachment.id)"
             >
@@ -87,8 +87,8 @@
             <ngx-decaf-button
               [className]="resolvedTheme().removeButton"
               [unstyled]="true"
-              [aria-label]="'component.agent.attachment_preview.remove' | translate"
-              [attr.title]="'component.agent.attachment_preview.remove' | translate"
+              [aria-label]="'harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }"
+              [attr.title]="'harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }"
               data-action="remove"
               (clickEvent)="removeAttachment(attachment.id)"
             >

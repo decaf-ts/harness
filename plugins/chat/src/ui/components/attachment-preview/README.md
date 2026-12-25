@@ -33,7 +33,9 @@ import { DcfHarnessChatAttachmentPreviewComponent } from '@decaf-ts/harness-chat
 
 ## Translation keys
 
-The English and Portuguese catalogs define `component.agent.attachment_preview.label` and `component.agent.attachment_preview.remove`.
+The English and Portuguese catalogs define `component.agent.attachment_preview.label`; each remove
+button is named with its file through `harness.workspace.composer.reference.removeChip` (`Remove
+{label}` / `Remover {label}`), and has a `focus-visible:outline-solid` ring.
 
 ## Theme
 
