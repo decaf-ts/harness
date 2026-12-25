@@ -307,7 +307,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   readonly enableDarkMode = input(true);
   /** Registered workspace whose files are shown, or `null`. */
   readonly workspaceId = input<string | null>(null);
-  /** Absolute root path of the workspace, shown in the header and used for copy path. */
+  /** Absolute root path of the workspace; the root row carries it as its tooltip and copy path uses it. */
   readonly workspacePath = input("");
   /** Discovered default editor id of the workspace, or `null`. */
   readonly defaultEditor = input<string | null>(null);
@@ -540,12 +540,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   protected readonly rootName = computed(() => {
     const path = (this.workspacePath() || this.workspaceId() || "").replace(/[\\/]+$/u, "");
     return path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
-  });
-  /** Workspace path split into subdued folders and the last segment. */
-  protected readonly pathParts = computed(() => {
-    const path = this.workspacePath() || this.workspaceId() || "";
-    const index = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-    return { prefix: path.slice(0, index + 1), leaf: path.slice(index + 1) };
   });
   /** Watched directories: the root and every expanded directory in tree order, at most 64. */
   private readonly watchedDirs = computed<readonly string[]>(() => {

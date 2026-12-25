@@ -802,7 +802,10 @@ describe("HarnessWorkspaceFilesTab header, reload and live refresh", () => {
     entriesFixture(transport, { ".": [] });
     const fixture = mount({ workspaceId: "w1", workspacePath: "/home/dev/ws" });
     await flush(fixture);
-    expect(byTestId(fixture, "workspace-files-path")?.textContent).toContain("ws");
+    expect(byTestId(fixture, "workspace-files-path")).toBeNull();
+    expect(
+      byTestId(fixture, "workspace-files-root")?.querySelector('[title="/home/dev/ws"]')?.textContent
+    ).toBe("ws");
     const html = byTestId(fixture, "workspace-files-header")!.innerHTML;
     const order = [
       'data-testid="workspace-files-search"',

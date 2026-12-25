@@ -189,13 +189,6 @@
     </p>
   }
 
-  @if (headerShown() && workspaceId()) {
-    <p [class]="theme.pathLine" [attr.title]="workspacePath()" data-testid="workspace-files-path">
-      <span [class]="theme.pathPrefix">{{ pathParts().prefix }}</span>
-      <span [class]="theme.pathLeaf">{{ pathParts().leaf }}</span>
-    </p>
-  }
-
   @if (alertMessage(); as alert) {
     <div [class]="theme.alert" role="alert" data-testid="workspace-files-alert">
       <span [class]="theme.alertText">{{ alert.actionKey | translate }}: {{ alert.reason }}</span>

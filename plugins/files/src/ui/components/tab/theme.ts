@@ -45,9 +45,6 @@ export interface IHarnessWorkspaceFilesTabTheme {
   readonly treeList: string;
   readonly treeSublist: string;
   readonly treeItem: string;
-  readonly pathLeaf: string;
-  readonly pathPrefix: string;
-  readonly pathLine: string;
   readonly appButton: string;
   readonly appRow: string;
   readonly copied: string;
@@ -163,9 +160,6 @@ export const harnessWorkspaceFilesTabTheme = {
   appRow: 'flex items-center gap-1',
   appButton:
     'flex min-h-7 min-w-0 flex-1 cursor-pointer items-center truncate rounded border-0 bg-transparent px-2 text-left text-sm text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] dark:text-[var(--dcf-harness-fg)]',
-  pathLine: 'm-0 flex min-w-0 shrink-0 overflow-hidden whitespace-nowrap px-2 py-1 text-xs',
-  pathPrefix: 'min-w-0 truncate text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
-  pathLeaf: 'shrink-0 font-medium text-[var(--dcf-harness-fg)] dark:text-[var(--dcf-harness-fg)]',
   linkMark: 'ml-auto shrink-0 text-gray-500 dark:text-gray-400',
   treeItem: 'm-0 p-0',
   row: 'text-sm flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent pr-2 pl-[calc(var(--dcf-files-level,0)*22px+6px)] text-left font-[inherit] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
