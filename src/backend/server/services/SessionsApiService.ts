@@ -30,6 +30,7 @@ import type { AttachmentService } from "../../core/attachment/AttachmentService"
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { ILastUsedModels } from "../../../shared/session/lastUsed";
 import { LastUsedModel } from "../models/LastUsedModel";
+import type { GoalRef, GoalView } from "../../../shared/goal";
 
 /**
  * @description Input accepted by `POST /sessions`
@@ -161,6 +162,25 @@ export interface CancelTurnResult {
 }
 
 /**
+ * @description Compare-and-set reference of a goal mutation request
+ * @interface GoalRefBody
+ * @category Server
+ */
+export interface GoalRefBody {
+  id?: string;
+  revision?: number;
+}
+
+/**
+ * @description Body of a goal objective edit request
+ * @interface GoalEditBody
+ * @category Server
+ */
+export interface GoalEditBody extends GoalRefBody {
+  objective?: string;
+}
+
+/**
  * @description Server-side session facade
  * @summary Controllers never touch the log or the agent loop directly; this
  * service owns session creation, reads, event history, and message
@@ -224,6 +244,11 @@ export class SessionsApiService extends Service {
    */
   private workspaces(): WorkspaceRegistry {
     return Service.get<WorkspaceRegistry>("harness-workspace-registry");
+  }
+
+  /** The goal service of the live runtime. */
+  private goals(): GoalService {
+    return Service.get<GoalService>("harness-goals");
   }
 
   /**
@@ -642,6 +667,136 @@ export class SessionsApiService extends Service {
     const events = await this.sessions.history(sessionId, ...args);
     log.debug(`Read ${events.length} event(s) for session "${sessionId}"`);
     return events;
+  }
+
+  /**
+   * @description Read the current goal of a session
+   * @summary Validates the session (404 when unknown) and returns the durable
+   * goal snapshot with its process-local activation, or `null` when no goal is
+   * current.
+   * @param {string} sessionId - the session to read.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<GoalView | null>} the current goal, or `null`.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async getGoal(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<GoalView | null> {
+    const { log } = (await this.logCtx(args, "getGoal", true)).for(this.getGoal);
+    await this.get(sessionId, ...args);
+    const goal = await this.goals().get(sessionId, ...args);
+    log.debug(`Read the goal of harness session "${sessionId}"`);
+    return goal ?? null;
+  }
+
+  /**
+   * @description Replace the objective of the current goal
+   * @param {string} sessionId - the session whose goal changes.
+   * @param {GoalEditBody} body - compare-and-set reference and replacement objective.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<GoalView>} the updated goal.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async editGoal(
+    sessionId: string,
+    body: GoalEditBody = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<GoalView> {
+    const { log } = (await this.logCtx(args, "editGoal", true)).for(this.editGoal);
+    await this.get(sessionId, ...args);
+    const goal = await this.goals().edit(
+      sessionId,
+      this.goalRefOf(body),
+      { objective: typeof body?.objective === "string" ? body.objective : "" },
+      ...args
+    );
+    log.debug(`Edited the goal of harness session "${sessionId}"`);
+    return goal;
+  }
+
+  /**
+   * @description Pause the current goal
+   * @param {string} sessionId - the session whose goal changes.
+   * @param {GoalRefBody} body - compare-and-set reference.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<GoalView>} the paused goal.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async pauseGoal(
+    sessionId: string,
+    body: GoalRefBody = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<GoalView> {
+    const { log } = (await this.logCtx(args, "pauseGoal", true)).for(this.pauseGoal);
+    await this.get(sessionId, ...args);
+    const goal = await this.goals().pause(sessionId, this.goalRefOf(body), ...args);
+    log.debug(`Paused the goal of harness session "${sessionId}"`);
+    return goal;
+  }
+
+  /**
+   * @description Resume the current goal
+   * @param {string} sessionId - the session whose goal changes.
+   * @param {GoalRefBody} body - compare-and-set reference.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<GoalView>} the resumed goal.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async resumeGoal(
+    sessionId: string,
+    body: GoalRefBody = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<GoalView> {
+    const { log } = (await this.logCtx(args, "resumeGoal", true)).for(this.resumeGoal);
+    await this.get(sessionId, ...args);
+    const goal = await this.goals().resume(sessionId, this.goalRefOf(body), ...args);
+    log.debug(`Resumed the goal of harness session "${sessionId}"`);
+    return goal;
+  }
+
+  /**
+   * @description Clear the current goal with a tombstone
+   * @param {string} sessionId - the session whose goal changes.
+   * @param {GoalRefBody} body - compare-and-set reference.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<GoalRef>} the clear tombstone reference.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async clearGoal(
+    sessionId: string,
+    body: GoalRefBody = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<GoalRef> {
+    const { log } = (await this.logCtx(args, "clearGoal", true)).for(this.clearGoal);
+    await this.get(sessionId, ...args);
+    const cleared = await this.goals().clear(sessionId, this.goalRefOf(body), ...args);
+    log.debug(`Cleared the goal of harness session "${sessionId}"`);
+    return cleared;
+  }
+
+  /** Validate the compare-and-set reference of a goal mutation body. */
+  private goalRefOf(body: GoalRefBody | undefined): GoalRef {
+    const id = typeof body?.id === "string" ? body.id.trim() : "";
+    const revision = body?.revision;
+    if (
+      !id ||
+      typeof revision !== "number" ||
+      !Number.isSafeInteger(revision) ||
+      revision < 1
+    ) {
+      throw new HarnessError(
+        "A goal mutation requires the current goal id and revision",
+        "ValidationError",
+        400
+      );
+    }
+    return { id, revision };
   }
 
   /**
@@ -1106,7 +1261,7 @@ export class SessionsApiService extends Service {
       cancelled = true;
     }
     if (stopped) {
-      void this.pauseGoal(sessionId, log, ...args);
+      void this.pauseStoppedGoal(sessionId, log, ...args);
       await this.sessions
         .cancelDelegatedTurns(sessionId, normalizedReason, ...args)
         .catch((error: unknown) =>
@@ -1122,13 +1277,13 @@ export class SessionsApiService extends Service {
   }
 
   /** Pauses the goal of a stopped session: it goes on only when the user resumes it. Best effort. */
-  private async pauseGoal(
+  private async pauseStoppedGoal(
     sessionId: string,
     log: { warn: (message: string, error?: any) => void },
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     try {
-      const goals = Service.get<GoalService>("harness-goals");
+      const goals = this.goals();
       const goal = await goals.get(sessionId, ...args);
       if (goal?.phase !== "active") return;
       await goals.pause(

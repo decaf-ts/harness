@@ -34,10 +34,13 @@ import {
   type EnqueuedMessage,
   type ForkSessionBody,
   type ForkSessionView,
+  type GoalEditBody,
+  type GoalRefBody,
   type SessionActivity,
   type SessionContextView,
   type SetSessionContextBody,
 } from "../services/SessionsApiService";
+import type { GoalRef, GoalView } from "../../../shared/goal";
 import type { SessionGraphSignal } from "../../core/session/graphInvolvement";
 import { CommandDispatcherService } from "../services/CommandDispatcherService";
 import { SessionExportService } from "../services/SessionExportService";
@@ -326,6 +329,86 @@ export class SessionsController {
   @Get(":id/events")
   events(@Param("id") id: string): Promise<SessionEvent[]> {
     return this.sessions.events(id, this.context);
+  }
+
+  /**
+   * @description Read the current goal of a session
+   * @param {string} id - the session id.
+   * @return {Promise<GoalView | null>} the current goal with its activation, or `null`.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get(":id/goal")
+  getGoal(@Param("id") id: string): Promise<GoalView | null> {
+    return this.sessions.getGoal(id, this.context);
+  }
+
+  /**
+   * @description Replace the objective of the current goal
+   * @param {string} id - the session id.
+   * @param {GoalEditBody} body - compare-and-set reference and replacement objective.
+   * @return {Promise<GoalView>} the updated goal.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/goal/edit")
+  @HttpCode(200)
+  editGoal(
+    @Param("id") id: string,
+    @Body() body: GoalEditBody = {}
+  ): Promise<GoalView> {
+    return this.sessions.editGoal(id, body ?? {}, this.context);
+  }
+
+  /**
+   * @description Pause the current goal
+   * @param {string} id - the session id.
+   * @param {GoalRefBody} body - compare-and-set reference.
+   * @return {Promise<GoalView>} the paused goal.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/goal/pause")
+  @HttpCode(200)
+  pauseGoal(
+    @Param("id") id: string,
+    @Body() body: GoalRefBody = {}
+  ): Promise<GoalView> {
+    return this.sessions.pauseGoal(id, body ?? {}, this.context);
+  }
+
+  /**
+   * @description Resume the current goal
+   * @param {string} id - the session id.
+   * @param {GoalRefBody} body - compare-and-set reference.
+   * @return {Promise<GoalView>} the resumed goal.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/goal/resume")
+  @HttpCode(200)
+  resumeGoal(
+    @Param("id") id: string,
+    @Body() body: GoalRefBody = {}
+  ): Promise<GoalView> {
+    return this.sessions.resumeGoal(id, body ?? {}, this.context);
+  }
+
+  /**
+   * @description Clear the current goal with a tombstone
+   * @param {string} id - the session id.
+   * @param {GoalRefBody} body - compare-and-set reference.
+   * @return {Promise<GoalRef>} the clear tombstone reference.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/goal/clear")
+  @HttpCode(200)
+  clearGoal(
+    @Param("id") id: string,
+    @Body() body: GoalRefBody = {}
+  ): Promise<GoalRef> {
+    return this.sessions.clearGoal(id, body ?? {}, this.context);
   }
 
   /**

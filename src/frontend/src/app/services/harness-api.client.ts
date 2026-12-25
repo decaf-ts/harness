@@ -36,6 +36,8 @@ import type {
   CommandExecution,
   CommandSubmitAttachment,
   FeedbackCategory,
+  GoalRef,
+  GoalView,
   LlmProviderDescriptor,
   SkillCatalogEntry,
   SkillSourceView,
@@ -1798,6 +1800,57 @@ export class HarnessApiClient {
     );
   }
 
+  /** Read the current goal of a session with its activation, or `null`. */
+  async goal(sessionId: string): Promise<GoalView | null> {
+    const goal = await this.goalRequest<GoalView | null>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}/goal`,
+      undefined,
+      true,
+    );
+    return goal && typeof goal === "object" ? goal : null;
+  }
+
+  /** Replace the current goal's objective, compare-and-set on `ref`. */
+  async editGoal(
+    sessionId: string,
+    ref: GoalRef,
+    objective: string,
+  ): Promise<GoalView> {
+    return this.goalRequest<GoalView>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/goal/edit`,
+      { ...ref, objective },
+    );
+  }
+
+  /** Pause the current goal, compare-and-set on `ref`. */
+  async pauseGoal(sessionId: string, ref: GoalRef): Promise<GoalView> {
+    return this.goalRequest<GoalView>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/goal/pause`,
+      { ...ref },
+    );
+  }
+
+  /** Resume the current goal, compare-and-set on `ref`. */
+  async resumeGoal(sessionId: string, ref: GoalRef): Promise<GoalView> {
+    return this.goalRequest<GoalView>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/goal/resume`,
+      { ...ref },
+    );
+  }
+
+  /** Clear the current goal with a tombstone, compare-and-set on `ref`. */
+  async clearGoal(sessionId: string, ref: GoalRef): Promise<GoalRef> {
+    return this.goalRequest<GoalRef>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/goal/clear`,
+      { ...ref },
+    );
+  }
+
   /** Replace a session's stored settings object through `POST /sessions/:id/settings`. */
   async setSessionSettings(
     sessionId: string,
@@ -3014,6 +3067,26 @@ export class HarnessApiClient {
     }
     const detail = error instanceof Error ? error.message : String(error);
     return new HarnessError(`${message}: ${detail}`, "HarnessClientError", 500);
+  }
+
+  /** Goal calls keep only the server message (with its reason), which the strip shows inline. */
+  private async goalRequest<T>(
+    method: "GET" | "POST",
+    path: string,
+    body?: unknown,
+    quiet = false,
+  ): Promise<T> {
+    try {
+      return await this.request<T>(method, path, body, quiet ? { quiet: true } : undefined);
+    } catch (error) {
+      if (error instanceof HarnessError) {
+        const match = /Harness REST [A-Z]+ .* failed: ([\s\S]*) \(HTTP \d+\)$/.exec(
+          error.message,
+        );
+        if (match) throw new HarnessError(match[1], error.name, error.code);
+      }
+      throw error;
+    }
   }
 }
 

@@ -14,6 +14,7 @@ export * from "./constants";
 export * from "./commands";
 export * from "./live";
 export * from "./notices";
+export * from "./goal";
 export * from "./session/models";
 export type * from "./session/lastUsed";
 export * from "./session/projections";

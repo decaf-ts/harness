@@ -6,6 +6,7 @@
  * provides {@link HARNESS_WORKSPACE_API} bound to its own client (for example with `useExisting`).
  */
 import type { ILastUsedModels } from '@decaf-ts/harness/shared';
+import type { GoalRef, GoalView } from '@decaf-ts/harness/shared';
 import { InjectionToken } from '@angular/core';
 import type {
   TerminalApprovalDecision,
@@ -200,6 +201,16 @@ export interface HarnessWorkspaceApi {
   getSession(sessionId: string): Promise<HarnessSession>;
   /** Read a session's durable event history. */
   history(sessionId: string): Promise<HarnessSessionEvent[]>;
+  /** Read the current goal of a session with its process-local activation, or `null`. */
+  goal(sessionId: string): Promise<GoalView | null>;
+  /** Replace the current goal's objective, compare-and-set on `ref`. */
+  editGoal(sessionId: string, ref: GoalRef, objective: string): Promise<GoalView>;
+  /** Pause the current goal, compare-and-set on `ref`. */
+  pauseGoal(sessionId: string, ref: GoalRef): Promise<GoalView>;
+  /** Resume the current goal, compare-and-set on `ref`. */
+  resumeGoal(sessionId: string, ref: GoalRef): Promise<GoalView>;
+  /** Clear the current goal with a tombstone, compare-and-set on `ref`. */
+  clearGoal(sessionId: string, ref: GoalRef): Promise<GoalRef>;
   /** Replace the session's stored settings object through `POST /sessions/:id/settings`. */
   setSessionSettings(sessionId: string, settings: Record<string, unknown>): Promise<void>;
   /** Whether a plugin id is enabled. */

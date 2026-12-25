@@ -1,6 +1,23 @@
 /**
  * Domain types for persisted same-session goals.
  */
+import type {
+  GoalId,
+  GoalRef,
+  GoalSnapshot,
+  GoalView,
+} from "../../../shared/goal";
+
+export type {
+  GoalActivation,
+  GoalBlockReason,
+  GoalId,
+  GoalPhase,
+  GoalProjection,
+  GoalRef,
+  GoalSnapshot,
+  GoalView,
+} from "../../../shared/goal";
 
 /** Durable session event carrying one whole-value goal mutation or clear tombstone. */
 export const GOAL_CHANGE_EVENT = "goal/change";
@@ -13,35 +30,6 @@ export const GOAL_CHANGE_VERSION = 1 as const;
 
 /** Default round cap applied when a create request omits its own. */
 export const DEFAULT_MAX_GOAL_ROUNDS = 256;
-
-/** Identifies one goal across its durable revisions. */
-export type GoalId = string;
-
-/** Compare-and-set identity for one exact goal revision. */
-export interface GoalRef {
-  id: GoalId;
-  revision: number;
-}
-
-/** Durable lifecycle phase. Activation is process-local and separate. */
-export type GoalPhase = "active" | "paused" | "blocked" | "complete";
-
-/** Whether this live process may automatically continue an active goal. */
-export type GoalActivation = "armed" | "disarmed";
-
-/** Machine-routable and human-readable explanation for a blocked goal. */
-export interface GoalBlockReason {
-  code: string;
-  message: string;
-}
-
-/** Full durable goal state written by every non-clear mutation. */
-export interface GoalSnapshot extends GoalRef {
-  objective: string;
-  phase: GoalPhase;
-  blockedReason?: GoalBlockReason;
-  maxGoalRounds: number;
-}
 
 /** Goal state-changing verbs recorded in the durable change. */
 export type GoalOperation =
@@ -83,22 +71,6 @@ export interface GoalClearChange {
 
 /** Durable change union carried by the `goal/change` session event. */
 export type GoalChange = GoalSnapshotChange | GoalClearChange;
-
-/** Current durable goal projection including admitted-round counters. */
-export interface GoalProjection {
-  goal: GoalSnapshot;
-  roundsStarted: number;
-  createdAt: number;
-  updatedAt: number;
-}
-
-/** Detached live goal view, including process-local activation. */
-export interface GoalView extends GoalSnapshot {
-  roundsStarted: number;
-  createdAt: number;
-  updatedAt: number;
-  activation: GoalActivation;
-}
 
 /** Live notification after one durable goal mutation commits. */
 export interface GoalChanged {
