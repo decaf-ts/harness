@@ -352,8 +352,9 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
 
   /**
    * @description Whether user-authored text contains file/folder/skill references
-   * @summary Only user-authored text renders inline reference chips — both for structured
-   * text parts and for the plain `content` fallback of a message without parts; assistant
+   * @summary Only user-authored text renders inline references — both for structured
+   * text parts and for the plain `content` fallback of a message without parts; file
+   * and folder mentions are typed coloured links and a skill stays a pill. Assistant
    * text is left as prose so a model that quotes `@path` is not mistaken for a real
    * workspace reference.
    * @param {string} text The message text.

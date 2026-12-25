@@ -22,19 +22,23 @@ import { chatReferenceTextTheme } from './theme';
 import type { IChatReferenceTextTheme } from './theme';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessSkillPreviewService } from '../../services/harness-skill-preview.service';
+import { DcfHarnessComposerInsertService } from '@harness/ui';
 import { parseReferenceTokens, type ReferenceChipToken, type ReferenceToken } from './reference-tokens';
 
 /**
  * @description Render user-authored text with inline file, folder and skill references
- * @summary Splits a user message into plain text runs and reference chips so a
- * `@relative/path`, a `@folder/`, or a `/skill` mention is visually distinct from
- * surrounding prose. File and folder chips are non-interactive labels. A skill chip
- * whose exact name is a catalog skill with a path, when the `AGENT_SKILL_TRANSPORT`
- * and `AGENT_SKILL_PREVIEW_OPENER` tokens are provided, is an `ngx-decaf-button` (a
- * native button) that asks the shell to open the skill source preview; every other
- * skill chip (unknown, without a path, or without the tokens) stays a plain label.
- * The original spelling is exposed as the title and accessible name so the exact
- * referenced path survives truncation.
+ * @summary Splits a user message into plain text runs and reference links. A
+ * `@relative/path` or `@folder/` mention is drawn as the typed coloured link (quoted
+ * `@"my docs/a.md"` keeps its quotes), in the message font and the brand-primary shade
+ * token, with no pill, border or icon; a long path wraps. A file mention is a native
+ * button that opens the file in the Files tab through the composer insert service,
+ * with hover underline and a visible focus ring; a folder mention stays coloured text.
+ * A `/skill` token keeps the existing pill: a skill whose exact name is a catalog skill
+ * with a path, when the `AGENT_SKILL_TRANSPORT` and `AGENT_SKILL_PREVIEW_OPENER` tokens
+ * are provided, is an `ngx-decaf-button` (a native button) that asks the shell to open
+ * the skill source preview; every other skill pill (unknown, without a path, or without
+ * the tokens) stays a plain label. The original spelling is exposed as the title and
+ * accessible name so the exact referenced path survives truncation.
  * @class DcfHarnessChatReferenceTextComponent
  * @example
  * ```html
@@ -56,6 +60,7 @@ export class DcfHarnessChatReferenceTextComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly skillPreview = inject(DcfHarnessSkillPreviewService);
+  private readonly composerInsert = inject(DcfHarnessComposerInsertService, { optional: true });
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
@@ -114,5 +119,18 @@ export class DcfHarnessChatReferenceTextComponent implements IDecafComponent {
    */
   openSkill(name: string): void {
     this.skillPreview.open(name);
+  }
+
+  /**
+   * @description Open one sent file mention in the Files tab
+   * @summary Only file mentions open; a folder mention stays plain coloured text and asks
+   * nothing of the shell. The opener is the host's registered file opener on
+   * {@link DcfHarnessComposerInsertService}; without one the click is a no-op.
+   * @param {ReferenceChipToken} token - Parsed mention token.
+   * @return {void}
+   */
+  protected openReference(token: ReferenceChipToken): void {
+    if (token.reference !== 'file') return;
+    this.composerInsert?.openFile(token.value);
   }
 }

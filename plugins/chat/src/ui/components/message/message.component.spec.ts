@@ -438,7 +438,7 @@ describe('DcfHarnessChatMessageComponent', () => {
     ]);
   });
 
-  it('[C34] renders a /name reference in a user message content as a skill chip and leaves assistant text plain', () => {
+  it('[C34] renders a /name reference in a user message content as a skill chip, file mentions as links, and leaves assistant text plain', () => {
     const user = mount({ role: 'user', content: '/review-pr now' });
     const host = element(user);
     expect(host.querySelector('[data-slot="text"] ngx-decaf-harness-chat-reference-text')).not.toBeNull();
@@ -448,10 +448,21 @@ describe('DcfHarnessChatMessageComponent', () => {
     user.destroy();
 
     const files = mount({ role: 'user', content: 'look at @README.md and @src/agent/' });
-    const kinds = Array.from(
-      element(files).querySelectorAll('[data-slot="chip"]')
-    ).map((chip) => chip.getAttribute('data-reference-kind'));
-    expect(kinds).toEqual(['file', 'folder']);
+    const rendered = element(files);
+    expect(
+      Array.from(rendered.querySelectorAll('[data-slot="chip"]')).map((chip) =>
+        chip.getAttribute('data-reference-kind')
+      )
+    ).toEqual([]);
+    expect(
+      Array.from(rendered.querySelectorAll('[data-slot="link"]')).map((link) => [
+        link.getAttribute('data-reference-kind'),
+        link.textContent?.trim(),
+      ])
+    ).toEqual([
+      ['file', '@README.md'],
+      ['folder', '@src/agent/'],
+    ]);
     files.destroy();
 
     const assistant = mount({ role: 'assistant', content: '/review-pr now' });

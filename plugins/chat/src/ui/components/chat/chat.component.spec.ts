@@ -154,6 +154,24 @@ describe('DcfHarnessChatComponent with any host', () => {
     expect(chat.host.sendMessage).toHaveBeenCalledWith('hello', [], false);
   });
 
+  it('draws a queued mention as the same coloured link and opens its file', async () => {
+    const insert = TestBed.inject(DcfHarnessComposerInsertService);
+    const open = vi.fn();
+    const dispose = insert.registerFileOpener(open);
+    try {
+      chat.host.queued.set([{ id: 'q1', text: 'see @README.md and @src/wiki/' }]);
+      await chat.flush();
+      const bubble = root().querySelector('[data-testid="workspace-queued-message"]')!;
+      const rendered = Array.from(bubble.querySelectorAll<HTMLElement>('[data-slot="link"]'));
+
+      expect(rendered.map((link) => link.textContent?.trim())).toEqual(['@README.md', '@src/wiki/']);
+      rendered[0]!.click();
+      expect(open).toHaveBeenCalledWith('README.md');
+    } finally {
+      dispose();
+    }
+  });
+
   it('resumes following after a composer send', async () => {
     const follow = vi.spyOn(conversation(), 'followLatest');
     chat.type('hello');

@@ -4,6 +4,7 @@ import { ElementRef, isSignal, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { provideTranslateService } from '@ngx-translate/core';
+import { DcfHarnessComposerInsertService } from '@harness/ui';
 
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessChatReferenceTextComponent } from './reference-text.component';
@@ -34,6 +35,10 @@ function element(fixture: ComponentFixture<DcfHarnessChatReferenceTextComponent>
 
 function chips(fixture: ComponentFixture<DcfHarnessChatReferenceTextComponent>): HTMLElement[] {
   return Array.from(element(fixture).querySelectorAll('[data-slot="chip"]')) as HTMLElement[];
+}
+
+function links(fixture: ComponentFixture<DcfHarnessChatReferenceTextComponent>): HTMLElement[] {
+  return Array.from(element(fixture).querySelectorAll('[data-slot="link"]')) as HTMLElement[];
 }
 
 /**
@@ -146,44 +151,99 @@ describe('DcfHarnessChatReferenceTextComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('renders one chip per reference with its kind, raw title and accessible name', () => {
+  it('renders file and folder mentions as typed coloured links and keeps skills as pills', () => {
     const fixture = mount({ text: 'Read @README.md and @src/agent/ then run /summarize' });
-    const rendered = chips(fixture);
+    const rendered = links(fixture);
 
-    expect(rendered).toHaveLength(3);
-    expect(rendered.map((chip) => chip.getAttribute('data-reference-kind'))).toEqual(['file', 'folder', 'skill']);
-    expect(rendered.map((chip) => chip.getAttribute('title'))).toEqual(['@README.md', '@src/agent/', '/summarize']);
-    expect(rendered.map((chip) => chip.getAttribute('aria-label'))).toEqual([
-      '@README.md',
-      '@src/agent/',
-      '/summarize',
-    ]);
-    expect(rendered.map((chip) => chip.querySelector('[data-slot="label"]')?.textContent?.trim())).toEqual(
-      ['README.md', 'agent', '/summarize']
-    );
-    expect(rendered[0].className).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
-    expect(rendered[1].className).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
-    expect(rendered[2].className).toContain('text-[var(--dcf-harness-fg)]');
+    expect(rendered).toHaveLength(2);
+    expect(rendered.map((link) => link.textContent?.trim())).toEqual(['@README.md', '@src/agent/']);
+    expect(rendered.map((link) => link.getAttribute('data-reference-kind'))).toEqual(['file', 'folder']);
+    expect(rendered.map((link) => link.getAttribute('title'))).toEqual(['@README.md', '@src/agent/']);
+    for (const link of rendered) {
+      const classes = link.className.split(/\s+/).filter(Boolean);
+      expect(link.className).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
+      expect(classes).not.toContain('border');
+      expect(
+        classes.some(
+          (name) =>
+            name === 'font-mono' ||
+            (name.startsWith('bg-') && name !== 'bg-transparent') ||
+            name.startsWith('px-') ||
+            name.startsWith('py-') ||
+            name === 'rounded-md'
+        )
+      ).toBe(false);
+      expect(link.querySelector('ngx-decaf-harness-chat-icon')).toBeNull();
+    }
+    const skill = chips(fixture);
+    expect(skill).toHaveLength(1);
+    expect(skill[0].getAttribute('data-reference-kind')).toBe('skill');
+    expect(skill[0].textContent).toContain('/summarize');
+    expect(skill[0].className).toContain('font-mono');
   });
 
-  it('renders the kind icon through DcfHarnessChatIconComponent', () => {
+  it('draws no icon on a file mention and keeps the skill icon', () => {
     const fixture = mount({ text: 'Read @README.md and @src/agent/ then run /summarize' });
     const icons = fixture.debugElement.queryAll(By.directive(DcfHarnessChatIconComponent));
 
     expect(icons.map((icon) => (icon.componentInstance as DcfHarnessChatIconComponent).name())).toEqual([
-      'file',
-      'file',
       'sparkles',
     ]);
   });
 
-  it('renders every theme slot and every chips key through the DOM', () => {
+  it('opens a file mention by click and keyboard, and does not open a folder mention', () => {
+    const insert = TestBed.inject(DcfHarnessComposerInsertService);
+    const open = vi.fn();
+    const dispose = insert.registerFileOpener(open);
+    try {
+      const fixture = mount({ text: 'see @README.md and @src/agent/' });
+      const [file, folder] = links(fixture);
+
+      expect(file.tagName).toBe('BUTTON');
+      expect(file.getAttribute('type')).toBe('button');
+      file.click();
+      expect(open).toHaveBeenCalledWith('README.md');
+      folder.click();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(folder.tagName).toBe('SPAN');
+    } finally {
+      dispose();
+    }
+  });
+
+  it('shows a quoted path as typed and opens its file', () => {
+    const insert = TestBed.inject(DcfHarnessComposerInsertService);
+    const open = vi.fn();
+    const dispose = insert.registerFileOpener(open);
+    try {
+      const fixture = mount({ text: 'read @"my docs/a.md" now' });
+      const [link] = links(fixture);
+
+      expect(link.textContent?.trim()).toBe('@"my docs/a.md"');
+      expect(link.getAttribute('data-reference-kind')).toBe('file');
+      link.click();
+      expect(open).toHaveBeenCalledWith('my docs/a.md');
+    } finally {
+      dispose();
+    }
+  });
+
+  it('lets a long mention path wrap and shows hover and focus states', () => {
+    const fixture = mount({ text: `see @src/${'deeply/nested/'.repeat(12)}file.ts now` });
+    const [link] = links(fixture);
+
+    expect(link.className).toContain('wrap-anywhere');
+    expect(link.className).not.toMatch(/(^|\s)(truncate|whitespace-nowrap)(\s|$)/);
+    expect(link.className).toContain('hover:underline');
+    expect(link.className).toMatch(/focus-visible:(underline|outline)/);
+    expect(chatReferenceTextTheme.root).toContain('wrap-anywhere');
+  });
+
+  it('renders every theme slot through the DOM', () => {
     const fixture = mount({ text: 'Read @README.md and @src/agent/ then run /summarize' });
     const host = element(fixture);
-    for (const slot of ['root', 'run', 'chip', 'label'] as const)
+    for (const slot of ['root', 'run', 'link', 'linkAction', 'chip', 'skill', 'label'] as const)
       expectSlotRendered(host, chatReferenceTextTheme[slot], slot);
-    for (const kind of ['file', 'folder', 'skill'] as const)
-      expectSlotRendered(host, chatReferenceTextTheme.chips[kind], `chips.${kind}`);
   });
 
   it('[C18] makes a known skill with a path a button that asks the opener for the preview', async () => {

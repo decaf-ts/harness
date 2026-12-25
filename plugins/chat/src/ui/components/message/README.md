@@ -57,8 +57,9 @@ in `theme.ts`; every presentation class is a palette utility with its `dark:` pa
 When `parts` contains an attachment, the standalone `attachments` list is suppressed to avoid
 duplicate files. When parts are absent, non-empty `content` is shown as a single paragraph; a
 user-role content that carries references (`@path`, `@folder/`, `/skill`) renders through
-`ngx-decaf-harness-chat-reference-text` instead, so file, folder and skill chips show there too, while
-assistant text stays plain. A cyclic tool payload falls back to its string representation
+`ngx-decaf-harness-chat-reference-text` instead, so file and folder mentions show as the typed
+coloured links (opening a file in the Files tab, wrapping long paths) and a skill stays a pill,
+while assistant text stays plain. A cyclic tool payload falls back to its string representation
 instead of throwing.
 
 ## Behavior contracts

@@ -48,6 +48,8 @@ import { DcfHarnessChatConversationComponent } from "../conversation/conversatio
 import { DcfHarnessChatGreetingComponent } from "../greeting/greeting.component";
 import { DcfHarnessChatMessageActionsComponent } from "../message-actions/message-actions.component";
 import { DcfHarnessChatMessageComponent, formatMessageTimestamp } from "../message/message.component";
+import { DcfHarnessChatReferenceTextComponent } from "../reference-text/reference-text.component";
+import { hasReferenceTokens } from "../reference-text/reference-tokens";
 import { DcfHarnessChatModelSelectorComponent } from "../model-selector/model-selector.component";
 import { DcfHarnessChatNavigationComponent } from "../navigation/navigation.component";
 import { DcfHarnessChatRewindDialogComponent } from "../rewind-dialog/rewind-dialog.component";
@@ -140,6 +142,7 @@ function loadWidth(): number | null {
     TerminalQuestionComponent,
     DcfHarnessChatMessageActionsComponent,
     DcfHarnessChatMessageComponent,
+    DcfHarnessChatReferenceTextComponent,
     DcfHarnessChatThinkingMessageComponent,
     DcfHarnessChatComposerComponent,
     DcfHarnessChatIconComponent,
@@ -595,6 +598,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
    * "Send behaviour while busy" preference does not name.
    * @return {Promise<void>}
    */
+  /** Whether user text carries at least one file, folder or skill reference. */
+  protected hasReferences(text: string): boolean {
+    return hasReferenceTokens(text);
+  }
+
   async handleSend(message: string, alternate = false): Promise<void> {
     if (this.host().composerBusy()) return;
     const text = (message ?? "").trim();

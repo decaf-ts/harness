@@ -151,7 +151,13 @@
           }
         }
         @for (entry of host().queued(); track entry.id) {
-          <div [class]="theme.queuedBubble" data-testid="workspace-queued-message" [attr.aria-label]="'harness.workspace.composer.queued' | translate">{{ entry.text }}</div>
+          <div [class]="theme.queuedBubble" data-testid="workspace-queued-message" [attr.aria-label]="'harness.workspace.composer.queued' | translate">
+            @if (hasReferences(entry.text)) {
+              <ngx-decaf-harness-chat-reference-text [text]="entry.text" />
+            } @else {
+              {{ entry.text }}
+            }
+          </div>
         }
         @if (showThinking()) {
           <ngx-decaf-harness-chat-thinking-message [theme]="thinkingTheme" [variant]="'inline'" />

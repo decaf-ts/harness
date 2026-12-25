@@ -220,7 +220,11 @@ Known workspace `@path` tokens in the composer draft are coloured links in the h
 `ngx-decaf-harness-chat-composer`; they make no chip. Editing the text removes them like any word.
 Clicking a file mention still opens it in the Files tab through the file opener registered on
 `DcfHarnessComposerInsertService`; folder mentions are not file tabs. The sent text is unchanged
-(`@path`) and the sent message renders the same mentions with `--dcf-harness-color-brand-primary-shade`.
+(`@path`) and every sent surface that draws it — the user message, history and a queued-message
+row — renders file and folder mentions as the same typed coloured link in
+`--dcf-harness-color-brand-primary-shade`, no chip, with long paths wrapping; clicking or
+activating a sent file mention opens it in the Files tab. A quoted path keeps its quotes as the
+message box shows it. Skill tokens and message attachment chips keep their pill.
 Only paths present in the loaded index or picked from the `@` menu count; an `@unknown` typed by
 hand stays plain text. A draft restored through the controlled `value` (reload or conversation
 switch) gets its colours back once the session index loads:
