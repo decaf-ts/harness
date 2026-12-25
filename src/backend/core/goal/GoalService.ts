@@ -750,14 +750,13 @@ export class GoalService extends Service {
     if (this.hydrated.has(sessionId)) {
       return this.states.get(sessionId) ?? null;
     }
-    let projection: GoalProjection | null = null;
     let events: readonly Pick<SessionEvent, "type" | "payload">[] = [];
     try {
       events = await this.sessionLog().history(sessionId, ...args);
     } catch (error: unknown) {
       if (!(error instanceof SessionNotFoundError)) throw error;
     }
-    projection = this.projectionOfEvents(events);
+    const projection = this.projectionOfEvents(events);
     this.states.set(sessionId, projection);
     this.hydrated.add(sessionId);
     return projection;
