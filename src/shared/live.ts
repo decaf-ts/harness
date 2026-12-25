@@ -30,8 +30,6 @@ export const LIVE_LIMITS = {
   heartbeatMs: 15_000,
   /** Pings with no sign of life before the socket ends. */
   missedPings: 2,
-  /** Bytes written since the page's last sign of life that make a finished write a frame still on its way. */
-  sendingBytes: 256 * 1024,
   /** Longest a socket with writes still leaving reaches with no pong: a slow page, and a page only busy, are let be. */
   sendingGraceMs: 120_000,
   /** Wait for the answer to `probe`. */

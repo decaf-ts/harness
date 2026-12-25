@@ -228,13 +228,14 @@ export class LiveConnection {
   private bytesSinceLife = 0;
   /** Writes handed to the socket whose callback did not run yet. */
   private pendingWrites = 0;
-  /** Last time a write started or finished. */
-  private wroteAt = 0;
+  /** Last time the page gave a sign of life (a frame, a pong, or a write that had to wait). */
+  private lifeAt: number;
 
   constructor(private readonly options: LiveConnectionOptions) {
     const { socket, limits, live } = options;
     this.socket = socket;
     this.limits = limits;
+    this.lifeAt = Date.now();
     this.localPort = options.localPort;
     this.helloTimer = setTimeout(() => this.close(LIVE_CODE.badFrame, "hello did not arrive"), limits.helloMs);
     this.helloTimer.unref();
@@ -260,8 +261,9 @@ export class LiveConnection {
   /**
    * One heartbeat: a page that gave no sign of life since the last pings is gone, unless bytes
    * are still leaving the socket for it. A frame ahead of the ping holds its pong back until the
-   * whole frame arrived, so a socket with a large frame still on its way gets {@link LiveLimits.sendingGraceMs}
-   * since its last write; once that passes it is let go, so a dead page is always ended in bounded time.
+   * whole frame arrived, so a socket with writes still on their way gets {@link LiveLimits.sendingGraceMs}
+   * since its last sign of life; once that passes it is let go, so a dead page is always ended in
+   * bounded time, however small each write is.
    */
   beat(): void {
     if (this.missed >= this.limits.missedPings && !this.sending()) {
@@ -402,11 +404,9 @@ export class LiveConnection {
     let waited = false;
     this.bytesSinceLife += Buffer.byteLength(text);
     this.pendingWrites += 1;
-    this.wroteAt = Date.now();
     this.socket.send(text, (error) => {
       this.pendingWrites -= 1;
       if (error) return;
-      this.wroteAt = Date.now();
       // A write that had to wait and finished shows that the page reads.
       if (waited) this.missed = 0;
       this.written += 1;
@@ -419,13 +419,13 @@ export class LiveConnection {
   private life(): void {
     this.missed = 0;
     this.bytesSinceLife = 0;
+    this.lifeAt = Date.now();
   }
 
-  /** Whether writes since the page's last sign of life are still on their way to it, within the grace. */
+  /** Whether bytes were written since the page's last sign of life, within the grace from that sign. */
   private sending(): boolean {
-    const streaming =
-      this.pendingWrites > 0 || this.bytesSinceLife >= this.limits.sendingBytes;
-    return streaming && Date.now() - this.wroteAt < this.limits.sendingGraceMs;
+    const streaming = this.pendingWrites > 0 || this.bytesSinceLife > 0;
+    return streaming && Date.now() - this.lifeAt < this.limits.sendingGraceMs;
   }
 
   private finish(): void {

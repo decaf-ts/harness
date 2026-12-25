@@ -209,19 +209,26 @@ describe("one connection, many streams", () => {
   });
 
   it("a write that waited and finished counts as a sign of life", () => {
-    links.get("terminal")!.send("x".repeat(LIVE_LIMITS.socketBytes));
-    connection.beat();
-    connection.beat();
-    socket.leave();
-    connection.beat();
-    connection.beat();
-    expect(socket.terminate).not.toHaveBeenCalled();
-    connection.beat();
-    expect(socket.terminate).toHaveBeenCalledTimes(1);
-    expect(socket.ping).toHaveBeenCalledTimes(4);
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      socket.emit("pong");
+      links.get("terminal")!.send("x".repeat(LIVE_LIMITS.socketBytes));
+      connection.beat();
+      connection.beat();
+      socket.leave();
+      now += LIVE_LIMITS.sendingGraceMs;
+      connection.beat();
+      connection.beat();
+      expect(socket.terminate).not.toHaveBeenCalled();
+      connection.beat();
+      expect(socket.terminate).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
-  it("ignores frames after the stream and the socket ended", () => {
+  it("ignores frames after the stream and the socket ended", async () => {
     const terminal = links.get("terminal")!;
     terminal.send("kept");
     terminal.end();
@@ -233,8 +240,15 @@ describe("one connection, many streams", () => {
     ]);
     expect(socket.frames.filter((frame) => frame.t === "end")).toEqual([{ t: "end", id: 1 }]);
     expect(JSON.stringify(socket.frames)).not.toContain("after the end");
+    const lateParams = vi.fn(() => ({}));
+    const lateConnect = vi.fn();
+    live.register({ name: "after", params: lateParams, connect: lateConnect });
     connection.close(1000, "done");
     socket.page({ t: "probe" });
+    socket.page({ t: "open", id: 9, name: "after" });
+    await settled();
+    expect(lateParams).not.toHaveBeenCalled();
+    expect(lateConnect).not.toHaveBeenCalled();
     expect(socket.frames.some((frame) => frame.t === "alive")).toBe(false);
   });
 
@@ -259,7 +273,8 @@ describe("one connection, many streams", () => {
     let now = 1_000_000;
     const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
     try {
-      links.get("terminal")!.send("x".repeat(LIVE_LIMITS.sendingBytes));
+      socket.emit("pong");
+      links.get("terminal")!.send("x".repeat(1024));
       socket.leave();
       for (let n = 0; n < 6; n++) {
         now += LIVE_LIMITS.heartbeatMs;
@@ -275,11 +290,53 @@ describe("one connection, many streams", () => {
     }
   });
 
+  it("does not renew the grace with a small write", () => {
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      socket.held = false;
+      socket.emit("pong");
+      const from = now;
+      let nextBeat = now + LIVE_LIMITS.heartbeatMs;
+      for (let step = 0; step < 500 && !socket.terminate.mock.calls.length; step++) {
+        now += 300;
+        links.get("notices")!.send("n");
+        while (now >= nextBeat) {
+          connection.beat();
+          nextBeat += LIVE_LIMITS.heartbeatMs;
+        }
+      }
+      expect(socket.terminate).toHaveBeenCalledTimes(1);
+      expect(now - from).toBeGreaterThanOrEqual(LIVE_LIMITS.sendingGraceMs);
+      expect(now - from).toBeLessThan(LIVE_LIMITS.sendingGraceMs + LIVE_LIMITS.heartbeatMs + 1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("a pong clears the bytes written since the last sign of life", () => {
+    const now = 1_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      socket.emit("pong");
+      links.get("terminal")!.send("x".repeat(1024));
+      socket.leave();
+      socket.emit("pong");
+      connection.beat();
+      connection.beat();
+      expect(socket.terminate).not.toHaveBeenCalled();
+      connection.beat();
+      expect(socket.terminate).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("gives a socket whose writes are still waiting the same longer limit", () => {
     let now = 1_000_000;
     const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
     try {
-      // Smaller than sendingBytes: the frame waits in the socket.
+      socket.emit("pong");
       links.get("terminal")!.send("x".repeat(LIVE_LIMITS.socketBytes));
       for (let n = 0; n < 6; n++) {
         now += LIVE_LIMITS.heartbeatMs;

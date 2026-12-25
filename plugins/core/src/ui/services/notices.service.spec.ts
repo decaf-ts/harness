@@ -277,13 +277,17 @@ describe("DcfHarnessNoticesService", () => {
     expect(countOf(harness, "/plugins/ui-contributions")).toBe(sectionReads + 1);
   });
 
-  it("tells a listener that subscribes while the stream is open that it is open", async () => {
+  it("does not tell a listener that subscribes while the stream is open, and lets it ask", async () => {
     const service = configure(visibility.doc);
     service.start();
     await vi.advanceTimersByTimeAsync(0);
+    expect(service.isStreamOpen()).toBe(true);
     const late = vi.fn();
     service.onConnected(late);
-    expect(late).toHaveBeenCalledTimes(1);
+    expect(late).not.toHaveBeenCalled();
+    visibility.set("hidden");
+    await vi.advanceTimersByTimeAsync(NOTICE_HIDE_DELAY_MS);
+    expect(service.isStreamOpen()).toBe(false);
   });
 
   it("resyncs only once the stream is really open, including the first connection", async () => {

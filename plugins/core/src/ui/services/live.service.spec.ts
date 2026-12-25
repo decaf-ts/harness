@@ -8,7 +8,7 @@ import { TestBed } from "@angular/core/testing";
 import { LIVE_CODE, LIVE_LIMITS, type HarnessError } from "@decaf-ts/harness/shared";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DcfHarnessLiveService, LIVE_TRANSPORT, type LiveSink } from "./live.service";
+import { DcfHarnessLiveService, LIVE_TRANSPORT, type LiveHandle, type LiveSink } from "./live.service";
 import { DcfHarnessLiveStream } from "./live-stream";
 import { DcfHarnessNoticesStream } from "./notices-stream";
 import { DcfHarnessNoticesService } from "./notices.service";
@@ -374,18 +374,32 @@ describe("DcfHarnessLiveService", () => {
     expect(socket.opens()).toHaveLength(before + 1);
   });
 
-  it("refuses an open whose frame passes 64 KiB, and opens the others", async () => {
+  it("refuses an open whose frame passes 64 KiB after open returns, and opens the others", async () => {
     const live = setup();
     const big = sink();
     const ok = sink();
-    const handle = live.open("a", { big: "x".repeat(LIVE_LIMITS.frameBytes) }, big);
-    const refusal = handle.ready.then(
+    const holder: { handle?: LiveHandle } = {};
+    let refusedInside: boolean | undefined;
+    const screen: LiveSink<number> = {
+      item: () => undefined,
+      ended: (error) => {
+        refusedInside = holder.handle === undefined;
+        big.ended?.(error);
+        holder.handle?.close();
+      },
+    };
+    holder.handle = live.open("a", { big: "x".repeat(LIVE_LIMITS.frameBytes) }, screen);
+    expect(refusedInside).toBeUndefined();
+    expect(big.log).toEqual([]);
+    const refusal = holder.handle.ready.then(
       () => undefined,
       (error: HarnessError) => error.code
     );
     const other = live.open("b", {}, ok);
     const socket = FakeSocket.last.accept();
     expect(socket.opens()).toEqual([{ t: "open", id: 2, name: "b", params: {} }]);
+    await Promise.resolve();
+    expect(refusedInside).toBe(false);
     expect(big.log).toEqual([["ended", 413]]);
     expect(await refusal).toBe(413);
     socket.give({ t: "opened", id: 2 });
@@ -412,6 +426,23 @@ describe("DcfHarnessLiveService", () => {
     socket.cut(LIVE_CODE.token);
     for (let n = 0; n < 10; n++) await Promise.resolve();
     expect(ended).toBe(1);
+  });
+
+  it("a screen that opens again in ready.catch after a refusal does not loop", async () => {
+    const live = setup();
+    let turns = 0;
+    const open = (): void => {
+      turns += 1;
+      if (turns === 500) return;
+      live.open("again", {}, { item: () => undefined }).ready.catch(open);
+    };
+    open();
+    const socket = FakeSocket.last;
+    socket.readyState = 1;
+    socket.onopen?.();
+    socket.cut(LIVE_CODE.token);
+    for (let n = 0; n < 10; n++) await Promise.resolve();
+    expect(turns).toBe(2);
   });
 
   it("clears a pending reopening when the stream closes", () => {
@@ -447,9 +478,9 @@ describe("DcfHarnessLiveService", () => {
     const listeners = new Set<(notice: unknown) => void>();
     const notices = {
       start: vi.fn(),
+      isStreamOpen: () => true,
       onConnected: (listener: () => void) => {
         connected.add(listener);
-        listener();
         return () => void connected.delete(listener);
       },
       onNotice: (listener: (notice: unknown) => void) => {

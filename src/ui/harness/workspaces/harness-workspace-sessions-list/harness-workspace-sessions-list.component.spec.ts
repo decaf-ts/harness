@@ -17,7 +17,8 @@ import { Subject, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
-import { HARNESS_WORKSPACE_NOTICES, HarnessUiApi, HarnessWorkspaceSessionsList } from '@harness/ui';
+import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
+import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessUiApi, HarnessWorkspaceSessionsList } from '@harness/ui';
 import type { SessionSummary, WorkspaceView } from '../../api/types';
 import { createHarnessApi, sessionSummary, workspaceView } from '../../testing/harness-fixtures';
 import type { HarnessApiMethod } from '../../testing/harness-fixtures';
@@ -213,6 +214,46 @@ describe('HarnessWorkspaceSessionsList', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  it('reads the workspaces and sessions once when it mounts while the notice stream is open', async () => {
+    const stream = new ReadableStream<Uint8Array>({ start() {} });
+    vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+      const url = String(input);
+      if (url.includes('/notices/stream')) {
+        return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }
+      if (url.endsWith('/plugins/ui-contributions')) {
+        return new Response(JSON.stringify({ settings: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.endsWith('/plugins')) {
+        return new Response(JSON.stringify([]), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    }));
+    api = createFakeHarnessApi({
+      workspaces: vi.fn(() => of(WORKSPACES)),
+      sessions: vi.fn(() => of(SESSIONS)),
+    });
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [HarnessWorkspaceSessionsList],
+      providers: [
+        ...testProviders(api),
+        mediaProvider(),
+        { provide: HARNESS_UI_API_BASE, useValue: 'http://127.0.0.1:3999' },
+        { provide: HARNESS_WORKSPACE_NOTICES, useExisting: DcfHarnessNoticesService },
+      ],
+    });
+    const notices = TestBed.inject(DcfHarnessNoticesService);
+    notices.start();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(notices.isStreamOpen()).toBe(true);
+    mount({ workspaceId: 'ws-1' });
+    await Promise.resolve();
+    expect(api.workspaces).toHaveBeenCalledTimes(1);
+    expect(api.sessions).toHaveBeenCalledTimes(1);
   });
 
   function mount(inputs: Record<string, unknown> = {}): ComponentFixture<HarnessWorkspaceSessionsList> {

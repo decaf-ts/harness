@@ -26,14 +26,16 @@ export class DcfHarnessNoticesStream extends DcfHarnessLiveStream<void, HarnessN
   protected openSse(_: void, sink: LiveSink<HarnessNotice>, signal: AbortSignal): void {
     const notices = this.injector.get(DcfHarnessNoticesService);
     let again = false;
+    const opened = () => {
+      sink.opened?.(again);
+      again = true;
+    };
     const stops = [
-      notices.onConnected(() => {
-        sink.opened?.(again);
-        again = true;
-      }),
+      notices.onConnected(opened),
       notices.onNotice((notice) => sink.item(notice, {})),
     ];
     signal.addEventListener("abort", () => stops.forEach((stop) => stop()));
+    if (notices.isStreamOpen()) opened();
     notices.start();
   }
 }

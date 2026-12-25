@@ -60,6 +60,8 @@ interface OpenStream {
   /** Openings that ended for reading slowly, in a row. */
   slow: number;
   openedAt: number;
+  /** Whether `ended` already told this stream of the present refusal. */
+  told: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -130,15 +132,25 @@ export class DcfHarnessLiveService {
     });
     // Whoever does not wait for it is told by `ended`.
     ready.catch(() => undefined);
-    const stream: OpenStream = { name, params, sink, resolve, reject, connected: false, slow: 0, openedAt: 0 };
+    const stream: OpenStream = {
+      name,
+      params,
+      sink,
+      resolve,
+      reject,
+      connected: false,
+      slow: 0,
+      openedAt: 0,
+      told: false,
+    };
     this.streams.add(stream);
     this.listen();
     const { refused } = this;
     if (refused) {
       if (this.notifying) {
-        this.forget(stream);
-        stream.reject(refused);
-      } else queueMicrotask(() => this.streams.has(stream) && this.sayRefused(stream, refused));
+        // A screen opening from `ended` of the same refusal is not told again.
+        stream.told = true;
+      } else queueMicrotask(() => this.streams.has(stream) && this.sayLateRefused(stream, refused));
     } else if (this.ready) this.ask(stream);
     else this.connect();
     return { ready, close: () => this.close(stream) };
@@ -147,6 +159,7 @@ export class DcfHarnessLiveService {
   /** Tries to connect now, also after the server refused this page. */
   retry(): void {
     this.refused = null;
+    for (const stream of this.streams) stream.told = false;
     if (this.ready) this.probe();
     else if (!this.socket) this.connect();
   }
@@ -253,6 +266,23 @@ export class DcfHarnessLiveService {
   /** The stream stays in the list: {@link retry} opens it if the server accepts the page then. */
   private sayRefused(stream: OpenStream, error: HarnessError): void {
     stream.reject(error);
+    if (stream.told) return;
+    stream.told = true;
+    this.notifyEnded(stream, error);
+  }
+
+  /**
+   * A stream opened while the server still refuses the page: its `ended` is told, but `ready`
+   * waits for the next try. Rejecting it here would let a screen that opens again from
+   * `ready.catch` spin without time passing.
+   */
+  private sayLateRefused(stream: OpenStream, error: HarnessError): void {
+    if (!this.streams.has(stream) || this.refused !== error || stream.told) return;
+    stream.told = true;
+    this.notifyEnded(stream, error);
+  }
+
+  private notifyEnded(stream: OpenStream, error: HarnessError): void {
     this.notifying = true;
     try {
       tell(() => stream.sink.ended?.(error));
@@ -329,14 +359,14 @@ export class DcfHarnessLiveService {
     const { name, params, last: after } = stream;
     const frame: LiveClientFrame = { t: "open", id, name, params, ...(after !== undefined ? { after } : {}) };
     if (new TextEncoder().encode(JSON.stringify(frame)).byteLength > LIVE_LIMITS.frameBytes) {
-      this.finish(
-        stream,
-        new HarnessError(
-          `The live stream "${name.slice(0, 64)}" asks for more than ${LIVE_LIMITS.frameBytes} bytes in one frame`,
-          "LiveFrameTooLargeError",
-          413
-        )
+      const error = new HarnessError(
+        `The live stream "${name.slice(0, 64)}" asks for more than ${LIVE_LIMITS.frameBytes} bytes in one frame`,
+        "LiveFrameTooLargeError",
+        413
       );
+      queueMicrotask(() => {
+        if (this.streams.has(stream) && stream.id === undefined) this.finish(stream, error);
+      });
       return;
     }
     stream.id = id;
