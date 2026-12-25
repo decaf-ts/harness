@@ -469,6 +469,9 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
   afterEach(() => {
     fixture?.destroy();
     localStorage.clear();
+    // A typed approval token is kept for the tab: without this it reaches the specs that run after in this worker.
+    sessionStorage.clear();
+    delete (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'];
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
   });
