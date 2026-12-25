@@ -152,6 +152,34 @@ describe("DcfHarnessSettingsFormComponent", () => {
     expect(control.invalid).toBe(true);
   });
 
+  it.each([
+    ["a value then cleared", "5", ""],
+    ["a dash only", "", "-"],
+  ])("C25 shows the required error after input events and a blur without change (%s)", async (_name, typed, cleared) => {
+    const model = new NumberFormSpecModel({ approvalTimeoutMs: 30000 });
+    await open({}, 1, model);
+    const input = find<HTMLInputElement>('input[name="approvalTimeoutMs"]')!;
+    const control = formComponent().resolvedFormGroup.get("approvalTimeoutMs")!;
+    const row = rows()[0];
+    const error = (): string | undefined =>
+      row.querySelector('ngx-decaf-field-error, [role="alert"]')?.textContent?.trim();
+
+    if (typed) {
+      input.value = typed;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      fixture.detectChanges();
+    }
+    input.value = cleared;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(control.value).toBeUndefined();
+    expect(control.invalid).toBe(true);
+    await until(() => expect(error()).toBeTruthy());
+  });
+
   it("C24 clears a blank number written without events before the form submits", async () => {
     await open({}, 1, new NumberFormSpecModel());
     const form = formComponent();

@@ -13,7 +13,8 @@ drawn from a decorated model.
 - `fields`: names of the fields to draw, all by default; the groups of the General section draw
   different fields of one model. `gate` goes to the section.
 - Number fields: a blank or spaces-only text (`""`, `"   "`) is cleared to no value when the form
-  mounts, when the field commits and before it submits, so the library's required validator refuses
+  mounts, when a field loses focus (`focusout`, also when the browser sends no `change`), when the field
+  commits and before it submits, so the library's required validator refuses
   it: the error shows under the field and nothing is saved (no fallback to a default). The settings
   models mark their numbers `@required()`, including numbers that have a default. `0` is kept only
   when typed or loaded as 0. Clearing a field to type another number sends nothing in between: the

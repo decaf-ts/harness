@@ -7,6 +7,7 @@
   [formGroup]="resolvedFormGroup"
   (ngSubmit)="autosave() ? commit($event) : submit($event)"
   (change)="commitText($event)"
+  (focusout)="normalizeNumbers()"
   (keydown.enter)="commitText($event)"
 >
   <ngx-decaf-harness-settings-section

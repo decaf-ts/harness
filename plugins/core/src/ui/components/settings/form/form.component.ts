@@ -5,6 +5,8 @@
  * `ngx-decaf-harness-settings-section`. Values, validation, buttons and submit stay those of
  * `DcfCrudFormComponent`; a blank or spaces-only text in a number control becomes no value
  * (`undefined`), so a required number fails and an optional one is never sent or saved as 0.
+ * A blank written without a `change` event (a cleared field the browser does not change) is also
+ * cleared when the field loses focus (`focusout`).
  * The settings page gives it to the renderer as the tag of the model.
  */
 import {
@@ -100,9 +102,10 @@ export class DcfHarnessSettingsFormComponent extends DcfCrudFormComponent {
 
   /**
    * Clears a blank text written into a number control: `""` and spaces count as no value.
-   * The library parsers read a blank number as 0 otherwise.
+   * The library parsers read a blank number as 0 otherwise. Runs when the form mounts, when a
+   * field loses focus (also without a `change` event), before a change is committed and before submit.
    */
-  private normalizeNumbers(): void {
+  protected normalizeNumbers(): void {
     const group = this.resolvedFormGroup;
     if (!(group instanceof FormGroup)) return;
     for (const path of this.numberPaths(this.decoratedChildren())) {
