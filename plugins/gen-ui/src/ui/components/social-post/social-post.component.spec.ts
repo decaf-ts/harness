@@ -11,6 +11,7 @@ import { NgxMediaService } from "@decaf-ts/for-angular";
 import { TranslateModule } from "@ngx-translate/core";
 import { readFileSync } from "fs";
 import { join } from "path";
+import { onTestFinished, vi } from "vitest";
 import { GenuiBlockState } from "../../helpers/render-context";
 import { X_POST_LIMIT } from "../../helpers/social-text";
 import type { GenuiNode } from "../../helpers/types";
@@ -623,6 +624,19 @@ describe("DcfHarnessGenUiSocialPostComponent", () => {
 
   it("dispatches all four additive kinds without the fallback text", () => {
     TestBed.resetTestingModule();
+    // The Gantt observes its size when it draws, some time after it mounts, and jsdom has no ResizeObserver.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      }
+    );
+    onTestFinished(() => {
+      TestBed.resetTestingModule();
+      vi.unstubAllGlobals();
+    });
     TestBed.configureTestingModule({
       imports: [DcfHarnessGenUiBlockComponent, TranslateModule.forRoot()],
       providers: [
