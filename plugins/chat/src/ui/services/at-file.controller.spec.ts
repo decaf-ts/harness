@@ -3,6 +3,7 @@
  * @summary The `@` file search of the composer on a chat with a host written in the test.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DcfHarnessComposerInsertService } from '@harness/ui';
 import { setupChat } from '../components/chat/testing';
 
 describe('DcfHarnessChatAtFileController', () => {
@@ -121,5 +122,51 @@ describe('DcfHarnessChatAtFileController', () => {
     chat.key('ArrowRight');
     await chat.flush();
     expect(chat.textarea().value).toBe('@src/');
+  });
+
+  it('shows one chip per known path, removes every occurrence with its X and opens a file', async () => {
+    chat.host.loadFileIndex.mockResolvedValue({
+      files: [
+        { relative: 'README.md', kind: 'file', name: 'README.md' },
+        { relative: 'src/wiki', kind: 'dir', name: 'wiki' },
+      ],
+      truncated: false,
+    });
+    const openFile = vi.fn();
+    const insert = chat.fixture.debugElement.injector.get(DcfHarnessComposerInsertService);
+    const dispose = insert.registerFileOpener(openFile);
+    chat.type('Explica @README.md e @README.md e @src/wiki/ e @missing.ts ');
+    await chat.flush();
+    await chat.flush();
+    const chips = () => Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-chips"] ngx-decaf-harness-chat-reference-chip'));
+    expect(chips().map((chip) => chip.querySelector('[data-testid="composer-reference-chip"]')?.textContent?.trim())).toEqual([
+      'README.md',
+      'src/wiki',
+    ]);
+    const layerTokens = Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-mention-layer"] [data-mention-path]'));
+    expect(layerTokens.map((token) => token.dataset['mentionPath'])).toEqual(['README.md', 'README.md', 'src/wiki']);
+
+    chips()[0]!.querySelector<HTMLButtonElement>('[data-testid="composer-reference-chip"] button')!.click();
+    await chat.flush();
+    expect(openFile).toHaveBeenCalledWith('README.md');
+
+    chips()[0]!.querySelector<HTMLButtonElement>('[data-testid="composer-reference-remove"] button')!.click();
+    await chat.flush();
+    expect(chat.textarea().value).toBe('Explica  e  e @src/wiki/ e @missing.ts ');
+    expect(chips().map((chip) => chip.querySelector('[data-testid="composer-reference-chip"]')?.textContent?.trim())).toEqual([
+      'src/wiki',
+    ]);
+    dispose();
+  });
+
+  it('loads the index for a restored draft that already has an @path and keeps unknown tokens plain', async () => {
+    chat.type('Explica @a.ts e @unknown.ts e ');
+    await chat.flush();
+    await chat.flush();
+    expect(chat.host.loadFileIndex).toHaveBeenCalled();
+    const tokens = Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-mention-layer"] [data-mention-path]'));
+    expect(tokens.map((token) => token.dataset['mentionPath'])).toEqual(['a.ts']);
+    const chips = Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-chips"] ngx-decaf-harness-chat-reference-chip'));
+    expect(chips).toHaveLength(1);
   });
 });

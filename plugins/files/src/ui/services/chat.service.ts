@@ -3,7 +3,9 @@
  * @description The files panel's side of the composer.
  * @summary Answers `WORKSPACE_FILES_CHAT`: a quoted selection, a file or a folder
  * becomes one chip of the open conversation, kept on the server per session, and a click on it reopens the file at its
- * lines. Text before the first message has no session and is not kept.
+ * lines. Text before the first message has no session and is not kept. It also registers the
+ * file opener on `DcfHarnessComposerInsertService` so other composer consumers (such as path
+ * mention clicks) open the file tab the same way.
  */
 import { Injectable, effect, inject, untracked } from '@angular/core';
 import { DcfHarnessComposerInsertService, WorkspaceService, requestRightPanelEntry } from '@harness/ui';
@@ -31,6 +33,7 @@ export class DcfHarnessFilesChatService implements WorkspaceFilesChat {
   private sequence = Date.now();
 
   constructor() {
+    this.composer.registerFileOpener((path) => this.openFile(path));
     effect(() => {
       const session = this.page.activeSessionId();
       if (session) untracked(() => void this.restore(session));
@@ -110,18 +113,23 @@ export class DcfHarnessFilesChatService implements WorkspaceFilesChat {
   }
 
   private openAt(record: FileQuote): void {
+    this.openFile(record.path, record.lines);
+  }
+
+  /** Opens one workspace-relative file in its tab of the right panel. */
+  private openFile(path: string, lines?: FileQuote['lines']): void {
     this.sequence += 1;
     requestRightPanelEntry(
       FILES_PANEL_ID,
       {
         openRequest: {
-          path: record.path,
-          line: record.lines?.start,
-          lineEnd: record.lines?.end,
+          path,
+          line: lines?.start,
+          lineEnd: lines?.end,
           token: this.sequence,
         },
       },
-      fileTab(record.path)
+      fileTab(path)
     );
   }
 }

@@ -13,20 +13,55 @@
     [label]="ariaLabel() || 'component.agent.composer.label'"
     [className]="resolvedTheme().label"
   />
-  <ngx-decaf-text-area
-    #textarea
-    data-testid="chat-composer-input"
-    [for]="textareaId()"
-    [value]="draft()"
-    [rows]="minRows()"
-    [autoGrow]="false"
-    [label]="''"
-    [placeholder]="(placeholder() ?? 'component.agent.composer.promptPlaceholder') | translate"
-    [disabled]="inputDisabled()"
-    [className]="resolvedTheme().input"
-    (inputEvent)="onInputValue($event.value)"
-    (keydown)="onKeydown($event)"
-  />
+  <div
+    [class]="mentionTheme.wrap"
+    (click)="onComposerClick($event)"
+    (mousemove)="onComposerMouseMove($event)"
+    (mouseleave)="onComposerMouseLeave()"
+  >
+    <div
+      #mentionLayer
+      [class]="mentionTheme.layer"
+      [class.hidden]="composing()"
+      aria-hidden="true"
+      data-testid="composer-mention-layer"
+    >
+      <div
+        [class]="resolvedTheme().input + ' ' + mentionTheme.text"
+        [style.width]="layerWidth() !== null ? layerWidth() + 'px' : null"
+        [style.transform]="'translateY(' + -layerScrollTop() + 'px)'"
+      >
+        @for (segment of layerSegments(); track $index) {
+          @if (segment.mention; as mention) {
+            <span
+              [class]="mentionTheme.mention"
+              [attr.data-mention-path]="mention.relative"
+              [attr.data-hover]="mention.relative === hoveredMention() ? 'true' : null"
+            >{{ segment.text }}</span>
+          } @else {
+            <span>{{ segment.text }}</span>
+          }
+        }
+        @if (trailingNewline()) {
+          <span aria-hidden="true">&#8203;</span>
+        }
+      </div>
+    </div>
+    <ngx-decaf-text-area
+      #textarea
+      data-testid="chat-composer-input"
+      [for]="textareaId()"
+      [value]="draft()"
+      [rows]="minRows()"
+      [autoGrow]="false"
+      [label]="''"
+      [placeholder]="(placeholder() ?? 'component.agent.composer.promptPlaceholder') | translate"
+      [disabled]="inputDisabled()"
+      [className]="inputClass()"
+      (inputEvent)="onInputValue($event.value)"
+      (keydown)="onKeydown($event)"
+    />
+  </div>
   <div [class]="resolvedTheme().actions" data-testid="chat-composer-actions">
     <div [class]="resolvedTheme().start" data-role="start">
       <ng-content select="[chatComposerStart]" />

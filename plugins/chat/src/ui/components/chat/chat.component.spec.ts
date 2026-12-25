@@ -959,6 +959,18 @@ describe('DcfHarnessChatComponent with any host', () => {
     second.destroy();
     localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
   });
+
+  it('focuses the message box after an attachment is removed', async () => {
+    const instance = chat.fixture.componentInstance as unknown as { handleFilesSelected(files: File[]): void };
+    instance.handleFilesSelected([new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    chat.fixture.detectChanges();
+    const remove = root().querySelector<HTMLButtonElement>('ngx-decaf-harness-chat-attachment-preview [data-action="remove"] button');
+    expect(remove).not.toBeNull();
+    remove!.click();
+    chat.fixture.detectChanges();
+    expect(root().querySelector('ngx-decaf-harness-chat-attachment-preview')).toBeNull();
+    expect(document.activeElement).toBe(chat.textarea());
+  });
 });
 
 describe('DcfHarnessChatComponent composer reference', () => {

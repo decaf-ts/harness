@@ -290,6 +290,7 @@
       [disabled]="host().composerBusy()"
       [queueWhileRunning]="true"
       [atFileEnabled]="atFile.atFileEnabled()"
+      [knownPaths]="atFile.knownEntries()"
       [slashMenuOpen]="slash.commandMenuOpen()"
       [slashMenuId]="slash.menuListId()"
       [slashActiveDescendant]="slash.menuActiveDescendant()"
@@ -301,6 +302,7 @@
       (atNavigate)="atFile.handleAtNavigate($event)"
       (atPick)="atFile.handleAtPick()"
       (atDismiss)="atFile.handleAtDismiss()"
+      (mentionOpen)="atFile.openMention($event)"
       (slashQuery)="slash.handleSlashQuery($event)"
       (slashNavigate)="slash.handleSlashNavigate($event)"
       (slashPick)="slash.handleSlashPick()"
@@ -309,36 +311,55 @@
       <div chatComposerTop [class.hidden]="!conversationEmpty()">
         <ng-content select="[chatComposerNotice]" />
       </div>
-      @if (slash.claim(); as activeClaim) {
-        <ngx-decaf-harness-chat-command-claim-chip
-          chatComposerTop
-          [command]="activeClaim.name"
-          [title]="activeClaim.title"
-          [token]="activeClaim.token"
-          [hint]="activeClaim.hint ?? ''"
-          (remove)="slash.handleRemoveClaim()"
-        />
-      }
-      @for (chip of references(); track chip.writer) {
-        <ngx-decaf-harness-chat-reference-chip
-          chatComposerTop
-          [label]="chip.reference.label"
-          [fullLabel]="$any(chip.reference.data)?.fullLabel"
-          [rows]="chip.reference.rows"
-          [icon]="chip.reference.icon || 'pointer'"
-          (openEvent)="chip.reference.open?.()"
-          (removeRowEvent)="chip.reference.removeRow($event)"
-          (removeEvent)="handleRemoveReference(chip.writer)"
-        />
-      }
-      @if (attachments().length > 0) {
-        <ngx-decaf-harness-chat-attachment-preview
-          chatComposerTop
-          [variant]="'pill'"
-          [attachments]="attachments()"
-          (remove)="handleRemoveAttachment($event)"
-        />
-      }
+      <div
+        chatComposerTop
+        [class]="theme.composerChips"
+        [class.hidden]="
+          !slash.claim() &&
+          references().length === 0 &&
+          atFile.mentions().length === 0 &&
+          attachments().length === 0
+        "
+        data-testid="composer-chips"
+      >
+        @if (slash.claim(); as activeClaim) {
+          <ngx-decaf-harness-chat-command-claim-chip
+            [command]="activeClaim.name"
+            [title]="activeClaim.title"
+            [token]="activeClaim.token"
+            [hint]="activeClaim.hint ?? ''"
+            (remove)="slash.handleRemoveClaim()"
+          />
+        }
+        @for (chip of references(); track chip.writer) {
+          <ngx-decaf-harness-chat-reference-chip
+            [label]="chip.reference.label"
+            [fullLabel]="$any(chip.reference.data)?.fullLabel"
+            [rows]="chip.reference.rows"
+            [icon]="chip.reference.icon || 'pointer'"
+            (openEvent)="chip.reference.open?.()"
+            (removeRowEvent)="chip.reference.removeRow($event)"
+            (removeEvent)="handleRemoveReference(chip.writer)"
+          />
+        }
+        @for (mention of atFile.mentions(); track mention.relative) {
+          <ngx-decaf-harness-chat-reference-chip
+            [label]="mention.relative"
+            [fullLabel]="mention.relative"
+            [rows]="[]"
+            [icon]="mention.kind === 'dir' ? 'folder' : 'file'"
+            (openEvent)="atFile.openMention(mention.relative)"
+            (removeEvent)="atFile.removeMention(mention.relative)"
+          />
+        }
+        @if (attachments().length > 0) {
+          <ngx-decaf-harness-chat-attachment-preview
+            [variant]="'pill'"
+            [attachments]="attachments()"
+            (remove)="handleRemoveAttachment($event)"
+          />
+        }
+      </div>
       <div chatComposerStart [class]="theme.selectors">
         <ngx-decaf-button
           type="button"

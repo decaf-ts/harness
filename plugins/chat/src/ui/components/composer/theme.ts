@@ -53,3 +53,31 @@ export const chatComposerTheme = {
   sendGlyph: '',
   stopGlyph: '',
 } as const satisfies IChatComposerTheme;
+
+/** Utility classes of the mention highlight layer drawn under the composer textarea. */
+export interface IChatComposerMentionTheme {
+  /** Relative wrapper around the layer and the textarea. */
+  readonly wrap: string;
+  /** Absolute, pointer-transparent layer hidden from assistive technology and forced colours. */
+  readonly layer: string;
+  /** Layer text layout matching the textarea wrapping. */
+  readonly text: string;
+  /** Highlighted known `@path` token: brand-derived readable colour and hover tint. */
+  readonly mention: string;
+  /** Textarea state: transparent text with a visible caret and selection over the layer. */
+  readonly inputTransparent: string;
+}
+
+/**
+ * Highlight layer theme of the composer. The token colour mixes the brand primary toward the
+ * foreground token so link text keeps AA contrast in both palettes while following the theme.
+ */
+export const chatComposerMentionTheme = {
+  wrap: 'relative w-full',
+  layer: 'pointer-events-none absolute inset-0 overflow-hidden forced-colors:hidden',
+  text: 'whitespace-pre-wrap break-words',
+  mention:
+    'rounded-[var(--dcf-harness-radius-sm)] text-[color-mix(in_oklch,var(--dcf-harness-color-brand-primary)_75%,var(--dcf-harness-fg))] data-[hover=true]:bg-[color-mix(in_oklch,var(--dcf-harness-color-brand-primary)_15%,transparent)]',
+  inputTransparent:
+    'text-transparent! caret-[var(--dcf-harness-fg)] selection:text-[var(--dcf-harness-fg)] forced-colors:text-[CanvasText]!',
+} as const satisfies IChatComposerMentionTheme;

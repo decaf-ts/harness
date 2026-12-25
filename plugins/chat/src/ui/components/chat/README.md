@@ -214,6 +214,21 @@ input (empty or whitespace-only values render neither override). The workspace g
 override carries the badge styling with harness tokens. Saving branding text in Settings updates
 the signals, so the readers update without a reload.
 
+## Workspace `@path` mentions
+
+Known workspace `@path` tokens in the composer draft are coloured in the highlight layer of
+`ngx-decaf-harness-chat-composer` and listed as `ngx-decaf-harness-chat-reference-chip` pills in
+the same `chatComposerTop` chip row as the Files tab chips and attachments
+(`data-testid="composer-chips"`). Only paths present in the loaded index or picked from the `@`
+menu count; an `@unknown` typed by hand stays plain text. Duplicate mentions of one path show one
+chip, and its X removes every occurrence from the draft. Clicking a file mention (in the layer or
+on its chip) opens it in the Files tab through the file opener registered on
+`DcfHarnessComposerInsertService`; folder mentions are not file tabs. A draft restored through the
+controlled `value` (reload or conversation switch) gets its colours and chips back once the
+session index loads: `DcfHarnessChatAtFileController` loads the index when the draft has an `@`
+token. The chip adds nothing to the sent message; the text keeps `@path`. Picking and removing
+record undo steps in the composer.
+
 ## Slash-command plane
 
 - **Menu.** Typing `/` at the draft start or pressing the composer `+` button (`data-testid="workspace-composer-plus"`, `data-action="command-menu"`) opens the same `role="listbox"` menu (`ngx-decaf-harness-chat-slash-commands`) over the composer card. The `+` button replaces the standalone attach button; `ngx-decaf-harness-chat-attachment-input` stays in the page hidden and its picker is opened by the File row. A `/` mid-text never opens the menu.

@@ -98,6 +98,13 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
 import { errorMessageOf } from "../../helpers/error-message";
 import { splitFailedReplies, stopCancelled, tellsError, withFailedTurns } from "../../helpers/failed-turns";
 import { messageTextOf, normalizeNavigationText } from "../../helpers/message-text";
+import {
+  approvalEscalation as chatApprovalEscalation,
+  approvalToolName as chatApprovalToolName,
+  commandPartOf as chatCommandPartOf,
+  commandResultText as chatCommandResultText,
+  errorText as chatErrorText,
+} from "../../helpers/chat-display";
 import { DcfHarnessChatAtFileController } from "../../services/at-file.controller";
 import { DcfHarnessChatQuestionController } from "../../services/question.controller";
 import { DcfHarnessChatSlashController } from "../../services/slash.controller";
@@ -635,45 +642,12 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     void getNgxToast().error(text);
   }
   /** Reads the slash-command row part of a command transcript message. */
-  protected commandPartOf(
-    message: AgentChatMessageView
-  ): AgentChatCommandPart | null {
-    return (
-      (message.parts ?? []).find(
-        (part): part is AgentChatCommandPart => part.kind === "command"
-      ) ?? null
-    );
+  protected commandPartOf(message: AgentChatMessageView): AgentChatCommandPart | null {
+    return chatCommandPartOf(message);
   }
-  /**
-   * @description Result text shown on a command transcript row
-   * @summary A linked `feedback/record` event shows its description, a linked
-   * `session/compacted` event shows its covered count and saved tokens, and
-   * every other row shows the result `text`.
-   * @param {AgentChatCommandPart} part - projected command row part.
-   * @return {string} the display text.
-   */
+  /** Result text shown on a command transcript row. */
   protected commandResultText(part: AgentChatCommandPart): string {
-    const linked = part.linked;
-    if (linked?.type === "feedback/record") {
-      const description = linked.payload?.["description"];
-      if (typeof description === "string" && description.trim().length > 0) {
-        return description;
-      }
-      const category = linked.payload?.["category"];
-      return typeof category === "string" && category.length > 0
-        ? this.translateText(`harness.commands.feedback.category.${category}`)
-        : "";
-    }
-    if (linked?.type === "session/compacted") {
-      const covered = Number(linked.payload?.["coveredMessageCount"] ?? 0);
-      const before = Number(linked.payload?.["tokensBefore"] ?? 0);
-      const after = Number(linked.payload?.["tokensAfter"] ?? 0);
-      return this.translateText("harness.commands.row.compacted", {
-        count: covered,
-        tokens: Math.max(0, before - after),
-      });
-    }
-    return part.text ?? "";
+    return chatCommandResultText(part, (key, params) => this.translateText(key, params));
   }
   /** Stages the files picked with the attach button. */
   protected handleFilesSelected(files: File[]): void {
@@ -686,11 +660,12 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     }));
     this.attachments.update((current) => [...current, ...staged]);
   }
-  /** Drops one staged attachment. */
+  /** Drops one staged attachment and returns focus to the composer. */
   protected handleRemoveAttachment(id: string): void {
     this.attachments.update((current) =>
       current.filter((attachment) => attachment.id !== id)
     );
+    this.composer()?.focus();
   }
   /** Selects the model and resets the effort to the model default. */
   protected handleModelChange(model: AgentChatModel): void {
@@ -708,17 +683,9 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   async handleStop(): Promise<void> {
     await this.chat.cancel();
   }
-  /**
-   * @description Translate a known error message key, or return the raw text unchanged
-   * @summary Turn-level failures carry plain provider text; interrupted-turn rows carry a
-   * translation key, which is resolved here for the error block. A failure without a reason says so.
-   * @param {string} content Raw error message or known key.
-   * @returns {string} Display text.
-   */
+  /** Translate a known error message key, or return the raw text unchanged. */
   protected errorText(content: string): string {
-    const text =
-      !content.trim() || content === "agent.chat.status.failed" ? "harness.workspace.turn.error_unknown" : content;
-    return text.startsWith("harness.") ? this.translateText(text) : text;
+    return chatErrorText(content, (key, params) => this.translateText(key, params));
   }
   /**
    * @description Retry a failed turn by sending again the message that opened it
@@ -816,27 +783,13 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   }
   /** Tool name carried by a pending approval interaction, or `null`. */
   protected approvalToolName(interaction: TerminalInteractionSnapshot): string | null {
-    const payload = interaction.payload ?? {};
-    const toolName = payload["toolName"];
-    return typeof toolName === "string" && toolName.trim().length > 0 ? toolName : null;
+    return chatApprovalToolName(interaction);
   }
-  /**
-   * Warning of a call that asks for a wider sandbox mode, `null` for any other approval.
-   * @summary The text of the server is chosen here; the justification is the model's own.
-   */
+  /** Warning of a call that asks for a wider sandbox mode, or `null` for any other approval. */
   protected approvalEscalation(
     interaction: TerminalInteractionSnapshot
   ): { key: string; justification: string } | null {
-    const tool = this.approvalToolName(interaction);
-    if (tool !== "shell" && tool !== "job_create") return null;
-    const args = (interaction.payload?.["arguments"] ?? {}) as Record<string, unknown>;
-    const mode = args["sandbox_permissions"];
-    if (typeof mode !== "string") return null;
-    const kind = mode === "danger-full-access" ? "unconfined" : "wider";
-    return {
-      key: `harness.workspace.approval.escalation_${kind}`,
-      justification: String(args["justification"] ?? ""),
-    };
+    return chatApprovalEscalation(interaction);
   }
   /**
    * @description Answer the pending approval interaction and refocus the composer on success

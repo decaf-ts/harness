@@ -29,8 +29,10 @@ Public members: `tokens` (computed `ReferenceToken[]`), `elementClass` (computed
 string), `asReference(token)` (narrows a token to its chip shape), `canPreview(token)` (true when
 the chip renders as an interactive skill button) and `openSkill(name)` (asks the opener to show
 the preview). Parser helpers live beside the component in `reference-tokens.ts` and are exported
-by the entry: `parseReferenceTokens`, `hasReferenceTokens`, `referenceBasename` and the
-`ReferenceTokenKind`, `ReferenceToken`, `ReferenceTextToken` and `ReferenceChipToken` types.
+by the entry: `scanReferenceTokens` (the one scanner shared with the composer draft mention
+layer), `parseReferenceTokens`, `hasReferenceTokens`, `referenceBasename` and the
+`ReferenceTokenKind`, `ReferenceToken`, `ReferenceTextToken`, `ReferenceChipToken` and
+`ReferenceTokenRange` types.
 
 ## Behavior contracts
 

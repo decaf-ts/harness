@@ -712,6 +712,106 @@ describe('DcfHarnessChatComposerComponent', () => {
     });
   });
 
+  describe('mention highlight layer', () => {
+    const known = [
+      { relative: 'README.md', kind: 'file' as const },
+      { relative: 'src/wiki', kind: 'dir' as const },
+    ];
+
+    it('draws the draft in a hidden layer and colours only known mentions', () => {
+      const fixture = mount({ value: 'Explica @README.md e @missing.ts e @src/wiki/', knownPaths: known });
+      const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
+      expect(layer).not.toBeNull();
+      expect(layer.getAttribute('aria-hidden')).toBe('true');
+      expect(layer.textContent?.replace(/\u200b/g, '')).toBe('Explica @README.md e @missing.ts e @src/wiki/');
+      const tokens = Array.from(layer.querySelectorAll<HTMLElement>('[data-mention-path]'));
+      expect(tokens.map((token) => [token.dataset['mentionPath'], token.textContent])).toEqual([
+        ['README.md', '@README.md'],
+        ['src/wiki', '@src/wiki/'],
+      ]);
+      expect(tokens[0]!.className).toContain('color-mix');
+      expect(textareaOf(fixture).className).toContain('text-transparent!');
+    });
+
+    it('updates the layer while typing and keeps the textarea transparent text', () => {
+      const fixture = mount({ knownPaths: known });
+      typeInto(fixture, 'veja @README.md');
+      const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
+      expect(layer.textContent?.replace(/\u200b/g, '')).toBe('veja @README.md');
+      expect(layer.querySelector('[data-mention-path="README.md"]')).not.toBeNull();
+    });
+
+    it('hides the layer and shows native text while an IME composition runs', () => {
+      const fixture = mount({ value: 'hi', knownPaths: known });
+      const textarea = textareaOf(fixture);
+      const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
+      textarea.dispatchEvent(new CompositionEvent('compositionstart'));
+      fixture.detectChanges();
+      expect(layer.classList.contains('hidden')).toBe(true);
+      expect(textarea.className).not.toContain('text-transparent!');
+      textarea.dispatchEvent(new CompositionEvent('compositionend'));
+      fixture.detectChanges();
+      expect(layer.classList.contains('hidden')).toBe(false);
+      expect(textarea.className).toContain('text-transparent!');
+    });
+
+    it('opens a mention on a single click at its letters and keeps double-click selection native', () => {
+      const fixture = mount({ value: '@README.md', knownPaths: known });
+      const opened: string[] = [];
+      fixture.componentInstance.mentionOpen.subscribe((path) => opened.push(path));
+      const token = element(fixture).querySelector<HTMLElement>('[data-mention-path="README.md"]')!;
+      const rect = { left: 0, top: 0, right: 80, bottom: 20, width: 80, height: 20, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      token.getClientRects = () => [rect] as unknown as DOMRectList;
+      const textarea = textareaOf(fixture);
+      textarea.setSelectionRange(0, 0);
+      textarea.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 10, detail: 1, button: 0 }));
+      expect(opened).toEqual(['README.md']);
+      opened.length = 0;
+      textarea.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 10, detail: 2, button: 0 }));
+      expect(opened).toEqual([]);
+    });
+
+    it('removes every occurrence of a mention from the X and supports undo and redo', async () => {
+      const fixture = mount({ value: 'a @README.md b @README.md c', knownPaths: known });
+      const changes: string[] = [];
+      fixture.componentInstance.valueChange.subscribe((value) => changes.push(value));
+
+      fixture.componentInstance.removeMention('README.md');
+      expect(fixture.componentInstance.draft()).toBe('a  b  c');
+      await flush();
+      fixture.detectChanges();
+      const undo = keydown(fixture, { key: 'z', ctrlKey: true });
+      expect(undo.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.draft()).toBe('a @README.md b @README.md c');
+      const redo = keydown(fixture, { key: 'z', ctrlKey: true, shiftKey: true });
+      expect(redo.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.draft()).toBe('a  b  c');
+      expect(changes).toEqual(['a  b  c', 'a @README.md b @README.md c', 'a  b  c']);
+    });
+
+    it('accepts a picked reference and undoes the pick with Ctrl+Z', async () => {
+      const fixture = mount({ atFileEnabled: true, knownPaths: known });
+      typeInto(fixture, 'look @READ');
+      fixture.componentInstance.acceptAtFileReference('README.md', 'file');
+      await flush();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.draft()).toBe('look @README.md ');
+      const undo = keydown(fixture, { key: 'z', ctrlKey: true });
+      expect(undo.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.draft()).toBe('look @READ');
+    });
+
+    it('keeps the layer aligned with the textarea scroll', () => {
+      const fixture = mount({ value: 'line1\nline2\nline3', knownPaths: known });
+      const textarea = textareaOf(fixture);
+      const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
+      Object.defineProperty(textarea, 'scrollTop', { configurable: true, value: 18 });
+      textarea.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      expect(layer.firstElementChild?.getAttribute('style')).toContain('translateY(-18px)');
+    });
+  });
+
   it('sends the other way with Ctrl or Cmd+Enter, only while a run is active', () => {
     const fixture = mount({ queueWhileRunning: true, running: true });
     const sent: string[] = [];

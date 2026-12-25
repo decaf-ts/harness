@@ -61,6 +61,7 @@ export interface IHarnessWorkspaceChatTheme {
   readonly composerCardWrap: string;
   readonly composerCardOverlap: string;
   readonly composerCard: string;
+  readonly composerChips: string;
   readonly composerPlus: string;
   readonly selectors: string;
   readonly endSelectors: string;
@@ -127,6 +128,7 @@ export const harnessWorkspaceChatTheme = {
   composerCardWrap: 'relative z-10',
   composerCardOverlap: '-mt-[var(--dcf-harness-radius-chat-composer)]',
   composerCard: 'mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
+  composerChips: 'flex min-w-0 max-w-full flex-wrap items-center gap-2',
   composerPlus:
     'inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-transparent text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
   selectors: 'flex min-w-0 items-center gap-0.5',

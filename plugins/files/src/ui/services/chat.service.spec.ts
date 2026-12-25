@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DcfHarnessComposerInsertService, WorkspaceService } from '@harness/ui';
+import { DcfHarnessComposerInsertService, WorkspaceService, rightPanelRequest } from '@harness/ui';
 import { WORKSPACE_FILES_TRANSPORT } from '../transport/workspace.transport';
 import { provideTranslateService } from '@ngx-translate/core';
 import { describe, expect, it, vi } from 'vitest';
@@ -86,5 +86,24 @@ describe('DcfHarnessFilesChatService', () => {
     chat.addQuote({ kind: 'file', path: 'a.md', text: '@a.md' });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(transport.saveQuotes).not.toHaveBeenCalled();
+  });
+
+  it('registers the file opener that opens a path in its Files tab', () => {
+    const session = signal<string | null>(null);
+    const transport = { quotes: vi.fn(async () => []), saveQuotes: vi.fn(async () => []) };
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        { provide: WorkspaceService, useValue: { activeSessionId: session } },
+        { provide: WORKSPACE_FILES_TRANSPORT, useValue: transport },
+      ],
+    });
+    TestBed.inject(DcfHarnessFilesChatService);
+    const composer = TestBed.inject(DcfHarnessComposerInsertService);
+    composer.openFile('src/a.ts');
+    const request = rightPanelRequest();
+    expect(request?.id).toBe('files.panel');
+    expect((request?.data as { openRequest?: { path?: string } } | undefined)?.openRequest?.path).toBe('src/a.ts');
+    expect(request?.instance?.key).toBe('src/a.ts');
   });
 });

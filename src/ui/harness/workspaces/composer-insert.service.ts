@@ -5,7 +5,8 @@
  * action) publish one insertion request through {@link DcfHarnessComposerInsertService}; the
  * Workspace chat watches the signal and calls `insertAtCursor` once per request. The service
  * also implements the `WORKSPACE_FILES_CHAT` shape (`addReference(path)`) so the application
- * can provide that token with `useExisting`.
+ * can provide that token with `useExisting`, and carries the host's file opener
+ * (`registerFileOpener` / `openFile`) so chip and mention clicks open the Files tab.
  */
 import { Injectable, signal } from "@angular/core";
 
@@ -85,6 +86,28 @@ export class DcfHarnessComposerInsertService {
   private focusSequence = 0;
 
   private caretReader: (() => ComposerInsertionPoint | null) | null = null;
+  private fileOpener: ((path: string) => void) | null = null;
+
+  /**
+   * Registers how the host opens one workspace-relative file in its Files tab.
+   * @param {Function} open - Opens or activates the Files tab of one path.
+   * @returns {() => void} Disposer that removes the opener while it is still the registered one.
+   */
+  registerFileOpener(open: (path: string) => void): () => void {
+    this.fileOpener = open;
+    return () => {
+      if (this.fileOpener === open) this.fileOpener = null;
+    };
+  }
+
+  /**
+   * Opens one workspace-relative file in the host's Files tab; no-op without a registered opener.
+   * @param {string} path - Workspace-relative path using `/` separators.
+   * @returns {void}
+   */
+  openFile(path: string): void {
+    this.fileOpener?.(path);
+  }
 
   /**
    * Asks the chat on screen to put focus back on the composer, after a move that rebuilt the page.

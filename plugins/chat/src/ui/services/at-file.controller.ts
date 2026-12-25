@@ -2,7 +2,7 @@
  * @module harness-chat/ui/services/at-file.controller
  * @description The `@path` mentions of the composer: the file search, its keys and the pasted tokens.
  */
-import { ElementRef, computed, signal, type WritableSignal } from "@angular/core";
+import { ElementRef, computed, effect, inject, signal, type WritableSignal } from "@angular/core";
 import { DcfHarnessChatComposerComponent } from "../components/composer/composer.component";
 import {
   MAX_CANDIDATES,
@@ -15,6 +15,14 @@ import { DcfHarnessChatAtFilePickerComponent } from "../components/at-file-picke
 import type { HarnessAtFileCandidate } from "../components/at-file-picker/at-file-picker.component";
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from "@harness/ui";
 import { errorMessageOf } from "../helpers/error-message";
+import {
+  knownPathMap,
+  scanDraftMentions,
+  uniqueDraftMentions,
+  type DraftMention,
+  type KnownDraftPath,
+} from "../helpers/draft-mentions";
+import { DcfHarnessComposerInsertService } from "@harness/ui";
 import type { HarnessChatHost } from "../components/chat/host";
 
 /** The parts of the chat the file mentions read and write. */
@@ -32,6 +40,7 @@ export interface AtFileView {
  * @class DcfHarnessChatAtFileController
  */
 export class DcfHarnessChatAtFileController {
+  private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly host = () => this.view.host();
   private readonly composer = () => this.view.composer();
   private readonly picker = () => this.view.picker();
@@ -73,7 +82,23 @@ export class DcfHarnessChatAtFileController {
       }));
     }
   );
+  /** Paths picked or entered from the `@` menu, kept when the index is truncated. */
+  private readonly picked = signal<ReadonlyMap<string, "file" | "dir">>(new Map());
+  /** Known workspace paths, from the loaded index and the menu picks. */
+  readonly knownEntries = computed<readonly KnownDraftPath[]>(() => {
+    const entries = new Map<string, "file" | "dir">(
+      this.atEntries().map((entry) => [entry.relative, entry.kind])
+    );
+    for (const [relative, kind] of this.picked()) entries.set(relative, kind);
+    return Array.from(entries, ([relative, kind]) => ({ relative, kind }));
+  });
+  private readonly knownMap = computed(() => knownPathMap(this.knownEntries()));
+  /** Known `@path` mentions of the draft, one per relative path, in draft order. */
+  readonly mentions = computed<readonly DraftMention[]>(() =>
+    uniqueDraftMentions(scanDraftMentions(this.draft(), this.knownMap()))
+  );
   private loadedIndexKey: string | null = null;
+  private pendingIndexKey: string | null = null;
   private indexPromise: Promise<void> | null = null;
   /** Tracks the active `@` query and lazily loads the workspace index. */
   handleAtQuery(query: string | null): void {
@@ -100,6 +125,7 @@ export class DcfHarnessChatAtFileController {
   }
   /** Inserts the picked reference into the composer draft and closes the picker. */
   handlePick(candidate: HarnessAtFileCandidate): void {
+    this.rememberPick(candidate);
     this.composer()?.acceptAtFileReference(candidate.relative, candidate.kind);
     this.atQuery.set(null);
     this.atActiveIndex.set(0);
@@ -107,6 +133,7 @@ export class DcfHarnessChatAtFileController {
   /** Replaces the active token with `@relative/` and keeps the picker open inside the folder. */
   handleNavigate(candidate: HarnessAtFileCandidate): void {
     if (candidate.kind !== "dir") return;
+    this.rememberPick(candidate);
     const textarea = this.textareaElement();
     const text = this.draft();
     const caret = textarea?.selectionStart ?? text.length;
@@ -126,6 +153,28 @@ export class DcfHarnessChatAtFileController {
     this.composer()?.insertAtCursor(replacement);
     textarea.setSelectionRange(nextCaret, nextCaret);
   }
+  /** Removes every draft occurrence of one known mention and returns focus to the composer. */
+  removeMention(relative: string): void {
+    this.composer()?.removeMention(relative);
+    this.composer()?.focus();
+  }
+
+  /** Opens one file mention in the Files tab; folders are not file tabs. */
+  openMention(relative: string): void {
+    if (this.knownMap().get(relative) !== "file") return;
+    this.composerInsert.openFile(relative);
+  }
+
+  private rememberPick(candidate: HarnessAtFileCandidate): void {
+    if (this.picked().get(candidate.relative) === candidate.kind) return;
+    this.picked.update((current) => new Map(current).set(candidate.relative, candidate.kind));
+  }
+
+  /** Session key that scopes the loaded index. */
+  private sessionKey(): string {
+    return this.host().sessionId() ?? this.view.sessionId();
+  }
+
   /** Handles Tab and ArrowRight intents the library composer leaves to the host. */
   handleKeydown(event: KeyboardEvent): void {
     if (
@@ -196,23 +245,35 @@ export class DcfHarnessChatAtFileController {
   }
   /** Loads the workspace index once per session and retries after a failed request. */
   private loadIndex(): Promise<void> {
-    const key = this.view.sessionId();
+    const key = this.sessionKey();
     if (this.loadedIndexKey === key) return Promise.resolve();
-    if (this.indexPromise) return this.indexPromise;
+    if (this.pendingIndexKey === key && this.indexPromise) return this.indexPromise;
+    if (this.loadedIndexKey !== null && this.loadedIndexKey !== key) {
+      this.atEntries.set([]);
+      this.atTruncated.set(false);
+      this.picked.set(new Map());
+      this.loadedIndexKey = null;
+    }
     this.atLoading.set(true);
     this.atError.set(null);
+    this.pendingIndexKey = key;
     const pending = this.fetchIndex(key)
       .then((index) => {
+        if (this.sessionKey() !== key) return;
         this.atEntries.set(Array.isArray(index.files) ? index.files : []);
         this.atTruncated.set(index.truncated === true);
         this.loadedIndexKey = key;
       })
       .catch((error: unknown) => {
+        if (this.sessionKey() !== key) return;
         this.atError.set(errorMessageOf(error));
         this.atEntries.set([]);
       })
       .finally(() => {
-        this.atLoading.set(false);
+        if (this.pendingIndexKey === key) {
+          this.atLoading.set(false);
+          this.pendingIndexKey = null;
+        }
         if (this.indexPromise === pending) this.indexPromise = null;
       });
     this.indexPromise = pending;
@@ -243,5 +304,14 @@ export class DcfHarnessChatAtFileController {
   }
 
   /** @param {AtFileView} view - the parts of the chat the mentions read and write. */
-  constructor(private readonly view: AtFileView) {}
+  constructor(private readonly view: AtFileView) {
+    effect(() => {
+      const enabled = this.atFileEnabled();
+      const draft = this.draft();
+      const key = this.sessionKey();
+      if (!enabled || !draft.includes("@")) return;
+      if (this.loadedIndexKey === key) return;
+      void this.loadIndex();
+    });
+  }
 }

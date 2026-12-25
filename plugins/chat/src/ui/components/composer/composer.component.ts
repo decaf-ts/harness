@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   afterNextRender,
   computed,
@@ -11,7 +12,9 @@ import {
   linkedSignal,
   model,
   output,
+  signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import {
   AngularEngineKeys,
@@ -26,8 +29,14 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
-import { chatComposerTheme } from './theme';
-import type { ChatComposerBackground, IChatComposerTheme } from './theme';
+import { chatComposerMentionTheme, chatComposerTheme } from './theme';
+import type {
+  ChatComposerBackground,
+  IChatComposerMentionTheme,
+  IChatComposerTheme,
+} from './theme';
+import { draftSegments, knownPathMap, scanDraftMentions } from '../../helpers/draft-mentions';
+import type { DraftMention, DraftSegment, KnownDraftPath } from '../../helpers/draft-mentions';
 
 /** Prompt composer for an agent chat, including keyboard submission and stop actions. */
 @Dynamic()
@@ -42,6 +51,15 @@ import type { ChatComposerBackground, IChatComposerTheme } from './theme';
 export class DcfHarnessChatComposerComponent implements IDecafComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly mentionLayer = viewChild<ElementRef<HTMLElement>>('mentionLayer');
+  protected readonly mentionTheme: IChatComposerMentionTheme = chatComposerMentionTheme;
+  private undoStack: DraftSnapshot[] = [];
+  private redoStack: DraftSnapshot[] = [];
+  protected readonly hoveredMention = signal<string | null>(null);
+  protected readonly composing = signal(false);
+  protected readonly layerScrollTop = signal(0);
+  protected readonly layerWidth = signal<number | null>(null);
 
   readonly value = input('');
   readonly running = input(false);
@@ -102,6 +120,10 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   /** Emits when the host should close the slash-command menu. */
   readonly slashDismiss = output<void>();
 
+  /** Known workspace paths; only `@path` tokens that resolve to one get colour and click treating. */
+  readonly knownPaths = input<readonly KnownDraftPath[]>([]);
+  /** Emits the relative path when a highlighted mention is activated by a single click. */
+  readonly mentionOpen = output<string>();
   readonly theme = input<Partial<IChatComposerTheme>>();
   protected readonly resolvedTheme = computed<IChatComposerTheme>(() =>
     mergeTheme<IChatComposerTheme>(chatComposerTheme, this.theme())
@@ -113,6 +135,21 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
       `${this.resolvedTheme().root} ${this.resolvedTheme().background[this.background()] ?? ''} ${this.className()}`.trim()
   );
   readonly draft = linkedSignal(() => this.value());
+  private readonly knownMap = computed(() => knownPathMap(this.knownPaths()));
+  /** All known `@path` occurrences in the draft, including duplicates. */
+  readonly mentions = computed<DraftMention[]>(() => scanDraftMentions(this.draft(), this.knownMap()));
+  /** Layer segments: plain text runs and highlighted mention tokens. */
+  protected readonly layerSegments = computed<DraftSegment[]>(() =>
+    draftSegments(this.draft(), this.mentions())
+  );
+  /** A trailing newline closes an empty line in the layer, which needs a zero-width anchor. */
+  protected readonly trailingNewline = computed(() => this.draft().endsWith('\n'));
+  /** Textarea class: transparent text over the layer, or native text while an IME composes. */
+  protected readonly inputClass = computed(() =>
+    this.composing()
+      ? this.resolvedTheme().input
+      : `${this.resolvedTheme().input} ${this.mentionTheme.inputTransparent}`
+  );
   /** Active `@path` token span, when the composer is showing a query. */
   private atToken: { start: number; end: number } | null = null;
   readonly textareaId = computed(() => `${this.uid()}-textarea`);
@@ -141,7 +178,10 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
       this.slashActiveDescendant();
       untracked(() => this.syncSlashMenuAttributes());
     });
-    afterNextRender(() => this.syncSlashMenuAttributes());
+    afterNextRender(() => {
+      this.syncSlashMenuAttributes();
+      this.bindMentionLayer();
+    });
   }
 
   onInput(event: Event): void {
@@ -151,6 +191,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
 
   onInputValue(value: string | null | undefined): void {
     value ??= '';
+    this.clearHistory();
     this.draft.set(value);
     this.valueChange.emit(value);
     this.emitSlashQuery(value);
@@ -159,6 +200,14 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    if (
+      !event.isComposing &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      this.handleHistoryKey(event)
+    ) {
+      return;
+    }
     if (this.slashMenuOpen() && !event.isComposing) {
       if (event.key === 'ArrowDown') {
         event.preventDefault();
@@ -251,6 +300,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   private emitDraft(alternate = false): void {
     (alternate ? this.sendAlternate : this.send).emit(this.draft().trim());
     if (!this.clearOnSend()) return;
+    this.clearHistory();
     this.draft.set('');
     this.valueChange.emit('');
     this.emitSlashQuery('');
@@ -266,6 +316,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
 
   acceptSlashCommand(command: string): void {
     if (this.disabled()) return;
+    this.clearHistory();
     const next = `/${command.replace(/^\//, '')} `;
     this.draft.set(next);
     this.valueChange.emit(next);
@@ -282,24 +333,42 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
     if (this.disabled()) return;
     const token = `@${relative}${kind === 'dir' ? '/' : ''} `;
     const span = this.atToken ?? { start: this.draft().length, end: this.draft().length };
-    this.setDraft(this.draft().slice(0, span.start) + token + this.draft().slice(span.end));
+    this.recordUndo();
+    const next = this.draft().slice(0, span.start) + token + this.draft().slice(span.end);
+    this.writeDraft(next, next.length);
     this.scheduleFocus();
   }
 
   /** Replace the draft and keep the slash and `@` query state in sync; the caret is taken as `text.length`. */
   setDraft(text: string): void {
     if (this.disabled()) return;
-    this.draft.set(text);
-    this.valueChange.emit(text);
-    this.emitSlashQuery(text);
-    this.updateAtQuery(text, text.length);
-    this.scheduleAutoGrow();
+    this.clearHistory();
+    this.writeDraft(text, text.length);
   }
 
   /** Remove one referenced `@path` token (`[start, end)`) from the draft. */
   removeAtFileToken(start: number, end: number): void {
     if (this.disabled()) return;
-    this.setDraft(this.draft().slice(0, start) + this.draft().slice(end));
+    this.recordUndo();
+    this.writeDraft(this.draft().slice(0, start) + this.draft().slice(end), start);
+  }
+
+  /**
+   * Remove every occurrence of one known `@path` mention from the draft.
+   * @param {string} relative - Workspace-relative path whose tokens are removed.
+   * @returns {void}
+   */
+  removeMention(relative: string): void {
+    if (this.disabled()) return;
+    const matches = this.mentions().filter((mention) => mention.relative === relative);
+    if (matches.length === 0) return;
+    this.recordUndo();
+    const caret = matches[0].start;
+    let next = this.draft();
+    for (const match of [...matches].reverse()) {
+      next = next.slice(0, match.start) + next.slice(match.end);
+    }
+    this.writeDraft(next, Math.min(caret, next.length));
   }
 
   /** The current selection of the input and the draft it belongs to. */
@@ -316,6 +385,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
    */
   insertAtCursor(text: string, at?: { start: number; end: number; draft: string }): void {
     if (this.disabled()) return;
+    this.clearHistory();
     const { start, end } = at && at.draft === this.draft() ? at : this.insertionPoint();
     const next = this.draft().slice(0, start) + text + this.draft().slice(end);
     this.draft.set(next);
@@ -351,6 +421,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
     if (!scrollHeight) return;
     textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
     textarea.style.overflowY = scrollHeight > maxHeight ? 'auto' : 'hidden';
+    this.syncMentionLayer();
   }
 
   private textareaElement(): HTMLTextAreaElement | null {
@@ -392,6 +463,140 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
     this.slashQuery.emit(text.startsWith('/') && !/\s/.test(text) ? text.slice(1) : null);
   }
 
+  /** Write the draft, keep query state aligned and place the caret. */
+  private writeDraft(text: string, caret: number = text.length): void {
+    this.draft.set(text);
+    this.valueChange.emit(text);
+    this.emitSlashQuery(text);
+    this.updateAtQuery(text, caret);
+    this.scheduleAutoGrow();
+    queueMicrotask(() => {
+      const textarea = this.textareaElement();
+      if (!textarea) return;
+      textarea.setSelectionRange(caret, caret);
+      this.syncMentionLayer();
+    });
+  }
+
+  private snapshot(): DraftSnapshot {
+    const text = this.draft();
+    const textarea = this.textareaElement();
+    const start = textarea?.selectionStart ?? text.length;
+    return { text, start, end: textarea?.selectionEnd ?? start };
+  }
+
+  private recordUndo(): void {
+    this.undoStack.push(this.snapshot());
+    this.redoStack = [];
+  }
+
+  private clearHistory(): void {
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+
+  private restore(snapshot: DraftSnapshot): void {
+    this.writeDraft(snapshot.text, snapshot.start);
+    queueMicrotask(() => {
+      const textarea = this.textareaElement();
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(snapshot.start, snapshot.end);
+    });
+  }
+
+  private handleHistoryKey(event: KeyboardEvent): boolean {
+    const key = event.key.toLowerCase();
+    const redo = (event.shiftKey && key === 'z') || key === 'y';
+    if (key !== 'z' && key !== 'y') return false;
+    if (redo) {
+      const next = this.redoStack.pop();
+      if (!next) return false;
+      event.preventDefault();
+      this.undoStack.push(this.snapshot());
+      this.restore(next);
+      return true;
+    }
+    if (event.shiftKey) return false;
+    const previous = this.undoStack.pop();
+    if (!previous) return false;
+    event.preventDefault();
+    this.redoStack.push(this.snapshot());
+    this.restore(previous);
+    return true;
+  }
+
+  /** Follow the textarea's inner width and scroll position so the layer stays aligned. */
+  private syncMentionLayer(): void {
+    const textarea = this.textareaElement();
+    if (!textarea) return;
+    if (textarea.scrollTop !== this.layerScrollTop()) this.layerScrollTop.set(textarea.scrollTop);
+    const width = textarea.clientWidth;
+    if (width > 0 && width !== this.layerWidth()) this.layerWidth.set(width);
+  }
+
+  /** Attach scroll, resize and composition listeners of the textarea for the mention layer. */
+  private bindMentionLayer(): void {
+    const textarea = this.textareaElement();
+    if (!textarea) return;
+    const onScroll = (): void => this.syncMentionLayer();
+    const onCompositionStart = (): void => this.composing.set(true);
+    const onCompositionEnd = (): void => {
+      this.composing.set(false);
+      this.syncMentionLayer();
+    };
+    textarea.addEventListener('scroll', onScroll, { passive: true });
+    textarea.addEventListener('compositionstart', onCompositionStart);
+    textarea.addEventListener('compositionend', onCompositionEnd);
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => this.syncMentionLayer());
+      observer.observe(textarea);
+    }
+    this.destroyRef.onDestroy(() => {
+      textarea.removeEventListener('scroll', onScroll);
+      textarea.removeEventListener('compositionstart', onCompositionStart);
+      textarea.removeEventListener('compositionend', onCompositionEnd);
+      observer?.disconnect();
+    });
+    this.syncMentionLayer();
+  }
+
+  /** Highlighted mention under a client point, for click activation and hover tint. */
+  private mentionAtPoint(clientX: number, clientY: number): string | null {
+    const layer = this.mentionLayer()?.nativeElement;
+    if (!layer) return null;
+    for (const token of layer.querySelectorAll<HTMLElement>('[data-mention-path]')) {
+      for (const rect of Array.from(token.getClientRects())) {
+        if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+          return token.dataset['mentionPath'] ?? null;
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Open a highlighted mention on a single click, keeping native caret placement and selection. */
+  protected onComposerClick(event: MouseEvent): void {
+    if (event.button !== 0 || event.detail > 1 || this.composing()) return;
+    const textarea = this.textareaElement();
+    if (!textarea || textarea.selectionStart !== textarea.selectionEnd) return;
+    const path = this.mentionAtPoint(event.clientX, event.clientY);
+    if (path) this.mentionOpen.emit(path);
+  }
+
+  /** Tint the mention under the pointer without changing text metrics. */
+  protected onComposerMouseMove(event: MouseEvent): void {
+    if (this.composing()) return;
+    const path = this.mentionAtPoint(event.clientX, event.clientY);
+    if (path !== this.hoveredMention()) this.hoveredMention.set(path);
+  }
+
+  /** Clear the hover tint when the pointer leaves the textarea area. */
+  protected onComposerMouseLeave(): void {
+    if (this.hoveredMention() !== null) this.hoveredMention.set(null);
+  }
+
   private scheduleFocus(): void {
     queueMicrotask(() => this.focus());
   }
@@ -413,4 +618,12 @@ function activeAtPathQuery(text: string, caret: number): { query: string; start:
   const suffix = /^\S*/u.exec(text.slice(caret))?.[0] ?? '';
   if (suffix.includes('@') || suffix.includes('\u2060')) return null;
   return { query: token + suffix, start, end: caret + suffix.length };
+}
+
+
+/** Draft and selection captured for one undo or redo step. */
+interface DraftSnapshot {
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
 }
