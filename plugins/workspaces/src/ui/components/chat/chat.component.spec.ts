@@ -1306,7 +1306,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       transport.execute.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
       typeInto('/compact the first part');
       pressKey('Enter');
-      await vi.waitFor(() => expect(refuse).toBeTypeOf('function'));
+      await vi.waitFor(() => expect(transport.execute).toHaveBeenCalled());
       const keep = vi.spyOn(page, 'keepDraft');
       await leave();
       refuse(new Error('no model'));
@@ -1320,20 +1320,39 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       await vi.waitFor(() => expect(textarea().value).toBe('/compact the first part'));
     });
 
-    it('does not run a waiting line, nor send an expanded prompt, in the conversation opened meanwhile', async () => {
+    it('does not run a waiting line in the conversation opened meanwhile', async () => {
       let finish!: (value: unknown) => void;
       transport.execute.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
       typeInto('/compact one');
       pressKey('Enter');
-      await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+      await vi.waitFor(() => expect(transport.execute).toHaveBeenCalled());
       typeInto('/plan on');
       pressKey('Enter');
       const keep = vi.spyOn(page, 'keepDraft');
+      const adopt = vi.spyOn(page, 'adoptSession');
       await leave();
       finish({ commandId: 'c1', result: { kind: 'success' } });
       await flushAll();
       expect(transport.execute).toHaveBeenCalledTimes(1);
+      // The conversation on screen is not started by a line that is not its own.
+      expect(adopt).not.toHaveBeenCalled();
       expect(keep).toHaveBeenCalledWith('new-session', { text: '/plan on', attachments: [] });
+    });
+
+    it('does not send the prompt of a custom command to the conversation opened while it was expanded', async () => {
+      transport.list.mockResolvedValue([...CATALOGUE, { id: 'c:mine', name: 'mine', definitionId: 'harness.command.custom', enabled: true, available: true }]);
+      await TestBed.inject(DcfHarnessCommandDirectoryService).refresh();
+      let finish!: (value: { prompt: string }) => void;
+      transport.expand.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      const send = vi.spyOn(page, 'sendMessage');
+      typeInto('/mine now');
+      await flushAll();
+      pressKey('Enter');
+      await vi.waitFor(() => expect(transport.expand).toHaveBeenCalled());
+      await leave();
+      finish({ prompt: 'expanded' });
+      await flushAll();
+      expect(send).not.toHaveBeenCalled();
     });
   });
 
