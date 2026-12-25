@@ -3440,18 +3440,22 @@ export class PluginLoaderService extends Service {
     const key = typeof nameOrId === "string" ? nameOrId.trim() : "";
     if (!key) return undefined;
     const direct = this.installed.get(key);
-    if (direct) return direct;
     const matches = [...this.installed.values()].filter(
       (entry) => entry.plugin.manifest.id === key
     );
-    if (matches.length > 1) {
-      const packages = matches.map((entry) => entry.plugin.name).sort();
+    const candidates = new Map<string, LoadedPlugin>();
+    if (direct) candidates.set(direct.plugin.name, direct);
+    for (const entry of matches) {
+      candidates.set(entry.plugin.name, entry);
+    }
+    if (candidates.size > 1) {
+      const packages = [...candidates.keys()].sort();
       throw new PluginLoadError(
-        `Plugin id "${key}" matches more than one installed package (${packages.join(", ")}); use the package name`,
+        `Plugin key "${key}" matches more than one installed package (${packages.join(", ")}); use a package name`,
         { code: 409, details: { id: key, packages } }
       );
     }
-    return matches[0];
+    return direct ?? matches[0];
   }
 
   private overrideKeyForEntry(entry: LoadedPlugin): string | undefined {

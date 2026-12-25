@@ -62,7 +62,7 @@ describe("PluginLoaderService resolves a manifest id only at the public entry po
     { label: "locked", otherName: "locked-chat", locked: ["locked-chat"] },
     { label: "unlocked", otherName: "other-chat", locked: [] },
   ])(
-    "does not delete a $label package whose id names a concurrently removed package",
+    "refuses a $label package whose id names a concurrently removed package",
     async ({ otherName, locked }) => {
       await writePlugin(join(installRoot, "chat"), "chat", "third-party-chat");
       await writePlugin(join(installRoot, otherName), otherName, "chat");
@@ -82,8 +82,8 @@ describe("PluginLoaderService resolves a manifest id only at the public entry po
           ? (result.reason as { code?: number }).code
           : undefined
       );
-      expect(codes).toContain(404);
-      expect(codes.filter((code) => code === undefined)).toHaveLength(1);
+      expect(codes).toEqual([409, 409]);
+      expect(existsSync(join(installRoot, "chat", "package.json"))).toBe(true);
       expect(existsSync(join(installRoot, otherName, "package.json"))).toBe(true);
       expect((await loader.status()).some((entry) => entry.name === otherName)).toBe(true);
     }

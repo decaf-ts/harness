@@ -153,4 +153,21 @@ describe("PluginLoaderService resolve plugin id or package name", () => {
     expect(after.find((entry) => entry.name === "shared-a")?.enabled).toBe(true);
     expect(after.find((entry) => entry.name === "shared-b")?.enabled).toBe(false);
   });
+
+  it("refuses a key that is both a package name and another package's manifest id", async () => {
+    await writePlugin(join(installRoot, "chat"), "chat", "third-party-chat");
+    await writePlugin(join(installRoot, "another-chat"), "another-chat", "chat");
+    const loader = new PluginLoaderService();
+    loader.initialize({ roots: [installRoot], installRoot, enabled: [] }, factory);
+
+    const ambiguous = await failureOf(() => loader.setEnabled("chat", true));
+    expect(ambiguous?.code).toBe(409);
+    expect(ambiguous?.message).toContain("another-chat");
+    expect(ambiguous?.message).toContain("chat");
+    expect(loader.configSnapshot().enabled).toEqual([]);
+
+    const byName = await loader.setEnabled("another-chat", true);
+    expect(byName.name).toBe("another-chat");
+    expect(byName.enabled).toBe(true);
+  });
 });
