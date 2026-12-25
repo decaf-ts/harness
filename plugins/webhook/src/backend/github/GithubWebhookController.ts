@@ -227,7 +227,7 @@ export class GithubWebhookController {
    */
   readonly handle = async (request: any, response: any): Promise<void> => {
     let deliveryId = "";
-    let status: number;
+    let status: number | undefined;
     try {
       const settings = this.deps.getSettings();
       const segment =
@@ -308,7 +308,7 @@ export class GithubWebhookController {
       }
     } finally {
       try {
-        this.deps.log?.({ deliveryId, status });
+        this.deps.log?.({ deliveryId, status: status ?? 503 });
       } catch {
         // Logging must never affect the response.
       }
