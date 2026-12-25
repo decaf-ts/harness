@@ -740,7 +740,8 @@ function serializeMessage(
  * and ignores the chat fields. Otherwise it prepends `system` as a `system`
  * message, serializes each {@link LlmMessage} (tool messages keep
  * `tool_call_id`; assistant messages keep tool calls and, when requested,
- * `reasoning_content`; `prefix` is forwarded for every non-tool role),
+ * `reasoning_content`; `prefix` is forwarded for every non-tool role; an assistant message
+ * with no text and no tool call is left out, as strict providers refuse it),
  * maps `tools`/`toolChoice`, and forwards sampling, stop, and logprob options.
  * When the provider's models declare their own levels (`config.modelSettings`), `effort` is
  * sent only if the requested model has that level: as the parameters the level maps to, or
@@ -785,6 +786,14 @@ export function buildOpenAiRequestBody(
     messages.push({ role: "system", content: request.system });
   }
   for (const message of request.messages ?? []) {
+    // An answer stopped or cut while the model was thinking: strict providers refuse it empty.
+    if (
+      message.role === "assistant" &&
+      !contentToText(message.content).trim() &&
+      collectToolCalls(message).length === 0
+    ) {
+      continue;
+    }
     messages.push(
       serializeMessage(message, request.includeReasoningContent === true)
     );
