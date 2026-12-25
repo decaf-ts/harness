@@ -23,6 +23,9 @@ function usageAccounts(): UsageAccountsService {
  */
 @Controller("usage/accounts")
 export class UsageAccountsController {
+  static readonly description =
+    "Balance and quota of every registered AI provider account.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**
