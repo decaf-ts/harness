@@ -21,6 +21,7 @@ import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 import { FILES_FORM, FILES_SECTION } from '@decaf-ts/harness-files/ui';
 import { MenuService } from '../../services/menu.service';
+import { PageService } from '../../services/page.service';
 import { SettingsMenuComponent } from '../settings-menu/settings-menu.component';
 import { PROVIDERS_TRANSPORT } from '@decaf-ts/harness-providers/ui';
 import { SKILL_LIBRARY_TRANSPORT, SkillsLayoutModel } from '@decaf-ts/harness-skills/ui';
@@ -206,6 +207,16 @@ describe('settings form save', () => {
 
   /** What could not be saved, over the page. */
   const alert = (): HTMLElement | null => root().querySelector('[data-testid="settings-failure"] [role="alert"]');
+
+  it('opens the first settings menu entry on the bare /settings route', async () => {
+    await TestBed.inject(Router).navigateByUrl('/settings');
+    fixture = TestBed.createComponent(SettingsHostComponent);
+    await until(() => expect(api['generalSettings']).toHaveBeenCalled());
+    const pages = TestBed.inject(PageService);
+    await until(() => expect(pages.select<string[]>('settings', 'tabs')()).toBeDefined());
+    expect(pages.select<number>('settings', 'activeTab')()).toBe(0);
+    expect(TestBed.inject(Router).url).toBe('/settings');
+  });
 
   it('does not clip the menus and select panels that open past the card', async () => {
     await open('branding-form', 'heroHeadline', 'Hello');

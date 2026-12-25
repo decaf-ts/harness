@@ -6,8 +6,8 @@
  * (`IDcfMenuItem`) and publishes it to the sidebar through `MenuService` while the page route is
  * active. Every section is listed, its plugin enabled or not. A change of the catalogue updates the
  * menu and the switch of the open section, never its form. It is also the producer of the content rendered by `main`: on each settings navigation it
- * clears {@link PageService}, publishes the loading state, resolves the selected entry (default
- * `memory`) and publishes the model instance, the component-backed section, or the not-found or
+ * clears {@link PageService}, publishes the loading state, resolves the selected entry (the first
+ * entry of the settings menu on the bare route) and publishes the model instance, the component-backed section, or the not-found or
  * error state with its retry closure. A section whose plugin is off reads nothing: it is published
  * with the `off` state, and it is loaded again when the plugin is switched on. The published `reload` refreshes the values of the model in
  * place after a save, so the form stays mounted.
@@ -102,9 +102,6 @@ const tabPage = (key: string): string => `${PAGE}/${key}`;
 
 /** A tab and the sections drawn under it. */
 const sectionsOf = (tab: PluginSettingsEntry): PluginSettingsEntry[] => [tab, ...(tab.blocks ?? [])];
-
-/** Plugin whose settings model is shown when no plugin is selected. */
-const DEFAULT_PLUGIN = 'memory';
 
 /** Plugin key of `/settings/<plugin>`, or `null` on the bare route or outside settings. */
 function pluginFromUrl(url: string): string | null | undefined {
@@ -257,7 +254,7 @@ export class SettingsMenuService {
       void this.router.navigateByUrl(`${this.base}/${tab}`, { replaceUrl: true });
       return;
     }
-    void this.loadMain(plugin ?? DEFAULT_PLUGIN);
+    void this.loadMain(plugin);
   }
 
   /** Drops what the section on screen published. */
@@ -270,12 +267,33 @@ export class SettingsMenuService {
   /**
    * Clears `main`, publishes the loading state, loads the plugin settings and publishes the
    * model, the component-backed section, or the not-found/error state with its retry closure.
-   * @param {string} key - Plugin settings key from the route.
+   * @param {string|null} key - Plugin settings key from the route; `null` on the bare route,
+   * which opens the first entry of the settings menu.
    * @returns {Promise<void>} Resolves when the publication for this sequence finishes.
    */
-  private async loadMain(key: string): Promise<void> {
+  private async loadMain(key: string | null): Promise<void> {
     const seq = ++this.mainSeq;
     this.clearPages();
+    if (key === null) {
+      // The menu entries may come from the server catalogue and not be loaded yet: read it
+      // before choosing the first entry, which is the one the menu lists first.
+      if (this.entries().length === 0) {
+        try {
+          await this.notices.readSettingsSections();
+        } catch (error) {
+          if (seq === this.mainSeq)
+            this.pageService.set(PAGE, { state: 'error', error: settingsFailureReason(error), retry: () => this.loadMain(null) });
+          return;
+        }
+        if (seq !== this.mainSeq) return;
+      }
+      const first = this.entries()[0];
+      if (!first) {
+        this.pageService.set(PAGE, { state: 'notFound' });
+        return;
+      }
+      key = first.key;
+    }
     let entry = findPluginSettings(key, this.entries());
     if (!entry) {
       // The catalogue may not have been read yet, or its last read failed.
