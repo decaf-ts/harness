@@ -11,6 +11,7 @@ import {
 } from "../../core/events/EventBus";
 import type { SessionLiveState } from "../../core/session/liveState";
 import { SESSION_TITLE_EVENT } from "../../core/session/titles";
+import { WORKSPACE_REGISTRY_CHANNEL } from "../../core/workspace/WorkspaceRegistry";
 import type { SessionEvent } from "../../../shared/session/models";
 
 /** Optional row scope of a session notice, copied from a session change when known. */
@@ -95,7 +96,7 @@ export function sessionLiveNotice(state: SessionLiveState): HarnessNotice {
 
 /**
  * @description Map one server channel payload onto a short notice
- * @summary Plugin catalogue changes, session row changes and title changes. What
+ * @summary Plugin catalogue changes, session row changes, title changes and a removed workspace. What
  * a session does now is read, not mapped: see {@link sessionLiveNotice}.
  * Anything else produces no notice.
  * @param {string} channel - the bus channel name.
@@ -110,6 +111,13 @@ export function noticeOf(channel: string, data: unknown): HarnessNotice | undefi
   }
   if (channel === SESSION_CHANGE_CHANNEL) {
     return sessionChangeNotice(data as SessionChange);
+  }
+  if (channel === WORKSPACE_REGISTRY_CHANNEL) {
+    const frame = data as { type?: unknown; workspaceId?: unknown } | null | undefined;
+    if (frame?.type === "remove" && typeof frame.workspaceId === "string" && frame.workspaceId.length > 0) {
+      return { type: "workspace-removed", workspaceId: frame.workspaceId };
+    }
+    return undefined;
   }
   if (channel === "session/event") {
     return sessionEventNotice(data as SessionEvent);

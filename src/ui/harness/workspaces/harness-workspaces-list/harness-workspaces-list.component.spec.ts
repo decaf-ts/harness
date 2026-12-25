@@ -16,6 +16,7 @@ import { DcfHarnessNewWorkspaceDialogComponent, HarnessWorkspacesList } from '@h
 import { HarnessUiApi } from '../../api/harness-api.service';
 import { createHarnessApi, workspaceView } from '../../testing/harness-fixtures';
 import type { HarnessApiMethod } from '../../testing/harness-fixtures';
+import { loadStoredDraft, markDraftAttachmentsUnloaded, saveDraft, workspaceDraftStorageKey } from '../workspace-draft-state';
 
 // `harness-ui-testing` is not used here: it imports `axe-core`, which this package does not install.
 
@@ -36,6 +37,7 @@ describe('HarnessWorkspacesList new-workspace action', () => {
   });
 
   afterEach(() => {
+    localStorage.clear();
     TestBed.resetTestingModule();
   });
 
@@ -101,6 +103,22 @@ describe('HarnessWorkspacesList new-workspace action', () => {
     expect(fixture.componentInstance.workspaces().map((workspace) => workspace.workspaceId)).toEqual(['ws-1', 'w1']);
     expect(fixture.componentInstance.createOpen()).toBe(false);
     expect(byTestId(fixture, 'new-workspace-form')).toBeNull();
+  });
+
+  it('removes the drafts of a workspace when the delete succeeds', () => {
+    (api as unknown as Record<string, Mock>)['deleteWorkspace'] = vi.fn(() => of({ deleted: true }));
+    saveDraft(localStorage, 'ws-1', 'session-a', 'draft of deleted workspace');
+    markDraftAttachmentsUnloaded(localStorage, 'ws-1', 'session-a');
+    saveDraft(localStorage, 'ws-2', 'session-a', 'draft of kept workspace');
+    const fixture = mountHarness(HarnessWorkspacesList);
+    const instance = fixture.componentInstance as unknown as {
+      deleteWorkspace(workspace: unknown): void;
+    };
+    instance.deleteWorkspace(workspaceView({ workspaceId: 'ws-1', title: 'Main' }));
+    fixture.detectChanges();
+    expect(localStorage.getItem(workspaceDraftStorageKey('ws-1', 'session-a'))).toBeNull();
+    expect(localStorage.getItem('dcf-harness-workspace-draft-attachments:ws-1:session-a')).toBeNull();
+    expect(loadStoredDraft(localStorage, 'ws-2', 'session-a')).toEqual({ text: 'draft of kept workspace' });
   });
 
   it('closes on cancel without reloading', () => {

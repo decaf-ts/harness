@@ -53,6 +53,9 @@ import { HarnessUiApi } from '../../api/harness-api.service';
 import { harnessErrorMessage } from '../../api/errors';
 import type { WorkspaceView } from '../../api/types';
 import { DcfHarnessNewWorkspaceDialogComponent } from '../harness-new-workspace-dialog/harness-new-workspace-dialog.component';
+import { clearWorkspaceDrafts } from '../workspace-draft-state';
+import type { WorkspaceDraftStorage } from '../workspace-draft-state';
+import { HARNESS_WORKSPACE_NOTICES } from '../workspace-notices';
 import { HarnessWorkspaceCardComponent, readWorkspaceFavorites } from './harness-workspaces-card.component';
 import type {
   IHarnessWorkspacesListTheme,
@@ -71,6 +74,15 @@ interface IWorkspaceTableRow {
 }
 
 const PAGE_SIZE = 12;
+
+/** Browser draft storage, or `null` when storage is unavailable. */
+function workspaceDraftStorage(): WorkspaceDraftStorage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * @description Harness workspaces list (`ngx-decaf-harness-workspaces-list`).
@@ -114,6 +126,7 @@ export class HarnessWorkspacesList implements IDecafComponent {
   private readonly router = inject(Router, { optional: true });
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
+  private readonly notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
@@ -288,6 +301,14 @@ export class HarnessWorkspacesList implements IDecafComponent {
       const isDark = enabled && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
     });
+    const stopNotices = this.notices?.onNotice((notice) => {
+      if (notice.type !== 'workspace-removed') return;
+      clearWorkspaceDrafts(workspaceDraftStorage(), notice.workspaceId);
+      this.workspaces.update((list) =>
+        list.filter((entry) => entry.workspaceId !== notice.workspaceId)
+      );
+    });
+    this.destroyRef.onDestroy(() => stopNotices?.());
     this.loadWorkspaces();
   }
 
@@ -454,6 +475,7 @@ export class HarnessWorkspacesList implements IDecafComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          clearWorkspaceDrafts(workspaceDraftStorage(), workspace.workspaceId);
           this.workspaces.update((list) => list.filter((entry) => entry.workspaceId !== workspace.workspaceId));
           this.workspaceDeleted.emit(workspace.workspaceId);
         },

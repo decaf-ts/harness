@@ -27,10 +27,17 @@ export const WORKSPACE_DRAFT_ATTACHMENTS_PREFIX =
 /** Most unsent texts kept in storage; beyond this the oldest are removed first. */
 export const WORKSPACE_DRAFT_LIMIT = 100;
 
-/** One stored text and the moment it was last written. */
+/** One stored text, its optional command claim and the moment it was last written. */
 interface StoredDraft {
   text: string;
   updatedAt: number;
+  command?: string;
+}
+
+/** The stored unsent text of one conversation and its optional command claim. */
+export interface WorkspaceDraftContent {
+  readonly text: string;
+  readonly command?: string;
 }
 
 /** One attachment-loss mark, addressed like a draft. */
@@ -62,7 +69,38 @@ function readDraftRecord(value: unknown): StoredDraft | null {
   const text = (value as { text?: unknown }).text;
   if (typeof text !== "string") return null;
   const updatedAt = (value as { updatedAt?: unknown }).updatedAt;
-  return { text, updatedAt: typeof updatedAt === "number" ? updatedAt : 0 };
+  const command = (value as { command?: unknown }).command;
+  return {
+    text,
+    updatedAt: typeof updatedAt === "number" ? updatedAt : 0,
+    ...(typeof command === "string" && command !== "" ? { command } : {}),
+  };
+}
+
+/**
+ * @description Read one conversation's unsent text and command claim
+ * @summary Missing storage, an absent key, malformed JSON or a record without a string `text` yield
+ * an empty text. A legacy plain-string value is read as text without a command.
+ * @param {WorkspaceDraftStorage | null | undefined} storage - localStorage-like store.
+ * @param {string} workspaceId - workspace the conversation belongs to.
+ * @param {string} conversationId - conversation id, or `""` for the workspace's unstarted draft.
+ * @return {WorkspaceDraftContent} the stored text and, when present, its command token.
+ */
+export function loadStoredDraft(
+  storage: WorkspaceDraftStorage | null | undefined,
+  workspaceId: string,
+  conversationId: string
+): WorkspaceDraftContent {
+  if (!storage) return { text: "" };
+  try {
+    const raw = storage.getItem(workspaceDraftStorageKey(workspaceId, conversationId));
+    if (!raw) return { text: "" };
+    const record = readDraftRecord(JSON.parse(raw) as unknown);
+    if (!record) return { text: "" };
+    return { text: record.text, ...(record.command ? { command: record.command } : {}) };
+  } catch {
+    return { text: "" };
+  }
 }
 
 /**
@@ -79,15 +117,7 @@ export function loadDraft(
   workspaceId: string,
   conversationId: string
 ): string {
-  if (!storage) return "";
-  try {
-    const raw = storage.getItem(workspaceDraftStorageKey(workspaceId, conversationId));
-    if (!raw) return "";
-    const record = readDraftRecord(JSON.parse(raw) as unknown);
-    return record?.text ?? "";
-  } catch {
-    return "";
-  }
+  return loadStoredDraft(storage, workspaceId, conversationId).text;
 }
 
 /** Keys under one prefix, when the storage can enumerate its keys. */
@@ -146,15 +176,17 @@ function pruneStoredDrafts(storage: WorkspaceDraftStorage, limit: number): void 
 }
 
 /**
- * @description Persist one conversation's unsent text
+ * @description Persist one conversation's unsent text and optional command claim
  * @summary An empty text removes the key instead of storing an empty record. A stored record with a
- * later `updatedAt` (an edit made in another tab) is kept, so an older tab does not erase newer text.
- * Storage failures (quota, private mode, broken storage) are ignored; the composer keeps working as before.
+ * later `updatedAt` (an edit made in another tab) is kept, so an older tab does not erase newer text;
+ * a malformed existing value is treated as no record and overwritten. Storage failures (quota, private
+ * mode, broken storage) are ignored; the composer keeps working as before.
  * @param {WorkspaceDraftStorage | null | undefined} storage - localStorage-like store.
  * @param {string} workspaceId - workspace the conversation belongs to.
  * @param {string} conversationId - conversation id, or `""` for the workspace's unstarted draft.
  * @param {string} text - unsent text; `""` clears the stored value.
  * @param {number} [updatedAt] - moment of the edit; defaults to now.
+ * @param {string} [command] - command claim token kept with the text, absent for plain text.
  * @return {void}
  */
 export function saveDraft(
@@ -162,7 +194,8 @@ export function saveDraft(
   workspaceId: string,
   conversationId: string,
   text: string,
-  updatedAt: number = Date.now()
+  updatedAt: number = Date.now(),
+  command?: string
 ): void {
   if (!storage) return;
   if (!text) {
@@ -171,12 +204,22 @@ export function saveDraft(
   }
   const key = workspaceDraftStorageKey(workspaceId, conversationId);
   try {
-    const existing = storage.getItem(key);
+    let existing: string | null = null;
+    try {
+      existing = storage.getItem(key);
+    } catch {
+      existing = null;
+    }
     if (existing !== null) {
-      const record = readDraftRecord(JSON.parse(existing) as unknown);
+      let record: StoredDraft | null = null;
+      try {
+        record = readDraftRecord(JSON.parse(existing) as unknown);
+      } catch {
+        record = null;
+      }
       if (record && record.updatedAt > updatedAt) return;
     }
-    storage.setItem(key, JSON.stringify({ text, updatedAt }));
+    storage.setItem(key, JSON.stringify({ text, updatedAt, ...(command ? { command } : {}) }));
   } catch {
     // Storage full or unavailable: the draft stays in memory only.
     return;
@@ -227,6 +270,38 @@ export function clearConversationDrafts(
       : WORKSPACE_DRAFT_STORAGE_PREFIX;
     const scope = scopeOf(key, prefix);
     if (scope?.conversationId !== conversationId) continue;
+    try {
+      storage.removeItem(key);
+    } catch {
+      // Storage unavailable; forgetting is best effort.
+    }
+  }
+}
+
+/**
+ * @description Remove every stored draft and attachment mark of one workspace
+ * @summary Used when a workspace is deleted: all texts and marks whose scope belongs to that
+ * workspace go away; other workspaces and conversations stay. When storage cannot enumerate keys,
+ * nothing is removed.
+ * @param {WorkspaceDraftStorage | null | undefined} storage - localStorage-like store.
+ * @param {string} workspaceId - workspace being deleted.
+ * @return {void}
+ */
+export function clearWorkspaceDrafts(
+  storage: WorkspaceDraftStorage | null | undefined,
+  workspaceId: string
+): void {
+  if (!storage || !workspaceId) return;
+  const keys = [
+    ...keysUnder(storage, WORKSPACE_DRAFT_STORAGE_PREFIX),
+    ...keysUnder(storage, WORKSPACE_DRAFT_ATTACHMENTS_PREFIX),
+  ];
+  for (const key of keys) {
+    const prefix = key.startsWith(WORKSPACE_DRAFT_ATTACHMENTS_PREFIX)
+      ? WORKSPACE_DRAFT_ATTACHMENTS_PREFIX
+      : WORKSPACE_DRAFT_STORAGE_PREFIX;
+    const scope = scopeOf(key, prefix);
+    if (scope?.workspaceId !== workspaceId) continue;
     try {
       storage.removeItem(key);
     } catch {

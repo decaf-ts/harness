@@ -13,7 +13,10 @@ import {
   SESSION_LIVE_CHANNEL,
   type SessionLiveChange,
 } from "../../core/session/liveState";
-import { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
+import {
+  WORKSPACE_REGISTRY_CHANNEL,
+  WorkspaceRegistry,
+} from "../../core/workspace/WorkspaceRegistry";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
 import type { HarnessNotice } from "../../../shared/notices";
 import {
@@ -260,7 +263,7 @@ export class SseBridgeService extends Service {
    * @description The live notice stream of the application
    * @summary Streams only short {@link HarnessNotice} frames (the plugin
    * catalogue changed, a session was created, removed, changed its title,
-   * started or stopped running or waiting for the person) and never the data
+   * started or stopped running or waiting for the person, a workspace was removed) and never the data
    * behind them. What a session does is read again after each change, whole and
    * with its order, by the same reading `GET /workspaces` answers with.
    * One stream per browser tab, kept open only while the tab is visible.
@@ -280,6 +283,7 @@ export class SseBridgeService extends Service {
       PLUGIN_CATALOG_CHANNEL,
       SESSION_CHANGE_CHANNEL,
       SESSION_EVENT_CHANNEL,
+      WORKSPACE_REGISTRY_CHANNEL,
     ];
     const live = this.bus
       .observable<SessionLiveChange>(SESSION_LIVE_CHANNEL)

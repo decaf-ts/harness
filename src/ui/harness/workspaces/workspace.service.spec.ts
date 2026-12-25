@@ -16,7 +16,13 @@ import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { registerNewSessionIsolation } from './workspace-new-session.registry';
 import { DcfHarnessComposerInsertService } from './composer-insert.service';
 import { WorkspaceService } from './workspace.service';
-import { saveDraft, workspaceDraftStorageKey } from './workspace-draft-state';
+import {
+  WORKSPACE_DRAFT_ATTACHMENTS_PREFIX,
+  loadStoredDraft,
+  markDraftAttachmentsUnloaded,
+  saveDraft,
+  workspaceDraftStorageKey,
+} from './workspace-draft-state';
 import { mergeActionTranscript, mergeCommandTranscript, sessionTranscript } from './harness-session-transcript';
 import type { HarnessChatEngine } from './chat-engine';
 
@@ -1677,7 +1683,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     transcript: () => null;
   };
   let service: WorkspaceService;
-  let notify: (notice: { type: string; sessionId: string }) => void;
+  let notify: (notice: { type: string; sessionId?: string; workspaceId?: string }) => void;
   let toastError: ReturnType<typeof vi.spyOn>;
 
   const read = (workspaceId: string, conversationId: string): string | null =>
@@ -1882,6 +1888,54 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expect(drafts.has('A')).toBe(false);
     service.activeSessionId.set('B');
     expect(service.takeComposerDraft()).toEqual({ text: 'draft of B', attachments: [] });
+  });
+
+  it('overwrites a malformed stored draft instead of staying blocked', async () => {
+    build('ws-1', 'source');
+    localStorage.setItem(workspaceDraftStorageKey('ws-1', 'source'), '{broken json');
+    service.noteComposerDraft({ text: 'new text over broken', attachments: [] });
+    await waitForDraft('ws-1', 'source', 'new text over broken');
+    build('ws-1', 'source');
+    expect(service.takeComposerDraft()).toEqual({ text: 'new text over broken', attachments: [] });
+  });
+
+  it('stores the command claim with the draft and drops it when the claim is removed', async () => {
+    build('ws-1', 'source');
+    service.noteComposerDraft({ text: '/goal ship it', attachments: [], command: '/goal' });
+    await waitForDraft('ws-1', 'source', '/goal ship it');
+    expect(loadStoredDraft(localStorage, 'ws-1', 'source')).toEqual({
+      text: '/goal ship it',
+      command: '/goal',
+    });
+    build('ws-1', 'source');
+    expect(service.takeComposerDraft()).toEqual({
+      text: '/goal ship it',
+      attachments: [],
+      command: '/goal',
+    });
+
+    service.noteComposerDraft({ text: 'ship it', attachments: [] });
+    await vi.waitFor(
+      () => expect(loadStoredDraft(localStorage, 'ws-1', 'source')).toEqual({ text: 'ship it' }),
+      { timeout: 2000 }
+    );
+  });
+
+  it('removes the drafts of a deleted workspace, pending writes included, and keeps other workspaces', async () => {
+    build('ws-1', 'source');
+    service.noteComposerDraft({ text: 'draft of deleted workspace', attachments: [] });
+    await waitForDraft('ws-1', 'source', 'draft of deleted workspace');
+    markDraftAttachmentsUnloaded(localStorage, 'ws-1', 'source');
+    saveDraft(localStorage, 'ws-2', 'source', 'draft of other workspace');
+    service.noteComposerDraft({ text: 'pending of deleted workspace', attachments: [] });
+
+    notify({ type: 'workspace-removed', workspaceId: 'ws-1' });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(read('ws-1', 'source')).toBeNull();
+    expect(localStorage.getItem(`${WORKSPACE_DRAFT_ATTACHMENTS_PREFIX}ws-1:source`)).toBeNull();
+    expect(read('ws-2', 'source')).toContain('draft of other workspace');
   });
 
   it('keeps the composer working when browser storage is full, off or broken', async () => {

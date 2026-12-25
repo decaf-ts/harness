@@ -70,6 +70,16 @@ export interface SessionRemovedNotice {
 }
 
 /**
+ * @description Notice that a workspace registration was deleted
+ * @interface WorkspaceRemovedNotice
+ * @category Notices
+ */
+export interface WorkspaceRemovedNotice {
+  readonly type: "workspace-removed";
+  readonly workspaceId: string;
+}
+
+/**
  * @description Notice that a session changed its title
  * @interface SessionTitleNotice
  * @category Notices
@@ -110,4 +120,5 @@ export type HarnessNotice =
   | SessionCreatedNotice
   | SessionRemovedNotice
   | SessionTitleNotice
-  | SessionLiveNotice;
+  | SessionLiveNotice
+  | WorkspaceRemovedNotice;

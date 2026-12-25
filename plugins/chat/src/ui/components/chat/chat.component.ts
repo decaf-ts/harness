@@ -475,6 +475,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     showCommandError: (text) => this.showCommandError(text),
     sendChatMessage: (text) => this.sendChatMessage(text),
     followLatest: () => this.conversationView()?.followLatest(),
+    draftChanged: () => this.host().draftChanged?.(this.readDraft()),
   });
   /** The question of the agent in the dock above the composer. */
   protected readonly question = new DcfHarnessChatQuestionController({
@@ -554,13 +555,12 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   }
   /** What is written and not sent; a chosen command goes as the text it stands for. */
   readDraft(): WorkspaceComposerDraft {
-    return { text: this.slash.lineOf(this.draft()), attachments: this.attachments() };
+    const claim = this.slash.claim(); return { text: this.slash.lineOf(this.draft()), attachments: this.attachments(), ...(claim ? { command: claim.token } : {}) };
   }
   /** Shows a draft in place of what is written, or an empty composer. */
   showDraft(draft: WorkspaceComposerDraft | null): void {
-    this.slash.claim.set(null);
-    this.attachments.set([...(draft?.attachments ?? [])]);
-    this.draft.set(draft?.text ?? "");
+    this.slash.cancelPendingClaim(); this.slash.claim.set(null); this.attachments.set([...(draft?.attachments ?? [])]);
+    this.draft.set(draft?.text ?? ""); this.slash.restoreDraftClaim(draft?.text ?? "", draft?.command);
   }
   /** Draws the draft again after the library emptied the text area. */
   redrawDraft(): void {

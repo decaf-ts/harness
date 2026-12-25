@@ -24,7 +24,7 @@ import { setActivePlugins } from '@harness/ui';
 import { registerWorkspaceBranchEntry, registerWorkspaceWorktreeEntry } from '@harness/ui';
 import { registerWorkspaceComposerMicEntry, workspaceComposerMicExpanded } from '@harness/ui';
 import { GENERAL_VALUES } from '../../../../../../src/ui/harness/testing/general-values';
-import { markDraftAttachmentsUnloaded, saveDraft } from '../../../../../../src/ui/harness/workspaces/workspace-draft-state';
+import { loadStoredDraft, markDraftAttachmentsUnloaded, saveDraft, workspaceDraftStorageKey } from '../../../../../../src/ui/harness/workspaces/workspace-draft-state';
 import { HarnessPreferencesService } from '@harness/ui';
 import { DcfHarnessComposerInsertService } from '@harness/ui';
 import { HARNESS_WORKSPACE_API } from '@harness/ui';
@@ -2037,7 +2037,12 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
     await flushAll();
-    await vi.waitFor(() => expect(textarea().value).toBe('/goal fix the tests'));
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(textarea().value).toBe('fix the tests');
+      expect(root().querySelector('[data-testid="harness-command-claim-chip"]')).not.toBeNull();
+    });
+    expect(chatInstance().readDraft()).toMatchObject({ text: '/goal fix the tests', command: '/goal' });
   });
 
   it('shows no new-conversation row while the history of a conversation is read', async () => {
@@ -2451,13 +2456,14 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     ).toBeNull();
   });
 
-  it('restores a slash command line and runs it as a command after a reload', async () => {
+  it('restores a stored slash command as a chip and runs it as a command after a reload', async () => {
     saveDraft(localStorage, 'ws-2', '', '/goal ship it');
     await page.selectWorkspace('ws-2');
     await flushAll();
     await vi.waitFor(async () => {
       await flushAll();
-      expect(textarea().value).toBe('/goal ship it');
+      expect(textarea().value).toBe('ship it');
+      expect(root().querySelector('[data-testid="harness-command-claim-chip"]')?.textContent).toContain('/goal');
     });
     pressKey('Enter');
     await flushAll();
@@ -2467,6 +2473,40 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(chat.send).not.toHaveBeenCalled();
     await flushAll();
     expect(textarea().value).toBe('');
+  });
+
+  it('removing a restored command chip stores its arguments as plain text', async () => {
+    saveDraft(localStorage, 'ws-2', '', '/goal ship it', Date.now(), '/goal');
+    await page.selectWorkspace('ws-2');
+    await flushAll();
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(textarea().value).toBe('ship it');
+      expect(root().querySelector('[data-testid="harness-command-claim-chip"]')).not.toBeNull();
+    });
+    root().querySelector<HTMLButtonElement>('[data-testid="harness-command-claim-remove"]')!.click();
+    await flushAll();
+    expect(root().querySelector('[data-testid="harness-command-claim-chip"]')).toBeNull();
+    expect(textarea().value).toBe('ship it');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(loadStoredDraft(localStorage, 'ws-2', '')).toEqual({ text: 'ship it' });
+  });
+
+  it('removing a restored bare command chip stores nothing', async () => {
+    saveDraft(localStorage, 'ws-2', '', '/goal', Date.now(), '/goal');
+    await page.selectWorkspace('ws-2');
+    await flushAll();
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="harness-command-claim-chip"]')).not.toBeNull();
+      expect(textarea().value).toBe('');
+    });
+    root().querySelector<HTMLButtonElement>('[data-testid="harness-command-claim-remove"]')!.click();
+    await flushAll();
+    expect(root().querySelector('[data-testid="harness-command-claim-chip"]')).toBeNull();
+    expect(textarea().value).toBe('');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(localStorage.getItem(workspaceDraftStorageKey('ws-2', ''))).toBeNull();
   });
 
   it('says that draft attachments were lost after a reload, and restores the text', async () => {

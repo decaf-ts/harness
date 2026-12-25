@@ -49,6 +49,8 @@ export interface SlashView {
   sendChatMessage(text: string): Promise<void>;
   /** Resumes following the transcript after a command sends a chat message. */
   followLatest?(): void;
+  /** Tells the host the draft changed without a composer input event, as chip removal does. */
+  draftChanged?(): void;
 }
 
 /** A leading-input command claimed in the composer draft. */
@@ -60,6 +62,12 @@ interface CommandClaim {
   readonly attachments?: boolean;
   /** The chosen menu row, so Send runs that command and not another of its name. */
   readonly row: CommandMenuRow;
+}
+
+/** Leading `/command` token of a stored command line, or `null` when it does not start with one. */
+function leadingCommandToken(text: string): string | null {
+  const match = /^(\/[A-Za-z][A-Za-z0-9_-]{0,63})(?=\s|$)/u.exec(text);
+  return match ? match[1] : null;
 }
 
 /** Open popup select of a `/model` or `/permission` command row. */
@@ -128,6 +136,8 @@ export class DcfHarnessChatSlashController {
   /** The command line in flight; the next one waits for it. */
   private commandTurn: Promise<void> = Promise.resolve();
   private destroyed = false;
+  /** Stored command line waiting for its catalogue row before it becomes a chip. */
+  private pendingClaim: { readonly fullText: string; readonly token: string } | null = null;
   /** Options of the open command popup select. */
   readonly popupOptions = computed<HarnessCommandPopupOption[]>(() => {
     const popup = this.commandPopup();
@@ -311,25 +321,69 @@ export class DcfHarnessChatSlashController {
     this.slashQuery.set(null);
     this.composer()?.focus();
   }
-  /** Claims a leading-input row into the draft and consumes the trigger token. */
-  private applyClaim(row: CommandMenuRow): void {
-    this.claim.set({
+  /** Builds the claim of one leading-input row. */
+  private claimOf(row: CommandMenuRow): CommandClaim {
+    return {
       row,
       name: row.name,
       token: `/${row.name}`,
       title: row.title,
       ...(row.hint ? { hint: row.hint } : {}),
       ...(row.attachments === true ? { attachments: true } : {}),
-    });
+    };
+  }
+  /** Claims a leading-input row into the draft and consumes the trigger token. */
+  private applyClaim(row: CommandMenuRow): void {
+    this.pendingClaim = null;
+    this.claim.set(this.claimOf(row));
     this.commandMenuOpen.set(false);
     this.slashQuery.set(null);
     this.clearDraftText();
     this.composer()?.focus();
   }
-  /** Releases the active claim. */
+  /** Releases the active claim and tells the host so the stored text drops the command token. */
   handleRemoveClaim(): void {
+    this.pendingClaim = null;
     this.claim.set(null);
+    this.view.draftChanged?.();
     this.composer()?.focus();
+  }
+  /** Drops a stored command line still waiting for its catalogue row. */
+  cancelPendingClaim(): void {
+    this.pendingClaim = null;
+  }
+  /**
+   * Restores the command chip of a stored draft once its catalogue row resolves.
+   * @param text - stored draft line, with or without the leading command token.
+   * @param command - stored claim token; when absent, a leading `/command` is re-claimed.
+   * @return {void}
+   */
+  restoreDraftClaim(text: string, command?: string): void {
+    this.pendingClaim = null;
+    if (!text) return;
+    const token = command?.trimEnd() ?? leadingCommandToken(text);
+    if (!token || !/^\/\S+$/u.test(token) || !text.startsWith(token)) return;
+    this.pendingClaim = { fullText: text, token };
+    this.tryRestorePendingClaim();
+  }
+  /** Applies the waiting stored command claim when the catalogue can resolve its row. */
+  private tryRestorePendingClaim(): void {
+    const pending = this.pendingClaim;
+    if (!pending) return;
+    if (this.claim() || this.draft() !== pending.fullText) {
+      this.pendingClaim = null;
+      return;
+    }
+    const row = this.resolveRow(pending.token.slice(1));
+    if (!row) return;
+    if ((row.kind ?? "execute") !== "leadingInput" || row.capability === "feedback") {
+      this.pendingClaim = null;
+      return;
+    }
+    this.pendingClaim = null;
+    this.claim.set(this.claimOf(row));
+    const rest = pending.fullText.slice(pending.token.length);
+    this.draft.set(rest.startsWith(" ") ? rest.slice(1) : rest);
   }
   /** Opens the `/model` or `/permission` popup over the composer; the draft stays. */
   private openCommandPopup(row: CommandMenuRow): void {
@@ -585,7 +639,8 @@ export class DcfHarnessChatSlashController {
   /** A draft as one text, with the command chosen for it. */
   lineOf(draft: string): string {
     const command = this.claim()?.token;
-    return command ? `${command} ${draft}` : draft;
+    if (!command) return draft;
+    return draft ? `${command} ${draft}` : command;
   }
   /** Clears the draft, claim, attachments and trigger state after success. */
   clearComposer(): void {
@@ -595,6 +650,7 @@ export class DcfHarnessChatSlashController {
   }
   /** Clears the draft text and any slash trigger token. */
   clearDraftText(): void {
+    this.pendingClaim = null;
     this.draft.set("");
     this.composer()?.setDraft("");
     this.slashQuery.set(null);
@@ -624,6 +680,8 @@ export class DcfHarnessChatSlashController {
       const text = this.draft();
       const rows = this.menuCommands();
       untracked(() => {
+        if (this.pendingClaim && this.pendingClaim.fullText !== text) this.pendingClaim = null;
+        this.tryRestorePendingClaim();
         const match = /^\/([A-Za-z][A-Za-z0-9_-]{0,63}) $/.exec(text);
         if (!match || !rows.length) return;
         const row = this.resolveRow(match[1]);

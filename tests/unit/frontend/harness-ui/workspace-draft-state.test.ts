@@ -5,7 +5,9 @@ import {
   clearConversationDrafts,
   clearDraft,
   clearDraftAttachmentsMark,
+  clearWorkspaceDrafts,
   loadDraft,
+  loadStoredDraft,
   markDraftAttachmentsUnloaded,
   moveDraft,
   saveDraft,
@@ -185,6 +187,50 @@ describe("workspace unsent draft persistence", () => {
     expect(loadDraft(storage, "ws-2", "session-a")).toBe("");
     expect(loadDraft(storage, "ws-1", "session-b")).toBe("stays");
     expect(storage.values.has(`${WORKSPACE_DRAFT_ATTACHMENTS_PREFIX}ws-1:session-a`)).toBe(false);
+  });
+
+  it("overwrites a malformed stored value instead of staying blocked", () => {
+    const storage = memoryStorage();
+    const key = workspaceDraftStorageKey("ws-1", "session-a");
+    storage.setItem(key, "{broken json");
+    saveDraft(storage, "ws-1", "session-a", "after broken", 100);
+    expect(loadDraft(storage, "ws-1", "session-a")).toBe("after broken");
+
+    storage.setItem(key, "not json at all");
+    saveDraft(storage, "ws-1", "session-a", "after raw legacy", 200);
+    expect(loadDraft(storage, "ws-1", "session-a")).toBe("after raw legacy");
+    expect(loadStoredDraft(storage, "ws-1", "session-a")).toEqual({ text: "after raw legacy" });
+  });
+
+  it("keeps a command claim with the stored text and drops it when removed", () => {
+    const storage = memoryStorage();
+    saveDraft(storage, "ws-1", "session-a", "/goal ship it", 100, "/goal");
+    expect(loadStoredDraft(storage, "ws-1", "session-a")).toEqual({
+      text: "/goal ship it",
+      command: "/goal",
+    });
+    saveDraft(storage, "ws-1", "session-a", "ship it", 200);
+    expect(loadStoredDraft(storage, "ws-1", "session-a")).toEqual({ text: "ship it" });
+  });
+
+  it("removes every draft and attachment mark of one workspace and keeps the others", () => {
+    const storage = memoryStorage();
+    saveDraft(storage, "ws-1", "session-a", "one");
+    saveDraft(storage, "ws-1", "", "workspace draft");
+    markDraftAttachmentsUnloaded(storage, "ws-1", "session-a");
+    saveDraft(storage, "ws-10", "session-a", "similar prefix");
+    saveDraft(storage, "ws-2", "session-a", "other workspace");
+    markDraftAttachmentsUnloaded(storage, "ws-2", "session-a");
+
+    clearWorkspaceDrafts(storage, "ws-1");
+
+    expect(loadDraft(storage, "ws-1", "session-a")).toBe("");
+    expect(loadDraft(storage, "ws-1", "")).toBe("");
+    expect(storage.values.has(`${WORKSPACE_DRAFT_ATTACHMENTS_PREFIX}ws-1:session-a`)).toBe(false);
+    expect(loadDraft(storage, "ws-10", "session-a")).toBe("similar prefix");
+    expect(loadDraft(storage, "ws-2", "session-a")).toBe("other workspace");
+    expect(storage.values.has(`${WORKSPACE_DRAFT_ATTACHMENTS_PREFIX}ws-2:session-a`)).toBe(true);
+    expect(() => clearWorkspaceDrafts(null, "ws-1")).not.toThrow();
   });
 
   it("records and consumes the lost-attachments mark once per conversation", () => {

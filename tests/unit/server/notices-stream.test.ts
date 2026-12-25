@@ -10,6 +10,7 @@ import { EventBus, SESSION_CHANGE_CHANNEL, SESSION_EVENT_CHANNEL } from "../../.
 import { SESSION_LIVE_CHANNEL, nextLiveRevision, notifySessionLive, type SessionLiveState } from "../../../src/backend/core/session/liveState";
 import { SESSION_TITLE_EVENT } from "../../../src/backend/core/session/titles";
 import { PLUGIN_CATALOG_CHANNEL } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { WORKSPACE_REGISTRY_CHANNEL } from "../../../src/backend/core/workspace/WorkspaceRegistry";
 import {
   noticeOf,
   sessionChangeNotice,
@@ -85,6 +86,15 @@ describe("noticeOf: the notice vocabulary map", () => {
     });
   });
 
+  it("maps a removed workspace, and ignores the other workspace frames", () => {
+    expect(noticeOf(WORKSPACE_REGISTRY_CHANNEL, { type: "remove", workspaceId: "ws-1" })).toEqual({
+      type: "workspace-removed",
+      workspaceId: "ws-1",
+    });
+    expect(noticeOf(WORKSPACE_REGISTRY_CHANNEL, { type: "upsert", workspace: { workspaceId: "ws-1" } })).toBeUndefined();
+    expect(noticeOf(WORKSPACE_REGISTRY_CHANNEL, { type: "remove" })).toBeUndefined();
+  });
+
   it("maps the title event, and nothing else of the log: what a session does is read, not mapped", () => {
     expect(noticeOf(SESSION_EVENT_CHANNEL, session("turn/start"))).toBeUndefined();
     expect(noticeOf(SESSION_EVENT_CHANNEL, session("turn/end", "done"))).toBeUndefined();
@@ -150,10 +160,12 @@ describe("SseBridgeService.noticeStream", () => {
     await bus.dispatch(SESSION_EVENT_CHANNEL, session("assistant/message"));
     await bus.dispatch(SESSION_CHANGE_CHANNEL, { type: "created", sessionId: "s" });
     await bus.dispatch(SESSION_EVENT_CHANNEL, session(SESSION_TITLE_EVENT));
+    await bus.dispatch(WORKSPACE_REGISTRY_CHANNEL, { type: "remove", workspaceId: "ws-1" });
     expect(notices).toEqual([
       { type: "plugins" },
       { type: "session-created", sessionId: "s" },
       { type: "session-title", sessionId: "s" },
+      { type: "workspace-removed", workspaceId: "ws-1" },
     ]);
     subscription.unsubscribe();
     dispose();
@@ -187,10 +199,12 @@ describe("SseBridgeService.noticeStream", () => {
     expect(bus.observerCount(SESSION_CHANGE_CHANNEL)).toBeGreaterThan(0);
     expect(bus.observerCount(SESSION_EVENT_CHANNEL)).toBeGreaterThan(0);
     expect(bus.observerCount(SESSION_LIVE_CHANNEL)).toBeGreaterThan(0);
+    expect(bus.observerCount(WORKSPACE_REGISTRY_CHANNEL)).toBeGreaterThan(0);
     subscription.unsubscribe();
     expect(bus.observerCount(SESSION_LIVE_CHANNEL)).toBe(0);
     expect(bus.observerCount(SESSION_CHANGE_CHANNEL)).toBe(0);
     expect(bus.observerCount(SESSION_EVENT_CHANNEL)).toBe(0);
+    expect(bus.observerCount(WORKSPACE_REGISTRY_CHANNEL)).toBe(0);
     await bus.dispatch(SESSION_CHANGE_CHANNEL, { type: "created", sessionId: "s" });
     expect(notices).toEqual([]);
     dispose();

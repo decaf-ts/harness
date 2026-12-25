@@ -64,15 +64,22 @@ conversation before the effect redraws. `WorkspaceService.noteComposerDraft` rec
 200 KB stays a single write. A send, an emptied draft, or the `session-removed` notice (deleted or archived)
 removes the stored text. `WorkspaceService` never clears the stored text on a tab that did not edit it, and a
 stored record with a later `updatedAt` wins over an older pending write, so one tab does not erase what the
-other typed. The behaviour follows the reference (`ui-conversation`: `dsh.conversation.<sessionId>`): one
-plain text per conversation, persisted on edit, no cross-tab listener; a tab opened later reads the latest
-stored text and each tab keeps its own live composer until it edits again. At most `WORKSPACE_DRAFT_LIMIT`
-(100) conversation texts are kept; the oldest are pruned first. Storage failures (quota, private mode,
-broken storage) are swallowed and the composer keeps working. Secret inputs (the approval secret form and a
-question marked `secret`) are never part of the composer draft and are never stored. Attachments are
-browser-owned and cannot be stored: an unload with attachments marks the conversation
-(`dcf-harness-workspace-draft-attachments:<workspaceId>:<conversationId>`), and the next open consumes the
-mark and shows the kit's error notice (`getNgxToast().error`) with
+other typed; a malformed stored value is treated as no record and the next save overwrites it. The stored
+record is `{ text, updatedAt, command? }`; `command` is the claim token of a leading-input command chip
+(for example `/goal`). Restoring a record with `command` (or a legacy plain line opening with a
+leading-input `/command`) rebuilds the chip and puts the arguments back in the textarea once the command
+catalogue resolves the row; removing the chip tells the host the draft changed, stores the arguments as
+plain text and a bare claim leaves nothing stored. The behaviour follows the reference (`ui-conversation`:
+`dsh.conversation.<sessionId>` and the `draft.ts` snapshot): one draft per conversation, persisted on edit,
+no cross-tab listener; a tab opened later reads the latest stored text and each tab keeps its own live
+composer until it edits again. At most `WORKSPACE_DRAFT_LIMIT` (100) conversation texts are kept; the
+oldest are pruned first. Deleting a workspace removes its stored drafts and attachment marks, both from
+the list's delete success and from the `workspace-removed` notice (`WorkspaceService.forgetWorkspaceDrafts`).
+Storage failures (quota, private mode, broken storage) are swallowed and the composer keeps working.
+Secret inputs (the approval secret form and a question marked `secret`) are never part of the composer
+draft and are never stored. Attachments are browser-owned and cannot be stored: an unload with attachments
+marks the conversation (`dcf-harness-workspace-draft-attachments:<workspaceId>:<conversationId>`), and the
+next open consumes the mark and shows the kit's error notice (`getNgxToast().error`) with
 `harness.workspace.composer.attachmentsUnavailable`. Restored `@path` mentions are coloured again once the
 workspace index loads for the restored text.
 

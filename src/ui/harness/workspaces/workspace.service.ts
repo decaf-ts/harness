@@ -60,10 +60,12 @@ import type {
 import { clearQueue, loadQueue, saveQueue } from './workspace-queue-state';
 import type { WorkspaceQueuedMessage } from './workspace-queue-state';
 import {
+  WORKSPACE_DRAFT_STORAGE_PREFIX,
   clearConversationDrafts,
   clearDraft,
+  clearWorkspaceDrafts,
   clearDraftAttachmentsMark,
-  loadDraft,
+  loadStoredDraft,
   markDraftAttachmentsUnloaded,
   moveDraft,
   saveDraft,
@@ -189,6 +191,8 @@ type InteractionSource = 'core' | 'terminal';
 export interface WorkspaceComposerDraft {
   readonly text: string;
   readonly attachments: readonly AgentChatStagedAttachment[];
+  /** Command claim token opening the text, for example `/goal`; absent for a plain draft. */
+  readonly command?: string;
 }
 
 /** The composer on screen, as the page service reaches it. */
@@ -222,6 +226,12 @@ interface PendingDraft {
   readonly conversationId: string;
   readonly text: string;
   readonly updatedAt: number;
+  readonly command?: string;
+}
+
+/** Storage baseline of one draft, including its command claim so a claim change is a change. */
+function draftSignature(text: string, command?: string): string {
+  return command ? `${command}\u0000${text}` : text;
 }
 
 /** Whether a message on screen is the one stored under this id. */
@@ -374,7 +384,7 @@ export class WorkspaceService {
   private draftWriteTimer: ReturnType<typeof setTimeout> | null = null;
   /** Storage keys already handed to the composer in this page, so a stored text is not shown twice. */
   private readonly restoredDrafts = new Set<string>();
-  /** Text last read from or written to storage for each scope, so an untouched composer writes nothing. */
+  /** Draft and command last read from or written to storage for each scope, so an untouched composer writes nothing. */
   private readonly draftBaselines = new Map<string, string>();
   private stopDraftHooks: (() => void) | null = null;
   // FUTURE SPLIT -> WorkspaceTabsService: open tabs of the topbar
@@ -534,6 +544,7 @@ export class WorkspaceService {
         this.composerDrafts.delete(notice.sessionId);
         this.forgetConversationDraft(notice.sessionId);
       }
+      if (notice.type === 'workspace-removed') this.forgetWorkspaceDrafts(notice.workspaceId);
       if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
     });
     // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
@@ -1359,8 +1370,11 @@ export class WorkspaceService {
       if (kept?.text) {
         const toStored = this.storedConversationId(this.sendKey(), workspaceId);
         this.forgetStoredDraft(source.workspaceId, source.storedConversation);
-        saveDraft(this.draftStorage(), workspaceId, toStored, kept.text);
-        this.draftBaselines.set(workspaceDraftStorageKey(workspaceId, toStored), kept.text);
+        saveDraft(this.draftStorage(), workspaceId, toStored, kept.text, Date.now(), kept.command);
+        this.draftBaselines.set(
+          workspaceDraftStorageKey(workspaceId, toStored),
+          draftSignature(kept.text, kept.command)
+        );
       }
     }
     this.clearQueueState(true);
@@ -1397,13 +1411,17 @@ export class WorkspaceService {
     this.composerDrafts.delete(key);
     if (draft) {
       this.restoredDrafts.add(storageKey);
-      this.draftBaselines.set(storageKey, draft.text);
+      this.draftBaselines.set(storageKey, draftSignature(draft.text, draft.command));
     } else if (!this.restoredDrafts.has(storageKey)) {
       this.restoredDrafts.add(storageKey);
-      const text = loadDraft(this.draftStorage(), workspaceId, storedConversation);
-      if (text) {
-        draft = { text, attachments: [] };
-        this.draftBaselines.set(storageKey, text);
+      const stored = loadStoredDraft(this.draftStorage(), workspaceId, storedConversation);
+      if (stored.text) {
+        draft = {
+          text: stored.text,
+          attachments: [],
+          ...(stored.command ? { command: stored.command } : {}),
+        };
+        this.draftBaselines.set(storageKey, draftSignature(stored.text, stored.command));
       }
     }
     if (takeDraftAttachmentsUnloaded(this.draftStorage(), workspaceId, storedConversation)) {
@@ -1423,7 +1441,7 @@ export class WorkspaceService {
    */
   noteComposerDraft(draft: WorkspaceComposerDraft): void {
     const { workspaceId, storedConversation } = this.composerDraftScope();
-    this.recordDraftText(workspaceId, storedConversation, draft.text);
+    this.recordDraftText(workspaceId, storedConversation, draft.text, draft.command);
   }
 
   /**
@@ -1440,17 +1458,21 @@ export class WorkspaceService {
       const { text, attachments } = composer.read();
       if (!text && !attachments.length) {
         composer.show(draft);
-        this.persistConversationDraft(conversation, draft.text);
+        this.persistConversationDraft(conversation, draft.text, draft.command);
       }
     } else if (!this.composerDrafts.has(conversation)) {
       this.composerDrafts.set(conversation, this.keptDraft(draft));
-      this.persistConversationDraft(conversation, draft.text);
+      this.persistConversationDraft(conversation, draft.text, draft.command);
     }
   }
 
   /** Each composer numbers its files from one, so a kept file takes an id no other composer gives. */
-  private keptDraft({ text, attachments }: WorkspaceComposerDraft): WorkspaceComposerDraft {
-    return { text, attachments: attachments.map((file) => ({ ...file, id: `kept:${freshSessionId()}` })) };
+  private keptDraft({ text, attachments, command }: WorkspaceComposerDraft): WorkspaceComposerDraft {
+    return {
+      text,
+      attachments: attachments.map((file) => ({ ...file, id: `kept:${freshSessionId()}` })),
+      ...(command ? { command } : {}),
+    };
   }
 
   /**
@@ -1494,7 +1516,12 @@ export class WorkspaceService {
   }
 
   /** Schedules a draft write after the typing pause, or clears the stored text at once. */
-  private recordDraftText(workspaceId: string, conversationId: string, text: string): void {
+  private recordDraftText(
+    workspaceId: string,
+    conversationId: string,
+    text: string,
+    command?: string
+  ): void {
     const key = workspaceDraftStorageKey(workspaceId, conversationId);
     if (!text) {
       this.pendingDraftWrites.delete(key);
@@ -1502,8 +1529,14 @@ export class WorkspaceService {
       clearDraft(this.draftStorage(), workspaceId, conversationId);
       return;
     }
-    this.draftBaselines.set(key, text);
-    this.pendingDraftWrites.set(key, { workspaceId, conversationId, text, updatedAt: Date.now() });
+    this.draftBaselines.set(key, draftSignature(text, command));
+    this.pendingDraftWrites.set(key, {
+      workspaceId,
+      conversationId,
+      text,
+      updatedAt: Date.now(),
+      ...(command ? { command } : {}),
+    });
     if (this.draftWriteTimer) clearTimeout(this.draftWriteTimer);
     this.draftWriteTimer = setTimeout(() => {
       this.draftWriteTimer = null;
@@ -1521,8 +1554,8 @@ export class WorkspaceService {
     const pending = [...this.pendingDraftWrites.values()];
     this.pendingDraftWrites.clear();
     const storage = this.draftStorage();
-    for (const { workspaceId, conversationId, text, updatedAt } of pending) {
-      saveDraft(storage, workspaceId, conversationId, text, updatedAt);
+    for (const { workspaceId, conversationId, text, updatedAt, command } of pending) {
+      saveDraft(storage, workspaceId, conversationId, text, updatedAt, command);
     }
   }
 
@@ -1550,10 +1583,37 @@ export class WorkspaceService {
     clearConversationDrafts(this.draftStorage(), conversation);
   }
 
+  /** Removes every in-memory and stored draft of a deleted workspace. */
+  forgetWorkspaceDrafts(workspaceId: string): void {
+    if (!workspaceId) return;
+    const prefix = `${WORKSPACE_DRAFT_STORAGE_PREFIX}${workspaceId}:`;
+    for (const [key, pending] of this.pendingDraftWrites) {
+      if (pending.workspaceId === workspaceId) this.pendingDraftWrites.delete(key);
+    }
+    for (const conversation of [...this.composerDrafts.keys()]) {
+      if (this.workspaceOfConversation(conversation) === workspaceId) {
+        this.composerDrafts.delete(conversation);
+      }
+    }
+    for (const key of [...this.restoredDrafts]) {
+      if (key.startsWith(prefix)) this.restoredDrafts.delete(key);
+    }
+    for (const key of [...this.draftBaselines.keys()]) {
+      if (key.startsWith(prefix)) this.draftBaselines.delete(key);
+    }
+    clearWorkspaceDrafts(this.draftStorage(), workspaceId);
+    this.workspaces.update((list) => list.filter((workspace) => workspace.workspaceId !== workspaceId));
+  }
+
   /** Persists a text given back to a conversation, open or not. */
-  private persistConversationDraft(conversation: string, text: string): void {
+  private persistConversationDraft(conversation: string, text: string, command?: string): void {
     const workspaceId = this.workspaceOfConversation(conversation);
-    this.recordDraftText(workspaceId, this.storedConversationId(conversation, workspaceId), text);
+    this.recordDraftText(
+      workspaceId,
+      this.storedConversationId(conversation, workspaceId),
+      text,
+      command
+    );
   }
 
   /** Moves a stored draft with its conversation, as a worktree move or the adoption of the first message does. */
@@ -1625,7 +1685,7 @@ export class WorkspaceService {
     if (!this.composer) return null;
     const { conversation, workspaceId, storedConversation } = this.composerDraftScope();
     const storageKey = workspaceDraftStorageKey(workspaceId, storedConversation);
-    const { text, attachments } = this.composer.read();
+    const { text, attachments, command } = this.composer.read();
     if (!text && !attachments.length) {
       this.composerDrafts.delete(conversation);
       const pending = this.pendingDraftWrites.get(storageKey);
@@ -1637,14 +1697,24 @@ export class WorkspaceService {
       }
       return null;
     }
-    const draft = this.keptDraft({ text, attachments });
+    const draft = this.keptDraft({ text, attachments, ...(command ? { command } : {}) });
     this.composerDrafts.set(conversation, draft);
     const pending = this.pendingDraftWrites.get(storageKey);
+    const signature = draftSignature(text, command);
     if (pending) {
-      if (pending.text !== text) this.pendingDraftWrites.set(storageKey, { ...pending, text });
-    } else if (this.draftBaselines.get(storageKey) !== text) {
-      saveDraft(this.draftStorage(), workspaceId, storedConversation, text);
-      this.draftBaselines.set(storageKey, text);
+      if (pending.text !== text || pending.command !== command) {
+        this.pendingDraftWrites.set(storageKey, {
+          workspaceId: pending.workspaceId,
+          conversationId: pending.conversationId,
+          text,
+          updatedAt: pending.updatedAt,
+          ...(command ? { command } : {}),
+        });
+        this.draftBaselines.set(storageKey, signature);
+      }
+    } else if (this.draftBaselines.get(storageKey) !== signature) {
+      saveDraft(this.draftStorage(), workspaceId, storedConversation, text, Date.now(), command);
+      this.draftBaselines.set(storageKey, signature);
     }
     return draft;
   }
@@ -1669,9 +1739,11 @@ export class WorkspaceService {
     if (!draft) return;
     for (const [key, entry] of this.composerDrafts) if (entry === draft) this.composerDrafts.delete(key);
     const held = this.composerDrafts.get(target);
+    const command = draft.command ?? held?.command;
     this.composerDrafts.set(target, {
       text: draft.text || (held?.text ?? ''),
       attachments: [...(held?.attachments ?? []), ...draft.attachments],
+      ...(command ? { command } : {}),
     });
   }
 
