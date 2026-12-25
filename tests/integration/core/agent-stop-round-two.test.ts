@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { Adapter } from "@decaf-ts/core";
+import { Adapter, Service } from "@decaf-ts/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AgentLoopService, type LlmServiceLike } from "../../../src/backend/core/agent/AgentLoopService";
 import { EventBus } from "../../../src/backend/core/events/EventBus";
@@ -13,6 +13,8 @@ import type {
   LlmResponse,
   LlmUsage,
 } from "../../../src/backend/core/llm/LlmService";
+import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
+import { latestTurnState } from "../../../src/backend/core/session/turnTracking";
 import { projectSessionTurns } from "../../../src/shared/session/projections";
 import type { SessionEvent } from "../../../src/shared/session/models";
 
@@ -242,5 +244,107 @@ describe("Stop keeps what the turn already had", () => {
     expect(result.cancelled).toBe(true);
     const history = await sessions.history(sessionId);
     expect(history.filter((event) => event.type === "assistant/message")).toEqual([]);
+  });
+
+  /** Answers by model: some chunks, then an error, or a wait for the stop. */
+  const byModel = (script: Record<string, { chunks: Array<Record<string, any>>; fail?: boolean }>) => {
+    let waiting!: () => void;
+    const held = new Promise<void>((resolve) => (waiting = resolve));
+    const llm: LlmServiceLike = {
+      modelName: MODEL,
+      async stream(request: LlmRequest, onChunk: LlmChunkHandler): Promise<LlmResponse> {
+        const { chunks, fail } = script[request.model]!;
+        for (const chunk of chunks) await onChunk(chunk as never);
+        if (fail) throw new Error("429 rate limit");
+        waiting();
+        return new Promise((_resolve, reject) =>
+          request.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true })
+        );
+      },
+    };
+    return { llm, held };
+  };
+  const stopped = async (
+    using: ReturnType<typeof byModel>,
+    selection: { provider?: string; model: string } | string = model
+  ): Promise<SessionEvent[]> => {
+    const controller = new AbortController();
+    const running = loop.runTurn(sessionId, "explain", { llm: using.llm, model: selection as never, signal: controller.signal });
+    await using.held;
+    controller.abort();
+    expect((await running).cancelled).toBe(true);
+    return (await sessions.history(sessionId)).filter((event) => event.type === "assistant/message");
+  };
+
+  it("gives a stopped answer of the fallback provider its provider, model and cost, and none of the first text", async () => {
+    const routing = Service.get<LlmRoutingService>("harness-ai-routing");
+    const undo = routing.initialize({ bus, sessions });
+    routing.setGlobalPolicy({ fallback: { provider: "second", model: "second-chat" } });
+    try {
+      const answers = await stopped(
+        byModel({
+          [MODEL]: { chunks: [{ type: "text-delta", text: "from the first" }], fail: true },
+          "second-chat": {
+            chunks: [{ type: "text-delta", text: "from the second" }, { type: "usage", usage: { inputTokens: 5, outputTokens: 2 } }],
+          },
+        })
+      );
+      expect(answers).toHaveLength(1);
+      expect(answers[0]!.payload).toMatchObject({ provider: "second", model: "second-chat", interrupted: true });
+      expect(answers[0]!.payload["message"].content).toEqual([{ type: "text", text: "from the second" }]);
+      expect(cost.rows(sessionId)).toMatchObject([{ provider: "second", model: "second-chat", inputTokens: 5 }]);
+    } finally {
+      routing.setGlobalPolicy({});
+      undo();
+    }
+  });
+
+  it("stores no answer that has only blanks", async () => {
+    expect(
+      await stopped(byModel({ [MODEL]: { chunks: [{ type: "reasoning-delta", text: " \n" }, { type: "text-delta", text: "\n" }] } }))
+    ).toEqual([]);
+  });
+
+  it("names the provider that was asked on a stopped answer", async () => {
+    const [answer] = await stopped(byModel({ [MODEL]: { chunks: [{ type: "text-delta", text: "half" }] } }));
+    expect(answer!.payload).toMatchObject({ provider: PROVIDER, model: MODEL });
+  });
+
+  it("marks a message whose turn never began as stopped", async () => {
+    await loop.runTurn(sessionId, { id: "u-never", content: "wait" }, { llm: byModel({}).llm, model, signal: AbortSignal.abort() });
+    const [stored] = await sessions.history(sessionId);
+    expect(stored).toMatchObject({ type: "user/message", payload: { id: "u-never", stopped: true } });
+  });
+
+  it("closes: keeps the partial answer, leaves the turn open for a restart, and begins no other", async () => {
+    const { llm, held } = byModel({ [MODEL]: { chunks: [{ type: "text-delta", text: "half" }] } });
+    const running = loop.runTurn(sessionId, { id: "u-run", content: "run" }, { llm, model });
+    await held;
+    const scheduled = loop.runTurn(sessionId, { id: "u-next", content: "next" }, { llm, model });
+    await loop.closeTurns();
+    expect((await running).cancelled).toBe(true);
+    expect((await scheduled).cancelled).toBe(true);
+    const history = await sessions.history(sessionId);
+    expect(inputOf(history)).toEqual(["u-run"]);
+    expect(history.find((event) => event.type === "assistant/message")?.payload).toMatchObject({ interrupted: true });
+    expect(history.some((event) => event.type === "turn/end")).toBe(false);
+    expect(latestTurnState(history)).toBe("open");
+  });
+
+  it("closes in time although a turn ignores the stop", async () => {
+    let entered!: () => void;
+    const held = new Promise<void>((resolve) => (entered = resolve));
+    const llm: LlmServiceLike = {
+      modelName: MODEL,
+      stream: () => {
+        entered();
+        return new Promise(() => undefined);
+      },
+    };
+    void loop.runTurn(sessionId, "run", { llm, model });
+    await held;
+    const started = Date.now();
+    await loop.closeTurns(200);
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 });

@@ -143,7 +143,7 @@ describe("Stop of a session", () => {
     await api.whenIdle(id);
     const history = await sessions().history(id);
     expect(history.map((event) => event.type)).toEqual(["user/message"]);
-    expect(history[0]!.payload).toMatchObject({ id: sent.body.messageId, role: "user", content: "never" });
+    expect(history[0]!.payload).toMatchObject({ id: sent.body.messageId, role: "user", content: "never", stopped: true });
   });
 
   it("stores the message once when stopped during the pre-step hook, and sends no request", async () => {

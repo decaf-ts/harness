@@ -42,6 +42,7 @@ describe("harness web shutdown signals", () => {
       write = vi
         .spyOn(process.stdout, "write")
         .mockImplementation(() => true);
+      const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
       const pending = webCommand().parseAsync(["node", "web"]);
       await vi.waitFor(() =>
         expect(process.listenerCount(signal)).toBeGreaterThan(listenersBefore)
@@ -49,6 +50,8 @@ describe("harness web shutdown signals", () => {
       (process as unknown as NodeJS.EventEmitter).emit(signal);
       await pending;
       expect(mocks.close).toHaveBeenCalledTimes(1);
+      expect(exit).toHaveBeenCalledWith(0);
+      exit.mockRestore();
     }
   );
 });
