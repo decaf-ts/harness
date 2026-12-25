@@ -17,8 +17,10 @@ import {
   ɵChangeDetectionScheduler as ChangeDetectionScheduler,
   ɵINJECTOR_SCOPE as INJECTOR_SCOPE,
 } from "@angular/core";
-import type { HarnessError, HarnessNotice } from "@decaf-ts/harness/shared";
+import { LIVE_LIMITS, type HarnessError, type HarnessNotice } from "@decaf-ts/harness/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { WebSocketServer } from "ws";
+import type { AddressInfo } from "node:net";
 import {
   DcfHarnessLiveService,
   LIVE_TRANSPORT,
@@ -284,6 +286,47 @@ export const bundles = [{ name: "tick", register: (ctx) => ctx.effect(ctx.regist
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(names(seen.items, sessionId)).toEqual([]);
     expect(sockets[0].readyState).toBe(1);
+  });
+});
+
+describe("live channel, a probe with frames still arriving", () => {
+  let server: WebSocketServer;
+  let url = "";
+
+  beforeAll(async () => {
+    server = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    server.on("connection", (socket) => {
+      socket.on("message", (raw) => {
+        const frame = JSON.parse(String(raw)) as { t: string; id?: number };
+        if (frame.t === "hello") socket.send(JSON.stringify({ t: "ready", v: 1 }));
+        if (frame.t === "open") socket.send(JSON.stringify({ t: "opened", id: frame.id }));
+      });
+      const timer = setInterval(() => socket.send(JSON.stringify({ t: "item", id: 1, data: 1 })), 50);
+      socket.on("close", () => clearInterval(timer));
+      socket.on("error", () => undefined);
+    });
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it("keeps the socket when items arrive while it waits for alive", async () => {
+    const tab = openTab(url);
+    const live = tab.injector.get(DcfHarnessLiveService);
+    const seen = recorder<number>();
+    await live.open("tick", {}, seen.sink).ready;
+    tab.document.visibilityState = "hidden";
+    tab.document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    tab.document.visibilityState = "visible";
+    tab.document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((resolve) => setTimeout(resolve, LIVE_LIMITS.probeMs + 400));
+    expect(sockets).toHaveLength(1);
+    expect(seen.ended).toEqual([]);
+    expect(seen.items.length).toBeGreaterThan(50);
   });
 });
 

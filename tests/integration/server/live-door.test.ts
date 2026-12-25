@@ -570,6 +570,33 @@ describe("live door alone", () => {
     }
   });
 
+  it("keeps a socket with writes waiting past two pings, then ends it within the grace", async () => {
+    const { url, live } = await door({ heartbeatMs: 100, sendingGraceMs: 800 });
+    let link!: LiveLinkLike;
+    let gone = false;
+    live.register({
+      name: "flood",
+      params: () => undefined,
+      connect: (_params, given) => {
+        link = given;
+        given.onPageGone(() => (gone = true));
+      },
+    });
+    const tab = await enter(url);
+    tab.say({ t: "open", id: 1, name: "flood" });
+    await tab.got((frame) => frame.t === "opened");
+    tab.socket.pause();
+    const from = Date.now();
+    const chunk = "x".repeat(32 * 1024);
+    for (let n = 0; n < 100; n++) link.send(chunk);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(tab.socket.readyState).toBe(WebSocket.OPEN);
+    expect(gone).toBe(false);
+    await waitFor(async () => gone, (ended) => ended, 3_000, 20);
+    expect(Date.now() - from).toBeGreaterThanOrEqual(700);
+    expect(Date.now() - from).toBeLessThan(3_000);
+  });
+
   it("ends a socket that answers no ping, and only that one", async () => {
     const { url, live } = await door({ heartbeatMs: 100 });
     let link!: LiveLinkLike;
