@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import { projectSessionCommands } from "@decaf-ts/harness/shared";
+import { eventTurnId, projectSessionCommands } from "@decaf-ts/harness/shared";
 import type {
   SessionCommandProjection,
   SessionEvent,
@@ -7,6 +7,13 @@ import type {
 import type { HarnessSessionEvent } from "./workspace-api";
 
 type ChatMessages = UIMessage[];
+
+/** A turn of the log that has not ended at the point being read. */
+interface OpenTurn {
+  start: HarnessSessionEvent;
+  /** Id of the user message that opened it, empty when the log has none. */
+  inputId: string;
+}
 
 /** Build the durable transcript message of one projected slash-command row. */
 function commandTranscriptMessage(
@@ -55,38 +62,44 @@ function transcriptErrorMessage(payload: Record<string, any>): string {
  * @description Project a durable session log into chat transcript messages
  * @summary Keeps user and assistant messages in log order and attaches each tool
  * result to the call that requested it. A `turn/end` with status `error` or
- * `failed` appends a `data-error` assistant row; a `turn/start` that replaces an
- * unfinished turn appends the same row with the interrupted message key. Both rows name the user
+ * `failed` appends a `data-error` assistant row; a `turn/start` that replaces a
+ * turn that never ends appends the same row with the interrupted message key. A turn that ends
+ * after a later one began, or that is `live`, is not replaced: the two overlap. Both rows name the user
  * message that opened their turn in `metadata.inputId`, empty when the log has none.
- * `pending` is `true` while the last turn has no `turn/end`. User rows keep the
+ * `pending` is `true` while a turn has no `turn/end`. User rows keep the
  * durable message `payload.id` so a turn's `inputId` matches the reopened message.
  * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
+ * @param {HarnessSessionEvent} [live] - the `turn/start` of the turn known to run.
  * @return {{messages: ChatMessages, pending: boolean}} the transcript.
  * @function sessionTranscript
  * @category Client
  */
-export function sessionTranscript(events: HarnessSessionEvent[]): {
+export function sessionTranscript(
+  events: HarnessSessionEvent[],
+  live?: HarnessSessionEvent
+): {
   messages: ChatMessages;
   pending: boolean;
 } {
   const messages: Array<Record<string, any>> = [];
-  const tools = new Map<string, Record<string, any>>();
+  const tools = new Map<string, { part: Record<string, any>; turn?: OpenTurn }>();
   const commandRows = new Map<number, SessionCommandProjection>();
   for (const row of projectSessionCommands(
     events as unknown as SessionEvent[]
   )) {
     commandRows.set(row.seq, row);
   }
-  let pending = false;
+  /** Turns that began and did not end yet, oldest first. */
+  const open: OpenTurn[] = [];
+  const endless = new Set(openTurns(events).filter((start) => start.seq !== live?.seq));
   /** A call without a result when its turn is over never ran to its end. */
-  const failOpenTools = (): void => {
-    for (const part of tools.values()) {
-      if (part["state"] === "input-available") Object.assign(part, { state: "output-error", errorText: "" });
+  const failOpenTools = (over?: OpenTurn): void => {
+    for (const { part, turn } of tools.values()) {
+      if (turn !== over || part["state"] !== "input-available") continue;
+      Object.assign(part, { state: "output-error", errorText: "" });
     }
   };
-  /** Id of the user message that opened the present turn. */
-  let inputId = "";
-  const pushError = (id: string, message: string, ts: number): void => {
+  const pushError = (id: string, message: string, ts: number, inputId: string): void => {
     messages.push({
       id,
       role: "assistant",
@@ -103,34 +116,41 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
       continue;
     }
     if (event.type === "turn/start") {
-      failOpenTools();
-      if (pending) {
+      const cut = open.findIndex((turn) => endless.has(turn.start));
+      if (cut >= 0) {
+        const [turn] = open.splice(cut, 1);
+        failOpenTools(turn);
         pushError(
           `${event.id}:interrupted`,
           "harness.workspace.chat.error.interrupted",
-          event.ts
+          event.ts,
+          turn!.inputId
         );
       }
-      pending = true;
-      inputId = typeof payload["inputId"] === "string" ? payload["inputId"] : "";
+      open.push({
+        start: event,
+        inputId: typeof payload["inputId"] === "string" ? payload["inputId"] : "",
+      });
       continue;
     }
     if (event.type === "turn/end") {
-      pending = false;
-      failOpenTools();
+      const at = closedBy(event, open.map((turn) => turn.start));
+      const [turn] = at < 0 ? [] : open.splice(at, 1);
+      failOpenTools(turn);
       const status = payload["status"];
       if (status === "error" || status === "failed") {
         pushError(
           `${event.id}:error`,
           transcriptErrorMessage(payload),
-          event.ts
+          event.ts,
+          turn?.inputId ?? ""
         );
       }
       continue;
     }
     if (event.type === "tool/result") {
       const callId = payload["call"]?.id ?? payload["result"]?.callId;
-      const part = tools.get(callId);
+      const part = tools.get(callId)?.part;
       if (!part) continue;
       const { content, isError } = payload["result"] ?? {};
       part["state"] = isError ? "output-error" : "output-available";
@@ -164,7 +184,11 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
           state: "input-available",
           input: block["arguments"],
         };
-        tools.set(block["id"], part);
+        const named = eventTurnId(event);
+        tools.set(block["id"], {
+          part,
+          turn: open.find(({ start }) => named !== undefined && eventTurnId(start) === named) ?? open.at(-1),
+        });
         parts.push(part);
       }
     }
@@ -174,7 +198,8 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
           ? payload["id"]
           : event.id;
       // Logs from before `inputId`: the first user message of the turn opened it.
-      if (role === "user" && pending) inputId ||= messageId;
+      const present = open.at(-1);
+      if (role === "user" && present) present.inputId ||= messageId;
       messages.push({
         id: messageId,
         role,
@@ -184,7 +209,7 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
     }
   }
 
-  return { messages: messages as unknown as ChatMessages, pending };
+  return { messages: messages as unknown as ChatMessages, pending: open.length > 0 };
 }
 
 /**
@@ -289,16 +314,41 @@ export function mergeCommandTranscript(
 /** Event types after which a `turn/start` is no longer open; a fork ends its copied turns with `session/end-seed`. */
 const TURN_CLOSERS = new Set(["turn/end", "turn/interrupted", "session/end-seed"]);
 
+/** Position of the open turn that an end closes: the one it names, or the latest one when either has no id. */
+function closedBy(end: HarnessSessionEvent, open: readonly HarnessSessionEvent[]): number {
+  const id = eventTurnId(end);
+  for (let index = open.length - 1; index >= 0; index--) {
+    const started = eventTurnId(open[index]!);
+    if (id === undefined || started === undefined || started === id) return index;
+  }
+  return -1;
+}
+
+/** Starts of the turns that a log leaves open, oldest first. */
+function openTurns(events: readonly HarnessSessionEvent[]): HarnessSessionEvent[] {
+  const open: HarnessSessionEvent[] = [];
+  for (const event of events) {
+    if (event.type === "turn/start") open.push(event);
+    else if (event.type === "session/end-seed") open.length = 0;
+    else if (TURN_CLOSERS.has(event.type)) {
+      const at = closedBy(event, open);
+      if (at >= 0) open.splice(at, 1);
+    }
+  }
+  return open;
+}
+
 /**
  * @description Find the start of the turn that a session log leaves open
+ * @summary Each end closes the turn it names, so a long turn stays open behind a short one that began later
+ * and ended. With more than one open, the latest: the others were cut, or are found once it ends.
  * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
- * @return {HarnessSessionEvent | undefined} the last `turn/start`, or `undefined` when it was closed.
+ * @return {HarnessSessionEvent | undefined} the last `turn/start` without an end, or `undefined` when all ended.
  * @function openTurnStart
  * @category Client
  */
 export function openTurnStart(events: HarnessSessionEvent[]): HarnessSessionEvent | undefined {
-  const last = events.filter((event) => event.type === "turn/start" || TURN_CLOSERS.has(event.type)).pop();
-  return last?.type === "turn/start" ? last : undefined;
+  return openTurns(events).at(-1);
 }
 
 /**
@@ -331,7 +381,7 @@ export function endSettledTurns(events: HarnessSessionEvent[], running: boolean)
   for (const event of events) {
     if (event.type === "session/end-seed") end({ status: "cancelled" });
     if (event.type === "turn/interrupted") end(interrupted);
-    if (event.type === "turn/end") open = undefined;
+    if (event.type === "turn/end" && open && closedBy(event, [open]) === 0) open = undefined;
     ended.push(event);
     if (event.type === "turn/start") open = event;
   }

@@ -25,7 +25,7 @@ import type {
   AgentChatModelSelection,
   AgentChatStagedAttachment,
 } from '@decaf-ts/harness-chat/shared';
-import { projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
+import { eventTurnId, projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
 import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
@@ -38,6 +38,8 @@ import {
   openTurnStart,
   sessionTranscript,
 } from './harness-session-transcript';
+import { IDLE, awaitsTurn, cutTurn, isBehind, joinLog, nextStep, withoutAnswerOf } from './workspace-conversation-state';
+import type { ConversationState, SessionActivity } from './workspace-conversation-state';
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
@@ -164,21 +166,6 @@ interface WaitingApproval {
   retry: (access?: WorkspaceApprovalAccess) => void;
 }
 
-/** The turn of the open session that this page did not start and shows live. */
-interface FollowedTurn {
-  sessionId: string;
-  /** Id of the message that shows the turn. */
-  messageId: string;
-  /** Connections opened for it. */
-  opens: number;
-  /** The chat showed it as running. */
-  started: boolean;
-  /** Sequence of its `turn/start`; absent while an accepted message waits for its turn. */
-  startSeq?: number;
-  /** Its `turn/end` arrived. */
-  ended: boolean;
-}
-
 /** Whether a message on screen is the one stored under this id. */
 function isMessage(entry: { id: string; metadata?: unknown }, id: string): boolean {
   return entry.id === id || (entry.metadata as { durableId?: string } | undefined)?.durableId === id;
@@ -297,8 +284,6 @@ export class WorkspaceService {
   readonly draftSessionId = signal<string | null>(null);
   /** Id of the empty conversation of each workspace, until its first message. */
   private readonly drafts = new Map<string, string>();
-  /** Whether the open session transcript is being read; keeps the empty layout from flashing. */
-  readonly transcriptLoading = signal(false);
   /** Whether the worktree choice applies to the open new conversation. */
   readonly newSessionIsolationAvailable = signal(false);
   /** Worktree choice of the open new conversation; starts from `autoIsolate` and holds there. */
@@ -381,12 +366,21 @@ export class WorkspaceService {
   readonly branch = signal<string | null>(null);
   /** Durable and live events of the active session folded into turns. */
   private readonly turnEvents = signal<HarnessSessionEvent[]>([]);
+  /** What the open conversation does; read it through {@link WorkspaceService.current}. */
+  private readonly conversation = signal<ConversationState>(IDLE);
+  /** Whether the open session transcript is being read; keeps the empty layout from flashing. */
+  readonly transcriptLoading = computed(() => {
+    const state = this.current();
+    return state.kind === 'loading' && !state.shown;
+  });
   /** Projected turns of the active session (history plus live frames). */
-  readonly turns = computed<SessionTurnProjection[]>(() =>
-    projectSessionTurns(this.turnEvents() as unknown as SessionEvent[], {
+  readonly turns = computed<SessionTurnProjection[]>(() => {
+    const state = this.current();
+    return projectSessionTurns(this.turnEvents() as unknown as SessionEvent[], {
       sessionId: this.activeSessionId() ?? '',
-    })
-  );
+      ...(state.kind === 'following' && state.turnId ? { liveTurnId: state.turnId } : {}),
+    });
+  });
 
   // FUTURE SPLIT -> inspector/right panel selectors: derived active workspace/session rows
   /** Active workspace descriptor, or `null`. */
@@ -438,11 +432,8 @@ export class WorkspaceService {
   private redirectingUnknown = false;
   private genuiStream: WorkspaceEventStream | null = null;
   private genuiActionSeq = 0;
-  private following: FollowedTurn | null = null;
-  /** Session where another turn began before the end of the followed one: its log is read again. */
-  private staleSession: string | null = null;
-  /** Transcript read in flight; the queue waits for it, because it tells whether a turn is running. */
-  private loadingTranscript: number | null = null;
+  /** Last read of the sessions list; the look after a switch begins once it answered. */
+  private listing: Promise<void> = Promise.resolve();
   private approvalRefreshSeq = 0;
   private approvalTimer: ReturnType<typeof setTimeout> | null = null;
   private queuedSessionId: string | null = null;
@@ -462,16 +453,14 @@ export class WorkspaceService {
     effect(() => {
       const running = this.chat.running();
       untracked(() => {
-        const followed = this.following;
-        if (followed && running) followed.started = true;
+        const state = this.current();
+        if (running && (state.kind === 'idle' || (state.kind === 'loading' && state.shown))) {
+          this.conversation.set({ kind: 'answering', sessionId: this.activeSessionId() });
+        }
         if (this.wasRunning && !running) {
           void this.loadLastUsed();
-          void this.loadSessions().then(() => {
-            this.syncTabTitles();
-            // The wait for a turn was stopped or refused: it is not taken up again.
-            return this.goOnAfterTurn(!!followed?.started && followed.startSeq === undefined);
-          });
-          if (followed?.started) this.following = null;
+          this.listing = this.loadSessions().then(() => this.syncTabTitles());
+          this.chatStopped(state);
           // The model can have narrowed or, with approval, widened it.
           void this.loadPermission(this.activeSessionId());
           void this.refreshPendingApprovals();
@@ -578,7 +567,7 @@ export class WorkspaceService {
   /** Arms the idle flush of the restored messages, once it is known that no turn is running. */
   private armRestoredQueue(sessionId: string): void {
     this.clearRestoredQueueTimer();
-    if (this.queued().length > 0 && !this.following && !this.chat.running()) {
+    if (this.queued().length > 0) {
       this.restoredQueueTimer = setTimeout(() => {
         this.restoredQueueTimer = null;
         if (this.activeSessionId() !== sessionId) return;
@@ -786,8 +775,7 @@ export class WorkspaceService {
       if (this.permissionFailed === this.activeSessionId()) {
         void this.loadPermission(this.permissionFailed);
       }
-      // An accepted message can fail before its turn begins, and then no event tells it.
-      if (this.following && this.following.startSeq === undefined) void this.checkFollowed();
+      this.pollFollowed();
       void this.refreshPendingApprovals().finally(() => {
         if (this.activeSessionId()) this.scheduleApprovalRefresh();
       });
@@ -889,7 +877,13 @@ export class WorkspaceService {
     const sessionId = this.activeSessionId();
     if (!sessionId || notification.sessionId !== sessionId) return;
     // One stream at a time: the action is an accepted message, and its turn is shown after this one.
-    if (this.following && !this.following.ended) return;
+    const state = this.current();
+    if (state.kind === 'following') return;
+    if (state.kind === 'loading') {
+      // The look that comes after the log finds it; one that is on its way may be too early.
+      if (state.shown) void this.look(sessionId);
+      return;
+    }
     this.closeGenuiStream();
     let stream: WorkspaceEventStream | null = null;
     let closed = false;
@@ -1232,7 +1226,7 @@ export class WorkspaceService {
   }
 
   /**
-   * Sends the chat message, or queues it while a turn is running.
+   * Sends the chat message, or queues it while a turn is running or the conversation is being read.
    * @summary When idle and no session is active, adopts the chat's session id as the active
    * session, adds its tab and mirrors `?sessionId=` in the route before sending so a reload
    * reopens the conversation. A message sent while a turn runs is queued and persisted under
@@ -1246,8 +1240,10 @@ export class WorkspaceService {
     attachments: AgentChatStagedAttachment[] = [],
     interrupt = false
   ): Promise<void> {
-    if (!this.chat.running()) this.following = null;
-    if (this.chat.running()) {
+    const { kind } = this.current();
+    const busy = this.chat.running() || kind === 'loading' || kind === 'following';
+    // Behind what already waits, so the order is kept.
+    if (busy || this.queued().length > 0) {
       const entry: WorkspaceQueuedMessage = {
         id: `queued:${++this.queuedSequence}`,
         text: message,
@@ -1259,7 +1255,8 @@ export class WorkspaceService {
       if (sessionId) this.queuedSessionId = sessionId;
       this.queued.set(next);
       this.persistQueue(sessionId, next);
-      if (interrupt) await this.chat.cancel();
+      if (!busy) this.flushQueued();
+      else if (interrupt && this.chat.running()) await this.chat.cancel();
       return;
     }
     if (this.newSessionIsolating()) {
@@ -1567,8 +1564,8 @@ export class WorkspaceService {
 
   /** Starts the next queued message once the chat is idle, updating the stored queue. */
   private flushQueued(): void {
-    const opening = this.loadingTranscript !== null || (!!this.following && !this.following.ended);
-    if (this.chat.running() || opening) return;
+    const { kind } = this.current();
+    if (this.chat.running() || kind === 'loading' || kind === 'following') return;
     const current = this.queued();
     const [next, ...rest] = current;
     if (!next) return;
@@ -1609,9 +1606,14 @@ export class WorkspaceService {
       this.restoreQueue(sessionId);
       this.turnEvents.set([]);
       this.chat.configure({ sessionId });
-      await this.showTranscript(sessionId);
+      await this.loadTranscript(sessionId);
     }
-    if (navigate) await this.navigateToRoute(this.activeWorkspaceId(), sessionId);
+    // Another session may have been opened while this one was read.
+    const looked = changed ? this.lookAfterLoad(sessionId) : undefined;
+    if (navigate && this.activeSessionId() === sessionId) {
+      await this.navigateToRoute(this.activeWorkspaceId(), sessionId);
+    }
+    await looked;
   }
 
   // FUTURE SPLIT -> WorkspaceSessionsService: initial load orchestration (selection sync stays in WorkspaceSelectionService)
@@ -1650,46 +1652,77 @@ export class WorkspaceService {
    */
   recordLiveFrame(frame: WorkspaceLiveFrame): void {
     const sessionId = this.activeSessionId();
-    const followed = this.following?.sessionId === sessionId ? this.following : null;
+    const state = this.current();
     const event = durableEventFromFrame(frame);
     if (!event || event.sessionId !== sessionId) return;
     this.turnEvents.update((events) => mergeTurnEvent(events, event));
     if (event.type.startsWith('interaction/') || event.type.startsWith('terminal/')) {
       void this.refreshPendingApprovals();
     }
-    if (!followed || followed.ended) return;
-    if (event.type === 'turn/start') {
-      followed.startSeq ??= event.seq;
-      // The server stopped in the middle of the turn, and this is another one.
-      if (event.seq !== followed.startSeq) this.staleSession = sessionId;
+    if (state.kind !== 'following' || state.ended) return;
+    const turnId = eventTurnId(event);
+    if (event.type === 'turn/start' && state.startSeq === undefined) {
+      state.startSeq = event.seq;
+      state.turnId = turnId;
     }
-    if (event.type === 'turn/end') followed.ended = true;
-    if (event.type === 'user/message') this.showFollowedInput(event, followed.messageId);
+    if (event.type === 'turn/end' && (!turnId || !state.turnId || turnId === state.turnId)) state.ended = true;
+    if (event.type === 'user/message') this.showFollowedInput(event, state.messageId);
+  }
+
+  /** The state of the open conversation: one of another session, still on its way, does not count. */
+  private current(): ConversationState {
+    const state = this.conversation();
+    return state.kind === 'idle' || state.sessionId === this.activeSessionId() ? state : IDLE;
+  }
+
+  /** The chat stopped: after a turn of this conversation, or because another one was left. */
+  private chatStopped(state: ConversationState): void {
+    const sessionId = this.activeSessionId();
+    if (state.kind === 'following') {
+      // A wait that was stopped or refused, before any turn, is not taken up again.
+      void this.look(sessionId, { left: state.startSeq, gaveUp: state.startSeq === undefined });
+    } else if (state.kind === 'answering') {
+      void this.look(sessionId, {});
+    } else if (state.kind === 'loading' ? state.shown : this.turnEvents().length > 0) {
+      void this.look(sessionId);
+    }
   }
 
   /** A connection of the followed turn opens; after a drop, the server may be another one that does not run it. */
   followedStreamOpens(sessionId: string): void {
-    const followed = this.following;
-    if (followed?.sessionId !== sessionId) return;
-    followed.opens += 1;
-    if (followed.opens > 1) void this.checkFollowed();
+    const state = this.current();
+    if (state.kind !== 'following' || state.sessionId !== sessionId) return;
+    state.opens += 1;
+    if (state.opens > 1) void this.checkFollowed();
+  }
+
+  /**
+   * Asks for a followed turn that no event may ever end: an accepted message that fails before its turn, or a
+   * turn behind a later one, which a stopped server may have cut.
+   */
+  private pollFollowed(): void {
+    const state = this.current();
+    if (state.kind !== 'following' || state.ended) return;
+    const { startSeq } = state;
+    if (!this.chat.running()) this.chatStopped(state);
+    else if (startSeq === undefined || this.turnEvents().some(({ type, seq }) => type === 'turn/start' && seq > startSeq)) {
+      void this.checkFollowed();
+    }
   }
 
   /** Leaves the followed turn when the server says that nothing runs or waits, and shows what the log has. */
   private async checkFollowed(): Promise<void> {
-    const followed = this.following;
-    if (!followed || followed.ended) return;
-    const session = await this.sessionNow(followed.sessionId);
+    const state = this.current();
+    if (state.kind !== 'following' || state.ended) return;
+    const session = await this.sessionNow(state.sessionId);
     if (!session || session.running || session.pendingMessages.length) return;
-    if (this.following !== followed || followed.ended || this.activeSessionId() !== followed.sessionId) return;
+    if (this.current() !== state || state.ended) return;
     this.chat.detach();
-    // Left, not ended: the queue goes on once the log is on screen.
-    this.wasRunning = false;
-    await this.showTranscript(followed.sessionId);
+    await this.showTranscript(state.sessionId);
   }
 
   /** What the session does now, or `null` when the server does not tell. */
-  private async sessionNow(sessionId: string): Promise<{ running: boolean; pendingMessages: string[] } | null> {
+  private async sessionNow(sessionId: string): Promise<SessionActivity | null> {
     try {
       const { running, pendingMessages } = await this.api.getSession(sessionId);
       return typeof running === 'boolean' ? { running, pendingMessages: pendingMessages ?? [] } : null;
@@ -1698,36 +1731,33 @@ export class WorkspaceService {
     }
   }
 
-  /** Whether an accepted message has no turn in these events: its turn comes next. */
-  private awaitsTurn(accepted: readonly string[], events: readonly HarnessSessionEvent[]): boolean {
-    const known = new Set(events.filter((event) => event.type === 'turn/start').map((event) => event.payload['inputId']));
-    return accepted.some((messageId) => !known.has(messageId));
-  }
-
   /**
-   * After a turn, shows the next one the server has for the session: of another tab, of a GenUI action, or
-   * of a message accepted before the session was left. With none, the queue of this page goes on.
-   * @param {boolean} gaveUp - whether the page stopped waiting for that next turn.
+   * Looks at what the server has for the conversation on screen, and does the {@link nextStep}: a turn of another
+   * tab, of a GenUI action, or of a message accepted before the session was left. With none, the queue goes on.
+   * @summary The one way back to `idle`. It can begin at any moment the log is on screen, and a later look
+   * replaces an earlier one, so whoever learns that a turn may have begun calls it.
+   * @param {string | null} sessionId - the open session.
+   * @param {object} [turn] - the turn that just ended, when one did: its `turn/start`, and whether the page
+   * stopped waiting for it.
    */
-  private async goOnAfterTurn(gaveUp: boolean): Promise<void> {
-    if (this.loadingTranscript !== null) return;
-    const sessionId = this.activeSessionId();
-    if (sessionId && this.staleSession === sessionId) {
-      await this.showTranscript(sessionId);
-      return;
-    }
-    const known = this.turnEvents();
+  private async look(sessionId: string | null, turn?: { left?: number; gaveUp?: boolean }): Promise<void> {
+    const state: ConversationState = { kind: 'loading', sessionId, shown: true };
+    this.conversation.set(state);
+    await this.listing;
     // In this order: a message that is no longer pending has its turn in the log.
     const session = sessionId ? await this.sessionNow(sessionId) : null;
     const events = await this.refreshContextReading();
-    if (this.activeSessionId() !== sessionId || this.chat.running() || this.following || this.genuiStream) return;
-    const last = known.at(-1)?.seq ?? -1;
-    const next = events.some((event) => event.type === 'turn/start' && event.seq > last);
-    if (sessionId && !gaveUp && (next || this.awaitsTurn(session?.pendingMessages ?? [], known))) {
-      this.followTurn(sessionId, last);
-    } else {
-      this.flushQueued();
-    }
+    // The queue may go on now: a mode being written applies to it.
+    if (this.permissionWrite) await this.permissionWrite;
+    if (this.current() !== state) return;
+    this.conversation.set(IDLE);
+    if (this.chat.running() || this.genuiStream) return;
+    const known = this.turnEvents();
+    const step = sessionId && !turn?.gaveUp ? nextStep(events, known, session, turn?.left) : 'idle';
+    if (sessionId && step === 'load') await this.showTranscript(sessionId);
+    else if (sessionId && step === 'follow') this.followTurn(sessionId, known.at(-1)?.seq ?? -1);
+    else if (turn) this.flushQueued();
+    else if (sessionId) this.armRestoredQueue(sessionId);
   }
 
   /** Puts the user message of the followed turn before its answer, once. */
@@ -1745,17 +1775,19 @@ export class WorkspaceService {
    * turn has not begun, it is the next one.
    * @param {string} sessionId - the open session.
    * @param {number} after - sequence of the event before the turn.
+   * @param {HarnessSessionEvent} [start] - its `turn/start`, when it began.
    */
-  private followTurn(sessionId: string, after: number): void {
+  private followTurn(sessionId: string, after: number, start?: HarnessSessionEvent): void {
     after = Math.floor(after);
     const runId = `harness:${sessionId}:after:${after}`;
-    this.following = {
+    this.conversation.set({
+      kind: 'following',
       sessionId,
       messageId: `${runId}:assistant`,
       opens: 0,
-      started: false,
+      ...(start ? { startSeq: start.seq, turnId: eventTurnId(start) } : {}),
       ended: false,
-    };
+    });
     void this.chat.replay({
       runId,
       eventsUrl: `/events/stream?sessionId=${encodeURIComponent(sessionId)}&after=${after}`,
@@ -2007,67 +2039,80 @@ export class WorkspaceService {
     }
   }
 
-  /** Loads the transcript, then sends the messages the session had queued when no turn runs. */
+  /** Loads the transcript, then looks at what happened meanwhile. */
   private async showTranscript(sessionId: string): Promise<void> {
     await this.loadTranscript(sessionId);
-    if (this.activeSessionId() === sessionId && this.loadingTranscript === null) this.armRestoredQueue(sessionId);
+    await this.lookAfterLoad(sessionId);
+  }
+
+  /** The look that ends a load, unless the load found a turn to follow or another one took its place. */
+  private async lookAfterLoad(sessionId: string): Promise<void> {
+    const state = this.current();
+    if (state.kind === 'loading' && state.shown && state.sessionId === sessionId) await this.look(sessionId);
   }
 
   /**
    * Reads the log of the open session, and follows its turn when the server runs one or has one to run.
-   * @summary An open turn at the end is treated as running when `pendingMessages` names its input,
-   * even if the server reports `running: false`: the accepted message is still pending settlement.
+   * @summary The answer is joined with what is already known, so a late one takes nothing off the screen. An
+   * open turn is treated as running when `pendingMessages` names its input, even if the server reports
+   * `running: false`: the accepted message is still pending settlement.
    */
   private async loadTranscript(sessionId: string): Promise<void> {
-    const seq = ++this.transcriptSeq;
-    this.loadingTranscript = seq;
-    this.transcriptLoading.set(true);
-    this.following = null;
-    this.staleSession = null;
+    const state: ConversationState = { kind: 'loading', sessionId, shown: false };
+    this.conversation.set(state);
+    const readLog = async (): Promise<HarnessSessionEvent[]> => {
+      const events = await this.api.history(sessionId);
+      return joinLog(Array.isArray(events) ? events : [], this.turnEvents());
+    };
+    let start: HarnessSessionEvent | undefined;
+    let awaited = false;
+    let failure: unknown;
     try {
-      let [session, events] = await Promise.all([this.sessionNow(sessionId), this.api.history(sessionId)]);
-      const settled = (): HarnessSessionEvent | undefined => {
-        if (!session || session.running !== false) return undefined;
-        const open = openTurnStart(events);
-        if (!open) return undefined;
-        const inputId = open.payload?.['inputId'];
-        if (typeof inputId === 'string' && (session.pendingMessages ?? []).includes(inputId)) return undefined;
-        return open;
-      };
-      let cut = settled();
-      if (cut) {
+      let [session, log] = await Promise.all([this.sessionNow(sessionId), readLog()]);
+      let cut = cutTurn(log, session);
+      const open = openTurnStart(log);
+      if (open && (cut || isBehind(open, log))) {
         // The turn can have begun or ended between the two reads: the log read after the answer tells.
         session = await this.sessionNow(sessionId);
-        events = await this.api.history(sessionId);
-        if (settled()?.seq !== cut.seq) cut = undefined;
+        log = await readLog();
+        cut = cutTurn(log, session);
+        if (cut?.seq !== open.seq) cut = undefined;
       }
-      if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
-      const list = endSettledTurns(Array.isArray(events) ? events : [], !cut);
-      this.applyContextReading(sessionId, list);
-      this.turnEvents.update((current) =>
-        list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
-      );
-      const start = openTurnStart(list);
-      const awaited = !start && this.awaitsTurn(session?.pendingMessages ?? [], list);
-      // The followed turn draws its own answer, from its start.
-      const shown = start
-        ? list.filter((event) => event.seq < start.seq || event.type !== 'assistant/message')
-        : list;
-      const sdk = this.chat.transcript();
-      if (sdk && !this.chat.running()) {
-        sdk.messages = sessionTranscript(shown).messages;
-        if (start || awaited) this.followTurn(sessionId, start ? start.seq - 1 : (list.at(-1)?.seq ?? -1));
+      if (this.conversation() !== state) return;
+      if (this.current() === state) {
+        const list = endSettledTurns(log, !cut);
+        this.applyContextReading(sessionId, list);
+        this.turnEvents.set(list);
+        start = cut ? undefined : openTurnStart(list);
+        awaited = !start && awaitsTurn(session?.pendingMessages ?? [], list);
+        const sdk = this.chat.transcript();
+        if (sdk && !this.chat.running()) {
+          sdk.messages = sessionTranscript(withoutAnswerOf(list, start), start).messages;
+        } else {
+          start = undefined;
+          awaited = false;
+        }
       }
     } catch (error) {
-      if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
-      if (this.sessions().some((session) => session.sessionId === sessionId)) {
-        this.chat.error.set(errorMessageOf(error));
-      }
-    } finally {
-      if (this.loadingTranscript === seq) {
-        this.loadingTranscript = null;
-        this.transcriptLoading.set(false);
-      }
+      failure = error;
     }
+    if (this.conversation() !== state) return;
+    if (this.current() !== state) {
+      this.conversation.set(IDLE);
+      return;
+    }
+    if (start || awaited) {
+      this.followTurn(sessionId, start ? start.seq - 1 : (this.turnEvents().at(-1)?.seq ?? -1), start);
+      return;
+    }
+    if (failure === undefined) {
+      this.conversation.set({ kind: 'loading', sessionId, shown: true });
+      return;
+    }
+    this.conversation.set(IDLE);
+    if (this.sessions().some((session) => session.sessionId === sessionId)) {
+      this.chat.error.set(errorMessageOf(failure));
+    }
+    this.armRestoredQueue(sessionId);
   }
 }

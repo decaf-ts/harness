@@ -8,7 +8,7 @@ import type {
   AgentChatTransport,
   AgentChatTransportHandlers,
 } from "@decaf-ts/harness-chat/shared";
-import { HarnessError } from "@decaf-ts/harness/shared";
+import { HarnessError, eventTurnId } from "@decaf-ts/harness/shared";
 import { WorkspaceService } from "@harness/ui";
 import { ReconnectingSseStream } from "../runtime/connection";
 import { HarnessApiClient } from "../services/harness-api.client";
@@ -135,6 +135,9 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
    * Every durable event comes as `session/event`, once in a connection, and, live, once more in its own channel:
    * only the first is folded. The text deltas are not durable, so they are folded only for a step whose start
    * came live in the present connection; the text of any other step comes whole with its message.
+   *
+   * Another turn that began and ended behind the followed one overlaps it, and its events are left out. One
+   * that began and is open means that the server stopped in the middle of the followed turn.
    * @param {AgentChatRunDescriptor} descriptor - run id, and the address with `sessionId` and `after`.
    * @param {AgentChatTransportHandlers} handlers - envelope callbacks.
    * @return {Promise<void>}
@@ -168,9 +171,18 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     let turnId: unknown;
     let liveStep: unknown;
     let answeredStep: unknown;
+    /** Turns that the log ends, and the calls of the ones that are not the followed. */
+    const closed = new Set<string | undefined>();
+    const otherCalls = new Set<unknown>();
     const foldDurable = (event: HarnessSessionEvent): void => {
       if (active.terminal || event.seq <= after) return;
       last = Math.max(last, event.seq);
+      const named = eventTurnId(event);
+      if (typeof turnId === "string" && named !== undefined && named !== turnId) {
+        if (event.type === "tool/call") otherCalls.add(event.payload["call"]?.id);
+        if (event.type !== "turn/start" || closed.has(named)) return;
+      }
+      if (event.type === "tool/result" && otherCalls.has(event.payload["call"]?.id)) return;
       if (event.type === "turn/start") {
         if (turnId !== undefined && turnId !== event.payload["turnId"]) {
           // The server stopped in the middle of the turn and another one began.
@@ -187,7 +199,9 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     };
 
     try {
-      for (const event of await this.api.history(sessionId)) {
+      const log = await this.api.history(sessionId);
+      for (const event of log) if (event.type === "turn/end") closed.add(eventTurnId(event));
+      for (const event of log) {
         if (active.terminal) break;
         if (event.seq > after) {
           this.workspace()?.recordLiveFrame({ kind: "session", channel: "session/event", sessionId, data: event });

@@ -431,7 +431,9 @@ export class WorkspaceMockServer extends MockServer {
 
   /** What the server tells of a session besides its row: a turn the log leaves open runs. */
   protected activityOf(sessionId: string): Pick<HarnessSession, 'running' | 'pendingMessages'> {
-    return { running: !!openTurnStart(this.sessionEventsOf(sessionId)), pendingMessages: [] };
+    const log = this.sessionEventsOf(sessionId);
+    const latest = log.filter((event) => event.type === 'turn/start').at(-1);
+    return { running: !!latest && openTurnStart(log) === latest, pendingMessages: [] };
   }
 
   private sessionRoutes(): MockRoute[] {
