@@ -139,4 +139,11 @@ describe("success-coloured text contrast", () => {
       );
     }
   });
+
+  it("offers no composer background whose ink was calculated for another fill", () => {
+    const background = COMPOSER_THEME.slice(COMPOSER_THEME.indexOf("background:"));
+    for (const name of ["secondary", "warning", "info", "medium"]) {
+      expect(background, name).not.toMatch(new RegExp(`\\b${name}:\\s*'`));
+    }
+  });
 });

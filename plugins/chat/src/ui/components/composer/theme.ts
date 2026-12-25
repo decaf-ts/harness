@@ -1,7 +1,7 @@
 import type { ElementColor } from '@decaf-ts/for-angular';
 
-/** Background choices of the composer card: every library surface colour plus `none` (transparent). */
-export type ChatComposerBackground = ElementColor | 'none';
+/** Background choices of the composer card: the surface colours with a valid ink, plus `none`. */
+export type ChatComposerBackground = Exclude<ElementColor, 'secondary' | 'warning' | 'info' | 'medium'> | 'none';
 
 /** Utility classes used by the agent prompt composer. */
 export interface IChatComposerTheme {
@@ -38,16 +38,12 @@ export const chatComposerTheme = {
     transparent: 'bg-transparent',
     default: 'bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',
     primary: 'bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)]',
-    secondary: 'bg-[var(--dcf-harness-color-secondary)] text-[var(--dcf-harness-alias-text-on-danger)]',
     tertiary: 'bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)]',
     success:
       'bg-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-text-on-success)]',
-    warning: 'bg-[var(--dcf-harness-color-warning)] text-[var(--dcf-harness-alias-text-on-danger)]',
-    info: 'bg-[var(--dcf-harness-color-info)] text-[var(--dcf-harness-alias-text-on-danger)]',
     danger: 'bg-[var(--dcf-harness-color-danger)] text-[var(--dcf-harness-alias-text-on-danger)]',
     error: 'bg-[var(--dcf-harness-color-danger)] text-[var(--dcf-harness-alias-text-on-danger)]',
     light: 'border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)]',
-    medium: 'bg-[var(--dcf-harness-fg-muted)] text-[var(--dcf-harness-bg)]',
     dark: 'bg-[var(--dcf-harness-fg)] text-[var(--dcf-harness-bg)]',
   },
   sendGlyph: '',
