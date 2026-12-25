@@ -884,8 +884,9 @@ function mapFinishReason(reason: unknown): LlmFinishReason | undefined {
  * Keep the usage of one frame in parts that do not overlap: `inputTokens` is what was neither read
  * from nor written to the cache. `prompt_cache_hit_tokens` and `cached_tokens` are part of
  * `prompt_tokens`, so they are taken out of it; an answer that has only the
- * `cache_*_input_tokens` names already sends the parts apart. `prompt_cache_miss_tokens` is the
- * rest of the prompt, not a cache write. Everything comes from the frame, never from the saved
+ * `cache_*_input_tokens` names already sends the parts apart, except a write-only frame whose
+ * `cache_creation_input_tokens` is still inside the prompt and is taken out. `prompt_cache_miss_tokens`
+ * is the rest of the prompt, not a cache write. Everything comes from the frame, never from the saved
  * state, so a repeated usage is not subtracted twice.
  */
 function updateUsage(state: OpenAiStreamState, raw: unknown): void {
@@ -897,13 +898,17 @@ function updateUsage(state: OpenAiStreamState, raw: unknown): void {
   const cached =
     toNumber(usage.prompt_cache_hit_tokens) ??
     toNumber(usage.prompt_tokens_details?.cached_tokens);
-  const read = cached ?? toNumber(usage.cache_read_input_tokens);
+  const rawRead = toNumber(usage.cache_read_input_tokens);
+  const read = cached ?? rawRead;
   const write = toNumber(usage.cache_creation_input_tokens);
   if (prompt !== undefined) {
+    const apart = cached === undefined && rawRead !== undefined;
     state.usage.inputTokens =
-      cached === undefined
-        ? prompt
-        : Math.max(0, prompt - cached - (write ?? 0));
+      cached !== undefined
+        ? Math.max(0, prompt - cached - (write ?? 0))
+        : apart
+          ? prompt
+          : Math.max(0, prompt - (write ?? 0));
     state.usage.cacheReadTokens = read;
     state.usage.cacheWriteTokens = write;
   } else {

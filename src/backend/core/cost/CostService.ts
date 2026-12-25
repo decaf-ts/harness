@@ -7,7 +7,7 @@ import {
   type MaybeContextualArg,
   type Repo,
 } from "@decaf-ts/core";
-import { ConflictError } from "@decaf-ts/db-decorators";
+import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import { withHarnessContext } from "../context";
 import { HarnessError } from "../../../shared/errors";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../events/EventBus";
@@ -402,7 +402,7 @@ export class CostService extends Service {
     this.errors.length = 0;
   }
 
-  private ingest(event: SessionEvent): void {
+  private async ingest(event: SessionEvent): Promise<void> {
     // Observer contract: cost must never break a run, so ingest swallows and
     // records its own failures instead of propagating through the event bus.
     try {
@@ -416,8 +416,9 @@ export class CostService extends Service {
         (typeof payload.model === "string" && payload.model) ||
         undefined;
       if (!model) return;
-      // The same event can arrive twice; it is one call.
+      // The same event can arrive twice; it is one call, also after its row left the memory window.
       if (event.id && this.records.some((row) => row.id === event.id)) return;
+      if (event.id && (await this.savedContains(event.id))) return;
       const provider =
         (typeof payload.provider === "string" && payload.provider) ||
         this.modelProvider.get(model) ||
@@ -442,6 +443,19 @@ export class CostService extends Service {
       this.record(input);
     } catch (error) {
       this.captureError(error);
+    }
+  }
+
+  private async savedContains(id: string): Promise<boolean> {
+    const repository = this.repository;
+    if (!repository) return false;
+    try {
+      await repository.read(id);
+      return true;
+    } catch (error) {
+      if (error instanceof NotFoundError) return false;
+      this.captureError(error);
+      return false;
     }
   }
 

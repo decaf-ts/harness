@@ -49,11 +49,11 @@ describe("the saved calls", () => {
       createdAt: at(10),
       ...more,
     });
-  const start = async (kind: "ram" | "fs" = "ram") => {
+  const start = async (kind: "ram" | "fs" = "ram", maxRows?: number) => {
     alias = `cost-history-${randomUUID()}`;
     const { flavour } = await adapter(kind, alias);
     await sessions.initialize({ adapter: flavour as "fs" | "ram", alias });
-    service.initialize({ bus, sessions, alias });
+    service.initialize({ bus, sessions, alias, ...(maxRows === undefined ? {} : { maxRows }) });
   };
 
   beforeEach(() => {
@@ -121,6 +121,32 @@ describe("the saved calls", () => {
     });
     expect(rows[0].cacheWriteTokens).toBeUndefined();
     expect(service.errorsSeen()).toEqual([]);
+  });
+
+  it("ignores a redelivered event that left the memory window", async () => {
+    await start("ram", 2);
+    const session = await sessions.createSession({ title: "cost", model: "chat" });
+    const append = (input: number) =>
+      sessions.append(session.sessionId, "assistant/message", {
+        provider: "acme",
+        message: { model: "chat" },
+        usage: { inputTokens: input, outputTokens: 10 },
+      });
+    const first = await append(100);
+    const second = await append(200);
+    await bus.dispatch("session/event", first);
+    await bus.dispatch("session/event", second);
+    await service.dispose();
+    await service.initialize({ bus, sessions, alias, maxRows: 2 });
+
+    const third = await append(300);
+    await bus.dispatch("session/event", third);
+    expect(service.rows().map(({ id }) => id)).toEqual([second.id, third.id]);
+    await bus.dispatch("session/event", first);
+    await service.dispose();
+
+    expect(service.rows().map(({ id }) => id)).toEqual([second.id, third.id]);
+    expect(await stored()).toHaveLength(3);
   });
 
   it("C4 adds a day by currency and counts the calls without price", async () => {

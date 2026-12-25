@@ -70,6 +70,15 @@ describe("tokens of an openai-completions answer", () => {
     ).toMatchObject({ inputTokens: 200, cacheReadTokens: 800, cacheWriteTokens: 100 });
   });
 
+  it("C1 takes a cache write out of a prompt that names no cache read", () => {
+    expect(
+      usageOf({
+        prompt_tokens: 1000,
+        cache_creation_input_tokens: 100,
+      })
+    ).toMatchObject({ inputTokens: 900, cacheWriteTokens: 100 });
+  });
+
   it("C1 never gives a negative input", () => {
     expect(usageOf({ prompt_tokens: 10, prompt_cache_hit_tokens: 40 }).inputTokens).toBe(0);
   });
