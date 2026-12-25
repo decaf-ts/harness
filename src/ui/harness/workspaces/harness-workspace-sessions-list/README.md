@@ -13,7 +13,8 @@ order plus an ungrouped bucket). In scoped mode the header title becomes a works
 selector dropdown when `workspaceOptions` has more than one entry; picking an option emits
 `workspaceSelected` (with one entry or none the title stays plain and non-interactive). It
 self-loads `workspaces` and `sessions` through `HarnessUiApi`, hides archived sessions, maps
-workspace activity (`running`/`waiting`) onto row status, and keeps all interaction state
+workspace activity (`running`/`waiting` as separate fields, with pending questions/approvals as
+`waiting`) onto row marks, applies the tab's live notices, and keeps all interaction state
 local (section/group fold, 5-row overflow, search box, selector menu; nothing is persisted).
 The "Orquestração" pill is hidden unless `showOrchestration` is true. Styling comes from
 `harnessWorkspaceSessionsListTheme` (`theme.ts` with the non-BEM `dcf-harness-sessions-list` root, plus the `hostFull` slot bound on the session rows, section toggles, overflow and search-result button hosts so they stretch to the list width
@@ -100,6 +101,16 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   the clear button clears and refocuses.
 - **Data gaps**: the API exposes no pinned ids, pin/unpin, rename or read-state; `pinnedSessionIds`
   stays empty (Fixadas renders the empty text) and no rename/pin/archive controls exist.
+- **Live notices** (`workspace-session-notices.ts`): `session-turn` changes only `running` and
+  `session-waiting` only `waiting` (a count; two pending questions need two resolved notices);
+  `session-removed` drops the row; `session-created`/`session-title` read that one session and
+  skip reads the notice itself says are outside the list (another workspace or a child session
+  with `origin` `subagent`/`agentic`/`workflow`). Reads are coalesced per session, a read older
+  than a newer notice for that session is dropped, and a read answer older than a newer load is
+  dropped. Notices that arrive during a list load are replayed onto the loaded baseline; a
+  newer load wins over an older one; a restored session is removed from the stale archived set
+  before its row shows. A row keeps `running` and `waiting` separately; its single `status`
+  shows `waiting` over `running` over `idle`.
 
 ## Gotchas
 

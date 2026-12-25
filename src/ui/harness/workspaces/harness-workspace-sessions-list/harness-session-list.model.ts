@@ -14,6 +14,16 @@ export type SessionsListOrderBy = 'updated' | 'manual';
 /** Live status derived from a workspace activity descriptor. */
 export type SessionRowStatus = 'running' | 'waiting' | 'idle';
 
+/** Live state of one session: running and waiting are kept as separate fields. */
+export interface SessionLiveState {
+  /** Whether a turn or provider activity currently runs. */
+  running: boolean;
+  /** Whether the session waits for the person (pending question or approval). */
+  waiting: boolean;
+  /** Number of pending human-input requests behind `waiting`. */
+  waitingCount?: number;
+}
+
 /** Compact relative-time buckets. */
 export type RelativeTimeBucket = 'now' | 'minutes' | 'hours' | 'days' | 'months' | 'years';
 
@@ -74,7 +84,7 @@ export interface IDeriveGroupsInput {
   pinnedSessionIds?: readonly string[];
   archivedSessionIds?: readonly string[];
   /** Live status per session from the tab's notices; overrides the workspace activity snapshot. */
-  liveStatuses?: Readonly<Record<string, SessionRowStatus>>;
+  liveStatuses?: Readonly<Record<string, SessionLiveState>>;
   orderBy?: SessionsListOrderBy;
 }
 
@@ -207,11 +217,12 @@ export function conversationStart(
  * @description Build a display row from a session summary.
  * @summary Empty titles become blank rows (localized `New Session`, no time,
  * excluded from search and the 5-row count). Missing timestamps stay `NaN`.
- * Rows start at depth 0; {@link nestForkedRows} places the forked ones. The fork
- * relation is the one of the whole conversation: a rewind child takes it from the
- * session it replaces.
+ * `running` and `waiting` are kept as separate flags (`status` shows waiting
+ * over running over idle). Rows start at depth 0; {@link nestForkedRows} places
+ * the forked ones. The fork relation is the one of the whole conversation: a
+ * rewind child takes it from the session it replaces.
  * @param {IHarnessSessionListSession} session - session summary.
- * @param {Object} [context] - workspace, status and pin/archive context, plus every
+ * @param {Object} [context] - workspace, status/running/waiting and pin/archive context, plus every
  * known session by id to follow the rewinds.
  * @return {IHarnessSessionRow} display row.
  * @function buildSessionRow
@@ -222,13 +233,17 @@ export function buildSessionRow(
     workspaceId?: string;
     workspaceTitle?: string;
     status?: SessionRowStatus;
+    running?: boolean;
+    waiting?: boolean;
     archived?: boolean;
     pinned?: boolean;
     sessions?: ReadonlyMap<string, IHarnessSessionListSession>;
   } = {}
 ): IHarnessSessionRow {
   const title = typeof session.title === 'string' ? session.title : '';
-  const status = context.status ?? 'idle';
+  const running = context.running ?? context.status === 'running';
+  const waiting = context.waiting ?? context.status === 'waiting';
+  const status: SessionRowStatus = waiting ? 'waiting' : running ? 'running' : 'idle';
   const updatedAt = timestampOf(session.updatedAt);
   const sessions = context.sessions ?? new Map<string, IHarnessSessionListSession>();
   const start = conversationStart(session, sessions);
@@ -246,8 +261,8 @@ export function buildSessionRow(
     pinned: context.pinned === true,
     archived: context.archived === true,
     status,
-    running: status === 'running',
-    waiting: status === 'waiting',
+    running,
+    waiting,
     depth: 0,
     forked,
     conversationId: start.sessionId,
@@ -406,6 +421,22 @@ function statusOf(state: unknown): SessionRowStatus {
   return 'idle';
 }
 
+function liveStateOf(
+  running: unknown,
+  waiting: unknown,
+  waitingCount?: unknown
+): SessionLiveState {
+  const count =
+    typeof waitingCount === 'number' && waitingCount > 0
+      ? waitingCount
+      : waiting === true ? 1 : 0;
+  return {
+    running: running === true,
+    waiting: waiting === true || count > 0,
+    waitingCount: count,
+  };
+}
+
 function collectArchivedIds(input: IDeriveGroupsInput): Set<string> {
   const archived = new Set<string>();
   for (const id of input.archivedSessionIds ?? []) {
@@ -435,7 +466,7 @@ function buildGroup(
     pinned: Set<string>;
     orderBy: SessionsListOrderBy;
     manualOrder: readonly string[];
-    statuses: Map<string, SessionRowStatus>;
+    statuses: Map<string, SessionLiveState>;
   }
 ): IHarnessSessionGroup {
   const seen = new Set<string>();
@@ -445,11 +476,13 @@ function buildGroup(
     const session = sessionById.get(sessionId);
     if (!session) continue;
     seen.add(sessionId);
+    const live = options.statuses.get(sessionId);
     rows.push(
       buildSessionRow(session, {
         workspaceId: options.workspaceId ?? undefined,
         workspaceTitle: options.title || undefined,
-        status: options.statuses.get(sessionId) ?? 'idle',
+        running: live?.running === true,
+        waiting: live?.waiting === true,
         archived: false,
         pinned: options.pinned.has(sessionId),
         sessions: sessionById,
@@ -472,14 +505,28 @@ function buildGroup(
 
 function statusMapFor(
   workspace: WorkspaceView | null,
-  liveStatuses?: Readonly<Record<string, SessionRowStatus>>
-): Map<string, SessionRowStatus> {
-  const statuses = new Map<string, SessionRowStatus>();
+  liveStatuses?: Readonly<Record<string, SessionLiveState>>
+): Map<string, SessionLiveState> {
+  const statuses = new Map<string, SessionLiveState>();
   for (const active of workspace?.activity?.activeSessions ?? []) {
-    if (active?.sessionId) statuses.set(active.sessionId, statusOf(active.state));
+    if (!active?.sessionId) continue;
+    const state = statusOf(active.state);
+    const running = active.running === true || state === 'running';
+    const waiting =
+      active.waiting === true ||
+      typeof active.waitingCount === 'number' && active.waitingCount > 0 ||
+      state === 'waiting';
+    statuses.set(
+      active.sessionId,
+      liveStateOf(running, waiting, active.waitingCount)
+    );
   }
-  for (const [sessionId, state] of Object.entries(liveStatuses ?? {})) {
-    if (sessionId) statuses.set(sessionId, state);
+  for (const [sessionId, live] of Object.entries(liveStatuses ?? {})) {
+    if (!sessionId || !live) continue;
+    statuses.set(
+      sessionId,
+      liveStateOf(live.running, live.waiting, live.waitingCount)
+    );
   }
   return statuses;
 }

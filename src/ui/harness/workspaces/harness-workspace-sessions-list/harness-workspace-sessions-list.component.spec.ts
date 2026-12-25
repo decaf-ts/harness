@@ -913,11 +913,76 @@ describe('live notices', () => {
     expect(fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's2')?.status).toBe('idle');
   });
 
-  it('patches one title from a single session read without reloading the list', () => {
+  it('keeps running and waiting separate and needs every pending request answered', () => {
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    notices.emit({ type: 'session-turn', sessionId: 's2', state: 'running' });
+    notices.emit({ type: 'session-waiting', sessionId: 's2', state: 'waiting' });
+    notices.emit({ type: 'session-waiting', sessionId: 's2', state: 'waiting' });
+    fixture.detectChanges();
+    let row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's2');
+    expect(row?.running).toBe(true);
+    expect(row?.waiting).toBe(true);
+    expect(row?.status).toBe('waiting');
+
+    notices.emit({ type: 'session-waiting', sessionId: 's2', state: 'resolved' });
+    fixture.detectChanges();
+    row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's2');
+    expect(row?.waiting).toBe(true);
+    expect(row?.running).toBe(true);
+
+    notices.emit({ type: 'session-waiting', sessionId: 's2', state: 'resolved' });
+    notices.emit({ type: 'session-turn', sessionId: 's2', state: 'ended' });
+    fixture.detectChanges();
+    row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's2');
+    expect(row?.waiting).toBe(false);
+    expect(row?.running).toBe(false);
+    expect(row?.status).toBe('idle');
+  });
+
+  it('returns to idle, not running, when a question outside a turn is answered', () => {
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    notices.emit({ type: 'session-waiting', sessionId: 's5', state: 'waiting' });
+    notices.emit({ type: 'session-waiting', sessionId: 's5', state: 'resolved' });
+    fixture.detectChanges();
+    const row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's5');
+    expect(row?.waiting).toBe(false);
+    expect(row?.running).toBe(false);
+    expect(row?.status).toBe('idle');
+  });
+
+  it('keeps the waiting mark from the workspace activity after a load', () => {
+    api.workspaces.mockReturnValue(
+      of([
+        workspaceView({
+          workspaceId: 'ws-live',
+          title: 'Live',
+          sessionIds: ['s1'],
+          activity: {
+            activeSessions: [
+              { sessionId: 's1', state: 'running', running: true, waiting: true, waitingCount: 1 },
+            ],
+          },
+        }),
+      ])
+    );
+    api.sessions.mockReturnValue(of([sessionSummary({ sessionId: 's1', title: 'Waiting', workspaceId: 'ws-live' })]));
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    let row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's1');
+    expect(row?.running).toBe(true);
+    expect(row?.waiting).toBe(true);
+
+    notices.connect();
+    fixture.detectChanges();
+    row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's1');
+    expect(row?.waiting).toBe(true);
+  });
+
+  it('patches one title from a single session read without reloading the list', async () => {
     const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
     const listCalls = api.sessions.mock.calls.length;
     api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's3', title: 'Renamed', workspaceId: 'ws-live' })));
     notices.emit({ type: 'session-title', sessionId: 's3' });
+    await Promise.resolve();
     fixture.detectChanges();
 
     expect(api.session).toHaveBeenCalledWith('s3');
@@ -925,11 +990,12 @@ describe('live notices', () => {
     expect(fixture.componentInstance.sessions().find((row) => row.sessionId === 's3')?.title).toBe('Renamed');
   });
 
-  it('adds a created session and removes a removed one without reloading the list', () => {
+  it('adds a created session and removes a removed one without reloading the list', async () => {
     const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
     const listCalls = api.sessions.mock.calls.length;
     api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's-new', title: 'New one', workspaceId: 'ws-live' })));
     notices.emit({ type: 'session-created', sessionId: 's-new' });
+    await Promise.resolve();
     fixture.detectChanges();
     expect(fixture.componentInstance.groups()[0].rows.some((row) => row.sessionId === 's-new')).toBe(true);
 
@@ -937,6 +1003,109 @@ describe('live notices', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.groups()[0].rows.some((row) => row.sessionId === 's4')).toBe(false);
     expect(api.sessions.mock.calls.length).toBe(listCalls);
+  });
+
+  it('coalesces notices for one session into one read and skips children and other workspaces', async () => {
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    api.session.mockClear();
+    for (let index = 0; index < 50; index += 1) {
+      const sessionId = `bulk-${index}`;
+      api.session.mockReturnValueOnce(
+        of(sessionSummary({ sessionId, title: sessionId, workspaceId: 'ws-live' }))
+      );
+      notices.emit({ type: 'session-created', sessionId, workspaceId: 'ws-live' });
+      notices.emit({ type: 'session-title', sessionId, workspaceId: 'ws-live' });
+      notices.emit({ type: 'session-title', sessionId, workspaceId: 'ws-live' });
+    }
+    notices.emit({ type: 'session-created', sessionId: 'other-ws', workspaceId: 'ws-other' });
+    notices.emit({ type: 'session-title', sessionId: 'other-ws', workspaceId: 'ws-other' });
+    notices.emit({
+      type: 'session-created',
+      sessionId: 'child-1',
+      workspaceId: 'ws-live',
+      parentSessionId: 's1',
+      origin: 'subagent',
+    });
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(api.session).toHaveBeenCalledTimes(50);
+    expect(api.session).not.toHaveBeenCalledWith('other-ws');
+    expect(api.session).not.toHaveBeenCalledWith('child-1');
+  });
+
+  it('keeps a notice that arrives during a load and ignores an older load answer', async () => {
+    const firstWorkspaces = new Subject<WorkspaceView[]>();
+    const firstSessions = new Subject<SessionSummary[]>();
+    const secondWorkspaces = new Subject<WorkspaceView[]>();
+    const secondSessions = new Subject<SessionSummary[]>();
+    api.workspaces.mockReturnValueOnce(firstWorkspaces).mockReturnValueOnce(secondWorkspaces);
+    api.sessions.mockReturnValueOnce(firstSessions).mockReturnValueOnce(secondSessions);
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    fixture.componentInstance.refresh();
+
+    notices.emit({ type: 'session-waiting', sessionId: 's1', state: 'waiting' });
+    const secondWs = workspaceView({
+      workspaceId: 'ws-live',
+      title: 'Live',
+      sessionIds: ['s1', 's2'],
+    });
+    const secondSessionsRows = [
+      sessionSummary({ sessionId: 's1', title: 'One', workspaceId: 'ws-live' }),
+      sessionSummary({ sessionId: 's2', title: 'Two', workspaceId: 'ws-live' }),
+    ];
+    secondWorkspaces.next([secondWs]);
+    secondWorkspaces.complete();
+    secondSessions.next(secondSessionsRows);
+    secondSessions.complete();
+    fixture.detectChanges();
+
+    // The older load answers later and must not replace the newer one.
+    firstWorkspaces.next([
+      workspaceView({ workspaceId: 'ws-live', title: 'Stale', sessionIds: ['s-old'] }),
+    ]);
+    firstWorkspaces.complete();
+    firstSessions.next([sessionSummary({ sessionId: 's-old', title: 'Old', workspaceId: 'ws-live' })]);
+    firstSessions.complete();
+    fixture.detectChanges();
+
+    const rows = fixture.componentInstance.groups()[0].rows;
+    expect(rows.map((row) => row.sessionId)).toEqual(['s1', 's2']);
+    expect(rows.find((row) => row.sessionId === 's1')?.waiting).toBe(true);
+  });
+
+  it('does not bring a removed session back when its title read ends later', async () => {
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const pending = new Subject<SessionSummary>();
+    api.session.mockReturnValueOnce(pending.asObservable());
+    notices.emit({ type: 'session-title', sessionId: 's3' });
+    await Promise.resolve();
+    expect(api.session).toHaveBeenCalledWith('s3');
+    notices.emit({ type: 'session-removed', sessionId: 's3' });
+    pending.next(sessionSummary({ sessionId: 's3', title: 'Renamed', workspaceId: 'ws-live' }));
+    pending.complete();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sessions().some((row) => row.sessionId === 's3')).toBe(false);
+  });
+
+  it('shows a restored session once its created notice is read', async () => {
+    api.workspaces.mockReturnValue(
+      of([
+        workspaceView({
+          workspaceId: 'ws-live',
+          title: 'Live',
+          sessionIds: ['s1', 's4'],
+          activity: { archivedSessionIds: ['s4'], activeSessions: [] },
+        }),
+      ])
+    );
+    api.sessions.mockReturnValue(of([sessionSummary({ sessionId: 's1', title: 'One', workspaceId: 'ws-live' })]));
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    expect(fixture.componentInstance.groups()[0].rows.some((row) => row.sessionId === 's4')).toBe(false);
+    api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's4', title: 'Restored', workspaceId: 'ws-live' })));
+    notices.emit({ type: 'session-created', sessionId: 's4', workspaceId: 'ws-live' });
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.groups()[0].rows.some((row) => row.sessionId === 's4')).toBe(true);
   });
 
   it('reads the list once when the notice stream comes back', () => {

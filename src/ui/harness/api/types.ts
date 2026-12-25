@@ -488,6 +488,12 @@ export interface WorkspaceActiveSessionView {
   sessionId: string;
   title?: string;
   state?: WorkspaceSessionActivityState | string;
+  /** Whether a turn or provider activity currently runs. */
+  running?: boolean;
+  /** Whether the session waits for the person (pending question or approval). */
+  waiting?: boolean;
+  /** Number of pending human-input requests behind `waiting`. */
+  waitingCount?: number;
   agent?: string;
   model?: string;
   updatedAt?: string | number;

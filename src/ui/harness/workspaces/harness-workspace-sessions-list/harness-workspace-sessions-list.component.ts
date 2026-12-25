@@ -69,6 +69,13 @@ import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
 
 const UNGROUPED_KEY = "ungrouped";
 
+/** One change applied to the list while a load may be in flight, replayed on the fresh baseline. */
+type SessionListMutation =
+  | { kind: "live"; notice: HarnessNotice }
+  | { kind: "remove"; sessionId: string }
+  | { kind: "upsert"; row: IHarnessSessionListSession }
+  | { kind: "restore"; sessionId: string };
+
 /** Indentation of one fork level, in pixels. */
 const FORK_INDENT_PX = 16;
 
@@ -194,6 +201,16 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly workspaceMenuOpen = signal(false);
   /** Search text of the workspace selector menu. */
   readonly workspaceSearch = signal("");
+  /** Load generation: a newer load wins and an older answer is ignored. */
+  private loadSeq = 0;
+  /** Mutations received since the latest load started, replayed onto its answer. */
+  private loadMutations: SessionListMutation[] | null = null;
+  /** Per-session sequence: a read answer older than a newer notice is discarded. */
+  private readonly sessionEpoch = new Map<string, number>();
+  private readonly pendingReads = new Set<string>();
+  private readonly readsInFlight = new Set<string>();
+  private readonly dirtyReads = new Set<string>();
+  private readFlushScheduled = false;
 
   /** Whether the component runs in scoped single-workspace mode. */
   readonly scoped = computed(() => this.workspaceId() !== null);
@@ -287,9 +304,10 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
 
   /**
    * @description Patch the list from one short notice
-   * @summary A turn or waiting notice changes the row's mark, a removed session
-   * leaves the list, and a created or renamed one is read alone so only that
-   * line changes; the whole list is never reloaded for one notice.
+   * @summary A turn or waiting notice changes the row's marks, a removed
+   * session leaves the list, and a created or renamed one is read alone so only
+   * that line changes; the whole list is never reloaded for one notice. Reads
+   * are coalesced per session and a read older than a newer notice is dropped.
    * @param {HarnessNotice} notice - the notice of the tab.
    * @return {void}
    * @method
@@ -297,30 +315,140 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   private applyNotice(notice: HarnessNotice): void {
     if (notice.type === "plugins") return;
     if (notice.type === "session-removed") {
-      this.liveStatuses.update((current) => applyLiveNotice(current, notice));
-      this.sessions.update((list) => list.filter((session) => session.sessionId !== notice.sessionId));
+      const sessionId = notice.sessionId;
+      this.sessionEpoch.set(sessionId, (this.sessionEpoch.get(sessionId) ?? 0) + 1);
+      this.pendingReads.delete(sessionId);
+      this.dirtyReads.delete(sessionId);
+      this.commit({ kind: "remove", sessionId });
       return;
     }
-    if (noticeReadsSession(notice)) {
-      this.api
-        .session(notice.sessionId)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: (session) => {
-            if (!session || typeof session.sessionId !== "string") return;
-            const row = session as IHarnessSessionListSession;
-            this.sessions.update((list) => {
-              const found = list.some((entry) => entry.sessionId === row.sessionId);
-              return found
-                ? list.map((entry) => (entry.sessionId === row.sessionId ? { ...entry, ...row } : entry))
-                : [row, ...list];
-            });
-          },
-          error: () => undefined,
+    if (notice.type === "session-created" || notice.type === "session-title") {
+      const sessionId = notice.sessionId;
+      if (
+        notice.type === "session-created" &&
+        !(
+          notice.workspaceId &&
+          this.workspaceId() &&
+          notice.workspaceId !== this.workspaceId()
+        )
+      ) {
+        this.commit({ kind: "restore", sessionId });
+      }
+      if (!noticeReadsSession(notice, { workspaceId: this.workspaceId() })) {
+        return;
+      }
+      this.sessionEpoch.set(sessionId, (this.sessionEpoch.get(sessionId) ?? 0) + 1);
+      if (this.readsInFlight.has(sessionId)) {
+        this.dirtyReads.add(sessionId);
+        return;
+      }
+      this.pendingReads.add(sessionId);
+      this.scheduleReadFlush();
+      return;
+    }
+    this.commit({ kind: "live", notice });
+  }
+
+  /** Apply one mutation to the current signals and log it for a load in flight. */
+  private commit(mutation: SessionListMutation): void {
+    this.applyMutation(mutation);
+    if (this.loadMutations) this.loadMutations.push(mutation);
+  }
+
+  /** Apply one mutation to the current list signals. */
+  private applyMutation(mutation: SessionListMutation): void {
+    switch (mutation.kind) {
+      case "live":
+        this.liveStatuses.update((current) => applyLiveNotice(current, mutation.notice));
+        return;
+      case "remove":
+        this.liveStatuses.update((current) =>
+          applyLiveNotice(current, {
+            type: "session-removed",
+            sessionId: mutation.sessionId,
+          })
+        );
+        this.sessions.update((list) =>
+          list.filter((session) => session.sessionId !== mutation.sessionId)
+        );
+        return;
+      case "upsert":
+        this.sessions.update((list) => {
+          const row = mutation.row;
+          const found = list.some((entry) => entry.sessionId === row.sessionId);
+          return found
+            ? list.map((entry) =>
+                entry.sessionId === row.sessionId ? { ...entry, ...row } : entry
+              )
+            : [row, ...list];
         });
-      return;
+        return;
+      case "restore":
+        this.workspaces.update((list) =>
+          list.map((workspace) => {
+            const activity = workspace.activity;
+            if (!activity?.archivedSessionIds?.includes(mutation.sessionId)) {
+              return workspace;
+            }
+            return {
+              ...workspace,
+              activity: {
+                ...activity,
+                archivedSessionIds: activity.archivedSessionIds.filter(
+                  (id) => id !== mutation.sessionId
+                ),
+              },
+            };
+          })
+        );
+        return;
     }
-    this.liveStatuses.update((current) => applyLiveNotice(current, notice));
+  }
+
+  /** Coalesce the reads of one batch of notices into one read per session. */
+  private scheduleReadFlush(): void {
+    if (this.readFlushScheduled) return;
+    this.readFlushScheduled = true;
+    queueMicrotask(() => this.flushSessionReads());
+  }
+
+  private flushSessionReads(): void {
+    this.readFlushScheduled = false;
+    const ids = [...this.pendingReads];
+    this.pendingReads.clear();
+    for (const sessionId of ids) {
+      if (this.readsInFlight.has(sessionId)) {
+        this.dirtyReads.add(sessionId);
+        continue;
+      }
+      this.startSessionRead(sessionId);
+    }
+  }
+
+  private startSessionRead(sessionId: string): void {
+    this.readsInFlight.add(sessionId);
+    const epoch = this.sessionEpoch.get(sessionId) ?? 0;
+    const loadSeq = this.loadSeq;
+    this.api
+      .session(sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (session) => {
+          if ((this.sessionEpoch.get(sessionId) ?? 0) !== epoch) return;
+          if (loadSeq !== this.loadSeq) return;
+          if (!session || typeof session.sessionId !== "string") return;
+          const row = session as IHarnessSessionListSession;
+          this.commit({ kind: "upsert", row });
+        },
+        error: () => undefined,
+        complete: () => {
+          this.readsInFlight.delete(sessionId);
+          if (this.dirtyReads.delete(sessionId)) {
+            this.pendingReads.add(sessionId);
+            this.scheduleReadFlush();
+          }
+        },
+      });
   }
 
   /**
@@ -647,6 +775,9 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   }
 
   private load(emitDone: boolean): void {
+    const seq = ++this.loadSeq;
+    const mutations: SessionListMutation[] = [];
+    this.loadMutations = mutations;
     this.loading.set(true);
     this.error.set(null);
     forkJoin({
@@ -656,6 +787,8 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ workspaces, sessions }) => {
+          if (seq !== this.loadSeq) return;
+          if (this.loadMutations === mutations) this.loadMutations = null;
           this.workspaces.set(Array.isArray(workspaces) ? workspaces : []);
           this.sessions.set(
             Array.isArray(sessions)
@@ -663,10 +796,13 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
               : []
           );
           this.liveStatuses.set({});
+          for (const mutation of mutations) this.applyMutation(mutation);
           this.loading.set(false);
           if (emitDone) this.refreshDone.emit();
         },
         error: (error: unknown) => {
+          if (seq !== this.loadSeq) return;
+          if (this.loadMutations === mutations) this.loadMutations = null;
           this.error.set(harnessErrorMessage(error));
           this.loading.set(false);
           if (emitDone) this.refreshDone.emit();
