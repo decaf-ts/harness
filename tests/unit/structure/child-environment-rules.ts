@@ -327,6 +327,20 @@ export function findingsOf(sf: ts.SourceFile, checker: ts.TypeChecker): Finding[
         : constantText(node.argumentExpression);
       if (/(^|\.)process$/.test(textOf(node.expression))) return read === "env" || read === undefined;
       if (/(^|\.)process(\.|\?\.)env$/.test(textOf(node.expression)) && read !== undefined) return false;
+      const field = ts.isPropertyAccessExpression(node) ? declarationOf(node.name) : undefined;
+      if (field && ts.isPropertyDeclaration(field) && field.initializer) {
+        return carriesServer(field.initializer, seen);
+      }
+    }
+    if (ts.isCallExpression(node)) {
+      // What the builder takes from `source` it filters; only its explicit entries pass whole.
+      if (isBuilder(node.expression)) {
+        return node.arguments[0] !== undefined && carriesServer(node.arguments[0], seen);
+      }
+      const callee = bare(node.expression);
+      const called = declarationOf(ts.isPropertyAccessExpression(callee) ? callee.name : callee);
+      const body = called && functionOf(called)?.body;
+      if (body && returnsOf(body).some((part) => carriesServer(part, seen))) return true;
     }
     if (ts.isIdentifier(node)) {
       const parent = node.parent;
@@ -345,7 +359,12 @@ export function findingsOf(sf: ts.SourceFile, checker: ts.TypeChecker): Finding[
         if (owner.initializer) return carriesServer(owner.initializer, seen);
         if (ts.isForOfStatement(loop)) return carriesServer(loop.expression, seen);
       }
-      if (owner && ts.isParameter(owner) && owner.initializer) return carriesServer(owner.initializer, seen);
+      if (owner && ts.isParameter(owner)) {
+        return (
+          (owner.initializer !== undefined && carriesServer(owner.initializer, seen)) ||
+          (argumentsFor(owner) ?? []).some((part) => carriesServer(part, seen))
+        );
+      }
       return false;
     }
     let carries = false;
@@ -355,8 +374,8 @@ export function findingsOf(sf: ts.SourceFile, checker: ts.TypeChecker): Finding[
     return carries;
   };
 
-  /** Whether something put the whole server environment into a named object after it was made. */
-  const filledFromServer = (symbol: ts.Symbol): boolean => {
+  /** Whether a named object got, after it was made, a value that `matters`. */
+  const filledLater = (symbol: ts.Symbol, matters: (value: ts.Expression, name?: string) => boolean): boolean => {
     let filled = false;
     walk(sf, (node) => {
       if (filled || !ts.isIdentifier(node) || symbolOf(node) !== symbol) return;
@@ -367,9 +386,12 @@ export function findingsOf(sf: ts.SourceFile, checker: ts.TypeChecker): Finding[
         ts.isBinaryExpression(parent.parent) &&
         parent.parent.left === parent
       ) {
-        filled = carriesServer(parent.parent.right);
+        filled = matters(
+          parent.parent.right,
+          ts.isPropertyAccessExpression(parent) ? parent.name.text : undefined
+        );
       } else if (ts.isCallExpression(parent) && parent.arguments[0] === node) {
-        filled = parent.arguments.slice(1).some((argument) => carriesServer(argument));
+        filled = parent.arguments.slice(1).some((part) => matters(part));
       }
     });
     return filled;
@@ -449,7 +471,7 @@ export function findingsOf(sf: ts.SourceFile, checker: ts.TypeChecker): Finding[
       const declared = symbol?.declarations?.[0];
       if (!symbol || !declared) return bad;
       if (ts.isVariableDeclaration(declared) && isConst(declared) && declared.initializer) {
-        return filledFromServer(symbol)
+        return filledLater(symbol, (part) => carriesServer(part))
           ? [`${node.text}, filled from process.env`]
           : unbuilt(declared.initializer, spreads, seen, given);
       }
@@ -481,7 +503,7 @@ export function findingsOf(sf: ts.SourceFile, checker: ts.TypeChecker): Finding[
   const argumentsFor = (parameter: ts.ParameterDeclaration): ts.Expression[] | undefined => {
     const owner = parameter.parent;
     if (!ts.isFunctionDeclaration(owner) || !owner.name) return undefined;
-    if (owner.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) return undefined;
+    if ([...ownExports(sf).values()].includes(owner.name.text)) return undefined;
     const symbol = symbolOf(owner.name);
     const index = owner.parameters.indexOf(parameter);
     const given: ts.Expression[] = [];
@@ -498,15 +520,21 @@ export function findingsOf(sf: ts.SourceFile, checker: ts.TypeChecker): Finding[
 
   // --- The calls -------------------------------------------------------------------------------
 
-  /** The object literals an argument may be, or `undefined` when it cannot be read. */
-  const literalsOf = (node: ts.Expression): ts.ObjectLiteralExpression[] | undefined => {
+  /**
+   * The object literals an argument may be, or `undefined` when it cannot be read. `asMade` also
+   * gives those that change later: enough to know what the call is, not to judge its `env`.
+   */
+  const literalsOf = (node: ts.Expression, asMade = false): ts.ObjectLiteralExpression[] | undefined => {
     const all: ts.ObjectLiteralExpression[] = [];
     for (const inner of branches(node)) {
       const declared = ts.isIdentifier(inner) ? declarationOf(inner) : undefined;
       if (ts.isObjectLiteralExpression(inner)) all.push(inner);
       else if (declared && ts.isVariableDeclaration(declared) && isConst(declared) && declared.initializer) {
-        const made = literalsOf(declared.initializer);
-        if (!made) return undefined;
+        const made = literalsOf(declared.initializer, asMade);
+        const symbol = symbolOf(inner);
+        // Options whose `env` may change after they are made are not read.
+        const changes = (_value: ts.Expression, name = "env"): boolean => name === "env";
+        if (!made || !symbol || (!asMade && filledLater(symbol, changes))) return undefined;
         all.push(...made);
       } else return undefined;
     }
@@ -626,7 +654,7 @@ export function findingsOf(sf: ts.SourceFile, checker: ts.TypeChecker): Finding[
       const startsArgv =
         name === "run" &&
         (/(^|\.)subprocess$/.test(textOf(node.expression)) || call.arguments.some((argument) =>
-          literalsOf(argument)?.some((options) =>
+          literalsOf(argument, true)?.some((options) =>
             options.properties.some((property) => property.name?.getText() === "argv")
           )
         ));

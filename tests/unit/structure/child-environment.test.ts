@@ -9,9 +9,12 @@
  * - a new user of an accepted file: its command may come from somewhere else now.
  *
  * What this test cannot see, and does not claim to:
- * - an environment that crosses files: a value that comes from another file, a field or a parameter
- *   of an exported function is reported and accepted by hand, and the place that fills it is not read;
- * - an object filled later in a way other than `env.X = ...`, `env[x] = ...` or `f(env, ...)`;
+ * - an `env` that is itself a value from another file, a field or a parameter of an exported function
+ *   is reported and accepted by hand, but the place that fills it is not read;
+ * - such a value given to the builder, `childEnvironment(input.env)`, is NOT reported: only what this
+ *   file shows to be `process.env` is. The caller that gives it answers for it;
+ * - an object filled later in a way other than `env.X = ...`, `env[x] = ...` or `f(env, ...)`, or
+ *   filled with a value of that second kind, is NOT reported;
  * - an accepted service reached by its key (`Service.get("...")`) or through a package name, not a
  *   relative import. Calls of `.spawn(...)`, `.createCommandJob(...)`, `.subprocess.run(...)` and
  *   `.run({ argv })` are read wherever they are;
@@ -515,6 +518,12 @@ describe("the reading of a process start", () => {
     ["another function of the same name", `${CP} function childEnvironment() { return process.env; } spawn("a", [], { env: childEnvironment() });`],
     ["a parameter of an exported function", `${CP} ${BUILD} childEnvironment(); export function f(env: any) { spawn("a", [], { env }); }`],
     ["a parameter given process.env", `${CP} function f(env: any) { spawn("a", [], { env }); } f(process.env);`],
+    ["a parameter given to the builder", `${CP} ${BUILD} function f(e: any) { spawn("a", [], { env: childEnvironment(e) }); } f(process.env);`],
+    ["a helper given to the builder", `${CP} ${BUILD} function all() { return process.env; } spawn("a", [], { env: childEnvironment(all()) });`],
+    ["a field given to the builder", `${CP} ${BUILD} class A { e = process.env; go() { spawn("a", [], { env: childEnvironment(this.e) }); } }`],
+    ["options whose env changes later", `${CP} ${BUILD} const o: any = { env: childEnvironment() }; o.env = process.env; spawn("a", [], o);`],
+    ["options filled later", `${CP} ${BUILD} const o: any = { env: childEnvironment() }; Object.assign(o, { env: process.env }); spawn("a", [], o);`],
+    ["a parameter of a function exported apart", `${CP} ${BUILD} function f(env: any) { spawn("a", [], { env }); } f(childEnvironment()); export { f };`],
     ["a renamed import", `import { spawn as s } from "child_process"; s("a", [], { env: process.env });`],
     ["an alias", `${CP} const s = spawn; s("a", [], { env: process.env });`],
     ["a default parameter", `${CP} class A { constructor(private readonly start = spawn) {} go() { this.start("a", [], { env: process.env }); } }`],
@@ -537,6 +546,7 @@ describe("the reading of a process start", () => {
     ["the job service", `jobs.createCommandJob({ argv: ["a"] });`],
     ["a packaged runner", `import { runManagedProcess } from "@decaf-ts/integrations"; runManagedProcess({ argv: ["a"] });`],
     ["the builder that does not close a packaged runner", `import { runManagedProcess } from "@decaf-ts/integrations"; ${BUILD} runManagedProcess({ argv: ["a"], env: childEnvironment() });`],
+    ["a packaged manager with a request that changes", `const request: any = { argv: ["a"] }; request.cwd = "."; this.runner.run(request);`],
     ["a packaged class", `const Constructor = module.GitService; new Constructor({ cwd: "." });`],
     ["the MCP manager", `const manager = new module.McpManager({});`],
     ["the LSP provider", `const provider = new module.LspStdioProvider(config);`],
@@ -551,6 +561,7 @@ describe("the reading of a process start", () => {
     ["a parameter always given the builder", `${CP} ${BUILD} function f(env: any) { spawn("a", [], { env }); } f(childEnvironment());`],
     ["the builder of the plugin context", `${CP} spawn("a", [], { env: ctx.commandEnvironment.childEnvironment() });`],
     ["a source for the builder", `${CP} ${BUILD} spawn("a", [], { env: childEnvironment({}, { source: process.env }) });`],
+    ["a builder inside the builder", `${CP} ${BUILD} spawn("a", [], { env: isolatedEnvironment(childEnvironment({}, { source: process.env })) });`],
     ["one variable by name", `${CP} ${BUILD} spawn("a", [], { env: { ...childEnvironment(), DISPLAY: process.env.DISPLAY } });`],
     ["a packaged runner closed", `import { runManagedProcess } from "@decaf-ts/integrations"; ${BUILD} runManagedProcess({ argv: ["a"], env: isolatedEnvironment(childEnvironment()) });`],
     ["a type import", `import type { ChildProcess } from "node:child_process"; let child: ChildProcess;`],
