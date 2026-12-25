@@ -44,5 +44,17 @@
       <ngx-decaf-icon [name]="icon()" [size]="14" aria-hidden="true" />
       <span>{{ label() }}</span>
     </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.pillRemove"
+      [ariaLabel]="'harness.workspace.composer.reference.removeChip' | translate: { label: label() }"
+      [attr.title]="'harness.workspace.composer.reference.removeChip' | translate: { label: label() }"
+      data-testid="composer-reference-remove"
+      (focusin)="$event.stopPropagation()"
+      (clickEvent)="removeEvent.emit()"
+    >
+      <ngx-decaf-icon name="x" [size]="12" aria-hidden="true" />
+    </ngx-decaf-button>
   </span>
 </span>

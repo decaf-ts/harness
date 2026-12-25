@@ -3,13 +3,24 @@
  * @summary The chip of {@link DcfHarnessChatReferenceChipComponent}: its list, removal and keyboard.
  */
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService, provideTranslateParser } from '@ngx-translate/core';
+import { I18nParser } from '@decaf-ts/for-angular';
 import { describe, expect, it, vi } from 'vitest';
 import { DcfHarnessChatReferenceChipComponent } from './reference-chip.component';
 
 describe('DcfHarnessChatReferenceChipComponent', () => {
   function mount() {
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [provideTranslateParser(I18nParser)],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      'harness.workspace.composer.reference.remove': 'Remove element {n}',
+      'harness.workspace.composer.reference.removeChip': 'Remove {label}',
+    });
+    translate.setDefaultLang('en');
+    translate.use('en');
     const fixture = TestBed.createComponent(DcfHarnessChatReferenceChipComponent);
     fixture.componentRef.setInput('label', '2 elements');
     fixture.componentRef.setInput('rows', [
@@ -54,5 +65,33 @@ describe('DcfHarnessChatReferenceChipComponent', () => {
     expect(removeRow).toHaveBeenCalledWith(1);
     for (const key of ['Backspace', 'Delete']) chip.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     expect(remove).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows an always-visible remove button named with the chip label', () => {
+    const { root } = mount();
+    const remove = root.querySelector<HTMLButtonElement>('[data-testid="composer-reference-remove"] button');
+
+    expect(remove).not.toBeNull();
+    expect(remove!.getAttribute('aria-label')).toBe('Remove 2 elements');
+    expect(root.querySelectorAll('li')).toHaveLength(0);
+  });
+
+  it('emits removeEvent from the remove button without opening the chip', () => {
+    const { fixture, root } = mount();
+    const remove = vi.fn();
+    const open = vi.fn();
+    fixture.componentInstance.removeEvent.subscribe(remove);
+    fixture.componentInstance.openEvent.subscribe(open);
+    const button = root.querySelector<HTMLButtonElement>('[data-testid="composer-reference-remove"] button')!;
+
+    button.focus();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('li')).toHaveLength(0);
+    button.click();
+    fixture.detectChanges();
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+    expect(root.querySelectorAll('li')).toHaveLength(0);
   });
 });

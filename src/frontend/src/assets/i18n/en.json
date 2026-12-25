@@ -329,7 +329,8 @@
       },
       "composer": {
         "reference": {
-          "remove": "Remove element {n}"
+          "remove": "Remove element {n}",
+          "removeChip": "Remove {label}"
         },
         "placeholder": "Type your prompt here...",
         "attach": "Attach a file",

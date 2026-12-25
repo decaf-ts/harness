@@ -8,13 +8,20 @@ attached to the next message (today the elements picked in the browser panel).
 | `label` | Chip text, already translated |
 | `rows` | `{ name, code, page }` per entry |
 | `removeRowEvent` | Zero-based row to drop |
-| `removeEvent` | Backspace or Delete on the chip: remove it whole (no button) |
+| `removeEvent` | The always-visible remove button (X at the end of the pill, named "Remove {label}" / "Remover {label}") or Backspace / Delete on the chip: remove the chip whole |
 
 The data lives in `DcfHarnessComposerInsertService` (`readReference` / `writeReference`, one per
 session). The Workspace chat appends the block to the sent message and removes the chip once the
 send succeeds. The list opens on hover, focus and click and closes on Escape.
 
-Contract: `reference-chip.component.spec.ts`, run with
+The remove button sits at the end of the pill, always visible (not only on hover, so touch works),
+and copies the look and size of the staged-attachment pill button. It emits `removeEvent` without
+opening the chip (focus on it does not open the list) and the chat handlers move focus back to the
+message box; the writer's `remove()` callback drops the chip from its store, so a reload does not
+bring it back. File, folder, quote, browser pick and command chips all expose a remove button.
+
+Contract: `reference-chip.component.spec.ts` and `reference-chip.stories.spec.ts`; stories in
+`reference-chip.stories.ts`. Run with
 `npm run test:frontend -- '../../../plugins/chat/src/ui/components/reference-chip/*.spec.ts'`.
 
 ## Several chips
