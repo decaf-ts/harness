@@ -46,6 +46,10 @@ export class DcfHarnessGitHostService implements IGitHost {
       workspacePath: (id) =>
         this.page.workspaces().find((workspace) => workspace.workspaceId === id)?.path,
       createWorkspace: (path) => this.register(path),
+      removeWorkspace: async (workspaceId) => {
+        await firstValueFrom(this.api.deleteWorkspace(workspaceId));
+        await this.page.refresh();
+      },
       text: (key, params) => {
         const translated = this.translate?.instant(key, params);
         return translated && translated !== key ? translated : key;

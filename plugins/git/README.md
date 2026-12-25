@@ -55,4 +55,6 @@ The host registers a `NewSessionIsolationProvider`; `inspect` reports whether th
 isolate and the `autoIsolate` default, and `isolate` creates and registers the managed worktree
 (base `origin/HEAD` when `autoBaseline` is `default`) or rejects with the reason. The worktree is
 created only when the first message is sent and the checkbox is checked; a failure leaves the
-draft in place and shows the reason. The `+` action creates no worktree on click.
+draft in place and shows the reason. The `+` action creates no worktree on click. `discard` removes
+only a worktree this provider just created and registered, with no accepted losses: a worktree with
+changes is left for the user and its workspace registration stays.

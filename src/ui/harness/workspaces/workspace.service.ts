@@ -17,6 +17,7 @@ import { DcfHarnessComposerInsertService } from './composer-insert.service';
 import { GenuiActionEvents } from './genui-action-events';
 import { forgetRightPanelSession, mayLeaveRightPanelWorkspace } from '../right-panel/harness-right-panel/right-panel.registry';
 import { currentNewSessionIsolation, newSessionIsolationProvider } from './workspace-new-session.registry';
+import type { NewSessionIsolationProvider } from './workspace-new-session.registry';
 import type { GenuiActionNotification } from './genui-action-events';
 import type {
   AgentChatModel,
@@ -300,6 +301,8 @@ export class WorkspaceService {
   private isolationSeq = 0;
   private isolationLoadedFor: string | null = null;
   private isolationLoad: Promise<void> | null = null;
+  /** Whether a send is already on its way before the chat counts itself as running. */
+  private sendInFlight = false;
   // FUTURE SPLIT -> WorkspaceTabsService: open tabs of the topbar
   /** Open session tabs. */
   readonly openTabs = signal<WorkspaceTab[]>([]);
@@ -1248,7 +1251,7 @@ export class WorkspaceService {
     interrupt = false
   ): Promise<void> {
     const { kind } = this.current();
-    const busy = this.chat.running() || kind === 'loading' || kind === 'following';
+    const busy = this.sendInFlight || this.chat.running() || kind === 'loading' || kind === 'following';
     // Behind what already waits, so the order is kept.
     if (busy || this.queued().length > 0) {
       const entry: WorkspaceQueuedMessage = {
@@ -1269,57 +1272,113 @@ export class WorkspaceService {
     if (this.newSessionIsolating()) {
       throw new Error(this.translate.instant('harness.workspace.composer.creatingWorktree'));
     }
-    if (this.freshConversation() !== null) {
-      const firstMessage = await this.prepareFirstMessage();
-      if (firstMessage === "failed") {
-        throw new Error(
-          this.newSessionIsolationError() ?? this.translate.instant('harness.git.selector.error.worktreeUnavailable')
-        );
+    this.sendInFlight = true;
+    try {
+      const fresh = this.freshConversation();
+      if (fresh !== null) {
+        const firstMessage = await this.prepareFirstMessage(fresh);
+        if (firstMessage === "failed") {
+          throw new Error(
+            this.newSessionIsolationError() ?? this.translate.instant('harness.git.selector.error.worktreeUnavailable')
+          );
+        }
+        if (firstMessage === "changed") {
+          throw new Error(this.translate.instant('harness.workspace.composer.conversationChanged'));
+        }
       }
+      const workspaceId = this.activeWorkspaceId();
+      const expected = fresh ?? this.conversationId();
+      const conversation = await this.adoptSession();
+      if (conversation && this.untouched.delete(conversation) && this.newSessionMode) {
+        this.selectApprovalMode(this.newSessionMode);
+      }
+      if (
+        fresh !== null &&
+        (this.activeWorkspaceId() !== workspaceId ||
+          conversation !== expected ||
+          this.conversationId() !== expected)
+      ) {
+        throw new Error(this.translate.instant('harness.workspace.composer.conversationChanged'));
+      }
+      // Only a pending write delays the message.
+      if (this.permissionWrite) await this.permissionWrite;
+      if (
+        fresh !== null &&
+        (this.activeWorkspaceId() !== workspaceId ||
+          this.activeSessionId() !== conversation ||
+          this.conversationId() !== expected)
+      ) {
+        throw new Error(this.translate.instant('harness.workspace.composer.conversationChanged'));
+      }
+      const selection = this.modelSelection();
+      this.rememberModel(selection);
+      await this.chat.send(message, attachments, [], selection);
+    } finally {
+      this.sendInFlight = false;
     }
-    const conversation = await this.adoptSession();
-    if (conversation && this.untouched.delete(conversation) && this.newSessionMode) {
-      this.selectApprovalMode(this.newSessionMode);
-    }
-    // Only a pending write delays the message.
-    if (this.permissionWrite) await this.permissionWrite;
-    const selection = this.modelSelection();
-    this.rememberModel(selection);
-    await this.chat.send(message, attachments, [], selection);
   }
 
   /**
    * Applies the worktree choice when the first message of a new conversation is sent.
-   * @returns {"ready"} to send now, or `"failed"` after a refused worktree, which keeps the draft.
+   * @param {string} conversationId - fresh conversation this send belongs to.
+   * @returns {"ready"} to send now, `"changed"` when the conversation or workspace moved while
+   * waiting (draft kept, nothing sent), or `"failed"` after a refused worktree.
    */
-  private async prepareFirstMessage(): Promise<"ready" | "failed"> {
-    const fresh = this.freshConversation();
-    if (!fresh) return "ready";
+  private async prepareFirstMessage(
+    conversationId: string
+  ): Promise<"ready" | "failed" | "changed"> {
+    const fresh = conversationId;
     const workspaceId = this.activeWorkspaceId();
     if (!workspaceId) return "ready";
-    await this.ensureNewSessionIsolation(workspaceId, fresh);
-    if (!this.newSessionIsolationAvailable() || !this.newSessionIsolate()) {
-      this.clearFreshConversation(fresh);
-      return "ready";
-    }
     this.newSessionIsolating.set(true);
     this.newSessionIsolationError.set(null);
+    let provider: NewSessionIsolationProvider | null = null;
+    let created: string | null = null;
     try {
-      const provider = currentNewSessionIsolation();
+      await this.ensureNewSessionIsolation(workspaceId, fresh);
+      if (this.activeWorkspaceId() !== workspaceId || this.freshConversation() !== fresh) {
+        return "changed";
+      }
+      if (!this.newSessionIsolationAvailable() || !this.newSessionIsolate()) {
+        this.clearFreshConversation(fresh);
+        return "ready";
+      }
+      provider = currentNewSessionIsolation();
       if (!provider) {
         this.clearFreshConversation(fresh);
         return "ready";
       }
-      const targetWorkspace = await provider.isolate(workspaceId);
-      if (this.activeWorkspaceId() !== workspaceId || this.freshConversation() !== fresh) return "failed";
-      await this.moveNewConversationToWorkspace(workspaceId, targetWorkspace, fresh);
+      created = await provider.isolate(workspaceId);
+      if (this.activeWorkspaceId() !== workspaceId || this.freshConversation() !== fresh) {
+        await this.discardIsolation(provider, created);
+        return "changed";
+      }
+      const moved = await this.moveNewConversationToWorkspace(workspaceId, created, fresh);
+      if (!moved) {
+        await this.discardIsolation(provider, created);
+        return "changed";
+      }
       this.clearFreshConversation(fresh);
+      created = null;
       return "ready";
     } catch (error) {
+      if (created && provider) await this.discardIsolation(provider, created);
       this.newSessionIsolationError.set(errorMessageOf(error));
       return "failed";
     } finally {
       this.newSessionIsolating.set(false);
+    }
+  }
+
+  /** Removes a worktree that isolate created when the conversation moved on, best effort. */
+  private async discardIsolation(
+    provider: NewSessionIsolationProvider,
+    workspaceId: string
+  ): Promise<void> {
+    try {
+      await provider.discard?.(workspaceId);
+    } catch {
+      // A cleanup that fails leaves the worktree for the user; the message stays the same.
     }
   }
 
@@ -1388,7 +1447,6 @@ export class WorkspaceService {
       this.newSessionIsolate.set(false);
       return;
     }
-    this.newSessionIsolationError.set(null);
     const provider = currentNewSessionIsolation();
     if (!provider) {
       this.isolationLoadedFor = conversationId;
@@ -1432,14 +1490,14 @@ export class WorkspaceService {
     previousWorkspaceId: string,
     workspaceId: string,
     conversationId: string
-  ): Promise<void> {
+  ): Promise<boolean> {
     this.keepPick();
     await this.loadWorkspaces();
     if (
       this.activeWorkspaceId() !== previousWorkspaceId ||
       this.freshConversation() !== conversationId
     ) {
-      return;
+      return false;
     }
     this.activeWorkspaceId.set(workspaceId);
     if (this.activeSessionId() === null) this.draftSessionId.set(conversationId);
@@ -1448,6 +1506,9 @@ export class WorkspaceService {
     this.composerInsert.nameDraft(workspaceId, conversationId);
     this.composerInsert.draftScope.set(workspaceId);
     await this.navigateToRoute(workspaceId, this.activeSessionId());
+    const moved = this.activeWorkspaceId() === workspaceId && this.freshConversation() === conversationId;
+    if (moved) this.composerInsert.requestFocus();
+    return moved;
   }
 
   /**
@@ -1461,6 +1522,8 @@ export class WorkspaceService {
     if (!this.activeSessionId()) {
       const sessionId = this.chat.sessionId;
       if (sessionId) {
+        const fresh = this.freshConversation();
+        if (fresh !== null) this.clearFreshConversation(fresh);
         this.activeSessionId.set(sessionId);
         this.endDraft(sessionId);
         this.queuedSessionId = sessionId;
@@ -1572,7 +1635,7 @@ export class WorkspaceService {
   /** Starts the next queued message once the chat is idle, updating the stored queue. */
   private flushQueued(): void {
     const { kind } = this.current();
-    if (this.chat.running() || kind === 'loading' || kind === 'following') return;
+    if (this.sendInFlight || this.chat.running() || kind === 'loading' || kind === 'following') return;
     const current = this.queued();
     const [next, ...rest] = current;
     if (!next) return;

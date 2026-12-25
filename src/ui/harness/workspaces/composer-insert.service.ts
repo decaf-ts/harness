@@ -80,8 +80,20 @@ export class DcfHarnessComposerInsertService {
 
   /** Last insertion request, or `null` before the first one. */
   readonly request = signal<ComposerInsertRequest | null>(null);
+  /** Sequence of composer focus requests, consumed by the chat on screen. */
+  readonly focusRequest = signal(0);
+  private focusSequence = 0;
 
   private caretReader: (() => ComposerInsertionPoint | null) | null = null;
+
+  /**
+   * Asks the chat on screen to put focus back on the composer, after a move that rebuilt the page.
+   * @returns {void}
+   */
+  requestFocus(): void {
+    this.focusSequence += 1;
+    this.focusRequest.set(this.focusSequence);
+  }
 
   /**
    * Gives the service the caret of the composer on screen.

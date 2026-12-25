@@ -20,6 +20,8 @@ export interface AutoIsolationContext {
   readonly workspacePath: (workspaceId: string) => string | undefined;
   /** Registers a folder as a workspace and answers its workspace id. */
   readonly createWorkspace: (path: string) => Promise<string | null | undefined>;
+  /** Removes the registration of a workspace that was just created, when there is one. */
+  readonly removeWorkspace?: (workspaceId: string) => Promise<void> | void;
   /** Translates a copy key and fills its parameters; missing keys stay as they are. */
   readonly text?: (key: string, params?: Record<string, unknown>) => string;
   /** Reads a refused git operation as user-facing text; defaults to its message. */
@@ -50,13 +52,15 @@ function messageOf(error: unknown): string {
  */
 export function autoIsolationProvider(
   context: AutoIsolationContext
-): NewSessionIsolationProvider {
+): Required<NewSessionIsolationProvider> {
   const text = context.text ?? ((key: string, params?: Record<string, unknown>) => {
     const values = params ? Object.entries(params).map(([name, value]) => `${name}=${String(value)}`).join(", ") : "";
     return values ? `${key} (${values})` : key;
   });
   const refused = (error: GitOperationError): string =>
     context.errorText?.(error) ?? error.message;
+  /** Worktrees this provider created and registered, by their new workspace id. */
+  const justCreated = new Map<string, { readonly sourceWorkspaceId: string; readonly path: string }>();
 
   /** Whether the workspace can still be isolated into a fresh managed worktree. */
   const applies = async (
@@ -121,7 +125,24 @@ export function autoIsolationProvider(
           .catch(() => undefined);
         throw new Error(text("harness.git.selector.error.worktreeRegisterFailed"));
       }
+      justCreated.set(registered, { sourceWorkspaceId: workspaceId, path: created.path });
       return registered;
+    },
+
+    async discard(workspaceId: string): Promise<void> {
+      const worktree = justCreated.get(workspaceId);
+      if (!worktree) return;
+      // No accepted losses: git refuses a worktree with changes of its own, kept for the user.
+      const removed = await context.transport
+        .removeWorktree(worktree.sourceWorkspaceId, worktree.path, { deleteBranch: true })
+        .catch(() => null);
+      if (!removed?.ok) return;
+      justCreated.delete(workspaceId);
+      try {
+        await context.removeWorkspace?.(workspaceId);
+      } catch {
+        // The worktree is gone; a registration that could not be removed is not removed here.
+      }
     },
   };
 }

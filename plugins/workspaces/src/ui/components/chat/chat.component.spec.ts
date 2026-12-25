@@ -59,6 +59,7 @@ describe('DcfHarnessWorkspacesChatComponent page load', () => {
   const page = {
     activeSessionId: signal('session-1'),
     pendingApproval: signal(null),
+    newSessionIsolating: signal(false),
     init: vi.fn(() => Promise.resolve()),
   };
   let component: DcfHarnessWorkspacesChatComponent;
@@ -1718,6 +1719,42 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(root().querySelector('[data-testid="workspace-worktree-status"]')).toBeNull();
     expect(root().querySelector('[data-testid="workspace-worktree-error"]')?.textContent).toContain('no disk space');
     page.newSessionIsolationError.set(null);
+  });
+
+  it('passes the page transcript loading state to the chat host while history is read', async () => {
+    let finish!: (value: unknown[]) => void;
+    const history = new Promise<unknown[]>((resolve) => {
+      finish = resolve;
+    });
+    api.history.mockReturnValueOnce(history);
+    const pending = page.openSession('source', 'Conversation', 'ws-1');
+    await vi.waitFor(() => expect(page.transcriptLoading()).toBe(true));
+    expect(fixture.componentInstance.chatHost.transcriptLoading()).toBe(true);
+    finish([]);
+    await pending;
+    await flushAll();
+    expect(page.transcriptLoading()).toBe(false);
+    expect(fixture.componentInstance.chatHost.transcriptLoading()).toBe(false);
+  });
+
+  it('focuses the composer when a worktree move asks for it', async () => {
+    const composer = TestBed.inject(DcfHarnessComposerInsertService);
+    composer.requestFocus();
+    await flushAll();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(textarea());
+  });
+
+  it('focuses the composer after the worktree creation ends', async () => {
+    const input = textarea();
+    input.focus();
+    page.newSessionIsolating.set(true);
+    await flushAll();
+    input.blur();
+    page.newSessionIsolating.set(false);
+    await flushAll();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(input);
   });
 
   it('C16 the composer shows the voice microphone, or the disabled button without it (C33)', () => {

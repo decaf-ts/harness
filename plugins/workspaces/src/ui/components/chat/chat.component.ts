@@ -8,7 +8,18 @@
  * @memberOf module:harness-workspaces/ui/components/chat
  */
 import { NgComponentOutlet } from "@angular/common";
-import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from "@angular/core";
 import { Router } from "@angular/router";
 import {
   DcfButtonComponent,
@@ -72,6 +83,9 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   protected readonly page = inject(WorkspaceService);
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
+  private readonly elementRef = inject<ElementRef<HTMLElement> | null>(ElementRef, { optional: true });
+  private focusAfterIsolation = false;
+  private focusTimer?: ReturnType<typeof setTimeout>;
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
   /** Whether a response is running; the approval selector waits for it. */
@@ -209,6 +223,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     return inputs;
   }
   constructor() {
+    this.focusAfterIsolation = this.page.newSessionIsolating();
     effect(() => {
       const mode = this.preferences.general().sessionPermission;
       untracked(() => this.page.setNewSessionMode(mode || null));
@@ -218,6 +233,44 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       const workspaceId = this.page.activeWorkspaceId?.() ?? "";
       untracked(() => this.composerInsert.draftScope.set(workspaceId));
     });
+    // The composer disables while the worktree is created; its text area loses focus and gets it back.
+    effect(() => {
+      const isolating = this.page.newSessionIsolating();
+      if (isolating) {
+        this.focusAfterIsolation = true;
+        return;
+      }
+      if (!this.focusAfterIsolation) return;
+      this.focusAfterIsolation = false;
+      untracked(() => this.focusComposerWhenReady());
+    });
+    // A worktree move rebuilds the page; the composer asks for focus once the new one exists.
+    effect(() => {
+      const request = this.composerInsert.focusRequest();
+      if (!request) return;
+      untracked(() => this.focusComposerWhenReady(0, () => this.composerInsert.focusRequest.set(0)));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      if (this.focusTimer) clearTimeout(this.focusTimer);
+    });
+  }
+
+  /** Focuses the composer text area once the form is enabled again. */
+  private focusComposerWhenReady(attempt = 0, focused?: () => void): void {
+    if (this.focusTimer) clearTimeout(this.focusTimer);
+    this.focusTimer = setTimeout(() => {
+      this.focusTimer = undefined;
+      const input = this.elementRef?.nativeElement.querySelector<HTMLTextAreaElement>(
+        '[data-testid="chat-composer-input"] textarea'
+      );
+      if (input && !input.disabled) {
+        input.focus();
+        focused?.();
+        return;
+      }
+      if (attempt < 20) this.focusComposerWhenReady(attempt + 1, focused);
+      else focused?.();
+    }, attempt === 0 ? 0 : 25);
   }
 
   ngOnInit(): void {

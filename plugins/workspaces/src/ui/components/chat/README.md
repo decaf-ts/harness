@@ -29,11 +29,20 @@ place. The row and the footer are inside the same `@container` as the composer a
 
 Worktree choices come from the registered `NewSessionIsolationProvider`
 (`currentNewSessionIsolation`). `WorkspaceService` reads `available` and `defaultEnabled` (`autoIsolate`)
-for the active workspace, keeps the checkbox choice for that conversation only, and on the first
-message isolates through the provider before creating the session when the checkbox is checked.
-While isolating, the composer notice shows the creating status and ignores another send; a failure
-shows the provider's reason in the notice, keeps the draft, sends nothing, and a later unchecked send
-proceeds in the current folder. Without git, or with the plugin off, no worktree choice is offered.
+for the active workspace, keeps the checkbox choice for that conversation only (also when the list
+is read again), and on the first message isolates through the provider before creating the session
+when the checkbox is checked. The busy flag covers the inspection and the creation, so a second send
+is refused, and every await checks that the workspace and the fresh conversation are still the same;
+when they moved on, nothing is sent, the draft stays, and any worktree the provider just created is
+discarded (only a clean one it made; never one that existed or has changes) through
+`NewSessionIsolationProvider.discard`. A slash command that adopts the session first ends the fresh
+state, so the command and later messages stay in the same folder. While isolating, the composer
+notice shows the creating status and ignores another send; a failure shows the provider's reason in
+the notice (kept across a workspace-list refresh), keeps the draft, sends nothing, and a later
+unchecked send proceeds in the current folder. Without git, or with the plugin off, no worktree
+choice is offered. A conversation change during creation throws
+`harness.workspace.composer.conversationChanged`, not the "cannot be created" copy. After the
+creation ends, focus returns to the composer text area.
 
 ## Footer
 

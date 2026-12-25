@@ -6,13 +6,16 @@ describe("autoIsolationProvider", () => {
     const transport = fakeTransport();
     transport.config.mockResolvedValue({ autoIsolate, autoBaseline: "current", worktreesHome: "/w/.trees", redactDiff: true });
     const createWorkspace = vi.fn(async () => "w2");
+    const removeWorkspace = vi.fn(async () => undefined);
     return {
       transport,
       createWorkspace,
+      removeWorkspace,
       provider: autoIsolationProvider({
         transport,
         workspacePath: () => path,
         createWorkspace,
+        removeWorkspace,
         text: (key) => key,
         errorText: (error) => `refused: ${error.code}`,
       }),
@@ -64,5 +67,32 @@ describe("autoIsolationProvider", () => {
     const unavailable = setup(true, "/w/.trees/s-1");
     await expect(unavailable.provider.isolate("w1")).rejects.toThrow("harness.git.selector.error.worktreeUnavailable");
     expect(unavailable.transport.addWorktree).not.toHaveBeenCalled();
+  });
+
+  it("discards only the clean worktree it just created, with its workspace registration", async () => {
+    const { provider, transport, removeWorkspace } = setup();
+    expect(await provider.isolate("w1")).toBe("w2");
+    await provider.discard("w2");
+    expect(transport.removeWorktree).toHaveBeenCalledWith(
+      "w1",
+      expect.stringContaining("/w/.harness/worktrees/s-"),
+      { deleteBranch: true }
+    );
+    expect(removeWorkspace).toHaveBeenCalledWith("w2");
+    transport.removeWorktree.mockClear();
+    removeWorkspace.mockClear();
+    await provider.discard("w2");
+    await provider.discard("w1");
+    expect(transport.removeWorktree).not.toHaveBeenCalled();
+    expect(removeWorkspace).not.toHaveBeenCalled();
+
+    const dirty = setup();
+    expect(await dirty.provider.isolate("w1")).toBe("w2");
+    dirty.transport.removeWorktree.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "worktree-dirty", message: "dirty" },
+    });
+    await dirty.provider.discard("w2");
+    expect(dirty.removeWorkspace).not.toHaveBeenCalled();
   });
 });

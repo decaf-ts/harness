@@ -29,7 +29,8 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   through `PUT /git/settings` nor `POST /plugins/git/config`. New sessions isolate
   only from the first message, through the registered `NewSessionIsolationProvider`;
   the checkbox in the new-conversation row follows `autoIsolate` and lasts for that
-  conversation only.
+  conversation only. A conversation left while the worktree is created discards only the
+  clean worktree the provider just made and its registration.
 - Every git command runs through `GitRunner`: no shell, the limits of the
   plugin contracts, inherited `GIT_*` variables removed, read commands without
   repository hooks, external diff or text conversion.

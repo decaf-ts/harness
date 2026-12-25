@@ -352,6 +352,7 @@
         "send": "Send",
         "stop": "Stop",
         "creatingWorktree": "Creating worktree…",
+        "conversationChanged": "The conversation changed while the worktree was being created. Nothing was sent.",
         "queued": "Queued message",
         "manageProviders": "Manage providers",
         "addFavourite": "Add to favourites",

@@ -25,6 +25,12 @@ export interface NewSessionIsolationProvider {
    * the new workspace id. Rejects with the reason when it cannot be created.
    */
   isolate(workspaceId: string): Promise<string>;
+  /**
+   * Removes the worktree and workspace registration that {@link isolate} just created for this
+   * workspace id when the new conversation is left before its session starts. Does nothing for a
+   * workspace id it did not create, and never removes a worktree that has changes.
+   */
+  discard?(workspaceId: string): Promise<void> | void;
 }
 
 const provider = signal<NewSessionIsolationProvider | null>(null);
