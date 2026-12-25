@@ -1,7 +1,8 @@
-import type {
-  LlmStreamChunk,
-  Session,
-  SessionLogService,
+import {
+  endCommandsOnSignal,
+  type LlmStreamChunk,
+  type Session,
+  type SessionLogService,
 } from "../server";
 import { asCliError, CliError } from "./errors";
 import { extractMessageText, printJson, writeErr, writeOut } from "./output";
@@ -92,6 +93,7 @@ export async function executeHeadless(
     disabledPlugins: options.disabledPlugins,
     patchPath: options.patchPath,
   };
+  const stopSignals = endCommandsOnSignal();
   return withCliRuntime(runtime, async () => {
     const { sessions, agents, llm } = cliServices();
     await activateModel(llm, options.provider, options.model);
@@ -136,5 +138,5 @@ export async function executeHeadless(
       );
     }
     return outcome;
-  });
+  }).finally(stopSignals);
 }

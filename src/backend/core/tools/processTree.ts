@@ -18,7 +18,6 @@ const HOST_ID = `${process.pid}-${randomUUID()}`;
 const POLL_MS = 25;
 /** Rounds of SIGKILL: a process may start another one while the list is read. */
 const KILL_ROUNDS = 20;
-const HOST_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 interface ProcessRow {
   pid: number;
@@ -302,24 +301,41 @@ function killCommands(): void {
 let watching = false;
 
 /**
- * Ends the commands with this process. A command has its own group, so the terminal does not reach
- * it, and a signal that nobody handles ends Node without an `exit` event: then the commands are
- * ended here and the signal does what it would have done.
+ * Ends the commands with this process when it exits, synchronously. An embedding host keeps its own
+ * signal handling: a program that owns its process installs {@link endCommandsOnSignal}.
  */
 function watchHostExit(): void {
   if (watching) return;
   watching = true;
   process.prependListener("exit", killCommands);
-  for (const signal of HOST_SIGNALS) {
-    const onSignal = (): void => {
-      // The host closes the server, and `exit` comes at the end.
-      if (process.listenerCount(signal) > 1) return;
-      killCommands();
-      process.off(signal, onSignal);
-      process.kill(process.pid, signal);
+}
+
+/**
+ * @description End the commands and die of the signal, as a program that owns its process does
+ * @summary For a program this repository starts (`harness run`, the SDK and ACP stdio servers). The
+ * first SIGINT, SIGTERM or SIGHUP ends every command, then re-sends the signal so the process dies
+ * of it with the same exit status. A later signal ends the process at once. An embedding host keeps
+ * its own handlers and does not call this; its `exit` handler ends the commands when it exits.
+ * @return {function(): void} removes the signal handlers, for a clean shutdown that does not die of a signal.
+ * @function endCommandsOnSignal
+ * @category Tools
+ */
+export function endCommandsOnSignal(): () => void {
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  const listeners = new Map<NodeJS.Signals, () => void>();
+  const remove = (): void => {
+    for (const [signal, listener] of listeners) process.off(signal, listener);
+    listeners.clear();
+  };
+  for (const signal of signals) {
+    const listener = (): void => {
+      remove();
+      void endCommands().finally(() => process.kill(process.pid, signal));
     };
-    process.on(signal, onSignal);
+    listeners.set(signal, listener);
+    process.on(signal, listener);
   }
+  return remove;
 }
 
 /**

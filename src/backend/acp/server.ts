@@ -7,6 +7,7 @@ import { Service, type MaybeContextualArg } from "@decaf-ts/core";
 import { asHarnessError, HarnessError } from "../../shared/errors";
 import {
   bootHarnessSdkRuntime,
+  endCommandsOnSignal,
   withHarnessContext,
   type HarnessSdkRuntime,
   type HarnessSdkRuntimeOptions,
@@ -482,6 +483,7 @@ export async function serveAcpStdio(
       "AcpRuntimeBootError"
     );
   }
+  const stopSignals = endCommandsOnSignal();
   const transport = new JsonRpcLineTransport(input, output);
   const server = new AcpJsonRpcServer(transport, runtime, {
     serverInfo: options.serverInfo,
@@ -508,6 +510,7 @@ export async function serveAcpStdio(
       } catch (error) {
         report(error instanceof Error ? error : new HarnessError(error));
       }
+      stopSignals();
       restoreConsole();
       resolveDone();
       exit(0);

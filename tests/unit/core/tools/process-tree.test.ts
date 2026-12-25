@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -61,7 +61,7 @@ describe.skipIf(process.platform === "win32")("ProcessTree", () => {
 });
 
 /** A host in its own process, as a server is: it starts a marked command and prints its pids. */
-async function host(body: string): Promise<{ child: ChildProcess; pids: number[] }> {
+async function host(body: string): Promise<{ child: ChildProcess; pids: number[]; root: string }> {
   const root = mkdtempSync(join(tmpdir(), "harness-host-"));
   roots.push(root);
   const out = { module: ModuleKind.CommonJS, target: ScriptTarget.ES2022 };
@@ -73,15 +73,15 @@ async function host(body: string): Promise<{ child: ChildProcess; pids: number[]
   const kid = "process.on('SIGTERM',()=>{});process.on('SIGINT',()=>{});require('node:fs').appendFileSync('pids.txt',process.pid+'\\n');setInterval(()=>{},1000)";
   const parent = `require('node:child_process').spawn(process.execPath,['-e',${JSON.stringify(kid)}],{stdio:'ignore',detached:true}).unref();`;
   const script = `
-    const { commandMark, ProcessTree, endCommands } = require('./backend/core/tools/processTree.js');
+    const { commandMark, ProcessTree, endCommands, endCommandsOnSignal } = require('./backend/core/tools/processTree.js');
     const { spawn } = require('node:child_process');
+    ${body}
     const env = { ...process.env, ...commandMark() };
     // Left in the background by a command that ended.
     new ProcessTree(spawn(process.execPath, ['-e', ${JSON.stringify(parent)}], { env, detached: true, stdio: 'ignore' }), env).release();
     // Runs.
     new ProcessTree(spawn(process.execPath, ['-e', ${JSON.stringify(kid)}], { env: { ...process.env, ...commandMark() }, detached: true, stdio: 'ignore' }), env);
     setInterval(() => {}, 1000);
-    ${body}
   `;
   const child = spawn(process.execPath, ["-e", script], { cwd: root, stdio: "ignore", detached: true });
   started.push(child.pid as number);
@@ -94,31 +94,91 @@ async function host(body: string): Promise<{ child: ChildProcess; pids: number[]
   };
   const pids = await waitFor(read, (list) => list.length === 2, 8000, 25);
   started.push(...pids);
-  return { child, pids };
+  return { child, pids, root };
+}
+
+/** Resolves a promise in time; rejects with `message` when it does not. */
+function within<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise,
+    new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 describe.skipIf(process.platform !== "linux")("the end of the host", () => {
   it.each(["SIGINT", "SIGTERM", "SIGHUP"] as const)(
-    "ends its commands on %s and dies of it when nobody handles the signal",
+    "dies of %s when nobody handles the signal",
     async (signal) => {
-      const { child, pids } = await host("");
+      const { child } = await host("");
       const ended = once(child, "exit");
       process.kill(child.pid as number, signal);
-      expect((await ended)[1]).toBe(signal);
-      await waitFor(() => pids.filter(alive), (left) => left.length === 0, 1000, 10);
+      expect((await within(ended, 2000, `host ignored ${signal}`))[1]).toBe(signal);
     }
   );
 
-  it("ends its commands on process.exit, also after a signal it handles", async () => {
+  it("lets a process.once handler close before the process exits", async () => {
+    const { child, pids, root } = await host(`
+      process.once("SIGTERM", () => {
+        require("node:fs").writeFileSync("closing.txt", "x");
+        setTimeout(() => {
+          require("node:fs").writeFileSync("closed.txt", "x");
+          process.exit(0);
+        }, 300);
+      });
+    `);
+    const ended = once(child, "exit");
+    process.kill(child.pid as number, "SIGTERM");
+    await waitFor(() => existsSync(join(root, "closing.txt")), Boolean, 2000, 10);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    // The host closes by itself: nothing may kill it in the middle.
+    expect(alive(child.pid as number)).toBe(true);
+    const [code, signal] = await within(ended, 3000, "host did not finish its close");
+    expect({ code, signal }).toEqual({ code: 0, signal: null });
+    expect(existsSync(join(root, "closed.txt"))).toBe(true);
+    await waitFor(() => pids.filter(alive), (left) => left.length === 0, 1000, 10);
+  });
+
+  it("lets a process.on handler close before the process exits and ends the commands with it", async () => {
     const { child, pids } = await host("process.on('SIGINT', () => setTimeout(() => process.exit(7), 300));");
     const ended = once(child, "exit");
     process.kill(child.pid as number, "SIGINT");
     await new Promise((resolve) => setTimeout(resolve, 100));
     // The host closes by itself: nothing is killed before it says so.
     expect(pids.every(alive)).toBe(true);
-    expect((await ended)[0]).toBe(7);
+    expect((await within(ended, 3000, "host did not finish its close"))[0]).toBe(7);
     await waitFor(() => pids.filter(alive), (left) => left.length === 0, 1000, 10);
   });
+
+  it("lets a listener that acts only when it is alone handle the signal", async () => {
+    // The same rule as the package signal-exit: a handler steps aside while another listener exists.
+    const { child } = await host(`
+      const onTerm = () => {
+        if (process.listenerCount("SIGTERM") > 1) return;
+        process.removeListener("SIGTERM", onTerm);
+        process.kill(process.pid, "SIGTERM");
+      };
+      process.on("SIGTERM", onTerm);
+    `);
+    const ended = once(child, "exit");
+    process.kill(child.pid as number, "SIGTERM");
+    expect(
+      (await within(ended, 2000, "host still alive: its signal listeners wait for each other"))[1]
+    ).toBe("SIGTERM");
+  });
+
+  it.each(["SIGINT", "SIGTERM", "SIGHUP"] as const)(
+    "endCommandsOnSignal ends the commands on %s and still dies of it",
+    async (signal) => {
+      const { child, pids } = await host("endCommandsOnSignal();");
+      const ended = once(child, "exit");
+      process.kill(child.pid as number, signal);
+      expect((await within(ended, 3000, `owned host ignored ${signal}`))[1]).toBe(signal);
+      await waitFor(() => pids.filter(alive), (left) => left.length === 0, 1000, 10);
+    }
+  );
 
   it("endCommands gives the grace and leaves nothing", async () => {
     const { child, pids } = await host("process.on('SIGINT', () => endCommands(200));");

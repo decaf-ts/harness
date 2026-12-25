@@ -181,6 +181,10 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
         "src/backend/server/controllers/jobs.controller.ts",
       ],
       endCommands: ["src/backend/server/shutdown.ts"],
+      endCommandsOnSignal: [
+        "src/backend/cli/headless.ts",
+        "src/backend/sdk/server.ts",
+      ],
     },
   },
   "src/backend/core/tools/builtin/lsp.tool.ts": {

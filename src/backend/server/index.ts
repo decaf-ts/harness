@@ -3,6 +3,7 @@ export * from "./module";
 export * from "./bootstrap";
 export * from "./patch";
 export { closeOnSignal } from "./shutdown";
+export { endCommandsOnSignal } from "../core/tools/processTree";
 export * from "./events/sse";
 export * from "./models/Settings";
 export * from "./models/SkillRecord";

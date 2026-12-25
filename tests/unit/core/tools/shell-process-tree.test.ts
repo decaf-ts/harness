@@ -217,6 +217,49 @@ describe("shell tool ends the whole process tree", () => {
     expect(alive(kid)).toBe(true);
   });
 
+  it("keeps a child that lost its mark and its parent after the command's main process exited", async () => {
+    const { root, context, cwd } = await workspace();
+    const tool = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"], graceMs: 300 });
+    const grandchild = [
+      "const fs=require('node:fs');",
+      "process.on('SIGTERM',()=>{});",
+      "fs.writeFileSync('grand.pid',String(process.pid));",
+      "setInterval(()=>{},1000);",
+    ].join("");
+    const middle = [
+      "const {spawn}=require('node:child_process');",
+      "const fs=require('node:fs');",
+      `const kid=spawn(process.execPath,['-e',${JSON.stringify(grandchild)}],{env:{PATH:process.env.PATH},stdio:'inherit'});`,
+      "kid.unref();",
+      "fs.writeFileSync('middle.pid',String(process.pid));",
+      "setTimeout(()=>process.exit(0),450);",
+    ].join("");
+    const script = [
+      "const {spawn}=require('node:child_process');",
+      `const kid=spawn(process.execPath,['-e',${JSON.stringify(middle)}],{stdio:'inherit'});`,
+      "kid.unref();",
+    ].join("");
+    const controller = new AbortController();
+    const running = tool
+      .execute({ argv: ["node", "-e", script] }, { ...context, signal: controller.signal })
+      .catch((error: unknown) => error);
+    await waitFor(
+      () => existsSync(join(cwd, "grand.pid")) && existsSync(join(cwd, "middle.pid")),
+      Boolean,
+      5000,
+      25
+    );
+    const middlePid = Number(readFileSync(join(cwd, "middle.pid"), "utf8"));
+    const grandPid = Number(readFileSync(join(cwd, "grand.pid"), "utf8"));
+    tracked.push(middlePid, grandPid);
+    // The middle process ends; the child it started holds the output, so the command has not closed.
+    await waitFor(() => alive(middlePid), (running) => !running, 4000, 25);
+    expect(alive(grandPid)).toBe(true);
+    controller.abort();
+    expect(await running).toMatchObject({ code: 499 });
+    await dead(grandPid);
+  });
+
   it("does not start a command that was stopped before", async () => {
     const { root, context, cwd } = await workspace();
     const tool = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"], graceMs: 100 });

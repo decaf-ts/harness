@@ -10,7 +10,7 @@ import {
   isRunning,
   type FakeClaude,
 } from "./fixtures/fake-claude";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
@@ -28,6 +28,13 @@ describe("the CLIs of this computer, in the built server", () => {
   let root: string;
   let fake: FakeClaude;
   let server: ServerLife | undefined;
+  const config = process.env.CLAUDE_CONFIG_DIR;
+
+  // The server must see no login of this computer, only the one of the fake.
+  beforeAll(() => delete process.env.CLAUDE_CONFIG_DIR);
+  afterAll(() => {
+    if (config !== undefined) process.env.CLAUDE_CONFIG_DIR = config;
+  });
 
   const start = async (overrides: Record<string, string> = {}): Promise<void> => {
     server = await startServer(root, { PATH: fake.searchPath, ...overrides });

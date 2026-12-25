@@ -16,6 +16,7 @@ import {
 import { LlmSelector } from "../core/llm/LlmSelector";
 import type { GoalService } from "../core/goal/GoalService";
 import { SessionLogService } from "../core/session/SessionLogService";
+import { endCommandsOnSignal } from "../core/tools/processTree";
 import type { SessionEvent } from "../../shared/session/models";
 import { sessionEventTypes } from "../../shared/session/models";
 import {
@@ -51,6 +52,7 @@ import {
  * reaching into `src/backend/core` directly.
  */
 export { withHarnessContext } from "../core/context";
+export { endCommandsOnSignal };
 export type { LlmStreamChunk } from "../core/llm/LlmService";
 
 /**
@@ -759,6 +761,7 @@ export async function serveSdkStdio(
   const report = options.onError ?? (() => undefined);
   const runtime =
     options.runtime ?? (await bootHarnessSdkRuntime(options.boot));
+  const stopSignals = endCommandsOnSignal();
   const transport = new JsonRpcLineTransport(input, output);
   const server = new HarnessSdkJsonRpcServer(transport, runtime, {
     serverInfo: options.serverInfo,
@@ -783,6 +786,7 @@ export async function serveSdkStdio(
       } catch (error) {
         report(error instanceof Error ? error : new HarnessError(error));
       }
+      stopSignals();
       resolveDone();
       exit(0);
     })();
