@@ -180,6 +180,7 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
         "src/backend/core/tools/builtin/shell.tool.ts",
         "src/backend/server/controllers/jobs.controller.ts",
       ],
+      endCommands: ["src/backend/server/shutdown.ts"],
     },
   },
   "src/backend/core/tools/builtin/lsp.tool.ts": {
