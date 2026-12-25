@@ -1381,11 +1381,13 @@ export class WorkflowService extends Service {
         updatedAt: Date.now(),
         finishedAt: Date.now(),
       });
-      await this.runs().update(failed, ...args);
-      emit(WORKFLOW_RUN_END_EVENT, {
-        status,
-        error: detail,
-      });
+      const persisted = await this.persistRunUpdate(run, failed, ...args);
+      if (persisted) {
+        emit(WORKFLOW_RUN_END_EVENT, {
+          status,
+          error: detail,
+        });
+      }
       await this.flushRunEvents(run.id);
       throw error instanceof HarnessError ? error : new WorkflowRunError(message);
     }
@@ -1418,14 +1420,52 @@ export class WorkflowService extends Service {
       updatedAt: Date.now(),
       ...(finished ? { finishedAt: Date.now() } : {}),
     });
-    await this.runs().update(next, ...args);
-    emit(WORKFLOW_RUN_END_EVENT, {
-      status: next.status,
-      totalCost: next.totalCost,
-      ...(next.error ? { error: next.error } : {}),
-    });
+    const persisted = await this.persistRunUpdate(run, next, ...args);
+    if (persisted) {
+      emit(WORKFLOW_RUN_END_EVENT, {
+        status: persisted.status,
+        totalCost: persisted.totalCost,
+        ...(persisted.error ? { error: persisted.error } : {}),
+      });
+      await this.flushRunEvents(run.id);
+      return this.runView(persisted);
+    }
     await this.flushRunEvents(run.id);
-    return this.runView(next);
+    const current = await this.runRow(run.id, ...args).catch(() => undefined);
+    return this.runView(current ?? next);
+  }
+
+  /**
+   * @description Persist a terminal or parked write of a workflow run only if its version still matches
+   * @summary The protection here is for the defect of `@decaf-ts/core` whose
+   * filesystem adapter writes the disk after it released the table lock; remove
+   * it when the library writes inside its lock (AD-091 in
+   * `workdocs/ai/specs/STATE.md`). Every write of a run goes through the
+   * adapter version compare-and-swap, so a late write is dropped instead of
+   * replacing a newer version; `undefined` tells the caller that it lost.
+   * @param {WorkflowRun} run - the row version the execution observed.
+   * @param {WorkflowRun} next - the new state to persist.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRun | undefined>} the persisted row, or `undefined` when the version moved.
+   */
+  private async persistRunUpdate(
+    run: WorkflowRun,
+    next: WorkflowRun,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRun | undefined> {
+    const expectedVersion = normalizeVersion(run.version);
+    next.version = expectedVersion + 1;
+    try {
+      return await updateIfVersion(
+        this.runs(),
+        next,
+        expectedVersion,
+        ...args
+      );
+    } catch (error) {
+      if (isVersionConflict(error)) return undefined;
+      throw error;
+    }
   }
 
   private async defaultLlm(): Promise<LlmServiceLike | undefined> {

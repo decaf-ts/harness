@@ -53,6 +53,29 @@ function gatedLlmDocument(): WorkflowDocument {
   };
 }
 
+function lateWriteDocument(): WorkflowDocument {
+  return {
+    nodes: [
+      { id: "trigger", kind: "trigger" },
+      {
+        id: "work",
+        kind: "llm",
+        prompt: "Do the work for {{input}}",
+        provider: "deepseek",
+        model: "deepseek-chat",
+      },
+      { id: "human", kind: "human", options: ["approve", "reject"] },
+      { id: "notify", kind: "notify", message: "{{last}}" },
+    ],
+    edges: [
+      { from: "trigger", to: "work" },
+      { from: "work", to: "human" },
+      { from: "human", to: "notify" },
+    ],
+    entry: "trigger",
+  };
+}
+
 function cloneRun(run: WorkflowRun, overrides: Record<string, any> = {}): WorkflowRun {
   return new WorkflowRun({ ...(run as any), ...overrides });
 }
@@ -276,6 +299,191 @@ describe("WorkflowService resume atomic CAS (SAA-3344 / F-3)", () => {
         expect(cost.record).not.toHaveBeenCalled();
       } finally {
         await unit.dispose();
+      }
+    });
+  });
+
+  describe("late terminal run writes", () => {
+    function deferred<T = void>(): {
+      promise: Promise<T>;
+      resolve: (value: T) => void;
+      reject: (error: unknown) => void;
+    } {
+      let resolve!: (value: T) => void;
+      let reject!: (error: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    function controlledLlm() {
+      const started = deferred<void>();
+      const release = deferred<void>();
+      const llm = {
+        provider: "deepseek",
+        modelName: "deepseek-chat",
+        stream: vi.fn(async (_request: unknown, onChunk: any) => {
+          started.resolve();
+          await release.promise;
+          onChunk({ type: "text-delta", text: "done" });
+          return {
+            message: { id: "m", role: "assistant", content: "done" },
+            usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            finishReason: "stop",
+            logprobs: [],
+          };
+        }),
+      };
+      return { llm, started: started.promise, release: () => release.resolve() };
+    }
+
+    it("drops a stale terminal write of a running run after a newer version won", async () => {
+      const unit = await bootWorkflowUnit({ adapter: "ram" });
+      try {
+        const created = await unit.workflows.create({
+          name: "Late write success",
+          document: lateWriteDocument(),
+        });
+        const controlled = controlledLlm();
+        const runPromise = unit.workflows.run(
+          created.id,
+          { input: "go" },
+          { llm: controlled.llm, cost: stubCost() }
+        );
+        await controlled.started;
+        const runs = ModelService.forModel<WorkflowRun>(WorkflowRun);
+        const rows = (await runs.select().execute()) as WorkflowRun[];
+        expect(rows).toHaveLength(1);
+        const stale = rows[0];
+        const observed = resumeCas.normalizeVersion((stale as any).version);
+        const winner = new WorkflowRun({
+          ...(stale as any),
+          status: "running",
+          claimedAt: Date.now(),
+          version: observed + 1,
+          updatedAt: Date.now(),
+        });
+        await resumeCas.updateIfVersion(runs, winner, observed);
+
+        controlled.release();
+        await runPromise;
+        const stored = await runs.read(stale.id);
+        expect(stored.status).toBe("running");
+        expect((stored as any).version).toBe(observed + 1);
+      } finally {
+        await unit.dispose();
+      }
+    });
+
+    it("drops a stale failed write after a newer version won", async () => {
+      const unit = await bootWorkflowUnit({ adapter: "ram" });
+      try {
+        const created = await unit.workflows.create({
+          name: "Late write failure",
+          document: lateWriteDocument(),
+        });
+        const started = deferred<void>();
+        const release = deferred<void>();
+        const llm = {
+          provider: "deepseek",
+          modelName: "deepseek-chat",
+          stream: vi.fn(async () => {
+            started.resolve();
+            await release.promise;
+            throw new Error("provider failed");
+          }),
+        };
+        const runPromise = unit.workflows
+          .run(created.id, { input: "go" }, { llm, cost: stubCost() })
+          .catch((error: unknown) => error);
+        await started.promise;
+        const runs = ModelService.forModel<WorkflowRun>(WorkflowRun);
+        const [stale] = (await runs.select().execute()) as WorkflowRun[];
+        const observed = resumeCas.normalizeVersion((stale as any).version);
+        const winner = new WorkflowRun({
+          ...(stale as any),
+          status: "running",
+          claimedAt: Date.now(),
+          version: observed + 1,
+          updatedAt: Date.now(),
+        });
+        await resumeCas.updateIfVersion(runs, winner, observed);
+        release.resolve();
+        await runPromise;
+
+        const stored = await runs.read(stale.id);
+        expect(stored.status).toBe("running");
+        expect((stored as any).version).toBe(observed + 1);
+      } finally {
+        await unit.dispose();
+      }
+    });
+
+    it("keeps the winner when the filesystem write is delayed 150 ms", async () => {
+      const root = await tempDir("harness-workflow-late-fs-");
+      const unit = await bootWorkflowUnit({ adapter: "fs", root });
+      try {
+        const created = await unit.workflows.create({
+          name: "Late write delayed",
+          document: lateWriteDocument(),
+        });
+        const controlled = controlledLlm();
+        const adapter = unit.adapter as any;
+        const originalWrite = adapter.writeRecord.bind(adapter);
+        let delayed = false;
+        let winnerAttempt: Promise<unknown> | undefined;
+        const runPromise = unit.workflows.run(
+          created.id,
+          { input: "go" },
+          { llm: controlled.llm, cost: stubCost() }
+        );
+        await controlled.started;
+        const runs = ModelService.forModel<WorkflowRun>(WorkflowRun);
+        const stale = await runs.read(
+          (await unit.workflows.listRuns(created.id))[0].id
+        );
+        const observed = resumeCas.normalizeVersion((stale as any).version);
+        const winner = new WorkflowRun({
+          ...(stale as any),
+          status: "running",
+          claimedAt: Date.now(),
+          version: observed + 1,
+          updatedAt: Date.now(),
+        });
+        adapter.writeRecord = async (
+          table: string,
+          id: any,
+          record: any
+        ): Promise<void> => {
+          if (!delayed && record.status === "awaiting_human") {
+            delayed = true;
+            winnerAttempt = resumeCas
+              .updateIfVersion(runs, winner, observed)
+              .then(() => undefined, (error: unknown) => error);
+            await sleep(150);
+          }
+          return originalWrite(table, id, record);
+        };
+        controlled.release();
+        await runPromise;
+        const winnerError = await winnerAttempt;
+        expect(winnerError).toBeInstanceOf(ConflictError);
+        const recordFile = join(
+          root,
+          unit.alias,
+          "harness_workflow_runs",
+          `${encodeURIComponent(stale.id)}.json`
+        );
+        await waitFor(() => existsSync(recordFile), 5000, "run record on disk");
+        await sleep(250);
+        const stored = JSON.parse(readFileSync(recordFile, "utf8")).record;
+        expect(stored.status).toBe("awaiting_human");
+        expect(stored.version).toBe(observed + 1);
+      } finally {
+        await unit.dispose();
+        await removeDir(root);
       }
     });
   });
