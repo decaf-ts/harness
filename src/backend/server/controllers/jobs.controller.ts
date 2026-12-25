@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { Service } from "@decaf-ts/for-nest";
 import { HarnessError } from "../../../shared/errors";
-import { DEFAULT_SHELL_ENV_ALLOWLIST } from "../../core/tools/builtin/shell.tool";
+import { childEnvironment } from "../../core/tools/childEnvironment";
 import {
   HarnessJobService,
   type JobOutputReadLike,
@@ -22,18 +22,6 @@ export interface KillJobBody {
   sessionId?: string;
 }
 
-function scrubbedEnvironment(): NodeJS.ProcessEnv {
-  const allowed = new Set(
-    DEFAULT_SHELL_ENV_ALLOWLIST.map((key) => key.toUpperCase())
-  );
-  const result: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value === undefined) continue;
-    if (allowed.has(key.toUpperCase())) result[key] = value;
-  }
-  return result;
-}
-
 @Controller("jobs")
 export class JobsController {
   constructor(
@@ -50,7 +38,7 @@ export class JobsController {
         argv: body.argv,
         cwd: body.cwd,
         label: body.label,
-        env: scrubbedEnvironment(),
+        env: childEnvironment(),
       },
       body.sessionId
     );

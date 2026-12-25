@@ -3,6 +3,7 @@ import { Service, service } from "@decaf-ts/core";
 import { HarnessError } from "../../../../shared/errors";
 import { sessionSecrets } from "../../interaction/SessionSecretService";
 import type { SecretScrubber } from "../../interaction/secretScrubber";
+import { isolatedEnvironment } from "../childEnvironment";
 
 export type JobStatusLike =
   | "running"
@@ -237,13 +238,25 @@ export class HarnessJobService extends Service {
     return this.modulePromise;
   }
 
+  /**
+   * @description Start one background command job with an isolated environment
+   * @summary The packaged runner spreads what it receives over `process.env`,
+   * so the environment is built by {@link isolatedEnvironment}: every server
+   * name the caller did not give is set to `undefined`, and a caller that
+   * gives no environment gets the shell allowlist instead of the whole server
+   * environment.
+   * @param {CommandJobInputLike} input - argv, cwd, label and optional environment.
+   * @param {string} [caller] - owner session id when the input names none.
+   * @returns {Promise<JobViewLike>} the registered job.
+   */
   async createCommandJob(
     input: CommandJobInputLike,
     caller?: string
   ): Promise<JobViewLike> {
     const { registry, createCommandSpec } = await this.resolved();
     const owner = input.owner ?? caller;
-    const spec = createCommandSpec({ ...input, owner });
+    const env = isolatedEnvironment(input.env);
+    const spec = createCommandSpec({ ...input, owner, env });
     if (owner === undefined) return registry.create(spec);
     const secrets = sessionSecrets();
     return registry.create(

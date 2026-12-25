@@ -24,6 +24,7 @@ import {
   withEscalationHint,
 } from "../escalation";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
+import { childEnvironment, DEFAULT_SHELL_ENV_ALLOWLIST } from "../childEnvironment";
 
 /**
  * @description Configuration for {@link ShellTool}
@@ -83,51 +84,6 @@ export const DEFAULT_SHELL_CONFIG = {
   timeoutMs: 30_000,
   maxOutputBytes: 1_048_576,
 };
-
-/**
- * @description Default environment variables inherited by shell subprocesses
- * @summary Only runtime essentials are forwarded. Every other variable in the
- * harness process environment, including configured secrets such as
- * `HARNESS__LLM__API_KEY`, is withheld so command output cannot leak it into
- * the session log or SSE frames. Callers that need more may pass
- * `envAllowlist`.
- * @const DEFAULT_SHELL_ENV_ALLOWLIST
- * @category Tools
- */
-export const DEFAULT_SHELL_ENV_ALLOWLIST = [
-  "PATH",
-  "HOME",
-  "USER",
-  "LOGNAME",
-  "SHELL",
-  "TMPDIR",
-  "TMP",
-  "TEMP",
-  "LANG",
-  "LANGUAGE",
-  "LC_ALL",
-  "LC_CTYPE",
-  "LC_MESSAGES",
-  "TZ",
-  "TERM",
-  "SystemRoot",
-  "WINDIR",
-  "COMSPEC",
-  "PATHEXT",
-  "APPDATA",
-  "LOCALAPPDATA",
-  "USERPROFILE",
-];
-
-function scrubbedEnvironment(allowlist: readonly string[]): NodeJS.ProcessEnv {
-  const allowed = new Set(allowlist.map((key) => key.toUpperCase()));
-  const result: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value === undefined) continue;
-    if (allowed.has(key.toUpperCase())) result[key] = value;
-  }
-  return result;
-}
 
 const SHELL_PARAMETERS: JsonSchema = {
   type: "object",
@@ -498,10 +454,9 @@ export class ShellTool extends Tool {
       cwd,
       timeoutMs,
       this.config.maxOutputBytes,
-      {
-        ...scrubbedEnvironment(this.config.envAllowlist),
-        ...sessionSecrets().environment(context.sessionId),
-      },
+      childEnvironment(sessionSecrets().environment(context.sessionId), {
+        allowlist: this.config.envAllowlist,
+      }),
       {
         stdout: await sessionSecrets().scrubber(context.sessionId),
         stderr: await sessionSecrets().scrubber(context.sessionId),

@@ -17,7 +17,7 @@ import {
   grantedMode,
   withEscalationHint,
 } from "../escalation";
-import { DEFAULT_SHELL_ENV_ALLOWLIST } from "./shell.tool";
+import { childEnvironment } from "../childEnvironment";
 import {
   HarnessJobService,
   type JobChunkLike,
@@ -84,16 +84,6 @@ function assertArgv(argv: unknown, allowed: ReadonlySet<string>): string[] {
     );
   }
   return [command, ...rest];
-}
-
-function scrubbedEnvironment(allowlist: readonly string[]): NodeJS.ProcessEnv {
-  const allowed = new Set(allowlist.map((key) => key.toUpperCase()));
-  const result: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value === undefined) continue;
-    if (allowed.has(key.toUpperCase())) result[key] = value;
-  }
-  return result;
 }
 
 async function resolveCwd(
@@ -218,8 +208,9 @@ const KILL_PARAMETERS: JsonSchema = {
  * @description Built-in `job_create` tool for starting background jobs
  * @summary Validates the argv array against the configured executable
  * allowlist, resolves the working directory against `context.workspaceRoot`
- * (falling back to the configured root) with `realpath` containment, scrubs
- * the environment to `DEFAULT_SHELL_ENV_ALLOWLIST`, and starts a background
+ * (falling back to the configured root) with `realpath` containment, builds
+ * the environment with `childEnvironment()` (the shell allowlist, then the
+ * secret answers of the session), and starts a background
  * command job owned by the calling session. Returns immediately with the job
  * id; the process keeps running after the tool call.
  * @class JobCreateTool
@@ -315,10 +306,7 @@ export class JobCreateTool extends Tool {
       {
         argv: spawnArgv,
         cwd,
-        env: {
-          ...scrubbedEnvironment(DEFAULT_SHELL_ENV_ALLOWLIST),
-          ...sessionSecrets().environment(context.sessionId),
-        },
+        env: childEnvironment(sessionSecrets().environment(context.sessionId)),
         label:
           typeof args.label === "string" && args.label.trim().length > 0
             ? args.label

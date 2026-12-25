@@ -11,6 +11,7 @@ import {
   type ToolOutput,
 } from "../Tool";
 import { isPathInside } from "./fs.tool";
+import { childEnvironment } from "../childEnvironment";
 import {
   assertSandboxEnforced,
   resolveConfiguredSandbox,
@@ -575,14 +576,17 @@ export class PersistentBashTool extends Tool {
       name: "bash_persistent",
       argv: spawnArgv,
       cwd,
-      env: this.shell.environmentFor(owner, {
-        TERM: "dumb",
-        PAGER: "cat",
-        GIT_PAGER: "cat",
-        NO_COLOR: "1",
-        BASH_SILENCE_DEPRECATION_WARNING: "1",
-        ...secrets,
-      }),
+      env: this.shell.environmentFor(
+        owner,
+        childEnvironment({
+          TERM: "dumb",
+          PAGER: "cat",
+          GIT_PAGER: "cat",
+          NO_COLOR: "1",
+          BASH_SILENCE_DEPRECATION_WARNING: "1",
+          ...secrets,
+        })
+      ),
       ...(context.signal ? { signal: context.signal } : {}),
     });
     this.sessions.set(owner, spawned.sessionId);
