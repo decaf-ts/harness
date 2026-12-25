@@ -139,6 +139,8 @@ export interface InteractionCreateInput {
   payload: InteractionPayload;
   timeoutMs?: number;
   reason?: string;
+  /** Aborts opening while its pending event is being stored, cancelling the row. */
+  signal?: AbortSignal;
 }
 
 /**

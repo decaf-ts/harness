@@ -91,6 +91,11 @@ export const DEFAULT_INTERACTION_CONFIG: Required<InteractionServiceConfig> = {
   approvalTimeoutMs: 300_000,
 };
 
+/** Total time a new interaction keeps retrying to store its pending event. */
+const INTERACTION_EVENT_RETRY_WINDOW_MS = 5_000;
+/** Pause between two attempts to store the pending interaction event. */
+const INTERACTION_EVENT_RETRY_DELAY_MS = 100;
+
 /** Session origins owned by a live parent agent; such children never ask the user. */
 const DELEGATED_SESSION_ORIGINS = new Set(["subagent", "agentic", "workflow"]);
 
@@ -140,6 +145,10 @@ export class InteractionService extends Service {
   private readonly submitting = new Set<string>();
   /** Interactions whose end is being written; the first one to claim a row ends it. */
   private readonly ending = new Set<string>();
+  /** Openings still retrying to store their pending event; stop awaits them. */
+  private readonly creating = new Set<Promise<unknown>>();
+  /** Pending retry waits, woken at once when the server stops. */
+  private readonly retryWake = new Set<() => void>();
   /** Written on the rows of this run of the service; a new one after {@link dispose}. */
   private instanceToken = randomUUID();
   /** Attached surfaces through which a person can answer. */
@@ -225,12 +234,12 @@ export class InteractionService extends Service {
       ...(timeoutMs > 0 ? { expiresAt: now + timeoutMs } : {}),
     });
     const created = await this.repo().create(row, ...args);
-    this.pendingEntry(created);
-    await this.record(created, ...args);
-    // The stop began while the row was being stored.
-    if (this.stopping) {
-      await this.cancelInternal(created.id, "server stopped", "stopped", ...args);
-      this.assertRunning();
+    const opened = this.openCreated(created, input.signal, ...args);
+    this.creating.add(opened);
+    try {
+      await opened;
+    } finally {
+      this.creating.delete(opened);
     }
     log.info(`Opened harness ${created.kind} interaction "${created.id}"`, {
       sessionId: created.sessionId,
@@ -633,6 +642,7 @@ export class InteractionService extends Service {
         kind: "question",
         payload: { questions: normalized },
         timeoutMs: options.timeoutMs,
+        signal: options.signal,
       },
       ...args
     );
@@ -690,6 +700,7 @@ export class InteractionService extends Service {
         },
         timeoutMs: input.timeoutMs,
         reason: input.reason,
+        signal: input.signal,
       },
       ...args
     ).catch((error: unknown) => {
@@ -760,6 +771,7 @@ export class InteractionService extends Service {
   async stop(): Promise<void> {
     const { log } = (await this.logCtx([], "stop", true)).for(this.stop);
     this.stopping = true;
+    for (const wake of [...this.retryWake]) wake();
     for (const entry of [...this.pending.values()]) {
       const { id } = entry.row;
       try {
@@ -771,6 +783,9 @@ export class InteractionService extends Service {
       }
       // An answer being stored wakes its waiter by itself.
       if (this.hasLiveWaiter(id) && !this.ending.has(id)) this.abandon(entry);
+    }
+    if (this.creating.size > 0) {
+      await Promise.allSettled([...this.creating]);
     }
   }
 
@@ -986,7 +1001,175 @@ export class InteractionService extends Service {
       : config.questionTimeoutMs;
   }
 
-  private async record(
+  /**
+   * Store the pending event of a newly created row before exposing it, retrying
+   * for a short window. Until it is stored nothing lists the row or marks the
+   * session as waiting. On failure, cancellation or stop the row is ended
+   * without waiting for the log, so a restart does not list it as pending.
+   */
+  private async openCreated(
+    created: Interaction,
+    signal: AbortSignal | undefined,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    try {
+      await this.storeCreatedEvent(created, signal, ...args);
+      const cancelled = this.createCancellation(signal);
+      if (cancelled) throw cancelled;
+    } catch (error: unknown) {
+      const ending =
+        error instanceof InteractionCancelledError
+          ? error.reason === "stopped"
+            ? { reason: "server stopped", endReason: "stopped" as const }
+            : { reason: "request aborted", endReason: "aborted" as const }
+          : {
+              reason: "interaction event could not be stored",
+              endReason: "cancelled" as const,
+            };
+      await this.forgetCreated(created, ending.reason, ending.endReason, ...args);
+      throw error;
+    }
+    this.pendingEntry(created);
+    this.publishInteractionEvent(created, ...args);
+  }
+
+  private createCancellation(
+    signal?: AbortSignal
+  ): InteractionCancelledError | undefined {
+    if (this.stopping) {
+      return new InteractionCancelledError("The server is stopping", "stopped");
+    }
+    if (signal?.aborted) {
+      return new InteractionCancelledError(
+        "The interaction request was aborted",
+        "aborted"
+      );
+    }
+    return undefined;
+  }
+
+  private async storeCreatedEvent(
+    row: Interaction,
+    signal: AbortSignal | undefined,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    const deadline = Date.now() + INTERACTION_EVENT_RETRY_WINDOW_MS;
+    for (;;) {
+      const cancelled = this.createCancellation(signal);
+      if (cancelled) throw cancelled;
+      try {
+        await this.appendInteractionEvent(row, ...args);
+        return;
+      } catch {
+        // The append may have reached the log and only its reply failed.
+        if (await this.interactionEventStored(row, ...args)) return;
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        await this.waitRetry(
+          Math.min(INTERACTION_EVENT_RETRY_DELAY_MS, remaining),
+          signal
+        );
+      }
+    }
+    if (row.kind === "approval") {
+      throw new ApprovalUnavailableError(
+        "The approval request could not be shown to the user, nobody approved it."
+      );
+    }
+    throw new InteractionError(
+      "The question could not be shown to the user, nobody answered.",
+      "InteractionEventError",
+      503
+    );
+  }
+
+  /** Wait for the next retry attempt; a stop or abort wakes it at once. */
+  private waitRetry(ms: number, signal?: AbortSignal): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const stopped = new InteractionCancelledError(
+        "The server is stopping",
+        "stopped"
+      );
+      const aborted = new InteractionCancelledError(
+        "The interaction request was aborted",
+        "aborted"
+      );
+      if (this.stopping) {
+        reject(stopped);
+        return;
+      }
+      if (signal?.aborted) {
+        reject(aborted);
+        return;
+      }
+      let settled = false;
+      const onAbort = () => finish(aborted);
+      const onStop = () => finish(stopped);
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        this.retryWake.delete(onStop);
+      };
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) reject(error);
+        else resolve();
+      };
+      const timer = setTimeout(() => finish(), ms);
+      this.retryWake.add(onStop);
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  private async interactionEventStored(
+    row: Interaction,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<boolean> {
+    const type = interactionEventType(row.kind, "pending");
+    try {
+      const events = await this.sessions.history(row.sessionId, ...args);
+      return events.some(
+        (event) =>
+          event.type === type &&
+          (event.payload as Record<string, any> | undefined)?.interaction?.id ===
+            row.id
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  private async forgetCreated(
+    row: Interaction,
+    reason: string,
+    endReason: InteractionEndReason,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    const entry = this.pending.get(row.id);
+    if (entry) {
+      entry.settled = true;
+      this.cleanup(entry);
+    }
+    row.status = "cancelled";
+    row.reason = reason;
+    row.endReason = endReason;
+    row.answer = { cancelled: true };
+    row.updatedAt = Date.now();
+    try {
+      await this.repo().update(row, ...args);
+    } catch {
+      try {
+        await this.repo().delete(row.id, ...args);
+      } catch {
+        // The log is unavailable, so the row cannot be ended through it either.
+      }
+    }
+    notifySessionLive(this.bus, row.sessionId);
+  }
+
+  private async appendInteractionEvent(
     row: Interaction,
     ...args: MaybeContextualArg<any>[]
   ): Promise<void> {
@@ -1006,6 +1189,14 @@ export class InteractionService extends Service {
         "InteractionEventError"
       );
     }
+  }
+
+  private publishInteractionEvent(
+    row: Interaction,
+    ...args: MaybeContextualArg<any>[]
+  ): void {
+    const type = interactionEventType(row.kind, row.status);
+    const snapshot = toInteractionSnapshot(row);
     void this.bus
       .dispatch(
         INTERACTION_LIVE_CHANNEL,
@@ -1013,6 +1204,14 @@ export class InteractionService extends Service {
         ...args
       )
       .catch(() => undefined);
+  }
+
+  private async record(
+    row: Interaction,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    await this.appendInteractionEvent(row, ...args);
+    this.publishInteractionEvent(row, ...args);
   }
 
   private pendingEntry(row: Interaction): PendingInteraction {
