@@ -103,8 +103,9 @@ This guide covers installing, configuring, building, running, and extending `@de
 From the `harness/` directory:
 
 ```bash
-npm run init       # install, build the plugins and the library, write .env.local
-npm run lib:sync   # build the new for-angular and link it here
+npm run init             # install, build the plugins and the library, write .env.local
+npm run lib:sync         # build the new for-angular and link it here
+npm run integrations:sync # build the local integrations checkout and copy it into node_modules
 ```
 
 To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-install` with the scaffold-managed `.npmtoken`. Run `npm run lib:sync` again after every install.
@@ -113,6 +114,8 @@ To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-
 >
 > - **`legacy-peer-deps=true` in `.npmrc`.** The harness uses Ionic 9 and the published `for-angular` accepts only Ionic 8, so without this option npm stops with `ERESOLVE`. It is already set: do not remove it, and do not use `--force`, which runs npm out of memory.
 > - **`npm run lib:sync` after an install.** npm puts the published `for-angular` in place of the link to the local build (`angular-lib/`). The command builds the `for-angular` checkout and links it again. It asks for the path of that checkout once and keeps it in `.env.local` (`DECAF_FOR_ANGULAR_DIR`). It also stops the server on port 4210: start it again.
+>
+> **Temporary: `npm run integrations:sync` until the integrations egress fix is released.** It builds the `@decaf-ts/integrations` checkout on branch `fix/egress-embedded-ipv4` (override with `DECAF_INTEGRATIONS_BRANCH`) with `npm run build:prod` and replaces `node_modules/@decaf-ts/integrations` with exactly what npm would publish. It asks for the checkout path once and keeps it in `.env.local` (`DECAF_INTEGRATIONS_DIR`); restart the harness server after syncing. To go back, update the `@decaf-ts/integrations` version in `package.json`, run `npm install`, and remove the script and npm script.
 
 ## Building
 
