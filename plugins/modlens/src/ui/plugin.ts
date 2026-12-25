@@ -43,7 +43,7 @@ export class ModlensPlugin extends HarnessPlugin {
 
   /**
    * `id` and `enabled` (the switch of the plugin) are not sent, the default provider goes as empty,
-   * and an empty number goes as typed, to be refused.
+   * and the numbers are required, so a blank one never reaches this save.
    */
   override async saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
     const saved = await super.saveSettings(

@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { WORKFLOW_PREFERENCES_TABLE } from "../constants/tables";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
@@ -86,6 +86,7 @@ export class WorkflowPreferences extends Model {
   restrictSubagentModels?: boolean;
 
   /** Poteto checkpoint trigger threshold as a share of the context window. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.checkpointContextPercent.label",
@@ -94,6 +95,7 @@ export class WorkflowPreferences extends Model {
   checkpointContextPercent?: number;
 
   /** User turns after which the first poteto checkpoint fires. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.checkpointTriggerTurns.label",
@@ -102,6 +104,7 @@ export class WorkflowPreferences extends Model {
   checkpointTriggerTurns?: number;
 
   /** User turns between poteto checkpoint reminders after the first one. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.checkpointRepeatTurns.label",

@@ -5,8 +5,9 @@
 import "reflect-metadata";
 import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
@@ -34,6 +35,19 @@ class SettingsFormSpecModel extends Model {
   }
 }
 
+@uimodel("ngx-decaf-crud-form")
+@model()
+class NumberFormSpecModel extends Model {
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", { label: "timeout", type: "number" })
+  approvalTimeoutMs!: number;
+
+  constructor(data?: ModelArg<NumberFormSpecModel>) {
+    super(data);
+  }
+}
+
 let fixture: ComponentFixture<DcfRendererComponent>;
 let committed: number;
 
@@ -49,7 +63,11 @@ const shown = (): number => rows().filter((row) => !row.closest("[hidden]")).len
 const enter = (element: Element): void => void element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 
 /** Draws the form as the settings pages do: the renderer, the component as tag, and its globals. */
-async function open(globals: Record<string, unknown>, fields = 3): Promise<void> {
+async function open(
+  globals: Record<string, unknown>,
+  fields = 3,
+  model: Model = new SettingsFormSpecModel()
+): Promise<void> {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) }), provideRouter([])],
@@ -60,13 +78,19 @@ async function open(globals: Record<string, unknown>, fields = 3): Promise<void>
   committed = 0;
   fixture = TestBed.createComponent(DcfRendererComponent);
   fixture.componentRef.setInput("tag", DcfHarnessSettingsFormComponent);
-  fixture.componentRef.setInput("model", new SettingsFormSpecModel());
+  fixture.componentRef.setInput("model", model);
   fixture.componentRef.setInput("globals", { operation: "update", ...globals });
   fixture.componentInstance.listenEvent.subscribe((event: unknown) => {
     if ((event as { name?: unknown }).name === "commitEvent") committed += 1;
   });
   document.body.appendChild(fixture.nativeElement);
   await until(() => expect(rows()).toHaveLength(fields));
+}
+
+/** The settings form component inside the renderer. */
+function formComponent(): DcfHarnessSettingsFormComponent {
+  return fixture.debugElement.query(By.directive(DcfHarnessSettingsFormComponent))
+    .componentInstance as DcfHarnessSettingsFormComponent;
 }
 
 afterEach(() => {
@@ -116,5 +140,32 @@ describe("DcfHarnessSettingsFormComponent", () => {
 
     await until(() => expect(shown()).toBe(1));
     expect(rows()[0].closest("[hidden]")).toBeNull();
+  });
+
+  it("C23 clears a blank number the form mounts with", async () => {
+    const model = new NumberFormSpecModel();
+    (model as unknown as Record<string, unknown>)["approvalTimeoutMs"] = "   ";
+    await open({}, 1, model);
+    const control = formComponent().resolvedFormGroup.get("approvalTimeoutMs")!;
+
+    expect(control.value).toBeUndefined();
+    expect(control.invalid).toBe(true);
+  });
+
+  it("C24 clears a blank number written without events before the form submits", async () => {
+    await open({}, 1, new NumberFormSpecModel());
+    const form = formComponent();
+    const control = form.resolvedFormGroup.get("approvalTimeoutMs")!;
+    let submitted = 0;
+    form.submitEvent.subscribe(() => (submitted += 1));
+
+    control.setValue("   ", { emitEvent: false });
+    fixture.detectChanges();
+    find<HTMLButtonElement>('[data-testid="submit-btn"]')!.click();
+    await until(() => expect(control.invalid).toBe(true));
+    await until(() =>
+      expect(find('ngx-decaf-field-error')?.textContent?.trim()).toBeTruthy()
+    );
+    expect(submitted).toBe(0);
   });
 });

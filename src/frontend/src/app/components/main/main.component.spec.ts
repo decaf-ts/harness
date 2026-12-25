@@ -65,7 +65,11 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reje
 }
 
 const branding = (heroHeadline: string) => generalSettingsValues({ heroHeadline, appTitle: 'Tab' });
-const workflow = (budget: string) => ({ potetoDefault: false, budget, checkpoint: {} });
+const workflow = (budget: string) => ({
+  potetoDefault: false,
+  budget,
+  checkpoint: { contextPercent: 50, triggerTurns: 10, repeatTurns: 10 },
+});
 /** The Workflow section as the catalogue of the server lists it. */
 const WORKFLOW_SECTION = { pluginId: 'workflow', id: 'workflow.preferences', title: 'Workflow', order: 100, enabled: true };
 const files = (ignoreFiles: string[]) => ({ enabled: true, ignoreFiles, workspaceIgnoreFiles: [] });
@@ -309,7 +313,7 @@ describe('settings form save', () => {
     expect(api['setPluginEnabled']).toHaveBeenCalledTimes(1);
   });
 
-  it('saves an optional number left blank as no value, not 0', async () => {
+  it('refuses a blank number with a default and saves nothing until a number is typed', async () => {
     const status = { name: '@decaf-ts/harness-browser', id: 'browser', enabled: true };
     api['pluginStatuses'].mockResolvedValue([status]);
     api['uiContributions'].mockResolvedValue({
@@ -326,17 +330,41 @@ describe('settings form save', () => {
     });
     vi.stubGlobal('fetch', send);
     const width = await open('browser', 'viewportWidth', '1440');
+    const row = width.closest('ngx-decaf-harness-settings-item')!;
+    const error = (): string | undefined =>
+      row.querySelector('ngx-decaf-field-error, [role="alert"]')?.textContent?.trim();
 
     type(width, '');
-    await until(() => expect(body).toBeDefined());
-    const settings = body!['settings'] as Record<string, unknown>;
-    expect(settings).not.toHaveProperty('viewportWidth');
+    await until(() => expect(error()).toBeTruthy());
+    expect(body).toBeUndefined();
     expect(width.value).not.toBe('0');
-    expect(width.closest('ngx-decaf-harness-settings-item')!.querySelector('ngx-decaf-field-error, [role="alert"]')).toBeNull();
 
-    body = undefined;
     type(width, '1600');
     await until(() => expect((body?.['settings'] as Record<string, unknown> | undefined)?.['viewportWidth']).toBe(1600));
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows the error under a blank workflow cadence field and still saves the Budget', async () => {
+    api['updateWorkflowPreferences'] = vi.fn().mockResolvedValue(workflow('250'));
+    await open('workflow', 'budget', '100');
+    const cadence = field('checkpointContextPercent')!;
+    const row = cadence.closest('ngx-decaf-harness-settings-item')!;
+
+    type(cadence, '');
+    await until(() =>
+      expect(row.querySelector('ngx-decaf-field-error, [role="alert"]')?.textContent?.trim()).toBeTruthy()
+    );
+    expect(api['updateWorkflowPreferences']).not.toHaveBeenCalled();
+
+    type(field('budget')!, '250');
+    await until(() => expect(api['updateWorkflowPreferences']).toHaveBeenCalledTimes(1));
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(api['updateWorkflowPreferences']).toHaveBeenCalledWith(
+      expect.objectContaining({
+        budget: '250',
+        checkpoint: { contextPercent: 50, triggerTurns: 10, repeatTurns: 10 },
+      })
+    );
   });
 
   it('keeps the form mounted without the spinner and shows the values the server returns', async () => {
@@ -1410,6 +1438,7 @@ describe('settings form save', () => {
       expect(JSON.parse((puts()[0] as [unknown, RequestInit])[1].body as string)).toEqual(
         expect.objectContaining({ approvalTimeoutMs: 15000 })
       );
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
     });
 
     it('counts spaces as blank on a required number', async () => {
@@ -1425,10 +1454,11 @@ describe('settings form save', () => {
 
       control.setValue('   ');
       fixture.detectChanges();
-      expect(control.value).toBeUndefined();
-      expect(control.invalid).toBe(true);
+      expect(control.value).toBe('   ');
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       fixture.detectChanges();
+      expect(control.value).toBeUndefined();
+      expect(control.invalid).toBe(true);
       await until(() => expect(row.querySelector('ngx-decaf-field-error, [role="alert"]')?.textContent?.trim()).toBeTruthy());
       expect(puts()).toHaveLength(0);
     });
@@ -1445,6 +1475,7 @@ describe('settings form save', () => {
       expect(JSON.parse((puts()[0] as [unknown, RequestInit])[1].body as string)).toEqual(
         expect.objectContaining({ approvalTimeoutMs: 0 })
       );
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
     });
 
     it('keeps a stored 0 valid and does not send it again', async () => {
@@ -1464,6 +1495,7 @@ describe('settings form save', () => {
       const body = JSON.parse((puts()[0] as [unknown, RequestInit])[1].body as string);
       expect(body).toEqual(expect.objectContaining({ shell: '/bin/fish' }));
       expect(body).not.toHaveProperty('approvalTimeoutMs');
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
     });
 
     it('saves nothing while a number is cleared to type another', async () => {
@@ -1482,6 +1514,69 @@ describe('settings form save', () => {
       expect(JSON.parse((puts()[0] as [unknown, RequestInit])[1].body as string)).toEqual(
         expect.objectContaining({ approvalTimeoutMs: 15000 })
       );
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+    });
+
+    it('shows the required error when a visited or saved field is cleared', async () => {
+      serve(true);
+      await mount('terminal');
+      await until(() => expect(field('approvalTimeoutMs')?.value).toBe('30000'));
+      const input = field('approvalTimeoutMs')!;
+      const row = input.closest('ngx-decaf-harness-settings-item')!;
+      const error = (): string | undefined =>
+        row.querySelector('ngx-decaf-field-error, [role="alert"]')?.textContent?.trim();
+      const puts = (): unknown[] => send.mock.calls.filter(([, init]) => init?.method === 'PUT');
+
+      // visited: focus, leave the field, come back and clear it
+      input.focus();
+      input.blur();
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      fixture.detectChanges();
+      type(input, '');
+      await until(() => expect(error()).toBeTruthy());
+      expect(input.value).toBe('');
+      expect(puts()).toHaveLength(0);
+
+      // saved once, then cleared
+      type(input, '15000');
+      await until(() => expect(puts()).toHaveLength(1));
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      type(input, '');
+      await until(() => expect(error()).toBeTruthy());
+      expect(puts()).toHaveLength(1);
+      expect(input.value).toBe('');
+
+      // cleared again with Enter after a fresh value
+      type(input, '16000');
+      await until(() => expect(puts()).toHaveLength(2));
+      await until(() => expect(success).toHaveBeenCalledTimes(2));
+      typing(input, '');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+      await until(() => expect(error()).toBeTruthy());
+      expect(puts()).toHaveLength(2);
+    });
+
+    it('normalises a blank number written without events when the field commits', async () => {
+      serve(true);
+      await mount('terminal');
+      await until(() => expect(field('approvalTimeoutMs')?.value).toBe('30000'));
+      const input = field('approvalTimeoutMs')!;
+      const row = input.closest('ngx-decaf-harness-settings-item')!;
+      const error = (): string | undefined =>
+        row.querySelector('ngx-decaf-field-error, [role="alert"]')?.textContent?.trim();
+      const puts = (): unknown[] => send.mock.calls.filter(([, init]) => init?.method === 'PUT');
+      const form = fixture.debugElement.query(By.directive(DcfHarnessSettingsFormComponent))
+        .componentInstance as DcfHarnessSettingsFormComponent;
+      const control = form.resolvedFormGroup.get('approvalTimeoutMs')!;
+
+      control.setValue('   ', { emitEvent: false });
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+      await until(() => expect(error()).toBeTruthy());
+      expect(control.value).toBeUndefined();
+      expect(control.invalid).toBe(true);
+      expect(puts()).toHaveLength(0);
     });
   });
 

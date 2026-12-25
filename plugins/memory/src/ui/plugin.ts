@@ -16,7 +16,7 @@ export class MemoryPlugin extends HarnessPlugin {
   override readonly settings = MemorySettings;
   override readonly texts = { en, pt };
 
-  /** `id` and `enabled` (the switch of the plugin) are not sent; an empty number goes as typed, to be refused. */
+  /** `id` and `enabled` (the switch of the plugin) are not sent; the numbers are required, so a blank one never reaches this save. */
   override saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
     return super.saveSettings(
       api,

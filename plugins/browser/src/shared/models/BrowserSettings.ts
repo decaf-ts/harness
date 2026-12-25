@@ -79,31 +79,37 @@ export class BrowserSettings extends Model {
   approvalMode!: BrowserApprovalMode;
 
   /** Default viewport width in CSS pixels. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.viewportWidth", type: "number" })
   viewportWidth!: number;
 
   /** Default viewport height in CSS pixels. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.viewportHeight", type: "number" })
   viewportHeight!: number;
 
   /** Tool timeout in milliseconds. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.toolTimeoutMs", type: "number" })
   toolTimeoutMs!: number;
 
   /** Maximum wait in seconds for `browser_wait`. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.maxWaitSeconds", type: "number" })
   maxWaitSeconds!: number;
 
   /** Maximum script output lines before persisting to a file. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.scriptMaxLines", type: "number" })
   scriptMaxLines!: number;
 
   /** Maximum script output bytes before persisting to a file. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.scriptMaxBytes", type: "number" })
   scriptMaxBytes!: number;
@@ -114,6 +120,7 @@ export class BrowserSettings extends Model {
   outputDir?: string;
 
   /** Maximum context observation deltas kept in the session surface. */
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.maxContextDeltas", type: "number" })
   maxContextDeltas!: number;

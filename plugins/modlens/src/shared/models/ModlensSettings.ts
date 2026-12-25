@@ -5,7 +5,7 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { prop } from "@decaf-ts/decoration";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { parseSelectOptions, type SelectOption } from "@decaf-ts/harness-plugin-sdk/utils";
@@ -147,6 +147,7 @@ export class ModlensSettings extends Model {
   })
   model!: string;
 
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.modlens.timeoutMs.label",
@@ -154,6 +155,7 @@ export class ModlensSettings extends Model {
   })
   timeoutMs!: number;
 
+  @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.modlens.maxImageBytes.label",
