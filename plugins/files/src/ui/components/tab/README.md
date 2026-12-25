@@ -65,10 +65,12 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
 
 - **Tree:** plain case-insensitive name order, folders first; the sort menu
   also orders by type and turns folders first off. Rows are 28 px high; the
-  left padding starts at 6 px, adds 22 px for each of the first two levels,
-  then 6 px per deeper level up to the 78 px cap (rename field and search
-  results use the same rule), so every row keeps its icon, link mark, `@`
-  action and a readable ellipsis at 280 px. Dot entries are always listed, dimmed. A folder is
+  left padding is `min(level * 22px + 6px, 100cqw - 168px)` (the old 22 px
+  indent until the panel cannot hold the icon, chevron, link mark, `@` action,
+  right padding and a 72 px minimum name; rename field and search results use
+  the same expression over the tree or row container). Past the limit the
+  levels share one indent: from level 4 at 280 px, level 9 at 400 px and
+  level 28 at 800 px. Dot entries are always listed, dimmed. A folder is
   listed before it opens (2 s at most), an empty one stays closed, and the
   folders open below a closed one are remembered. Links open like their target
   and carry a mark. Listing uses the tree route and falls back to the core list

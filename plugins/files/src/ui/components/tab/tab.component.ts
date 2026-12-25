@@ -94,7 +94,6 @@ import {
   isOpenableEntry,
   levelState,
   orderEntries,
-  treeIndent,
 } from "../../helpers/tree";
 import type {
   FilesTreeDirectoryRecord,
@@ -1999,11 +1998,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
 
   protected handleRootRowKeydown(event: KeyboardEvent): void {
     this.handleEntryKeydown(event, this.rootEntry());
-  }
-
-  /** Left padding of a tree row at `level`, as a CSS length. */
-  protected rowIndent(level: number): string {
-    return `${treeIndent(level)}px`;
   }
 
   protected rootEntry(): WorkspaceFilesListEntry {

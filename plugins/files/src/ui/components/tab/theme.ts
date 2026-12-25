@@ -136,7 +136,7 @@ export const harnessWorkspaceFilesTabTheme = {
   searchEmpty: 'flex flex-col gap-1',
   filterHint:
     'm-0 flex items-center gap-1 px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*12.16/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
-  treeList: 'm-0 flex min-h-0 min-w-0 flex-1 list-none flex-col gap-[1px] overflow-x-hidden overflow-y-auto p-0',
+  treeList: 'm-0 flex min-h-0 min-w-0 flex-1 list-none flex-col gap-[1px] overflow-x-hidden overflow-y-auto p-0 [container-type:inline-size]',
   treeSublist: 'm-0 min-w-0 list-none p-0',
   sortMenuHost: 'absolute right-2 top-10 z-30',
   invisible: 'invisible',
@@ -145,9 +145,9 @@ export const harnessWorkspaceFilesTabTheme = {
   chevron: 'inline-flex w-3 shrink-0 items-center justify-center',
   chevronOpen: 'rotate-90',
   alertText: 'min-w-0 flex-1',
-  rowWrap: 'group flex min-w-0 items-center hover:bg-[var(--dcf-harness-interactive-hover)]',
+  rowWrap: 'group flex min-w-0 items-center hover:bg-[var(--dcf-harness-interactive-hover)] [container-type:inline-size]',
   rowHost: 'flex min-w-0 flex-1 overflow-hidden [&>div]:flex [&>div]:min-w-0 [&>div]:w-full',
-  nameRow: 'flex min-h-7 flex-wrap items-center gap-1 pr-2 pl-[var(--dcf-files-indent,6px)]',
+  nameRow: 'flex min-h-7 flex-wrap items-center gap-1 pr-2 pl-[min(calc(var(--dcf-files-level,0)*22px_+_6px),calc(100cqw_-_168px))]',
   nameField:
     'min-w-0 flex-1 rounded border border-[var(--dcf-harness-alias-border-focus)] bg-[var(--dcf-harness-bg)] px-1 py-0.5 text-sm text-gray-900 dark:text-gray-100',
   rowDrop: 'outline-2 outline-solid outline-offset-[-2px] outline-[var(--dcf-harness-alias-border-focus)]',
@@ -164,7 +164,11 @@ export const harnessWorkspaceFilesTabTheme = {
     'flex min-h-7 min-w-0 flex-1 cursor-pointer items-center truncate rounded border-0 bg-transparent px-2 text-left text-sm text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] dark:text-[var(--dcf-harness-fg)]',
   linkMark: 'ml-auto shrink-0 text-gray-500 dark:text-gray-400',
   treeItem: 'm-0 min-w-0 p-0',
-  row: 'text-sm flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent pr-2 pl-[var(--dcf-files-indent,6px)] text-left font-[inherit] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
+  // Indent: level * 22 + 6 px, capped at the row width (100cqw, the rowWrap
+  // container; the nameRow resolves against the treeList container) minus
+  // 168 px: chevron 12 + gaps 18 + icon 16 + link mark 14 + chat button 28 +
+  // right padding 8 + 72 px minimum name (about 8 characters and the ellipsis).
+  row: 'text-sm flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent pr-2 pl-[min(calc(var(--dcf-files-level,0)*22px_+_6px),calc(100cqw_-_168px))] text-left font-[inherit] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
   rowActive:
     'bg-[var(--dcf-harness-interactive-active)] dark:bg-[var(--dcf-harness-interactive-active)]',
   rowDisabled: 'cursor-not-allowed opacity-60',

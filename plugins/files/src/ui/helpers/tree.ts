@@ -9,38 +9,6 @@
 import { isHiddenEntry } from "../../shared/search-rules";
 import type { WorkspaceFilesListEntry } from "../../shared/workspace-files";
 
-/** First tree levels that use the full indent step. */
-const TREE_INDENT_FULL_LEVELS = 2;
-/** Full indent step per level, in pixels. */
-const TREE_INDENT_FULL_STEP = 22;
-/** Reduced indent step per level after the full steps, in pixels. */
-const TREE_INDENT_SMALL_STEP = 6;
-/** Base left padding of every tree row, in pixels. */
-const TREE_INDENT_BASE = 6;
-/** Largest left padding of a tree row, in pixels; keeps the icon and a readable name at 280 px. */
-const TREE_INDENT_MAX = 78;
-
-/**
- * @description Left padding of a tree row at one nesting level
- * @summary Levels 1 and 2 use the full 22 px step over a 6 px base; deeper
- * levels add 6 px each until the 78 px cap, so every row keeps its icon, link
- * mark, chat action and a readable ellipsized name in a 280 px panel without
- * sideways scroll. Neighbour levels differ until the cap.
- * @param {number} level - nesting level of the row (root children are level 1).
- * @returns {number} left padding in pixels.
- * @function treeIndent
- * @memberOf module:harness-files/ui/helpers/tree
- */
-export function treeIndent(level: number): number {
-  const depth = Math.max(0, Math.floor(level));
-  const full = Math.min(depth, TREE_INDENT_FULL_LEVELS);
-  const small = Math.max(0, depth - TREE_INDENT_FULL_LEVELS);
-  return Math.min(
-    TREE_INDENT_BASE + full * TREE_INDENT_FULL_STEP + small * TREE_INDENT_SMALL_STEP,
-    TREE_INDENT_MAX
-  );
-}
-
 /** Sort order of every tree level. */
 export interface FilesTreeSort {
   /** Compare by name, or by extension and then name. */

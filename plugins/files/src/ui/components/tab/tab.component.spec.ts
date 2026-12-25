@@ -704,10 +704,18 @@ describe("HarnessWorkspaceFilesTab", () => {
     rowButton(fixture, "src")?.click();
     await flush(fixture);
     const rowClasses = harnessWorkspaceFilesTabTheme.row.split(/\s+/);
-    for (const token of ["h-7", "w-full", "pl-[var(--dcf-files-indent,6px)]"]) {
+    const indent =
+      "pl-[min(calc(var(--dcf-files-level,0)*22px_+_6px),calc(100cqw_-_168px))]";
+    for (const token of ["h-7", "w-full", indent]) {
       expect(rowClasses).toContain(token);
     }
-    expect(rowHost(fixture, "src/app.ts")?.style.getPropertyValue("--dcf-files-indent")).toBe("50px");
+    expect(
+      harnessWorkspaceFilesTabTheme.rowWrap.split(/\s+/)
+    ).toContain("[container-type:inline-size]");
+    expect(
+      harnessWorkspaceFilesTabTheme.treeList.split(/\s+/)
+    ).toContain("[container-type:inline-size]");
+    expect(rowHost(fixture, "src/app.ts")?.style.getPropertyValue("--dcf-files-level")).toBe("2");
     const labelClasses = harnessWorkspaceFilesTabTheme.rowLabel.split(/\s+/);
     expect(labelClasses).toContain("text-ellipsis");
     expect(rowButton(fixture, "src")!.className).toMatch(/\bdark:/);
@@ -1436,16 +1444,20 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     expect(rowHost(fixture, `deep/inner/${longName}`)?.getAttribute("title")).toBe(longName);
     const tokens = harnessWorkspaceFilesTabTheme.rowHost.split(/\s+/).filter(Boolean);
     expect(tokens.length).toBeGreaterThan(0);
-    for (const [path, indent] of [
-      ["deep", "28px"],
-      ["deep/inner", "50px"],
-      [twiceNested, "56px"],
+    for (const [path, level] of [
+      ["deep", "1"],
+      ["deep/inner", "2"],
+      [twiceNested, "3"],
     ] as const) {
       const host = rowHost(fixture, path);
       expect(host).not.toBeNull();
       for (const token of tokens) expect(host!.classList.contains(token)).toBe(true);
-      expect(host!.style.getPropertyValue("--dcf-files-indent")).toBe(indent);
+      expect(host!.style.getPropertyValue("--dcf-files-level")).toBe(level);
     }
+    const nameRow = harnessWorkspaceFilesTabTheme.nameRow.split(/\s+/);
+    expect(nameRow).toContain(
+      "pl-[min(calc(var(--dcf-files-level,0)*22px_+_6px),calc(100cqw_-_168px))]"
+    );
     expect(byTestId(fixture, "workspace-files-list")?.className).toContain("overflow-x-hidden");
     expect(byTestId(fixture, "workspace-files-list")?.className).toContain("min-w-0");
     transport.search.mockResolvedValue({
