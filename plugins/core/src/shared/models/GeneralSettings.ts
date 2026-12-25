@@ -128,7 +128,8 @@ export class GeneralSettings extends Model {
   @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.preferences.commandEnvFilter.label",
     helperText: "settings.preferences.commandEnvFilter.description",
-    type: "text",
+    type: "textarea",
+    rows: 2,
   })
   commandEnvFilter!: string[];
 

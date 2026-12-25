@@ -6,6 +6,7 @@ import {
   commandEnvironment,
   commandEnvironmentFilter,
   configureCommandEnvironmentFilter,
+  isInternalEnvironmentName,
   isolatedEnvironment,
 } from "../../../../src/backend/core/tools/childEnvironment";
 
@@ -91,6 +92,59 @@ describe("the one child process environment", () => {
       "SSH_AUTH_SOCK",
       "fake_password",
     ]);
+  });
+
+  it("hides only the harness and plugin groups, not another program's double underscore names", () => {
+    for (const name of [
+      "HARNESS__X",
+      "HARNESS_HOME",
+      "HARNESS_PROVIDER_AB_API_KEY",
+      "PLUGINS__ENABLED__0",
+      "PERSISTENCE__ROOT",
+      "LOGGING__LEVEL",
+      "LLM__API_KEY",
+      "CRYPTO__ENCRYPTION_KEY",
+      "DECAF__X",
+      "BROWSER__DATA_DIR",
+      "CREATOR__CONSOLE__ENABLED",
+      "FILES__SEARCH__ENABLED",
+      "GENUI__FENCE__FEEDBACK",
+      "MEMORY__TOOLS__VIEW_ROUTE",
+      "MODLENS__DEFAULTS__MODEL",
+      "OFFICE__ENABLED",
+      "TERMINAL__LIVE__GRACE_MS",
+      "WORKFLOW__SKILLS__ENABLED",
+      "SESSION_AUTO_RESUME__ENABLED",
+      "ENCRYPTION_KEY",
+    ]) {
+      expect(isInternalEnvironmentName(name), name).toBe(true);
+    }
+    for (const name of [
+      "AIRFLOW__CORE__DAGS_FOLDER",
+      "ConnectionStrings__Default",
+      "AIRFLOW__CORE__SQL_ALCHEMY_CONN",
+    ]) {
+      expect(isInternalEnvironmentName(name), name).toBe(false);
+    }
+    const env = childEnvironment(
+      {},
+      {
+        filter: [],
+        platform: "linux",
+        source: {
+          PATH: "/usr/bin",
+          AIRFLOW__CORE__DAGS_FOLDER: "/airflow/dags",
+          ConnectionStrings__Default: "fake-connection",
+          HARNESS__X: "fake-internal",
+          TERMINAL__LIVE__GRACE_MS: "10",
+        },
+      }
+    );
+    expect(env).toEqual({
+      PATH: "/usr/bin",
+      AIRFLOW__CORE__DAGS_FOLDER: "/airflow/dags",
+      ConnectionStrings__Default: "fake-connection",
+    });
   });
 
   it("with the list empty filters nothing except the internal names", () => {

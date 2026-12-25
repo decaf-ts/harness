@@ -2204,7 +2204,7 @@
       },
       "commandEnvFilter": {
         "label": "Environment variables hidden from commands",
-        "description": "Names separated by commas. A variable whose name contains one of these pieces is not given to commands. Leave the list empty to hide none. The harness's own internal variables are always hidden."
+        "description": "Names separated by commas, spaces or semicolons. A variable whose name contains one of these pieces is not given to commands. A piece that matches PATH or HOME hides it from commands. Leave the list empty to hide none. The harness's own internal variables are always hidden."
       }
     }
   },

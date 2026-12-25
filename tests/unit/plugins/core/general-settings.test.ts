@@ -6,8 +6,11 @@ import { GeneralSettingsService } from "../../../../plugins/core/src/backend/ser
 import { GeneralSettingsValidationError } from "../../../../plugins/core/src/shared/errors";
 import { GeneralSettings } from "../../../../plugins/core/src/shared/models/GeneralSettings";
 import {
+  COMMAND_ENV_FILTER_MAX_LENGTH,
+  COMMAND_ENV_FILTER_MAX_PIECE_LENGTH,
   DEFAULT_GENERAL_SETTINGS,
   commandEnvFilterText,
+  commandEnvFilterWarning,
   generalSettingsPatch,
   generalSettingsValues,
 } from "../../../../plugins/core/src/shared/settings";
@@ -52,9 +55,47 @@ describe("general settings rules", () => {
     expect(generalSettingsPatch({ commandEnvFilter: [" ONE ", "", "Tail"] })).toEqual({
       commandEnvFilter: ["ONE", "Tail"],
     });
+    // Spaces and semicolons split names too; duplicates ignore case and keep the first.
+    expect(generalSettingsPatch({ commandEnvFilter: "KEY PASSWORD;SECRET\nTOKEN" })).toEqual({
+      commandEnvFilter: ["KEY", "PASSWORD", "SECRET", "TOKEN"],
+    });
+    expect(generalSettingsPatch({ commandEnvFilter: "key, token, KEY, Token, CUSTOM" })).toEqual({
+      commandEnvFilter: ["key", "token", "CUSTOM"],
+    });
+    expect(generalSettingsPatch({ commandEnvFilter: ["KEY", "key", "TOKEN"] })).toEqual({
+      commandEnvFilter: ["KEY", "TOKEN"],
+    });
     // A missing field keeps the default; an emptied one stays empty.
     expect(generalSettingsValues({}).commandEnvFilter).toEqual([...DEFAULT_COMMAND_ENV_FILTER]);
     expect(generalSettingsValues({ commandEnvFilter: [] }).commandEnvFilter).toEqual([]);
+  });
+
+  test("the command environment filter refuses pieces that match nothing, long text and huge names", () => {
+    for (const invalid of [
+      "*KEY*",
+      '"KEY", "TOKEN"',
+      "-KEY",
+      "KEY.TOKEN",
+      `KEY, ${"A".repeat(COMMAND_ENV_FILTER_MAX_PIECE_LENGTH + 1)}`,
+    ]) {
+      let error: any;
+      try {
+        generalSettingsPatch({ commandEnvFilter: invalid });
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toBeInstanceOf(GeneralSettingsValidationError);
+      expect(error.code).toBe(400);
+      expect(validationFieldForMessage(error.message.replace(/^(\[[^\]]+\])+\s*/, ""))).toBe(
+        "commandEnvFilter"
+      );
+    }
+    const huge = "A".repeat(COMMAND_ENV_FILTER_MAX_LENGTH + 1);
+    expect(() => generalSettingsPatch({ commandEnvFilter: huge })).toThrow(/commandEnvFilter/);
+    expect(() => generalSettingsPatch({ commandEnvFilter: [huge] })).toThrow(/commandEnvFilter/);
+    expect(commandEnvFilterWarning(["A"])).toContain("PATH");
+    expect(commandEnvFilterWarning(["HOME"])).toContain("HOME");
+    expect(commandEnvFilterWarning(["KEY", "TOKEN"])).toBeUndefined();
   });
 
   test.each([
@@ -102,6 +143,7 @@ describe("GeneralSettingsService", () => {
     service = new GeneralSettingsService();
   });
   afterEach(async () => {
+    service.detachCommandEnvironmentFilter();
     configureCommandEnvironmentFilter(undefined);
     lookup.mockRestore();
     await ModelService.forModel(GeneralSettings).delete("general").catch(() => undefined);
@@ -191,6 +233,30 @@ describe("GeneralSettingsService", () => {
       HTTPS_PROXY: "http://proxy.test:3128",
     });
   });
+
+  test("reads and row changes apply the stored filter, not only this process's save", async () => {
+    const applied: Array<readonly string[] | undefined> = [];
+    await service.attachCommandEnvironmentFilter((filter) => applied.push([...(filter ?? [])]));
+    expect(applied.at(-1)).toEqual([...DEFAULT_COMMAND_ENV_FILTER]);
+
+    const repo = ModelService.forModel(GeneralSettings);
+    await repo.create(
+      new GeneralSettings({ id: "general", commandEnvFilter: ["CUSTOM"], updatedAt: 1 })
+    );
+    await vi.waitFor(() => expect(applied.at(-1)).toEqual(["CUSTOM"]));
+
+    service.detachCommandEnvironmentFilter();
+    await repo.update(
+      new GeneralSettings({ id: "general", commandEnvFilter: ["TOKEN"], updatedAt: 2 })
+    );
+    const applyRead = (filter: readonly string[] | undefined): void => {
+      applied.push([...(filter ?? [])]);
+    };
+    service = new GeneralSettingsService();
+    await service.attachCommandEnvironmentFilter(applyRead);
+    expect(applied.at(-1)).toEqual(["TOKEN"]);
+  });
+
 });
 
 describe("GeneralSettings model", () => {

@@ -111,18 +111,75 @@ function pixels(value: unknown, field: "fontSize" | "wideFontSize"): number {
   return size;
 }
 
+/** Longest accepted command environment filter text or list. */
+export const COMMAND_ENV_FILTER_MAX_LENGTH = 1024;
+/** Longest accepted piece of a command environment filter. */
+export const COMMAND_ENV_FILTER_MAX_PIECE_LENGTH = 64;
+/** Characters a piece of the command environment filter may contain. */
+export const COMMAND_ENV_FILTER_PIECE_PATTERN = /^[A-Za-z0-9_]+$/;
+
 function commandEnvFilter(value: unknown): string[] {
   if (value === undefined || value === null) return [...DEFAULT_GENERAL_SETTINGS.commandEnvFilter];
-  if (typeof value === "string") return splitCommandEnvFilter(value);
+  if (typeof value === "string") {
+    if (value.length > COMMAND_ENV_FILTER_MAX_LENGTH) {
+      throw refusal(`commandEnvFilter must be at most ${COMMAND_ENV_FILTER_MAX_LENGTH} characters`);
+    }
+    return normalizedFilterPieces(value.split(/[,\s;]+/));
+  }
   if (!Array.isArray(value)) throw refusal("commandEnvFilter must be a list of names");
-  return value.map((entry) => {
+  const entries = value.map((entry) => {
     if (typeof entry !== "string") throw refusal("commandEnvFilter must be a list of names");
     return entry.trim();
   }).filter(Boolean);
+  if (entries.join(",").length > COMMAND_ENV_FILTER_MAX_LENGTH) {
+    throw refusal(`commandEnvFilter must be at most ${COMMAND_ENV_FILTER_MAX_LENGTH} characters`);
+  }
+  return normalizedFilterPieces(entries);
 }
 
-function splitCommandEnvFilter(text: string): string[] {
-  return text.split(/[,\n]/).map((entry) => entry.trim()).filter(Boolean);
+function normalizedFilterPieces(raw: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const piece of raw) {
+    const trimmed = piece.trim();
+    if (!trimmed) continue;
+    if (trimmed.length > COMMAND_ENV_FILTER_MAX_PIECE_LENGTH) {
+      throw refusal(
+        `commandEnvFilter pieces must be at most ${COMMAND_ENV_FILTER_MAX_PIECE_LENGTH} characters`
+      );
+    }
+    if (!COMMAND_ENV_FILTER_PIECE_PATTERN.test(trimmed)) {
+      throw refusal("commandEnvFilter pieces must contain only letters, digits and _");
+    }
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+/**
+ * @description Warning when the command environment filter hides PATH or HOME
+ * @summary A single letter such as `A` matches PATH and leaves commands unable
+ * to find programs. The filter still saves; the user is told what it hides.
+ * @param {unknown} filter - stored or submitted filter list.
+ * @return {string | undefined} the warning text, or `undefined` when PATH and HOME pass.
+ * @function commandEnvFilterWarning
+ */
+export function commandEnvFilterWarning(filter: unknown): string | undefined {
+  if (!Array.isArray(filter)) return undefined;
+  const pieces = filter
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  const hidden = ["PATH", "HOME"].filter((name) => {
+    const lower = name.toLowerCase();
+    return pieces.some((piece) => lower.includes(piece));
+  });
+  return hidden.length
+    ? `commandEnvFilter hides ${hidden.join(" and ")} from commands`
+    : undefined;
 }
 
 /**

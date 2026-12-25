@@ -121,6 +121,7 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly minlength = input<number>();
   readonly maxlength = input<number>();
   readonly pattern = input<string>();
+  readonly rows = input<number>();
 
   /**
    * Options of the input, through `parseSelectOptions`. A function stays one, called when the input
@@ -161,6 +162,7 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
       minlength: this.minlength(),
       maxlength: this.maxlength(),
       pattern: this.pattern(),
+      rows: this.rows(),
       required: this.required() || undefined,
     };
     return {

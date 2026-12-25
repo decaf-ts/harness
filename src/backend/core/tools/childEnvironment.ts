@@ -1,3 +1,5 @@
+import { isInternalEnvironmentName } from "../../../shared/environment";
+
 /**
  * @description Default pieces of environment variable names hidden from commands
  * @summary A server variable whose name contains one of these pieces, ignoring
@@ -14,29 +16,7 @@ export const DEFAULT_COMMAND_ENV_FILTER: readonly string[] = [
   "TOKEN",
 ];
 
-/** Double-underscore group prefix of the accumulated harness environment. */
-const INTERNAL_GROUP_NAME = /^[A-Z0-9]+__/;
-
-/**
- * @description Whether an environment variable name is internal to the harness
- * @summary True for the accumulated configuration groups (`HARNESS__*`,
- * `PLUGINS__*`, `PERSISTENCE__*`, `TERMINAL__*`, and any other
- * `PREFIX__NAME` group), every name that starts with `HARNESS_`, and the
- * `ENCRYPTION_KEY` names. These names stay hidden from commands and terminals
- * always, outside the editable filter.
- * @param {string} name - environment variable name.
- * @return {boolean} `true` when the name is internal to the harness.
- * @function isInternalEnvironmentName
- * @category Tools
- */
-export function isInternalEnvironmentName(name: string): boolean {
-  const upper = name.toUpperCase();
-  return (
-    INTERNAL_GROUP_NAME.test(upper) ||
-    upper.startsWith("HARNESS_") ||
-    upper === "ENCRYPTION_KEY"
-  );
-}
+export { isInternalEnvironmentName } from "../../../shared/environment";
 
 /** The filter the builder uses right now; the settings service updates it on every save. */
 let configuredFilter: readonly string[] = DEFAULT_COMMAND_ENV_FILTER;
@@ -219,6 +199,17 @@ export interface CommandEnvironment {
   /** Applies the editable filter to the next commands: {@link configureCommandEnvironmentFilter}. */
   readonly configureFilter: typeof configureCommandEnvironmentFilter;
 }
+
+/**
+ * @description The {@link CommandEnvironment} a plugin receives
+ * @summary Every plugin gets the two builders; only the core plugin, which
+ * owns the settings row, gets `configureFilter`.
+ * @interface PluginCommandEnvironment
+ * @category Tools
+ */
+export type PluginCommandEnvironment = Omit<CommandEnvironment, "configureFilter"> & {
+  readonly configureFilter?: typeof configureCommandEnvironmentFilter;
+};
 
 /**
  * @description The one {@link CommandEnvironment} handed to every plugin

@@ -41,6 +41,7 @@ export const coreBundle = defineBundle({
       const settings = Service.get<GeneralSettingsService>("harness-general-settings");
       await settings.attachCommandEnvironmentFilter(configure, ctx.context);
       ctx.effect(() => {
+        settings.detachCommandEnvironmentFilter();
         configure(undefined);
       });
     }

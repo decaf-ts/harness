@@ -22,6 +22,8 @@ const START_MODULES = new Set([
   "cluster",
   "node:cluster",
   "node-pty",
+  "worker_threads",
+  "node:worker_threads",
 ]);
 
 /**
@@ -351,6 +353,16 @@ export function findingsOf(sf: ts.SourceFile, checker: ts.TypeChecker): Finding[
       if (declared && ts.isImportSpecifier(declared)) {
         const from = declared.parent.parent.parent.moduleSpecifier;
         return ts.isStringLiteral(from) && /^(node:)?process$/.test(from.text);
+      }
+      if (declared && (ts.isImportClause(declared) || ts.isNamespaceImport(declared))) {
+        const statement = ts.isImportClause(declared)
+          ? declared.parent
+          : declared.parent.parent;
+        return (
+          ts.isImportDeclaration(statement) &&
+          ts.isStringLiteral(statement.moduleSpecifier) &&
+          /^(node:)?process$/.test(statement.moduleSpecifier.text)
+        );
       }
       let owner: ts.Node | undefined = declared;
       while (owner && (ts.isBindingElement(owner) || ts.isBindingName(owner))) owner = owner.parent;

@@ -317,6 +317,15 @@ describe.skipIf(process.platform === "win32")("child process environment", () =>
     expect(await runPty()).toEqual(filtered("***"));
   });
 
+  it("pty hides a filtered name even when the packaged PTY lists it", async () => {
+    configureCommandEnvironmentFilter(["HOME", "KEY", "TOKEN"]);
+    const seen = await runPty();
+    expect(seen.home).toBe(false);
+    expect(seen.path).toBe(true);
+    expect(seen.key).toBeNull();
+    expect(seen.token).toBeNull();
+  });
+
   it("job_create receives the server variables that pass the filter and hides the filtered and internal ones", async () => {
     expect(parseSeen(await runJobCreate())).toEqual(filtered());
   });

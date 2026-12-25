@@ -9,7 +9,7 @@ import {
   type ToolOutput,
 } from "../Tool";
 import { isPathInside } from "./fs.tool";
-import { childEnvironment, isolatedEnvironment } from "../childEnvironment";
+import { childEnvironment, commandEnvironmentFilter, isolatedEnvironment } from "../childEnvironment";
 import {
   assertSandboxEnforced,
   resolveConfiguredSandbox,
@@ -174,6 +174,8 @@ function statusLine(session: PtySessionViewLike): string {
 export class PtyTool extends Tool {
   /** Sandbox mode each open terminal was confined with. */
   private readonly modes = new Map<string, string>();
+  /** Command environment filter each open terminal was spawned with. */
+  private readonly envFilters = new Map<string, string>();
   readonly name = "pty";
   readonly description =
     "Open and control a persistent interactive terminal session. State survives across calls: open a program once, then write input, read scrollback, or fetch the current screen after reconnecting. Use bash_persistent when you only need shell commands.";
@@ -346,6 +348,7 @@ export class PtyTool extends Tool {
       ...(context.signal ? { signal: context.signal } : {}),
     });
     if (policy) this.modes.set(session.sessionId, policy.mode);
+    this.envFilters.set(session.sessionId, commandEnvironmentFilter().join("\n"));
     return {
       content: `opened pty session ${session.sessionId} (${session.type}) in ${cwd}\n${session.motd ?? ""}`.trimEnd(),
       meta: {
@@ -372,8 +375,18 @@ export class PtyTool extends Tool {
     if (spawned && current && spawned !== current) {
       await this.pty.kill(owner, sessionId, "pty sandbox mode changed");
       this.modes.delete(sessionId);
+      this.envFilters.delete(sessionId);
       throw new HarnessError(
         `pty session ${sessionId} was closed: the sandbox mode changed; open a new one`
+      );
+    }
+    const filter = commandEnvironmentFilter().join("\n");
+    if (this.envFilters.has(sessionId) && this.envFilters.get(sessionId) !== filter) {
+      await this.pty.kill(owner, sessionId, "pty environment filter changed");
+      this.modes.delete(sessionId);
+      this.envFilters.delete(sessionId);
+      throw new HarnessError(
+        `pty session ${sessionId} was closed: the command environment filter changed; open a new one`
       );
     }
     const data = args.data;

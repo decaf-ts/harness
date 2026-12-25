@@ -9,6 +9,7 @@ import { GeneralSettings } from "../../shared/models/GeneralSettings.js";
 import {
   DEFAULT_GENERAL_SETTINGS,
   GENERAL_SETTINGS_FIELDS,
+  commandEnvFilterWarning,
   generalSettingsPatch,
   generalSettingsValues,
   type GeneralSettingsValues,
@@ -35,6 +36,18 @@ export class GeneralSettingsService extends Service {
   private persistence?: ModelService<GeneralSettings>;
   private writes: Promise<unknown> = Promise.resolve();
   private applyFilter?: CommandEnvFilterApplier;
+  private stopObserving?: () => void;
+  private readonly filterObserver = {
+    refresh: async (..._args: any[]): Promise<void> => {
+      if (!this.applyFilter) return;
+      try {
+        const row = await this.row();
+        this.applyFilter(generalSettingsValues(row ?? undefined).commandEnvFilter);
+      } catch {
+        // The row may be gone or unreadable; keep the current filter until a read works.
+      }
+    },
+  };
 
   constructor() {
     super();
@@ -48,14 +61,17 @@ export class GeneralSettingsService extends Service {
   async get(...args: MaybeContextualArg<any>): Promise<GeneralSettingsValues> {
     await this.logCtx(args, "get", true);
     const row = (await this.row(...args)) ?? (await this.exclusive(() => this.ensure(...args)));
-    return generalSettingsValues(row);
+    const values = generalSettingsValues(row);
+    this.applyFilter?.(values.commandEnvFilter);
+    return values;
   }
 
   /**
    * @description Connect the builder filter and apply the stored list now
    * @summary A missing row, or a row stored before the field existed, applies
    * {@link DEFAULT_GENERAL_SETTINGS}'s `commandEnvFilter`; an empty saved list
-   * stays empty. Every later save applies its new list on the next command.
+   * stays empty. Every later save, read, or change of the row from another
+   * server applies its new list on the next command.
    * @param {CommandEnvFilterApplier} apply - callback that sets the builder filter.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<void>} resolves once the stored filter is applied.
@@ -65,9 +81,29 @@ export class GeneralSettingsService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     await this.logCtx(args, "attachCommandEnvironmentFilter", true);
+    this.detachCommandEnvironmentFilter();
     const row = await this.row(...args);
     this.applyFilter = apply;
-    apply(generalSettingsValues(row ?? undefined).commandEnvFilter);
+    this.stopObserving = this.repo().observe(this.filterObserver);
+    const filter = generalSettingsValues(row ?? undefined).commandEnvFilter;
+    this.warnHiddenPath(filter);
+    apply(filter);
+  }
+
+  /**
+   * @description Stop following row changes for the builder filter
+   * @return {void}
+   */
+  detachCommandEnvironmentFilter(): void {
+    this.stopObserving?.();
+    this.stopObserving = undefined;
+    this.applyFilter = undefined;
+  }
+
+  private warnHiddenPath(filter: readonly string[]): void {
+    const warning = commandEnvFilterWarning(filter);
+    if (!warning) return;
+    void this.logCtx([], "warnHiddenPath", true).then(({ log }) => log.warn(warning));
   }
 
   /**
@@ -85,6 +121,8 @@ export class GeneralSettingsService extends Service {
       const saved = await this.write({ ...generalSettingsValues(current), ...fields }, !!current, ...args);
       const values = generalSettingsValues(saved);
       this.applyFilter?.(values.commandEnvFilter);
+      const warning = commandEnvFilterWarning(values.commandEnvFilter);
+      if (warning) log.warn(warning);
       log.info("Saved general settings", { fields: Object.keys(fields) });
       return values;
     });

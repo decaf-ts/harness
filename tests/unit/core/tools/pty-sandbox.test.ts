@@ -9,6 +9,7 @@ import type {
   PtySpawnRequestLike,
 } from "../../../../src/backend/core/tools/builtin/pty.service";
 import { PtyTool } from "../../../../src/backend/core/tools/builtin/pty.tool";
+import { configureCommandEnvironmentFilter } from "../../../../src/backend/core/tools/childEnvironment";
 import type {
   SandboxConfinedArgvLike,
   SandboxExecutionPolicy,
@@ -149,6 +150,7 @@ describe("pty tool applies the resolved sandbox policy before spawn", () => {
   });
 
   afterEach(async () => {
+    configureCommandEnvironmentFilter(undefined);
     await pty.dispose();
     await removeDir(workspaceRoot);
   });
@@ -206,6 +208,20 @@ describe("pty tool applies the resolved sandbox policy before spawn", () => {
         "-i",
       ]);
     });
+  });
+
+  it("closes the session when the command environment filter changes before a write", async () => {
+    const tool = new PtyTool(pty, { workspaceRoot });
+    const opened = await tool.execute(
+      { action: "open", argv: ["/bin/sh", "-i"] },
+      context
+    );
+    const sessionId = String(opened.meta?.sessionId ?? "");
+    configureCommandEnvironmentFilter(["PATH"]);
+    const error = await rejection(
+      tool.execute({ action: "write", session_id: sessionId, data: "echo hi" }, context)
+    );
+    expect((error as Error).message).toContain("filter changed");
   });
 
   it("refuses to open an unconfined session when the resolver cannot confine", async () => {

@@ -194,6 +194,8 @@ describe("terminal shell resolution", () => {
         HARNESS__X__Y: "secret",
         TERMINAL__LIVE__GRACE_MS: "10",
         CRYPTO__ENCRYPTION_KEY: "secret",
+        AIRFLOW__CORE__DAGS_FOLDER: "/dags",
+        ConnectionStrings__Default: "fake-connection",
         PLAIN_VALUE: "kept",
       },
       {},
@@ -202,6 +204,8 @@ describe("terminal shell resolution", () => {
     );
     expect(env).toEqual({
       PATH: "/usr/bin",
+      AIRFLOW__CORE__DAGS_FOLDER: "/dags",
+      ConnectionStrings__Default: "fake-connection",
       PLAIN_VALUE: "kept",
       TERM: "xterm-256color",
       COLORTERM: "truecolor",
@@ -209,8 +213,11 @@ describe("terminal shell resolution", () => {
     expect(isHarnessConfigurationVariable("HARNESS__X__Y")).toBe(true);
     expect(isHarnessConfigurationVariable("HARNESS_HOME")).toBe(true);
     expect(isHarnessConfigurationVariable("ENCRYPTION_KEY")).toBe(true);
+    expect(isHarnessConfigurationVariable("TERMINAL__LIVE__GRACE_MS")).toBe(true);
     expect(isHarnessConfigurationVariable("TERM")).toBe(false);
     expect(isHarnessConfigurationVariable("_PRIVATE__KEY")).toBe(false);
+    expect(isHarnessConfigurationVariable("AIRFLOW__CORE__DAGS_FOLDER")).toBe(false);
+    expect(isHarnessConfigurationVariable("ConnectionStrings__Default")).toBe(false);
   });
 
   it("the user terminal takes the whole environment minus internal names and sets TERM", () => {
@@ -222,6 +229,8 @@ describe("terminal shell resolution", () => {
         HARNESS__X__Y: "secret",
         TERMINAL__LIVE__GRACE_MS: "10",
         CRYPTO__ENCRYPTION_KEY: "secret",
+        AIRFLOW__CORE__DAGS_FOLDER: "/dags",
+        ConnectionStrings__Default: "fake-connection",
         PLAIN_VALUE: "kept",
       },
       {},
@@ -229,6 +238,8 @@ describe("terminal shell resolution", () => {
     );
     expect(env).toEqual({
       PATH: "/usr/bin",
+      AIRFLOW__CORE__DAGS_FOLDER: "/dags",
+      ConnectionStrings__Default: "fake-connection",
       PLAIN_VALUE: "kept",
       TERM: "xterm-256color",
       COLORTERM: "truecolor",

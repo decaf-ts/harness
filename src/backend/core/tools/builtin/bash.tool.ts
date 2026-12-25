@@ -11,7 +11,7 @@ import {
   type ToolOutput,
 } from "../Tool";
 import { isPathInside } from "./fs.tool";
-import { childEnvironment, isolatedEnvironment } from "../childEnvironment";
+import { childEnvironment, commandEnvironmentFilter, isolatedEnvironment } from "../childEnvironment";
 import {
   assertSandboxEnforced,
   resolveConfiguredSandbox,
@@ -179,6 +179,8 @@ export class PersistentBashTool extends Tool {
   private readonly modes = new Map<string, string>();
   /** Names of the session secrets each shell started with. */
   private readonly secretNames = new Map<string, string>();
+  /** Command environment filter each shell started with. */
+  private readonly envFilters = new Map<string, string>();
   private readonly sessionRoots = new Map<string, string>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private descriptorCache: ShellDescriptor | undefined;
@@ -518,6 +520,7 @@ export class PersistentBashTool extends Tool {
     const descriptor = this.descriptor();
     const secrets = sessionSecrets().environment(owner);
     const secretNames = Object.keys(secrets).join();
+    const envFilter = commandEnvironmentFilter().join("\n");
     const existing = this.sessions.get(owner);
     if (existing !== undefined) {
       const sessions = await this.pty.list(owner);
@@ -525,7 +528,7 @@ export class PersistentBashTool extends Tool {
         (item) =>
           item.sessionId === existing && item.status.kind === "running"
       );
-      // A shell keeps the confinement and the secrets it started with: end it when one changed.
+      // A shell keeps the confinement, secrets and filter it started with: end it when one changed.
       const mode = resolveConfiguredSandbox(this.sandbox)?.resolve({
         sessionId: owner,
         workspaceRoot: this.effectiveRoot(context),
@@ -533,13 +536,14 @@ export class PersistentBashTool extends Tool {
       if (
         live !== undefined &&
         mode === this.modes.get(owner) &&
-        secretNames === this.secretNames.get(owner)
+        secretNames === this.secretNames.get(owner) &&
+        envFilter === this.envFilters.get(owner)
       ) {
         return live;
       }
       if (live !== undefined) {
         await this.pty
-          .kill(owner, existing, "bash_persistent sandbox mode or secrets changed")
+          .kill(owner, existing, "bash_persistent sandbox mode, secrets or environment filter changed")
           .catch(() => false);
       }
       this.sessions.delete(owner);
@@ -593,6 +597,7 @@ export class PersistentBashTool extends Tool {
     });
     this.sessions.set(owner, spawned.sessionId);
     this.secretNames.set(owner, secretNames);
+    this.envFilters.set(owner, envFilter);
     const startup = this.shell.startupScript(descriptor, {
       cwd: restoreCwd,
       env: retained.env,

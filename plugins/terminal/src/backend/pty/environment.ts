@@ -1,3 +1,4 @@
+import { isInternalEnvironmentName } from "@decaf-ts/harness/shared";
 import type { TerminalEnvironmentBuilder } from "../../shared/contracts";
 import type { TerminalKind } from "../../shared/live";
 
@@ -27,22 +28,7 @@ export function terminalEnvironmentOverrides(
   };
 }
 
-/**
- * @description Whether an environment variable belongs to the harness configuration
- * @summary Matches names with a double underscore after the first word (the
- * `Environment.accumulate` groups such as `HARNESS__LLM__API_KEY` or
- * `TERMINAL__LIVE__GRACE_MS`), every name that starts with `HARNESS_`, and the
- * encryption key variables. These internal names never reach a terminal.
- * @param {string} name - environment variable name.
- * @returns {boolean} `true` when the variable must not be forwarded.
- * @function isHarnessConfigurationVariable
- * @category Plugins
- * @memberOf module:harness-terminal
- */
-export function isHarnessConfigurationVariable(name: string): boolean {
-  const upper = name.toUpperCase();
-  return /^[A-Z0-9]+__/.test(upper) || upper.startsWith("HARNESS_") || upper === "ENCRYPTION_KEY";
-}
+export { isInternalEnvironmentName as isHarnessConfigurationVariable } from "@decaf-ts/harness/shared";
 
 /**
  * @description Build the environment handed to a terminal program
@@ -85,7 +71,7 @@ export function buildTerminalEnvironment(
   const result: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(source)) {
     if (value === undefined) continue;
-    if (!isHarnessConfigurationVariable(key)) result[key] = value;
+    if (!isInternalEnvironmentName(key)) result[key] = value;
   }
   result.TERM = TERMINAL_ENV_TERM;
   result.COLORTERM = TERMINAL_ENV_COLORTERM;

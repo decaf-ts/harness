@@ -123,8 +123,12 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
     calls: {
       "loadPackagedMcpModule: hands on Constructor":
         "the loader of the class; each construction is read on its own",
-      "registerMcpBundle: new module.McpManager(options.resolver ? { resolver: options.resolver } : {}) env not given":
-        leak(MCP_LSP, "a stdio MCP server gets the whole environment of the server"),
+      "loadPackagedMcpModule: hands on factory":
+        "the loader of the transport factory; each call is read on its own",
+      "registerMcpBundle: new module.McpManager(managerOptions) env not given":
+        "the packaged manager; its stdio transport receives the isolated environment built by the builder",
+      "registerMcpBundle.transportFactory: baseFactory(config) env not given":
+        "the packaged transport factory; the stdio branch replaces its env with the isolated builder result",
     },
     usedBy: {
       registerMcpBundle: ["src/backend/plugins/builtin/base.bundle.ts"],
@@ -134,6 +138,15 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
     calls: {
       "loadPackagedSandboxProvider: new Constructor() env not given":
         "the packaged runner starts only its own probes of the sandbox programs; the confined command is started by the caller",
+    },
+  },
+  "src/backend/core/eval/bounded-regex.ts": {
+    calls: {
+      "BoundedRegexExecutor.ensureWorker: new Worker(REGEX_WORKER_SOURCE) env not given":
+        "a worker thread of the fixed inline regex evaluator, not a program; it runs no command of the model",
+    },
+    usedBy: {
+      BoundedRegexExecutor: ["src/backend/core/eval/EvalService.ts"],
     },
   },
   "src/backend/core/tools/SubprocessService.ts": {
@@ -180,8 +193,8 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
     calls: {
       "loadPackagedLspModule: hands on Provider":
         "the loader of the class; each construction is read on its own",
-      "registerLspBundle: new module.LspStdioProvider(config) env not given":
-        leak(MCP_LSP, "a stdio LSP server gets the whole environment of the server"),
+      "registerLspBundle: new module.LspStdioProvider(isolatedConfig) env isolatedEnvironment( childEnvironment((config.env ?? {}) as NodeJS.ProcessEnv) )":
+        "the stdio LSP provider receives the isolated environment built by the command builder",
     },
     usedBy: {
       registerLspBundle: ["src/backend/plugins/builtin/base.bundle.ts"],
@@ -540,6 +553,9 @@ describe("the reading of a process start", () => {
     ["a module name in a template", "const cp = await import(`node:${\"child_process\"}`);"],
     ["getBuiltinModule", `const cp = process.getBuiltinModule("node:child_process"); cp.spawn("a", []);`],
     ["cluster", `import cluster from "node:cluster"; cluster.fork();`],
+    ["a default process import", `${CP} import proc from "node:process"; spawn("a", [], { env: proc.env });`],
+    ["a worker thread", `import { Worker } from "node:worker_threads"; new Worker("x");`],
+    ["a worker thread through import()", `const { Worker } = await import("node:worker_threads"); new Worker("x");`],
     ["node-pty", `const pty = await import("node-pty"); pty.spawn("a", [], { env: process.env });`],
     ["a PTY service", `this.pty.spawn(owner, {});`],
     ["the subprocess service", `request.subprocess.run(argv, { cwd: "." });`],

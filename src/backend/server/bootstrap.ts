@@ -1885,6 +1885,13 @@ export async function bootstrapHarnessServer(
     overrides: Partial<BundleContext> & Record<string, unknown> = {}
   ): BundleContext => {
     const owner = plugin.manifest.id ?? plugin.name;
+    const pluginCommandEnvironment =
+      owner === "core"
+        ? commandEnvironment
+        : {
+            childEnvironment: commandEnvironment.childEnvironment,
+            isolatedEnvironment: commandEnvironment.isolatedEnvironment,
+          };
     const services: BundleServices = {
       provide: (key, value, metadata) =>
         registry.provide(key, value, owner, metadata?.version),
@@ -1909,7 +1916,7 @@ export async function bootstrapHarnessServer(
       secrets: secretStore,
       installer,
       gpu,
-      commandEnvironment,
+      commandEnvironment: pluginCommandEnvironment,
       plugins: loader,
       pluginWatcher,
       contributions,

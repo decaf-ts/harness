@@ -2109,7 +2109,7 @@
       },
       "commandEnvFilter": {
         "label": "Variáveis de ambiente ocultas dos comandos",
-        "description": "Nomes separados por vírgulas. Uma variável cujo nome contém uma destas partes não é entregue aos comandos. Deixe a lista vazia para não ocultar nenhuma. As variáveis internas do harness ficam sempre ocultas."
+        "description": "Nomes separados por vírgulas, espaços ou pontos e vírgulas. Uma variável cujo nome contém uma destas partes não é entregue aos comandos. Uma parte que corresponde a PATH ou HOME oculta-a dos comandos. Deixe a lista vazia para não ocultar nenhuma. As variáveis internas do harness ficam sempre ocultas."
       }
     }
   },

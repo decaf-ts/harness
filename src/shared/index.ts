@@ -9,6 +9,7 @@
  * without importing the Node runtime.
  */
 export * from "./errors";
+export * from "./environment";
 export * from "./constants";
 export * from "./commands";
 export * from "./live";
