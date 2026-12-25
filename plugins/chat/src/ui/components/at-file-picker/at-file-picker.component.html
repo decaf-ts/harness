@@ -44,7 +44,6 @@
           [attr.title]="candidate.description || candidate.relative"
           (mousedown)="$event.preventDefault()"
           (click)="choose(candidate)"
-          (dblclick)="navigateCandidate(candidate)"
         >
           <ngx-decaf-icon
             [class]="theme.icon"
@@ -52,6 +51,25 @@
             [size]="14"
           />
           <span [class]="theme.name">{{ candidate.name }}</span>
+          @if (candidate.kind === 'dir') {
+            <span [class]="theme.trailing">
+              @if (index === safeActiveIndex()) {
+                <span [class]="theme.drillHintText" aria-hidden="true">{{ 'harness.atFile.drill.hint' | translate }}</span>
+                <kbd [class]="theme.drillHint" aria-hidden="true">{{ 'harness.atFile.drill.key' | translate }}</kbd>
+              }
+              <button
+                type="button"
+                [class]="theme.drill"
+                [attr.aria-label]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
+                [attr.title]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
+                [attr.data-testid]="'harness-at-file-picker-browse-' + index"
+                (mousedown)="$event.preventDefault(); $event.stopPropagation()"
+                (click)="browse(candidate, $event)"
+              >
+                <ngx-decaf-icon name="chevron-right" [size]="12" aria-hidden="true" />
+              </button>
+            </span>
+          }
         </li>
       }
     </ul>

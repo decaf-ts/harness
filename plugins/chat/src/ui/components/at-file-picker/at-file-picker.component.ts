@@ -49,8 +49,9 @@ export interface HarnessAtFileCandidate {
  * @description `@` workspace path picker (`ngx-decaf-harness-chat-at-file-picker`).
  * @summary Presentational panel mounted above the workspace composer while an `@` query is
  * active. Rows render a library folder/file icon and the candidate name; folders and files are
- * already ordered by the host's dsh-compatible ranking. The component owns no I/O and emits
- * `pick`, `navigate` (folders) and `dismiss`.
+ * already ordered by the host's dsh-compatible ranking. A folder row ends with a Browse folder
+ * button that enters it without picking the row; the highlighted folder row also shows the Tab
+ * hint. The component owns no I/O and emits `pick`, `navigate` (folders) and `dismiss`.
  * @class DcfHarnessChatAtFilePickerComponent
  * @category HarnessChat
  */
@@ -181,6 +182,18 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
     if (this.leaving()) return;
     this.leaving.set(true);
     this.leaveTimer = setTimeout(emit, 100);
+  }
+
+  /**
+   * @description Enter a folder from its trailing browse button without picking the row.
+   * @param {HarnessAtFileCandidate} candidate - the directory row.
+   * @param {Event} event - the click event, stopped so the row's click never runs.
+   * @returns {void}
+   */
+  browse(candidate: HarnessAtFileCandidate, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.navigateCandidate(candidate);
   }
 
   /**

@@ -892,7 +892,12 @@
       "loading": "Indexing workspace paths…",
       "error": "Workspace paths are unavailable.",
       "empty": "No matching workspace paths",
-      "truncated": "The workspace index is truncated; refine the query."
+      "truncated": "The workspace index is truncated; refine the query.",
+      "drill": {
+        "hint": "Browse folder",
+        "aria": "Browse folder {name}",
+        "key": "Tab"
+      }
     },
     "memory": {
       "entry": {

@@ -20,6 +20,10 @@ import type { HarnessAtFileCandidate } from './at-file-picker.component';
  * @property {string} rowActive - Active candidate row, a complete alternative to `row`.
  * @property {string} icon - Leading folder/file icon tone.
  * @property {string} name - Candidate name text.
+ * @property {string} trailing - Folder row trailing group with the Tab hint and browse button.
+ * @property {string} drillHintText - Hint naming the Tab action on the highlighted folder row.
+ * @property {string} drillHint - Tab keycap shown next to the hint on the highlighted folder row.
+ * @property {string} drill - Browse folder button at the end of a folder row.
  * @property {string} status - Loading line.
  * @property {string} error - Error line.
  * @property {string} empty - Empty-state line.
@@ -39,6 +43,10 @@ export interface IHarnessAtFilePickerTheme {
   readonly rowActive: string;
   readonly icon: string;
   readonly name: string;
+  readonly trailing: string;
+  readonly drillHintText: string;
+  readonly drillHint: string;
+  readonly drill: string;
   readonly status: string;
   readonly error: string;
   readonly empty: string;
@@ -66,6 +74,13 @@ export const harnessAtFilePickerTheme = {
     'flex cursor-pointer items-center gap-2 rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-1.5 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-fg)] transition-[background-color,transform] duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)]',
   icon: 'shrink-0 text-[var(--dcf-harness-fg-muted)]',
   name: 'min-w-0 truncate',
+  trailing: 'ml-auto inline-flex shrink-0 items-center gap-[3px]',
+  drillHintText:
+    'whitespace-nowrap text-[length:calc(var(--dcf-font-size)*10/14)] leading-4 text-[var(--dcf-harness-fg-muted)]',
+  drillHint:
+    'inline-flex items-center rounded-sm bg-[var(--dcf-harness-interactive-hover)] px-1 text-[length:calc(var(--dcf-font-size)*10/14)] leading-4 text-[var(--dcf-harness-fg-muted)]',
+  drill:
+    'inline-grid size-6 shrink-0 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
   status: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',
   error: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-color-text-danger)]',
   empty: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',

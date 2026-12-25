@@ -6,7 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TranslateModule, TranslateService, provideTranslateParser } from '@ngx-translate/core';
+import { I18nParser } from '@decaf-ts/for-angular';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DcfHarnessChatAtFilePickerComponent, type HarnessAtFileCandidate } from './at-file-picker.component';
 
@@ -19,7 +20,10 @@ const CANDIDATES: HarnessAtFileCandidate[] = [
 describe('DcfHarnessChatAtFilePickerComponent', () => {
   function mount(inputs: Record<string, unknown> = {}) {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [provideTranslateParser(I18nParser)],
+    });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', JSON.parse(readFileSync(join(process.cwd(), 'src/assets/i18n/en.json'), 'utf8')));
     translate.use('en');
@@ -101,5 +105,38 @@ describe('DcfHarnessChatAtFilePickerComponent', () => {
     });
     expect(new Set(texts).size).toBe(4);
     expect(texts.join(' ')).not.toContain('harness.atFile');
+  });
+
+  it('gives a folder row a Browse folder button with the folder name that navigates without picking', () => {
+    vi.useFakeTimers();
+    const { rows, pick, navigate } = mount({ candidates: CANDIDATES, activeIndex: 0 });
+    const folderRow = rows()[0];
+    const browse = folderRow.querySelector<HTMLButtonElement>('[data-testid="harness-at-file-picker-browse-0"]');
+
+    expect(browse).not.toBeNull();
+    expect(browse!.getAttribute('aria-label')).toBe('Browse folder src');
+    expect(folderRow.textContent).toContain('Browse folder');
+    expect(folderRow.textContent).toContain('Tab');
+    expect(rows()[1].querySelector('[data-testid^="harness-at-file-picker-browse-"]')).toBeNull();
+    expect(rows()[1].textContent).not.toContain('Browse folder');
+
+    browse!.click();
+    vi.advanceTimersByTime(200);
+    expect(navigate).toHaveBeenCalledWith(CANDIDATES[0]);
+    expect(pick).not.toHaveBeenCalled();
+  });
+
+  it('never drills on a double click, while a single click still picks the folder', () => {
+    vi.useFakeTimers();
+    const { rows, pick, navigate } = mount({ candidates: CANDIDATES });
+
+    rows()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    vi.advanceTimersByTime(200);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(pick).not.toHaveBeenCalled();
+
+    rows()[0].click();
+    vi.advanceTimersByTime(100);
+    expect(pick).toHaveBeenCalledWith(CANDIDATES[0]);
   });
 });

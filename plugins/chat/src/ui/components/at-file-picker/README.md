@@ -17,7 +17,7 @@ class comes from `harnessAtFilePickerTheme` (`theme.ts`); the component implemen
   [error]="error"                  <!-- string | null -->
   [truncated]="truncated"          <!-- boolean -->
   (pick)="onPick($event)"          <!-- HarnessAtFileCandidate -->
-  (navigate)="onNavigate($event)"  <!-- folder candidate; also emitted on row dblclick -->
+  (navigate)="onNavigate($event)"  <!-- folder candidate; from the browse button, ArrowRight or Tab -->
   (dismiss)="onDismiss()"          <!-- Escape while focus is inside the picker -->
 />
 ```
@@ -25,7 +25,12 @@ class comes from `harnessAtFilePickerTheme` (`theme.ts`); the component implemen
 `HarnessAtFileCandidate` is `{ relative, kind: 'file' | 'dir', name, description? }`. Methods
 `pickActive()` and `navigateActive()` let the host forward the composer's `atPick` and ArrowRight
 intents; `pickActive` emits `pick` for the active row and `navigateActive` emits `navigate` only
-for directory rows.
+for directory rows. A folder row ends with a Browse folder button (accessible name `Browse folder
+{name}` / `Explorar pasta {name}`, title in the same text) that stops the row click and emits
+`navigate`; the highlighted folder row shows the `Browse folder` hint and the `Tab` keycap. There
+is no double click: a single click (or Enter) attaches the folder as before, Tab on a highlighted
+folder enters it, Tab on a file accepts it, Shift+Tab dismisses and ArrowRight still enters the
+folder.
 
 ## Contracts
 
@@ -45,7 +50,9 @@ for directory rows.
 ## Gotchas
 
 - Do not add a focusable row or steal focus from the textarea: the composer owns the keyboard
-  model (ArrowUp/Down/Enter/Escape) and the host forwards ArrowRight/Tab.
+  model (ArrowUp/Down/Enter/Escape) and the host forwards ArrowRight/Tab (Tab drills into a folder,
+  accepts a file; Shift+Tab dismisses). The browse button prevents mousedown default so focus stays
+  in the textarea, and its click stops propagation so it never picks the folder.
 - The host must reset `activeIndex` when the candidate list changes; the picker clamps only for
   rendering and picking.
 

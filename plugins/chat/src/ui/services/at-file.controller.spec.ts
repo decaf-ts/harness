@@ -75,4 +75,51 @@ describe('DcfHarnessChatAtFileController', () => {
     expect(picker()).toBeNull();
     expect(chat.host.loadFileIndex).not.toHaveBeenCalled();
   });
+
+  it('drills into a highlighted folder with Tab, accepts a file with Tab and keeps Shift+Tab and ArrowRight', async () => {
+    chat.host.loadFileIndex.mockResolvedValue({
+      files: [
+        { relative: 'src', kind: 'dir', name: 'src' },
+        { relative: 'src/a.ts', kind: 'file', name: 'a.ts' },
+      ],
+      truncated: false,
+    });
+    chat.type('@src');
+    await chat.flush();
+    await chat.flush();
+    expect(picker()).not.toBeNull();
+    expect(selected()).toMatch(/^src/);
+
+    chat.key('Tab');
+    await chat.flush();
+    await chat.flush();
+    expect(chat.textarea().value).toBe('@src/');
+    expect(picker()).not.toBeNull();
+
+    chat.type('@src/a');
+    await chat.flush();
+    await chat.flush();
+    expect(selected()).toMatch(/^a\.ts/);
+    chat.key('Tab');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@src/a.ts ');
+    });
+
+    chat.type('@src');
+    await chat.flush();
+    await chat.flush();
+    chat.textarea().dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(picker()).toBeNull();
+    });
+
+    chat.type('@src');
+    await chat.flush();
+    await chat.flush();
+    chat.key('ArrowRight');
+    await chat.flush();
+    expect(chat.textarea().value).toBe('@src/');
+  });
 });

@@ -892,7 +892,12 @@
       "loading": "A indexar caminhos do espaço de trabalho…",
       "error": "Os caminhos do espaço de trabalho não estão disponíveis.",
       "empty": "Nenhum caminho do espaço de trabalho corresponde",
-      "truncated": "O índice do espaço de trabalho está truncado; refine a pesquisa."
+      "truncated": "O índice do espaço de trabalho está truncado; refine a pesquisa.",
+      "drill": {
+        "hint": "Explorar pasta",
+        "aria": "Explorar pasta {name}",
+        "key": "Tab"
+      }
     },
     "memory": {
       "entry": {

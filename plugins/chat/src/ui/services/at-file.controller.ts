@@ -145,6 +145,10 @@ export class DcfHarnessChatAtFileController {
         this.handleAtDismiss();
         return;
       }
+      if (active.kind === "dir") {
+        this.handleNavigate(active);
+        return;
+      }
       this.handlePick(active);
       return;
     }
