@@ -113,6 +113,10 @@ export class Schedule extends Model {
   @prop()
   targetSessionId?: string;
 
+  /** Reserved Session of an unfinished `new` delivery; reused until the occurrence commits. */
+  @prop()
+  pendingSessionId?: string;
+
   /** Last delivery failure message, cleared on the next success. */
   @prop()
   lastError?: string;

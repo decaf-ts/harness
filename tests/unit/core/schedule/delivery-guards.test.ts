@@ -486,4 +486,145 @@ describe("schedule delivery guards", () => {
       await submitReport(reporter, report, { status: 200, data: { tick, next } });
     }
   );
+
+  void itReportsOnFailure(
+    "M6: an archived target refusal does not exhaust the delivery and runs after unarchiving",
+    async () => {
+      const report = newReport();
+      let archived = false;
+      const agents = fakeAgents({ sessions });
+      const service = boot({ agents, isArchived: async () => archived });
+      const created = await service.create({
+        title: "Archived then due",
+        prompt: "Run once unarchived.",
+        timing: { kind: "at", at: NOW },
+        target: { kind: "session", sessionId },
+      });
+      archived = true;
+      const passes = [];
+      for (let index = 0; index < 4; index += 1) {
+        passes.push(await service.deliverDue(NOW, { await: true }));
+      }
+      report.assertToBe(4, passes.filter((tick) => tick.failed === 1).length, "every archived pass is refused");
+      report.assertToBe(0, agents.calls, "archived target starts no turn");
+      archived = false;
+      const after = await service.deliverDue(NOW, { await: true });
+      report.assertToBe(1, after.delivered, "overdue schedule runs after unarchiving");
+      report.assertToBe(1, (await scheduledMessages()).length, "message stored after unarchiving");
+      report.assertToBe(1, (await service.get(created.id)).deliveredCount, "row advances after unarchiving");
+      await submitReport(reporter, report, { status: 200, data: { passes, after } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "M4: the bounded retries stop after the last attempt",
+    async () => {
+      const report = newReport();
+      const agents = fakeAgents({ sessions });
+      const original = sessions.append.bind(sessions);
+      let attempts = 0;
+      vi.spyOn(sessions, "append").mockImplementation(
+        async (session: string, type: string, payload?: any, ...rest: any[]) => {
+          if (
+            type === "user/message" &&
+            payload?.source?.kind === "schedule"
+          ) {
+            attempts += 1;
+            throw new Error("disk unavailable");
+          }
+          return original(session, type, payload, ...rest);
+        }
+      );
+      const service = boot({ agents });
+      const created = await service.create({
+        title: "Always fails",
+        prompt: "Try forever.",
+        timing: { kind: "at", at: NOW },
+        target: { kind: "session", sessionId },
+      });
+      const first = await service.deliverDue(NOW, { await: true });
+      const second = await service.deliverDue(NOW, { await: true });
+      const third = await service.deliverDue(NOW, { await: true });
+      const fourth = await service.deliverDue(NOW, { await: true });
+      report.assertToBe(1, first.failed, "first attempt fails");
+      report.assertToBe(1, second.failed, "second attempt fails");
+      report.assertToBe(1, third.failed, "third attempt fails");
+      report.assertToBe(0, fourth.due, "no fourth attempt is due");
+      report.assertToBe(0, fourth.failed, "no fourth attempt runs");
+      report.assertToBe(3, agents.calls, "only the bounded attempts ran");
+      report.assertToBe(0, (await service.get(created.id)).deliveredCount, "row not delivered");
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { first, second, third, fourth, attempts, calls: agents.calls },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "M4: an always-failing new conversation target creates one reserved session, not one per attempt",
+    async () => {
+      const report = newReport();
+      const agents = fakeAgents({ sessions });
+      const original = sessions.append.bind(sessions);
+      vi.spyOn(sessions, "append").mockImplementation(
+        async (session: string, type: string, payload?: any, ...rest: any[]) => {
+          if (
+            type === "user/message" &&
+            payload?.source?.kind === "schedule"
+          ) {
+            throw new Error("disk unavailable");
+          }
+          return original(session, type, payload, ...rest);
+        }
+      );
+      const service = boot({ agents });
+      await service.create({
+        title: "Always fails in a new conversation",
+        prompt: "Try forever.",
+        timing: { kind: "at", at: NOW },
+        target: { kind: "new" },
+      });
+      for (let index = 0; index < 4; index += 1) {
+        await service.deliverDue(NOW, { await: true });
+      }
+      const created = (await sessions.listSessions()).filter(
+        (session) => session.title === "Scheduled: Always fails in a new conversation"
+      );
+      report.assertToBe(1, created.length, "one reserved session remains, not one per attempt");
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { sessions: created.map((session) => session.sessionId) },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "M4: a new conversation whose creation always fails leaves no session behind",
+    async () => {
+      const report = newReport();
+      const agents = fakeAgents({ sessions });
+      let attempts = 0;
+      vi.spyOn(sessions, "createSession").mockImplementation(async () => {
+        attempts += 1;
+        throw new Error("cannot create");
+      });
+      const service = boot({ agents });
+      await service.create({
+        title: "Cannot create",
+        prompt: "Try forever.",
+        timing: { kind: "at", at: NOW },
+        target: { kind: "new" },
+      });
+      for (let index = 0; index < 4; index += 1) {
+        await service.deliverDue(NOW, { await: true });
+      }
+      const listed = await sessions.listSessions();
+      report.assertToBe(1, listed.length, "only the original session exists");
+      report.assertToBe(3, attempts, "creation was attempted once per bounded attempt");
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { listed: listed.length, attempts },
+      });
+    }
+  );
 });

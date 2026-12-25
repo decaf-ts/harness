@@ -205,6 +205,12 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function isArchivedRefusal(error: unknown): boolean {
+  return (
+    error instanceof ScheduleError && error.reason === "SCHEDULE_TARGET_ARCHIVED"
+  );
+}
+
 function renderScheduledMessage(
   title: string,
   prompt: string,
@@ -446,12 +452,14 @@ export class ScheduleService extends Service {
             ? undefined
             : latestOccurrenceAtOrBefore(timing, now);
         row.scheduledAt = firstRunAt(timing, now);
+        row.pendingSessionId = undefined;
       }
       if (request.target !== undefined) {
         const target = normalizeTarget(request.target);
         row.targetKind = target.kind;
         row.targetSessionId =
           target.kind === "session" ? target.sessionId : undefined;
+        row.pendingSessionId = undefined;
       }
       await this.assertNotWider(row.createdBySessionId, row.targetSessionId);
       await this.assertNotArchived(
@@ -607,7 +615,7 @@ export class ScheduleService extends Service {
           occurrenceAt: latest,
           message: messageOf(error),
         });
-        this.noteFailure(key);
+        if (!isArchivedRefusal(error)) this.noteFailure(key);
         try {
           if (record) await this.recordDeliveryFailure(row.id, latest, error, ...args);
         } finally {
@@ -872,6 +880,9 @@ export class ScheduleService extends Service {
       fresh.lastError = undefined;
       fresh.revision += 1;
       fresh.updatedAt = now;
+      if (fresh.pendingSessionId === sessionId) {
+        fresh.pendingSessionId = undefined;
+      }
       if (unchanged) {
         fresh.targetSessionId = sessionId;
         if (fresh.status === "active") {
@@ -1113,31 +1124,16 @@ export class ScheduleService extends Service {
       case "session":
         return target.sessionId;
       case "new_once": {
-        if (row.targetSessionId) return row.targetSessionId;
-        const session = await this.sessions().createSession(
-          {
-            title: `Scheduled: ${row.title}`,
-            ...(row.createdBySessionId
-              ? { parentSessionId: row.createdBySessionId, origin: "schedule" }
-              : {}),
-          },
-          ...args
-        );
-        row.targetSessionId = session.sessionId;
-        return session.sessionId;
+        const sessionId =
+          row.targetSessionId ??
+          (await this.reserveDeliverySession(row, "targetSessionId", ...args));
+        return this.ensureDeliverySession(row, sessionId, ...args);
       }
       case "new": {
-        const session = await this.sessions().createSession(
-          {
-            title: `Scheduled: ${row.title}`,
-            ...(row.createdBySessionId
-              ? { parentSessionId: row.createdBySessionId, origin: "schedule" }
-              : {}),
-          },
-          ...args
-        );
-        row.targetSessionId = session.sessionId;
-        return session.sessionId;
+        const sessionId =
+          row.pendingSessionId ??
+          (await this.reserveDeliverySession(row, "pendingSessionId", ...args));
+        return this.ensureDeliverySession(row, sessionId, ...args);
       }
       default:
         throw new ScheduleError(
@@ -1145,6 +1141,52 @@ export class ScheduleService extends Service {
           "SCHEDULE_INVALID_TARGET"
         );
     }
+  }
+
+  /** Persist the Session identity of an unfinished creation before creating it. */
+  private async reserveDeliverySession(
+    row: Schedule,
+    field: "targetSessionId" | "pendingSessionId",
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    const sessionId = randomUUID();
+    const fresh = (await this.readCurrentRow(row.id, ...args)) ?? row;
+    fresh[field] = sessionId;
+    fresh.revision += 1;
+    fresh.updatedAt = this.now();
+    await this.schedules!.update(fresh, ...args);
+    row.revision = fresh.revision;
+    row.updatedAt = fresh.updatedAt;
+    row[field] = sessionId;
+    return sessionId;
+  }
+
+  /** Create the reserved Session only when it does not exist yet. */
+  private async ensureDeliverySession(
+    row: Schedule,
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    const sessions = this.sessions();
+    if (typeof sessions.getSession === "function") {
+      try {
+        await sessions.getSession(sessionId, ...args);
+        return sessionId;
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+    }
+    const session = await sessions.createSession(
+      {
+        sessionId,
+        title: `Scheduled: ${row.title}`,
+        ...(row.createdBySessionId
+          ? { parentSessionId: row.createdBySessionId, origin: "schedule" }
+          : {}),
+      },
+      ...args
+    );
+    return session.sessionId;
   }
 
   private async recordReceipt(
