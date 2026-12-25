@@ -2165,3 +2165,180 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     getItem.mockRestore();
   });
 });
+
+describe('WorkspaceService goal strip state', () => {
+  const view = (over: Record<string, unknown> = {}) => ({
+    id: 'g1',
+    revision: 1,
+    objective: 'Ship it',
+    phase: 'active',
+    maxGoalRounds: 4,
+    roundsStarted: 0,
+    createdAt: 1,
+    updatedAt: 1,
+    activation: 'armed',
+    ...over,
+  });
+  const event = (sessionId: string, seq: number, type: string, payload: Record<string, unknown>) => ({
+    id: `${sessionId}:${seq}`,
+    sessionId,
+    seq,
+    type,
+    payload,
+    ts: seq,
+  });
+  const engine = {
+    running: signal(false),
+    error: signal<string | null>(null),
+    sessionId: 'engine-session',
+    configure: vi.fn(),
+    send: vi.fn(async () => undefined),
+    cancel: vi.fn(async () => undefined),
+    reset: vi.fn(),
+    transcript: () => null,
+  };
+  const api = {
+    history: vi.fn(async () => []),
+    goal: vi.fn(),
+    editGoal: vi.fn(),
+    pauseGoal: vi.fn(),
+    resumeGoal: vi.fn(),
+    clearGoal: vi.fn(),
+    listWorkspaces: vi.fn(async () => []),
+    listSessions: vi.fn(async () => []),
+    lastUsedModels: vi.fn(async () => ({ workspaces: {}, providers: {} })),
+    branch: vi.fn(async () => ({ branch: null })),
+    pendingInteractions: vi.fn(async () => []),
+    terminalInteractions: vi.fn(async () => []),
+    sessionApprovals: vi.fn(async () => []),
+    sessionPermission: vi.fn(async () => ({ mode: 'edits', enforced: true })),
+  };
+  let service: WorkspaceService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.goal.mockResolvedValue(null);
+    engine.running.set(false);
+    engine.error.set(null);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: HARNESS_WORKSPACE_API, useValue: api },
+        { provide: HARNESS_PROVIDERS_API, useValue: api },
+        { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
+        { provide: HARNESS_CHAT_ENGINE, useValue: engine as unknown as HarnessChatEngine },
+      ],
+    });
+    service = TestBed.inject(WorkspaceService);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  });
+
+  it('loads the goal of the open session and never shows the previous conversation goal', async () => {
+    let resolveOther!: (value: unknown) => void;
+    const other = new Promise((resolve) => (resolveOther = resolve));
+    api.goal.mockImplementation(async (sessionId: string) => {
+      if (sessionId === 's') return view();
+      if (sessionId === 't') return other;
+      return null;
+    });
+    service.activeSessionId.set('s');
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.goal()?.id).toBe('g1'));
+
+    service.activeSessionId.set('t');
+    TestBed.tick();
+    expect(service.goal()).toBeNull();
+    resolveOther(view({ id: 'g2', objective: 'Other' }));
+    await vi.waitFor(() => expect(service.goal()?.id).toBe('g2'));
+    expect(api.goal).toHaveBeenCalledWith('s');
+    expect(api.goal).toHaveBeenCalledWith('t');
+  });
+
+  it('refreshes the goal on a live goal/change event and ignores another session', async () => {
+    api.goal
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view({ revision: 2, phase: 'paused', activation: 'disarmed', objective: 'Paused' }));
+    service.activeSessionId.set('s');
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.goal()?.phase).toBe('active'));
+
+    service.recordLiveFrame({
+      kind: 'session',
+      channel: 'session/event',
+      sessionId: 'other',
+      data: event('other', 1, 'goal/change', {}),
+    });
+    expect(api.goal).toHaveBeenCalledTimes(1);
+
+    service.recordLiveFrame({
+      kind: 'session',
+      channel: 'session/event',
+      sessionId: 's',
+      data: event('s', 1, 'goal/change', {}),
+    });
+    await vi.waitFor(() => expect(service.goal()?.phase).toBe('paused'));
+    expect(service.goal()?.objective).toBe('Paused');
+    expect(service.goal()?.activation).toBe('disarmed');
+  });
+
+  it('mutates the goal with the current compare-and-set reference and updates the strip', async () => {
+    api.goal.mockResolvedValue(view());
+    service.activeSessionId.set('s');
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.goal()?.revision).toBe(1));
+
+    api.editGoal.mockResolvedValue(view({ revision: 2, objective: 'Ship v2' }));
+    await service.editGoal('Ship v2');
+    expect(api.editGoal).toHaveBeenCalledWith('s', { id: 'g1', revision: 1 }, 'Ship v2');
+    expect(service.goal()).toMatchObject({ revision: 2, objective: 'Ship v2', activation: 'armed' });
+
+    api.pauseGoal.mockResolvedValue(view({ revision: 3, phase: 'paused', activation: 'disarmed' }));
+    await service.pauseGoal();
+    expect(api.pauseGoal).toHaveBeenCalledWith('s', { id: 'g1', revision: 2 });
+    expect(service.goal()).toMatchObject({ revision: 3, phase: 'paused', activation: 'disarmed' });
+
+    api.resumeGoal.mockResolvedValue(view({ revision: 4, objective: 'Ship v2', activation: 'armed' }));
+    await service.resumeGoal();
+    expect(api.resumeGoal).toHaveBeenCalledWith('s', { id: 'g1', revision: 3 });
+    expect(service.goal()).toMatchObject({ revision: 4, phase: 'active', activation: 'armed' });
+
+    api.clearGoal.mockResolvedValue({ id: 'g1', revision: 5 });
+    await service.clearGoal();
+    expect(api.clearGoal).toHaveBeenCalledWith('s', { id: 'g1', revision: 4 });
+    expect(service.goal()).toBeNull();
+  });
+
+  it('keeps the goal and re-reads it when a mutation is rejected', async () => {
+    api.goal
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view({ revision: 2, phase: 'paused', activation: 'disarmed' }));
+    service.activeSessionId.set('s');
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.goal()?.revision).toBe(1));
+
+    api.pauseGoal.mockRejectedValueOnce({ message: 'stale revision (GOAL_STALE_REVISION)' });
+    await expect(service.pauseGoal()).rejects.toMatchObject({
+      message: 'stale revision (GOAL_STALE_REVISION)',
+    });
+    expect(service.goal()?.id).toBe('g1');
+    await vi.waitFor(() => expect(api.goal).toHaveBeenCalledTimes(2));
+  });
+
+  it('reads the goal again after a command transcript refresh and a turn end', async () => {
+    api.goal.mockResolvedValue(view());
+    service.activeSessionId.set('s');
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.goal()?.id).toBe('g1'));
+
+    await service.refreshCommandTranscript('s');
+    await vi.waitFor(() => expect(api.goal).toHaveBeenCalledTimes(2));
+
+    service.recordLiveFrame({
+      kind: 'session',
+      channel: 'session/event',
+      sessionId: 's',
+      data: event('s', 2, 'turn/end', {}),
+    });
+    await vi.waitFor(() => expect(api.goal).toHaveBeenCalledTimes(3));
+  });
+});

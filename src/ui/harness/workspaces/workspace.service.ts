@@ -26,8 +26,8 @@ import type {
   AgentChatModelSelection,
   AgentChatStagedAttachment,
 } from '@decaf-ts/harness-chat/shared';
-import { eventTurnId, projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
-import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
+import { HarnessError, eventTurnId, projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
+import type { GoalRef, GoalView, ILastUsedModels, IModelRoute, LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import type { TerminalInteractionSnapshot, TerminalQuestionResult } from '@decaf-ts/for-angular/terminal';
@@ -455,6 +455,13 @@ export class WorkspaceService {
   readonly contextReading = signal<{ used: number; window: number } | null>(null);
   /** Current git branch of the active workspace, or `null` when unavailable. */
   readonly branch = signal<string | null>(null);
+  /** Goal of the active session, with its activation, or `null`. */
+  private readonly goalState = signal<{ sessionId: string; view: GoalView } | null>(null);
+  /** Current goal of the open conversation, or `null`; never another conversation's goal. */
+  readonly goal = computed<GoalView | null>(() => {
+    const state = this.goalState();
+    return state && state.sessionId === this.activeSessionId() ? state.view : null;
+  });
   /** Durable and live events of the active session folded into turns. */
   private readonly turnEvents = signal<HarnessSessionEvent[]>([]);
   /** What the open conversation does; read it through {@link WorkspaceService.current}. */
@@ -527,6 +534,7 @@ export class WorkspaceService {
   private genuiActionSeq = 0;
   private approvalRefreshSeq = 0;
   private approvalTimer: ReturnType<typeof setTimeout> | null = null;
+  private goalSeq = 0;
   private queuedSessionId: string | null = null;
   /** The queue as it was restored with the session. */
   private restoredQueue: readonly WorkspaceQueuedMessage[] = [];
@@ -576,6 +584,7 @@ export class WorkspaceService {
           // The model can have narrowed or, with approval, widened it.
           void this.loadPermission(this.activeSessionId());
           void this.refreshPendingApprovals();
+          void this.refreshGoal();
           this.scheduleApprovalRefresh();
         }
         this.wasRunning = running;
@@ -638,7 +647,11 @@ export class WorkspaceService {
         this.pendingApprovals.set([]);
         this.pendingQuestions.set([]);
         this.approvalRefreshSeq += 1;
-        if (sessionId) void this.refreshPendingApprovals();
+        this.resetGoal();
+        if (sessionId) {
+          void this.refreshGoal(sessionId);
+          void this.refreshPendingApprovals();
+        }
         this.scheduleApprovalRefresh();
       });
     });
@@ -653,6 +666,7 @@ export class WorkspaceService {
       this.clearApprovalTimer();
       this.clearRestoredQueueTimer();
       this.approvalRefreshSeq += 1;
+      this.goalSeq += 1;
     });
   }
 
@@ -746,6 +760,131 @@ export class WorkspaceService {
     if (this.restoredQueueTimer) {
       clearTimeout(this.restoredQueueTimer);
       this.restoredQueueTimer = null;
+    }
+  }
+
+  /** Loads the goal of a session, keeping only the current session's answer. */
+  private async refreshGoal(sessionId: string | null = this.activeSessionId()): Promise<void> {
+    if (!sessionId) {
+      this.resetGoal();
+      return;
+    }
+    if (typeof this.api.goal !== 'function') return;
+    const seq = ++this.goalSeq;
+    try {
+      const current = await this.api.goal(sessionId);
+      if (seq !== this.goalSeq || this.activeSessionId() !== sessionId) return;
+      this.adoptGoal(sessionId, current ?? null, true);
+    } catch (error) {
+      if (seq !== this.goalSeq || this.activeSessionId() !== sessionId) return;
+      if ((error as { code?: unknown } | null)?.code === 404) this.adoptGoal(sessionId, null, true);
+    }
+  }
+
+  /** Clears the goal shown and invalidates in-flight goal reads. */
+  private resetGoal(): void {
+    this.goalSeq += 1;
+    this.goalState.set(null);
+  }
+
+  /** Stores a goal for the active session unless a newer state of the same goal is already shown. */
+  private adoptGoal(sessionId: string, view: GoalView | null, fromRead = false): void {
+    if (this.activeSessionId() !== sessionId) return;
+    const current = this.goal();
+    if (!view) {
+      if (current === null) return;
+      this.goalState.set(null);
+      return;
+    }
+    if (current && current.revision > view.revision) return;
+    if (!fromRead && (!current || current.id !== view.id)) return;
+    if (
+      current &&
+      current.id === view.id &&
+      current.revision === view.revision &&
+      current.objective === view.objective &&
+      current.phase === view.phase &&
+      current.activation === view.activation &&
+      current.blockedReason?.code === view.blockedReason?.code &&
+      current.blockedReason?.message === view.blockedReason?.message
+    ) {
+      return;
+    }
+    this.goalState.set({ sessionId, view });
+  }
+
+  /** The goal of the active session, or a typed failure when none is set. */
+  private currentGoal(sessionId: string | null, action: string): GoalView {
+    const goal = this.goal();
+    if (!sessionId || !goal) {
+      throw new HarnessError(
+        `No goal is currently set; ${action} requires one.`,
+        'GoalNotFoundError',
+        409
+      );
+    }
+    return goal;
+  }
+
+  /** Replaces the active goal's objective, compare-and-set on its current revision. */
+  async editGoal(objective: string): Promise<void> {
+    const sessionId = this.activeSessionId();
+    const goal = this.currentGoal(sessionId, 'editing');
+    const ref: GoalRef = { id: goal.id, revision: goal.revision };
+    try {
+      const updated = await this.api.editGoal(sessionId as string, ref, objective);
+      this.adoptGoal(sessionId as string, updated);
+    } catch (error) {
+      void this.refreshGoal(sessionId);
+      throw error;
+    }
+  }
+
+  /** Pauses the active goal, compare-and-set on its current revision. */
+  async pauseGoal(): Promise<void> {
+    const sessionId = this.activeSessionId();
+    const goal = this.currentGoal(sessionId, 'pausing');
+    const ref: GoalRef = { id: goal.id, revision: goal.revision };
+    try {
+      const updated = await this.api.pauseGoal(sessionId as string, ref);
+      this.adoptGoal(sessionId as string, updated);
+    } catch (error) {
+      void this.refreshGoal(sessionId);
+      throw error;
+    }
+  }
+
+  /** Resumes the active goal (paused, blocked, or active but disarmed). */
+  async resumeGoal(): Promise<void> {
+    const sessionId = this.activeSessionId();
+    const goal = this.currentGoal(sessionId, 'resuming');
+    const ref: GoalRef = { id: goal.id, revision: goal.revision };
+    try {
+      const updated = await this.api.resumeGoal(sessionId as string, ref);
+      this.adoptGoal(sessionId as string, updated);
+    } catch (error) {
+      void this.refreshGoal(sessionId);
+      throw error;
+    }
+  }
+
+  /** Clears the active goal with a tombstone, compare-and-set on its current revision. */
+  async clearGoal(): Promise<void> {
+    const sessionId = this.activeSessionId();
+    const goal = this.currentGoal(sessionId, 'clearing');
+    const ref: GoalRef = { id: goal.id, revision: goal.revision };
+    try {
+      await this.api.clearGoal(sessionId as string, ref);
+      if (this.activeSessionId() === sessionId) {
+        const current = this.goal();
+        if (!current || (current.id === goal.id && current.revision <= goal.revision)) {
+          this.goalSeq += 1;
+          this.goalState.set(null);
+        }
+      }
+    } catch (error) {
+      void this.refreshGoal(sessionId);
+      throw error;
     }
   }
 
@@ -936,6 +1075,7 @@ export class WorkspaceService {
         void this.loadPermission(this.permissionFailed);
       }
       this.pollFollowed();
+      void this.refreshGoal();
       void this.refreshPendingApprovals().finally(() => {
         if (this.activeSessionId()) this.scheduleApprovalRefresh();
       });
@@ -1093,6 +1233,7 @@ export class WorkspaceService {
       this.turnEvents.update((current) =>
         list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
       );
+      void this.refreshGoal(sessionId);
       const sdk = this.chat.transcript();
       if (sdk && !this.chat.running()) {
         sdk.messages = mergeActionTranscript(list, sdk.messages);
@@ -2252,6 +2393,7 @@ export class WorkspaceService {
       this.turnEvents.update((current) =>
         list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
       );
+      void this.refreshGoal(id);
       const sdk = this.chat.transcript();
       if (sdk && !this.chat.running()) {
         sdk.messages = mergeCommandTranscript(list, sdk.messages);
@@ -2425,6 +2567,9 @@ export class WorkspaceService {
     const event = durableEventFromFrame(frame);
     if (!event || event.sessionId !== sessionId) return;
     this.turnEvents.update((events) => mergeTurnEvent(events, event));
+    if (event.type === 'goal/change' || event.type === 'turn/end') {
+      void this.refreshGoal(sessionId);
+    }
     if (event.type.startsWith('interaction/') || event.type.startsWith('terminal/')) {
       void this.refreshPendingApprovals();
     }
