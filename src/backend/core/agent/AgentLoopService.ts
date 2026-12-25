@@ -131,8 +131,10 @@ export interface AgentTurnOptions {
    */
   model?: string | AgentModelSelection;
   /**
-   * @description Reasoning effort of every request of the turn; absent keeps the
-   * provider's default
+   * @description Reasoning effort of every request of the turn
+   * @summary Absent uses the reasoning effort stored on the session, as the
+   * provider and model are read from it; with none stored the provider's
+   * default applies.
    * @type {string}
    */
   reasoningEffort?: LlmReasoningRequest["effort"];
@@ -188,19 +190,10 @@ export interface AgentTurnOptions {
    */
   onChunk?: LlmChunkHandler;
   /**
-   * @description The user message of this turn is already durable in the log
-   * @summary Set by a caller that stored the message before starting the turn
-   * (for example a schedule delivery); the loop skips the second append of the
-   * same message id.
-   * @type {boolean}
-   */
-  precommitted?: boolean;
-  /**
    * @description Called once the turn's user message is durable in the log
    * @summary Runs on the turn's own slot of the session queue, after the input
-   * was stored normally or recognised as precommitted. A caller that must
-   * acknowledge persistence without waiting for the model (schedule delivery)
-   * resolves its promise here.
+   * was stored normally. A caller that must acknowledge persistence without
+   * waiting for the model (schedule delivery) resolves its promise here.
    * @type {function(): void}
    */
   onInputCommitted?: () => void;
@@ -248,7 +241,9 @@ export interface AgentTurnResult {
    */
   usage: LlmUsage;
   /**
-   * @description Final finish reason; forced to `max-tokens` at the step limit
+   * @description Final finish reason; forced to `max-steps` at the step limit
+   * @summary The step limit uses `max-steps`, so a caller can tell it apart
+   * from a provider token-limit completion.
    * @type {LlmFinishReason}
    */
   finishReason: LlmFinishReason;
@@ -619,6 +614,17 @@ export class AgentLoopService extends Service {
   }
 
   /**
+   * @description Whether the session already has a turn running or queued
+   * @param {string} sessionId - the session to inspect.
+   * @return {boolean} true while a turn holds or waits on the session queue.
+   * @method
+   * @memberOf AgentLoopService
+   */
+  isBusy(sessionId: string): boolean {
+    return this.turnQueues.has(sessionId);
+  }
+
+  /**
    * @description Run one full agent turn for a session
    * @summary Ensures the session exists, gets or creates its agent, enqueues the
    * input, and loops up to the step cap: assemble the prompt, derive history,
@@ -847,6 +853,13 @@ export class AgentLoopService extends Service {
     };
     const runId = options.runId ?? turnId;
     const credentialScope = this.credentialScopeOf(options);
+    // A turn without an explicit effort follows the conversation's, as the
+    // session already stores its provider and model.
+    const reasoningEffort =
+      options.reasoningEffort ??
+      ((session as { reasoningEffort?: string }).reasoningEffort as
+        | LlmReasoningRequest["effort"]
+        | undefined);
     /** The provider the last request went to; a stopped answer never returns its own. */
     let usedSelection: LlmSelection | undefined;
     const maxSteps = options.maxSteps ?? this.maxSteps;
@@ -960,8 +973,8 @@ export class AgentLoopService extends Service {
           tools: assembly.tools,
           sessionId,
           signal: options.signal,
-          ...(options.reasoningEffort
-            ? { reasoning: { effort: options.reasoningEffort } }
+          ...(reasoningEffort
+            ? { reasoning: { effort: reasoningEffort } }
             : {}),
           ...(options.fastMode === true ? { fastMode: true } : {}),
           ...(credentialScope ? { credentialScope } : {}),
@@ -987,23 +1000,50 @@ export class AgentLoopService extends Service {
         };
 
         if (!inputCommitted) {
-          if (
-            options.inputGuard &&
-            !(await options.inputGuard(entry.message))
-          ) {
-            cancelled = true;
-            finishReason = "aborted";
-            await appendAndEmit("step/end", {
-              turnId,
-              step,
-              stepId,
-              cancelled: true,
-            });
-            break;
-          }
-          if (!options.precommitted) {
-            if (options.signal?.aborted) await append("user/message", entry.message);
-            else await appendAndEmit("user/message", entry.message);
+          const message = entry.message;
+          const goalSourced =
+            (message as { source?: { kind?: string } }).source?.kind === "goal";
+          if (options.inputGuard || goalSourced) {
+            let allowed = true;
+            let stored: SessionEvent | undefined;
+            let emitStored = true;
+            await this.sessions.runInAppendQueue(
+              sessionId,
+              async (append) => {
+                if (options.inputGuard) {
+                  allowed = await options.inputGuard(message);
+                  if (!allowed) return;
+                }
+                emitStored = !options.signal?.aborted;
+                stored = await append("user/message", message);
+              },
+              ...args
+            );
+            if (!allowed) {
+              cancelled = true;
+              finishReason = "aborted";
+              await appendAndEmit("step/end", {
+                turnId,
+                step,
+                stepId,
+                cancelled: true,
+              });
+              break;
+            }
+            if (stored) {
+              events.push(stored);
+              if (emitStored) {
+                await emit(
+                  "user/message",
+                  withoutProviderReplay(message) as Record<string, any>,
+                  stored.ts
+                );
+              }
+            }
+          } else if (options.signal?.aborted) {
+            await append("user/message", entry.message);
+          } else {
+            await appendAndEmit("user/message", entry.message);
           }
           inputCommitted = true;
           options.onInputCommitted?.();
@@ -1306,7 +1346,7 @@ export class AgentLoopService extends Service {
             break;
           }
           if (steps >= maxSteps) {
-            finishReason = "max-tokens";
+            finishReason = "max-steps";
             log.warn(`Agent turn hit the ${maxSteps}-step limit`, {
               sessionId,
               turnId,
@@ -1363,7 +1403,7 @@ export class AgentLoopService extends Service {
             },
           });
           if (steps >= maxSteps) {
-            finishReason = "max-tokens";
+            finishReason = "max-steps";
             log.warn(`Agent turn hit the ${maxSteps}-step limit`, {
               sessionId,
               turnId,

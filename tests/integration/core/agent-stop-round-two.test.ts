@@ -347,4 +347,63 @@ describe("Stop keeps what the turn already had", () => {
     await loop.closeTurns(200);
     expect(Date.now() - started).toBeLessThan(2000);
   });
+
+  it("does not run a turn whose signal aborted while it waited in the queue", async () => {
+    const firstController = new AbortController();
+    const first = new ScriptedLlm({
+      kind: "partial",
+      text: "first partial",
+      usage: { inputTokens: 1, outputTokens: 1 },
+    });
+    const running = loop.runTurn(
+      sessionId,
+      { id: "u-run", content: "run" },
+      { llm: first, model, signal: firstController.signal }
+    );
+    await first.emitted;
+    const queuedController = new AbortController();
+    const queuedLlm = new ScriptedLlm({
+      kind: "reply",
+      text: "must not run",
+      usage: { inputTokens: 1, outputTokens: 1 },
+    });
+    const queued = loop.runTurn(
+      sessionId,
+      { id: "u-queued", content: "queued" },
+      { llm: queuedLlm, model, signal: queuedController.signal }
+    );
+    queuedController.abort();
+    firstController.abort();
+    expect((await running).cancelled).toBe(true);
+    const result = await queued;
+    expect(result.cancelled).toBe(true);
+    expect(result.finishReason).toBe("aborted");
+    expect(queuedLlm.requests).toHaveLength(0);
+    const history = await sessions.history(sessionId);
+    expect(inputOf(history)).toEqual(["u-run", "u-queued"]);
+    const queuedInput = history.find(
+      (event) =>
+        event.type === "user/message" &&
+        (event.payload as Record<string, any>)["id"] === "u-queued"
+    );
+    expect((queuedInput?.payload as Record<string, any>)?.["stopped"]).toBe(
+      true
+    );
+  });
+
+  it("uses the conversation's reasoning effort on turns without an explicit one", async () => {
+    await sessions.updateSession(sessionId, { reasoningEffort: "high" });
+    const llm = new ScriptedLlm({
+      kind: "reply",
+      text: "with effort",
+      usage: { inputTokens: 1, outputTokens: 1 },
+    });
+    await loop.runTurn(
+      sessionId,
+      { id: "u-effort", content: "think" },
+      { llm, model }
+    );
+    expect(llm.requests).toHaveLength(1);
+    expect(llm.requests[0]?.reasoning).toEqual({ effort: "high" });
+  });
 });

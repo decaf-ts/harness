@@ -463,7 +463,7 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
   );
 
   void itReportsOnFailure(
-    "stops at maxSteps with a max-tokens turn end and no dangling step",
+    "stops at maxSteps with a max-steps turn end and no dangling step",
     async () => {
       await bootMock([
         {
@@ -521,7 +521,7 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
         "no dangling step/start"
       );
       report.assertToBe(
-        "max-tokens",
+        "max-steps",
         result.finishReason,
         "result finish reason"
       );
@@ -531,7 +531,7 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
         (event) => event.type === "turn/end"
       ) as SessionEvent;
       report.assertToBe(
-        "max-tokens",
+        "max-steps",
         turnEnd.payload.finishReason,
         "turn/end finish reason"
       );

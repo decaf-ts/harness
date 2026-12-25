@@ -42,8 +42,10 @@ export type LlmProvider = BuiltinLlmProvider | (string & {});
  * @summary Provider finish reasons are mapped onto this closed vocabulary: the
  * wire values `stop`, `tool_calls`/`tool-calls`, `length` (as `max-tokens`),
  * and `content_filter` (as `content-filter`) are recognized, while any other
- * value becomes `error`. `aborted` is reserved for callers that classify
- * aborted requests; this module throws instead of returning it.
+ * value becomes `error`. `max-steps` is set by the agent loop when its step
+ * limit ends the turn, distinct from a provider token-limit completion.
+ * `aborted` is reserved for callers that classify aborted requests; this
+ * module throws instead of returning it.
  * @typedef LlmFinishReason
  * @category Llm
  */
@@ -51,6 +53,7 @@ export type LlmFinishReason =
   | "stop"
   | "tool-calls"
   | "max-tokens"
+  | "max-steps"
   | "content-filter"
   | "aborted"
   | "error";
