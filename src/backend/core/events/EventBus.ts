@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { BaseError } from "@decaf-ts/db-decorators";
 import { Observable, Subject } from "rxjs";
-import { withHarnessContext } from "../context";
+import { hasHarnessContext, withHarnessContext } from "../context";
 import { asHarnessError, HarnessError } from "../../../shared/errors";
 
 /**
@@ -194,7 +194,9 @@ export class EventBus extends Service {
     payload: C,
     ...args: MaybeContextualArg<any>
   ): Promise<C> {
-    const { log } = (await this.logCtx(args, "dispatch", true)).for(this.dispatch);
+    const { log } = (
+      await this.logCtx(args, "dispatch", !hasHarnessContext(args))
+    ).for(this.dispatch);
     const channel = this.channels.get(event);
     this.publish(event, payload);
 
