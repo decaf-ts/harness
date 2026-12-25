@@ -49,6 +49,17 @@ export function markdownSegments(source: string): MarkdownSegment[] {
   return segments;
 }
 
+/**
+ * @description Leaves out the YAML front matter of a Markdown file
+ * @summary It is data about the file, and Markdown would read it as a rule and a heading. Only a block that starts on the first
+ * line and has its own closing `---` is left out; after a blank line the first `---` is a rule, so no text is lost.
+ * @param {string} source - file text.
+ * @returns {string} the text to preview.
+ */
+export function withoutFrontMatter(source: string): string {
+  return source.replace(/^\uFEFF?---[ \t]*\r?\n(?![ \t]*\r?\n)(?:[^]*?\r?\n)??---[ \t]*(?:\r?\n|$)/, "");
+}
+
 /** One line of a JSON Lines file. */
 export interface JsonlRecord {
   readonly number: number;

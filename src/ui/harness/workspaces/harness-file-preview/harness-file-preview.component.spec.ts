@@ -258,6 +258,42 @@ describe('HarnessFilePreviewComponent', () => {
       ]);
     });
 
+    it('leaves the front matter out of the page and of the contents', () => {
+      const root = harnessRoot(render({ kind: 'markdown', text: '---\ntitle: Notes\ntags: [a]\n---\n\n# One\n\n## Two\n\n## Three' }));
+      const titles = Array.from(root.querySelectorAll('[data-testid="harness-file-preview-toc"] button')).map((item) => item.textContent!.trim());
+      expect(titles).toEqual(['One', 'Two', 'Three']);
+      expect(root.querySelector('[data-testid="harness-file-preview-markdown"]')!.textContent).not.toContain('title: Notes');
+      expect(root.querySelector('hr')).toBeNull();
+    });
+
+    it('finds a definition on the other side of raw HTML', () => {
+      const root = harnessRoot(render({ kind: 'markdown', text: 'see [docs][1]\n\n<p>raw</p>\n\n[more][2]\n\n[1]: ./first\n[1]: ./second\n\n<p>raw</p>\n\n[2]: ./more' }));
+      expect(Array.from(root.querySelectorAll('a')).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['docs', './first'], ['more', './more']]);
+    });
+
+    it('keeps a click on a link in the page: a fragment scrolls, a web address opens outside, a file goes to the host', () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      // jsdom has no `CSS`.
+      vi.stubGlobal('CSS', { escape: (value: string) => value });
+      const fixture = render({ kind: 'markdown', text: '# Top\n\n[frag](#top) [web](https://a.test/x) [mail](mailto:a@b.test) [file](./d.md)\n\ntext' });
+      const opened: string[] = [];
+      fixture.componentInstance.linkOpened.subscribe((href) => opened.push(href));
+      const root = harnessRoot(fixture);
+      const title = root.querySelector<HTMLElement>('[data-slug="top"]')!;
+      const scroll = vi.fn();
+      title.scrollIntoView = scroll;
+      try {
+        const prevented = Array.from(root.querySelectorAll('a')).map((link) => !link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+        expect(prevented).toEqual([true, true, true, true]);
+        expect(scroll).toHaveBeenCalledTimes(1);
+        expect(open.mock.calls).toEqual([['https://a.test/x', '_blank', 'noopener,noreferrer'], ['mailto:a@b.test', '_blank', 'noopener,noreferrer']]);
+        expect(opened).toEqual(['./d.md']);
+      } finally {
+        open.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('renders code and text kinds in a preformatted block', () => {
       const code = render({ kind: 'code', path: 'src/app.ts', text: 'const x = 1;' });
       const text = render({ kind: 'text', path: 'notes.txt', text: 'plain note' });
@@ -382,14 +418,17 @@ describe('HarnessFilePreviewComponent', () => {
     });
 
     it('follows the media service dark palette and honours enableDarkMode', () => {
-      const fixture = render({});
+      const fixture = render({ kind: 'markdown', text: 'x' });
+      const reader = harnessRoot(fixture).querySelector('ngx-decaf-harness-markdown')!;
       mediaDark.set(true);
       fixture.detectChanges();
       expect(harnessRoot(fixture).classList.contains('dcf-palette-dark')).toBe(true);
+      expect(reader.classList.contains('dcf-palette-dark')).toBe(true);
 
       fixture.componentRef.setInput('enableDarkMode', false);
       fixture.detectChanges();
       expect(harnessRoot(fixture).classList.contains('dcf-palette-dark')).toBe(false);
+      expect(reader.classList.contains('dcf-palette-dark')).toBe(false);
     });
   });
 

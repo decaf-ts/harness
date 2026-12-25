@@ -33,9 +33,9 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessMarkdownComponent, headingSlug, markdownText, parseMarkdown, type MarkdownImage, type MarkdownNode } from "@decaf-ts/harness-core/ui/markdown";
+import { DcfHarnessMarkdownComponent, headingSlug, markdownText, parseMarkdown, shareDefinitions, type MarkdownImage, type MarkdownNode } from "@decaf-ts/harness-core/ui/markdown";
 import { HARNESS_MERMAID_RENDERER } from "./mermaid-renderer.token";
-import { jsonlRecords, markdownSegments } from "./preview-content";
+import { jsonlRecords, markdownSegments, withoutFrontMatter, type MarkdownSegment } from "./preview-content";
 import type { HarnessFilePreviewKind, IHarnessFilePreviewTheme } from "./theme";
 import { harnessFilePreviewMarkdownTheme, harnessFilePreviewTheme } from "./theme";
 
@@ -237,12 +237,16 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
   readonly endReached = output<void>();
 
   /** Runs of {@link text}: Markdown already read, and raw HTML kept apart. */
-  readonly markdownRuns = computed(() =>
-    markdownSegments(this.text()).map(
-      (segment): { html: string; blocks?: undefined } | { blocks: MarkdownNode[]; html?: undefined } =>
+  readonly markdownRuns = computed(() => {
+    const segments = markdownSegments(withoutFrontMatter(this.text()));
+    // A reference may be before a run of raw HTML and its definition after it.
+    const shared = shareDefinitions(segments.map((segment) => (segment.html === undefined ? segment.markdown : "")));
+    return segments
+      .map((segment, index): MarkdownSegment => (segment.html === undefined ? { markdown: shared[index] } : segment))
+      .map((segment): { html: string; blocks?: undefined } | { blocks: MarkdownNode[]; html?: undefined } =>
         segment.html !== undefined ? { html: segment.html } : { blocks: parseMarkdown(segment.markdown) }
-    )
-  );
+      );
+  });
   /** Headings offered as contents, from three up. */
   readonly headings = computed(() => {
     const found = this.markdownRuns().flatMap(({ blocks = [] }) =>
