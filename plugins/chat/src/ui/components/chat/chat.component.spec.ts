@@ -182,7 +182,10 @@ describe('DcfHarnessChatComponent with any host', () => {
     expect(view.unread()).toBe(false);
   });
 
-  it('releases following before a navigation rail jump owns the scroll', async () => {
+  it.each([
+    ['stops following on a mark far from the end', -600, 200, true],
+    ['keeps following on a mark whose jump lands at the end', 200, 800, false],
+  ])('navigation rail: %s', async (_name, markTop, landing, scrolledUp) => {
     chat.host.sessionId.set('session-a');
     chat.sdkMessages.set([
       { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'question' }] },
@@ -191,20 +194,23 @@ describe('DcfHarnessChatComponent with any host', () => {
     await chat.flush();
     const view = conversation();
     const transcript = root().querySelector('[data-slot="transcript"]') as HTMLElement;
-    transcript.scrollTop = 200;
+    Object.defineProperty(transcript, 'scrollHeight', { value: 1000, configurable: true });
+    Object.defineProperty(transcript, 'clientHeight', { value: 200, configurable: true });
+    view.scrollToBottom();
+    transcript.scrollTop = 800;
     const scrollTo = vi.fn();
     Object.defineProperty(transcript, 'scrollTo', { value: scrollTo, configurable: true });
     const anchor = document.createElement('div');
     anchor.setAttribute('data-nav-id', 'u1');
-    root().appendChild(anchor);
-    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue({ top: 10 } as DOMRect);
-    vi.spyOn(transcript, 'getBoundingClientRect').mockReturnValue({ top: 110 } as DOMRect);
+    root().insertBefore(anchor, root().firstChild);
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue({ top: markTop } as DOMRect);
+    vi.spyOn(transcript, 'getBoundingClientRect').mockReturnValue({ top: 0 } as DOMRect);
 
     (chat.fixture.componentInstance as unknown as { handleNavigateToMessage(id: string): void })
       .handleNavigateToMessage('u1');
 
-    expect(view.scrolledUp()).toBe(true);
-    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(view.scrolledUp()).toBe(scrolledUp);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ top: landing }));
     anchor.remove();
   });
 

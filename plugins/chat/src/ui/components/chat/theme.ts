@@ -163,7 +163,7 @@ export const harnessWorkspaceComposerTheme: Partial<IChatComposerTheme> = {
 
 /**
  * Composer theme while the microphone seat has the whole row: the selectors are hidden, still in the
- * page with their state, and the end slot takes the width. Send stays, as in the DSH, and so does
+ * page with their state, and the end slot takes the width. Send stays, and so does
  * Stop: a running agent can be stopped during a recording.
  */
 export const harnessWorkspaceCaptureComposerTheme: Partial<IChatComposerTheme> = {

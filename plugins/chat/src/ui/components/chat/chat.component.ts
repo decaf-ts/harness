@@ -522,17 +522,12 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     const scroller =
       this.transcriptScroller ?? root.querySelector<HTMLElement>('[data-slot="transcript"]');
     if (!target || !scroller) return;
-    // The rail jump owns the scroll: release follow first so streaming growth cannot pin it back.
-    this.conversationView()?.releaseFollowing();
     const delta = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     const reduced =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scroller.scrollTo({
-      top: scroller.scrollTop + delta,
-      behavior: reduced ? "auto" : "smooth",
-    });
+    this.conversationView()?.scrollToPosition(scroller.scrollTop + delta, reduced ? "auto" : "smooth");
     this.activeNavigationId.set(id);
   }
   /** Updates the active navigation mark from the user message in the transcript top area. */

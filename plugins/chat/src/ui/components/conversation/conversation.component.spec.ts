@@ -80,6 +80,51 @@ function defineScroll(element: HTMLElement, metrics: ScrollMetrics, clientHeight
   });
 }
 
+/** Sizes of a scroll box; `top` is where it is scrolled to. */
+interface ScrollLayout {
+  content: number;
+  client: number;
+  top: number;
+}
+
+/** Scrolls like a browser: the range counts the box that holds it, and reading a size limits `top` to the range. */
+function layoutScroll(transcript: HTMLElement, layout: ScrollLayout): void {
+  const hold = transcript.querySelector('[data-slot="hold"]') as HTMLElement | null;
+  const height = (): number => {
+    const held = /100% \+ ([\d.]+)px/.exec(hold?.style.height ?? '');
+    return Math.max(layout.client, layout.content, held ? layout.client + Number(held[1]) : 0);
+  };
+  const limit = (top: number): number => (layout.top = Math.min(Math.max(0, top), height() - layout.client));
+  const size = (read: () => number) => ({
+    get: () => {
+      limit(layout.top);
+      return read();
+    },
+    configurable: true,
+  });
+  Object.defineProperty(transcript, 'scrollHeight', size(height));
+  Object.defineProperty(transcript, 'clientHeight', size(() => layout.client));
+  Object.defineProperty(transcript, 'scrollTop', { ...size(() => layout.top), set: limit });
+}
+
+/** Mounts a conversation of two messages at the end of a scroll box of 1000 px seen through 200 px. */
+function mountAtEnd(): {
+  fixture: ComponentFixture<DcfHarnessChatConversationComponent>;
+  transcript: HTMLElement;
+  layout: ScrollLayout;
+} {
+  const fixture = mount();
+  const transcript = transcriptOf(fixture);
+  const layout: ScrollLayout = { content: 1000, client: 200, top: 0 };
+  layoutScroll(transcript, layout);
+  fixture.componentRef.setInput('sessionId', 'session-a');
+  fixture.componentRef.setInput('messages', [message('u-1'), message('a-1', 'assistant', 'Reply')]);
+  fixture.detectChanges();
+  fixture.detectChanges();
+  expect(layout.top).toBe(800);
+  return { fixture, transcript, layout };
+}
+
 @Component({
   standalone: true,
   imports: [DcfHarnessChatConversationComponent],
@@ -1048,5 +1093,163 @@ describe('DcfHarnessChatConversationComponent', () => {
     expect(fixture.componentInstance.scrolledUp()).toBe(false);
     expect(fixture.componentInstance.unread()).toBe(false);
     expect(metrics.top).toBe(500);
+  });
+
+  it('opens another session at the end whatever position the former one left', () => {
+    const { fixture, layout } = mountAtEnd();
+
+    layout.content = 700;
+    layout.top = 60;
+    fixture.componentRef.setInput('sessionId', 'session-b');
+    fixture.componentRef.setInput('messages', [message('b-1'), message('b-2', 'assistant', 'Other')]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(layout.top).toBe(500);
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+  });
+
+  it.each([
+    ['content that shrinks and grows back', { content: 700 }],
+    ['a transcript box that grows and shrinks back', { client: 320 }],
+  ])('keeps following through %s with a layout in between', (_name, change) => {
+    const { fixture, transcript, layout } = mountAtEnd();
+    const before = { content: layout.content, client: layout.client };
+
+    Object.assign(layout, change);
+    expect(transcript.scrollTop).toBe(800);
+    Object.assign(layout, before);
+    transcript.dispatchEvent(new Event('scroll'));
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+
+    layout.content = 1100;
+    triggerResize();
+    expect(layout.top).toBe(900);
+  });
+
+  it('leaves no empty room below content that stays shorter', () => {
+    const { fixture, transcript, layout } = mountAtEnd();
+
+    layout.content = 700;
+    triggerResize();
+
+    expect(transcript.scrollHeight).toBe(700);
+    expect(layout.top).toBe(500);
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+  });
+
+  it('holds the scroll range and turns scroll anchoring off only while following', () => {
+    const { fixture, transcript, layout } = mountAtEnd();
+    expect(transcript.classList.contains('[overflow-anchor:none]')).toBe(true);
+    // The box is positioned against the transcript, or it would not widen its range.
+    expect(transcript.classList.contains('relative')).toBe(true);
+
+    layout.top = 799;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(transcript.classList.contains('[overflow-anchor:none]')).toBe(false);
+    layout.content = 700;
+    expect(transcript.scrollHeight).toBe(700);
+
+    fixture.componentInstance.scrollToBottom();
+    fixture.detectChanges();
+    expect(transcript.classList.contains('[overflow-anchor:none]')).toBe(true);
+  });
+
+  it('neither scrolls nor holds the range once autoscroll is turned off', () => {
+    const { fixture, transcript, layout } = mountAtEnd();
+    fixture.componentRef.setInput('autoscroll', false);
+    fixture.detectChanges();
+
+    layout.content = 1100;
+    triggerResize();
+    expect(layout.top).toBe(800);
+    fixture.componentInstance.scrollToBottom();
+    layout.content = 700;
+    expect(transcript.scrollHeight).toBe(700);
+  });
+
+  it('does not resume when scroll anchoring moves a reader who is near the end', () => {
+    const { fixture, transcript, layout } = mountAtEnd();
+    layout.top = 790;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    // A chart above grows 30 px and the browser moves the position with it.
+    layout.content = 1030;
+    layout.top = 820;
+    triggerResize();
+    transcript.dispatchEvent(new Event('scroll'));
+
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+    expect(layout.top).toBe(820);
+  });
+
+  it('resumes on a downward move only within the threshold of the end', () => {
+    const { fixture, transcript, layout } = mountAtEnd();
+    const moveTo = (top: number): void => {
+      layout.top = top;
+      transcript.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+    };
+    moveTo(300);
+    moveTo(800 - 49);
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+    layout.content = 1001;
+    triggerResize();
+    expect(layout.top).toBe(751);
+
+    moveTo(801 - 48);
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+    layout.content = 1100;
+    triggerResize();
+    expect(layout.top).toBe(900);
+  });
+
+  it('follows new content in the frame of an input that moved nothing', () => {
+    const { transcript, layout } = mountAtEnd();
+    transcript.dispatchEvent(new WheelEvent('wheel', { deltaY: -1, bubbles: true }));
+
+    layout.content = 1100;
+    triggerResize();
+
+    expect(layout.top).toBe(900);
+  });
+
+  it('decides from the landing whether a scroll to a position follows', () => {
+    const { fixture, transcript, layout } = mountAtEnd();
+    const component = fixture.componentInstance;
+    const scrollTo = vi.fn();
+    Object.defineProperty(transcript, 'scrollTo', { value: scrollTo, configurable: true });
+
+    // A mark below the last screen: the end is already there, nothing moves and following goes on.
+    component.scrollToPosition(950, 'smooth');
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: 'smooth' });
+    expect(component.scrolledUp()).toBe(false);
+
+    // A small step back still follows, and its scroll event is not a move of the reader.
+    scrollTo.mockImplementationOnce(({ top }: ScrollToOptions) => (layout.top = top ?? 0));
+    component.scrollToPosition(770, 'smooth');
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 770, behavior: 'instant' });
+    transcript.dispatchEvent(new Event('scroll'));
+    expect(component.scrolledUp()).toBe(false);
+    layout.content = 1100;
+    triggerResize();
+    expect(layout.top).toBe(900);
+
+    // Far from the end it stops before the scroll starts: content growing meanwhile does not pin.
+    scrollTo.mockImplementationOnce(() => {
+      layout.content = 1200;
+      triggerResize();
+    });
+    component.scrollToPosition(100, 'smooth');
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 100, behavior: 'smooth' });
+    expect(component.scrolledUp()).toBe(true);
+    expect(layout.top).toBe(900);
+
+    component.unread.set(true);
+    component.scrollToPosition(980, 'smooth');
+    expect(component.scrolledUp()).toBe(false);
+    expect(component.unread()).toBe(false);
   });
 });

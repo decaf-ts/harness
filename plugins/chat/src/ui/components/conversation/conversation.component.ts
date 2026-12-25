@@ -101,10 +101,14 @@ export class DcfHarnessChatConversationComponent
   readonly transcript = viewChild<ElementRef<HTMLElement>>('transcript');
   /** Transcript content wrapper observed for late layout growth (charts, images, fonts). */
   private readonly transcriptContent = viewChild<ElementRef<HTMLElement>>('content');
+  /** Invisible box that keeps the scroll range from shrinking while the transcript follows. */
+  private readonly transcriptHold = viewChild<ElementRef<HTMLElement>>('hold');
   /** Whether the user has scrolled away from the bottom. */
   readonly scrolledUp = signal(false);
   /** Whether an assistant message arrived or grew while the reader was scrolled up. */
   readonly unread = signal(false);
+  /** Whether new content keeps the transcript at the end. */
+  protected readonly following = computed(() => this.autoscroll() && !this.scrolledUp());
   /** Whether the transcript should render its empty state. */
   readonly isEmpty = computed(() => this.messages().length === 0 && !this.running());
   readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`.trim());
@@ -115,17 +119,16 @@ export class DcfHarnessChatConversationComponent
     return this.scrollLabel() || 'component.agent.conversation.scroll_to_bottom';
   });
 
-  private scrollPending = false;
-  private readerIntent = false;
-  private intentFrame?: number;
+  /** Scroll to apply after the render: `open` lands at the end whatever the old position, `follow` only while following. */
+  private pendingScroll: 'open' | 'follow' | null = null;
   private previousIds = new Set<string>();
   private previousLast: AgentChatMessageView | null = null;
   private previousSessionId: string | null = null;
   private resizeObserver?: ResizeObserver;
-  private lastScrollHeight = 0;
-  private lastClientHeight = 0;
-  /** Top this component last wrote or acknowledged; content growth never changes it. */
+  /** Top this component last wrote or acknowledged; a difference from it is a move of the reader. */
   private knownTop = 0;
+  /** `scrollTop` that the scroll range is kept wide enough for; 0 while not following. */
+  private heldTop = 0;
 
   constructor() {
     effect(() => {
@@ -142,11 +145,12 @@ export class DcfHarnessChatConversationComponent
     });
   }
 
-  /** Applies a pending autoscroll after Angular renders new content. */
+  /** Applies the pending scroll after Angular renders new content. */
   ngAfterViewChecked(): void {
-    if (!this.scrollPending) return;
-    this.scrollPending = false;
-    this.pinToBottom();
+    const pending = this.pendingScroll;
+    this.pendingScroll = null;
+    if (pending === 'open') this.scrollToBottom();
+    else if (pending === 'follow') this.pinToBottom();
   }
 
   /** Starts watching the transcript content and the transcript box for size changes that happen after render. */
@@ -154,9 +158,6 @@ export class DcfHarnessChatConversationComponent
     const transcript = this.transcript()?.nativeElement;
     const content = this.transcriptContent()?.nativeElement;
     if (!transcript || !content || typeof ResizeObserver === 'undefined') return;
-    this.lastScrollHeight = transcript.scrollHeight;
-    this.lastClientHeight = transcript.clientHeight;
-    this.knownTop = transcript.scrollTop;
     this.resizeObserver = new ResizeObserver(() => this.handleTranscriptResize());
     this.resizeObserver.observe(content);
     this.resizeObserver.observe(transcript);
@@ -166,61 +167,26 @@ export class DcfHarnessChatConversationComponent
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
-    if (this.intentFrame !== undefined && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(this.intentFrame);
-    }
-    this.intentFrame = undefined;
-  }
-
-  /**
-   * Holds own writes for the rest of the frame while the reader's native input lands.
-   * @summary Wheel, touch, pointer and key input on the transcript can scroll it asynchronously;
-   * skipping own writes until the next animation frame keeps a one-pixel reader move from being
-   * overwritten before it can be sampled. The input alone never changes follow state.
-   * @return {void}
-   */
-  noteReaderIntent(): void {
-    if (this.readerIntent) return;
-    this.readerIntent = true;
-    const flush = (): void => {
-      this.intentFrame = undefined;
-      this.readerIntent = false;
-      if (this.scrollPending) {
-        this.scrollPending = false;
-        this.pinToBottom();
-      }
-    };
-    if (typeof requestAnimationFrame === 'function') {
-      this.intentFrame = requestAnimationFrame(flush);
-    } else {
-      setTimeout(flush, 0);
-    }
   }
 
   /**
    * Tracks whether the reader scrolled away from the bottom.
-   * @summary Follow state changes only when the reader moved the scrollport: a position is compared
-   * with the last known top, where content growth never moves the top and a shrink clamps it to the
-   * floor. An upward move stops following; a downward move resumes only when the reader is back
-   * within `scrollThreshold` of the end. Own writes and layout clamps never count as reader moves.
    * @param event - Scroll event of the transcript.
    * @return {void}
    */
   handleScroll(event: Event): void {
-    const element = event.target as HTMLElement;
-    if (!element) return;
-    this.observePosition(element);
+    this.observePosition(event.target as HTMLElement);
   }
 
   /** Scrolls the transcript to the newest message and resumes following. */
   scrollToBottom(): void {
     const element = this.transcript()?.nativeElement;
     if (!element) return;
-    this.scrollPending = false;
+    // A range no wider than the held one may be the box and not the content: measure without it.
+    if (this.floorOf(element) <= this.heldTop) this.holdRange(0);
     element.scrollTop = element.scrollHeight;
     this.knownTop = element.scrollTop;
-    this.scrolledUp.set(false);
-    this.unread.set(false);
+    this.resumeFollowing(element);
   }
 
   /**
@@ -234,14 +200,24 @@ export class DcfHarnessChatConversationComponent
   }
 
   /**
-   * @description Releases following before a caller owns the scroll position
-   * @summary Used by the turn navigation rail: a rail jump scrolls the transcript itself and must
-   * not be pinned back by streaming growth. Growth seen afterwards raises the unread mark as usual.
+   * @description Scrolls the transcript to a position chosen outside it, such as a mark of the navigation rail
+   * @summary The landing decides: within `scrollThreshold` of the end the transcript follows, anywhere
+   * else it stops before the scroll starts, so growing content cannot cancel the scroll. A small step
+   * back that still follows is immediate, because an animated one would read as the reader moving up.
+   * @param {number} top - Wanted `scrollTop`; limited to the scroll range.
+   * @param {ScrollBehavior} behavior - Behavior of the scroll.
    * @return {void}
    */
-  releaseFollowing(): void {
-    this.scrollPending = false;
-    this.scrolledUp.set(true);
+  scrollToPosition(top: number, behavior: ScrollBehavior): void {
+    const element = this.transcript()?.nativeElement;
+    if (!element) return;
+    const floor = this.floorOf(element);
+    const target = Math.min(Math.max(0, top), floor);
+    const follows = floor - target <= this.scrollThreshold();
+    if (follows) this.resumeFollowing(element);
+    else this.stopFollowing();
+    element.scrollTo({ top: target, behavior: follows && target < element.scrollTop ? 'instant' : behavior });
+    this.knownTop = element.scrollTop;
   }
 
   /**
@@ -272,15 +248,15 @@ export class DcfHarnessChatConversationComponent
     if (initial || sessionChanged || noSurvivor) {
       this.scrolledUp.set(false);
       this.unread.set(false);
-      if (autoscroll) this.scrollPending = true;
+      if (autoscroll) this.pendingScroll = 'open';
     } else {
       const last = messages[messages.length - 1];
       const grown = last?.role === 'assistant' && this.assistantGrew(last, previousLast);
       if (grown) {
         if (this.scrolledUp()) this.unread.set(true);
-        else if (autoscroll) this.scrollPending = true;
+        else if (autoscroll) this.pendingScroll ??= 'follow';
       } else if (!this.scrolledUp() && running && autoscroll) {
-        this.scrollPending = true;
+        this.pendingScroll ??= 'follow';
       }
     }
     this.previousIds = new Set(messages.map((message) => message.id));
@@ -297,68 +273,84 @@ export class DcfHarnessChatConversationComponent
   }
 
   /**
-   * Attributes the current scroll position to the reader or to our own write/clamp.
-   * @summary Mirrors the DSH rule: the previous top is clamped to the current floor, so a
-   * shrink's clamp matches it and a growth leaves the top untouched; only a reader moved the
-   * position when it differs by more than a fraction of a pixel. An upward move always stops
-   * following; a downward move resumes only within `scrollThreshold` of the end.
+   * Attributes the current scroll position to the reader or to the layout.
+   * @summary The last known top, limited to the current floor, is where the transcript is when nobody
+   * moved it: growth leaves the top alone and a lasting shrink limits it to the floor. Two layout
+   * effects would break that comparison and are kept out while following: scroll anchoring is off, and
+   * the held range stops a change that is undone before the next frame (a chart measuring itself, the
+   * composer fitting its height) from pulling the top up in between. An upward move stops following, by
+   * one pixel too; a downward one resumes within `scrollThreshold` of the end.
    * @param element - Scroll element of the transcript.
-   * @return {boolean} whether the position changed and following now applies.
+   * @return {void}
    */
-  private observePosition(element: HTMLElement): boolean {
-    const floor = Math.max(0, element.scrollHeight - element.clientHeight);
-    const rawTop = element.scrollTop;
-    const top = Math.min(Math.max(0, rawTop), floor);
-    const known = Math.min(Math.max(0, this.knownTop), floor);
-    if (Math.abs(top - known) <= READER_MOVE_EPSILON) return !this.scrolledUp();
-    const movedUp = top < known - READER_MOVE_EPSILON;
-    this.knownTop = rawTop;
-    if (movedUp) {
-      this.scrolledUp.set(true);
-    } else if (floor - top <= this.scrollThreshold()) {
-      this.scrolledUp.set(false);
-      this.unread.set(false);
-    }
-    return !this.scrolledUp();
+  private observePosition(element: HTMLElement): void {
+    const floor = this.floorOf(element);
+    const top = element.scrollTop;
+    const moved = Math.min(top, floor) - Math.min(this.knownTop, floor);
+    if (Math.abs(moved) <= READER_MOVE_EPSILON) return;
+    this.knownTop = top;
+    if (moved < 0) this.stopFollowing();
+    else if (floor - top <= this.scrollThreshold()) this.resumeFollowing(element);
+  }
+
+  /** Largest `scrollTop` of the transcript. */
+  private floorOf(element: HTMLElement): number {
+    return Math.max(0, element.scrollHeight - element.clientHeight);
+  }
+
+  /** Follows the end from the current position and clears the unread mark. */
+  private resumeFollowing(element: HTMLElement): void {
+    this.scrolledUp.set(false);
+    this.unread.set(false);
+    if (this.following()) this.holdRange(this.floorOf(element));
+  }
+
+  /** Leaves the position to the reader. */
+  private stopFollowing(): void {
+    this.scrolledUp.set(true);
+    this.holdRange(0);
   }
 
   /**
-   * Keeps a following transcript at the end after content or box growth.
-   * @summary Samples the reader position before writing: a reader who moved during streaming stops
-   * following even when the scroll event arrived after the growth. A scrolled-up reader is never
-   * moved and never marked here.
+   * Keeps the scroll range wide enough for one `scrollTop`, whatever the content and the box do.
+   * @param top - `scrollTop` to keep reachable; 0 releases the range.
+   * @return {void}
+   */
+  private holdRange(top: number): void {
+    const hold = this.transcriptHold()?.nativeElement;
+    if (!hold || top === this.heldTop) return;
+    this.heldTop = top;
+    hold.style.height = top ? `calc(100% + ${top}px)` : '';
+  }
+
+  /**
+   * Keeps a following transcript at the end after new content.
+   * @summary Reads the position before writing: a reader who moved stops following even when the scroll
+   * event did not arrive yet.
    * @return {void}
    */
   private pinToBottom(): void {
-    if (!this.autoscroll()) return;
     const transcript = this.transcript()?.nativeElement;
     if (!transcript) return;
-    if (this.readerIntent) {
-      this.scrollPending = true;
-      return;
-    }
-    if (!this.observePosition(transcript) || this.scrolledUp()) return;
-    this.scrollToBottom();
+    if (this.following()) this.observePosition(transcript);
+    if (this.following()) this.scrollToBottom();
   }
 
   /**
-   * Keeps a following transcript at the end on late layout changes.
-   * @summary Content growth or shrinks (charts, images, fonts) and a shorter transcript box
-   * (approval card, taller composer) scroll back to the end while following. A scrolled-up reader
-   * is never moved and is never marked here.
+   * Handles a size change of the content or of the transcript box after layout.
+   * @summary Growth or shrink (charts, images, fonts) and a shorter box (approval card, taller composer)
+   * keep a following transcript at the end. Otherwise the position stays, and what scroll anchoring moved
+   * is acknowledged: the scroll event of a reader comes before the layout of its frame, so a difference
+   * found here is not a move of the reader.
    * @return {void}
    */
   private handleTranscriptResize(): void {
-    const transcript = this.transcript()?.nativeElement;
-    if (!transcript) return;
-    const height = transcript.scrollHeight;
-    const client = transcript.clientHeight;
-    const changed = height !== this.lastScrollHeight || client !== this.lastClientHeight;
-    this.lastScrollHeight = height;
-    this.lastClientHeight = client;
-    if (!changed) return;
-    if (this.scrolledUp()) return;
-    this.pinToBottom();
+    if (this.following()) {
+      this.pinToBottom();
+      return;
+    }
+    this.holdRange(0);
+    this.knownTop = this.transcript()?.nativeElement.scrollTop ?? 0;
   }
 
   /** Emits and saves the transcript as markdown. */
