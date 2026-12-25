@@ -518,6 +518,42 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
         expect(items.some((item) => item.type === "agentic/run-end")).toBe(true);
         const seqs = items.map((item) => item.seq).filter((seq): seq is number => typeof seq === "number");
         expect(new Set(seqs).size).toBe(seqs.length);
+        const service = await libService<{
+          streamFrom(
+            runId: string,
+            after: number | undefined
+          ): {
+            subscribe(observer: {
+              next: (frame: Record<string, any>) => void;
+              error: (error: unknown) => void;
+              complete: () => void;
+            }): { unsubscribe(): void };
+          };
+        }>("harness-agentic-runs");
+        const cursor = Math.min(...seqs);
+        const replayed: Array<Record<string, any>> = [];
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("agentic streamFrom did not complete")), 5_000);
+          service.streamFrom(runId, cursor).subscribe({
+            next: (frame) => replayed.push(frame),
+            error: (error) => {
+              clearTimeout(timer);
+              reject(error);
+            },
+            complete: () => {
+              clearTimeout(timer);
+              resolve();
+            },
+          });
+        });
+        expect(replayed[0]?.type).toBe("agentic/state");
+        expect(
+          replayed
+            .filter((frame) => typeof frame.seq === "number")
+            .every((frame) => Number(frame.seq) > cursor),
+          "the agentic source replays only orders after its cursor"
+        ).toBe(true);
+        expect(replayed.some((frame) => frame.type === "agentic/run-end")).toBe(true);
       } finally {
         handle.close();
       }
@@ -601,6 +637,7 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
       const rec = recorder<unknown>();
       const handle = stream.open(params, rec.sink);
       await expect(handle.ready).rejects.toMatchObject({ code });
+      expect(rec.ended).toHaveLength(1);
       expect(rec.ended[0]?.code).toBe(code);
     };
     const git = tab.injector.get(DcfHarnessGitChangesStream);
@@ -613,6 +650,9 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     await codeOf(view, { viewId: "v".repeat(129) }, 410);
     const workflow = tab.injector.get(DcfHarnessWorkflowRunStream);
     await codeOf(workflow, {}, 400);
+    await codeOf(workflow, { runId: "missing-workflow-run" }, 404);
+    const agentic = tab.injector.get(DcfHarnessAgenticRunStream);
+    await codeOf(agentic, { runId: "missing-agentic-run" }, 404);
   });
 
   it("a reopened workflow run and agentic run follow from after, each order once", async () => {

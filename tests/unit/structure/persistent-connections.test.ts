@@ -6,6 +6,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -154,6 +155,29 @@ function codeOf(file: string): string {
     .replace(/^\s*\/\/.*$/gm, "");
 }
 
+/** Whether a TypeScript source declares a class extending `DcfHarnessLiveStream`, by AST. */
+function declaresLiveStream(source: string, fileName = "sample.ts"): boolean {
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (found) return;
+    if (ts.isClassDeclaration(node) && node.name) {
+      const extendsBase = node.heritageClauses?.some(
+        (clause) =>
+          clause.token === ts.SyntaxKind.ExtendsKeyword &&
+          clause.types.some((type) => type.expression.getText(file) === "DcfHarnessLiveStream")
+      );
+      if (extendsBase) {
+        found = true;
+        return;
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
 /** Files of a list whose code matches, relative to the repository. */
 function matching(files: string[], pattern: RegExp): string[] {
   return files.filter((file) => pattern.test(codeOf(file))).map((file) => relative(ROOT, file)).sort();
@@ -218,6 +242,12 @@ describe("one live channel", () => {
     expect(matching(client, BROWSER_SOCKET_NAMES)).toEqual([LIVE_SERVICE]);
   });
 
+  it("exempts only a class declaration extending DcfHarnessLiveStream, not a comment or a string", () => {
+    expect(declaresLiveStream("// class X extends DcfHarnessLiveStream {}\nconst x = 1;")).toBe(false);
+    expect(declaresLiveStream('const x = "class X extends DcfHarnessLiveStream {";')).toBe(false);
+    expect(declaresLiveStream("export class X extends DcfHarnessLiveStream<P, D> { protected openSse() {} }")).toBe(true);
+  });
+
   it("only the live folder of the server imports ws, a default import included", () => {
     const found = matching(server, WS_IMPORT);
     expect(found.length).toBeGreaterThan(0);
@@ -253,9 +283,7 @@ describe("one live channel", () => {
     const openers = client.filter(opensStream).map((file) => relative(ROOT, file));
     // A DcfHarnessLiveStream class opens its own event stream only inside `openSse`, the legacy
     // carrier while LIVE_TRANSPORT is "sse"; phase 5 removes it with the class.
-    const legacy = openers.filter(
-      (file) => !readFileSync(join(ROOT, file), "utf8").includes("extends DcfHarnessLiveStream")
-    );
+    const legacy = openers.filter((file) => !declaresLiveStream(readFileSync(join(ROOT, file), "utf8"), file));
     expect(legacy.filter((file) => file !== LIVE_SERVICE).sort()).toEqual([...OLD_CLIENT_STREAMS].sort());
   });
 
