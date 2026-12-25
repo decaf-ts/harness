@@ -1,8 +1,17 @@
+import { join, relative, resolve } from "node:path";
 import {
   DEFAULT_FILE_SYSTEM_LIMITS,
+  FileSystemError,
   FileSystemService,
+  isPathInside,
+  realTarget,
   type FsEditResult,
 } from "../FileSystemService";
+import {
+  attachmentPathAccess,
+  attachmentSessionRoot,
+  isInsideAttachmentRoot,
+} from "../../attachment/paths";
 import type { SandboxPolicyResolver } from "../SandboxPolicy";
 import { assertSandboxWrite } from "../sandboxWrite";
 import { sessionSecrets } from "../../interaction/SessionSecretService";
@@ -42,6 +51,11 @@ export interface FsToolConfig {
   maxReadBytes?: number;
   maxWriteBytes?: number;
   /**
+   * @description Root of stored attachments; each conversation reads only its
+   * own read-only view below it. Defaults to `<workspace>/.harness/attachments`.
+   */
+  attachmentsRoot?: string;
+  /**
    * @description Optional sandbox resolver; when omitted the tool uses the
    * configured `harness-sandbox-policy` singleton from a booted bundle.
    */
@@ -66,6 +80,58 @@ function serviceFor(config: FsToolConfig): FileSystemService {
     maxWriteBytes:
       config.maxWriteBytes ?? DEFAULT_FS_TOOL_CONFIG.maxWriteBytes,
   });
+}
+
+export function attachmentsRootOf(config: FsToolConfig, workspaceRoot: string): string {
+  return resolve(config.attachmentsRoot ?? join(workspaceRoot, ".harness", "attachments"));
+}
+
+/**
+ * Resolves one requested read path under the attachment policy: only the
+ * conversation's own read-only view is reachable, never the raw blob store or
+ * another conversation's view. Returns the service root and path to read.
+ */
+function resolvableReadTarget(
+  config: FsToolConfig,
+  context: ToolExecutionContext,
+  requested: string
+): { workspaceRoot: string; requested: string } {
+  const workspaceRoot = context.workspaceRoot || config.workspaceRoot;
+  const root = attachmentsRootOf(config, workspaceRoot);
+  const target = resolve(workspaceRoot, requested);
+  const access = attachmentPathAccess(root, context.sessionId, target);
+  if (access === "deny") {
+    throw new FileSystemError(
+      "FS_ATTACHMENT_FORBIDDEN",
+      `Attachment path "${requested}" is not readable from this conversation`,
+      { path: target, root },
+      403
+    );
+  }
+  if (access === "own" && !isPathInside(workspaceRoot, target)) {
+    const sessionRoot = attachmentSessionRoot(root, context.sessionId);
+    return { workspaceRoot: sessionRoot, requested: relative(sessionRoot, target) };
+  }
+  return { workspaceRoot, requested };
+}
+
+export async function assertAttachmentWritable(
+  config: FsToolConfig,
+  workspaceRoot: string,
+  requested: string,
+  target: string
+): Promise<void> {
+  const root = attachmentsRootOf(config, workspaceRoot);
+  const realRoot = await realTarget(root).catch(() => root);
+  const real = await realTarget(target).catch(() => target);
+  if (isInsideAttachmentRoot(root, target) || isInsideAttachmentRoot(realRoot, real)) {
+    throw new FileSystemError(
+      "FS_ATTACHMENT_READ_ONLY",
+      `"${requested}" is a read-only attachment and cannot be changed`,
+      { path: target, root },
+      403
+    );
+  }
 }
 
 const FS_READ_PARAMETERS: JsonSchema = {
@@ -248,11 +314,13 @@ export class FsReadTool extends Tool {
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
+    const requested = String(args.path ?? "");
+    const readTarget = resolvableReadTarget(this.config, context, requested);
     const service = serviceFor({
       ...this.config,
-      workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
+      workspaceRoot: readTarget.workspaceRoot,
     });
-    const result = await service.read(String(args.path ?? ""), {
+    const result = await service.read(readTarget.requested, {
       offset: args.offset,
       limit: args.limit,
     });
@@ -352,6 +420,7 @@ export class FsWriteTool extends Tool {
       workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
     });
     const target = service.resolve(requested);
+    await assertAttachmentWritable(this.config, service.workspaceRoot, requested, target);
     const checked = await assertSandboxWrite(
       this.sandbox,
       {
@@ -418,11 +487,13 @@ export class FsListTool extends Tool {
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
+    const requested = String(args.path ?? ".");
+    const readTarget = resolvableReadTarget(this.config, context, requested);
     const service = serviceFor({
       ...this.config,
-      workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
+      workspaceRoot: readTarget.workspaceRoot,
     });
-    const result = await service.list(String(args.path ?? "."), {
+    const result = await service.list(readTarget.requested, {
       depth: args.depth,
     });
     const content = result.entries
@@ -491,11 +562,13 @@ export class FsMetaTool extends Tool {
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
+    const requested = String(args.path ?? "");
+    const readTarget = resolvableReadTarget(this.config, context, requested);
     const service = serviceFor({
       ...this.config,
-      workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
+      workspaceRoot: readTarget.workspaceRoot,
     });
-    const meta = await service.meta(String(args.path ?? ""));
+    const meta = await service.meta(readTarget.requested);
     return {
       content: JSON.stringify({
         path: meta.relativePath,
@@ -570,6 +643,7 @@ export class FsEditTool extends Tool {
       workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
     });
     const target = service.resolve(requested);
+    await assertAttachmentWritable(this.config, service.workspaceRoot, requested, target);
     const checked = await assertSandboxWrite(
       this.sandbox,
       {

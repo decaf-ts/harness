@@ -18,13 +18,48 @@ export interface DurableAttachmentBlock extends Record<string, any> {
 }
 
 /**
+ * Largest textual attachment sent inline in a provider request. A larger
+ * textual file is delivered as a read-only path handle like every other file.
+ * @const INLINE_TEXT_ATTACHMENT_MAX_BYTES
+ * @category Attachment
+ */
+export const INLINE_TEXT_ATTACHMENT_MAX_BYTES = 32 * 1024;
+
+/**
  * Options of {@link resolveRequestAttachments}.
  */
 export interface ResolveAttachmentOptions {
   /** `false` for a model that declares `vision: false`; images become text placeholders. */
   acceptImages?: boolean;
+  /** `false` for a model that cannot call file tools; its file handle says so honestly. */
+  hasFileTools?: boolean;
+  /** Resolves the read-only path of one stored file, or undefined when unavailable. */
+  readablePath?: (
+    reference: AttachmentReference
+  ) => Promise<string | undefined> | string | undefined;
   /** Reads the stored bytes of one attachment; rejects when it is missing or not owned. */
   read: (id: string) => Promise<AttachmentContent>;
+}
+
+/**
+ * Per-turn cache of attachment reads and readable paths, shared by every
+ * provider request of one turn so a stored file is read once, not per step.
+ * @interface AttachmentTurnCache
+ * @category Attachment
+ */
+export interface AttachmentTurnCache {
+  readonly content: Map<string, Promise<AttachmentContent>>;
+  readonly paths: Map<string, Promise<string | undefined>>;
+}
+
+/**
+ * @description Create an empty per-turn attachment cache
+ * @return {AttachmentTurnCache} a fresh cache for one turn.
+ * @function createAttachmentTurnCache
+ * @category Attachment
+ */
+export function createAttachmentTurnCache(): AttachmentTurnCache {
+  return { content: new Map(), paths: new Map() };
 }
 
 /**
@@ -124,32 +159,72 @@ export function textOnlyImageText(reference: AttachmentReference): string {
 }
 
 /**
- * Text sent in place of a file whose kind cannot be read as text.
- * @summary Tells the model the file was uploaded but its contents are not in
- * the message, so it reports the limitation instead of inventing a reading.
+ * Model-facing handle of one stored non-image file.
+ * @summary Names the file, its content type, size and digest and points the
+ * model at the read-only copy when a readable path exists and the model has
+ * file tools. Without a path or file tools it says so honestly, as the
+ * reference does, so the model reports the limitation instead of pretending.
  * @param {AttachmentReference} reference - the stored file reference.
- * @return {string} deterministic handle text with name, type, size and digest.
+ * @param {string | undefined} readonlyPath - read-only path of the stored copy, when resolvable.
+ * @param {boolean} [hasFileTools=true] - whether the model can call file tools.
+ * @return {string} deterministic handle text.
+ * @function fileHandleText
+ * @category Attachment
+ */
+export function fileHandleText(
+  reference: AttachmentReference,
+  readonlyPath: string | undefined,
+  hasFileTools = true
+): string {
+  const identity = `File ${JSON.stringify(filenameOf(reference))} (${contentTypeOf(reference)}, ${sizeOf(reference)} bytes, sha256:${digestOf(reference)})`;
+  if (!hasFileTools) {
+    return `[${identity} was uploaded, but this model has no file tools to read a saved path. Report that limitation to the user if its contents are needed; do not claim to have read it.]`;
+  }
+  if (!readonlyPath) {
+    return `[${identity} was uploaded, but no readable path is available for its contents. Report that limitation to the user if its contents are needed; do not claim to have read it.]`;
+  }
+  return `[${identity}: verbatim read-only copy saved at ${JSON.stringify(readonlyPath)}. Read that path with your file tools when its contents are needed; copy it to a writable location before modifying it.]`;
+}
+
+/**
+ * Text sent in place of a file whose kind cannot be read as text.
+ * @param {AttachmentReference} reference - the stored file reference.
+ * @return {string} deterministic unavailability text with name, type, size and digest.
  * @function unreadableFileText
  * @category Attachment
  */
 export function unreadableFileText(reference: AttachmentReference): string {
-  return `[File ${JSON.stringify(filenameOf(reference))} (${contentTypeOf(reference)}, ${sizeOf(reference)} bytes, sha256:${digestOf(reference)}) was uploaded, but its contents cannot be read in this message. Report that limitation to the user if its contents are needed; do not claim to have read it.]`;
+  return fileHandleText(reference, undefined, true);
 }
 
 function missingAttachmentText(reference: AttachmentReference): string {
   return `[Attachment ${JSON.stringify(filenameOf(reference))} could not be loaded for this request.]`;
 }
 
+async function readablePathOf(
+  reference: AttachmentReference,
+  resolver: ResolveAttachmentOptions["readablePath"]
+): Promise<string | undefined> {
+  if (!resolver) return undefined;
+  try {
+    return await resolver(reference);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Expand the durable attachment blocks of a transcript for one provider request.
  * @summary Copies each message that cites an attachment; other messages keep the
  * same reference. An image becomes an `image_url` data URL block, or the
- * text-only placeholder when `acceptImages` is `false`. A textual file becomes a
- * text block with its content; any other file becomes a deterministic handle
- * naming the file and saying its contents cannot be read. A block whose bytes
- * cannot be read becomes a text placeholder instead of being dropped.
+ * text-only placeholder when `acceptImages` is `false`. A textual file of at
+ * most {@link INLINE_TEXT_ATTACHMENT_MAX_BYTES} becomes a text block with its
+ * content; a larger textual file and every other file become a deterministic
+ * handle naming the file and its read-only path, or an honest note when no path
+ * or no file tools exist. A block whose bytes cannot be read becomes a text
+ * placeholder instead of being dropped.
  * @param {readonly LlmMessage[]} messages - derived transcript with durable references.
- * @param {ResolveAttachmentOptions} options - image capability and byte reader.
+ * @param {ResolveAttachmentOptions} options - image capability, file-tool capability, path resolver and byte reader.
  * @return {Promise<LlmMessage[]>} the transcript ready for provider serialization.
  * @function resolveRequestAttachments
  * @category Attachment
@@ -160,6 +235,7 @@ export async function resolveRequestAttachments(
 ): Promise<LlmMessage[]> {
   if (!hasDurableAttachmentBlocks(messages)) return [...messages];
   const acceptImages = options.acceptImages !== false;
+  const hasFileTools = options.hasFileTools !== false;
   return Promise.all(
     messages.map(async (message) => {
       const content = message.content;
@@ -181,17 +257,16 @@ export async function resolveRequestAttachments(
           blocks.push({ type: "text", text: textOnlyImageText(reference) });
           continue;
         }
-        let resolved: AttachmentContent;
-        try {
-          resolved = await options.read(reference.id);
-        } catch {
-          blocks.push({ type: "text", text: missingAttachmentText(reference) });
-          continue;
-        }
-        const view = resolved.attachment;
-        const contentType =
-          view.contentType || contentTypeOf(reference);
-        if (isImage || contentType.startsWith("image/")) {
+        if (isImage) {
+          let resolved: AttachmentContent;
+          try {
+            resolved = await options.read(reference.id);
+          } catch {
+            blocks.push({ type: "text", text: missingAttachmentText(reference) });
+            continue;
+          }
+          const view = resolved.attachment;
+          const contentType = view.contentType || contentTypeOf(reference);
           if (!acceptImages) {
             blocks.push({ type: "text", text: textOnlyImageText(reference) });
             continue;
@@ -206,16 +281,42 @@ export async function resolveRequestAttachments(
           });
           continue;
         }
-        if (isTextualAttachmentContentType(contentType)) {
-          blocks.push({
-            type: "text",
-            text: `Attachment ${view.filename || filenameOf(reference)}:\n${resolved.data.toString(
+        const referenceContentType = contentTypeOf(reference);
+        const referenceSize = sizeOf(reference);
+        let inlineText: string | undefined;
+        if (
+          isTextualAttachmentContentType(referenceContentType) &&
+          referenceSize <= INLINE_TEXT_ATTACHMENT_MAX_BYTES
+        ) {
+          let resolved: AttachmentContent;
+          try {
+            resolved = await options.read(reference.id);
+          } catch {
+            blocks.push({ type: "text", text: missingAttachmentText(reference) });
+            continue;
+          }
+          const contentType =
+            resolved.attachment.contentType || referenceContentType;
+          if (
+            isTextualAttachmentContentType(contentType) &&
+            resolved.data.length <= INLINE_TEXT_ATTACHMENT_MAX_BYTES
+          ) {
+            inlineText = `Attachment ${resolved.attachment.filename || filenameOf(reference)}:\n${resolved.data.toString(
               "utf8"
-            )}`,
-          });
+            )}`;
+          }
+        }
+        if (inlineText !== undefined) {
+          blocks.push({ type: "text", text: inlineText });
           continue;
         }
-        blocks.push({ type: "text", text: unreadableFileText(reference) });
+        const readonlyPath = hasFileTools
+          ? await readablePathOf(reference, options.readablePath)
+          : undefined;
+        blocks.push({
+          type: "text",
+          text: fileHandleText(reference, readonlyPath, hasFileTools),
+        });
       }
       return { ...message, content: blocks };
     })

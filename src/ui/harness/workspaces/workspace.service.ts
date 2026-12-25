@@ -57,7 +57,7 @@ import type {
   WorkspaceEventStream,
   WorkspaceSummary,
 } from './workspace-api';
-import { clearQueue, loadQueue, saveQueue } from './workspace-queue-state';
+import { clearQueue, loadQueue, queuedAttachmentUsable, saveQueue } from './workspace-queue-state';
 import { clearFastMode, loadFastMode, moveFastMode, saveFastMode } from './workspace-fast-state';
 import type { WorkspaceQueuedMessage } from './workspace-queue-state';
 import {
@@ -2079,10 +2079,22 @@ export class WorkspaceService {
     const busy = this.sends.has(key) || this.chat.running() || kind === 'loading' || kind === 'following';
     // Behind what already waits, so the order is kept.
     if (busy || this.queued().length > 0) {
+      let queuedAttachments = attachments;
+      if (
+        attachments.some((attachment) => !attachment.attachmentId) &&
+        typeof this.chat.uploadAttachments === 'function'
+      ) {
+        try {
+          queuedAttachments = await this.chat.uploadAttachments(attachments);
+        } catch (error) {
+          this.chat.error.set(errorMessageOf(error));
+          throw error;
+        }
+      }
       const entry: WorkspaceQueuedMessage = {
         id: `queued:${++this.queuedSequence}`,
         text: message,
-        attachments,
+        attachments: queuedAttachments,
         ...(this.modelSelection() ? { modelSelection: this.modelSelection() } : {}),
       };
       const next = interrupt ? [entry, ...this.queued()] : [...this.queued(), entry];
@@ -2534,20 +2546,37 @@ export class WorkspaceService {
   private flushQueued(): void {
     const { kind } = this.current();
     if (this.sends.has(this.sendKey()) || this.chat.running() || kind === 'loading' || kind === 'following') return;
-    const current = this.queued();
-    const [next, ...rest] = current;
-    if (!next) return;
+    const current = [...this.queued()];
+    if (!current.length) return;
     const sessionId = this.queuedSessionId ?? this.activeSessionId();
-    this.queued.set(rest);
-    this.persistQueue(sessionId, rest);
-    const selection = next.modelSelection ?? this.modelSelection();
-    this.rememberModel(selection);
-    void this.chat.send(next.text, next.attachments, [], selection).catch((error) => {
-      // The message stays queued for another try; the reason is shown.
-      this.queued.update((queued) => [next, ...queued.filter((entry) => entry.id !== next.id)]);
-      this.persistQueue(sessionId, this.queued());
-      this.chat.error.set(errorMessageOf(error));
-    });
+    while (current.length > 0) {
+      const next = current[0]!;
+      const attachments = next.attachments.filter(queuedAttachmentUsable);
+      const lost = attachments.length !== next.attachments.length;
+      if (lost) {
+        this.chat.error.set(
+          this.translate.instant('harness.workspace.composer.queueAttachmentsUnavailable')
+        );
+      }
+      current.shift();
+      if (!next.text.trim() && attachments.length === 0) {
+        continue;
+      }
+      this.queued.set(current);
+      this.persistQueue(sessionId, current);
+      const selection = next.modelSelection ?? this.modelSelection();
+      this.rememberModel(selection);
+      void this.chat.send(next.text, attachments, [], selection).catch((error) => {
+        // The message stays queued for another try; the reason is shown.
+        const kept = { ...next, attachments };
+        this.queued.update((queued) => [kept, ...queued.filter((entry) => entry.id !== next.id)]);
+        this.persistQueue(sessionId, this.queued());
+        this.chat.error.set(errorMessageOf(error));
+      });
+      return;
+    }
+    this.queued.set(current);
+    this.persistQueue(sessionId, current);
   }
 
   private async openSessionInternal(

@@ -114,6 +114,7 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
             files_label: 'Attach files',
             paste_hint: 'Drop or paste files here',
             invalid_type: 'Some files are not supported.',
+            invalid_size: 'File is too large.',
             drop_title: 'Drop files to attach',
             drop_hint: 'Images and text files only',
           },
@@ -213,14 +214,21 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     expect(fixture.componentInstance.rejectedCount()).toBe(0);
   });
 
-  it('rejects files above maxSize', () => {
+  it('rejects files above maxSize with the size message', () => {
     const fixture = mount({ maxSize: 10 });
     const rejected: AgentChatAttachmentRejection[][] = [];
+    const errors: string[] = [];
     fixture.componentInstance.rejected.subscribe((items) => rejected.push(items));
+    fixture.componentInstance.error.subscribe((key) => errors.push(key));
 
     fixture.componentInstance.processFiles([makeFile('big.txt', 'text/plain', 11)]);
+    fixture.detectChanges();
 
     expect(rejected[0][0].reason).toBe('size');
+    expect(errors).toEqual(['component.agent.attachment_input.invalid_size']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-slot="error"]')?.textContent
+    ).toContain('File is too large.');
   });
 
   it('honours explicit MIME and extension patterns', () => {
@@ -349,6 +357,32 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     fixture.componentRef.setInput('globalPaste', true);
     fixture.detectChanges();
     document.dispatchEvent(pasteEvent(outside, [file]));
+    expect(accepted).toEqual([[file]]);
+  });
+
+  it('ignores a global file paste in another field, a dialog, the terminal or the Files editor', () => {
+    const fixture = mount({ globalPaste: true });
+    const accepted: File[][] = [];
+    fixture.componentInstance.filesSelected.subscribe((files) => accepted.push(files));
+    const file = makeFile('pasted.png', 'image/png');
+    const input = document.createElement('input');
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const dialogChild = document.createElement('span');
+    dialog.append(dialogChild);
+    const terminal = document.createElement('ngx-decaf-harness-terminal');
+    const terminalChild = document.createElement('textarea');
+    terminal.append(terminalChild);
+    const editor = document.createElement('ngx-decaf-harness-file-editor');
+    const editorChild = document.createElement('div');
+    editor.append(editorChild);
+
+    for (const target of [input, dialogChild, terminalChild, editorChild]) {
+      document.dispatchEvent(pasteEvent(target, [file]));
+    }
+    expect(accepted).toEqual([]);
+
+    document.dispatchEvent(pasteEvent(document.createElement('div'), [file]));
     expect(accepted).toEqual([[file]]);
   });
 

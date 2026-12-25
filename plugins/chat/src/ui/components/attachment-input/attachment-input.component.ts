@@ -44,6 +44,29 @@ const DEFAULT_ACCEPT = [
   '.pdf',
 ];
 
+const GLOBAL_PASTE_EXCLUDED = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable=""]',
+  '[contenteditable="true"]',
+  '[role="textbox"]',
+  'dialog',
+  '[role="dialog"]',
+  '[aria-modal="true"]',
+  'ion-modal',
+  'ion-popover',
+  'ngx-decaf-harness-terminal',
+  '[data-testid="terminal"]',
+  '.xterm',
+  'ngx-decaf-harness-file-editor',
+  '[data-testid="workspace-files-document"]',
+  '[data-testid="workspace-files-editor-bar"]',
+  '[data-testid="harness-file-preview-surface"]',
+  '.cm-editor',
+  '.monaco-editor',
+].join(', ');
+
 /** Validated file intake for the chat composer, including paste and drag/drop. */
 @Dynamic()
 @Component({
@@ -82,6 +105,8 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
   readonly error = output<string>();
   readonly dragging = signal(false);
   readonly rejectedCount = signal(0);
+  /** Why the last rejected selection was refused, so its message is specific. */
+  readonly rejectedReason = signal<AgentChatAttachmentRejection['reason'] | null>(null);
   readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`.trim());
   readonly acceptAttr = computed(() => this.accept().join(','));
 
@@ -155,11 +180,30 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
   onPaste(event: ClipboardEvent): void {
     if (this.disabled()) return;
     const target = event.target as Node | null;
-    if ((!target || !this.host.nativeElement.contains(target)) && !this.globalPaste()) return;
+    const insideHost = !!target && this.host.nativeElement.contains(target);
+    if (!insideHost) {
+      if (!this.globalPaste()) return;
+      if (this.pasteBlockedByTarget(target)) return;
+    }
     const files = event.clipboardData?.files ?? null;
     if (!files?.length) return;
     event.preventDefault();
     this.processFiles(files);
+  }
+
+  /** Whether a document-level file paste belongs to another control, dialog, terminal or editor. */
+  private pasteBlockedByTarget(target: Node | null): boolean {
+    if (!(target instanceof Element)) return false;
+    return (
+      target.closest(GLOBAL_PASTE_EXCLUDED) !== null
+    );
+  }
+
+  /** Translation key of the current rejection alert. */
+  rejectionMessageKey(): string {
+    return this.rejectedReason() === 'size'
+      ? 'component.agent.attachment_input.invalid_size'
+      : this.errorKey;
   }
 
   processFiles(files: FileList | File[] | null): void {
@@ -176,8 +220,16 @@ export class DcfHarnessChatAttachmentInputComponent implements IDecafComponent, 
     this.rejectedCount.set(rejected.length);
     if (accepted.length) this.filesSelected.emit(accepted);
     if (rejected.length) {
+      const reason = rejected.some((entry) => entry.reason === 'size') ? 'size' : 'mime';
+      this.rejectedReason.set(reason);
+      const key =
+        reason === 'size'
+          ? 'component.agent.attachment_input.invalid_size'
+          : this.errorKey;
       this.rejected.emit(rejected);
-      this.error.emit(this.errorKey);
+      this.error.emit(key);
+    } else {
+      this.rejectedReason.set(null);
     }
   }
 

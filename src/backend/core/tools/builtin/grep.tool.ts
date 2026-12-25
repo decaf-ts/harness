@@ -4,6 +4,9 @@ import {
   type ToolExecutionContext,
   type ToolOutput,
 } from "../Tool";
+import { resolve } from "node:path";
+import { attachmentPathAccess } from "../../attachment/paths";
+import { HarnessError } from "../../../../shared/errors";
 import {
   invalidSearchArguments,
   loadPackagedFileSearchBackend,
@@ -111,7 +114,28 @@ export class GrepTool extends Tool {
         "grep include must be a non-empty glob when given"
       );
     }
-    const target = resolveSearchTarget(context.workspaceRoot || this.config.workspaceRoot, args.path);
+    const workspaceRoot = context.workspaceRoot || this.config.workspaceRoot;
+    const requestedPath =
+      typeof args.path === "string" && args.path.trim().length > 0
+        ? args.path
+        : ".";
+    const attachmentsRoot = resolve(
+      this.config.attachmentsRoot ?? resolve(workspaceRoot, ".harness", "attachments")
+    );
+    if (
+      attachmentPathAccess(
+        attachmentsRoot,
+        context.sessionId,
+        resolve(workspaceRoot, requestedPath)
+      ) === "deny"
+    ) {
+      throw new HarnessError(
+        `Attachment path "${requestedPath}" is not readable from this conversation`,
+        "SearchPathEscapeError",
+        403
+      );
+    }
+    const target = resolveSearchTarget(workspaceRoot, args.path);
     const backend = await this.resolveBackend();
     const result = await backend.grep(
       {

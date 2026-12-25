@@ -4,5 +4,6 @@ export * from "./normalize";
 export * from "./models";
 export * from "./projection";
 export * from "./request";
+export * from "./paths";
 export * from "./AttachmentStore";
 export * from "./AttachmentService";

@@ -12,6 +12,7 @@ import type {
   AgentChatConfiguration,
   AgentChatModelSelection,
   AgentChatRunDescriptor,
+  AgentChatStagedAttachment,
 } from "@decaf-ts/harness-chat/shared";
 import type { UIMessage } from "ai";
 
@@ -32,6 +33,10 @@ export interface HarnessChatEngine {
     knowledgeSourceIds?: string[],
     modelSelection?: AgentChatModelSelection,
   ): Promise<void>;
+  /** Uploads staged attachments that still hold browser bytes, returning their server references. */
+  uploadAttachments?(
+    attachments: AgentChatStagedAttachment[],
+  ): Promise<AgentChatStagedAttachment[]>;
   /** Stops the turn in flight. */
   cancel(): Promise<void>;
   /** Shows a run from its recorded start and goes on with it live; no-op while a turn is in flight. */

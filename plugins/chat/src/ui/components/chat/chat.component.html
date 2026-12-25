@@ -430,7 +430,7 @@
             [theme]="attachmentInputTheme"
             [iconSize]="14"
             [showHint]="false"
-            [disabled]="running()"
+            [disabled]="host().composerBusy()"
             [maxSize]="maxAttachmentBytes"
             [globalPaste]="host().isOpen()"
             (filesSelected)="handleFilesSelected($event)"

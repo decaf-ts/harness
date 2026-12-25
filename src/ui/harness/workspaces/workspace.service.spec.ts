@@ -1752,6 +1752,7 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     running: ReturnType<typeof signal<boolean>>;
     error: ReturnType<typeof signal<string | null>>;
     send: ReturnType<typeof vi.fn>;
+    uploadAttachments?: ReturnType<typeof vi.fn>;
     reset: ReturnType<typeof vi.fn>;
     configure: ReturnType<typeof vi.fn>;
     transcript: () => null;
@@ -1875,6 +1876,106 @@ describe('WorkspaceService unsent drafts across reloads', () => {
         }),
       { timeout: 2000 }
     );
+  });
+
+  it('uploads a queued attachment before queueing and keeps only its server reference', async () => {
+    build('ws-1', 'source');
+    engine.running.set(true);
+    const file = new File(['hello'], 'note.txt', { type: 'text/plain' });
+    engine.uploadAttachments = vi.fn(async (items: Array<Record<string, unknown>>) =>
+      items.map((item) => ({ ...item, attachmentId: 'att-queued' }))
+    );
+
+    await service.sendMessage('waiting with file', [
+      { id: 'attachment:1', name: 'note.txt', mime: 'text/plain', size: 5, file },
+    ]);
+
+    expect(engine.uploadAttachments).toHaveBeenCalledTimes(1);
+    expect(service.queued()[0].attachments[0].attachmentId).toBe('att-queued');
+    const stored = JSON.parse(localStorage.getItem(workspaceQueueStorageKey('source'))!) as Array<{
+      attachments: Array<Record<string, unknown>>;
+    }>;
+    expect(stored[0].attachments[0]).toMatchObject({
+      id: 'attachment:1',
+      name: 'note.txt',
+      attachmentId: 'att-queued',
+    });
+    expect(stored[0].attachments[0]).not.toHaveProperty('file');
+  });
+
+  it('restores a queued attachment reference after a reload and sends it', async () => {
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([
+        {
+          id: 'queued:1',
+          text: 'with file',
+          attachments: [
+            {
+              id: 'attachment:1',
+              name: 'note.txt',
+              mime: 'text/plain',
+              size: 5,
+              attachmentId: 'att-restored',
+            },
+          ],
+        },
+      ])
+    );
+    build('ws-1', null);
+    service.sessions.set([{ ...row('source', 'Conversation') } as never]);
+    await service.openSession('source', 'Conversation', 'ws-1');
+
+    await vi.waitFor(() => expect(engine.send).toHaveBeenCalled(), { timeout: 2000 });
+    const [text, attachments] = engine.send.mock.calls[0] as unknown as [
+      string,
+      Array<{ attachmentId?: string }>,
+    ];
+    expect(text).toBe('with file');
+    expect(attachments.map((entry) => entry.attachmentId)).toEqual(['att-restored']);
+  });
+
+  it('tells the user an old queued entry lost its bytes and does not block the next entry', async () => {
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([
+        {
+          id: 'queued:1',
+          text: '',
+          attachments: [
+            { id: 'attachment:1', name: 'old.png', mime: 'image/png', size: 5, file: {} },
+          ],
+        },
+        { id: 'queued:2', text: 'next message', attachments: [] },
+      ])
+    );
+    build('ws-1', null);
+    service.sessions.set([{ ...row('source', 'Conversation') } as never]);
+    await service.openSession('source', 'Conversation', 'ws-1');
+
+    await vi.waitFor(() => expect(engine.send).toHaveBeenCalled(), { timeout: 2000 });
+    expect((engine.send.mock.calls[0] as unknown[])[0]).toBe('next message');
+    expect(engine.error()).toBe('harness.workspace.composer.queueAttachmentsUnavailable');
+    expect(service.queued()).toEqual([]);
+  });
+
+  it('keeps a queued message and shows its error when a queued flush fails', async () => {
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([
+        { id: 'queued:1', text: 'fails to send', attachments: [] },
+      ])
+    );
+    build('ws-1', null);
+    engine.send = vi.fn(async () => {
+      throw new Error('upload failed');
+    });
+    service.sessions.set([{ ...row('source', 'Conversation') } as never]);
+    await service.openSession('source', 'Conversation', 'ws-1');
+
+    await vi.waitFor(() => expect(engine.error()).toBe('upload failed'), { timeout: 2000 });
+    expect(service.queued().map((entry) => entry.text)).toEqual(['fails to send']);
+    expect(JSON.parse(localStorage.getItem(workspaceQueueStorageKey('source'))!)).toHaveLength(1);
   });
 
   it('stores the text after a short pause and restores it on a fresh page', async () => {

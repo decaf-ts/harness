@@ -30,6 +30,73 @@ export interface WorkspaceQueuedMessage {
 }
 
 /**
+ * @description Whether a queued attachment can still be sent
+ * @summary True only when it already carries a server `attachmentId` or keeps
+ * real bytes in the browser (`File`/`Blob`). A restored old entry whose `File`
+ * was serialized to `{}` is not usable and must not block the queue.
+ * @param {AgentChatStagedAttachment} attachment - queued attachment entry.
+ * @return {boolean} true when the attachment can be sent.
+ * @function queuedAttachmentUsable
+ * @category Workspaces
+ */
+export function queuedAttachmentUsable(
+  attachment: AgentChatStagedAttachment
+): boolean {
+  if (!attachment || typeof attachment !== "object") return false;
+  if (
+    typeof attachment.attachmentId === "string" &&
+    attachment.attachmentId.trim().length > 0
+  ) {
+    return true;
+  }
+  const file = (attachment as { file?: unknown }).file;
+  if (!file || typeof file !== "object") return false;
+  const candidate = file as { size?: unknown; arrayBuffer?: unknown };
+  return (
+    typeof candidate.arrayBuffer === "function" &&
+    typeof candidate.size === "number"
+  );
+}
+
+function storedAttachmentOf(value: unknown): AgentChatStagedAttachment | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const id = typeof record["id"] === "string" ? record["id"] : "";
+  if (id.length === 0) return null;
+  return {
+    id,
+    name: typeof record["name"] === "string" ? record["name"] : "attachment",
+    mime:
+      typeof record["mime"] === "string"
+        ? record["mime"]
+        : "application/octet-stream",
+    size: typeof record["size"] === "number" ? record["size"] : 0,
+    ...(typeof record["attachmentId"] === "string" &&
+    record["attachmentId"].length > 0
+      ? { attachmentId: record["attachmentId"] }
+      : {}),
+    ...(typeof record["url"] === "string" ? { url: record["url"] } : {}),
+    ...(typeof record["textPreview"] === "string"
+      ? { textPreview: record["textPreview"] }
+      : {}),
+  };
+}
+
+function persistedAttachmentOf(
+  attachment: AgentChatStagedAttachment
+): AgentChatStagedAttachment {
+  return {
+    id: attachment.id,
+    name: attachment.name,
+    mime: attachment.mime,
+    size: attachment.size,
+    ...(attachment.attachmentId ? { attachmentId: attachment.attachmentId } : {}),
+    ...(attachment.url ? { url: attachment.url } : {}),
+    ...(attachment.textPreview ? { textPreview: attachment.textPreview } : {}),
+  };
+}
+
+/**
  * @description Build the storage key of one session's queued messages
  * @param {string} sessionId - durable or pre-assigned session id.
  * @return {string} `dcf-harness-workspace-queue:<sessionId>`.
@@ -75,7 +142,9 @@ export function loadQueue(
         id: entry.id,
         text: entry.text,
         attachments: Array.isArray(entry.attachments)
-          ? (entry.attachments as AgentChatStagedAttachment[])
+          ? (entry.attachments
+              .map(storedAttachmentOf)
+              .filter((item): item is AgentChatStagedAttachment => item !== null))
           : [],
         ...(entry.modelSelection && typeof entry.modelSelection === "object"
           ? { modelSelection: entry.modelSelection as AgentChatModelSelection }
@@ -113,7 +182,7 @@ export function saveQueue(
           id: entry.id,
           text: entry.text,
           attachments: Array.isArray(entry.attachments)
-            ? entry.attachments
+            ? entry.attachments.map(persistedAttachmentOf)
             : [],
           ...(entry.modelSelection
             ? { modelSelection: entry.modelSelection }

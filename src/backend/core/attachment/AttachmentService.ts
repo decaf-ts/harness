@@ -1,7 +1,8 @@
 import "reflect-metadata";
 import { rehydrateAdapterDates } from "../persistence/dateHydration";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { chmod, copyFile, link, mkdir } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import {
   Adapter,
   ModelService,
@@ -24,6 +25,8 @@ import {
   AttachmentValidationError,
 } from "./errors";
 import { Attachment } from "./models";
+import { attachmentSessionFilePath } from "./paths";
+import type { AttachmentTurnCache } from "./request";
 import {
   isContextLike,
   normalizeAttachmentInput,
@@ -33,7 +36,6 @@ import { projectAttachment } from "./projection";
 import {
   attachmentReferenceOf,
   resolveRequestAttachments,
-  type ResolveAttachmentOptions,
 } from "./request";
 import {
   DEFAULT_ATTACHMENT_ADAPTER,
@@ -65,6 +67,7 @@ export class AttachmentService extends Service {
   private ownsAdapter = false;
   private records?: ModelService<Attachment>;
   private store?: AttachmentStore;
+  private localBlobRoot?: string;
   private initializing?: Promise<void>;
 
   constructor() {
@@ -247,12 +250,65 @@ export class AttachmentService extends Service {
   }
 
   /**
+   * @description Read-only path of one stored attachment inside a conversation view
+   * @summary Links the stored blob into the conversation's own attachment
+   * directory and returns its absolute path. The link is read-only; it exists
+   * only below that conversation's directory, so another conversation's path
+   * cannot reach it. Returns undefined when the service has no local
+   * filesystem store (an injected memory blob store).
+   * @param {string} sessionId - conversation that cites the attachment.
+   * @param {string} id - attachment id.
+   * @param {...MaybeContextualArg} args - request context carrying the owner.
+   * @return {Promise<string | undefined>} absolute read-only path, or undefined.
+   * @method
+   * @memberOf AttachmentService
+   */
+  async readablePath(
+    sessionId: string,
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const { log } = (
+      await this.logCtx(args, "readablePath", true)
+    ).for(this.readablePath);
+    await this.ensureReady();
+    if (!this.localBlobRoot || typeof sessionId !== "string" || sessionId.length === 0) {
+      return undefined;
+    }
+    const record = await this.findOwned(id, ...args);
+    const source = join(this.localBlobRoot, record.storageKey);
+    const target = attachmentSessionFilePath(this.localBlobRoot, sessionId, {
+      id: record.id,
+      filename: record.filename,
+    });
+    const folder = dirname(target);
+    try {
+      await mkdir(folder, { recursive: true });
+      await link(source, target);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code !== "EEXIST") {
+        if (code === "ENOENT") return undefined;
+        try {
+          await copyFile(source, target);
+        } catch {
+          return undefined;
+        }
+      }
+    }
+    await chmod(target, 0o444).catch(() => undefined);
+    log.debug(`Resolved read-only path of attachment "${record.id}"`);
+    return target;
+  }
+
+  /**
    * @description Expand the durable attachment blocks of a transcript for a provider request
    * @summary Delegates to {@link resolveRequestAttachments}, reading each cited
    * attachment through this service so the owner check of {@link AttachmentService.content}
-   * applies. Messages without durable attachment blocks are returned unchanged.
+   * applies. A per-turn cache shares bytes and paths across the steps of one
+   * turn. Messages without durable attachment blocks are returned unchanged.
    * @param {readonly LlmMessage[]} messages - the derived transcript.
-   * @param {ResolveAttachmentOptions} options - image capability and optional custom reader.
+   * @param {{ acceptImages?: boolean; hasFileTools?: boolean; sessionId?: string; cache?: AttachmentTurnCache }} options - capabilities, conversation and optional turn cache.
    * @param {...MaybeContextualArg} args - request-scoped decaf context carrying the owner.
    * @return {Promise<LlmMessage[]>} the transcript ready for provider serialization.
    * @method
@@ -260,15 +316,43 @@ export class AttachmentService extends Service {
    */
   async resolveForRequest(
     messages: readonly LlmMessage[],
-    options: Pick<ResolveAttachmentOptions, "acceptImages"> = {},
+    options: {
+      acceptImages?: boolean;
+      hasFileTools?: boolean;
+      sessionId?: string;
+      cache?: AttachmentTurnCache;
+    } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<LlmMessage[]> {
     const { log } = (
       await this.logCtx(args, "resolveForRequest", true)
     ).for(this.resolveForRequest);
+    const cache = options.cache;
+    const read = (id: string): Promise<AttachmentContent> => {
+      if (!cache) return this.content(id, ...args);
+      const cached = cache.content.get(id);
+      if (cached) return cached;
+      const pending = this.content(id, ...args);
+      cache.content.set(id, pending);
+      return pending;
+    };
+    const sessionId = options.sessionId;
+    const readablePath =
+      sessionId && typeof this.localBlobRoot === "string"
+        ? (reference: { id: string }): Promise<string | undefined> => {
+            if (!cache) return this.readablePath(sessionId, reference.id, ...args);
+            const cached = cache.paths.get(reference.id);
+            if (cached) return cached;
+            const pending = this.readablePath(sessionId, reference.id, ...args);
+            cache.paths.set(reference.id, pending);
+            return pending;
+          }
+        : undefined;
     const resolved = await resolveRequestAttachments(messages, {
-      ...options,
-      read: (id) => this.content(id, ...args),
+      acceptImages: options.acceptImages,
+      hasFileTools: options.hasFileTools,
+      readablePath,
+      read,
     });
     log.debug(
       `Resolved attachments for ${resolved.length} message(s)`
@@ -364,14 +448,17 @@ export class AttachmentService extends Service {
     const injected = this.config.store ?? this.deps.store;
     if (injected) {
       this.store = new AttachmentStore(injected, this.config.prefix);
+      this.localBlobRoot = undefined;
     } else {
+      const blobRoot = resolve(this.config.blobRoot ?? join(root, "blobs"));
       const blob = new LocalBlobStoreService();
       await blob.initialize({
         provider: "local",
         sourceId: "harness-attachments",
-        rootPath: this.config.blobRoot ?? join(root, "blobs"),
+        rootPath: blobRoot,
       });
       this.store = new AttachmentStore(blob, this.config.prefix);
+      this.localBlobRoot = blobRoot;
     }
   }
 
@@ -406,6 +493,7 @@ export class AttachmentService extends Service {
     this.ownsAdapter = false;
     this.records = undefined;
     this.store = undefined;
+    this.localBlobRoot = undefined;
     this.initializing = undefined;
   }
 }

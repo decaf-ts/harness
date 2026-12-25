@@ -142,6 +142,53 @@ describe("attachment HTTP surface (server controller + request-context owner BOL
     expect(gone.status).toBe(404);
   });
 
+  it("accepts a 20 MiB file on /attachments and refuses a larger one", async () => {
+    const maxBytes = 20 * 1024 * 1024;
+    const accepted = await request<AttachmentBody>(`${baseUrl}/attachments`, {
+      method: "POST",
+      headers: ownedHeaders("alice"),
+      body: JSON.stringify({
+        filename: "max.txt",
+        contentType: "text/plain",
+        data: Buffer.alloc(maxBytes, 0x41).toString("base64"),
+      }),
+    });
+    expect(accepted.status).toBe(201);
+    expect(accepted.body.size).toBe(maxBytes);
+
+    const refused = await request(`${baseUrl}/attachments`, {
+      method: "POST",
+      headers: ownedHeaders("alice"),
+      body: JSON.stringify({
+        filename: "over.txt",
+        contentType: "text/plain",
+        data: Buffer.alloc(maxBytes + 1, 0x41).toString("base64"),
+      }),
+    });
+    expect(refused.status).toBe(413);
+  });
+
+  it("refuses a malformed attachment list with 400 before queueing", async () => {
+    const created = await request<{ sessionId: string }>(`${baseUrl}/sessions`, {
+      method: "POST",
+      headers: ownedHeaders("alice"),
+      body: JSON.stringify({}),
+    });
+    expect(created.status).toBe(201);
+    const sessionId = created.body.sessionId;
+    for (const attachments of ["not-an-array", [{}], [{ id: "" }]]) {
+      const response = await request(
+        `${baseUrl}/sessions/${sessionId}/messages`,
+        {
+          method: "POST",
+          headers: ownedHeaders("alice"),
+          body: JSON.stringify({ content: "hello", attachments }),
+        }
+      );
+      expect(response.status).toBe(400);
+    }
+  });
+
   it("stores uploaded attachments as references on the user message and refuses another owner", async () => {
     const note = "FILE-CONTENT-THAT-STAYS-OUT-OF-THE-LOG";
     const uploaded = await request<AttachmentBody>(`${baseUrl}/attachments`, {

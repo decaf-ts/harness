@@ -384,6 +384,7 @@
         "creatingWorktree": "Criando worktree…",
         "conversationChanged": "A conversa mudou antes de a mensagem sair. Nada foi enviado.",
         "attachmentsUnavailable": "Alguns anexos do rascunho não estão mais disponíveis; adicione-os novamente",
+        "queueAttachmentsUnavailable": "Um anexo de mensagem na fila foi perdido após o recarregamento e foi ignorado; adicione-o novamente",
         "queued": "Mensagem na fila",
         "manageProviders": "Gerenciar provedores",
         "addFavourite": "Adicionar aos favoritos",
@@ -2207,6 +2208,15 @@
   },
   "component": {
     "agent": {
+      "attachment_input": {
+        "add": "Anexar",
+        "files_label": "Anexar arquivos",
+        "paste_hint": "Solte ou cole arquivos aqui",
+        "invalid_type": "Alguns arquivos não são compatíveis.",
+        "invalid_size": "O arquivo é muito grande. O tamanho máximo é 20 MB.",
+        "drop_title": "Solte arquivos para anexar",
+        "drop_hint": "Somente imagens e arquivos de texto"
+      },
       "slash_commands": {
         "label": "Comandos de barra",
         "empty": "Nenhum comando correspondente"

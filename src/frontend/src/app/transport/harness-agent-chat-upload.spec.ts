@@ -69,6 +69,24 @@ describe("HarnessAgentChatTransport attachment upload", () => {
     ).rejects.toBeInstanceOf(HarnessError);
   });
 
+  it("refuses an old persisted entry whose file serialized to an empty object", async () => {
+    const api = apiStub();
+    const transport = mount(api);
+
+    await expect(
+      transport.uploadAttachments([
+        {
+          id: "attachment:1",
+          name: "old.png",
+          mime: "image/png",
+          size: 5,
+          file: {} as File,
+        },
+      ])
+    ).rejects.toMatchObject({ code: 400 });
+    expect(api.uploadAttachment).not.toHaveBeenCalled();
+  });
+
   it("uploads the bytes before the message and sends only the server id", async () => {
     const api = apiStub();
     const order: string[] = [];

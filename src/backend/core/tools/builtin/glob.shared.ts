@@ -59,6 +59,8 @@ export interface FileSearchBackend {
 
 export interface FileSearchToolConfig {
   workspaceRoot: string;
+  /** Root of stored attachments; only the conversation's own read-only view is searchable. */
+  attachmentsRoot?: string;
   backend?: FileSearchBackend;
   timeoutMs?: number;
   graceMs?: number;

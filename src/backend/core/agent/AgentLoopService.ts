@@ -31,8 +31,10 @@ import { MockLlmService } from "../llm/MockLlmService";
 import { TokenMeterService } from "../llm/TokenMeterService";
 import type { AttachmentService } from "../attachment/AttachmentService";
 import {
+  createAttachmentTurnCache,
   hasDurableAttachmentBlocks,
   resolveRequestAttachments as expandAttachmentBlocks,
+  type AttachmentTurnCache,
 } from "../attachment/request";
 import { resolveContextWindow } from "../../../shared/session/projections";
 import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
@@ -339,6 +341,23 @@ export interface AgentTurnStopPayload extends AgentTurnStopDecision {
 }
 
 const DEFAULT_MAX_STEPS = 8;
+
+/** Tools that can read a saved attachment path for the model. */
+const FILE_READING_TOOL_NAMES = new Set([
+  "fs_read",
+  "fs_list",
+  "fs_meta",
+  "fs_write",
+  "fs_edit",
+  "str_replace",
+  "apply_patch",
+  "glob",
+  "grep",
+  "shell",
+  "bash_persistent",
+  "pty",
+  "job_create",
+]);
 
 function zeroUsage(): LlmUsage {
   return { inputTokens: 0, outputTokens: 0 };
@@ -881,6 +900,7 @@ export class AgentLoopService extends Service {
     let committedSystem: string | undefined;
     let windowRoute: string | undefined;
     let continuations = 0;
+    const attachmentCache = createAttachmentTurnCache();
     const closing = (): boolean => options.signal?.reason === SERVER_CLOSING;
 
     const append = async (
@@ -1169,6 +1189,7 @@ export class AgentLoopService extends Service {
             sessionId,
             agent.id,
             recordRequestHeader,
+            attachmentCache,
             ...args
           );
           response = streamed.response;
@@ -1575,6 +1596,7 @@ export class AgentLoopService extends Service {
     sessionId: string,
     agentId: string,
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
+    attachmentCache: AttachmentTurnCache,
     ...args: MaybeContextualArg<any>
   ): Promise<{ response: LlmResponse; selection?: LlmSelection }> {
     // A mock turn is answered by mock: no routing chain, and never by the
@@ -1595,6 +1617,8 @@ export class AgentLoopService extends Service {
         scoped,
         primary,
         llm,
+        sessionId,
+        attachmentCache,
         ...args
       );
       return {
@@ -1619,6 +1643,8 @@ export class AgentLoopService extends Service {
         scoped,
         primary,
         llm,
+        sessionId,
+        attachmentCache,
         ...args
       );
       return {
@@ -1636,6 +1662,8 @@ export class AgentLoopService extends Service {
         scoped,
         primary,
         llm,
+        sessionId,
+        attachmentCache,
         ...args
       );
       return {
@@ -1650,6 +1678,8 @@ export class AgentLoopService extends Service {
         scoped,
         primary,
         llm,
+        sessionId,
+        attachmentCache,
         ...args
       );
       return {
@@ -1671,6 +1701,8 @@ export class AgentLoopService extends Service {
             llm,
             selection,
             recordHeader,
+            sessionId,
+            attachmentCache,
             ...args
           ),
       },
@@ -1685,6 +1717,8 @@ export class AgentLoopService extends Service {
     llm: LlmServiceLike,
     selection: LlmSelection,
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
+    sessionId: string,
+    attachmentCache: AttachmentTurnCache,
     ...args: MaybeContextualArg<any>
   ): Promise<LlmResponse> {
     const scoped = this.requestForSelection(request, selection, llm);
@@ -1706,6 +1740,8 @@ export class AgentLoopService extends Service {
       scoped,
       selection,
       llm,
+      sessionId,
+      attachmentCache,
       ...args
     );
     return llm.stream(outbound, onChunk, ...args);
@@ -1730,6 +1766,8 @@ export class AgentLoopService extends Service {
     request: LlmRequest,
     selection: LlmSelection,
     llm: LlmServiceLike,
+    sessionId: string,
+    attachmentCache: AttachmentTurnCache,
     ...args: MaybeContextualArg<any>
   ): Promise<LlmRequest> {
     const messages = request.messages ?? [];
@@ -1740,13 +1778,22 @@ export class AgentLoopService extends Service {
             selection.model
           ]?.vision
         : undefined;
-    const options = { acceptImages: vision !== false };
+    const hasFileTools = (request.tools ?? []).some((tool) =>
+      FILE_READING_TOOL_NAMES.has(tool.name)
+    );
+    const options = {
+      acceptImages: vision !== false,
+      hasFileTools,
+      sessionId,
+      cache: attachmentCache,
+    };
     const attachments = tryService<AttachmentService>("harness-attachments");
     const resolved =
       attachments?.isReady === true
         ? await attachments.resolveForRequest(messages, options, ...args)
         : await expandAttachmentBlocks(messages, {
-            ...options,
+            acceptImages: options.acceptImages,
+            hasFileTools: options.hasFileTools,
             read: () =>
               Promise.reject(new Error("attachment storage is unavailable")),
           });

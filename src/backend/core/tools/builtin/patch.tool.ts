@@ -1,6 +1,7 @@
 import { HarnessError } from "../../../../shared/errors";
 import { resolve } from "node:path";
 import type { SandboxPolicyResolver } from "../SandboxPolicy";
+import { assertAttachmentWritable } from "./fs.tool";
 import {
   assertSandboxWrite,
   type SandboxWriteTarget,
@@ -94,6 +95,8 @@ export interface PatchToolConfig {
   maxBytes?: number;
   engine?: PatchEngine;
   observationPolicy?: ObservationPolicy;
+  /** Root of stored attachments; their read-only views never accept writes. */
+  attachmentsRoot?: string;
   /**
    * @description Optional sandbox resolver; when omitted the tool uses the
    * configured `harness-sandbox-policy` singleton from a booted bundle.
@@ -342,6 +345,7 @@ export class PatchTool extends Tool {
   private readonly maxBytes: number | undefined;
   private readonly injectedEngine: PatchEngine | undefined;
   private readonly observationPolicy: ObservationPolicy | undefined;
+  private readonly attachmentsRoot: string | undefined;
   private engine: PatchEngine | undefined;
   private readonly sandbox: SandboxPolicyResolver | undefined;
 
@@ -356,6 +360,7 @@ export class PatchTool extends Tool {
     this.maxBytes = config.maxBytes;
     this.injectedEngine = config.engine;
     this.observationPolicy = config.observationPolicy;
+    this.attachmentsRoot = config.attachmentsRoot;
     this.sandbox = config.sandbox;
   }
 
@@ -412,6 +417,15 @@ export class PatchTool extends Tool {
     }
 
     const workspaceRoot = context.workspaceRoot || this.workspaceRoot;
+    const patchTargets = patchWriteTargets(parsed, workspaceRoot) ?? [];
+    for (const target of patchTargets) {
+      await assertAttachmentWritable(
+        { workspaceRoot, attachmentsRoot: this.attachmentsRoot },
+        workspaceRoot,
+        target.subject,
+        target.path
+      );
+    }
     await assertSandboxWrite(
       this.sandbox,
       { sessionId: context.sessionId, workspaceRoot },

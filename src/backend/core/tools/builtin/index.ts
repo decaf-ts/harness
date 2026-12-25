@@ -34,6 +34,7 @@ export * from "../../schedule/tools";
  */
 export interface BuiltinToolsConfig {
   workspaceRoot?: string;
+  attachmentsRoot?: string;
   allowedCommands?: string[];
   shellTimeoutMs?: number;
   shellMaxOutputBytes?: number;
@@ -74,11 +75,13 @@ export function registerBuiltinTools(
   const tools: Tool[] = [
     new FsReadTool({
       workspaceRoot,
+      ...(config.attachmentsRoot ? { attachmentsRoot: config.attachmentsRoot } : {}),
       maxReadBytes: config.fsMaxReadBytes ?? env.fs.maxReadBytes,
       maxWriteBytes: config.fsMaxWriteBytes ?? env.fs.maxWriteBytes,
     }),
     new FsWriteTool({
       workspaceRoot,
+      ...(config.attachmentsRoot ? { attachmentsRoot: config.attachmentsRoot } : {}),
       maxReadBytes: config.fsMaxReadBytes ?? env.fs.maxReadBytes,
       maxWriteBytes: config.fsMaxWriteBytes ?? env.fs.maxWriteBytes,
     }),

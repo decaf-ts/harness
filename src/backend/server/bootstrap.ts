@@ -870,6 +870,21 @@ function isRawBodyRequest(method: string, rawUrl: string | undefined, contentTyp
   return route !== undefined && method === (route === "upload" ? "POST" : "PUT");
 }
 
+/**
+ * @description Whether a request is the chat attachment upload route
+ * @summary Only `POST /attachments` gets the larger JSON body limit (20 MiB
+ * file, about 27 MB base64 body); every other route keeps the 2 MB limit.
+ * @param {IncomingMessage} req - the incoming request.
+ * @return {boolean} true for `POST /attachments` (with optional trailing slash).
+ * @function isAttachmentUploadRequest
+ * @category Server
+ */
+function isAttachmentUploadRequest(req: IncomingMessage): boolean {
+  if ((req.method ?? "").toUpperCase() !== "POST") return false;
+  const path = (req.url ?? "").split("?", 1)[0];
+  return /^\/attachments\/?$/i.test(path);
+}
+
 function badRequest(res: ServerResponse, message: string): void {
   const body = JSON.stringify({
     statusCode: 400,
@@ -2373,21 +2388,44 @@ export async function bootstrapHarnessServer(
   });
   const port = config.port;
   const host = config.host;
+  const corsOrigins = envStringArray(env.harness.cors.origins);
+  const authToken = (env.harness.auth?.token ?? "").trim();
+  const hostGuard = createHostGuard(host, corsOrigins);
+  const restAuthGuard = createRestAuthGuard(host, authToken);
 
   const app = await NestFactory.create<NestExpressApplication>(module, {
     logger: false,
     bodyParser: false,
   });
-  // Branding uploads travel as JSON base64 (a 512 KB logo is about 700 KB of
-  // base64); raise the body parser limit for the app while keeping the default
-  // JSON and urlencoded parsers.
-  // The public webhook ingress keeps its raw body so the plugin can bound it
-  // and verify the signature over the exact bytes.
+  // The attachment upload carries up to 20 MiB of file (about 27 MB of base64
+  // JSON) and checks Host, Origin and authentication before the body is read;
+  // every other route keeps the 2 MB JSON parser. Branding uploads travel as
+  // JSON base64 (a 512 KB logo is about 700 KB of base64). The public webhook
+  // ingress keeps its raw body so the plugin can bound it and verify the
+  // signature over the exact bytes.
+  app.use((req: any, res: any, next: (error?: unknown) => void) => {
+    if (!isAttachmentUploadRequest(req)) {
+      next();
+      return;
+    }
+    hostGuard(req, res, (error?: unknown) => {
+      if (error) {
+        next(error);
+        return;
+      }
+      restAuthGuard(req, res, next);
+    });
+  });
+  const jsonParserType = (req: any): boolean =>
+    !isWebhookIngressRequest(req?.method, req?.url) &&
+    isJsonContentType(String(req?.headers?.["content-type"] ?? ""));
+  app.useBodyParser("json", {
+    limit: "27mb",
+    type: (req: any) => isAttachmentUploadRequest(req) && jsonParserType(req),
+  });
   app.useBodyParser("json", {
     limit: "2mb",
-    type: (req: any) =>
-      !isWebhookIngressRequest(req?.method, req?.url) &&
-      isJsonContentType(String(req?.headers?.["content-type"] ?? "")),
+    type: (req: any) => !isAttachmentUploadRequest(req) && jsonParserType(req),
   });
   app.useBodyParser("urlencoded", {
     extended: true,
@@ -2420,8 +2458,6 @@ export async function bootstrapHarnessServer(
     }
     return undefined;
   });
-  const corsOrigins = envStringArray(env.harness.cors.origins);
-  const authToken = (env.harness.auth?.token ?? "").trim();
   if (!isLoopbackHostname(host.trim().toLowerCase()) && !authToken) {
     log.warn(
       "Harness is bound to a non-loopback host without HARNESS__AUTH__TOKEN; REST and live event streams will reject every request"
@@ -2443,7 +2479,7 @@ export async function bootstrapHarnessServer(
     !isLoopbackHostname(host.trim().toLowerCase());
   const streams = createStreamDrain();
   app.use(streams.middleware);
-  app.use(createHostGuard(host, corsOrigins));
+  app.use(hostGuard);
   // CORS is registered before the auth guards so the express `cors` middleware
   // answers preflight `OPTIONS` for every surface, including the live event
   // streams, without each guard having to special-case it. The Host guard stays
@@ -2451,7 +2487,7 @@ export async function bootstrapHarnessServer(
   // `OPTIONS`. The authenticated request that follows the preflight still
   // passes both auth guards.
   app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
-  app.use(createRestAuthGuard(host, authToken));
+  app.use(restAuthGuard);
   app.use(createStreamAuthGuard(host, authToken));
   // Registered after the CORS, host, and auth middleware but before the Nest
   // router initializes on listen(). Runtime plugin routes therefore inherit

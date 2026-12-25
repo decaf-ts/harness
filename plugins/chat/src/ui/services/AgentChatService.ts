@@ -31,6 +31,7 @@ import { AgentChatLegacyChatTransportAdapter } from './AgentChatLegacyChatTransp
 import type { AgentChatTransportBody } from './GraphRunAgentChatTransport';
 import type {
   AgentChatAttachment,
+  AgentChatStagedAttachment,
   AgentChatCommandData,
   AgentChatConfiguration,
   AgentChatMessagePart,
@@ -193,6 +194,22 @@ export class AgentChatService {
    * @param {AgentChatModelSelection} [modelSelection] - Optional model and reasoning choice for the run.
    * @returns Resolves when the send request has been handed to the SDK chat; rejects when an attachment upload fails.
    */
+  /**
+   * Upload every staged attachment that still holds browser bytes through the
+   * configured transport. Attachments already carrying an `attachmentId` are
+   * returned unchanged. Used before queueing a message so its queue entry keeps
+   * the server reference and survives a reload.
+   */
+  async uploadAttachments(
+    attachments: AgentChatStagedAttachment[]
+  ): Promise<AgentChatStagedAttachment[]> {
+    if (!attachments.some((attachment) => !attachment.attachmentId)) {
+      return attachments;
+    }
+    if (!this.injectedTransport.uploadAttachments) return attachments;
+    return this.injectedTransport.uploadAttachments(attachments);
+  }
+
   async send(
     message: string,
     attachments: AgentChatAttachment[] = [],

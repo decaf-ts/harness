@@ -58,7 +58,8 @@ describe("resolveRequestAttachments", () => {
     ]);
   });
 
-  it("inlines a text file and names a PDF the model cannot read", async () => {
+  it("inlines a small text file and gives a PDF a read-only path handle", async () => {
+    const readPaths: string[] = [];
     const [resolved] = await resolveRequestAttachments(
       [
         userMessage([
@@ -66,15 +67,89 @@ describe("resolveRequestAttachments", () => {
           { type: "file", attachment: { id: "pdf", filename: "paper.pdf", contentType: "application/pdf", size: 8, sha256: "abcdef0123456789" } },
         ]),
       ],
-      options
+      {
+        ...options,
+        readablePath: (reference) => {
+          readPaths.push(reference.id);
+          return `/workspace/.harness/attachments/sessions/abc/${reference.id}/paper.pdf`;
+        },
+      }
     );
     const blocks = resolved.content as Array<Record<string, any>>;
     expect(blocks[0]).toEqual({ type: "text", text: "Attachment note.txt:\nhello note" });
     expect(blocks[1].type).toBe("text");
     expect(blocks[1].text).toContain('"paper.pdf"');
     expect(blocks[1].text).toContain("application/pdf");
-    expect(blocks[1].text).toContain("cannot be read");
-    expect(blocks[1].text).toContain("do not claim to have read it");
+    expect(blocks[1].text).toContain("verbatim read-only copy saved at");
+    expect(blocks[1].text).toContain(
+      "/workspace/.harness/attachments/sessions/abc/pdf/paper.pdf"
+    );
+    expect(blocks[1].text).toContain("Read that path with your file tools");
+    expect(readPaths).toEqual(["pdf"]);
+  });
+
+  it("sends only the handle for a text file larger than 32 KiB and never inlines its body", async () => {
+    const largeText = "L".repeat(32 * 1024 + 1);
+    const read = async (): Promise<AttachmentContent> => {
+      throw new Error("the large file must not be read for the handle");
+    };
+    const [resolved] = await resolveRequestAttachments(
+      [
+        userMessage([
+          {
+            type: "file",
+            attachment: {
+              id: "log",
+              filename: "large.log",
+              contentType: "text/plain",
+              size: largeText.length,
+              sha256: "abcdef0123456789",
+            },
+          },
+        ]),
+      ],
+      {
+        read,
+        readablePath: (reference) =>
+          `/workspace/.harness/attachments/sessions/abc/${reference.id}/large.log`,
+      }
+    );
+    const blocks = resolved.content as Array<Record<string, any>>;
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].text).toContain('"large.log"');
+    expect(blocks[0].text).toContain(`${largeText.length} bytes`);
+    expect(blocks[0].text).toContain(
+      "/workspace/.harness/attachments/sessions/abc/log/large.log"
+    );
+    expect(blocks[0].text).not.toContain(largeText);
+  });
+
+  it("says honestly when the model has no file tools to read a saved path", async () => {
+    const [resolved] = await resolveRequestAttachments(
+      [
+        userMessage([
+          {
+            type: "file",
+            attachment: {
+              id: "pdf",
+              filename: "paper.pdf",
+              contentType: "application/pdf",
+              size: 8,
+              sha256: "abcdef0123456789",
+            },
+          },
+        ]),
+      ],
+      {
+        ...options,
+        hasFileTools: false,
+        readablePath: () => "/should/not/be/used.pdf",
+      }
+    );
+    const blocks = resolved.content as Array<Record<string, any>>;
+    expect(blocks[0].text).toContain("no file tools");
+    expect(blocks[0].text).toContain("do not claim to have read it");
+    expect(blocks[0].text).not.toContain("/should/not/be/used.pdf");
   });
 
   it("replaces an image with a placeholder for a text-only model", async () => {

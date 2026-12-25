@@ -15,6 +15,7 @@ import { ReconnectingSseStream } from "../runtime/connection";
 import { HarnessApiClient } from "../services/harness-api.client";
 import type { HarnessSessionEvent, HarnessSseFrame } from "../services/harness-api.client";
 import { HarnessTurnFolder } from "./harness-event-mapping";
+import { normalizeImageForUpload } from "./image-normalize";
 
 interface ActiveHarnessRun {
   sessionId: string;
@@ -80,15 +81,41 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
         uploaded.push(attachment);
         continue;
       }
-      if (!attachment.file) {
+      const file = attachment.file as unknown;
+      if (
+        !file ||
+        typeof file !== "object" ||
+        typeof (file as Blob).arrayBuffer !== "function" ||
+        typeof (file as Blob).size !== "number"
+      ) {
         throw new HarnessError(
-          `Attachment "${attachment.name}" has no file to upload`,
+          `Attachment "${attachment.name}" has no file bytes to upload`,
           "AttachmentUploadError",
           400,
         );
       }
-      const stored = await this.api.uploadAttachment(attachment.file);
-      uploaded.push({ ...attachment, attachmentId: stored.id });
+      const normalized = await normalizeImageForUpload(file as File);
+      const stored = await this.api.uploadAttachment(normalized).catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        const status = (error as { code?: unknown })?.code;
+        if (
+          status === 413 ||
+          /413|entity too large|too large|exceeds/i.test(message)
+        ) {
+          throw new HarnessError(
+            `Attachment "${attachment.name}" is too large; the maximum upload size is 20 MB`,
+            "AttachmentTooLargeError",
+            413,
+          );
+        }
+        throw error;
+      });
+      uploaded.push({
+        ...attachment,
+        file: normalized,
+        size: normalized.size,
+        attachmentId: stored.id,
+      });
     }
     return uploaded;
   }

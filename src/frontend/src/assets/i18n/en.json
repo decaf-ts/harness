@@ -384,6 +384,7 @@
         "creatingWorktree": "Creating worktree…",
         "conversationChanged": "The conversation changed before the message left. Nothing was sent.",
         "attachmentsUnavailable": "Some draft attachments are no longer available; add them again",
+        "queueAttachmentsUnavailable": "A queued message attachment was lost after the reload and was skipped; add it again",
         "queued": "Queued message",
         "manageProviders": "Manage providers",
         "addFavourite": "Add to favourites",
@@ -2302,6 +2303,15 @@
   },
   "component": {
     "agent": {
+      "attachment_input": {
+        "add": "Attach",
+        "files_label": "Attach files",
+        "paste_hint": "Drop or paste files here",
+        "invalid_type": "Some files are not supported.",
+        "invalid_size": "File is too large. The maximum size is 20 MB.",
+        "drop_title": "Drop files to attach",
+        "drop_hint": "Images and text files only"
+      },
       "slash_commands": {
         "label": "Slash commands",
         "empty": "No matching commands"

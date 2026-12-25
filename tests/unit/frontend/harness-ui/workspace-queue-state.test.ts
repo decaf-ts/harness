@@ -2,6 +2,7 @@ import {
   WORKSPACE_QUEUE_STORAGE_PREFIX,
   clearQueue,
   loadQueue,
+  queuedAttachmentUsable,
   saveQueue,
   workspaceQueueStorageKey,
 } from "../../../../src/ui/harness/workspaces/workspace-queue-state";
@@ -73,6 +74,44 @@ describe("workspace queued message persistence", () => {
     );
     expect(loadQueue(storage, "mixed")).toEqual([message("ok", "kept")]);
     expect(loadQueue(null, "session-a")).toEqual([]);
+  });
+
+  it("persists attachment references without browser bytes and marks old lost entries unusable", () => {
+    const storage = memoryStorage();
+    const file = new File(["hello"], "note.txt", { type: "text/plain" });
+    saveQueue(storage, "session-a", [
+      message("q-1", "with file", [
+        {
+          id: "attachment:1",
+          name: "note.txt",
+          mime: "text/plain",
+          size: 5,
+          attachmentId: "att-1",
+          file,
+        },
+      ]),
+    ]);
+    const raw = storage.getItem(workspaceQueueStorageKey("session-a"))!;
+    expect(raw).not.toContain('"file"');
+    const restored = loadQueue(storage, "session-a");
+    expect(restored[0].attachments[0].attachmentId).toBe("att-1");
+    expect(queuedAttachmentUsable(restored[0].attachments[0])).toBe(true);
+
+    storage.setItem(
+      workspaceQueueStorageKey("legacy"),
+      JSON.stringify([
+        {
+          id: "q-old",
+          text: "old",
+          attachments: [
+            { id: "attachment:1", name: "old.png", mime: "image/png", size: 5, file: {} },
+          ],
+        },
+      ])
+    );
+    const legacy = loadQueue(storage, "legacy");
+    expect(legacy[0].attachments).toHaveLength(1);
+    expect(queuedAttachmentUsable(legacy[0].attachments[0])).toBe(false);
   });
 
   it("removes the stored queue when drained or cleared", () => {

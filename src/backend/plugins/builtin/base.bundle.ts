@@ -472,6 +472,13 @@ export const baseBundle: HarnessBundle = {
   async register(ctx: BundleContext): Promise<void> {
     const settings = HarnessToolsEnvironment.harness;
     const workspaceRoot = workspaceRootOf(ctx);
+    const configuredAttachmentRoot = process.env.HARNESS__ATTACHMENTS__ROOT;
+    const attachmentOverride =
+      configuredAttachmentRoot && configuredAttachmentRoot.trim().length > 0
+        ? resolve(configuredAttachmentRoot)
+        : undefined;
+    const attachmentBlobRoot =
+      attachmentOverride ?? join(workspaceRoot, ".harness", "attachments");
     const guardMode: ToolGuardMode = resolveToolGuardMode();
     const tools: ToolRegistry = ctx.tools;
 
@@ -597,7 +604,12 @@ export const baseBundle: HarnessBundle = {
       {
         defaultMode: resolveSandboxMode(),
         workspaceRoot,
-        protectedRoots: [harnessHome],
+        protectedRoots: [
+          harnessHome,
+          ...(isPathInside(workspaceRoot, attachmentBlobRoot)
+            ? [attachmentBlobRoot]
+            : []),
+        ],
         ...(dataRoot ? { persistenceRoot: resolve(dataRoot) } : {}),
       },
       ctx.context
@@ -647,7 +659,13 @@ export const baseBundle: HarnessBundle = {
     }
     ctx.effect(() => processes.dispose());
 
-    ctx.effect(registerBuiltinTools(tools, { webFetch: false }, ctx.context));
+    ctx.effect(
+      registerBuiltinTools(
+        tools,
+        { webFetch: false, attachmentsRoot: attachmentBlobRoot },
+        ctx.context
+      )
+    );
 
     const secrets = sessionSecrets();
     ctx.effect(() => secrets.forget());
@@ -696,11 +714,13 @@ export const baseBundle: HarnessBundle = {
     ctx.effect(() => {
       void shell.dispose();
     });
+    const workspaceRootUsable = await isUsableWorkspaceRoot(workspaceRoot);
     const fsLimits = settings.tools.fs;
     const fsToolConfig = {
       workspaceRoot,
       maxReadBytes: fsLimits.maxReadBytes,
       maxWriteBytes: fsLimits.maxWriteBytes,
+      attachmentsRoot: attachmentBlobRoot,
     };
     ctx.effect(tools.register(new FsListTool(fsToolConfig), ctx.context));
     ctx.effect(tools.register(new FsMetaTool(fsToolConfig), ctx.context));
@@ -712,12 +732,23 @@ export const baseBundle: HarnessBundle = {
           workspaceRoot,
           maxBytes: fsLimits.maxWriteBytes,
           observationPolicy,
+          attachmentsRoot: attachmentBlobRoot,
         }),
         ctx.context
       )
     );
-    ctx.effect(tools.register(new GlobTool({ workspaceRoot }), ctx.context));
-    ctx.effect(tools.register(new GrepTool({ workspaceRoot }), ctx.context));
+    ctx.effect(
+      tools.register(
+        new GlobTool({ workspaceRoot, attachmentsRoot: attachmentBlobRoot }),
+        ctx.context
+      )
+    );
+    ctx.effect(
+      tools.register(
+        new GrepTool({ workspaceRoot, attachmentsRoot: attachmentBlobRoot }),
+        ctx.context
+      )
+    );
     ctx.effect(tools.register(new SkillTool(ctx.skills), ctx.context));
 
     const spillStore = new SpillStore();
@@ -1088,15 +1119,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       )
     );
 
-    const workspaceRootUsable = await isUsableWorkspaceRoot(workspaceRoot);
-    const configuredAttachmentRoot = process.env.HARNESS__ATTACHMENTS__ROOT;
-    const attachmentOverride =
-      configuredAttachmentRoot && configuredAttachmentRoot.trim().length > 0
-        ? resolve(configuredAttachmentRoot)
-        : undefined;
     if (attachmentOverride !== undefined || workspaceRootUsable) {
-      const attachmentBlobRoot =
-        attachmentOverride ?? join(workspaceRoot, ".harness", "attachments");
       const attachments = new AttachmentService();
       ctx.effect(
         await attachments.initialize(

@@ -3,6 +3,7 @@ import {
   FileSystemService,
   type FsEditResult,
 } from "../FileSystemService";
+import { assertAttachmentWritable } from "./fs.tool";
 import {
   Tool,
   type JsonSchema,
@@ -25,6 +26,8 @@ export interface StrReplaceToolConfig {
   workspaceRoot: string;
   maxReadBytes?: number;
   maxWriteBytes?: number;
+  /** Root of stored attachments; their read-only views never accept writes. */
+  attachmentsRoot?: string;
   /**
    * @description Optional sandbox resolver; when omitted the tool uses the
    * configured `harness-sandbox-policy` singleton from a booted bundle.
@@ -147,13 +150,20 @@ export class StrReplaceTool extends Tool {
         this.config.maxWriteBytes ?? DEFAULT_FILE_SYSTEM_LIMITS.maxWriteBytes,
     });
     const requested = String(args.path ?? "");
+    const target = service.resolve(requested);
+    await assertAttachmentWritable(
+      { workspaceRoot, attachmentsRoot: this.config.attachmentsRoot },
+      workspaceRoot,
+      requested,
+      target
+    );
     const checked = await assertSandboxWrite(
       this.config.sandbox,
       {
         sessionId: context.sessionId,
         workspaceRoot: service.workspaceRoot,
       },
-      [{ path: service.resolve(requested), subject: `"${requested}"` }],
+      [{ path: target, subject: `"${requested}"` }],
       context.writeGrant
     );
     await sessionSecrets().assertUnmasked(
