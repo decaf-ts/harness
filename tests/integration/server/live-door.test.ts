@@ -598,7 +598,7 @@ describe("live door alone", () => {
   });
 
   it("ends a socket that answers no ping, and only that one", async () => {
-    const { url, live } = await door({ heartbeatMs: 100 });
+    const { url, live } = await door({ heartbeatMs: 100, sendingGraceMs: 800 });
     let link!: LiveLinkLike;
     let gone = false;
     live.register({
@@ -615,12 +615,34 @@ describe("live door alone", () => {
     await dead.got(({ t }) => t === "opened");
     const from = Date.now();
     expect((await dead.closed).code).toBe(1006);
-    expect(Date.now() - from).toBeGreaterThan(150);
-    expect(Date.now() - from).toBeLessThan(1_500);
+    expect(Date.now() - from).toBeGreaterThan(700);
+    expect(Date.now() - from).toBeLessThan(2_500);
     expect(gone).toBe(true);
     expect(link.send("late")).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(healthy.socket.readyState).toBe(WebSocket.OPEN);
+  });
+
+  it("ends at the grace a page that answers no ping and keeps receiving small items", async () => {
+    const { url, live } = await door({ heartbeatMs: 100, sendingGraceMs: 800 });
+    let link!: LiveLinkLike;
+    live.register({
+      name: "a",
+      params: () => undefined,
+      connect: (_params, given) => void (link = given),
+    });
+    const dead = await enter(url, undefined, { autoPong: false } as WebSocket.ClientOptions);
+    dead.say({ t: "open", id: 1, name: "a" });
+    await dead.got(({ t }) => t === "opened");
+    const from = Date.now();
+    const items = setInterval(() => void link.send("n"), 300);
+    try {
+      expect((await dead.closed).code).toBe(1006);
+      expect(Date.now() - from).toBeGreaterThan(700);
+      expect(Date.now() - from).toBeLessThan(2_500);
+    } finally {
+      clearInterval(items);
+    }
   });
 
   it("a page that stops reading holds back only its flood, and a stall is seen", async () => {
