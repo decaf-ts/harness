@@ -4,7 +4,7 @@
  */
 import { ApplicationRef, Component } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { NgxMenuService } from '@decaf-ts/for-angular';
+import { NgxMediaService, NgxMenuService } from '@decaf-ts/for-angular';
 import { HARNESS_CHAT_ENGINE, HARNESS_WORKSPACE_API, WorkspaceService, setActivePlugins } from '@harness/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appEn from '../../../frontend/src/assets/i18n/en.json';
@@ -159,6 +159,8 @@ describe('mock application', () => {
     host = null;
     clearBrowserState();
     setActivePlugins(null);
+    // The application allows dark mode for good, on a static that every spec of the worker shares.
+    (NgxMediaService as unknown as { darkModeAllowed: boolean }).darkModeAllowed = false;
     vi.unstubAllGlobals();
   });
 
