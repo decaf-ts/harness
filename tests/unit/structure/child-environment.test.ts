@@ -1,541 +1,586 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import * as ts from "typescript";
-import { describe, expect, it } from "vitest";
-
-const ROOT = resolve(__dirname, "../../..");
-const BUILDER = "src/backend/core/tools/childEnvironment.ts";
-const SKIPPED_DIRS = new Set([
-  ".angular",
-  ".git",
-  "build",
-  "coverage",
-  "dist",
-  "lib",
-  "node_modules",
-  "out",
-]);
-
-const CHILD_PROCESS = new Set(["child_process", "node:child_process"]);
-const PTY_MODULE = "node-pty";
-
-/** Calls, constructions and property uses that start or hand a process to a package runner. */
-const RUNNER_NAMES = new Set([
-  "createCommandSpec",
-  "createCommandJob",
-  "runManagedProcess",
-  "createRipgrepSearch",
-  "ProcessManager",
-  "GitService",
-  "RipgrepSearch",
-]);
-
-const SPAWN_NAMES = new Set([
-  "spawn",
-  "spawnSync",
-  "execFile",
-  "execFileSync",
-  "exec",
-  "execSync",
-]);
-
-/** Calls that take an options object whose `env` is the environment of a started process. */
-const ENV_CALL_NAMES = new Set([
-  "createCommandSpec",
-  "createCommandJob",
-  "runManagedProcess",
-]);
-
 /**
- * The accepted exceptions to the one child process environment: files that
- * start a process without `childEnvironment()`, each with the reason it may.
- * A fixed command of the harness itself, or a process whose environment is
- * built by a rule of its own, is accepted; anything else must go through the
- * builder. A known leak names its bug file in `workdocs/ai/artifacts/`.
+ * One place builds the environment of a command: `childEnvironment()`, and `isolatedEnvironment()`
+ * for a runner that spreads what it gets over `process.env`. Every process start of the server and
+ * of the plugins takes its `env` from there, or is in ACCEPTED, one entry by call with its reason.
+ *
+ * A failure here means one of three things:
+ * - a new start: build its `env` with the builder (a plugin gets it as `ctx.commandEnvironment`);
+ * - an accepted call that changed: read it again, then change its key;
+ * - a new user of an accepted file: its command may come from somewhere else now.
+ *
+ * What this test cannot see, and does not claim to:
+ * - an environment that crosses files: a value that comes from another file, a field or a parameter
+ *   of an exported function is reported and accepted by hand, and the place that fills it is not read;
+ * - an object filled later in a way other than `env.X = ...`, `env[x] = ...` or `f(env, ...)`;
+ * - an accepted service reached by its key (`Service.get("...")`) or through a package name, not a
+ *   relative import. Calls of `.spawn(...)`, `.createCommandJob(...)`, `.subprocess.run(...)` and
+ *   `.run({ argv })` are read wherever they are;
+ * - a method of another name that starts a process inside a package: `chromium.launch` of the browser
+ *   plugin and the agent SDK of the providers plugin, for example;
+ * - code made from text (`eval`, a `require` made by `createRequire` under another name).
  */
-const ACCEPTED: Readonly<Record<string, string>> = {
-  "src/backend/acp/client.ts":
-    "configured ACP transport (this harness runtime or an external ACP agent), a fixed command of the harness, not a model command",
-  "src/backend/sdk/client.ts":
-    "configured SDK transport of a child harness runtime, a fixed command of the harness, not a model command",
-  "src/backend/plugins/PluginLoaderService.ts":
-    "npm install/update/remove of a plugin, a fixed toolchain command run on an approved plugin action that needs the user's registry login",
-  "src/backend/plugins/builtin/base.bundle.ts":
-    "wires the packaged ProcessManager as the harness-subprocess runner of the hooks; hook commands use buildHookEnv (door 5) and no model command goes through it",
-  "src/backend/core/externals/download.ts":
-    "tar/unzip extraction of a fixed install plan, a fixed command of the harness",
-  "src/backend/core/externals/privileged.ts":
-    "pkexec system package install of a fixed install plan, a fixed command of the harness",
-  "src/backend/core/gpu/GpuDriverService.ts":
-    "nvidia-smi/lspci hardware probe with its own reduced detection environment, a fixed command of the harness",
-  "src/backend/core/persistence/lockOwner.ts":
-    "ps process start time probe, a fixed command of the harness",
-  "src/backend/core/devops/BranchCoordinator.ts":
-    "initialises the packaged GitService, which spreads process.env around its config env; known leak, tracked by workdocs/ai/artifacts/BUG-25-12-2026-10-workspace-branch-and-search-tools-inheri.md",
-  "src/backend/core/workspace/WorkspaceRegistry.ts":
-    "reads a workspace branch through the packaged GitService, which spreads process.env around its config env; known leak, tracked by workdocs/ai/artifacts/BUG-25-12-2026-10-workspace-branch-and-search-tools-inheri.md",
-  "src/backend/core/tools/builtin/glob.shared.ts":
-    "loads the packaged RipgrepSearch backend, whose runManagedProcess spawn inherits process.env; known leak, tracked by workdocs/ai/artifacts/BUG-25-12-2026-10-workspace-branch-and-search-tools-inheri.md",
-  "src/backend/core/tools/builtin/pty.service.ts":
-    "wraps the packaged PTY backend only to scrub output; the environment is the one its callers pass from childEnvironment()",
-  "src/backend/server/host/open-in-app/OpenInAppService.ts":
-    "launches the installed editor or file manager the user picked (open-with), a fixed application the user asked for",
-  "plugins/browser/src/backend/install/playwright-installer.ts":
-    "Playwright CLI install with its own filtered environment (only the passed variables and PLAYWRIGHT_BROWSERS_PATH), a fixed command",
-  "plugins/browser/src/backend/install/privilege-runner.ts":
-    "pkexec for browser system libraries, a fixed command",
-  "plugins/browser/src/backend/services/BrowserInstallService.ts":
-    "installed browser --version probe, a fixed command of the harness",
-  "plugins/creator/src/backend/console/build.ts":
-    "confined creator build driven by the user's console with the fixed minimal sanitizedBuildEnv",
-  "plugins/files/src/backend/open.ts":
-    "open/reveal a user-chosen file with the platform opener, a fixed launcher",
-  "plugins/files/src/backend/workspace-search.ts":
-    "git ls-files to read the ignore rules, a fixed git command that inherits process.env; known leak, tracked by workdocs/ai/artifacts/BUG-25-12-2026-05-git-commands-started-for-the-model-recei.md",
-  "plugins/git/src/backend/git-runner.ts":
-    "runs git through the packaged runManagedProcess with gitEnvironment overrides only, which spreads the server environment; known leak, tracked by workdocs/ai/artifacts/BUG-25-12-2026-05-git-commands-started-for-the-model-recei.md",
-  "plugins/hooks/src/backend/runner/run-hook.ts":
-    "runs a hook command through harness-subprocess with the door 5 environment built by buildHookEnv (its own allowlist and passthrough; every other server name undefined)",
-  "plugins/modlens/src/backend/util/spawn.ts":
-    "fixed agent CLI provider chosen by configuration; the plugin package cannot import core, so it owns the same allowlist copy and scrubs every other server name",
-  "plugins/office/src/backend/services/OfficeSandbox.ts":
-    "runs the office engine through the packaged ProcessManager without env, so the whole server environment reaches the document program; known leak, tracked by workdocs/ai/artifacts/BUG-25-12-2026-08-office-sandbox-passes-the-whole-server-e.md",
-  "plugins/open-with/src/backend/discovery.ts":
-    "reg/sips application discovery probes, fixed commands of the harness",
-  "plugins/open-with/src/backend/launcher.ts":
-    "launches the installed editor, terminal or file manager the user picked, a fixed application",
-  "plugins/providers/src/cli/backend/processes.ts":
-    "starts the user's agent CLI with inheritedEnvironment(process.env, llm), which keeps the user's own tokens on purpose (owner decision) and lets DATABASE_URL, STRIPE_KEY and DB_PASS through; known leak, tracked by workdocs/ai/artifacts/BUG-25-12-2026-09-agent-cli-receives-database-url-stripe-k.md",
-  "plugins/sandbox-bwrap/src/backend/BwrapSandboxProvider.ts":
-    "bwrap availability probe (-- true), a fixed command of the harness",
-  "plugins/terminal/src/backend/pty/NodePtyBackend.ts":
-    "native node-pty spawn of a terminal; TerminalLiveService builds an agent terminal's environment with the core childEnvironment builder and its session secrets, a user terminal's with the user filter, and the PTY route default is that user filter",
-  "plugins/voice/src/backend/engines/worker.ts":
-    "speech engine child with an explicitly scrubbed environment; plugins/voice is listed only, not touched",
-  "plugins/voice/src/backend/install/ffmpeg.ts":
-    "ffmpeg -version probe with the passed scrubbed environment; plugins/voice is listed only, not touched",
-  "plugins/voice/src/backend/install/plans.ts":
-    "isolated node load check with the passed scrubbed environment; plugins/voice is listed only, not touched",
+import type * as ts from "typescript";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  BUILDER_FILE,
+  ROOT,
+  findingsOf,
+  readSources,
+  scannedTexts,
+  startingExports,
+  usersOf,
+} from "./child-environment-rules";
+import { beforeAll, describe, expect, it } from "vitest";
+
+interface Accepted {
+  /** Each call that starts a process without the builder, as the test prints it, and why it may. */
+  calls: Record<string, string>;
+  /** The other files that use an export that reaches those calls. */
+  usedBy?: Record<string, readonly string[]>;
+}
+
+const MCP_LSP = "BUG-25-12-2026-04";
+const GIT = "BUG-25-12-2026-05";
+const OFFICE = "BUG-25-12-2026-08";
+const CLI = "BUG-25-12-2026-09";
+const SEARCH = "BUG-25-12-2026-10";
+/** The bug of a known leak, by name only: the bug files are not in every checkout. */
+const leak = (bug: string, what: string): string => `known leak, ${bug}: ${what}`;
+
+const ACCEPTED: Readonly<Record<string, Accepted>> = {
+  "src/backend/acp/client.ts": {
+    calls: {
+      "HarnessAcpClient.start: spawn(this.options.command ?? process.execPath) env this.options.env | process.env":
+        "the configured ACP agent, or this harness itself: a fixed command of the operator, no command of the model",
+    },
+  },
+  "src/backend/core/devops/BranchCoordinator.ts": {
+    calls: {
+      "BranchCoordinator.ensureBranch: new Constructor() env request.env":
+        leak(SEARCH, "GitService spreads process.env around the partial env of the request"),
+    },
+  },
+  "src/backend/core/externals/download.ts": {
+    calls: {
+      "extractor: spawn(command as string) env not given":
+        "tar or unzip on the archive of a fixed install plan",
+    },
+    usedBy: {
+      unpack: ["src/backend/core/externals/ExternalInstallerService.ts"],
+    },
+  },
+  "src/backend/core/externals/privileged.ts": {
+    calls: {
+      'runPrivileged: start("pkexec") env not given':
+        "pkexec for the system packages of a fixed install plan; pkexec itself clears the environment",
+    },
+    usedBy: {
+      runPrivileged: ["src/backend/core/externals/ExternalInstallerService.ts"],
+    },
+  },
+  "src/backend/core/gpu/GpuDriverService.ts": {
+    calls: {
+      "GpuDriverService.detect: promisify(execFile)(program) env Object.fromEntries(names.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])))":
+        "nvidia-smi and lspci, with only the few variables of its own list",
+    },
+  },
+  "src/backend/core/persistence/lockOwner.ts": {
+    calls: {
+      'psStartTime: run("ps") env process.env':
+        "ps on the pid of a lock, a fixed command",
+      "output: run(file) env not given":
+        "the fixed commands that read the identity of the machine",
+    },
+    usedBy: {
+      endedBeforeReboot: [
+        "src/backend/core/interaction/InteractionService.ts",
+        "src/backend/core/persistence/persistenceLock.ts",
+      ],
+      newLockOwner: [
+        "src/backend/core/interaction/InteractionService.ts",
+        "src/backend/core/persistence/persistenceLock.ts",
+      ],
+      ownerState: [
+        "src/backend/core/interaction/InteractionService.ts",
+        "src/backend/core/persistence/persistenceLock.ts",
+      ],
+    },
+  },
+  "src/backend/core/team/TeamRunner.ts": {
+    calls: {
+      "SubagentTeamNodeExecutor.execute: this.options.subagents.spawn(base) env not given":
+        "starts an agent inside this process, not a program",
+    },
+    usedBy: {
+      SubagentTeamNodeExecutor: ["src/backend/core/tools/builtin/team.run.tool.ts"],
+    },
+  },
+  "src/backend/core/tools/McpToolBridge.ts": {
+    calls: {
+      "loadPackagedMcpModule: hands on Constructor":
+        "the loader of the class; each construction is read on its own",
+      "registerMcpBundle: new module.McpManager(options.resolver ? { resolver: options.resolver } : {}) env not given":
+        leak(MCP_LSP, "a stdio MCP server gets the whole environment of the server"),
+    },
+    usedBy: {
+      registerMcpBundle: ["src/backend/plugins/builtin/base.bundle.ts"],
+    },
+  },
+  "src/backend/core/tools/SandboxPolicy.ts": {
+    calls: {
+      "loadPackagedSandboxProvider: new Constructor() env not given":
+        "the packaged runner starts only its own probes of the sandbox programs; the confined command is started by the caller",
+    },
+  },
+  "src/backend/core/tools/SubprocessService.ts": {
+    calls: {
+      "SubprocessService.run: this.runner.run(request) env of (options.env ? { env: options.env } : {})":
+        "hands on the env of its caller; the hooks, its only caller, give a whole one",
+    },
+    usedBy: {
+      SubprocessService: ["src/backend/plugins/builtin/base.bundle.ts"],
+    },
+  },
+  "src/backend/core/tools/builtin/bash.tool.ts": {
+    calls: {
+      "PersistentBashTool.ensureSession: this.pty.spawn(owner) env this.state(owner).env":
+        "built by the builder, plus the variables this same shell exported before it was restarted",
+    },
+    usedBy: {
+      PersistentBashTool: ["src/backend/plugins/builtin/base.bundle.ts"],
+    },
+  },
+  "src/backend/core/tools/builtin/glob.shared.ts": {
+    calls: {
+      "loadPackagedFileSearchBackend: factory() env not given":
+        leak(SEARCH, "ripgrep is started without env"),
+      "loadPackagedFileSearchBackend: new Constructor() env not given":
+        leak(SEARCH, "ripgrep is started without env"),
+    },
+    usedBy: {
+      loadPackagedFileSearchBackend: [
+        "src/backend/core/tools/builtin/glob.tool.ts",
+        "src/backend/core/tools/builtin/grep.tool.ts",
+      ],
+    },
+  },
+  "src/backend/core/tools/builtin/job.service.ts": {
+    calls: {
+      "loadPackagedJobModule: hands on factory":
+        "the loader of the function; each call is read on its own",
+      "HarnessJobService.resolved.createCommandSpec: module.createCommandSpec(input) env not given":
+        "passes on the input of createCommandJob, whose env is isolatedEnvironment()",
+    },
+  },
+  "src/backend/core/tools/builtin/lsp.tool.ts": {
+    calls: {
+      "loadPackagedLspModule: hands on Provider":
+        "the loader of the class; each construction is read on its own",
+      "registerLspBundle: new module.LspStdioProvider(config) env not given":
+        leak(MCP_LSP, "a stdio LSP server gets the whole environment of the server"),
+    },
+    usedBy: {
+      registerLspBundle: ["src/backend/plugins/builtin/base.bundle.ts"],
+    },
+  },
+  "src/backend/core/tools/builtin/pty.service.ts": {
+    calls: {
+      "scrubbedBackend.spawn.start: spawn(program) env not given":
+        "the launcher given to the packaged PTY, which passes the env of the request",
+      "scrubbedBackend.spawn: factory(undefined, start as typeof spawn).spawn(spec) env not given":
+        "the packaged PTY with that launcher; the env is in the request",
+      "loadPackagedPtyRuntime: hands on factory":
+        "the loader of the function; its use is read on its own",
+      "HarnessPtyService.spawn: (await this.runtime()).spawn(owner) env not given":
+        "passes on the request of the caller; each caller is read on its own",
+    },
+  },
+  "src/backend/core/tools/builtin/subagent.delegate.tool.ts": {
+    calls: {
+      "runDelegation: subagents.spawn(request) env not given":
+        "starts an agent inside this process, not a program",
+    },
+    usedBy: {
+      SubagentForkTool: ["src/backend/core/tools/builtin/subagent.tools.ts"],
+      SubagentSpawnTool: ["src/backend/core/tools/builtin/subagent.tools.ts"],
+    },
+  },
+  "src/backend/core/workspace/WorkspaceRegistry.ts": {
+    calls: {
+      "WorkspaceRegistry.branch: new Constructor() env not given":
+        leak(SEARCH, "GitService spreads process.env when it gets no env"),
+    },
+  },
+  "src/backend/plugins/PluginLoaderService.ts": {
+    calls: {
+      "requirePluginModule: loads a module by a name not readable here: require(resolved)":
+        "loads the module of an installed plugin, not a program",
+      'PluginLoaderService.runNpmInstall: execFileAsync("npm") env process.env':
+        "npm install of an approved plugin, which needs the registry login of the user; install scripts are off",
+    },
+    usedBy: {
+      PluginLoaderService: ["src/backend/server/module.ts"],
+    },
+  },
+  "src/backend/plugins/builtin/base.bundle.ts": {
+    calls: {
+      "register: new ProcessManager() env not given":
+        "the runner of SubprocessService; each run is read there",
+    },
+    usedBy: {
+      baseBundle: ["src/backend/plugins/builtin/profiles.ts"],
+    },
+  },
+  "src/backend/sdk/client.ts": {
+    calls: {
+      "HarnessSdkClient.start: spawn(this.options.command ?? process.execPath) env this.options.env | process.env":
+        "a child harness started by a program that uses the SDK: a fixed command, no command of the model",
+    },
+  },
+  "src/backend/server/host/open-in-app/OpenInAppService.ts": {
+    calls: {
+      "launchDetached: spawn(command) env not given":
+        "the editor or file manager the user picked",
+    },
+  },
+  "plugins/browser/src/backend/install/playwright-installer.ts": {
+    calls: {
+      "PlaywrightInstaller.install: this.start(process.execPath) env Object.fromEntries(passed)":
+        "the browser download, with only the few variables of its own list",
+    },
+    usedBy: {
+      PlaywrightInstaller: ["plugins/browser/src/backend/bundle.ts"],
+    },
+  },
+  "plugins/browser/src/backend/install/privilege-runner.ts": {
+    calls: {
+      'PkexecRunner.run: this.start("pkexec") env not given':
+        "pkexec for the libraries of the browser; pkexec itself clears the environment",
+    },
+    usedBy: {
+      PkexecRunner: ["plugins/browser/src/backend/bundle.ts"],
+    },
+  },
+  "plugins/browser/src/backend/services/BrowserInstallService.ts": {
+    calls: {
+      "runVersion: execFile(executable) env not given":
+        "the installed browser asked for its version",
+    },
+  },
+  "plugins/files/src/backend/open.ts": {
+    calls: {
+      "launchDetached: spawn(command) env not given":
+        "the program of the desktop that opens a file the user picked",
+    },
+    usedBy: {
+      launchDetached: ["plugins/files/src/backend/services/FileOpenService.ts"],
+    },
+  },
+  "plugins/files/src/backend/workspace-search.ts": {
+    calls: {
+      'listGitAllowed: spawn("git") env not given':
+        leak(GIT, "git ls-files is started without env"),
+    },
+    usedBy: {
+      searchWorkspace: ["plugins/files/src/backend/services/FileSearchService.ts"],
+    },
+  },
+  "plugins/git/src/backend/git-runner.ts": {
+    calls: {
+      "ManagedGitRunner.run: runManagedProcess() env gitEnvironment(process.env)":
+        leak(GIT, "only the GIT_* names are removed, the rest of the server environment reaches git and its hooks"),
+    },
+    usedBy: {
+      ManagedGitRunner: [
+        "plugins/git/src/backend/services/GitBranchService.ts",
+        "plugins/git/src/backend/services/GitRepositoryService.ts",
+      ],
+    },
+  },
+  "plugins/hooks/src/backend/runner/run-hook.ts": {
+    calls: {
+      "runHook: request.subprocess.run([...HOOK_ARGV, request.command]) env request.env":
+        "built by buildHookEnv: its own list and the names the user passes on, every other name of the server undefined",
+    },
+    usedBy: {
+      runHook: ["plugins/hooks/src/backend/services/HookBridgeService.ts"],
+    },
+  },
+  "plugins/modlens/src/backend/util/spawn.ts": {
+    calls: {
+      "runFixedCommand: spawn(invocation.command) env result, filled from process.env":
+        "the agent CLI of the configuration, with only the variables of the list of the plugin",
+    },
+    usedBy: {
+      runFixedCommand: [
+        "plugins/modlens/src/backend/providers/antigravity.ts",
+        "plugins/modlens/src/backend/providers/claudeCli.ts",
+      ],
+    },
+  },
+  "plugins/office/src/backend/services/OfficeSandbox.ts": {
+    calls: {
+      "ProcessOfficeSandboxRunner.run: new integrations.ProcessManager() env not given":
+        "the packaged manager; its run is read on its own",
+      "ProcessOfficeSandboxRunner.run: manager.run() env this.env":
+        leak(OFFICE, "the bundle gives no env, so the document program gets the whole environment of the server"),
+      "ProcessOfficeSandboxRunner.confine: new integrations.LocalSandboxProvider() env not given":
+        "starts only its own probes of the sandbox programs",
+    },
+    usedBy: {
+      createOfficeSandboxRunner: ["plugins/office/src/backend/bundle.ts"],
+    },
+  },
+  "plugins/open-with/src/backend/discovery.ts": {
+    calls: {
+      'defaultListAppPaths: execFile("reg") env not given':
+        "reg, to find the installed applications",
+      'defaultConvertIcns: execFile("sips") env not given':
+        "sips, to convert the icon of an application",
+    },
+    usedBy: {
+      resolveDiscoveryProbes: [
+        "plugins/open-with/src/backend/icons.ts",
+        "plugins/open-with/src/backend/services/OpenWithService.ts",
+      ],
+      discoverApps: ["plugins/open-with/src/backend/services/OpenWithService.ts"],
+    },
+  },
+  "plugins/open-with/src/backend/launcher.ts": {
+    calls: {
+      "nodeSpawn: spawn(command) env not given":
+        "the editor, terminal or file manager the user picked",
+    },
+    usedBy: {
+      launchDetached: ["plugins/open-with/src/backend/services/OpenWithService.ts"],
+    },
+  },
+  "plugins/providers/src/cli/backend/processes.ts": {
+    calls: {
+      "CliProcesses.start: spawn(command) env request.env":
+        leak(CLI, "the agent CLI keeps the tokens of the user on purpose, and also gets names such as DATABASE_URL"),
+      'CliProcesses.signal: spawn("taskkill") env not given':
+        "taskkill on the process it started",
+    },
+    usedBy: {
+      CliProcesses: [
+        "plugins/providers/src/cli/backend/CliService.ts",
+        "plugins/providers/src/cli/index.ts",
+      ],
+    },
+  },
+  "plugins/sandbox-bwrap/src/backend/BwrapSandboxProvider.ts": {
+    calls: {
+      "defaultProbe: spawnSync(program) env not given":
+        "bwrap running true, to see if it works",
+    },
+    usedBy: {
+      BwrapSandboxProvider: ["plugins/sandbox-bwrap/src/backend/bundle.ts"],
+    },
+  },
+  "plugins/terminal/src/backend/pty/NodePtyBackend.ts": {
+    calls: {
+      "loadNodePtyModule: hands on module":
+        "the loader of node-pty; its spawn is read on its own",
+      'NodePtyBackend.spawn: loaded.module.spawn(executable) env spec.env | buildTerminalEnvironment(process.env, {}, "user")':
+        "the env of the request, or the filter of a terminal of the user; TerminalLiveService builds the one of an agent terminal",
+    },
+    usedBy: {
+      NodePtyBackend: ["plugins/terminal/src/backend/services/TerminalLiveService.ts"],
+    },
+  },
+  "plugins/terminal/src/backend/pty/TerminalPtyService.ts": {
+    calls: {
+      "loadPackagedTerminalPtyRuntime: factory() env not given":
+        "the packaged PTY, which starts from its own list of names",
+      "TerminalPtyService.open: (await this.runtime()).spawn(scoped) env not given":
+        "a terminal the user opens over HTTP, on that packaged PTY",
+    },
+  },
+  "plugins/terminal/src/backend/services/TerminalLiveService.ts": {
+    calls: {
+      'TerminalLiveService.spawnRecord: registry.spawn(spec.id) env buildTerminalEnvironment(process.env, variables, "user")':
+        "the branch of a terminal of the user, with the filter of the plugin; the branch of the agent is built by the builder",
+    },
+  },
+  "plugins/voice/src/backend/engines/worker.ts": {
+    calls: {
+      "SpeechWorker.constructor: spawn(process.execPath) env input.env":
+        "the speech engine, with the reduced environment of the plugin",
+    },
+    usedBy: {
+      SpeechWorker: ["plugins/voice/src/backend/services/VoiceTranscriptionService.ts"],
+    },
+  },
+  "plugins/voice/src/backend/install/ffmpeg.ts": {
+    calls: {
+      "runs: spawn(program) env env":
+        "ffmpeg asked for its version, with the reduced environment of the plugin",
+    },
+    usedBy: {
+      ffmpegPlan: ["plugins/voice/src/backend/services/VoiceHealthService.ts"],
+    },
+  },
+  "plugins/voice/src/backend/install/plans.ts": {
+    calls: {
+      "checkLoad: spawn(node) env env":
+        "node loading the installed engine once, with the reduced environment of the plugin",
+    },
+    usedBy: {
+      checkLoad: ["plugins/voice/src/backend/services/VoiceGpuService.ts"],
+      enginePlan: ["plugins/voice/src/backend/services/VoiceModelsService.ts"],
+    },
+  },
 };
 
-interface Parsed {
-  file: string;
-  sf: ts.SourceFile;
+/** The findings of a text, with a line of its own so that it is a module. */
+function keysOf(text: string): string[] {
+  const { files, checker } = readSources({ "a.ts": `${text}\nexport {};` });
+  return findingsOf(files[0], checker).map((finding) => finding.key);
 }
 
-function read(path: string): string {
-  return readFileSync(join(ROOT, path), "utf8");
-}
-
-function parse(file: string, text = read(file)): Parsed {
-  return {
-    file,
-    sf: ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true),
-  };
-}
-
-function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
-  visit(node);
-  ts.forEachChild(node, (child) => walk(child, visit));
-}
-
-function walkTree(path: string): string[] {
-  const out: string[] = [];
-  const visit = (current: string) => {
-    for (const entry of readdirSync(join(ROOT, current))) {
-      const next = join(current, entry);
-      if (statSync(join(ROOT, next)).isDirectory()) {
-        if (SKIPPED_DIRS.has(entry)) continue;
-        visit(next);
-      } else if (next.endsWith(".ts")) out.push(next.split("\\").join("/"));
-    }
-  };
-  visit(path);
-  return out;
-}
-
-function scannedFiles(): string[] {
-  const roots = ["src/backend"];
-  for (const entry of readdirSync(join(ROOT, "plugins"))) {
-    const source = `plugins/${entry}/src`;
-    if (existsSync(join(ROOT, source))) roots.push(source);
-  }
-  return roots
-    .flatMap(walkTree)
-    .filter((file) => !file.includes("/src/ui/"))
-    .filter((file) => file !== BUILDER);
-}
-
-function calleeName(expression: ts.Expression): string | undefined {
-  if (ts.isIdentifier(expression)) return expression.text;
-  if (ts.isPropertyAccessExpression(expression)) return expression.name.text;
-  return undefined;
-}
-
-function hasValueImport(declaration: ts.ImportDeclaration): boolean {
-  const clause = declaration.importClause;
-  if (!clause) return true;
-  if (clause.isTypeOnly) return false;
-  if (clause.name) return true;
-  const bindings = clause.namedBindings;
-  if (!bindings) return false;
-  if (ts.isNamespaceImport(bindings)) return true;
-  return bindings.elements.some((element) => !element.isTypeOnly);
-}
-
-/** The module specifier text of a literal, a template literal or a template expression's literal parts. */
-function moduleText(node: ts.Expression): string | undefined {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-    return node.text;
-  }
-  if (ts.isTemplateExpression(node)) {
-    let text = node.head.text;
-    for (const span of node.templateSpans) {
-      const expression = span.expression;
-      if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) {
-        text += expression.text;
-      }
-      text += span.literal.text;
-    }
-    return text;
-  }
-  return undefined;
-}
-
-function isDynamicModuleLoad(node: ts.CallExpression): ts.Expression | undefined {
-  if (node.expression.kind === ts.SyntaxKind.ImportKeyword) return node.arguments[0];
-  if (ts.isIdentifier(node.expression) && node.expression.text === "require") {
-    return node.arguments[0];
-  }
-  return undefined;
-}
-
-function isBuilderCall(node: ts.Node): boolean {
-  if (!ts.isCallExpression(node)) return false;
-  const name = calleeName(node.expression);
-  return name === "childEnvironment" || name === "isolatedEnvironment";
-}
-
-function containsBuilderCall(node: ts.Node): boolean {
-  let found = false;
-  walk(node, (child) => {
-    if (isBuilderCall(child)) found = true;
-  });
-  return found;
-}
-
-/** Names of functions/methods that build an environment through the builder. */
-function builderFunctions(parsed: Parsed): Set<string> {
-  const names = new Set<string>();
-  walk(parsed.sf, (node) => {
-    if (
-      (ts.isFunctionDeclaration(node) ||
-        ts.isMethodDeclaration(node) ||
-        ts.isFunctionExpression(node) ||
-        ts.isArrowFunction(node)) &&
-      node.body &&
-      containsBuilderCall(node.body)
-    ) {
-      if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) {
-        if (node.name && ts.isIdentifier(node.name)) names.add(node.name.text);
-      } else if (ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)) {
-        names.add(node.parent.name.text);
-      }
-    }
-  });
-  return names;
-}
-
-function containsBuilderDerived(node: ts.Node, functions: ReadonlySet<string>): boolean {
-  if (containsBuilderCall(node)) return true;
-  let derived = false;
-  walk(node, (child) => {
-    if (ts.isCallExpression(child)) {
-      const name = calleeName(child.expression);
-      if (name && functions.has(name)) derived = true;
-    }
-  });
-  return derived;
-}
-
-/** Variables declared from the builder, or from a helper that uses it. */
-function builderVariables(parsed: Parsed, functions: ReadonlySet<string>): Set<string> {
-  const names = new Set<string>();
-  let changed = true;
-  while (changed) {
-    changed = false;
-    walk(parsed.sf, (node) => {
-      if (
-        ts.isVariableDeclaration(node) &&
-        ts.isIdentifier(node.name) &&
-        node.initializer &&
-        !names.has(node.name.text)
-      ) {
-        const text = node.initializer.getText(parsed.sf);
-        if (
-          containsBuilderDerived(node.initializer, functions) ||
-          [...functions].some((name) => new RegExp(`\\b${name}\\s*\\(`).test(text)) ||
-          [...names].some((name) => new RegExp(`\\b${name}\\b`).test(text))
-        ) {
-          names.add(node.name.text);
-          changed = true;
-        }
-      }
-    });
-  }
-  return names;
-}
-
-function startsProcess(parsed: Parsed): boolean {
-  let found = false;
-  walk(parsed.sf, (node) => {
-    if (found) return;
-    if (ts.isImportDeclaration(node)) {
-      const specifier = moduleText(node.moduleSpecifier);
-      if (hasValueImport(node) && specifier && (CHILD_PROCESS.has(specifier) || specifier === PTY_MODULE)) {
-        found = true;
-        return;
-      }
-    }
-    if (ts.isCallExpression(node)) {
-      const loaded = isDynamicModuleLoad(node);
-      if (loaded) {
-        const specifier = moduleText(loaded);
-        const template = ts.isTemplateExpression(loaded) || ts.isNoSubstitutionTemplateLiteral(loaded);
-        if (specifier && (CHILD_PROCESS.has(specifier) || specifier === PTY_MODULE)) {
-          found = true;
-          return;
-        }
-        if (template && specifier !== undefined && specifier.includes("child_process")) {
-          found = true;
-          return;
-        }
-      }
-      const name = calleeName(node.expression);
-      if (name === "getBuiltinModule") {
-        found = true;
-        return;
-      }
-      if (
-        name === "fork" &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.expression.getText(parsed.sf) === "cluster"
-      ) {
-        found = true;
-        return;
-      }
-      if (name && SPAWN_NAMES.has(name) && ts.isPropertyAccessExpression(node.expression)) {
-        const owner = node.expression.expression.getText(parsed.sf);
-        if (/\.pty$/.test(owner) || /\.module$/.test(owner) || owner === "registry") {
-          found = true;
-          return;
-        }
-      }
-      if (
-        name === "run" &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        (() => {
-          const owner = node.expression.expression.getText(parsed.sf);
-          return owner === "subprocess" || /\.subprocess$/.test(owner);
-        })()
-      ) {
-        found = true;
-        return;
-      }
-    }
-    if (ts.isIdentifier(node) && RUNNER_NAMES.has(node.text)) {
-      found = true;
-    }
-    if (ts.isPropertyAccessExpression(node) && RUNNER_NAMES.has(node.name.text)) {
-      found = true;
-    }
-  });
-  return found;
-}
-
-function callsBuilder(parsed: Parsed): boolean {
-  return containsBuilderCall(parsed.sf);
-}
-
-interface StartCall {
-  node: ts.CallExpression;
-  options: ts.ObjectLiteralExpression[];
-}
-
-function startCalls(parsed: Parsed): StartCall[] {
-  const calls: StartCall[] = [];
-  walk(parsed.sf, (node) => {
-    if (!ts.isCallExpression(node)) return;
-    const name = calleeName(node.expression);
-    if (!name) return;
-    const ptySpawn =
-      name === "spawn" &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      (() => {
-        const owner = node.expression.expression.getText(parsed.sf);
-        return /\.pty$/.test(owner) || /\.module$/.test(owner) || owner === "registry";
-      })();
-    const subprocessRun =
-      name === "run" &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      (() => {
-        const owner = node.expression.expression.getText(parsed.sf);
-        return owner === "subprocess" || /\.subprocess$/.test(owner);
-      })();
-    if (!(ENV_CALL_NAMES.has(name) || SPAWN_NAMES.has(name) || ptySpawn || subprocessRun)) {
-      return;
-    }
-    const options = node.arguments.filter(ts.isObjectLiteralExpression);
-    if (options.length === 0) return;
-    calls.push({ node, options });
-  });
-  return calls;
-}
-
-function envProperty(
-  options: ts.ObjectLiteralExpression
-): ts.PropertyAssignment | ts.ShorthandPropertyAssignment | undefined {
-  for (const property of options.properties) {
-    if (
-      (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) &&
-      ((ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) &&
-        property.name.text === "env")
-    ) {
-      return property;
-    }
-  }
-  return undefined;
-}
-
-function environmentFailures(parsed: Parsed): string[] {
-  const functions = builderFunctions(parsed);
-  const variables = builderVariables(parsed, functions);
-  const fileHasBuilder = callsBuilder(parsed);
-  const failures: string[] = [];
-  for (const call of startCalls(parsed)) {
-    const name = calleeName(call.node.expression) ?? call.node.expression.getText(parsed.sf);
-    for (const options of call.options) {
-      const env = envProperty(options);
-      if (!env) {
-        failures.push(`${parsed.file}: ${name} call passes no env option`);
-        continue;
-      }
-      const value = ts.isPropertyAssignment(env) ? env.initializer : env.name;
-      const text = value.getText(parsed.sf);
-      if (/process\.env/.test(text) && !containsBuilderCall(value)) {
-        failures.push(`${parsed.file}: ${name} passes process.env straight as the child env`);
-        continue;
-      }
-      const fromBuilder =
-        containsBuilderDerived(value, functions) ||
-        (ts.isIdentifier(value) && variables.has(value.text)) ||
-        (ts.isIdentifier(value) && fileHasBuilder);
-      if (!fromBuilder) {
-        failures.push(`${parsed.file}: ${name} passes env "${text}" not built by childEnvironment()`);
-      }
-    }
-  }
-  return failures;
-}
+const CP = `import { spawn } from "node:child_process";`;
+const BUILD = `import { childEnvironment, isolatedEnvironment } from "../childEnvironment";`;
 
 describe("one place builds the environment of every command", () => {
-  const files = scannedFiles().map((file) => parse(file));
+  let files: ts.SourceFile[];
+  let found: Map<string, ReturnType<typeof findingsOf>>;
 
-  it("every command the model, a session or a workspace can start goes through childEnvironment()", () => {
-    const failures: string[] = [];
-    for (const parsed of files) {
-      if (parsed.file in ACCEPTED) continue;
-      if (!startsProcess(parsed)) continue;
-      if (!callsBuilder(parsed)) {
-        failures.push(`${parsed.file}: starts a process without calling childEnvironment()`);
-      }
-      failures.push(...environmentFailures(parsed));
-    }
-    expect(failures).toEqual([]);
+  beforeAll(() => {
+    const sources = readSources(scannedTexts());
+    files = sources.files;
+    found = new Map(files.map((sf) => [sf.fileName, findingsOf(sf, sources.checker)]));
+  }, 60_000);
+
+  it("every start of a process takes its environment from the builder, or is accepted by name", () => {
+    const seen = [...found].flatMap(([file, all]) => all.map(({ key }) => `${file} > ${key}`));
+    const accepted = Object.entries(ACCEPTED).flatMap(([file, { calls }]) =>
+      Object.keys(calls).map((key) => `${file} > ${key}`)
+    );
+    expect(seen.filter((key) => !accepted.includes(key)), "not built by the builder").toEqual([]);
+    expect(accepted.filter((key) => !seen.includes(key)), "accepted, but no longer there").toEqual([]);
   });
 
-  it("detects the package runners and the obfuscated imports", () => {
-    const snippets = [
-      `import { spawn } from "node:child_process";`,
-      `const { spawn } = require('child_process');`,
-      `const module = await import(\`node:child_process\`);`,
-      `const module = await import(\`node:\${"child_process"}\`);`,
-      `const pty = await import("node-pty");`,
-      `const cp = process.getBuiltinModule("node:child_process");`,
-      `cluster.fork();`,
-      `runManagedProcess({ argv: ["git"] });`,
-      `const manager = new ProcessManager();`,
-      `const git = new GitService({ cwd: "." });`,
-      `this.pty.spawn(owner, {});`,
-      `registry.spawn(id, {});`,
-      `loaded.module.spawn(command, args, {});`,
-      `createCommandSpec({ argv: ["node"] });`,
-      `createCommandJob({ argv: ["node"] });`,
-      `createRipgrepSearch();`,
-    ];
-    for (const snippet of snippets) {
-      expect(startsProcess(parse("synthetic.ts", snippet)), snippet).toBe(true);
-    }
-    const typeOnly = `import type { ChildProcess } from "node:child_process";`;
-    expect(startsProcess(parse("synthetic.ts", typeOnly))).toBe(false);
+  it("only the listed files use what an accepted file starts", () => {
+    const starting = new Map(
+      files.map((sf) => [sf.fileName, startingExports(sf, found.get(sf.fileName) ?? [])])
+    );
+    const seen = [...usersOf(files, starting)].flatMap(([name, users]) =>
+      [...users].map((user) => `${user} uses ${name}`)
+    );
+    const listed = Object.entries(ACCEPTED).flatMap(([file, { usedBy = {} }]) =>
+      Object.entries(usedBy).flatMap(([name, users]) => users.map((user) => `${user} uses ${file}#${name}`))
+    );
+    expect(seen.sort()).toEqual(listed.sort());
   });
 
-  it("requires a call of the builder, not only its import", () => {
-    const imported = parse(
-      "synthetic.ts",
-      `import { childEnvironment } from "./childEnvironment";
-       spawn("node", [], { env: childEnvironment() });`
-    );
-    expect(callsBuilder(imported)).toBe(true);
-    const unused = parse(
-      "synthetic.ts",
-      `import { childEnvironment } from "./childEnvironment";
-       spawn("node", [], { env: process.env });`
-    );
-    expect(callsBuilder(unused)).toBe(false);
-    expect(environmentFailures(unused)).toContain(
-      'synthetic.ts: spawn passes process.env straight as the child env'
-    );
-    const missing = parse(
-      "synthetic.ts",
-      `import { childEnvironment } from "./childEnvironment";
-       spawn("node", [], { cwd: "." });`
-    );
-    expect(environmentFailures(missing)).toContain(
-      "synthetic.ts: spawn call passes no env option"
-    );
-    const jobUndone = parse(
-      "synthetic.ts",
-      `import { isolatedEnvironment } from "./childEnvironment";
-       createCommandSpec({ argv, owner, env: input.env });`
-    );
-    expect(environmentFailures(jobUndone)).toContain(
-      'synthetic.ts: createCommandSpec passes env "input.env" not built by childEnvironment()'
-    );
-  });
-
-  it("every accepted exception exists, still starts a process and explains itself", () => {
-    for (const [file, reason] of Object.entries(ACCEPTED)) {
+  it("every accepted call says why, and a known leak names its bug", () => {
+    for (const [file, { calls }] of Object.entries(ACCEPTED)) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
-      expect(reason.trim().length, file).toBeGreaterThan(20);
-      const parsed = parse(file);
-      expect(startsProcess(parsed), file).toBe(true);
-      expect(callsBuilder(parsed), `${file} now calls the builder; drop it from ACCEPTED`).toBe(
-        false
-      );
-      if (/known leak/i.test(reason)) {
-        const bug = reason.match(/workdocs\/ai\/artifacts\/BUG-[0-9]{2}-[0-9]{2}-[0-9]{4}-[0-9]{2}-[^.\s]+\.md/);
-        expect(bug, `${file} names its bug file`).not.toBeNull();
-        expect(existsSync(join(ROOT, bug?.[0] ?? "")), `${file} bug file exists`).toBe(true);
+      for (const [key, reason] of Object.entries(calls)) {
+        expect(reason.length, `${file} > ${key}`).toBeGreaterThan(20);
+        if (/leak/i.test(reason)) expect(reason).toMatch(/^known leak, BUG-\d{2}-\d{2}-\d{4}-\d{2}: /);
       }
     }
   });
 
-  it("the builder itself is the only definition of the allowlist", () => {
-    const copies = files
-      .filter((parsed) => /DEFAULT_SHELL_ENV_ALLOWLIST\s*=/.test(parsed.sf.getText()))
-      .map((parsed) => parsed.file);
-    expect(copies).toEqual([]);
-    expect(read(BUILDER)).toContain("DEFAULT_SHELL_ENV_ALLOWLIST");
+  it("the builder is the only definition of the allowlist", () => {
+    const copies = files.filter((sf) => /DEFAULT_SHELL_ENV_ALLOWLIST\s*=/.test(sf.text));
+    expect(copies.map((sf) => sf.fileName)).toEqual([]);
+    expect(readFileSync(join(ROOT, BUILDER_FILE), "utf8")).toContain("DEFAULT_SHELL_ENV_ALLOWLIST =");
+  });
+});
+
+describe("the reading of a process start", () => {
+  it.each([
+    ["no options", `${CP} spawn("a", []);`],
+    ["options without env", `${CP} spawn("a", [], { cwd: "." });`],
+    ["options not readable", `${CP} function f(options: any) { spawn("a", [], options); }`],
+    ["options in a variable", `${CP} const options = { env: process.env }; spawn("a", [], options);`],
+    ["env in one branch only", `${CP} ${BUILD} spawn("a", [], x ? { env: childEnvironment() } : { cwd: "." });`],
+    ["a spread after env", `${CP} ${BUILD} function f(o: any) { spawn("a", [], { env: childEnvironment(), ...o }); }`],
+    ["process.env", `${CP} spawn("a", [], { env: process.env });`],
+    ["process.env in a variable", `${CP} ${BUILD} childEnvironment(); const e = process.env; spawn("a", [], { env: e });`],
+    ["process.env as shorthand", `${CP} ${BUILD} childEnvironment(); const env = { ...process.env }; spawn("a", [], { env });`],
+    ["process.env beside the builder", `${CP} ${BUILD} spawn("a", [], { env: { ...process.env, ...childEnvironment() } });`],
+    ["process.env in one branch", `${CP} ${BUILD} spawn("a", [], { env: x ? childEnvironment() : process.env });`],
+    ["process.env given to the builder", `${CP} ${BUILD} spawn("a", [], { env: childEnvironment(process.env) });`],
+    ["process.env given in a variable", `${CP} ${BUILD} const { env } = process; spawn("a", [], { env: childEnvironment({ ...env }) });`],
+    ["every name of process.env allowed", `${CP} ${BUILD} spawn("a", [], { env: childEnvironment({}, { allowlist: Object.keys(process.env) }) });`],
+    ["process.env added later", `${CP} ${BUILD} const env = childEnvironment(); Object.assign(env, process.env); spawn("a", [], { env });`],
+    ["process.env copied by name", `${CP} const env: any = {}; for (const [k, v] of Object.entries(process.env)) env[k] = v; spawn("a", [], { env });`],
+    ["a helper that copies process.env", `${CP} ${BUILD} function f() { childEnvironment(); return process.env; } spawn("a", [], { env: f() });`],
+    ["a helper given process.env", `${CP} function f(s: any) { const r: any = {}; for (const k in s) r[k] = s[k]; return r; } spawn("a", [], { env: f(process.env) });`],
+    ["another function of the same name", `${CP} function childEnvironment() { return process.env; } spawn("a", [], { env: childEnvironment() });`],
+    ["a parameter of an exported function", `${CP} ${BUILD} childEnvironment(); export function f(env: any) { spawn("a", [], { env }); }`],
+    ["a parameter given process.env", `${CP} function f(env: any) { spawn("a", [], { env }); } f(process.env);`],
+    ["a renamed import", `import { spawn as s } from "child_process"; s("a", [], { env: process.env });`],
+    ["an alias", `${CP} const s = spawn; s("a", [], { env: process.env });`],
+    ["a default parameter", `${CP} class A { constructor(private readonly start = spawn) {} go() { this.start("a", [], { env: process.env }); } }`],
+    ["a namespace", `import * as cp from "node:child_process"; cp.execFile("a", [], { env: process.env });`],
+    ["a namespace read by index", `import * as cp from "node:child_process"; cp["spawn"]("a", []);`],
+    ["promisify", `import { execFile } from "node:child_process"; const run = promisify(execFile); run("a", []);`],
+    ["handed to other code", `${CP} helper(spawn);`],
+    ["exported again", `export { spawn } from "node:child_process";`],
+    ["require", `const { spawn } = require("child_process"); spawn("a", []);`],
+    ["import()", `const cp = await import("node:child_process"); cp.spawn("a", []);`],
+    ["import() used at once", `(await import("node:child_process")).spawn("a", []);`],
+    ["a module name in a variable", `const name = "node:child_process"; const cp = await import(name); cp.spawn("a", []);`],
+    ["a module name in parts", `const name = "node:child" + "_process"; const cp = await import(name);`],
+    ["a module name in a template", "const cp = await import(`node:${\"child_process\"}`);"],
+    ["getBuiltinModule", `const cp = process.getBuiltinModule("node:child_process"); cp.spawn("a", []);`],
+    ["cluster", `import cluster from "node:cluster"; cluster.fork();`],
+    ["node-pty", `const pty = await import("node-pty"); pty.spawn("a", [], { env: process.env });`],
+    ["a PTY service", `this.pty.spawn(owner, {});`],
+    ["the subprocess service", `request.subprocess.run(argv, { cwd: "." });`],
+    ["the job service", `jobs.createCommandJob({ argv: ["a"] });`],
+    ["a packaged runner", `import { runManagedProcess } from "@decaf-ts/integrations"; runManagedProcess({ argv: ["a"] });`],
+    ["the builder that does not close a packaged runner", `import { runManagedProcess } from "@decaf-ts/integrations"; ${BUILD} runManagedProcess({ argv: ["a"], env: childEnvironment() });`],
+    ["a packaged class", `const Constructor = module.GitService; new Constructor({ cwd: "." });`],
+    ["the MCP manager", `const manager = new module.McpManager({});`],
+    ["the LSP provider", `const provider = new module.LspStdioProvider(config);`],
+  ])("finds %s", (_name, text) => {
+    expect(keysOf(text)).not.toEqual([]);
+  });
+
+  it.each([
+    ["the builder", `${CP} ${BUILD} spawn("a", [], { env: childEnvironment({ TERM: "dumb" }) });`],
+    ["the builder in a variable", `${CP} ${BUILD} const env = childEnvironment(); spawn("a", [], { cwd: ".", env });`],
+    ["options in a variable", `${CP} ${BUILD} const options = { env: childEnvironment() }; spawn("a", [], options);`],
+    ["a parameter always given the builder", `${CP} ${BUILD} function f(env: any) { spawn("a", [], { env }); } f(childEnvironment());`],
+    ["the builder of the plugin context", `${CP} spawn("a", [], { env: ctx.commandEnvironment.childEnvironment() });`],
+    ["a source for the builder", `${CP} ${BUILD} spawn("a", [], { env: childEnvironment({}, { source: process.env }) });`],
+    ["one variable by name", `${CP} ${BUILD} spawn("a", [], { env: { ...childEnvironment(), DISPLAY: process.env.DISPLAY } });`],
+    ["a packaged runner closed", `import { runManagedProcess } from "@decaf-ts/integrations"; ${BUILD} runManagedProcess({ argv: ["a"], env: isolatedEnvironment(childEnvironment()) });`],
+    ["a type import", `import type { ChildProcess } from "node:child_process"; let child: ChildProcess;`],
+    ["a regular expression", `/a/.exec("a");`],
+  ])("passes %s", (_name, text) => {
+    expect(keysOf(text)).toEqual([]);
+  });
+
+  it("a second equal call and a changed call are other places than the accepted one", () => {
+    const one = `spawn("a", []);`;
+    expect(keysOf(`${CP} function f() { ${one} ${one} }`)).toEqual([
+      'f: spawn("a") env not given',
+      'f: spawn("a") env not given (2)',
+    ]);
+    expect(keysOf(`${CP} function f() { spawn("a", [], { env: process.env }); }`)).toEqual([
+      'f: spawn("a") env process.env',
+    ]);
+  });
+
+  it("a wrapper is followed through a barrel, an alias and import()", () => {
+    const { files, checker } = readSources({
+      "src/run.ts": `${CP} function start(c: string) { spawn(c); } export { start as launch }; export const other = 1;`,
+      "src/index.ts": `export * from "./run";`,
+      "src/a.ts": `import { launch as go } from "./index"; go("x");`,
+      "src/b.ts": `const run = await import("./run.js"); run.launch("x");`,
+      "src/c.ts": `import { launch, other } from "./run"; type T = typeof launch; other;`,
+    });
+    const starting = new Map(
+      files.map((sf) => [sf.fileName, startingExports(sf, findingsOf(sf, checker))])
+    );
+    expect([...usersOf(files, starting)]).toEqual([["src/run.ts#launch", new Set(["src/a.ts", "src/b.ts"])]]);
   });
 });
