@@ -1,10 +1,20 @@
 import "reflect-metadata";
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { HarnessPersistenceLock } from "../../../../src/backend/core/persistence/persistenceLock";
 
 vi.setConfig({ testTimeout: 150000, hookTimeout: 60000 });
 
@@ -15,6 +25,11 @@ const WORKER_TEST = resolve(
   "persistence-lock-worker.worker.ts"
 );
 const VITEST_BIN = join(HARNESS_ROOT, "node_modules", "vitest", "vitest.mjs");
+const EVENTS = "harness_session_events";
+/** Runs a command in its own pid namespace, as a container would. */
+const UNSHARE = ["-Urpf", "--mount-proc", "--kill-child"];
+const CAN_UNSHARE =
+  spawnSync("unshare", [...UNSHARE, "true"], { stdio: "ignore" }).status === 0;
 
 interface WorkerHandle {
   child: ChildProcess;
@@ -33,7 +48,11 @@ function tempDir(prefix: string): string {
   return dir;
 }
 
-function startWorker(root: string, alias: string): WorkerHandle {
+function startWorker(
+  root: string,
+  alias: string,
+  ownPidNamespace = false
+): WorkerHandle {
   const workerId = randomUUID();
   const commandsDir = join(root, "worker-commands");
   mkdirSync(commandsDir, { recursive: true });
@@ -47,9 +66,14 @@ function startWorker(root: string, alias: string): WorkerHandle {
   };
   delete env.VITEST_WORKER_ID;
   delete env.VITEST_POOL_ID;
-  const child = spawn(
+  const command = [
+    ...(ownPidNamespace ? ["unshare", ...UNSHARE] : []),
     process.execPath,
-    [VITEST_BIN, "run", "--config", WORKER_CONFIG, WORKER_TEST],
+    ...[VITEST_BIN, "run", "--config", WORKER_CONFIG, WORKER_TEST],
+  ];
+  const child = spawn(
+    command[0],
+    command.slice(1),
     {
       cwd: HARNESS_ROOT,
       env,
@@ -127,7 +151,7 @@ function startWorker(root: string, alias: string): WorkerHandle {
       });
       try {
         // The Vitest launcher owns the worker process; kill its whole group so
-        // the server really dies and leaves its lock and presence behind.
+        // the server really dies and leaves its lock behind.
         process.kill(-child.pid!, signal);
       } catch {
         child.kill(signal);
@@ -137,6 +161,40 @@ function startWorker(root: string, alias: string): WorkerHandle {
   };
   workers.push(handle);
   return handle;
+}
+
+/** Events of a session as they are on disk, whatever a server has cached. */
+function eventsOnDisk(root: string, alias: string, sessionId: string): string[] {
+  const table = join(root, alias, EVENTS);
+  return readdirSync(table)
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => JSON.parse(readFileSync(join(table, name), "utf8")).record)
+    .filter((record) => record.sessionId === sessionId)
+    .map((record) => {
+      const { payload } = record;
+      return (typeof payload === "string" ? JSON.parse(payload) : payload).n;
+    });
+}
+
+/** Lock file of a table, and the lock this test process takes on it. */
+function lockOf(root: string, alias: string, table = EVENTS) {
+  const directory = join(root, alias, "locks");
+  return {
+    file: join(directory, `${table}.lock`),
+    lock: new HarnessPersistenceLock(directory),
+  };
+}
+
+/** Milliseconds until a promise settles, and its error if it failed. */
+async function settle(
+  work: Promise<unknown>
+): Promise<{ ms: number; error?: any }> {
+  const started = performance.now();
+  const error = await work.then(
+    () => undefined,
+    (reason: unknown) => reason
+  );
+  return { ms: performance.now() - started, error };
 }
 
 async function waitUntil(
@@ -227,12 +285,10 @@ describe("integration: persistence lock of a data root used by real server proce
     expect(replies.every((reply) => reply.ok)).toBe(true);
     expect(new Set(replies.map((reply) => reply.seq)).size).toBe(20);
 
-    const history = await second.call({
-      cmd: "history",
-      sessionId: created.sessionId,
-    });
-    expect(history.ok).toBe(true);
-    expect(history.events).toHaveLength(20);
+    // The cache of a running server can lag behind what the other one wrote.
+    expect(eventsOnDisk(root, alias, created.sessionId).sort()).toEqual(
+      names.flatMap((n) => [n, `${n}-b`]).sort()
+    );
   });
 
   test("a stuck live server fails the write with a clear error, and a writer waiting on a server that dies goes on", async () => {
@@ -255,7 +311,10 @@ describe("integration: persistence lock of a data root used by real server proce
     expect(timedOut.ok).toBe(false);
     expect(timedOut.name).toBe("PersistenceLockTimeoutError");
     expect(timedOut.code).toBe(503);
-    expect(timedOut.error).toContain("harness_session_events");
+    const { file } = lockOf(root, alias);
+    expect(timedOut.error).toContain(file);
+    expect(timedOut.error).toContain("only when no harness server uses");
+    expect(existsSync(file)).toBe(true);
 
     const waiting = waiter.call({
       cmd: "append",
@@ -273,9 +332,16 @@ describe("integration: persistence lock of a data root used by real server proce
     expect(history.events).toEqual(["after-death"]);
   });
 
-  test("two servers starting together both answer and keep every event", async () => {
+  test("two servers starting together on a leftover lock both answer and keep every event", async () => {
     const root = tempDir("harness-persistence-lock-");
     const alias = `lock-simultaneous-${randomUUID()}`;
+    const crashed = startWorker(root, alias);
+    await crashed.ready;
+    await crashed.call({ cmd: "holdLock" });
+    await crashed.call({ cmd: "holdLock", table: "harness_sessions" });
+    await crashed.kill("SIGKILL");
+    expect(existsSync(lockOf(root, alias).file)).toBe(true);
+
     const first = startWorker(root, alias);
     const second = startWorker(root, alias);
     await Promise.all([first.ready, second.ready]);
@@ -304,4 +370,151 @@ describe("integration: persistence lock of a data root used by real server proce
     expect(firstHistory.events).toEqual(["a"]);
     expect(secondHistory.events).toEqual(["b"]);
   });
+
+  test("two waiting servers reclaim leftover locks without ever entering together", async () => {
+    const root = tempDir("harness-persistence-lock-");
+    const alias = `lock-reclaim-${randomUUID()}`;
+    const tables = Array.from({ length: 60 }, (_, index) => `table${index}`);
+    const crashed = startWorker(root, alias);
+    const servers = [startWorker(root, alias), startWorker(root, alias)];
+    await Promise.all([crashed, ...servers].map((server) => server.ready));
+    for (const table of tables) await crashed.call({ cmd: "holdLock", table });
+
+    const entered = servers.map((server) =>
+      server.call({ cmd: "enterTables", tables })
+    );
+    await new Promise((resolveWait) => setTimeout(resolveWait, 300));
+    await crashed.kill("SIGKILL");
+
+    for (const reply of await Promise.all(entered)) {
+      expect(reply).toEqual({ ok: true, overlaps: [] });
+    }
+    await waitUntil(
+      () => readdirSync(join(root, alias, "locks")).length === 0,
+      5000,
+      "every lock, claim and temporary file to be gone"
+    );
+  });
+
+  test("a server keeps its lock when its adapter starts again or closes during a write", async () => {
+    const root = tempDir("harness-persistence-lock-");
+    const alias = `lock-lifecycle-${randomUUID()}`;
+    const { file, lock } = lockOf(root, alias);
+    const server = startWorker(root, alias);
+    await server.ready;
+    await server.call({ cmd: "holdLock" });
+    const held = readFileSync(file, "utf8");
+
+    await server.call({ cmd: "initializeAgain" });
+    expect(readFileSync(file, "utf8")).toBe(held);
+
+    await server.call({ cmd: "shutdownAdapter" });
+    const waiting = settle(lock.acquire(EVENTS));
+    await new Promise((resolveWait) => setTimeout(resolveWait, 1000));
+    expect(readFileSync(file, "utf8")).toBe(held);
+
+    await server.call({ cmd: "releaseLock", table: EVENTS });
+    expect((await waiting).error).toBeUndefined();
+    lock.release(EVENTS);
+  });
+
+  test("a lock of the previous version is waited for, never removed", async () => {
+    const root = tempDir("harness-persistence-lock-");
+    const alias = `lock-previous-${randomUUID()}`;
+    const { file, lock } = lockOf(root, alias);
+    const previous = startWorker(root, alias);
+    await previous.ready;
+    await previous.call({ cmd: "holdLibraryLock", table: EVENTS });
+
+    const { error } = await settle(lock.acquire(EVENTS));
+    expect(error?.constructor?.name).toBe("PersistenceLockTimeoutError");
+    expect(existsSync(file)).toBe(true);
+
+    await previous.call({ cmd: "releaseLibraryLock", table: EVENTS });
+    expect((await settle(lock.acquire(EVENTS))).error).toBeUndefined();
+    // and the previous version waits for ours
+    const theirs = previous.call({ cmd: "holdLibraryLock", table: EVENTS });
+    await new Promise((resolveWait) => setTimeout(resolveWait, 500));
+    expect(readFileSync(file, "utf8")).toContain(String(process.pid));
+    lock.release(EVENTS);
+    expect((await theirs).ok).toBe(true);
+  });
+
+  test("writers queued behind a stuck server each fail about 5 s after they arrived", async () => {
+    const root = tempDir("harness-persistence-lock-");
+    const alias = `lock-queued-${randomUUID()}`;
+    const { file, lock } = lockOf(root, alias);
+    const holder = startWorker(root, alias);
+    await holder.ready;
+    await holder.call({ cmd: "holdLock" });
+
+    // the last one arrives while the others wait: it has its own 5 s, not 10
+    const results = await Promise.all(
+      [0, 0, 0, 2500].map(async (arrives) => {
+        await new Promise((resolveWait) => setTimeout(resolveWait, arrives));
+        return settle(lock.acquire(EVENTS));
+      })
+    );
+    for (const { ms, error } of results) {
+      expect(error?.constructor?.name).toBe("PersistenceLockTimeoutError");
+      expect(ms).toBeGreaterThan(4900);
+      expect(ms).toBeLessThan(8000);
+    }
+    await holder.kill("SIGKILL");
+    expect((await settle(lock.acquire(EVENTS))).error).toBeUndefined();
+    lock.release(EVENTS);
+    await waitUntil(() => !existsSync(file), 5000, "the release");
+  });
+
+  test("resume compare and swap in two processes loses no update, on a leftover lock", async () => {
+    const root = tempDir("harness-persistence-lock-");
+    const alias = `lock-cas-${randomUUID()}`;
+    const runId = randomUUID();
+    const crashed = startWorker(root, alias);
+    await crashed.ready;
+    const created = await crashed.call({ cmd: "createRun", runId });
+    expect(created).toEqual({ ok: true, runId });
+    const servers = [startWorker(root, alias), startWorker(root, alias)];
+    await Promise.all(servers.map((server) => server.ready));
+    await crashed.call({ cmd: "holdLock", table: "harness_workflow_runs" });
+
+    const count = 150;
+    const added = servers.map((server) =>
+      server.call({ cmd: "addTokens", runId, count }, 60000)
+    );
+    await new Promise((resolveWait) => setTimeout(resolveWait, 300));
+    await crashed.kill("SIGKILL");
+    const replies = await Promise.all(added);
+    expect(replies.map((reply) => reply.error)).toEqual([undefined, undefined]);
+
+    expect(replies.map((reply) => reply.won)).toEqual([count, count]);
+    // the server that ended last read the final count from the disk
+    expect(Math.max(...replies.map((reply) => reply.tokens))).toBe(2 * count);
+  });
+
+  // Skipped where the system lets no user create a pid namespace (`unshare`).
+  test.skipIf(!CAN_UNSHARE)(
+    "a server in another pid namespace is never judged by its process id",
+    async () => {
+      const root = tempDir("harness-persistence-lock-");
+      const alias = `lock-namespace-${randomUUID()}`;
+      const { file, lock } = lockOf(root, alias);
+      const container = startWorker(root, alias, true);
+      await container.ready;
+      await container.call({ cmd: "holdLock" });
+      const held = readFileSync(file, "utf8");
+
+      const { error } = await settle(lock.acquire(EVENTS));
+      expect(error?.constructor?.name).toBe("PersistenceLockTimeoutError");
+      expect(readFileSync(file, "utf8")).toBe(held);
+
+      await container.call({ cmd: "releaseLock", table: EVENTS });
+      expect((await settle(lock.acquire(EVENTS))).error).toBeUndefined();
+      const ours = readFileSync(file, "utf8");
+      const refused = await container.call({ cmd: "holdLock" });
+      expect(refused.name).toBe("PersistenceLockTimeoutError");
+      expect(readFileSync(file, "utf8")).toBe(ours);
+      lock.release(EVENTS);
+    }
+  );
 });

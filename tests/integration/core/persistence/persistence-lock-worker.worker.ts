@@ -1,11 +1,15 @@
 import "reflect-metadata";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { Model } from "@decaf-ts/decorator-validation";
-import { Adapter } from "@decaf-ts/core";
+import { ConflictError } from "@decaf-ts/db-decorators";
+import { Repository } from "@decaf-ts/core";
+import { FilesystemAdapter } from "@decaf-ts/core/fs";
 import { describe, it, vi } from "vitest";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { WorkflowRun } from "../../../../src/backend/core/workflow/models";
+import { updateIfVersion } from "../../../../src/backend/core/workflow/resume-cas";
 import { SessionEvent } from "../../../../src/shared/session/models";
 
 /**
@@ -14,7 +18,8 @@ import { SessionEvent } from "../../../../src/shared/session/models";
  * Commands arrive as files in `WORKER_COMMANDS_DIR` (`<id>.req.json`) and each
  * answer is written beside it (`<id>.res.json`), because a spawned Vitest
  * process does not forward stdin to the test. The parent can SIGKILL the
- * process mid-operation and keep the lock files it leaves behind.
+ * process mid-operation and keep the lock files it leaves behind. Commands run
+ * one after the other.
  */
 vi.setConfig({ testTimeout: 200000, hookTimeout: 200000 });
 
@@ -37,11 +42,22 @@ describe("persistence lock worker", () => {
     const adapter = (
       sessions as unknown as {
         adapter: {
-          lock: { acquire(name: string): Promise<void> };
+          lock: {
+            acquire(name: string): Promise<void>;
+            release(name: string): void;
+          };
+          initialize(): Promise<void>;
           shutdown(): Promise<void>;
+          getStoragePath(): string;
+          recordPath(table: string, id: string): string;
         };
       }
     ).adapter;
+    // What a server of the previous version holds: the lock of the library.
+    const { lock: libraryLock } = new FilesystemAdapter(
+      { user: "harness", lockDir: join(adapter.getStoragePath(), "locks") },
+      `library-${workerId}`
+    ) as unknown as typeof adapter;
 
     const respond = async (id: string, value: unknown): Promise<void> => {
       const temp = join(commandsDir, `.${id}-${randomUUID()}.tmp`);
@@ -98,11 +114,104 @@ describe("persistence lock worker", () => {
               await respond(id, { ok: true, held: table });
               break;
             }
-            case "shutdown": {
-              await adapter.shutdown();
-              Adapter.unregister(alias);
+            case "releaseLock": {
+              adapter.lock.release(command.table);
               await respond(id, { ok: true });
-              process.exit(0);
+              break;
+            }
+            case "holdLibraryLock": {
+              await libraryLock.acquire(command.table);
+              await respond(id, { ok: true });
+              break;
+            }
+            case "releaseLibraryLock": {
+              libraryLock.release(command.table);
+              await respond(id, { ok: true });
+              break;
+            }
+            case "initializeAgain": {
+              await adapter.initialize();
+              await respond(id, { ok: true });
+              break;
+            }
+            case "shutdownAdapter": {
+              await adapter.shutdown();
+              await respond(id, { ok: true });
+              break;
+            }
+            // Takes every table once and reports the ones another holder was in.
+            case "enterTables": {
+              const overlaps: string[] = [];
+              await Promise.all(
+                (command.tables as string[]).map(async (table) => {
+                  await adapter.lock.acquire(table);
+                  const inside = join(root, `inside-${table}`);
+                  try {
+                    await writeFile(inside, workerId, { flag: "wx" });
+                    await delay(15);
+                    await rm(inside);
+                  } catch {
+                    overlaps.push(table);
+                  } finally {
+                    adapter.lock.release(table);
+                  }
+                })
+              );
+              await respond(id, { ok: true, overlaps });
+              break;
+            }
+            case "createRun": {
+              const run = await Repository.forModel(WorkflowRun, alias).create(
+                new WorkflowRun({
+                  id: command.runId,
+                  workflowId: "workflow",
+                  workflowRevision: 0,
+                  status: "running",
+                  input: "go",
+                  document: { nodes: [], edges: [], entry: "" },
+                  state: { variables: {}, results: {}, takenEdges: [] },
+                  totalCost: 0,
+                  totalTokens: 0,
+                  currency: "USD",
+                  startedAt: 1,
+                  updatedAt: 1,
+                } as any)
+              );
+              await respond(id, { ok: true, runId: run.id });
+              break;
+            }
+            // Adds one token at a time to the run on disk, by compare and swap.
+            case "addTokens": {
+              const repo = Repository.forModel(WorkflowRun, alias);
+              const file = adapter.recordPath(
+                Model.tableName(WorkflowRun),
+                command.runId
+              );
+              const tokensColumn = Model.columnName(WorkflowRun, "totalTokens");
+              const onDisk = async () =>
+                JSON.parse(await readFile(file, "utf8")).record;
+              const run = await repo.read(command.runId);
+              let won = 0;
+              while (won < command.count) {
+                const record = await onDisk();
+                const version = record.version ?? 0;
+                try {
+                  await updateIfVersion(
+                    { repo } as any,
+                    new WorkflowRun({
+                      ...(run as any),
+                      totalTokens: record[tokensColumn] + 1,
+                      version: version + 1,
+                    }),
+                    version
+                  );
+                  won += 1;
+                } catch (error: unknown) {
+                  if (!(error instanceof ConflictError)) throw error;
+                }
+              }
+              const tokens = (await onDisk())[tokensColumn];
+              await respond(id, { ok: true, won, tokens });
               break;
             }
             default:
