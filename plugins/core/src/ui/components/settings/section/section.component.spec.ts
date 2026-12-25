@@ -1,16 +1,24 @@
-import { Component, signal } from "@angular/core";
+import { Component, input, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { FormControl, FormGroup } from "@angular/forms";
+import { Dynamic } from "@decaf-ts/for-angular";
 import { provideTranslateService } from "@ngx-translate/core";
 import { expect, it } from "vitest";
 import { DcfHarnessSettingsSectionComponent } from "./section.component";
+
+/** Stand-in for a control the renderer knows, so the section draws its rows without one. */
+@Dynamic()
+@Component({ selector: "section-probe-field", standalone: true, template: "" })
+class ProbeFieldComponent {
+  readonly name = input("");
+}
 
 @Component({
   imports: [DcfHarnessSettingsSectionComponent],
   template: `<ngx-decaf-harness-settings-section [children]="fields" [parentForm]="form" [gate]="gate()" />`,
 })
 class HostComponent {
-  readonly fields = ["on", "second", "last"].map((name) => ({ tag: "span", props: { name, label: name } })) as never;
+  readonly fields = ["on", "second", "last"].map((name) => ({ tag: "section-probe-field", props: { name, label: name } })) as never;
   readonly form = new FormGroup({ on: new FormControl(true) });
   readonly gate = signal("on");
 }
