@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { describe, expect, it } from "vitest";
 import { PluginWatcherService } from "../../../src/backend/plugins/PluginWatcherService";
 import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import { removeDir, tempDir } from "../core/tools/support";
