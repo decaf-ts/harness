@@ -484,4 +484,19 @@ describe("WorkspaceRegistry activity descriptors and archive semantics", () => {
       await submitReport(reporter, report, { status: 200, data: { told } });
     }
   );
+
+  void itReportsOnFailure(
+    "STEP 9 - isSessionArchived reads only one session from the snapshot through archive and unarchive",
+    async () => {
+      const report = newReport();
+      const session = (await sessions.createSession({ title: "archive state" })).sessionId;
+      report.assertToBe(false, await registry.isSessionArchived(session), "active session is not archived");
+      await registry.archiveSession(session);
+      report.assertToBe(true, await registry.isSessionArchived(session), "archived session is archived");
+      report.assertToBe(false, await registry.isSessionArchived("session-unknown"), "unknown session is not archived");
+      await registry.unarchiveSession(session);
+      report.assertToBe(false, await registry.isSessionArchived(session), "unarchived session is not archived");
+      await submitReport(reporter, report, { status: 200, data: { session } });
+    }
+  );
 });

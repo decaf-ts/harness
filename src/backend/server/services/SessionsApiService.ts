@@ -1214,8 +1214,9 @@ export class SessionsApiService extends Service {
    * @summary Validates that the session exists and normalizes the abort reason.
    * With a `messageId`, only the turn of that message is cancelled, whoever started it: aborted when
    * running, dropped before it starts when still queued; an unknown, finished or
-   * foreign id cancels nothing. Without one, every running turn of the session
-   * is aborted and queued turns are kept; when none runs, the next queued one is dropped.
+   * foreign id cancels nothing, except that naming a round of the active goal or the turn that has
+   * just ended pauses the goal and stops the goal round that runs. Without one, every running turn of
+   * the session is aborted and queued turns are kept; when none runs, the next queued one is dropped.
    * Stopping a turn also stops the sub-agents the session started and pauses its active goal; a Stop without a message id
    * pauses the goal even between two rounds, when no turn runs. The agent loop owns the durable
    * `step/end` and `turn/end` events that follow an abort, so this method never
@@ -1261,10 +1262,27 @@ export class SessionsApiService extends Service {
       accepted.controller.abort(normalizedReason);
       cancelled = true;
     }
-    if (stopped || !messageId) {
+    const namedGoal =
+      !stopped && messageId
+        ? await this.namedStopGoal(sessionId, messageId, ...args)
+        : undefined;
+    let stoppedRounds = 0;
+    if (namedGoal) {
+      const prefix = `goal-round-${namedGoal.id}-`;
+      for (const inputId of this.sessions.runningTurnInputIds(sessionId)) {
+        if (!inputId.startsWith(prefix)) continue;
+        stoppedRounds += this.sessions.cancelRunningTurns(
+          sessionId,
+          normalizedReason,
+          inputId
+        );
+      }
+      if (stoppedRounds > 0) cancelled = true;
+    }
+    if (stopped || stoppedRounds > 0 || !messageId || namedGoal) {
       await this.pauseStoppedGoal(sessionId, log, ...args);
     }
-    if (stopped) {
+    if (stopped || stoppedRounds > 0) {
       await this.sessions
         .cancelDelegatedTurns(sessionId, normalizedReason, ...args)
         .catch((error: unknown) =>
@@ -1277,6 +1295,52 @@ export class SessionsApiService extends Service {
       messageId,
     });
     return { sessionId, cancelled };
+  }
+
+  /**
+   * Active goal a named Stop stops: the message is one of its rounds, or the turn that has just ended.
+   * @return {Promise<GoalView | undefined>} the active goal, or `undefined` when the named message stops nothing.
+   */
+  private async namedStopGoal(
+    sessionId: string,
+    messageId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<GoalView | undefined> {
+    let goal: GoalView | undefined;
+    try {
+      goal = await this.goals().get(sessionId, ...args);
+    } catch {
+      return undefined;
+    }
+    if (goal?.phase !== "active") return undefined;
+    if (messageId.startsWith(`goal-round-${goal.id}-`)) return goal;
+    try {
+      return (await this.lastEndedTurnInputId(sessionId, ...args)) === messageId
+        ? goal
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Input id of the latest turn that ended in the session log, when one exists. */
+  private async lastEndedTurnInputId(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const events = await this.sessions.history(sessionId, ...args);
+    let open: string | undefined;
+    let ended: string | undefined;
+    for (const event of events) {
+      if (event.type === "turn/start") {
+        const inputId = event.payload?.["inputId"];
+        open = typeof inputId === "string" ? inputId : undefined;
+      } else if (event.type === "turn/end") {
+        if (open) ended = open;
+        open = undefined;
+      }
+    }
+    return ended;
   }
 
   /** Pauses the active goal of a stopped or Stop-requested session: it goes on only when the user resumes it. Best effort. */

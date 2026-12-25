@@ -985,6 +985,27 @@ export class WorkspaceRegistry extends Service {
     }
   }
 
+  /**
+   * @description Whether one session is in the registry archive set
+   * @summary Reads only the durable registry snapshot; it never lists workspaces,
+   * sessions or their schedules.
+   * @param {string} sessionId - the session to inspect.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<boolean>} `true` when the session is archived.
+   * @method
+   * @category Workspace
+   */
+  async isSessionArchived(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const { log } = this.logCtx(withHarnessContext(args), this.isSessionArchived);
+    await this.ensureReady();
+    const archived = this.requireSnapshot().archivedSessionIds.includes(sessionId);
+    log.debug(`Session "${sessionId}" archived=${archived}`);
+    return archived;
+  }
+
   async baseline(
     ...args: MaybeContextualArg<any>
   ): Promise<WorkspaceBaseline> {

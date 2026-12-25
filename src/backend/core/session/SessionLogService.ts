@@ -774,9 +774,12 @@ export class SessionLogService extends Service {
       if (fresh === null) {
         this.eventCache.delete(sessionId);
       } else {
-        if (fresh.length > 0) entry.events.push(...fresh);
-        log.debug(`Read ${entry.events.length} event(s) for session "${sessionId}"`);
-        return entry.events.slice();
+        const current = this.eventCache.get(sessionId);
+        if (current) {
+          this.mergeFreshEvents(current, fresh);
+          log.debug(`Read ${current.events.length} event(s) for session "${sessionId}"`);
+          return current.events.slice();
+        }
       }
     }
     const events = await this.events!.select()
@@ -1516,6 +1519,22 @@ export class SessionLogService extends Service {
   }
 
   /**
+   * @description Ids of the messages whose turns are currently registered for a session
+   * @param {string} sessionId - the session to inspect.
+   * @return {string[]} input ids of the running turns, in registration order.
+   * @method
+   * @memberOf SessionLogService
+   */
+  runningTurnInputIds(sessionId: string): string[] {
+    this.assertSessionId(sessionId);
+    const controllers = this.turnControllers.get(sessionId);
+    if (!controllers) return [];
+    return [...controllers.values()].filter(
+      (inputId): inputId is string => typeof inputId === "string"
+    );
+  }
+
+  /**
    * @description Whether a session currently has a running turn
    * @param {string} sessionId - the session to inspect.
    * @return {boolean} true when at least one turn controller is registered.
@@ -1715,6 +1734,19 @@ export class SessionLogService extends Service {
       await unclaim?.();
       throw error;
     }
+  }
+
+  private mergeFreshEvents(
+    entry: { events: SessionEvent[]; tableSize?: number },
+    fresh: SessionEvent[]
+  ): void {
+    if (fresh.length === 0) return;
+    const tail = entry.events.length > 0
+      ? entry.events[entry.events.length - 1].seq
+      : -1;
+    const extra = fresh.filter((event) => event.seq > tail);
+    if (extra.length > 0) entry.events.push(...extra);
+    entry.tableSize = this.eventTable()?.size;
   }
 
   private rememberEvent(event: SessionEvent): void {

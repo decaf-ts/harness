@@ -691,9 +691,12 @@ export class SessionsController {
   /**
    * @description Cancel a turn of a session
    * @summary With `messageId`, cancels only the turn of that message (running or
-   * queued); without it, aborts the running turn. The agent loop records the
-   * cancelled `step/end` and `turn/end`. Returns `cancelled: false` when there
-   * is nothing to cancel and `404` when the session does not exist.
+   * queued); naming a round of the active goal or the turn that has just ended
+   * also pauses the active goal and stops the goal round that runs. Without
+   * `messageId`, aborts the running turn and pauses an active goal. The agent
+   * loop records the cancelled `step/end` and `turn/end`. Returns `cancelled:
+   * false` when there is nothing to cancel and `404` when the session does not
+   * exist.
    * @param {string} id - the session id.
    * @param {Object} body - optional `{ reason?: string, messageId?: string }`.
    * @return {Promise<CancelTurnResult>} the session id and whether a turn was cancelled.

@@ -191,6 +191,212 @@ describe("goals and schedules start their work in the running server", () => {
     expect(events.filter((event) => event.type === "turn/start")).toHaveLength(1);
   });
 
+  it("Stop naming the previous round pauses the goal and stops the round that runs", async () => {
+    const sessionId = await createSession("goal stop previous round");
+    llm().enqueue({ text: "Round one done.", finishReason: "stop" });
+    llm().enqueue({
+      toolCalls: [{ id: "call-hold-previous", name: "hold", arguments: "{}" }],
+      finishReason: "tool-calls",
+    });
+    await command(sessionId, "/goal stop naming the previous round");
+    await waitFor(() => hold.held.has(sessionId), Boolean, 10000);
+    const started = (await sessions().history(sessionId))
+      .filter((event) => event.type === "turn/start")
+      .map((event) => String(event.payload?.inputId));
+    expect(started).toHaveLength(2);
+    expect(started[0]).toMatch(/^goal-round-/);
+    const api = Service.get<SessionsApiService>("harness-session-api");
+    const stop = await api.cancelTurn(sessionId, { messageId: started[0] });
+    expect(stop.cancelled).toBe(true);
+    const paused = await waitFor(
+      () => goals().get(sessionId),
+      (view) => view?.phase === "paused",
+      10000
+    );
+    expect(paused).toMatchObject({
+      phase: "paused",
+      activation: "disarmed",
+      roundsStarted: 2,
+    });
+    await waitFor(
+      async () =>
+        (await sessions().history(sessionId)).filter(
+          (event) => event.type === "turn/end"
+        ).length,
+      (count) => count === 2,
+      10000
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const events = await sessions().history(sessionId);
+    expect(events.filter((event) => event.type === "turn/start")).toHaveLength(2);
+  });
+
+  it("Stop naming the just-ended round from a turn/end listener pauses the goal before the next round", async () => {
+    const sessionId = await createSession("goal stop named between rounds");
+    const bus = Service.get<EventBus>("harness-event-bus");
+    const api = Service.get<SessionsApiService>("harness-session-api");
+    let lastInput = "";
+    let stopping: Promise<{ sessionId: string; cancelled: boolean }> | undefined;
+    const subscription = bus
+      .observable<{ type?: string; sessionId?: string; payload?: Record<string, any> }>(SESSION_EVENT_CHANNEL)
+      .subscribe((event) => {
+        if (event?.sessionId !== sessionId) return;
+        if (event.type === "turn/start") {
+          const inputId = event.payload?.["inputId"];
+          if (typeof inputId === "string") lastInput = inputId;
+          return;
+        }
+        if (event.type !== "turn/end" || stopping) return;
+        const named = lastInput;
+        // Once the turn has released its controller, Stop names the turn that just ended.
+        stopping = (async () => {
+          for (let spin = 0; spin < 10_000 && sessions().isTurnRunning(sessionId); spin += 1) {
+            await Promise.resolve();
+          }
+          return api.cancelTurn(sessionId, { messageId: named });
+        })();
+      });
+    try {
+      llm().enqueue({ text: "Round one done.", finishReason: "stop" });
+      await command(sessionId, "/goal Stop naming the ended round");
+      const pending = await waitFor(
+        () => stopping,
+        (value) => Boolean(value),
+        5000,
+        10
+      );
+      const stop = await pending;
+      expect(stop.cancelled).toBe(false);
+      const paused = await waitFor(
+        () => goals().get(sessionId),
+        (view) => view?.phase === "paused",
+        10000
+      );
+      expect(paused).toMatchObject({
+        phase: "paused",
+        activation: "disarmed",
+        roundsStarted: 1,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const events = await sessions().history(sessionId);
+      expect(events.filter((event) => event.type === "turn/start")).toHaveLength(1);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
+  it("Stop naming the previous round pauses 25 fast rounds in short and 1300-event conversations", async () => {
+    const api = Service.get<SessionsApiService>("harness-session-api");
+    const bus = Service.get<EventBus>("harness-event-bus");
+    const stops = async (sessionId: string): Promise<number> => {
+      const starts: string[] = [];
+      let wake: (() => void) | undefined;
+      const waitForStarts = async (count: number): Promise<void> => {
+        while (starts.length < count) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+        }
+      };
+      const subscription = bus
+        .observable<{ type?: string; sessionId?: string; payload?: Record<string, any> }>(SESSION_EVENT_CHANNEL)
+        .subscribe((event) => {
+          if (event?.type !== "turn/start" || event.sessionId !== sessionId) return;
+          const inputId = event.payload?.["inputId"];
+          if (typeof inputId !== "string") return;
+          starts.push(inputId);
+          const notify = wake;
+          wake = undefined;
+          notify?.();
+        });
+      let wentOn = 0;
+      try {
+        await goals().create(sessionId, {
+          objective: "fast named stops",
+          maxGoalRounds: 500,
+        });
+        for (let trial = 0; trial < 25; trial += 1) {
+          const startCount = starts.length;
+          let previous = starts.at(-1);
+          if (trial === 0) {
+            // The first Stop names round 1 while round 2 is already in flight.
+            await waitForStarts(2);
+            previous = starts[0];
+          } else {
+            const current = await goals().get(sessionId);
+            expect(current?.phase).toBe("paused");
+            await goals().resume(sessionId, {
+              id: current!.id,
+              revision: current!.revision,
+            });
+            await waitForStarts(startCount + 1);
+          }
+          expect(previous).toMatch(/^goal-round-/);
+          await api.cancelTurn(sessionId, { messageId: previous });
+          const paused = await goals().get(sessionId);
+          if (paused?.phase !== "paused") {
+            wentOn += 1;
+            if (paused?.phase === "active") {
+              await goals().pause(sessionId, {
+                id: paused.id,
+                revision: paused.revision,
+              });
+            }
+          }
+          await waitFor(
+            () => sessions().isTurnRunning(sessionId),
+            (running) => !running,
+            10000,
+            5
+          );
+        }
+      } finally {
+        subscription.unsubscribe();
+      }
+      return wentOn;
+    };
+
+    expect(await stops(await createSession("goal fast named stops"))).toBe(0);
+
+    const longId = await createSession("goal fast named stops 1300");
+    for (let index = 0; index < 1300; index += 1) {
+      await sessions().append(longId, "trace/filler", { index });
+    }
+    expect(await stops(longId)).toBe(0);
+  });
+
+  it("an ordinary turn checks archived state without listing workspaces or schedules", async () => {
+    const sessionId = await createSession("ordinary archive check");
+    const registry = Service.get<{
+      list(...args: unknown[]): Promise<unknown>;
+      baseline(...args: unknown[]): Promise<unknown>;
+    }>("harness-workspace-registry");
+    const list = vi.spyOn(registry, "list");
+    const baseline = vi.spyOn(registry, "baseline");
+    try {
+      llm().enqueue({ text: "Done.", finishReason: "stop" });
+      const sent = await postJson<Record<string, any>>(
+        `${baseUrl}/sessions/${encodeURIComponent(sessionId)}/messages`,
+        { content: "ordinary turn" }
+      );
+      expect(sent.status).toBe(201);
+      await waitFor(
+        async () =>
+          (await sessions().history(sessionId)).filter(
+            (event) => event.type === "turn/end"
+          ).length,
+        (count) => count === 1,
+        10000
+      );
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(list).not.toHaveBeenCalled();
+      expect(baseline).not.toHaveBeenCalled();
+    } finally {
+      list.mockRestore();
+      baseline.mockRestore();
+    }
+  });
+
   it("Stop from a turn/end listener pauses the goal between two rounds", async () => {
     const sessionId = await createSession("goal stop between rounds");
     const bus = Service.get<EventBus>("harness-event-bus");

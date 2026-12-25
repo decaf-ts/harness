@@ -1024,9 +1024,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
         const registry = Service.get<WorkspaceRegistry>(
           "harness-workspace-registry"
         );
-        await registry.list();
-        const snapshot = await registry.baseline();
-        return snapshot.archivedSessionIds.includes(sessionId);
+        return await registry.isSessionArchived(sessionId);
       } catch {
         return false;
       }
