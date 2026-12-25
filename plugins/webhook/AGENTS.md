@@ -24,6 +24,8 @@
 - Do not import host internals. Use `@decaf-ts/integrations/plugins/sdk`,
   `@decaf-ts/ui-decorators/plugin`, and host `BundleContext` services.
 - Every registration is disposable through the host context.
+- A rule ends when its session is published. The turn is not awaited: it may wait for
+  a person, and turning the plugin off or closing the server must not wait for that.
 - Failures are `BaseError` subclasses; never raw `Error`, never `console.*`.
 
 ## Security

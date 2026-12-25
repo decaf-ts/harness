@@ -449,15 +449,20 @@ export class WebhookRuntimeService extends Service {
         ruleId,
       },
     };
-    await deps.agents.runTurn(
-      resolvedSessionId,
-      { content: request.prompt, message },
-      {
-        signal: undefined,
-        ...(modelSelection ? { model: { ...modelSelection } } : {}),
-      },
-      ...contextArgs
-    );
+    // The session is an ordinary conversation from here on: its turn may wait for
+    // a person, so neither the rule nor the end of the plugin waits for it.
+    void deps.agents
+      .runTurn(
+        resolvedSessionId,
+        { content: request.prompt, message },
+        modelSelection ? { model: { ...modelSelection } } : {},
+        ...contextArgs
+      )
+      .catch((error: unknown) => {
+        this.logger?.warn(
+          `webhook rule "${ruleId}" turn failed for delivery "${delivery.deliveryId}": ${errorMessage(error)}`
+        );
+      });
   }
 
   private async disposeRegistration(
