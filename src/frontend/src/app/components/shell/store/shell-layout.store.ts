@@ -76,6 +76,12 @@ export function normalizeShellLayout(stored: unknown): ShellLayoutState {
     const entry = source[key];
     if (entry && typeof entry === 'object') Object.assign(base[key], entry);
   }
+  const right = source.right as Partial<ShellLayoutState['right']> | undefined;
+  const hasFloatingWidth = typeof right?.floatingWidth === 'number' && Number.isFinite(right.floatingWidth);
+  const hasFloatingHeight = typeof right?.floatingHeight === 'number' && Number.isFinite(right.floatingHeight);
+  // Snapshots written before the floating size was split kept it in width/height.
+  if (!hasFloatingWidth && Number.isFinite(base.right.width)) base.right.floatingWidth = base.right.width;
+  if (!hasFloatingHeight && Number.isFinite(base.right.height)) base.right.floatingHeight = base.right.height;
   // Snapshots written while the footer was a 36px status bar.
   if (!(base.footer.height >= SHELL_FOOTER_MIN_HEIGHT)) base.footer.height = defaultShellLayout().footer.height;
   return base;

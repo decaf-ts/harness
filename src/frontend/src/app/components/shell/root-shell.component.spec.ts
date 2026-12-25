@@ -392,6 +392,16 @@ describe('RootShellComponent', () => {
     expect(layout.right.position).toBe('right');
   });
 
+  it('keeps the floating size of a snapshot written before the sizes were split', () => {
+    const old = normalizeShellLayout({ right: { position: 'floating', width: 680, height: 520 } });
+    expect([old.right.floatingWidth, old.right.floatingHeight]).toEqual([680, 520]);
+    expect([old.right.width, old.right.height]).toEqual([680, 520]);
+    const split = normalizeShellLayout({
+      right: { width: 360, height: 280, floatingWidth: 500, floatingHeight: 400 },
+    });
+    expect([split.right.floatingWidth, split.right.floatingHeight]).toEqual([500, 400]);
+  });
+
   it('writes layout changes back to the store after the debounce', () => {
     vi.useFakeTimers();
     const { fixture, shell } = create();
