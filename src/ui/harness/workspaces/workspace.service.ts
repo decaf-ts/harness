@@ -442,7 +442,10 @@ export class WorkspaceService {
   readonly approvalMode = signal<WorkspaceApprovalMode | 'read-only'>('edits');
   /** `false` when no OS sandbox confines the commands of the server. */
   readonly sandboxEnforced = signal(true);
-  /** Whether Fast mode is on; valid only while the selected model supports it. */
+  /**
+   * Whether Fast mode is on for the open conversation; in memory only, so a reload
+   * starts on standard again, and valid only while the selected model supports it.
+   */
   readonly fastMode = signal(false);
   /** Per-session auto-compact setting mirrored to the session's stored settings. */
   readonly autoCompact = signal<WorkspaceAutoCompact>('auto');
@@ -509,6 +512,8 @@ export class WorkspaceService {
   private restoredModelOf: string | null = null;
   /** What the user picked in each conversation; a pick stands over what is read later. */
   private readonly picks = new Map<string, IModelRoute & { effort: string | null }>();
+  /** Fast mode choice of each conversation, in memory; a model that lacks fast support still gates it off. */
+  private readonly fastPicks = new Map<string, boolean>();
 
   // FUTURE SPLIT -> WorkspaceSessionsService: init/transcript bookkeeping fields
   private initPromise: Promise<void> | null = null;
@@ -540,10 +545,7 @@ export class WorkspaceService {
       });
     const notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
     const stopNotices = notices?.onNotice((notice) => {
-      if (notice.type === 'session-removed') {
-        this.composerDrafts.delete(notice.sessionId);
-        this.forgetConversationDraft(notice.sessionId);
-      }
+      if (notice.type === 'session-removed') this.forgetArchivedSession(notice.sessionId);
       if (notice.type === 'workspace-removed') this.forgetWorkspaceDrafts(notice.workspaceId);
       if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
     });
@@ -1199,7 +1201,14 @@ export class WorkspaceService {
     if (effort && !model.reasoning?.efforts.some((entry) => entry.id === effort)) {
       this.selectedEffort.set(model.reasoning?.defaultEffort ?? null);
     }
-    this.fastMode.set(model.supportsFast === true && this.fastMode());
+    this.applyFastChoice(model);
+  }
+
+  /** Applies the open conversation's remembered Fast mode choice, gated by the selected model. */
+  private applyFastChoice(model: AgentChatModel | null): void {
+    const conversation = this.conversationId();
+    const chosen = conversation ? this.fastPicks.get(conversation) === true : false;
+    this.fastMode.set(chosen && model?.supportsFast === true);
   }
 
   /** Mirrors what the server remembers when a message is sent, so a new conversation has it at once. */
@@ -1228,12 +1237,18 @@ export class WorkspaceService {
   private showModel(model: AgentChatModel): void {
     this.selectedModel.set(model);
     this.selectedEffort.set(model.reasoning?.defaultEffort ?? null);
-    this.fastMode.set(model.supportsFast === true && this.fastMode());
+    this.applyFastChoice(model);
   }
 
-  /** Sets Fast mode; ignored unless the selected model supports it. */
+  /** Sets Fast mode for the open conversation; ignored unless the selected model supports it. */
   selectFastMode(enabled: boolean): void {
-    this.fastMode.set(enabled && this.selectedModel()?.supportsFast === true);
+    const choice = enabled && this.selectedModel()?.supportsFast === true;
+    const conversation = this.conversationId();
+    if (conversation) {
+      if (choice) this.fastPicks.set(conversation, true);
+      else this.fastPicks.delete(conversation);
+    }
+    this.fastMode.set(choice);
   }
 
   /**
@@ -1342,6 +1357,41 @@ export class WorkspaceService {
   /** Opens a session into the chat, adds its tab and mirrors it in the route. */
   async openSession(sessionId: string, title?: string, workspaceId?: string | null): Promise<void> {
     await this.openSessionInternal(sessionId, title, workspaceId, true);
+  }
+
+  /**
+   * @description Drops what an archived conversation leaves behind in this page
+   * @summary Forgets its right-panel tabs, unsent draft, queued messages and topbar tab. When
+   * it is the open conversation, the screen returns to the New Session view of its workspace
+   * and the route loses its `sessionId`. Called after an archive succeeds and when another tab's
+   * archive arrives as a `session-removed` notice; `sessionId` that is not active only loses its
+   * own state and leaves the open conversation untouched.
+   * @param {string} sessionId - the archived session id.
+   * @return {void}
+   */
+  forgetArchivedSession(sessionId: string): void {
+    if (!sessionId) return;
+    forgetRightPanelSession(sessionId);
+    this.composerDrafts.delete(sessionId);
+    this.forgetConversationDraft(sessionId);
+    this.takeChips(sessionId);
+    clearQueue(this.queueStorage(), sessionId);
+    if (this.queuedSessionId === sessionId) this.clearQueueState(false);
+    this.openTabs.update((tabs) =>
+      tabs.filter((tab) => tab.sessionId !== sessionId)
+    );
+    if (this.activeSessionId() !== sessionId) return;
+    const workspaceId = this.activeWorkspaceId();
+    this.abandonFirstMessage();
+    this.activeSessionId.set(null);
+    this.chat.reset();
+    this.clearQueueState(false);
+    this.contextReading.set(null);
+    this.turnEvents.set([]);
+    if (workspaceId) {
+      this.startDraft(workspaceId);
+      void this.navigateToRoute(workspaceId, null);
+    }
   }
 
   /**

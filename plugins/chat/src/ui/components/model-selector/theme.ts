@@ -49,7 +49,9 @@ export interface IChatModelSelectorTheme {
   readonly panelStarGlyph: string;
   readonly panelStarGlyphFilled: string;
   readonly panelSettingRow: string;
+  readonly panelSettingText: string;
   readonly panelSettingLabel: string;
+  readonly panelSettingHint: string;
   readonly panelSettingValue: string;
   readonly panelChevron: string;
   readonly panelToggleSwitch: string;
@@ -132,8 +134,10 @@ export const chatModelSelectorTheme = {
   panelStarGlyphFilled:
     'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/star-filled.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
   panelSettingRow:
-    'flex h-9 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] disabled:cursor-not-allowed disabled:opacity-50',
+    'flex min-h-9 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] disabled:cursor-not-allowed disabled:opacity-50',
+  panelSettingText: 'flex min-w-0 flex-col',
   panelSettingLabel: 'text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)]',
+  panelSettingHint: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]',
   panelSettingValue: 'ml-auto shrink-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
   panelChevron:
     'inline-block size-3.5 shrink-0 bg-[var(--dcf-harness-fg-muted)] [mask-image:url(/assets/harness/icons/chevron-right.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',

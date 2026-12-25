@@ -78,11 +78,6 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
   readonly variant = input<'default' | 'panel'>('default');
   /** Whether Fast mode is on for the selected model. */
   readonly fastMode = input(false);
-  /**
-   * Feature switch for the Fast mode row. Off by default: the row is not rendered and
-   * `fastModeChange` never emits, whatever the models' `supportsFast` says.
-   */
-  readonly fastModeEnabled = input(false);
   /** Per-session auto-compact setting shown by the Auto-compact segment. */
   readonly autoCompact = input<'auto' | '200k' | '1m'>('auto');
   /** Favourite models listed first in the active provider's list. */
@@ -217,7 +212,7 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
   readonly effectiveFastModel = computed<AgentChatModel | null>(
     () => this.selected() ?? this.models().find((item) => item.isDefault === true) ?? this.models()[0] ?? null
   );
-  /** Whether the effective model supports Fast mode; the row also needs `fastModeEnabled`. */
+  /** Whether the effective model supports Fast mode; the row shows only for these models. */
   readonly showFast = computed(() => this.effectiveFastModel()?.supportsFast === true);
   /** Effort label shown in the trigger and the Effort row, when the model has efforts. */
   readonly panelEffortLabel = computed<string | null>(() => this.currentEffort()?.name ?? null);

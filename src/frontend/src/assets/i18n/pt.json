@@ -343,6 +343,7 @@
         "search": "Pesquisar agentes e modelos",
         "defaultTag": "Padrão",
         "fastMode": "Modo rápido",
+        "fastModeHint": "Respostas mais rápidas por um preço maior",
         "autoCompact": "Auto-compactação",
         "autoCompactAuto": "Auto",
         "autoCompact200k": "200k",
@@ -1724,6 +1725,12 @@
           "aria": "Trocar de workspace"
         }
       },
+      "viewOptions": {
+        "label": "Opções de visualização",
+        "hideArchived": "Ocultar arquivadas",
+        "showArchived": "Todas as conversas (mostrar arquivadas)",
+        "onlyArchived": "Apenas arquivadas"
+      },
       "section": {
         "pinned": "Fixadas",
         "sessions": "Sessões"
@@ -1744,7 +1751,45 @@
       },
       "session": {
         "new": "Nova sessão",
-        "forked": "Sessão bifurcada"
+        "forked": "Sessão bifurcada",
+        "actions": {
+          "aria": "Ações da sessão “{name}”"
+        },
+        "archive": "Arquivar sessão",
+        "unarchive": "Desarquivar sessão",
+        "archivedNotOpenable": "As sessões arquivadas não podem ser abertas. Desarquivar para ver."
+      },
+      "archived": {
+        "empty": "Ainda não há sessões arquivadas",
+        "viewOthers": "Ver outras sessões"
+      },
+      "archive": {
+        "confirm": {
+          "title": "Parar e arquivar esta sessão?",
+          "description": "“{title}” ainda tem trabalho em curso. Arquivar interrompe esse trabalho primeiro; pode restaurar a sessão mais tarde no filtro “Todas as conversas (mostrar arquivadas)” da barra lateral, e o trabalho interrompido não recomeça sozinho.",
+          "activity": "Trabalho que será interrompido",
+          "turn": "O turno em curso",
+          "subagents": {
+            "one": "{n} subagente em execução: {names}",
+            "other": "{n} subagentes em execução: {names}"
+          },
+          "jobs": {
+            "one": "{n} tarefa em segundo plano: {names}",
+            "other": "{n} tarefas em segundo plano: {names}"
+          },
+          "schedules": {
+            "one": "{n} lembrete agendado: {names}",
+            "other": "{n} lembretes agendados: {names}"
+          },
+          "other": {
+            "one": "{n} outro item de trabalho ({kind})",
+            "other": "{n} outros itens de trabalho ({kind})"
+          },
+          "listSeparator": ", ",
+          "action": "Parar e arquivar",
+          "pending": "A parar e arquivar…",
+          "cancel": "Cancelar"
+        }
       },
       "status": {
         "running": "Em execução",

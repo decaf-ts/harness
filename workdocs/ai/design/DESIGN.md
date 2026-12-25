@@ -242,6 +242,7 @@ Light values live on `:root`; dark values live on `.dcf-palette-dark` and overri
 | `danger-text` | `#9d0006` | `#ff8a80` | Text and glyphs of a dangerous action, such as the Bypass permissions mode (`--dcf-harness-color-text-danger`); contrast >= 4.5:1 on the elevated panel, its hover and active rows and the composer in both palettes. |
 | `info` | `#2563eb` | `#60a5fa` | Working/info states (`--dcf-harness-color-info`). |
 | `brand-primary` | `#9c67d2` | `#9c67d2` | The brand purple: focus outlines and the chat context-window ring (`--dcf-harness-color-brand-primary`); every theme replaces all three brand colours from its own palette. |
+| `brand-primary-shade` | `color-mix(in oklch, var(--dcf-harness-color-brand-primary) 87%, black)` | `color-mix(in oklch, var(--dcf-harness-color-brand-primary) 84%, white)` | Readable `@` mention links in the composer draft, sent message and user bubble (`--dcf-harness-color-brand-primary-shade`): one step darker in light, lighter in dark, derived from brand-primary; >=4.5:1 on the composer, sent-message and user-bubble (composited `interactive-active` over `bg`) surfaces. The context meter keeps `brand-primary`. |
 | `brand-secondary` | `#338ad3` | `#338ad3` | The brand blue, kept legible on every focus surface (`--dcf-harness-color-brand-secondary`). |
 | `brand-tertiary` | `#2f6da4` | `#66a4de` | The readable blue of links and text (`--dcf-harness-color-brand-tertiary`). |
 | `code-bg` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | Inline code and code surfaces (`--dcf-harness-alias-code-bg`). |
@@ -360,7 +361,7 @@ and edit diff path/counts use the mono code stack at 12 px like the other code s
 assistant text shows the compact inline `Thinking` row, an empty session shows the centred
 `max-w-2xl` greeting heading, and scrolling more than 48 px above the bottom shows a centred 28×28
 round "Jump to latest" button 12 px above the chat region bottom in its own stacked seat below
-the transcript viewport, so it never covers text. The per-turn timer and approval dock are
+the transcript viewport, so it never covers text. The model selector shows the Fast mode row only when the effective model's provider advertises a fast service tier, with its price hint under the label; the choice belongs to the open conversation in memory, resets on reload and is gated off for a model without fast support. The per-turn timer and approval dock are
 separate slices and remain out of this body pass.
 
 While a turn runs the composer stays editable: Enter and Send do what the "Send behaviour while busy" preference says and Ctrl/Cmd+Enter does the other: Queue, or Stop and send (stops the turn, and the message goes next). A queued draft shows as a dashed, transparent user bubble (`w-fit max-w-[min(78%,560px)]`) that flushes as a normal user turn when the chat goes idle; the Stop button always cancels the turn without queueing and leaves any draft in place; the queue is cleared on session/workspace switch. A failed turn renders an in-turn error block (768 px column, alert-circle title in the danger token, mono 12 px message on the raised fill, ghost 28 px Retry that resends the last user message) and the top banner stays hidden. Live tool rows settle from `tool/call`/`tool/result` with per-step reasoning/text ids; composer and sidebar controls show solid 2 px focus outlines, the hidden file input is not a tab stop, and `/files/settings` is only requested when the Files plugin is enabled. The workspace top tab strip spans the region with flush tabs capped at `--dcf-harness-size-shell-tab-max` (180 px) and ellipsis, scrolling the active tab into view on tab changes and window resize.
@@ -373,6 +374,22 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   page/card chain height-constrained; the chat root is a parent-relative `h-full min-h-0` flex
   column (`@container`), the transcript is the only scroller, and the composer block and footer
   are `shrink-0`. The viewport subtraction `100dvh - 134px` is gone.
+- New conversation: with no message rendered (and the transcript no longer loading) the chat root
+  centres the greeting and the composer stack (`justify-center`), the page hides its footer row and
+  shows one row above the composer: workspace selector, existing branch selector, and (git plugin
+  active) the worktree checkbox at the far end. The workspace and branch menus open above the
+  composer card. The row lives in a strip behind the card, same width as the card: own surface
+  made from existing tokens (`color-mix` between the card surface and the page surface, no new hex,
+  no border, no shadow), rounded on top, while the card sits in front with its own surface, border
+  and four rounded corners, overlapping the strip by the composer radius (`20px`) so the strip shows
+  behind the two top corners. The card's focus border and ring cover only the card. Keyboard order
+  is row controls then prompt. On the first message the strip disappears, the footer returns, the
+  composer settles to its bottom place with a short motion (none under reduced motion) and the
+  prompt keeps focus; an already-loaded conversation never shows the empty layout. A narrow page
+  wraps the row to two lines, growing the strip while the card keeps the same overlap. Worktree is
+  chosen per conversation, starts from `autoIsolate`, and is created only when the first message is
+  sent; while creating, the notice says so and ignores another send, and a failure keeps the draft
+  and shows the reason with no send. With git off the row holds only the workspace selector.
 - The attach button renders the shared attachment-input fallback `ngx-decaf-harness-chat-icon name="plus"`
   (Tabler `tabler-plus`) at 14 px; the workspace no longer passes the `/assets/harness/icons/plus.svg`
   mask glyph.
@@ -443,7 +460,7 @@ Plan table: `rounded-[10px] border border-gray-200 bg-white`, header `bg-gray-50
 
 ### Badges and pills
 
-Pills are `rounded-full`, compact (`px-1.5`–`px-2`, `py-0.5`), `0.68rem`–`0.75rem` semibold, neutral `bg-gray-100`/`bg-gray-50` with `text-gray-700`/`text-gray-500`; status variants use the success/warning/error/primary text and soft background pairs (`text-success-700 dark:text-success-400`, `text-error-700 dark:text-error-400`, etc.). The brand pill uses `bg-primary-50 text-primary-600` (dark `dark:bg-primary-500/[0.12] dark:text-primary-400`).
+Pills are compact (`px-1.5`–`px-2`, `py-0.5`), `0.68rem`–`0.75rem` semibold, neutral `bg-gray-100`/`bg-gray-50` with `text-gray-700`/`text-gray-500`; status variants use the success/warning/error/primary text and soft background pairs (`text-success-700 dark:text-success-400`, `text-error-700 dark:text-error-400`, etc.). In the chat every pill and chip that holds text takes `rounded-lg` (see Shapes); `rounded-full` is only for circles and bars. The brand pill uses `bg-primary-50 text-primary-600` (dark `dark:bg-primary-500/[0.12] dark:text-primary-400`).
 
 ### Tooltips
 

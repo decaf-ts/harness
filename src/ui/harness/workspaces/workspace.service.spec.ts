@@ -16,6 +16,8 @@ import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { registerNewSessionIsolation } from './workspace-new-session.registry';
 import { DcfHarnessComposerInsertService } from './composer-insert.service';
 import { WorkspaceService } from './workspace.service';
+import { onRightPanelSessionEnd } from '../right-panel/harness-right-panel/right-panel.registry';
+import { workspaceQueueStorageKey } from './workspace-queue-state';
 import {
   WORKSPACE_DRAFT_ATTACHMENTS_PREFIX,
   loadStoredDraft,
@@ -1358,6 +1360,44 @@ describe('WorkspaceService fork and rewind', () => {
     expect(service.modelSelection()).toEqual({ provider: 'p', model: 'alpha', reasoningEffort: 'low' });
   });
 
+  it('keeps Fast mode per conversation and gates it on the model that supports it', () => {
+    const fast = { id: 'fast', name: 'fast', providerId: 'p', supportsFast: true };
+    const plain = { id: 'plain', name: 'plain', providerId: 'p' };
+    service.models.set([fast, plain]);
+    service.sessions.set([
+      row('source', 'A') as never,
+      { ...row('child', 'B'), provider: 'p', model: 'fast' } as never,
+    ]);
+    service.activeSessionId.set('source');
+    TestBed.tick();
+    service.selectModel(fast);
+    expect(service.fastMode()).toBe(false);
+    service.selectFastMode(true);
+    expect(service.fastMode()).toBe(true);
+    expect(service.modelSelection()).toEqual({ provider: 'p', model: 'fast', fastMode: true });
+
+    // A model without fast support hides it and sends nothing, but the conversation keeps the choice.
+    service.selectModel(plain);
+    expect(service.fastMode()).toBe(false);
+    expect(service.modelSelection()).toEqual({ provider: 'p', model: 'plain' });
+    service.selectModel(fast);
+    expect(service.fastMode()).toBe(true);
+
+    // Another conversation starts standard, and keeping it on there does not leak back.
+    service.activeSessionId.set('child');
+    TestBed.tick();
+    expect(service.selectedModel()?.id).toBe('fast');
+    expect(service.fastMode()).toBe(false);
+    service.selectFastMode(true);
+    expect(service.fastMode()).toBe(true);
+    service.activeSessionId.set('source');
+    TestBed.tick();
+    expect(service.fastMode()).toBe(true);
+    service.activeSessionId.set('child');
+    TestBed.tick();
+    expect(service.fastMode()).toBe(true);
+  });
+
   it('goes to the first model of the provider when the picked one is turned off', async () => {
     const other = { id: 'o', label: 'O', models: ['o1'] };
     const own = { id: 'p', label: 'P', models: ['y', 'x'] };
@@ -1807,6 +1847,112 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expect(read('ws-1', 'source')).toBeNull();
     build('ws-1', 'source');
     expect(service.takeComposerDraft()).toBeNull();
+  });
+
+  it('forgets the right panel, draft, queue and tab of an archived conversation and returns the screen to a new conversation', async () => {
+    build('ws-1', 'source');
+    const ended: string[] = [];
+    const disposeEnd = onRightPanelSessionEnd((id) => ended.push(id));
+    try {
+      service.openTabs.set([
+        { sessionId: 'source', title: 'Source' },
+        { sessionId: 'keep', title: 'Keep' },
+      ]);
+      saveDraft(localStorage, 'ws-1', 'keep', 'draft of keep');
+      service.noteComposerDraft({ text: 'unsent archived draft', attachments: [] });
+      await waitForDraft('ws-1', 'source', 'unsent archived draft');
+      engine.running.set(true);
+      await service.sendMessage('queued archived message');
+      expect(localStorage.getItem(workspaceQueueStorageKey('source'))).not.toBeNull();
+      const resetCalls = engine.reset.mock.calls.length;
+
+      service.forgetArchivedSession('source');
+      window.dispatchEvent(new Event('pagehide'));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+
+      expect(ended).toEqual(['source']);
+      expect(read('ws-1', 'source')).toBeNull();
+      expect(read('ws-1', 'keep')).toContain('draft of keep');
+      expect(localStorage.getItem(workspaceQueueStorageKey('source'))).toBeNull();
+      expect(service.queued()).toEqual([]);
+      expect(service.openTabs()).toEqual([{ sessionId: 'keep', title: 'Keep' }]);
+      expect(service.activeSessionId()).toBeNull();
+      expect(service.draftSessionId()).toBeTruthy();
+      expect(engine.reset.mock.calls.length).toBeGreaterThan(resetCalls);
+      expect(engine.configure).toHaveBeenLastCalledWith({
+        sessionId: service.draftSessionId(),
+      });
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+        ['/workspace', 'ws-1'],
+        { queryParams: {} }
+      );
+      expect(service.takeComposerDraft()).toBeNull();
+    } finally {
+      disposeEnd();
+    }
+  });
+
+  it('leaves the open conversation and its queue alone when another conversation is archived', async () => {
+    build('ws-1', 'active');
+    const ended: string[] = [];
+    const disposeEnd = onRightPanelSessionEnd((id) => ended.push(id));
+    try {
+      service.openTabs.set([
+        { sessionId: 'source', title: 'Source' },
+        { sessionId: 'active', title: 'Active' },
+      ]);
+      saveDraft(localStorage, 'ws-1', 'source', 'draft of source');
+      saveDraft(localStorage, 'ws-1', 'active', 'draft of active');
+      engine.running.set(true);
+      await service.sendMessage('queued active message');
+      const resetCalls = engine.reset.mock.calls.length;
+      const navigate = TestBed.inject(Router).navigate as unknown as ReturnType<typeof vi.fn>;
+      navigate.mockClear();
+
+      service.forgetArchivedSession('source');
+
+      expect(ended).toEqual(['source']);
+      expect(read('ws-1', 'source')).toBeNull();
+      expect(read('ws-1', 'active')).toContain('draft of active');
+      expect(localStorage.getItem(workspaceQueueStorageKey('active'))).not.toBeNull();
+      expect(service.queued().map(({ text }) => text)).toEqual(['queued active message']);
+      expect(service.openTabs()).toEqual([{ sessionId: 'active', title: 'Active' }]);
+      expect(service.activeSessionId()).toBe('active');
+      expect(service.draftSessionId()).toBeNull();
+      expect(engine.reset.mock.calls.length).toBe(resetCalls);
+      expect(navigate).not.toHaveBeenCalled();
+    } finally {
+      disposeEnd();
+    }
+  });
+
+  it('follows another tab archiving the open conversation through the session-removed notice', async () => {
+    build('ws-1', 'source');
+    const ended: string[] = [];
+    const disposeEnd = onRightPanelSessionEnd((id) => ended.push(id));
+    try {
+      service.openTabs.set([{ sessionId: 'source', title: 'Source' }]);
+      service.noteComposerDraft({ text: 'draft from the other tab', attachments: [] });
+      await waitForDraft('ws-1', 'source', 'draft from the other tab');
+      engine.running.set(true);
+      await service.sendMessage('queued from the other tab');
+
+      notify({ type: 'session-removed', sessionId: 'source' });
+      await vi.waitFor(() => expect(service.draftSessionId()).toBeTruthy());
+
+      expect(ended).toEqual(['source']);
+      expect(read('ws-1', 'source')).toBeNull();
+      expect(localStorage.getItem(workspaceQueueStorageKey('source'))).toBeNull();
+      expect(service.queued()).toEqual([]);
+      expect(service.openTabs()).toEqual([]);
+      expect(service.activeSessionId()).toBeNull();
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+        ['/workspace', 'ws-1'],
+        { queryParams: {} }
+      );
+    } finally {
+      disposeEnd();
+    }
   });
 
   it('says once that draft attachments were lost after a reload', async () => {

@@ -140,6 +140,14 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
           },
         },
       },
+      harness: {
+        workspace: {
+          composer: {
+            fastMode: 'Fast mode',
+            fastModeHint: 'Faster responses at a higher price',
+          },
+        },
+      },
     });
     const translate = TestBed.inject(TranslateService);
     translate.setDefaultLang('en');
@@ -415,6 +423,32 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
       darkMode.set(true);
       fixture.detectChanges();
       expect(element(fixture).classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(true);
+    });
+  });
+
+  describe('fast mode', () => {
+    it('shows the row with its price hint only when the effective model supports fast', () => {
+      const fast = { id: 'fast-model', name: 'Fast model', provider: 'P', providerId: 'p', supportsFast: true };
+      const plain = { id: 'plain-model', name: 'Plain model', provider: 'P', providerId: 'p' };
+      const fixture = mount({ variant: 'panel', models: [fast, plain], model: fast.id, fastMode: false });
+      open(fixture);
+      const row = element(fixture).querySelector<HTMLElement>('[data-slot="fast-mode-row"]');
+      expect(row).not.toBeNull();
+      expect(normalize(row!.textContent)).toContain('Fast mode');
+      expect(normalize(row!.querySelector('[data-slot="fast-mode-hint"]')?.textContent)).toBe(
+        'Faster responses at a higher price'
+      );
+      expectSlot(element(fixture), chatModelSelectorTheme.panelSettingText);
+      expectSlot(element(fixture), chatModelSelectorTheme.panelSettingHint);
+      const emitted: boolean[] = [];
+      fixture.componentInstance.fastModeChange.subscribe((value) => emitted.push(value));
+      row!.querySelector<HTMLButtonElement>('[data-action="fast-mode"]')!.click();
+      fixture.detectChanges();
+      expect(emitted).toEqual([true]);
+
+      fixture.componentRef.setInput('model', plain.id);
+      fixture.detectChanges();
+      expect(element(fixture).querySelector('[data-slot="fast-mode-row"]')).toBeNull();
     });
   });
 
