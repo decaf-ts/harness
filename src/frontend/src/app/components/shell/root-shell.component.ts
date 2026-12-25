@@ -362,6 +362,8 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   readonly rightResizable = model(true);
   readonly rightWidth = model(Math.max(SHELL_RIGHT_MIN_WIDTH, this.initial.right.width));
   readonly rightHeight = model(this.initial.right.height);
+  readonly rightFloatingWidth = model(Math.max(SHELL_RIGHT_MIN_WIDTH, this.initial.right.floatingWidth));
+  readonly rightFloatingHeight = model(this.initial.right.floatingHeight);
   readonly rightPosition = model<ShellRegionPosition>(this.initial.right.position);
   readonly rightLastDocked = model<ShellDockPosition>(this.initial.right.lastDocked);
   readonly rightFloatingPosition = model<ShellPoint>(this.initial.right.floatingPosition);
@@ -546,6 +548,8 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       visibility: this.rightVisibility(),
       width: this.rightWidth(),
       height: this.rightHeight(),
+      floatingWidth: this.rightFloatingWidth(),
+      floatingHeight: this.rightFloatingHeight(),
       position: this.rightPosition(),
       lastDocked: this.rightLastDocked(),
       floatingPosition: this.rightFloatingPosition(),

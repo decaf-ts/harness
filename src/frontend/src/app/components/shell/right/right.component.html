@@ -7,8 +7,8 @@
   [attr.aria-label]="label()"
   [style.left.px]="placement() === 'floating' ? floatingPosition().x : null"
   [style.top.px]="placement() === 'floating' ? floatingPosition().y : null"
-  [style.width.px]="placement() === 'floating' ? width() : null"
-  [style.height.px]="placement() === 'floating' ? height() : null"
+  [style.width.px]="placement() === 'floating' ? floatingWidth() : null"
+  [style.height.px]="placement() === 'floating' ? floatingHeight() : null"
 >
   <div
     [class]="placement() === 'floating' ? theme.barFloating : theme.bar"
@@ -61,8 +61,8 @@
     }
   }
   @if (floatingResizable()) {
-    <app-shell-resize-handle edge="end" [min]="minWidth()" [max]="floatingMaxWidth()" [label]="resizeLabel()" [(value)]="width" />
-    <app-shell-resize-handle edge="bottom" [min]="minHeight()" [max]="floatingMaxHeight()" [label]="resizeLabel()" [(value)]="height" />
+    <app-shell-resize-handle edge="end" [min]="minWidth()" [max]="floatingMaxWidth()" [label]="resizeLabel()" [(value)]="floatingWidth" />
+    <app-shell-resize-handle edge="bottom" [min]="minHeight()" [max]="floatingMaxHeight()" [label]="resizeLabel()" [(value)]="floatingHeight" />
     <app-shell-resize-handle
       edge="corner"
       [min]="minWidth()"
@@ -70,8 +70,8 @@
       [crossMin]="minHeight()"
       [crossMax]="floatingMaxHeight()"
       [label]="resizeLabel()"
-      [(value)]="width"
-      [(crossValue)]="height"
+      [(value)]="floatingWidth"
+      [(crossValue)]="floatingHeight"
     />
   }
 </aside>

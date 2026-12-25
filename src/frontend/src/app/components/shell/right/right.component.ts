@@ -7,9 +7,11 @@ import {
   Component,
   HostListener,
   computed,
+  effect,
   input,
   model,
   signal,
+  untracked,
 } from "@angular/core";
 import { DcfButtonComponent, DcfIconComponent } from "@decaf-ts/for-angular";
 import { ShellRegionMenuComponent } from "../region-menu/region-menu.component";
@@ -47,9 +49,11 @@ const MOVE_STEP = 16;
  * (`floatingPosition`). The region menu (`app-shell-region-menu`) and the expand button sit in
  * the top bar. Docked and not expanded, its inner edge carries a resize handle: `width` for
  * left/right, `height` for top/bottom. Floating and resizable, it carries handles on its end
- * edge (width), bottom edge (height) and bottom-end corner (both), clamped to the minimum size
- * and to the viewport. At narrow widths it is the shell drawer (`drawerOpen`).
- * Every state is a model so the shell and its parent react; the host is `display: contents`.
+ * edge (`floatingWidth`), bottom edge (`floatingHeight`) and bottom-end corner (both), clamped to
+ * the minimum size and to the viewport; the floating size is kept apart from the docked size and
+ * is clamped again whenever the viewport changes. At narrow widths it is the shell drawer
+ * (`drawerOpen`). Every state is a model so the shell and its parent react; the host is
+ * `display: contents`.
  *
  * @class ShellRightComponent
  */
@@ -74,10 +78,14 @@ export class ShellRightComponent {
   readonly visibility = model(true);
   /** Whether the region can be resized from its inner edge. */
   readonly resizable = model(true);
-  /** Width in pixels (left/right docks and floating window). */
+  /** Width in pixels of a left/right dock. */
   readonly width = model(320);
-  /** Height in pixels (top/bottom docks and floating window). */
+  /** Height in pixels of a top/bottom dock. */
   readonly height = model(260);
+  /** Width in pixels of the floating window, apart from the docked width. */
+  readonly floatingWidth = model(320);
+  /** Height in pixels of the floating window, apart from the docked height. */
+  readonly floatingHeight = model(260);
   /** Placement of the region. */
   readonly position = model<ShellRegionPosition>("right");
   /** Last docked position, restored when the floating window docks back. */
@@ -173,6 +181,18 @@ export class ShellRightComponent {
     typeof innerHeight === "number" ? innerHeight : 800
   );
 
+  constructor() {
+    effect(() => {
+      this.viewportWidth();
+      this.viewportHeight();
+      this.position();
+      this.floatingWidth();
+      this.floatingHeight();
+      this.floatingPosition();
+      untracked(() => this.clampFloating());
+    });
+  }
+
   /**
    * @description Tracks the viewport size that bounds the floating window.
    * @returns {void}
@@ -254,8 +274,29 @@ export class ShellRightComponent {
 
   private moveTo(x: number, y: number): void {
     this.floatingPosition.set({
-      x: Math.round(clampNumber(x, 0, this.viewportWidth() - this.width())),
-      y: Math.round(clampNumber(y, 0, this.viewportHeight() - this.height())),
+      x: Math.round(clampNumber(x, 0, this.viewportWidth() - this.floatingWidth())),
+      y: Math.round(clampNumber(y, 0, this.viewportHeight() - this.floatingHeight())),
     });
+  }
+
+  /** Keeps the floating window, and its corner, inside the current viewport. */
+  private clampFloating(): void {
+    if (this.position() !== "floating") return;
+    const width = Math.round(
+      clampNumber(this.floatingWidth(), this.minWidth(), Math.max(this.minWidth(), this.viewportWidth()))
+    );
+    const height = Math.round(
+      clampNumber(this.floatingHeight(), this.minHeight(), Math.max(this.minHeight(), this.viewportHeight()))
+    );
+    if (width !== this.floatingWidth()) this.floatingWidth.set(width);
+    if (height !== this.floatingHeight()) this.floatingHeight.set(height);
+    const { x, y } = this.floatingPosition();
+    const left = Math.round(
+      clampNumber(x, 0, Math.max(0, this.viewportWidth() - width))
+    );
+    const top = Math.round(
+      clampNumber(y, 0, Math.max(0, this.viewportHeight() - height))
+    );
+    if (left !== x || top !== y) this.floatingPosition.set({ x: left, y: top });
   }
 }

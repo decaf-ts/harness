@@ -337,11 +337,13 @@ describe('RootShellComponent', () => {
     const stored = defaultShellLayout();
     stored.right.position = 'top';
     stored.right.expanded = true;
+    stored.right.floatingWidth = 440;
     stored.footer.visibility = true;
     localStorage.setItem(SHELL_LAYOUT_PERSIST_NAME, JSON.stringify(stored));
     const { shell } = create();
     expect(shell.rightExpanded()).toBe(true);
     expect(shell.rightPosition()).toBe('top');
+    expect(shell.rightFloatingWidth()).toBe(440);
     expect(shell.footerVisibility()).toBe(true);
   });
 
@@ -394,11 +396,15 @@ describe('RootShellComponent', () => {
     vi.useFakeTimers();
     const { fixture, shell } = create();
     shell.footerVisibility.set(true);
+    shell.rightFloatingWidth.set(420);
     fixture.detectChanges();
     TestBed.tick();
     expect(JSON.parse(localStorage.getItem(SHELL_LAYOUT_PERSIST_NAME) ?? 'null')?.footer?.visibility).not.toBe(true);
     vi.advanceTimersByTime(300);
-    expect(JSON.parse(localStorage.getItem(SHELL_LAYOUT_PERSIST_NAME)!).footer.visibility).toBe(true);
+    const stored = JSON.parse(localStorage.getItem(SHELL_LAYOUT_PERSIST_NAME)!);
+    expect(stored.footer.visibility).toBe(true);
+    expect(stored.right.floatingWidth).toBe(420);
+    expect(stored.right.width).toBe(320);
   });
 
   it('renders the header actions on their own row below the logo row and above the page-left header', () => {

@@ -19,6 +19,10 @@ export interface ShellLayoutState {
     visibility: boolean;
     width: number;
     height: number;
+    /** Width of the floating window, apart from the docked width. */
+    floatingWidth: number;
+    /** Height of the floating window, apart from the docked height. */
+    floatingHeight: number;
     position: ShellRegionPosition;
     lastDocked: ShellDockPosition;
     floatingPosition: ShellPoint;
@@ -44,6 +48,8 @@ export function defaultShellLayout(): ShellLayoutState {
       visibility: true,
       width: 320,
       height: 260,
+      floatingWidth: 320,
+      floatingHeight: 260,
       position: 'right',
       lastDocked: 'right',
       floatingPosition: { x: 96, y: 96 },
