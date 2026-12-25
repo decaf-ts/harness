@@ -1694,11 +1694,14 @@ export class PluginLoaderService extends Service {
   private readonly installed = new Map<string, LoadedPlugin>();
   private readonly moduleSnapshots = new Map<string, ModuleSnapshot>();
   /**
-   * Last reload-attempt source digest per plugin package name. Seeded when a
-   * module snapshot is resolved (and restored on snapshot paths) and cleared
-   * in `removeModuleSnapshots`, so `reload()` can skip teardown and
-   * reactivation when the plugin source tree has not changed since the last
-   * reload attempt.
+   * Last successfully resolved source digest per plugin package name, used as
+   * the same-digest skip guard for `reload()`. Seeded when a module snapshot is
+   * resolved (and restored on snapshot paths) and cleared in
+   * `removeModuleSnapshots`. `restoreReloadedPlugin` restores it in a `finally`
+   * block to the previous snapshot's `sourceDigest` (or deletes the entry when
+   * there was no previous snapshot), so a failed reload attempt never retains
+   * the failed on-disk digest and an unchanged-source retry re-attempts;
+   * `reload()` itself never records the attempted digest before the attempt.
    */
   private readonly reloadDigests = new Map<string, string>();
   private readonly installSources = new Map<string, string>();
@@ -4041,16 +4044,21 @@ export class PluginLoaderService extends Service {
    * the per-plugin lifecycle lock; when it matches the last recorded reload
    * digest for the plugin, the current status is returned via `toStatus(entry)`
    * with no runtime teardown or reactivation. When the source digest changed
-   * (or cannot be computed) the digest is recorded as the last reload attempt
-   * and the loader unwinds the current runtime, re-discovers package metadata,
-   * re-resolves the module graph from a fresh content-digest snapshot,
-   * re-activates it, and smoke-verifies the result. When any step fails the
-   * previously active modules and module snapshot are restored and
-   * re-activated so the old runtime keeps working, while the returned status
-   * records `error`, `requiresRestart: true`, and `restartReason` instead of
-   * throwing; restore and logging behavior is unchanged. Runs under the
-   * per-plugin lifecycle lock so watcher reloads serialize with
-   * enable/disable/update.
+   * (or cannot be computed) the loader unwinds the current runtime,
+   * re-discovers package metadata, re-resolves the module graph from a fresh
+   * content-digest snapshot, re-activates it, and smoke-verifies the result.
+   * The digest is never recorded before the reload attempt: a successful reload
+   * records the new digest when `resolveModules` seeds `reloadDigests` from the
+   * new snapshot, and same-digest skips still apply to later unchanged reloads.
+   * When any step fails the previously active modules and module snapshot are
+   * restored and re-activated so the old runtime keeps working, while the
+   * returned status records `error`, `requiresRestart: true`, and
+   * `restartReason` instead of throwing. `restoreReloadedPlugin` restores
+   * `reloadDigests` in a `finally` block to the previous snapshot's
+   * `sourceDigest` (or deletes the entry when there was no previous snapshot),
+   * so a failed attempt never retains the failed on-disk digest and an
+   * unchanged-source retry re-attempts. Runs under the per-plugin lifecycle
+   * lock so watcher reloads serialize with enable/disable/update.
    * @param {string} name - the plugin package name.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<PluginStatus>} the reloaded (or restored) plugin status.
@@ -4098,7 +4106,6 @@ export class PluginLoaderService extends Service {
       ) {
         return this.toStatus(entry);
       }
-      if (sourceDigest) this.reloadDigests.set(name, sourceDigest);
       const previousPlugin = entry.plugin;
       const previousModules: CachedPluginModules = {
         bundles: entry.bundles,
@@ -4228,6 +4235,28 @@ export class PluginLoaderService extends Service {
     log.error(message, error);
   }
 
+  /**
+   * @description Restores the previous plugin runtime after a failed reload
+   * @summary Rolls back the module snapshot and require cache to the previous
+   * snapshot (removing the failed snapshot cache root when it differs), then
+   * reinstates the previous plugin metadata, cached modules, enabled/desired
+   * state, and re-activates the plugin. In a `finally` block it restores
+   * `reloadDigests` to the previous snapshot's `sourceDigest` (or deletes the
+   * entry when there was no previous snapshot), guaranteeing that a failed
+   * reload attempt never retains the failed on-disk digest and an
+   * unchanged-source retry re-attempts. Returns the restore failure instead of
+   * throwing, or `undefined` when restoration succeeded.
+   * @param {string} name - the plugin package name.
+   * @param {LoadedPlugin} entry - the live installed entry being restored.
+   * @param {InstalledPlugin} previousPlugin - the plugin metadata before reload.
+   * @param {CachedPluginModules} previousModules - the cached modules before reload.
+   * @param {ModuleSnapshot | undefined} previousSnapshot - the module snapshot before reload.
+   * @param {boolean} previousDesired - whether the plugin was desired before reload.
+   * @param {object} log - logger used for restore diagnostics.
+   * @param {LifecycleLockHandle | undefined} handle - the held lifecycle lock handle.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<unknown | undefined>} the restore failure, or `undefined` on success.
+   */
   private async restoreReloadedPlugin(
     name: string,
     entry: LoadedPlugin,
@@ -4244,6 +4273,7 @@ export class PluginLoaderService extends Service {
     handle: LifecycleLockHandle | undefined,
     ...args: MaybeContextualArg<any>[]
   ): Promise<unknown | undefined> {
+    const previousSourceDigest = previousSnapshot?.sourceDigest;
     try {
       const failedSnapshot = this.moduleSnapshots.get(name);
       if (
@@ -4287,6 +4317,12 @@ export class PluginLoaderService extends Service {
       return undefined;
     } catch (error: unknown) {
       return error;
+    } finally {
+      if (previousSourceDigest) {
+        this.reloadDigests.set(name, previousSourceDigest);
+      } else {
+        this.reloadDigests.delete(name);
+      }
     }
   }
 
