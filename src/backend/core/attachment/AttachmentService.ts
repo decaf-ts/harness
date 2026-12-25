@@ -26,11 +26,15 @@ import {
 import { Attachment } from "./models";
 import {
   isContextLike,
-  isTextualAttachmentContentType,
   normalizeAttachmentInput,
   resolveAttachmentOwner,
 } from "./normalize";
 import { projectAttachment } from "./projection";
+import {
+  attachmentReferenceOf,
+  resolveRequestAttachments,
+  type ResolveAttachmentOptions,
+} from "./request";
 import {
   DEFAULT_ATTACHMENT_ADAPTER,
   DEFAULT_ATTACHMENT_ALIAS,
@@ -69,6 +73,11 @@ export class AttachmentService extends Service {
 
   get adapterAlias(): string | undefined {
     return this.adapter?.alias;
+  }
+
+  /** Whether the service was initialized and still holds its storage. */
+  get isReady(): boolean {
+    return Boolean(this.records && this.store);
   }
 
   async initialize(
@@ -180,6 +189,23 @@ export class AttachmentService extends Service {
     log.info(`Deleted attachment "${record.id}"`);
   }
 
+  /**
+   * @description Compose one durable user message from stored attachments
+   * @summary Builds the user message a session log keeps: the sent text, when
+   * present, followed by one durable `image` or `file` block per attachment id,
+   * in order. Only references travel in the message; the bytes stay in the
+   * attachment store and are read when a provider request is built (see
+   * {@link AttachmentService.resolveForRequest}). Every id is checked for
+   * existence and owner before the message is returned; a missing or foreign
+   * attachment rejects. The returned message also carries the safe attachment
+   * projections under `attachments` for display.
+   * @param {ComposeAttachmentMessageInput} input - text, attachment ids and optional message id.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context carrying the owner.
+   * @return {Promise<AttachmentLlmMessage>} the durable user message with reference blocks.
+   * @throws {AttachmentNotFoundError | AttachmentForbiddenError | AttachmentValidationError} when an attachment cannot be cited.
+   * @method
+   * @memberOf AttachmentService
+   */
   async composeUserMessage(
     input: ComposeAttachmentMessageInput,
     ...args: MaybeContextualArg<any>
@@ -197,27 +223,12 @@ export class AttachmentService extends Service {
     }
     const attachments: AttachmentView[] = [];
     for (const id of ids) {
-      const { attachment, data } = await this.content(id, ...args);
-      if (attachment.contentType.startsWith("image/")) {
-        blocks.push({
-          type: "image_url",
-          image_url: {
-            url: `data:${attachment.contentType};base64,${data.toString(
-              "base64"
-            )}`,
-          },
-        });
-      } else if (isTextualAttachmentContentType(attachment.contentType)) {
-        blocks.push({
-          type: "text",
-          text: `Attachment ${attachment.filename}:\n${data.toString("utf8")}`,
-        });
-      } else {
-        blocks.push({
-          type: "text",
-          text: `Attachment ${attachment.filename} (${attachment.contentType}, ${attachment.size} bytes)`,
-        });
-      }
+      const attachment = await this.get(id, ...args);
+      const reference = attachmentReferenceOf(attachment);
+      blocks.push({
+        type: attachment.contentType.startsWith("image/") ? "image" : "file",
+        attachment: reference,
+      });
       attachments.push(attachment);
     }
     const message: AttachmentLlmMessage = {
@@ -233,6 +244,36 @@ export class AttachmentService extends Service {
       `Composed user message with ${attachments.length} attachment(s)`
     );
     return message;
+  }
+
+  /**
+   * @description Expand the durable attachment blocks of a transcript for a provider request
+   * @summary Delegates to {@link resolveRequestAttachments}, reading each cited
+   * attachment through this service so the owner check of {@link AttachmentService.content}
+   * applies. Messages without durable attachment blocks are returned unchanged.
+   * @param {readonly LlmMessage[]} messages - the derived transcript.
+   * @param {ResolveAttachmentOptions} options - image capability and optional custom reader.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context carrying the owner.
+   * @return {Promise<LlmMessage[]>} the transcript ready for provider serialization.
+   * @method
+   * @memberOf AttachmentService
+   */
+  async resolveForRequest(
+    messages: readonly LlmMessage[],
+    options: Pick<ResolveAttachmentOptions, "acceptImages"> = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<LlmMessage[]> {
+    const { log } = (
+      await this.logCtx(args, "resolveForRequest", true)
+    ).for(this.resolveForRequest);
+    const resolved = await resolveRequestAttachments(messages, {
+      ...options,
+      read: (id) => this.content(id, ...args),
+    });
+    log.debug(
+      `Resolved attachments for ${resolved.length} message(s)`
+    );
+    return resolved;
   }
 
   async dispose(): Promise<void> {

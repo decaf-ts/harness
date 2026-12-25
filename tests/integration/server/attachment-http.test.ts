@@ -141,4 +141,78 @@ describe("attachment HTTP surface (server controller + request-context owner BOL
     });
     expect(gone.status).toBe(404);
   });
+
+  it("stores uploaded attachments as references on the user message and refuses another owner", async () => {
+    const note = "FILE-CONTENT-THAT-STAYS-OUT-OF-THE-LOG";
+    const uploaded = await request<AttachmentBody>(`${baseUrl}/attachments`, {
+      method: "POST",
+      headers: ownedHeaders("alice"),
+      body: JSON.stringify({
+        filename: "note.txt",
+        contentType: "text/plain",
+        data: Buffer.from(note, "utf8").toString("base64"),
+      }),
+    });
+    expect(uploaded.status).toBe(201);
+
+    const created = await request<{ sessionId: string }>(`${baseUrl}/sessions`, {
+      method: "POST",
+      headers: ownedHeaders("alice"),
+      body: JSON.stringify({}),
+    });
+    expect(created.status).toBe(201);
+    const sessionId = created.body.sessionId;
+
+    const foreign = await request<unknown>(`${baseUrl}/sessions/${sessionId}/messages`, {
+      method: "POST",
+      headers: ownedHeaders("bob"),
+      body: JSON.stringify({
+        content: "",
+        attachments: [{ id: uploaded.body.id }],
+      }),
+    });
+    expect(foreign.status).toBe(403);
+
+    const accepted = await request<{ messageId: string }>(
+      `${baseUrl}/sessions/${sessionId}/messages`,
+      {
+        method: "POST",
+        headers: ownedHeaders("alice"),
+        body: JSON.stringify({
+          content: "see this",
+          attachments: [{ id: uploaded.body.id }],
+        }),
+      }
+    );
+    expect(accepted.status).toBe(201);
+
+    let events: Array<Record<string, any>> = [];
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const history = await request<Array<Record<string, any>>>(
+        `${baseUrl}/sessions/${sessionId}/events`,
+        { headers: ownedHeaders("alice") }
+      );
+      events = Array.isArray(history.body) ? history.body : [];
+      if (events.some((event) => event.type === "user/message")) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const userEvent = events.find((event) => event.type === "user/message");
+    expect(userEvent).toBeDefined();
+    const payload = userEvent!.payload;
+    expect(payload.content).toEqual([
+      { type: "text", text: "see this" },
+      {
+        type: "file",
+        attachment: {
+          id: uploaded.body.id,
+          filename: "note.txt",
+          contentType: "text/plain",
+          size: Buffer.byteLength(note),
+          sha256: uploaded.body.sha256,
+        },
+      },
+    ]);
+    expect(JSON.stringify(userEvent)).not.toContain(note);
+    expect(JSON.stringify(userEvent)).not.toContain(Buffer.from(note).toString("base64"));
+  });
 });

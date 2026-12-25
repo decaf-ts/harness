@@ -29,6 +29,11 @@ import {
 import { LlmSelector } from "../llm/LlmSelector";
 import { MockLlmService } from "../llm/MockLlmService";
 import { TokenMeterService } from "../llm/TokenMeterService";
+import type { AttachmentService } from "../attachment/AttachmentService";
+import {
+  hasDurableAttachmentBlocks,
+  resolveRequestAttachments as expandAttachmentBlocks,
+} from "../attachment/request";
 import { resolveContextWindow } from "../../../shared/session/projections";
 import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
 import type { LlmSelection } from "../ai/models";
@@ -1586,8 +1591,14 @@ export class AgentLoopService extends Service {
       }
       const scoped = this.requestForSelection(request, primary, llm);
       await recordHeader(primary, scoped);
+      const outbound = await this.resolveAttachmentBlocks(
+        scoped,
+        primary,
+        llm,
+        ...args
+      );
       return {
-        response: await client.stream(scoped, onChunk, ...args),
+        response: await client.stream(outbound, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1604,8 +1615,14 @@ export class AgentLoopService extends Service {
     if (!routing) {
       const scoped = this.requestForSelection(request, primary, llm);
       await recordHeader(primary, scoped);
+      const outbound = await this.resolveAttachmentBlocks(
+        scoped,
+        primary,
+        llm,
+        ...args
+      );
       return {
-        response: await direct.stream(scoped, onChunk, ...args),
+        response: await direct.stream(outbound, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1615,16 +1632,28 @@ export class AgentLoopService extends Service {
     } catch {
       const scoped = this.requestForSelection(request, primary, llm);
       await recordHeader(primary, scoped);
+      const outbound = await this.resolveAttachmentBlocks(
+        scoped,
+        primary,
+        llm,
+        ...args
+      );
       return {
-        response: await direct.stream(scoped, onChunk, ...args),
+        response: await direct.stream(outbound, onChunk, ...args),
         selection: primary,
       };
     }
     if (chain.length <= 1) {
       const scoped = this.requestForSelection(request, primary, llm);
       await recordHeader(primary, scoped);
+      const outbound = await this.resolveAttachmentBlocks(
+        scoped,
+        primary,
+        llm,
+        ...args
+      );
       return {
-        response: await direct.stream(scoped, onChunk, ...args),
+        response: await direct.stream(outbound, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1673,7 +1702,55 @@ export class AgentLoopService extends Service {
       }
     }
     await recordHeader(selection, scoped);
-    return llm.stream(scoped, onChunk, ...args);
+    const outbound = await this.resolveAttachmentBlocks(
+      scoped,
+      selection,
+      llm,
+      ...args
+    );
+    return llm.stream(outbound, onChunk, ...args);
+  }
+
+  /**
+   * @description Expand the durable attachment references of a request into provider content blocks
+   * @summary Runs after the `request/header` snapshot is recorded, so the
+   * durable log keeps references and never the bytes. An image becomes a data
+   * URL for a model that reads images, or the text-only placeholder when the
+   * provider declares `vision: false`; a text file becomes text with its
+   * content; any other file becomes a handle stating its contents cannot be
+   * read. A request without attachment blocks is returned unchanged.
+   * @param {LlmRequest} request - the request scoped to the provider/model selection.
+   * @param {LlmSelection} selection - the provider and model the request goes to.
+   * @param {LlmServiceLike} llm - the active LLM service, read for model capabilities.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context carrying the attachment owner.
+   * @return {Promise<LlmRequest>} the request whose user messages carry resolved blocks.
+   * @private
+   */
+  private async resolveAttachmentBlocks(
+    request: LlmRequest,
+    selection: LlmSelection,
+    llm: LlmServiceLike,
+    ...args: MaybeContextualArg<any>
+  ): Promise<LlmRequest> {
+    const messages = request.messages ?? [];
+    if (!hasDurableAttachmentBlocks(messages)) return request;
+    const vision =
+      llm instanceof LlmSelector
+        ? llm.providerDescriptor(selection.provider)?.modelCapabilities?.[
+            selection.model
+          ]?.vision
+        : undefined;
+    const options = { acceptImages: vision !== false };
+    const attachments = tryService<AttachmentService>("harness-attachments");
+    const resolved =
+      attachments?.isReady === true
+        ? await attachments.resolveForRequest(messages, options, ...args)
+        : await expandAttachmentBlocks(messages, {
+            ...options,
+            read: () =>
+              Promise.reject(new Error("attachment storage is unavailable")),
+          });
+    return { ...request, messages: resolved };
   }
 
   private async ensureSession(
@@ -1704,5 +1781,13 @@ export class AgentLoopService extends Service {
       name: call.name,
       args: parseToolArguments(call.arguments),
     };
+  }
+}
+
+function tryService<T>(key: string): T | undefined {
+  try {
+    return Service.get<any>(key) as T;
+  } catch {
+    return undefined;
   }
 }

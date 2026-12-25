@@ -25,6 +25,7 @@ export interface ProviderRoute {
 
 type Message = NonNullable<LlmRequest["messages"]>[number];
 type AssistantPart = Extract<LanguageModelV4Message, { role: "assistant" }>["content"][number];
+type UserPart = Extract<LanguageModelV4Message, { role: "user" }>["content"][number];
 
 interface Call {
   id: string;
@@ -39,6 +40,88 @@ function textOf(content: unknown): string {
     .filter((block) => !!block && typeof block === "object" && (block.type ?? "text") === "text")
     .map((block) => block.text ?? "")
     .join("");
+}
+
+/**
+ * An image block as the SDK file part every protocol serializes to its own image shape.
+ * A `data:` URL becomes inline base64 bytes; an HTTP(S) URL is passed as a URL.
+ */
+function imageFilePart(block: Record<string, any>): UserPart | null {
+  const image = block.image_url;
+  const url = image && typeof image === "object" ? image.url : block.url;
+  if (typeof url !== "string" || url.length === 0) return null;
+  const inline = /^data:([^;,]+);base64,(.*)$/su.exec(url);
+  if (inline) {
+    return {
+      type: "file",
+      mediaType: inline[1]!,
+      data: { type: "data", data: inline[2]! },
+    };
+  }
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return {
+        type: "file",
+        mediaType:
+          typeof block.mediaType === "string" && block.mediaType.length > 0
+            ? block.mediaType
+            : "image/png",
+        data: { type: "url", url: parsed },
+      };
+    }
+  } catch {
+    // not a URL: ignored below
+  }
+  return null;
+}
+
+/** A durable attachment block that reached the serializer unresolved becomes text, never silence. */
+function unresolvedAttachmentPart(block: Record<string, any>): UserPart | null {
+  if (block.type !== "image" && block.type !== "file") return null;
+  const attachment = block.attachment;
+  if (!attachment || typeof attachment !== "object") return null;
+  const filename =
+    typeof attachment.filename === "string" && attachment.filename.length > 0
+      ? attachment.filename
+      : "attachment";
+  const contentType =
+    typeof attachment.contentType === "string" &&
+    attachment.contentType.length > 0
+      ? attachment.contentType
+      : "application/octet-stream";
+  const size = typeof attachment.size === "number" ? attachment.size : 0;
+  const digest =
+    typeof attachment.sha256 === "string" ? attachment.sha256.slice(0, 8) : "";
+  const text =
+    block.type === "image"
+      ? `[image ${JSON.stringify(filename)} (${contentType}, ${size} bytes, sha256:${digest}) was not attached to this request; its contents are not available.]`
+      : `[File ${JSON.stringify(filename)} (${contentType}, ${size} bytes, sha256:${digest}) was uploaded, but its contents cannot be read in this message. Report that limitation to the user if its contents are needed; do not claim to have read it.]`;
+  return { type: "text", text };
+}
+
+/** Ordered text and image parts of one user message. */
+function userParts(content: unknown): UserPart[] {
+  if (typeof content === "string") return content ? [{ type: "text", text: content }] : [];
+  if (!Array.isArray(content)) return [];
+  const parts: UserPart[] = [];
+  for (const block of content) {
+    if (!block || typeof block !== "object") continue;
+    const record = block as Record<string, any>;
+    if (record.type === undefined || record.type === "text") {
+      const text = typeof record.text === "string" ? record.text : "";
+      if (text) parts.push({ type: "text", text });
+      continue;
+    }
+    if (record.type === "image_url") {
+      const part = imageFilePart(record);
+      if (part) parts.push(part);
+      continue;
+    }
+    const unresolved = unresolvedAttachmentPart(record);
+    if (unresolved) parts.push(unresolved);
+  }
+  return parts;
 }
 
 function callsOf(message: Message): Call[] {
@@ -135,6 +218,9 @@ function anthropicIds(): { call(id: string): string; result(id: string): string 
  * and pruning change it, and then the thinking is left out. With thinking by budget, Anthropic
  * requires the answer whose tool results are being sent to start with its thinking, so that
  * one keeps it. Anthropic also gets valid, unique tool call ids (see `anthropicIds`).
+ * A user message is sent as ordered text and image parts: an `image_url` data URL
+ * becomes an SDK file part of its media type, and a durable attachment block that
+ * reached here unresolved becomes a text placeholder instead of being dropped.
  * @param {LlmRequest} request - the harness request.
  * @param {ProviderRoute} route - where it goes.
  * @param {boolean} [budgetThinking] - the request turns Anthropic thinking on with a budget.
@@ -189,7 +275,8 @@ export function buildPrompt(
       continue;
     }
     if (message.role !== "assistant") {
-      if (text) push({ role: "user", content: [{ type: "text", text }] });
+      const parts = userParts(message.content);
+      if (parts.length) push({ role: "user", content: parts });
       continue;
     }
     const calls = callsOf(message);

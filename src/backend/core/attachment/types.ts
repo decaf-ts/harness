@@ -126,6 +126,21 @@ export interface NormalizedAttachmentInput {
 }
 
 /**
+ * Durable reference to one stored attachment.
+ * @summary What a session message keeps instead of the bytes: the id the
+ * attachment service stores the record under and the safe display metadata. The
+ * bytes stay in the attachment store and are read when a provider request is
+ * built.
+ */
+export interface AttachmentReference {
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  sha256: string;
+}
+
+/**
  * Client-facing view of one attachment.
  */
 export interface AttachmentView {

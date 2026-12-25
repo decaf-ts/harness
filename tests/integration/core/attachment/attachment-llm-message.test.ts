@@ -97,25 +97,29 @@ describe("attachment -> LLM message integration (AgentLoopService.runTurn with a
   });
 
   it("delivers an uploaded image as an image_url block and carries the safe projection on the LLM request", async () => {
-    const alice = { headers: { "x-harness-owner": "alice" } } as any;
     const png = Buffer.from(PNG_BASE64, "base64");
 
-    const uploaded = await attachments.upload(
-      { filename: "pixel.png", contentType: "image/png", data: png },
-      alice
-    );
+    const uploaded = await attachments.upload({
+      filename: "pixel.png",
+      contentType: "image/png",
+      data: png,
+    });
 
-    const composed = await attachments.composeUserMessage(
-      { text: "describe this image", attachmentIds: [uploaded.id] },
-      alice
-    );
+    const composed = await attachments.composeUserMessage({
+      text: "describe this image",
+      attachmentIds: [uploaded.id],
+    });
 
     const composedBlocks = composed.content as Array<Record<string, any>>;
-    const composedImage = composedBlocks.find((block) => block.type === "image_url");
+    const composedImage = composedBlocks.find((block) => block.type === "image");
     expect(composedImage).toBeDefined();
-    expect(composedImage?.image_url?.url).toBe(
-      `data:image/png;base64,${png.toString("base64")}`
-    );
+    expect(composedImage?.attachment).toMatchObject({
+      id: uploaded.id,
+      filename: "pixel.png",
+      contentType: "image/png",
+      sha256: uploaded.sha256,
+    });
+    expect(JSON.stringify(composed)).not.toContain(png.toString("base64"));
     expect(composed.attachments?.[0]?.id).toBe(uploaded.id);
     expect("storageKey" in (composed.attachments?.[0] ?? {})).toBe(false);
     expect("owner" in (composed.attachments?.[0] ?? {})).toBe(false);

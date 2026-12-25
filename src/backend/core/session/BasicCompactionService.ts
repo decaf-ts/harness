@@ -34,6 +34,16 @@ function blockText(block: Record<string, any>): string {
         : JSON.stringify(block.arguments ?? {});
     return `[${name}] ${args}`;
   }
+  if (block.type === "image" || block.type === "file") {
+    const attachment = block.attachment;
+    if (attachment && typeof attachment === "object") {
+      const filename =
+        typeof attachment.filename === "string" && attachment.filename.length > 0
+          ? attachment.filename
+          : "attachment";
+      return `[${block.type}] ${filename}`;
+    }
+  }
   return "";
 }
 

@@ -673,6 +673,74 @@ function contentToText(content: unknown): string {
     .join("");
 }
 
+function isImageContentBlock(
+  block: unknown
+): block is { type: "image_url"; image_url: { url: string } } {
+  if (!block || typeof block !== "object") return false;
+  const record = block as Record<string, any>;
+  return (
+    record.type === "image_url" &&
+    !!record.image_url &&
+    typeof record.image_url === "object" &&
+    typeof record.image_url.url === "string" &&
+    record.image_url.url.length > 0
+  );
+}
+
+function unresolvedAttachmentText(block: Record<string, any>): string | undefined {
+  if (block.type !== "image" && block.type !== "file") return undefined;
+  const attachment = block.attachment;
+  if (!attachment || typeof attachment !== "object") return undefined;
+  const filename =
+    typeof attachment.filename === "string" && attachment.filename.length > 0
+      ? attachment.filename
+      : "attachment";
+  const contentType =
+    typeof attachment.contentType === "string" && attachment.contentType.length > 0
+      ? attachment.contentType
+      : "application/octet-stream";
+  const size = typeof attachment.size === "number" ? attachment.size : 0;
+  const digest =
+    typeof attachment.sha256 === "string" ? attachment.sha256.slice(0, 8) : "";
+  if (block.type === "image") {
+    return `[image ${JSON.stringify(filename)} (${contentType}, ${size} bytes, sha256:${digest}) was not attached to this request; its contents are not available.]`;
+  }
+  return `[File ${JSON.stringify(filename)} (${contentType}, ${size} bytes, sha256:${digest}) was uploaded, but its contents cannot be read in this message. Report that limitation to the user if its contents are needed; do not claim to have read it.]`;
+}
+
+/**
+ * Content sent for one non-assistant message: the joined text, or the ordered
+ * text and image parts when a user message carries an image. A durable
+ * attachment block that reached a serializer unresolved becomes a text
+ * placeholder so an attachment is never dropped silently.
+ */
+function messageContent(content: unknown): string | Array<Record<string, unknown>> {
+  if (!Array.isArray(content) || !content.some(isImageContentBlock)) {
+    if (!Array.isArray(content)) return contentToText(content);
+    const hasUnresolved = content.some(
+      (block) => !!block && typeof block === "object" && unresolvedAttachmentText(block as Record<string, any>) !== undefined
+    );
+    if (!hasUnresolved) return contentToText(content);
+  }
+  const parts: Array<Record<string, unknown>> = [];
+  for (const block of content) {
+    if (!block || typeof block !== "object") continue;
+    const record = block as Record<string, any>;
+    if (isImageContentBlock(record)) {
+      parts.push({ type: "image_url", image_url: { url: record.image_url.url } });
+      continue;
+    }
+    if (record.type === undefined || record.type === "text") {
+      const text = typeof record.text === "string" ? record.text : "";
+      if (text.length > 0) parts.push({ type: "text", text });
+      continue;
+    }
+    const placeholder = unresolvedAttachmentText(record);
+    if (placeholder) parts.push({ type: "text", text: placeholder });
+  }
+  return parts.length > 0 ? parts : "";
+}
+
 function collectToolCalls(
   message: LlmMessage
 ): Array<{ id: string; name: string; arguments: string }> {
@@ -749,7 +817,7 @@ function serializeMessage(
 
   return compact({
     role,
-    content: text,
+    content: messageContent(message.content),
     name: raw.name,
     prefix: raw.prefix === true ? true : undefined,
   });
@@ -762,9 +830,11 @@ function serializeMessage(
  * and ignores the chat fields. Otherwise it prepends `system` as a `system`
  * message, serializes each {@link LlmMessage} (tool messages keep
  * `tool_call_id`; assistant messages keep tool calls and, when requested,
- * `reasoning_content`; `prefix` is forwarded for every non-tool role; an assistant message
- * with no text and no tool call is left out, as strict providers refuse it),
- * maps `tools`/`toolChoice`, and forwards sampling, stop, and logprob options.
+ * `reasoning_content`; a user message carrying `image_url` blocks becomes the
+ * ordered text and image parts; `prefix` is forwarded for every non-tool role;
+ * an assistant message with no text and no tool call is left out, as strict
+ * providers refuse it), maps `tools`/`toolChoice`, and forwards sampling, stop,
+ * and logprob options.
  * When the provider's models declare their own levels (`config.modelSettings`), `effort` is
  * sent only if the requested model has that level: as the parameters the level maps to, or
  * else as `reasoning_effort`. A provider without such levels sends `reasoning_effort` only

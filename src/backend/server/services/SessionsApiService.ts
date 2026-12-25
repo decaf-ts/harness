@@ -23,8 +23,10 @@ import type { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
 import {
   Session,
   SessionEvent,
+  type LlmMessage,
   type SessionStatus,
 } from "../../../shared/session/models";
+import type { AttachmentService } from "../../core/attachment/AttachmentService";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { ILastUsedModels } from "../../../shared/session/lastUsed";
 import { LastUsedModel } from "../models/LastUsedModel";
@@ -204,6 +206,15 @@ export class SessionsApiService extends Service {
    */
   private projects(): ProjectService {
     return Service.get<ProjectService>("harness-projects");
+  }
+
+  /** Available attachment storage, or `undefined` when the boot disabled it. */
+  private attachments(): AttachmentService | undefined {
+    try {
+      return Service.get<AttachmentService>("harness-attachments");
+    } catch {
+      return undefined;
+    }
   }
 
   /**
@@ -716,15 +727,19 @@ export class SessionsApiService extends Service {
   /**
    * @description Enqueue a user message and start an agent turn
    * @summary The message is committed by the agent loop (as `user/message`), so
-   * this method only validates and schedules. Before queuing, the session's
-   * persisted provider/model routing hint is resolved through the LLM selector
-   * and updated when stale, so a restarted session uses the active default.
-   * Turns run one at a time per session; failures are logged and recorded
-   * instead of escaping the HTTP request.
+   * this method only validates and schedules. Attachment references are
+   * resolved through `AttachmentService.composeUserMessage` before anything is
+   * queued: every id must exist and belong to the caller, and the stored user
+   * message keeps only the attachment references, never the bytes. Before
+   * queuing, the session's persisted provider/model routing hint is resolved
+   * through the LLM selector and updated when stale, so a restarted session uses
+   * the active default. Turns run one at a time per session; failures are logged
+   * and recorded instead of escaping the HTTP request.
    * @param {string} sessionId - the target session.
-   * @param {string | { content: string; attachments?: readonly unknown[] }} input - the user input, or a message object carrying the input and staged attachment metadata; content may be empty when attachments are staged.
+   * @param {string | { content: string; attachments?: readonly unknown[] }} input - the user input, or a message object carrying the input and the uploaded attachment ids (`{ id }`); content may be empty when attachments are given.
    * @param {...MaybeContextualArg} args - request-scoped decaf context (always trailing).
    * @return {Promise<EnqueuedMessage>} the enqueue receipt, with the id given to the user message.
+   * @throws {HarnessError} `400` for a missing input or malformed attachment list, `503` when attachment storage is unavailable, and the attachment error (`403`/`404`) when an id cannot be cited.
    * @method
    * @memberOf SessionsApiService
    */
@@ -750,19 +765,31 @@ export class SessionsApiService extends Service {
     }
     const content = typeof input === "string" ? input : input?.content;
     const attachments = typeof input === "string" ? undefined : input?.attachments;
-    const attachmentList = Array.isArray(attachments)
-      ? attachments.filter(
-          (entry) => !!entry && typeof entry === "object" && !Array.isArray(entry)
-        )
-      : [];
+    const attachmentIds = attachmentIdsOf(attachments);
     if (
       typeof content !== "string" ||
-      (content.trim().length === 0 && attachmentList.length === 0)
+      (content.trim().length === 0 && attachmentIds.length === 0)
     ) {
       throw new HarnessError(
         "A message must carry non-empty content or at least one attachment",
         "ValidationError",
         400
+      );
+    }
+    const messageId = `user-${randomUUID()}`;
+    let composed: LlmMessage | undefined;
+    if (attachmentIds.length > 0) {
+      const store = this.attachments();
+      if (!store?.isReady) {
+        throw new HarnessError(
+          "Attachment storage is not available on this server",
+          "AttachmentUnavailableError",
+          503
+        );
+      }
+      composed = await store.composeUserMessage(
+        { text: content, attachmentIds, id: messageId },
+        ...args
       );
     }
     const session = this.shown(await this.sessions.getSession(sessionId, ...args));
@@ -801,8 +828,9 @@ export class SessionsApiService extends Service {
     }
     await this.rememberModel(session, selection, log, ...args);
     this.failures.delete(sessionId);
-    const messageId = `user-${randomUUID()}`;
-    const message = { id: messageId, content };
+    const message = composed
+      ? { content, id: messageId, message: composed }
+      : { content, id: messageId };
     const previous = this.queues.get(sessionId) ?? Promise.resolve();
     const controller = new AbortController();
     this.turns.set(messageId, { sessionId, controller });
@@ -1144,7 +1172,7 @@ export class SessionsApiService extends Service {
    * `AbortController` to the agent loop, which registers the turn with the session log. A failure
    * is recorded on the session and logged instead of escaping the queue.
    * @param {string} sessionId - the session running the turn.
-   * @param {string} content - the user input.
+   * @param {Object} message - `{ content, id, message? }`; `message` is the composed user message with attachment references when attachments were sent.
    * @param {Object} selection - the resolved `{provider, model, reasoningEffort?, fastMode?}` selection.
    * @param {AbortController} controller - the turn's controller.
    * @param {object} log - the scoped logger.
@@ -1155,7 +1183,7 @@ export class SessionsApiService extends Service {
    */
   private async runTurn(
     sessionId: string,
-    message: { id: string; content: string },
+    message: { id: string; content: string; message?: LlmMessage },
     selection: {
       provider: string;
       model: string;
@@ -1172,7 +1200,9 @@ export class SessionsApiService extends Service {
           sessionId,
           "user/message",
           // No turn tells that it was stopped, so the message does.
-          { id: message.id, role: "user", content: message.content, stopped: true },
+          message.message
+            ? { ...message.message, stopped: true }
+            : { id: message.id, role: "user", content: message.content, stopped: true },
           ...(ctx ? [ctx as any] : [])
         );
       } catch (error: unknown) {
@@ -1212,6 +1242,33 @@ export class SessionsApiService extends Service {
       this.turns.delete(message.id);
     }
   }
+}
+
+/** Uploaded attachment ids cited by a message body; malformed entries are refused. */
+function attachmentIdsOf(attachments: unknown): string[] {
+  if (attachments === undefined || attachments === null) return [];
+  if (!Array.isArray(attachments)) {
+    throw new HarnessError(
+      "A message attachments field must be an array",
+      "ValidationError",
+      400
+    );
+  }
+  return attachments.map((entry) => {
+    const record =
+      entry && typeof entry === "object" && !Array.isArray(entry)
+        ? (entry as Record<string, unknown>)
+        : undefined;
+    const id = record?.["id"];
+    if (typeof id !== "string" || id.trim().length === 0) {
+      throw new HarnessError(
+        "Each attachment must be an object with a non-empty id",
+        "ValidationError",
+        400
+      );
+    }
+    return id.trim();
+  });
 }
 
 /** Whether a durable event is the fork target for `messageId`. */
