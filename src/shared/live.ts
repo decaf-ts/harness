@@ -94,6 +94,10 @@ export type LiveServerFrame =
 const isOrder = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0;
 
+/** A replay cursor: `-1` for the whole log, otherwise a non-negative order. */
+const isCursor = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= -1;
+
 /**
  * @description Reads one frame of the page
  * @summary The text comes from outside and may carry the token, so nothing of it goes into an error.
@@ -117,7 +121,7 @@ export function parseLiveClientFrame(text: string): LiveClientFrame | undefined 
       return { t, v, ...(typeof token === "string" ? { token } : {}) };
     case "open":
       if (!isOrder(id) || typeof name !== "string" || !name) return undefined;
-      if (after !== undefined && !isOrder(after)) return undefined;
+      if (after !== undefined && !isCursor(after)) return undefined;
       return { t, id, name, params, ...(after !== undefined ? { after } : {}) };
     case "cancel":
       return isOrder(id) ? { t, id } : undefined;
