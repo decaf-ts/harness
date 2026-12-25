@@ -1,5 +1,7 @@
-import { relative, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
+import { childEnvironment, isolatedEnvironment } from "../childEnvironment";
 import { isPathInside } from "./fs.tool";
 
 export interface GlobSearchRequest {
@@ -106,6 +108,257 @@ function isFileSearchBackend(value: unknown): value is FileSearchBackend {
   );
 }
 
+interface SearchModuleLike {
+  runManagedProcess?: (spec: Record<string, unknown>) => Promise<{
+    exitCode: number | null;
+    stdout: string;
+    stderr: string;
+    stdoutTruncated: boolean;
+  }>;
+  resolveRipgrepBinary?: (options?: Record<string, unknown>) => string;
+  buildGlobCommand?: (input: any, options: any) => string[];
+  buildGrepCommand?: (input: any, options: any) => string[];
+  readIgnoreGlobs?: (files: string[]) => string[];
+  parseGrepJson?: (stdout: string) => Array<{ path: string; lineNumber: number; line: string }>;
+  previewLine?: (line: string, maxBytes: number) => string;
+  sortGlobPaths?: (paths: string[]) => string[];
+  sortGrepMatches?: (matches: any[]) => any[];
+  toWorkdirRelative?: (path: string, cwd: string) => string;
+  DEFAULT_SEARCH_TIMEOUT_MS?: number;
+  DEFAULT_SEARCH_GRACE_MS?: number;
+  DEFAULT_SEARCH_MAX_OUTPUT_BYTES?: number;
+  DEFAULT_SEARCH_MAX_RESULTS?: number;
+  DEFAULT_SEARCH_MAX_MATCHES?: number;
+  DEFAULT_SEARCH_MAX_LINE_BYTES?: number;
+  ProcessTimeoutError?: new (...args: any[]) => Error;
+  ProcessCancelledError?: new (...args: any[]) => Error;
+  ProcessSpawnError?: new (...args: any[]) => Error;
+  [key: string]: unknown;
+}
+
+function searchError(
+  module: SearchModuleLike,
+  name: string,
+  message: string
+): Error {
+  const Constructor = module[name];
+  return typeof Constructor === "function"
+    ? new (Constructor as new (message: string) => Error)(message)
+    : new HarnessError(message, name, 500);
+}
+
+function positive(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0
+    ? value
+    : fallback;
+}
+
+const GLOB_META = /[*?[\]{}\\]/;
+
+function toCommandGlob(raw: string): string | undefined {
+  let value = raw.replace(/\s+$/, "");
+  if (value.length === 0) return undefined;
+  let negated = false;
+  if (value.startsWith("\\#") || value.startsWith("\\!")) value = value.slice(1);
+  else if (value.startsWith("#")) return undefined;
+  else if (value.startsWith("!")) {
+    negated = true;
+    value = value.slice(1);
+  }
+  if (value.length === 0) return undefined;
+  let suffix = "";
+  if (value.endsWith("/")) {
+    value = value.slice(0, -1);
+    suffix = "/**";
+  }
+  if (value.startsWith("/")) value = value.slice(1);
+  if (value.length === 0) return undefined;
+  const glob =
+    value.startsWith("**/") || value.includes("/")
+      ? `/${value}${suffix}`
+      : GLOB_META.test(value)
+        ? `**/${value}${suffix}`
+        : `/${value}${suffix}`;
+  return negated ? glob : `!${glob}`;
+}
+
+function readIgnoreGlobs(files: readonly string[]): string[] {
+  const globs: string[] = [];
+  for (const file of files) {
+    let contents: string;
+    try {
+      contents = readFileSync(file, "utf8");
+    } catch {
+      continue;
+    }
+    for (const line of contents.split(/\r?\n/)) {
+      const glob = toCommandGlob(line);
+      if (glob !== undefined) globs.push(glob);
+    }
+  }
+  return globs;
+}
+
+/**
+ * Packaged ripgrep helpers run a runner that spreads its env over
+ * `process.env`; this backend gives it the isolated environment of the
+ * command builder instead.
+ */
+function envBoundSearchBackend(module: SearchModuleLike): FileSearchBackend {
+  const timeoutDefault = module.DEFAULT_SEARCH_TIMEOUT_MS ?? 30_000;
+  const graceDefault = module.DEFAULT_SEARCH_GRACE_MS ?? 3_000;
+  const outputDefault = module.DEFAULT_SEARCH_MAX_OUTPUT_BYTES ?? 20_000_000;
+  const resultsDefault = module.DEFAULT_SEARCH_MAX_RESULTS ?? 1000;
+  const matchesDefault = module.DEFAULT_SEARCH_MAX_MATCHES ?? 250;
+  const lineDefault = module.DEFAULT_SEARCH_MAX_LINE_BYTES ?? 2000;
+
+  const execute = async (
+    argv: string[],
+    cwd: string,
+    options: SearchBackendRunOptions = {}
+  ) => {
+    const env = isolatedEnvironment();
+    const binary = module.resolveRipgrepBinary!({
+      cwd,
+      env: childEnvironment(),
+    });
+    const timeoutMs = positive(options.timeoutMs, timeoutDefault);
+    const graceMs = positive(options.graceMs, graceDefault);
+    const maxOutputBytes = positive(options.maxOutputBytes, outputDefault);
+    try {
+      const result = await module.runManagedProcess!({
+        argv: [binary, ...argv],
+        cwd,
+        timeoutMs,
+        graceMs,
+        maxOutputBytes,
+        signal: options.signal,
+        stdin: "ignore",
+        env,
+      });
+      if (result.stdoutTruncated) {
+        throw searchError(
+          module,
+          "SearchOutputOverflowError",
+          `ripgrep produced more than ${maxOutputBytes} bytes of output; narrow the pattern, path, or include`
+        );
+      }
+      if (result.exitCode !== 0 && result.exitCode !== 1) {
+        const stderr = result.stderr.trim();
+        const detail = stderr.length > 0 ? `: ${stderr}` : "";
+        throw searchError(
+          module,
+          /regex parse error|error parsing glob|unclosed|unrecognized/i.test(stderr)
+            ? "SearchInvalidPatternError"
+            : "SearchExecutionError",
+          /regex parse error|error parsing glob|unclosed|unrecognized/i.test(stderr)
+            ? `ripgrep rejected the search pattern${detail}`
+            : `ripgrep exited with code ${String(result.exitCode)}${detail}`
+        );
+      }
+      return result;
+    } catch (error: unknown) {
+      if (error instanceof HarnessError) throw error;
+      if (module.ProcessTimeoutError && error instanceof module.ProcessTimeoutError) {
+        throw searchError(
+          module,
+          "SearchTimeoutError",
+          `ripgrep search timed out after ${timeoutMs}ms`
+        );
+      }
+      if (module.ProcessCancelledError && error instanceof module.ProcessCancelledError) {
+        throw searchError(
+          module,
+          "SearchAbortedError",
+          "ripgrep search was cancelled before completion"
+        );
+      }
+      if (module.ProcessSpawnError && error instanceof module.ProcessSpawnError) {
+        throw searchError(
+          module,
+          "SearchBinaryMissingError",
+          `failed to start the packaged ripgrep executable: ${error.message}`
+        );
+      }
+      throw error;
+    }
+  };
+
+  const ignoreFilesFor = (cwd: string, input: { noIgnore?: boolean }) =>
+    input.noIgnore
+      ? []
+      : [".gitignore", ".ignore"]
+          .map((name) => join(cwd, name))
+          .filter((file) => existsSync(file));
+
+  return {
+    async glob(input, options = {}) {
+      const cwd = resolve(options.cwd ?? process.cwd());
+      const ignoreFiles = ignoreFilesFor(cwd, input as any);
+      const argv = module.buildGlobCommand!(input, {
+        ignoreFiles,
+        ignoreGlobs: readIgnoreGlobs(ignoreFiles),
+      });
+      const result = await execute(argv, cwd, options);
+      const root =
+        typeof input.path === "string" && input.path.trim().length > 0
+          ? input.path
+          : ".";
+      if (result.exitCode === 1) {
+        return { root, paths: [], total: 0, truncated: false };
+      }
+      const paths = module.sortGlobPaths!([
+        ...new Set(
+          result.stdout
+            .split("\n")
+            .filter((line) => line.length > 0)
+            .map((line) => module.toWorkdirRelative!(line, cwd))
+        ),
+      ]);
+      const maxResults = positive(options.maxResults, resultsDefault);
+      return {
+        root,
+        paths: paths.slice(0, maxResults),
+        total: paths.length,
+        truncated: paths.length > maxResults,
+      };
+    },
+    async grep(input, options = {}) {
+      const cwd = resolve(options.cwd ?? process.cwd());
+      const ignoreFiles = ignoreFilesFor(cwd, input as any);
+      const argv = module.buildGrepCommand!(input, {
+        ignoreFiles,
+        ignoreGlobs: readIgnoreGlobs(ignoreFiles),
+      });
+      const result = await execute(argv, cwd, options);
+      const root =
+        typeof input.path === "string" && input.path.trim().length > 0
+          ? input.path
+          : ".";
+      if (result.exitCode === 1) {
+        return { root, matches: [], total: 0, truncated: false };
+      }
+      const maxMatches = positive(options.maxMatches, matchesDefault);
+      const maxLineBytes = positive(options.maxLineBytes, lineDefault);
+      const parsed = module.sortGrepMatches!(
+        module.parseGrepJson!(result.stdout).map((match) => ({
+          ...match,
+          path: module.toWorkdirRelative!(match.path, cwd),
+        }))
+      );
+      return {
+        root,
+        matches: parsed.slice(0, maxMatches).map((match) => ({
+          ...match,
+          line: module.previewLine!(match.line, maxLineBytes),
+        })),
+        total: parsed.length,
+        truncated: parsed.length > maxMatches,
+      };
+    },
+  };
+}
+
 export async function loadPackagedFileSearchBackend(): Promise<FileSearchBackend> {
   const specifier: string = "@decaf-ts/integrations";
   let module: Record<string, unknown>;
@@ -119,18 +372,29 @@ export async function loadPackagedFileSearchBackend(): Promise<FileSearchBackend
       500
     );
   }
-  const factory = module.createRipgrepSearch;
-  if (typeof factory === "function") {
-    const candidate = (factory as () => unknown)();
-    if (isFileSearchBackend(candidate)) return candidate;
+  const required = [
+    "runManagedProcess",
+    "resolveRipgrepBinary",
+    "buildGlobCommand",
+    "buildGrepCommand",
+    "parseGrepJson",
+    "previewLine",
+    "sortGlobPaths",
+    "sortGrepMatches",
+    "toWorkdirRelative",
+  ];
+  const missing = required.filter((name) => typeof module[name] !== "function");
+  if (missing.length > 0) {
+    throw new HarnessError(
+      `${specifier} does not export the filesystem search helpers (${missing.join(", ")})`,
+      "SearchBackendUnavailableError",
+      500
+    );
   }
-  const Constructor = module.RipgrepSearch;
-  if (typeof Constructor === "function") {
-    const candidate = new (Constructor as new () => unknown)();
-    if (isFileSearchBackend(candidate)) return candidate;
-  }
+  const backend = envBoundSearchBackend(module as SearchModuleLike);
+  if (isFileSearchBackend(backend)) return backend;
   throw new HarnessError(
-    `${specifier} does not export a filesystem search backend (createRipgrepSearch or RipgrepSearch)`,
+    `${specifier} does not export a filesystem search backend`,
     "SearchBackendUnavailableError",
     500
   );

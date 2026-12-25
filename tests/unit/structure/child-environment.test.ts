@@ -161,20 +161,6 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
       PersistentBashTool: ["src/backend/plugins/builtin/base.bundle.ts"],
     },
   },
-  "src/backend/core/tools/builtin/glob.shared.ts": {
-    calls: {
-      "loadPackagedFileSearchBackend: factory() env not given":
-        leak(SEARCH, "ripgrep is started without env"),
-      "loadPackagedFileSearchBackend: new Constructor() env not given":
-        leak(SEARCH, "ripgrep is started without env"),
-    },
-    usedBy: {
-      loadPackagedFileSearchBackend: [
-        "src/backend/core/tools/builtin/glob.tool.ts",
-        "src/backend/core/tools/builtin/grep.tool.ts",
-      ],
-    },
-  },
   "src/backend/core/tools/builtin/job.service.ts": {
     calls: {
       "loadPackagedJobModule: hands on factory":
