@@ -44,6 +44,7 @@ export function fakeHost(fn: typeof Vi.fn) {
     sendMessage: fn(async () => undefined),
     adoptSession: fn(async (): Promise<string | null> => 'adopted'),
     keepDraft: fn(),
+    draftChanged: fn(),
     selectModel: fn(),
     selectProvider: fn(),
     selectEffort: fn(),

@@ -134,6 +134,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     sendMessage: (message, attachments, interrupt) => this.page.sendMessage(message, attachments, interrupt),
     adoptSession: () => this.page.adoptSession(),
     keepDraft: (conversation, draft) => this.page.keepDraft(conversation, draft),
+    draftChanged: (draft) => this.page.noteComposerDraft(draft),
     selectModel: (model) => this.page.selectModel(model),
     selectProvider: (providerId) => this.page.selectProvider(providerId),
     selectEffort: (effort) => this.page.selectEffort(effort),

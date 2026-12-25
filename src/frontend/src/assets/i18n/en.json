@@ -354,6 +354,7 @@
         "stopping": "Stopping…",
         "creatingWorktree": "Creating worktree…",
         "conversationChanged": "The conversation changed before the message left. Nothing was sent.",
+        "attachmentsUnavailable": "Some draft attachments are no longer available; add them again",
         "queued": "Queued message",
         "manageProviders": "Manage providers",
         "addFavourite": "Add to favourites",

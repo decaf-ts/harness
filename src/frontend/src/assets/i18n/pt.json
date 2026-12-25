@@ -354,6 +354,7 @@
         "stopping": "Parando…",
         "creatingWorktree": "Criando worktree…",
         "conversationChanged": "A conversa mudou antes de a mensagem sair. Nada foi enviado.",
+        "attachmentsUnavailable": "Alguns anexos do rascunho não estão mais disponíveis; adicione-os novamente",
         "queued": "Mensagem na fila",
         "manageProviders": "Gerenciar provedores",
         "addFavourite": "Adicionar aos favoritos",

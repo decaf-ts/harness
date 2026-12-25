@@ -16,7 +16,9 @@ Before the first message, the chat is empty and the page projects one row into
   `WorkspaceService.selectWorkspace(id, true)`, which opens the empty conversation of that workspace
   and moves there what was written: text, a chosen command, attachments and chips. The old
   conversation is left empty. Any other change of conversation moves nothing: what was written and not
-  sent waits in its conversation (`takeComposerDraft`) until the browser is reloaded or that conversation is archived. The worktree move of the first send keeps the conversation itself, with
+  sent waits in its conversation (`takeComposerDraft`) until that conversation is archived, deleted, sent or
+  emptied, and also survives a browser reload in `localStorage` (see "Unsent drafts after a reload"). The
+  worktree move of the first send keeps the conversation itself, with
   its id, chips and model.
 - **Branch seat** (`chat-region.footer.branch`): the git plugin's existing branch selector, moved
   from the old footer into the row; the slot keeps its original name, never copied.
@@ -48,6 +50,28 @@ worktree choice is offered. Any message whose conversation is left before it goe
 for a change of the approval mode, throws `harness.workspace.composer.conversationChanged`. After the
 creation ends, focus returns to the composer text area only when it was there or nowhere: a user who
 went to type somewhere else keeps it.
+
+## Unsent drafts after a reload
+
+The unsent text of each conversation is kept under `dcf-harness-workspace-draft:<workspaceId>:<conversationId>`
+(`workspace-draft-state.ts`). The workspace is part of the key, so the unstarted conversation of a workspace
+(`<workspaceId>:`) and an unsent `+` tab of its own id never share a text, and a text never appears in another
+conversation. `WorkspaceService.noteComposerDraft` receives every change from the chat (`host.draftChanged`),
+writes after a 300 ms pause (`DRAFT_WRITE_DELAY_MS`) and flushes at `pagehide` and `visibilitychange` hidden;
+200 KB stays a single write. A send, an emptied draft, or the `session-removed` notice (deleted or archived)
+removes the stored text. `WorkspaceService` never clears the stored text on a tab that did not edit it, and a
+stored record with a later `updatedAt` wins over an older pending write, so one tab does not erase what the
+other typed. The behaviour follows the reference (`ui-conversation`: `dsh.conversation.<sessionId>`): one
+plain text per conversation, persisted on edit, no cross-tab listener; a tab opened later reads the latest
+stored text and each tab keeps its own live composer until it edits again. At most `WORKSPACE_DRAFT_LIMIT`
+(100) conversation texts are kept; the oldest are pruned first. Storage failures (quota, private mode,
+broken storage) are swallowed and the composer keeps working. Secret inputs (the approval secret form and a
+question marked `secret`) are never part of the composer draft and are never stored. Attachments are
+browser-owned and cannot be stored: an unload with attachments marks the conversation
+(`dcf-harness-workspace-draft-attachments:<workspaceId>:<conversationId>`), and the next open consumes the
+mark and shows the kit's error notice (`getNgxToast().error`) with
+`harness.workspace.composer.attachmentsUnavailable`. Restored `@path` mentions are coloured again once the
+workspace index loads for the restored text.
 
 ## Footer
 

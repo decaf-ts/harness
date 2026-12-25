@@ -566,9 +566,9 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   redrawDraft(): void {
     this.composer()?.redraw();
   }
-  /** Keeps the draft in sync with the textarea. */
+  /** Keeps the draft in sync with the textarea and tells the page so it can keep it across reloads. */
   handleDraftChange(value: string): void {
-    this.draft.set(value);
+    this.draft.set(value); this.host().draftChanged?.(this.readDraft());
   }
   /** Shows the short settle movement of the composer once. */
   private settleComposer(): void {

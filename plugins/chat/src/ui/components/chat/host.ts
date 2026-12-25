@@ -59,6 +59,12 @@ export interface HarnessChatHost {
   adoptSession(): Promise<string | null>;
   /** Gives back a text that was not taken to its conversation, open or not. */
   keepDraft(conversation: string, draft: WorkspaceComposerDraft): void;
+  /**
+   * Tells the page that the open conversation's composer changed by the user or by the composer itself
+   * (a sent or cleared draft arrives as empty text), so its unsent text can be kept across reloads.
+   * Absent on hosts that keep no draft of their own.
+   */
+  draftChanged?(draft: WorkspaceComposerDraft): void;
   selectModel(model: AgentChatModel): void;
   selectProvider(providerId: string): void;
   selectEffort(effort: string | null): void;

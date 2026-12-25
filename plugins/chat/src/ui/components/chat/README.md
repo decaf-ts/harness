@@ -16,6 +16,7 @@ application provides with `provideHarnessChat`.
 | `loadFileSettings` | `null` keeps the `@` search closed |
 | `loadFileIndex` | the files of a session, or of the default place without an id |
 | `openProviders` | the link of the missing-provider message and of the model selector |
+| `draftChanged` (optional) | called on every user or composer change of the open draft (including cleared/sent as empty), so the page can keep its text across reloads |
 
 ## Places for the page
 

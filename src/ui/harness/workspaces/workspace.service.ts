@@ -59,6 +59,18 @@ import type {
 } from './workspace-api';
 import { clearQueue, loadQueue, saveQueue } from './workspace-queue-state';
 import type { WorkspaceQueuedMessage } from './workspace-queue-state';
+import {
+  clearConversationDrafts,
+  clearDraft,
+  clearDraftAttachmentsMark,
+  loadDraft,
+  markDraftAttachmentsUnloaded,
+  moveDraft,
+  saveDraft,
+  takeDraftAttachmentsUnloaded,
+  workspaceDraftStorageKey,
+} from './workspace-draft-state';
+import type { WorkspaceDraftStorage } from './workspace-draft-state';
 export type { WorkspaceLiveFrame } from './workspace-turn-state';
 export type { WorkspaceQueuedMessage };
 
@@ -88,6 +100,9 @@ const APPROVAL_REASON_MAX_CHARS = 512;
 
 /** Short delay letting restored queued bubbles render before the idle flush sends them. */
 const RESTORED_QUEUE_FLUSH_DELAY_MS = 400;
+
+/** Pause in typing before the open draft is written to localStorage; hiding the page writes it at once. */
+const DRAFT_WRITE_DELAY_MS = 300;
 
 /** `localStorage` key holding the persisted model favourites. */
 export const MODEL_FAVORITES_STORAGE_KEY = 'dcf-harness.chat.model-favorites';
@@ -188,6 +203,14 @@ interface WaitingApproval {
   /** Pending interaction it answers; absent for a mode change. */
   interactionId?: string;
   retry: (access?: WorkspaceApprovalAccess) => void;
+}
+
+/** One unsent text waiting for the typing pause or the page to be hidden. */
+interface PendingDraft {
+  readonly workspaceId: string;
+  readonly conversationId: string;
+  readonly text: string;
+  readonly updatedAt: number;
 }
 
 /** Whether a message on screen is the one stored under this id. */
@@ -335,6 +358,12 @@ export class WorkspaceService {
   private composer: WorkspaceComposer | null = null;
   /** What was written and not sent in the conversations that were left. */
   private readonly composerDrafts = new Map<string, WorkspaceComposerDraft>();
+  /** Unsent texts waiting for the typing pause, by storage key. */
+  private readonly pendingDraftWrites = new Map<string, PendingDraft>();
+  private draftWriteTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Storage keys already handed to the composer in this page, so a stored text is not shown twice. */
+  private readonly restoredDrafts = new Set<string>();
+  private stopDraftHooks: (() => void) | null = null;
   // FUTURE SPLIT -> WorkspaceTabsService: open tabs of the topbar
   /** Open session tabs. */
   readonly openTabs = signal<WorkspaceTab[]>([]);
@@ -488,14 +517,24 @@ export class WorkspaceService {
       });
     const notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
     const stopNotices = notices?.onNotice((notice) => {
-      if (notice.type === 'session-removed') this.composerDrafts.delete(notice.sessionId);
+      if (notice.type === 'session-removed') {
+        this.composerDrafts.delete(notice.sessionId);
+        this.forgetConversationDraft(notice.sessionId);
+      }
       if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
     });
     // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
     const stopConnected = notices?.onConnected(() => this.turnBeganElsewhere(this.activeSessionId()));
+    this.installDraftHooks();
     destroyRef.onDestroy(() => {
       stopNotices?.();
       stopConnected?.();
+      this.stopDraftHooks?.();
+      this.stopDraftHooks = null;
+      if (this.draftWriteTimer) {
+        clearTimeout(this.draftWriteTimer);
+        this.draftWriteTimer = null;
+      }
     });
     effect(() => {
       const running = this.chat.running();
@@ -590,6 +629,40 @@ export class WorkspaceService {
   /** Returns the browser localStorage when available. */
   private queueStorage(): Storage | null {
     return (globalThis as { localStorage?: Storage }).localStorage ?? null;
+  }
+
+  /** Returns the browser localStorage for drafts when available. */
+  private draftStorage(): WorkspaceDraftStorage | null {
+    return (globalThis as { localStorage?: Storage }).localStorage ?? null;
+  }
+
+  /** Flushes the pending drafts when the page is hidden and records the attachments an unload loses. */
+  private installDraftHooks(): void {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const onVisibility = (): void => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        this.flushDraftWrites();
+      }
+    };
+    const onPageHide = (): void => {
+      this.flushDraftWrites();
+      this.markLostAttachments();
+    };
+    const onPageShow = (event: Event): void => {
+      if ((event as PageTransitionEvent).persisted) this.clearLostAttachmentMarks();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    this.stopDraftHooks = () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
   }
 
   /** Persists the queued messages for one session, removing the key when empty. */
@@ -1251,14 +1324,24 @@ export class WorkspaceService {
     // Unsaved work of the panel is asked about first; cancel stays in the workspace.
     if (this.activeWorkspaceId() && !(await mayLeaveRightPanelWorkspace())) return;
     // A message already on its way stays with the conversation that is taking it.
+    const fromWorkspaceId = this.activeWorkspaceId() ?? '';
+    const fromStored = this.storedConversationId(this.sendKey(), fromWorkspaceId);
     const moves = moveDraft && (this.freshConversation() !== null || !this.sends.has(this.sendKey()));
+    this.flushDraftWrites();
     const kept = this.keepComposerDraft();
     const chips = moves ? this.takeChips(this.sendKey()) : [];
     this.activeWorkspaceId.set(workspaceId);
     this.activeSessionId.set(null);
     this.chat.reset();
     this.startDraft(workspaceId);
-    if (moves) this.moveComposerDraft(kept, chips);
+    if (moves) {
+      this.moveComposerDraft(kept, chips);
+      if (kept?.text) {
+        const toStored = this.storedConversationId(this.sendKey(), workspaceId);
+        this.forgetStoredDraft(fromWorkspaceId, fromStored);
+        saveDraft(this.draftStorage(), workspaceId, toStored, kept.text);
+      }
+    }
     this.clearQueueState(true);
     this.contextReading.set(null);
     this.turnEvents.set([]);
@@ -1279,13 +1362,44 @@ export class WorkspaceService {
 
   /**
    * Hands over, once, what was written in the open conversation before it was left.
-   * @returns {WorkspaceComposerDraft | null} the draft, or `null` when nothing waits.
+   * @summary Also restores the text saved in browser storage for this conversation by an earlier page load;
+   * a stored text is handed over once per page. When the unload that preceded it discarded draft attachments,
+   * the composer shows the kit's error notice saying they must be added again.
+   * @return {WorkspaceComposerDraft | null} the draft, or `null` when nothing waits.
    */
   takeComposerDraft(): WorkspaceComposerDraft | null {
     const key = this.sendKey();
-    const draft = this.composerDrafts.get(key) ?? null;
+    const workspaceId = this.activeWorkspaceId() ?? '';
+    const storedConversation = this.storedConversationId(key, workspaceId);
+    const storageKey = workspaceDraftStorageKey(workspaceId, storedConversation);
+    let draft = this.composerDrafts.get(key) ?? null;
     this.composerDrafts.delete(key);
+    if (draft) {
+      this.restoredDrafts.add(storageKey);
+    } else if (!this.restoredDrafts.has(storageKey)) {
+      this.restoredDrafts.add(storageKey);
+      const text = loadDraft(this.draftStorage(), workspaceId, storedConversation);
+      if (text) draft = { text, attachments: [] };
+    }
+    if (takeDraftAttachmentsUnloaded(this.draftStorage(), workspaceId, storedConversation)) {
+      void getNgxToast().error(this.translate.instant('harness.workspace.composer.attachmentsUnavailable'));
+    }
     return draft;
+  }
+
+  /**
+   * @description Keeps the text typed in the open conversation for a later page load
+   * @summary Called by the chat as the composer changes, never when a stored text is merely shown.
+   * The write waits for a short pause in typing; hiding the page writes it at once. An empty text
+   * clears what was stored. A text from one conversation can never be stored in another because the
+   * key is the conversation and its workspace.
+   * @param {WorkspaceComposerDraft} draft - the open conversation's text and attachments; only the text is stored.
+   * @return {void}
+   */
+  noteComposerDraft(draft: WorkspaceComposerDraft): void {
+    const workspaceId = this.activeWorkspaceId() ?? '';
+    const storedConversation = this.storedConversationId(this.sendKey(), workspaceId);
+    this.recordDraftText(workspaceId, storedConversation, draft.text);
   }
 
   /**
@@ -1299,15 +1413,135 @@ export class WorkspaceService {
     const composer = conversation === this.sendKey() ? this.composer : null;
     if (composer) {
       const { text, attachments } = composer.read();
-      if (!text && !attachments.length) composer.show(draft);
+      if (!text && !attachments.length) {
+        composer.show(draft);
+        this.persistConversationDraft(conversation, draft.text);
+      }
     } else if (!this.composerDrafts.has(conversation)) {
       this.composerDrafts.set(conversation, this.keptDraft(draft));
+      this.persistConversationDraft(conversation, draft.text);
     }
   }
 
   /** Each composer numbers its files from one, so a kept file takes an id no other composer gives. */
   private keptDraft({ text, attachments }: WorkspaceComposerDraft): WorkspaceComposerDraft {
     return { text, attachments: attachments.map((file) => ({ ...file, id: `kept:${freshSessionId()}` })) };
+  }
+
+  /**
+   * Storage id of a conversation: the session id once the conversation has one, or `""` for the
+   * workspace's unstarted draft, whose in-memory id is generated again on every page load.
+   */
+  private storedConversationId(conversation: string, workspaceId: string): string {
+    if (!conversation) return '';
+    if (this.activeSessionId()) return conversation;
+    const open = this.drafts.get(workspaceId) ?? this.draftSessionId();
+    if (conversation === open || conversation === this.chat.sessionId) return '';
+    return conversation;
+  }
+
+  /** Schedules a draft write after the typing pause, or clears the stored text at once. */
+  private recordDraftText(workspaceId: string, conversationId: string, text: string): void {
+    const key = workspaceDraftStorageKey(workspaceId, conversationId);
+    if (!text) {
+      this.pendingDraftWrites.delete(key);
+      clearDraft(this.draftStorage(), workspaceId, conversationId);
+      return;
+    }
+    this.pendingDraftWrites.set(key, { workspaceId, conversationId, text, updatedAt: Date.now() });
+    if (this.draftWriteTimer) clearTimeout(this.draftWriteTimer);
+    this.draftWriteTimer = setTimeout(() => {
+      this.draftWriteTimer = null;
+      this.flushDraftWrites();
+    }, DRAFT_WRITE_DELAY_MS);
+  }
+
+  /** Persists what is waiting for the typing pause; called by the timer and when the page is hidden. */
+  private flushDraftWrites(): void {
+    if (this.draftWriteTimer) {
+      clearTimeout(this.draftWriteTimer);
+      this.draftWriteTimer = null;
+    }
+    if (!this.pendingDraftWrites.size) return;
+    const pending = [...this.pendingDraftWrites.values()];
+    this.pendingDraftWrites.clear();
+    const storage = this.draftStorage();
+    for (const { workspaceId, conversationId, text, updatedAt } of pending) {
+      saveDraft(storage, workspaceId, conversationId, text, updatedAt);
+    }
+  }
+
+  /** Removes the pending and stored draft of one known scope. */
+  private forgetStoredDraft(workspaceId: string, conversationId: string): void {
+    const key = workspaceDraftStorageKey(workspaceId, conversationId);
+    this.pendingDraftWrites.delete(key);
+    this.restoredDrafts.delete(key);
+    clearDraft(this.draftStorage(), workspaceId, conversationId);
+  }
+
+  /** Removes every stored trace of a conversation that was deleted or archived. */
+  private forgetConversationDraft(conversation: string): void {
+    if (!conversation) return;
+    for (const [key, pending] of this.pendingDraftWrites) {
+      if (pending.conversationId === conversation) this.pendingDraftWrites.delete(key);
+    }
+    for (const key of [...this.restoredDrafts]) {
+      if (key.endsWith(`:${conversation}`)) this.restoredDrafts.delete(key);
+    }
+    clearConversationDrafts(this.draftStorage(), conversation);
+  }
+
+  /** Persists a text given back to a conversation, open or not. */
+  private persistConversationDraft(conversation: string, text: string): void {
+    const workspaceId = this.workspaceOf(conversation) ?? this.activeWorkspaceId() ?? '';
+    this.recordDraftText(workspaceId, this.storedConversationId(conversation, workspaceId), text);
+  }
+
+  /** Moves a stored draft with its conversation, as a worktree move or the adoption of the first message does. */
+  private migrateDraftScope(
+    fromWorkspaceId: string,
+    fromConversationId: string,
+    toWorkspaceId: string,
+    toConversationId: string
+  ): void {
+    if (fromWorkspaceId === toWorkspaceId && fromConversationId === toConversationId) return;
+    this.flushDraftWrites();
+    moveDraft(this.draftStorage(), fromWorkspaceId, fromConversationId, toWorkspaceId, toConversationId);
+    this.restoredDrafts.delete(workspaceDraftStorageKey(fromWorkspaceId, fromConversationId));
+    this.restoredDrafts.delete(workspaceDraftStorageKey(toWorkspaceId, toConversationId));
+  }
+
+  /** Conversations whose drafts hold browser-owned attachments, which an unload discards. */
+  private heldAttachmentScopes(): { workspaceId: string; conversationId: string }[] {
+    const scopes = new Map<string, { workspaceId: string; conversationId: string }>();
+    const activeWorkspace = this.activeWorkspaceId() ?? '';
+    const add = (workspaceId: string, conversation: string): void => {
+      const conversationId = this.storedConversationId(conversation, workspaceId);
+      scopes.set(workspaceDraftStorageKey(workspaceId, conversationId), { workspaceId, conversationId });
+    };
+    const open = this.composer?.read();
+    if (open?.attachments.length) add(activeWorkspace, this.sendKey());
+    for (const [conversation, draft] of this.composerDrafts) {
+      if (!draft.attachments.length) continue;
+      add(this.workspaceOf(conversation) ?? activeWorkspace, conversation);
+    }
+    return [...scopes.values()];
+  }
+
+  /** Marks the conversations whose draft attachments this unload loses. */
+  private markLostAttachments(): void {
+    const storage = this.draftStorage();
+    for (const { workspaceId, conversationId } of this.heldAttachmentScopes()) {
+      markDraftAttachmentsUnloaded(storage, workspaceId, conversationId);
+    }
+  }
+
+  /** Drops marks made stale by a back-forward cache restore, which keeps the attachments. */
+  private clearLostAttachmentMarks(): void {
+    const storage = this.draftStorage();
+    for (const { workspaceId, conversationId } of this.heldAttachmentScopes()) {
+      clearDraftAttachmentsMark(storage, workspaceId, conversationId);
+    }
   }
 
   /**
@@ -1426,6 +1660,8 @@ export class WorkspaceService {
     }
     const send = {};
     this.sends.set(key, send);
+    const initialWorkspace = this.activeWorkspaceId() ?? '';
+    const initialStored = this.storedConversationId(key, initialWorkspace);
     let held: WorkspaceComposerDraft | undefined;
     try {
       const fresh = this.freshConversation();
@@ -1458,6 +1694,15 @@ export class WorkspaceService {
       const selection = this.modelSelection();
       this.rememberModel(selection);
       await this.chat.send(message, attachments, [], selection);
+      // A sent text never comes back, also when the composer did not report its clearing yet.
+      const sentWorkspace = this.activeWorkspaceId() ?? initialWorkspace;
+      this.forgetStoredDraft(initialWorkspace, initialStored);
+      const sentStored = this.storedConversationId(conversation ?? key, sentWorkspace);
+      if (sentWorkspace !== initialWorkspace || sentStored !== initialStored) {
+        this.forgetStoredDraft(sentWorkspace, sentStored);
+      }
+      this.composerDrafts.delete(key);
+      this.composerDrafts.delete(conversation ?? '');
     } catch (error) {
       if (held) this.composerDrafts.set(key, held);
       throw error;
@@ -1555,7 +1800,11 @@ export class WorkspaceService {
   private undoMove(attempt: FirstMessage): void {
     const move = attempt.move;
     attempt.move = undefined;
-    if (move) this.homes.set(attempt.conversation, move.from);
+    if (move) {
+      this.homes.set(attempt.conversation, move.from);
+      const storedId = move.draft ? '' : attempt.conversation;
+      this.migrateDraftScope(move.to, storedId, move.from, storedId);
+    }
     if (!move?.draft) return;
     this.drafts.delete(move.to);
     this.drafts.set(move.from, attempt.conversation);
@@ -1698,6 +1947,8 @@ export class WorkspaceService {
     // The navigation rebuilds the page, so whether the user works elsewhere is only known now.
     const mayFocus = this.composer?.mayFocus() ?? true;
     this.keepComposerDraft();
+    const storedId = draft ? '' : conversationId;
+    this.migrateDraftScope(previousWorkspaceId, storedId, workspaceId, storedId);
     this.activeWorkspaceId.set(workspaceId);
     if (draft) {
       this.draftSessionId.set(conversationId);
@@ -1726,6 +1977,8 @@ export class WorkspaceService {
     if (!this.activeSessionId()) {
       const sessionId = this.chat.sessionId;
       if (sessionId) {
+        const workspaceId = this.activeWorkspaceId() ?? '';
+        this.migrateDraftScope(workspaceId, '', workspaceId, sessionId);
         this.activeSessionId.set(sessionId);
         this.endDraft(sessionId);
         this.queuedSessionId = sessionId;

@@ -24,6 +24,7 @@ import { setActivePlugins } from '@harness/ui';
 import { registerWorkspaceBranchEntry, registerWorkspaceWorktreeEntry } from '@harness/ui';
 import { registerWorkspaceComposerMicEntry, workspaceComposerMicExpanded } from '@harness/ui';
 import { GENERAL_VALUES } from '../../../../../../src/ui/harness/testing/general-values';
+import { markDraftAttachmentsUnloaded, saveDraft } from '../../../../../../src/ui/harness/workspaces/workspace-draft-state';
 import { HarnessPreferencesService } from '@harness/ui';
 import { DcfHarnessComposerInsertService } from '@harness/ui';
 import { HARNESS_WORKSPACE_API } from '@harness/ui';
@@ -372,6 +373,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    localStorage.clear();
     transport.list.mockResolvedValue(CATALOGUE);
     transport.execute.mockResolvedValue({
       commandId: 'c1',
@@ -466,6 +468,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
 
   afterEach(() => {
     fixture?.destroy();
+    localStorage.clear();
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
   });
@@ -2411,6 +2414,128 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       await settle();
       expect(textarea().value).toBe('');
     });
+  });
+
+
+  it('restores the unsent text of a conversation after a reload, with its mentions coloured', async () => {
+    fixture.destroy();
+    localStorage.clear();
+    saveDraft(localStorage, 'ws-2', '', 'see @src/a.ts and @missing.ts');
+    api.isPluginEnabled.mockResolvedValue(true);
+    api.filesSettings.mockResolvedValue({ enabled: true });
+    api.filesSearch.mockResolvedValue({
+      files: [{ relative: 'src/a.ts', kind: 'file', name: 'a.ts' }],
+      truncated: false,
+    });
+    page.activeWorkspaceId.set('ws-9');
+    await page.selectWorkspace('ws-2');
+    fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    await flushAll();
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(textarea().value).toBe('see @src/a.ts and @missing.ts');
+    });
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(
+        root().querySelector('[data-testid="composer-mention-layer"] [data-mention-path="src/a.ts"]')
+      ).not.toBeNull();
+    });
+    expect(
+      root().querySelector('[data-testid="composer-mention-layer"] [data-mention-path="missing.ts"]')
+    ).toBeNull();
+  });
+
+  it('restores a slash command line and runs it as a command after a reload', async () => {
+    saveDraft(localStorage, 'ws-2', '', '/goal ship it');
+    await page.selectWorkspace('ws-2');
+    await flushAll();
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(textarea().value).toBe('/goal ship it');
+    });
+    pressKey('Enter');
+    await flushAll();
+    await vi.waitFor(() =>
+      expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/goal ship it' })
+    );
+    expect(chat.send).not.toHaveBeenCalled();
+    await flushAll();
+    expect(textarea().value).toBe('');
+  });
+
+  it('says that draft attachments were lost after a reload, and restores the text', async () => {
+    saveDraft(localStorage, 'ws-2', '', 'text with a file');
+    markDraftAttachmentsUnloaded(localStorage, 'ws-2', '');
+    await page.selectWorkspace('ws-2');
+    await flushAll();
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(textarea().value).toBe('text with a file');
+    });
+    expect(toastError).toHaveBeenCalledWith(
+      'Some draft attachments are no longer available; add them again'
+    );
+    expect(root().querySelector('ngx-decaf-harness-chat-attachment-preview')).toBeNull();
+  });
+
+  it('never stores the answer to a secret question or the approval secret', async () => {
+    page.pendingQuestions.set([
+      {
+        id: 'q-secret',
+        sessionId: 'new-session',
+        kind: 'question',
+        status: 'pending',
+        payload: { questions: [{ question: 'Deploy token?', secret: true }] },
+        createdAt: 1,
+        updatedAt: 1,
+      } as never,
+    ]);
+    await flushAll();
+    const secretAnswer = root().querySelector<HTMLInputElement>(
+      '[data-testid="workspace-question-dock"] input[type="password"]'
+    );
+    expect(secretAnswer).not.toBeNull();
+    secretAnswer!.value = 'secret-question-answer';
+    secretAnswer!.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+
+    page.pendingQuestions.set([]);
+    page.approvalSecret.set('token');
+    await flushAll();
+    const approvalInput = root().querySelector<HTMLInputElement>('#workspace-approval-secret');
+    expect(approvalInput).not.toBeNull();
+    approvalInput!.value = 'approval-secret-value';
+    approvalInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    root().querySelector<HTMLFormElement>('[data-testid="workspace-approval-secret"]')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flushAll();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+
+    const stored: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index)!;
+      stored.push(`${key}=${localStorage.getItem(key)}`);
+    }
+    expect(stored.join('\n')).not.toContain('secret-question-answer');
+    expect(stored.join('\n')).not.toContain('approval-secret-value');
+  });
+
+  it('keeps the typed text of the composer in its own conversation', async () => {
+    typeInto('for source only');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(localStorage.getItem('dcf-harness-workspace-draft:ws-1:')).toContain('for source only');
+    fixture.destroy();
+    page.activeWorkspaceId.set('ws-9');
+    await page.selectWorkspace('ws-2');
+    fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    await flushAll();
+    expect(textarea().value).toBe('');
   });
 
 });
