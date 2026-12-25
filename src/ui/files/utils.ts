@@ -38,7 +38,7 @@ const MENTION_PATTERN = /(^|\s)(@(?:"[^"\n]*"?|[^\s@]+))/g;
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}]+$/u;
 
 /** One lexically scanned mention token at a word boundary. */
-interface MentionLexeme {
+export interface MentionLexeme {
   readonly value: string;
   readonly quoted: boolean;
   readonly raw: string;
@@ -47,11 +47,16 @@ interface MentionLexeme {
 }
 
 /**
- * Scan `@` mention lexemes at a start or whitespace boundary. A quoted spelling needs a
- * closing quote, or an open quote ending with `/` while drilling into a folder. Unquoted
- * tokens keep trailing punctuation so `draftMentions` can prefer the exact name first.
+ * @description Scan `@` mention lexemes at a start or whitespace boundary
+ * @summary A quoted spelling needs a closing quote, or an open quote ending with `/` while
+ * drilling into a folder. Unquoted tokens keep trailing punctuation so `draftMentions` and the
+ * composer's draft scanner can prefer the exact name first. Pasted tokens are skipped.
+ * @param {string} text - the draft or message text.
+ * @returns {MentionLexeme[]} lexemes in source order.
+ * @function scanMentionLexemes
+ * @memberOf module:harness-ui/files
  */
-function scanMentionLexemes(text: string): MentionLexeme[] {
+export function scanMentionLexemes(text: string): MentionLexeme[] {
   const out: MentionLexeme[] = [];
   for (const match of text.matchAll(MENTION_PATTERN)) {
     const lead = match[1] ?? '';

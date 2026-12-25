@@ -116,8 +116,11 @@ keeps its name, value and native caret/selection, with transparent text (visible
 selection highlight) while the layer shows the glyphs. While an IME composition runs the layer hides
 and the textarea uses native text. The layer is rendered only while the draft contains at least
 one known mention; plain drafts and unknown `@path` tokens stay in the native textarea, avoiding
-a second copy of a large draft. The layer follows the textarea's inner width (scrollbar
-included) and scroll offset, and auto-grow resizes it with the textarea.
+a second copy of a large draft. The layer and the textarea share one CSS grid cell, so they
+get the same width and wrapping without inline styles; both reserve the same scrollbar gutter
+(`scrollbar-gutter: stable`), the layer keeps `overflow: hidden` and the textarea keeps its
+native scroll. Code copies the textarea's `scrollTop` onto the layer (never a style attribute),
+and auto-grow resizes both with the textarea.
 
 | Input | Type | Default | Purpose |
 | --- | --- | --- | --- |
@@ -130,5 +133,8 @@ history. The component keeps no undo stack. Mentions make no chip; editing the t
 colour lives in `chatComposerMentionTheme` (`theme.ts`); `IChatComposerTheme` is unchanged.
 
 Alignment limits: the layer reuses `resolvedTheme().input`, so a theme override that changes font
-metrics must keep them on that slot; `color-mix()` in the token definition needs a modern browser. Layout is verified against wrap, long paths, scroll, auto-grow, 390 px and two
-palette themes in the composer spec and the Storybook story.
+metrics must keep them on that slot; `color-mix()` in the token definition needs a modern browser.
+The layer follows the textarea's `scrollTop` and the shared grid keeps the inner width, including
+the reserved scrollbar gutter; layout is verified against wrap, long paths, scroll, auto-grow,
+390 px, zoom, font sizes 12 and 20, resize, with and without a scrollbar, and two palette themes
+in the composer spec, browser screenshots and the Storybook story.

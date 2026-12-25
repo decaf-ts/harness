@@ -27,11 +27,7 @@
         aria-hidden="true"
         data-testid="composer-mention-layer"
       >
-        <div
-          [class]="resolvedTheme().input + ' ' + mentionTheme.text"
-          [style.width]="layerWidth() !== null ? layerWidth() + 'px' : null"
-          [style.transform]="'translateY(' + -layerScrollTop() + 'px)'"
-        >
+        <div [class]="resolvedTheme().input + ' ' + mentionTheme.text">
           @for (segment of layerSegments(); track $index) {
             @if (segment.mention; as mention) {
               <span
@@ -49,20 +45,22 @@
         </div>
       </div>
     }
-    <ngx-decaf-text-area
-      #textarea
-      data-testid="chat-composer-input"
-      [for]="textareaId()"
-      [value]="draft()"
-      [rows]="minRows()"
-      [autoGrow]="false"
-      [label]="''"
-      [placeholder]="(placeholder() ?? 'component.agent.composer.promptPlaceholder') | translate"
-      [disabled]="inputDisabled()"
-      [className]="inputClass()"
-      (inputEvent)="onInputValue($event.value)"
-      (keydown)="onKeydown($event)"
-    />
+    <div [class]="mentionTheme.field">
+      <ngx-decaf-text-area
+        #textarea
+        data-testid="chat-composer-input"
+        [for]="textareaId()"
+        [value]="draft()"
+        [rows]="minRows()"
+        [autoGrow]="false"
+        [label]="''"
+        [placeholder]="(placeholder() ?? 'component.agent.composer.promptPlaceholder') | translate"
+        [disabled]="inputDisabled()"
+        [className]="inputClass()"
+        (inputEvent)="onInputValue($event.value)"
+        (keydown)="onKeydown($event)"
+      />
+    </div>
   </div>
   <div [class]="resolvedTheme().actions" data-testid="chat-composer-actions">
     <div [class]="resolvedTheme().start" data-role="start">

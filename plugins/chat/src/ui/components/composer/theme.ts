@@ -55,9 +55,11 @@ export const chatComposerTheme = {
 
 /** Utility classes of the mention highlight layer drawn under the composer textarea. */
 export interface IChatComposerMentionTheme {
-  /** Relative wrapper around the layer and the textarea. */
+  /** Shared grid box around the layer and the textarea. */
   readonly wrap: string;
-  /** Absolute, pointer-transparent layer hidden from assistive technology and forced colours. */
+  /** Grid cell of the textarea, sharing the single grid track with the layer. */
+  readonly field: string;
+  /** Pointer-transparent layer hidden from assistive technology and forced colours; scrolls with the textarea. */
   readonly layer: string;
   /** Layer text layout matching the textarea wrapping. */
   readonly text: string;
@@ -72,11 +74,13 @@ export interface IChatComposerMentionTheme {
  * (tokens.css), the same colour as the sent-message references.
  */
 export const chatComposerMentionTheme = {
-  wrap: 'relative w-full',
-  layer: 'pointer-events-none absolute inset-0 overflow-hidden forced-colors:hidden',
-  text: 'whitespace-pre-wrap break-words',
+  wrap: 'grid w-full grid-cols-1',
+  field: 'col-start-1 row-start-1 min-w-0',
+  layer:
+    'pointer-events-none col-start-1 row-start-1 h-0 min-h-full min-w-0 overflow-hidden [scrollbar-gutter:stable] forced-colors:hidden',
+  text: 'min-w-0 whitespace-pre-wrap break-words',
   mention:
     'rounded-[var(--dcf-harness-radius-sm)] text-[var(--dcf-harness-color-brand-primary-shade)] data-[hover=true]:bg-[color-mix(in_oklch,var(--dcf-harness-color-brand-primary)_15%,transparent)]',
   inputTransparent:
-    'text-transparent! caret-[var(--dcf-harness-fg)] forced-colors:text-[CanvasText]!',
+    'text-transparent! caret-[var(--dcf-harness-fg)] [scrollbar-gutter:stable] forced-colors:text-[CanvasText]!',
 } as const satisfies IChatComposerMentionTheme;

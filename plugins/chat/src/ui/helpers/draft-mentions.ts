@@ -1,18 +1,15 @@
 /**
  * @module harness-chat/ui/helpers/draft-mentions
  * @description Workspace paths referenced in a composer draft, validated against the known index.
- * @summary Uses the same boundary scanner as sent-message reference rendering ({@link scanReferenceLexemes});
+ * @summary Uses the shared boundary scanner ({@link scanMentionLexemes}) of `@harness/files`;
  * a draft token gets colour only when the path exists in the workspace index or was picked from the menu.
  * An unquoted token tries its exact spelling first (so a name that ends in `)`, `]`, `}` or `!` is
  * coloured) and falls back to the spelling without trailing sentence punctuation (so `@README.md.`
  * is coloured). Quoted `@"..."` tokens keep their exact path. Pasted tokens carry the invisible
  * marker and never match a known path.
  */
-import {
-  scanReferenceLexemes,
-  stripMentionPunctuation,
-  type ReferenceLexeme,
-} from "../components/reference-text/reference-tokens";
+import { stripMentionPunctuation } from "../components/reference-text/reference-tokens";
+import { scanMentionLexemes, type MentionLexeme } from "../../../../../src/ui/files/utils";
 
 /** One known workspace path, from the session index or a pick in the `@` menu. */
 export interface KnownDraftPath {
@@ -81,8 +78,7 @@ export function scanDraftMentions(
   known: ReadonlyMap<string, "file" | "dir">
 ): DraftMention[] {
   const out: DraftMention[] = [];
-  for (const lexeme of scanReferenceLexemes(text)) {
-    if (lexeme.reference === "skill") continue;
+  for (const lexeme of scanMentionLexemes(text)) {
     for (const candidate of draftMentionCandidates(lexeme)) {
       const kind = known.get(candidate.relative);
       if (kind === undefined) continue;
@@ -109,7 +105,7 @@ interface DraftMentionCandidate {
   readonly end: number;
 }
 
-function draftMentionCandidates(lexeme: ReferenceLexeme): DraftMentionCandidate[] {
+function draftMentionCandidates(lexeme: MentionLexeme): DraftMentionCandidate[] {
   const out: DraftMentionCandidate[] = [];
   const add = (value: string, raw: string, end: number): void => {
     if (value === "") return;

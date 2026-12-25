@@ -35,7 +35,7 @@ import type {
   IChatComposerMentionTheme,
   IChatComposerTheme,
 } from './theme';
-import { mentionToken } from '../../../../../../src/ui/files/utils';
+import { activeAtQuery, mentionToken } from '../../../../../../src/ui/files/utils';
 import { draftSegments, knownPathMap, scanDraftMentions } from '../../helpers/draft-mentions';
 import type { DraftMention, DraftSegment, KnownDraftPath } from '../../helpers/draft-mentions';
 
@@ -58,8 +58,6 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   protected readonly mentionTheme: IChatComposerMentionTheme = chatComposerMentionTheme;
   protected readonly hoveredMention = signal<string | null>(null);
   protected readonly composing = signal(false);
-  protected readonly layerScrollTop = signal(0);
-  protected readonly layerWidth = signal<number | null>(null);
 
   readonly value = input('');
   readonly running = input(false);
@@ -187,6 +185,12 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
       this.atMenuId();
       this.atActiveDescendant();
       untracked(() => this.syncSlashMenuAttributes());
+    });
+    effect(() => {
+      if (!this.hasMentions()) return;
+      this.mentionLayer();
+      this.draft();
+      untracked(() => queueMicrotask(() => this.syncMentionLayer()));
     });
     afterNextRender(() => {
       this.syncSlashMenuAttributes();
@@ -428,7 +432,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
       if (this.atToken) this.clearAtQuery();
       return;
     }
-    const query = activeAtPathQuery(text, caret);
+    const query = activeAtQuery(text, caret);
     this.atToken = query ? { start: query.start, end: query.end } : null;
     this.atQuery.emit(query ? query.query : null);
   }
@@ -478,13 +482,12 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
     });
   }
 
-  /** Follow the textarea's inner width and scroll position so the layer stays aligned. */
+  /** Follow the textarea's scroll position so the grid layer stays aligned with its text. */
   private syncMentionLayer(): void {
     const textarea = this.textareaElement();
     if (!textarea) return;
-    if (textarea.scrollTop !== this.layerScrollTop()) this.layerScrollTop.set(textarea.scrollTop);
-    const width = textarea.clientWidth;
-    if (width > 0 && width !== this.layerWidth()) this.layerWidth.set(width);
+    const layer = this.mentionLayer()?.nativeElement;
+    if (layer && layer.scrollTop !== textarea.scrollTop) layer.scrollTop = textarea.scrollTop;
   }
 
   /** Attach scroll, resize and composition listeners of the textarea for the mention layer. */
@@ -534,7 +537,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
     const textarea = this.textareaElement();
     if (!textarea || textarea.selectionStart !== textarea.selectionEnd) return;
     const path = this.mentionAtPoint(event.clientX, event.clientY);
-    if (path) this.mentionOpen.emit(path);
+    if (path && this.knownMap().get(path) === 'file') this.mentionOpen.emit(path);
   }
 
   /** Tint the mention under the pointer without changing text metrics. */
@@ -556,29 +559,4 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   private scheduleAutoGrow(): void {
     queueMicrotask(() => this.autoGrow());
   }
-}
-
-/** Resolve the active `@path` query for a draft and caret, or `null` outside a mention. */
-function activeAtPathQuery(text: string, caret: number): { query: string; start: number; end: number } | null {
-  if (caret <= 0) return null;
-  const before = text.slice(0, caret);
-  const start = before.lastIndexOf('@');
-  if (start < 0) return null;
-  const token = before.slice(start + 1);
-  if (token.startsWith('"')) {
-    if (token.includes('\u2060')) return null;
-    const close = token.indexOf('"', 1);
-    if (close >= 0) {
-      if (close !== token.length - 1) return null;
-      return { query: token.slice(1, close), start, end: caret };
-    }
-    const suffix = /^[^"\n]*/u.exec(text.slice(caret))?.[0] ?? '';
-    if (suffix.includes('@') || suffix.includes('\u2060')) return null;
-    return { query: `${token.slice(1)}${suffix}`, start, end: caret + suffix.length };
-  }
-  if (token.length > 0 && /[\s@]/u.test(token)) return null;
-  if (token.includes('\u2060')) return null;
-  const suffix = /^\S*/u.exec(text.slice(caret))?.[0] ?? '';
-  if (suffix.includes('@') || suffix.includes('\u2060')) return null;
-  return { query: token + suffix, start, end: caret + suffix.length };
 }

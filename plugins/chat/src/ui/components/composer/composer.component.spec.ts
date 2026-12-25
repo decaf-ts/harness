@@ -844,6 +844,19 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(opened).toEqual([]);
     });
 
+    it('does not emit mentionOpen for a folder, only for a file', () => {
+      const fixture = mount({ value: '@src/wiki/', knownPaths: known });
+      const opened: string[] = [];
+      fixture.componentInstance.mentionOpen.subscribe((path) => opened.push(path));
+      const token = element(fixture).querySelector<HTMLElement>('[data-mention-path="src/wiki"]')!;
+      const rect = { left: 0, top: 0, right: 80, bottom: 20, width: 80, height: 20, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      token.getClientRects = () => [rect] as unknown as DOMRectList;
+      const textarea = textareaOf(fixture);
+      textarea.setSelectionRange(0, 0);
+      textarea.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 10, detail: 1, button: 0 }));
+      expect(opened).toEqual([]);
+    });
+
     it('uses the brand-primary shade token for the draft mention link', () => {
       expect(chatComposerMentionTheme.mention).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
     });
@@ -927,24 +940,34 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(token?.textContent).toBe('@"notes(1)"');
     });
 
-    it('keeps the layer aligned with the textarea scroll', () => {
+    it('keeps the layer aligned with the textarea scroll by scrollTop, with no inline style', () => {
       const fixture = mount({ value: 'line1 @README.md\nline2\nline3', knownPaths: known });
       const textarea = textareaOf(fixture);
       const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
       Object.defineProperty(textarea, 'scrollTop', { configurable: true, value: 18 });
       textarea.dispatchEvent(new Event('scroll'));
       fixture.detectChanges();
-      expect(layer.firstElementChild?.getAttribute('style')).toContain('translateY(-18px)');
+      expect(layer.scrollTop).toBe(18);
+      expect(layer.firstElementChild?.getAttribute('style')).toBeNull();
     });
 
-    it('syncs the layer width to the textarea', () => {
+    it('shares one grid box between the layer and the textarea, with no inline style', () => {
       const fixture = mount({ value: '@README.md', knownPaths: known });
-      const textarea = textareaOf(fixture);
-      const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
-      Object.defineProperty(textarea, 'clientWidth', { configurable: true, value: 420 });
-      textarea.dispatchEvent(new Event('scroll'));
-      fixture.detectChanges();
-      expect(layer.firstElementChild?.getAttribute('style')).toContain('width: 420px');
+      const root = element(fixture);
+      const layer = root.querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
+      const wrap = layer.parentElement!;
+      expect(wrap.className).toContain('grid');
+      expect(layer.className).toContain('col-start-1');
+      expect(layer.className).toContain('row-start-1');
+      expect(layer.className).toContain('overflow-hidden');
+      expect(layer.className).toContain('[scrollbar-gutter:stable]');
+      expect(layer.getAttribute('style')).toBeNull();
+      expect(layer.firstElementChild?.getAttribute('style')).toBeNull();
+      const field = layer.nextElementSibling!;
+      expect(field.className).toContain('col-start-1');
+      expect(field.className).toContain('row-start-1');
+      expect(field.querySelector('ngx-decaf-text-area')).not.toBeNull();
+      expect(textareaOf(fixture).className).toContain('[scrollbar-gutter:stable]');
     });
   });
 

@@ -37,19 +37,6 @@ const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
   ],
 };
 
-/**
- * Documented inline-style exceptions. The composer mention highlight layer (owner decision
- * `aa24c441` / `cd7badc6`, see `plugins/chat/src/ui/components/composer/README.md`) follows the
- * textarea's inner width and scroll offset at runtime, so those two bindings are dynamic and
- * cannot be Tailwind classes. No other inline style is allowed in a B7 file.
- */
-const ALLOWED_INLINE_STYLE_LINES: Record<string, RegExp[]> = {
-  "plugins/chat/src/ui/components/composer/composer.component.html": [
-    /^\s*\[style\.width\]="layerWidth\(\) !== null \? layerWidth\(\) \+ 'px' : null"\s*$/,
-    /^\s*\[style\.transform\]="'translateY\(' \+ -layerScrollTop\(\) \+ 'px\)'"\s*$/,
-  ],
-};
-
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
 }
@@ -125,11 +112,7 @@ describe("batch B7 standards and native elements", () => {
         expect(source).not.toMatch(/(^|[^A-Za-z0-9_-])style\s*=/);
         const inlineStyles = source
           .split("\n")
-          .filter((line) => /\[style\./.test(line))
-          .filter(
-            (line) =>
-              !(ALLOWED_INLINE_STYLE_LINES[file] ?? []).some((pattern) => pattern.test(line))
-          );
+          .filter((line) => /\[style\./.test(line));
         expect({ file, inlineStyles }).toEqual({ file, inlineStyles: [] });
         expect({ file, native: nativeLines(file, source) }).toEqual({ file, native: [] });
       }
