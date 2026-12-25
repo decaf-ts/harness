@@ -18,7 +18,12 @@ The `scene3d` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular
 | `node`           | required         | Input `GenuiNode` carrying the validated `GenuiScene3D` payload.                  |
 | `host`           | -                | Public `viewChild` of the `div#host` that receives the renderer canvas.           |
 | `failed`         | `false`          | Signal; `true` when the engine load or the render threw.                          |
+| `unavailable`    | `false`          | Signal; whether the last failure was the engine not being available yet.          |
+| `loading`        | `true`           | Signal; the engine or scene is preparing.                                         |
 | `failureText`    | `scene3d.failed` | Localized failure paragraph resolved at construction.                             |
+| `loadingText`    | `scene3d.loading` | Localized preparing paragraph.                                                   |
+| `retryText`      | `engine.retry`   | Localized Try again action shown after an engine failure.                         |
+| `retry()`        | -                | Tries the same node again after the engine could not be prepared.                 |
 | `title`          | -                | Callable reader of `node.title`; feeds the caption and the `aria-label`.          |
 | `ngOnDestroy`    | -                | Disposes the renderer and clears it.                                              |
 | `uid`            | Generated        | `IDecafComponent` instance id (`dcf-genui-scene3d-<random>`).                     |
@@ -44,7 +49,8 @@ The `scene3d` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular
   (default `0.8`), a directional light `1.1` at `(3, 4, 6)`, one `renderer.render` and
   `failed` cleared. Dimensions fall back to 320 by 280 and are clamped to at least 1.
 - **Failure.** A rejected load or a render error sets `failed` and the template swaps to
-  the localized `scene3d.failed` paragraph with no canvas.
+  the localized `scene3d.failed` paragraph with no canvas; a failed engine load also shows
+  the `engine.retry` action. While loading, the template shows `scene3d.loading`.
 - **Disposal.** `ngOnDestroy` calls `renderer.dispose()` and nulls the field; the spec
   proves it.
 - **Engine colours.** Lights and material take the computed colour of two kit classes of the
@@ -59,7 +65,8 @@ selected through a stable `data-slot` attribute (no BEM/state class hooks).
 | ----------------- | --------------------- | ------------------------------------------------------------- |
 | `root`            | `dcf-genui-scene` + `data-slot="root"` | Canvas host div, joined with `className`, `role="img"` and the title `aria-label` fallback `'3D scene'`. |
 | `title`           | `data-slot="title"`   | Optional title `figcaption`.                                  |
-| `empty`           | `data-slot="empty"`   | Localized failure paragraph.                                  |
+| `empty`           | `data-slot="empty"`, `data-slot="loading"` | Localized failure and preparing paragraphs. |
+| `retry`           | `data-testid="genui-scene3d-retry"` | Try again button shown after an engine failure. |
 | `canvas`          | assigned in code      | Classes on the imperatively created WebGL canvas (`block h-full w-full`). |
 
 ## Gotchas

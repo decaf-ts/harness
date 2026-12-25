@@ -97,10 +97,14 @@ export class DcfHarnessGenUiMermaidComponent implements IDecafComponent {
   readonly html = signal<SafeHtml | null>(null);
   /** @description Whether the last render attempt failed. */
   readonly failed = signal(false);
+  /** @description Whether the last failure was the engine not being available yet. */
+  readonly unavailable = signal(false);
   /** @description Localized failure message. */
   readonly failureText = signal(this.i18n.t('mermaid.failed'));
   /** @description Localized loading message. */
-  readonly loadingText = this.i18n.t('map.loading');
+  readonly loadingText = this.i18n.t('mermaid.loading');
+  /** @description Localized retry action shown after an engine failure. */
+  readonly retryText = this.i18n.t('engine.retry');
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
@@ -129,6 +133,7 @@ export class DcfHarnessGenUiMermaidComponent implements IDecafComponent {
   private async render(code: string): Promise<void> {
     this.html.set(null);
     this.failed.set(false);
+    this.unavailable.set(false);
     if (code.trim() === '') {
       this.failed.set(true);
       return;
@@ -142,8 +147,17 @@ export class DcfHarnessGenUiMermaidComponent implements IDecafComponent {
     }
     const sankey = /^sankey(-beta)?$/i.test(kind) ? prepareSankeySource(source) : null;
     const renderCode = sankey === null ? source : sankey.code;
+    let engine: MermaidApi;
     try {
-      const svg = await this.renderSource(renderCode);
+      engine = (await this.assets.load('mermaid')) as MermaidApi;
+    } catch {
+      this.failed.set(true);
+      this.unavailable.set(true);
+      this.failureText.set(this.i18n.t('mermaid.failed'));
+      return;
+    }
+    try {
+      const svg = await this.renderSource(engine, renderCode);
       if (svg === null) {
         this.failed.set(true);
         return;
@@ -157,7 +171,7 @@ export class DcfHarnessGenUiMermaidComponent implements IDecafComponent {
         return;
       }
       try {
-        const svg = await this.renderSource(repaired);
+        const svg = await this.renderSource(engine, repaired);
         if (svg === null) {
           this.failed.set(true);
           return;
@@ -170,13 +184,19 @@ export class DcfHarnessGenUiMermaidComponent implements IDecafComponent {
     }
   }
 
+  /** Tries the same source again after the engine could not be prepared (for example offline). */
+  retry(): void {
+    if (this.code().trim() === '') return;
+    void this.render(this.code());
+  }
+
   /**
    * @description Render one code string through the lazily loaded engine
+   * @param {MermaidApi} engine The loaded Mermaid global.
    * @param {string} code Mermaid source to render.
    * @returns {Promise<string|null>} The rendered SVG, or `null` when empty.
    */
-  private async renderSource(code: string): Promise<string | null> {
-    const engine = (await this.assets.load('mermaid')) as MermaidApi;
+  private async renderSource(engine: MermaidApi, code: string): Promise<string | null> {
     engine.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true });
     const id = `genui-mermaid-${++mermaidSequence}`;
     const result = await engine.render(id, code);

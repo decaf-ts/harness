@@ -2,9 +2,10 @@
  * @module harness-genui/ui/components/engines/engines.component
  * @description List of the lazily installed rendering engines of the Gen UI settings.
  * @summary Every engine of the fixed list is drawn with what it draws, its size, host, licence
- * and state. The plugin starts the downloads when it is turned on; the job stays on the screen
- * through the server event stream, with progress, Cancel and the failure reason. An installed
- * engine offers Remove; a damaged one offers to be installed again.
+ * and state. Drawings start the download of an engine on first use; the settings screen can
+ * still start, cancel and remove engines, and follows a running job through the server event
+ * stream, with progress, Cancel and the failure reason. An installed engine offers Remove; a
+ * damaged one offers to be installed again.
  * @class DcfHarnessGenUiEnginesComponent
  * @category Harness GenUI
  */
@@ -87,6 +88,7 @@ export class DcfHarnessGenuiEnginesComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly media = inject(NgxMediaService);
   private readonly controller = new AbortController();
+  private followRun?: AbortController;
 
   readonly className = input("");
   readonly uid = input(`dcf-harness-genui-engines-${generateRandomValue()}`);
@@ -135,7 +137,10 @@ export class DcfHarnessGenuiEnginesComponent implements IDecafComponent {
       const dark = this.enableDarkMode() && this.media.isDarkModeSignal();
       untracked(() => this.media.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, dark));
     });
-    inject(DestroyRef).onDestroy(() => this.controller.abort());
+    inject(DestroyRef).onDestroy(() => {
+      this.controller.abort();
+      this.followRun?.abort();
+    });
     void this.refresh();
     void this.follow();
   }
@@ -162,7 +167,12 @@ export class DcfHarnessGenuiEnginesComponent implements IDecafComponent {
     this.clearError(id);
     this.transport
       .install(id, this.controller.signal)
-      .then((job) => this.job.set(job))
+      .then((job) => {
+        this.job.set(job);
+        this.followRun?.abort();
+        this.followRun = undefined;
+        void this.follow();
+      })
       .catch((error: unknown) => this.fail(id, error));
   }
 
@@ -172,6 +182,8 @@ export class DcfHarnessGenuiEnginesComponent implements IDecafComponent {
       .cancel(id, this.controller.signal)
       .then((job) => {
         this.job.set(job);
+        this.followRun?.abort();
+        this.followRun = undefined;
         return this.refresh();
       })
       .catch((error: unknown) => this.fail(id, error));
@@ -205,18 +217,23 @@ export class DcfHarnessGenuiEnginesComponent implements IDecafComponent {
   }
 
   private async follow(): Promise<void> {
+    if (this.followRun) return;
+    const run = new AbortController();
+    this.followRun = run;
     let previous: GenuiEngineJob["state"] = "idle";
     try {
       await this.transport.events((job) => {
-        if (this.controller.signal.aborted) return;
+        if (run.signal.aborted) return;
         this.job.set(job);
         const ended =
           job.state === "ready" || (job.state === "idle" && ACTIVE.includes(previous));
         previous = job.state;
         if (ended) void this.refresh();
-      }, this.controller.signal);
+      }, run.signal);
     } catch {
       // Without the stream the list still shows its last read; the actions still answer.
+    } finally {
+      if (this.followRun === run) this.followRun = undefined;
     }
   }
 

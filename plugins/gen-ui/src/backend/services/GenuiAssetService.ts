@@ -9,7 +9,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { GenuiNotFoundError, GenuiValidationError } from "../../shared/errors";
+import { GenuiEngineFailure, GenuiNotFoundError, GenuiValidationError } from "../../shared/errors";
 import type { GenuiEngineService } from "./GenuiEngineService";
 
 function withGenuiContext(args: any[]): any[] {
@@ -168,11 +168,16 @@ export class GenuiAssetService extends Service {
         ctxLog.debug(
           `Installed genui asset "${file}" is not servable: ${error instanceof Error ? error.message : String(error)}`
         );
-        throw new GenuiNotFoundError(`Unknown genui asset "${file}"`);
+        if (error instanceof GenuiEngineFailure) {
+          throw new GenuiNotFoundError(`Unknown genui asset "${file}"`);
+        }
       }
     }
     if (typeof file !== "string" || !GENUI_ASSET_FILE_RE.test(file)) {
       throw new GenuiValidationError("The requested GenUI asset is not allowed");
+    }
+    if (!this.directory) {
+      throw new GenuiNotFoundError(`Unknown genui asset "${file}"`);
     }
     const path = join(this.assetDirectory(), file);
     let body: Buffer;

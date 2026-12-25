@@ -70,6 +70,7 @@ export const appConfig: ApplicationConfig = {
     ...provideGenui({
       actionUrl: `${resolveHarnessApiBase()}/genui/actions`,
       assetBaseUrl: `${resolveHarnessApiBase()}/genui/assets`,
+      apiToken: resolveHarnessApiToken,
     }),
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
     { provide: HARNESS_WORKSPACE_NOTICES, useExisting: DcfHarnessNoticesService },

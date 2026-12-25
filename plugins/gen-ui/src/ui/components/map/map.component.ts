@@ -177,6 +177,8 @@ export class DcfHarnessGenUiMapComponent implements IDecafComponent, OnDestroy {
   readonly selectLabel = this.i18n.t("map.select");
   /** @description Localized note shown while the live map loads. */
   readonly loadingText = this.i18n.t("map.loading");
+  /** @description Localized retry action shown after the engine could not be prepared. */
+  readonly retryText = this.i18n.t("engine.retry");
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() =>
@@ -205,6 +207,8 @@ export class DcfHarnessGenUiMapComponent implements IDecafComponent, OnDestroy {
   readonly mapReady = signal(false);
   /** @description Whether the last engine attempt failed, switching to the schematic. */
   readonly failed = signal(false);
+  /** @description Whether the last failure was the engine not being available yet. */
+  readonly unavailable = signal(false);
   /** True when a style URL requests the live map and the engine has not failed. */
   readonly showMap = computed(
     () => this.styleUrl().trim().length > 0 && !this.failed()
@@ -347,14 +351,23 @@ export class DcfHarnessGenUiMapComponent implements IDecafComponent, OnDestroy {
       return;
     }
     this.destroyMap();
+    this.unavailable.set(false);
     const override = this.engineUrl().trim();
+    let library: MapLibreGlobalLike;
     try {
-      // The control stylesheet travels with the installed engine.
-      void this.assets.style?.("maplibre.css").catch(() => undefined);
-      const library = (await this.assets.load(
+      library = (await this.assets.load(
         "maplibre",
         override.length === 0 ? undefined : override
       )) as MapLibreGlobalLike;
+    } catch {
+      this.destroyMap();
+      this.failed.set(true);
+      this.unavailable.set(true);
+      return;
+    }
+    try {
+      // The control stylesheet travels with the installed engine.
+      void this.assets.style?.("maplibre.css").catch(() => undefined);
       if (
         this.destroyed ||
         !container.isConnected ||
@@ -380,6 +393,15 @@ export class DcfHarnessGenUiMapComponent implements IDecafComponent, OnDestroy {
       this.destroyMap();
       this.failed.set(true);
     }
+  }
+
+  /** Tries the live map again after the engine could not be prepared (for example offline). */
+  retryEngine(): void {
+    if (this.styleUrl().trim().length === 0) return;
+    this.destroyMap();
+    this.mapReady.set(false);
+    this.unavailable.set(false);
+    this.failed.set(false);
   }
 
   /**

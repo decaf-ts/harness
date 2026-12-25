@@ -33,7 +33,9 @@ The selection is written into the caller-owned `GenuiBlockState`. Every colour r
 | `engineUrl`      | `''`                        | Optional absolute MapLibre engine script URL (for example a CDN build). Overrides the configured asset route; empty uses `GenuiAssetLoaderService`'s default. Only read when `styleUrl` is set. |
 | `emptyText`      | Localized                   | `map.empty` text rendered when there are no locations.                                                                                                                                          |
 | `offlineText`    | Localized                   | `map.offline` note rendered in the schematic fallback and after a failure.                                                                                                                      |
-| `loadingText`    | Localized                   | `map.loading` note rendered while the live map mounts.                                                                                                                                          |
+| `loadingText`    | Localized                   | `map.loading` note rendered while the live map prepares and mounts.                                                                                                                              |
+| `retryText`      | Localized                   | `engine.retry` action rendered after the engine could not be prepared.                                                                                                                           |
+| `retryEngine()`  | -                           | Tries the live map again after an engine failure.                                                                                                                                               |
 | `canvasLabel`    | Localized                   | `map.canvas` accessible name of the SVG canvas / live map container.                                                                                                                            |
 | `selectLabel`    | Localized                   | `map.select` accessible name of the location list.                                                                                                                                              |
 | `title`          | Computed                    | Node `title`; renders the optional `figcaption`.                                                                                                                                                |
@@ -45,6 +47,7 @@ The selection is written into the caller-owned `GenuiBlockState`. Every colour r
 | `mapHost`        | Computed                    | `#mapHost` view child; present only while the live path is active.                                                                                                                              |
 | `mapReady`       | `false`                     | The MapLibre map mounted and received its markers.                                                                                                                                              |
 | `failed`         | `false`                     | The last engine attempt failed; the schematic is showing.                                                                                                                                       |
+| `unavailable`    | `false`                     | The last failure was the engine not being available yet; Try again is shown.                                                                                                                     |
 | `showMap`        | Computed                    | `styleUrl` is non-empty and the engine has not failed.                                                                                                                                          |
 | `select(id)`     | -                           | Writes `id` into the block field named by the node `id`.                                                                                                                                        |
 | `className`      | `''`                        | Caller classes appended to the root slot.                                                                                                                                                       |
@@ -71,6 +74,9 @@ The selection is written into the caller-owned `GenuiBlockState`. Every colour r
 - Routes render only in the schematic; the live path draws locations.
 - Any failure (rejected load, incomplete global, missing container) disposes the partial
   map, sets `failed` and renders the schematic; nothing throws and the render never blocks.
+  A rejected engine load also shows the `engine.retry` action; while loading, the note says
+  the map is preparing. The stylesheet is requested after the engine is available so an
+  install triggered by the drawing still brings `maplibre.css`.
 
 ## Offline projection and limits (do not regress)
 
@@ -99,8 +105,8 @@ The selection is written into the caller-owned `GenuiBlockState`. Every colour r
 
 ## i18n
 
-Every visible string resolves through the existing `map.empty`, `map.offline`,
-`map.loading`, `map.canvas` and `map.select` keys. No new key; no raw enum on screen.
+Every visible string resolves through `map.empty`, `map.offline`, `map.loading`, `map.canvas`,
+`map.select` and `engine.retry`; no raw enum on screen.
 
 ## Theme and data hook contract (do not regress)
 
@@ -127,6 +133,7 @@ stylesheet keeps only the `:host` geometry and the dark palette mixin. Stable da
 | `itemSelected`    | Selected list option (full replacement: tinted surface plus accent hairline).                |
 | `itemDesc`        | Location description line inside an option.                                                  |
 | `note`            | Offline (fallback) or loading (live mount) note.                                             |
+| `retry`           | Try again button shown after the engine could not be prepared.                               |
 
 ## Gotchas
 

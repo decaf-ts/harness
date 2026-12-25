@@ -12,6 +12,8 @@ import { InjectionToken, Provider, makeEnvironmentProviders } from '@angular/cor
  * @property {boolean} autoRelay Disable the network relay for read-only surfaces;
  * the component `action` output still fires.
  * @property {string} [assetRevision] Optional revision query appended to asset requests.
+ * @property {function(): (string | undefined)} [apiToken] Optional bearer token reader used on
+ * the drawing asset route and its on-demand ensure call.
  * @memberOf module:gen-ui
  */
 export interface GenuiConfig {
@@ -23,6 +25,8 @@ export interface GenuiConfig {
   autoRelay: boolean;
   // Optional revision query appended to asset requests.
   assetRevision?: string;
+  // Optional bearer token reader for the drawing asset route and ensure call.
+  apiToken?: () => string | undefined;
 }
 
 /**

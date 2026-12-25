@@ -138,6 +138,27 @@ describe('DcfHarnessGenUiMermaidComponent', () => {
         TestBed.inject(GenuiI18nService).t('mermaid.failed')
       );
     });
+
+    it('shows the fallback preparing failure and retries the same diagram without a reload', async () => {
+      loadSpy.mockRejectedValueOnce(new Error('engine offline')).mockResolvedValueOnce(engine());
+      const fixture = mount(FLOWCHART);
+
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.componentInstance.failed()).toBe(true);
+      });
+      expect(fixture.componentInstance.unavailable()).toBe(true);
+      const retry = root(fixture).querySelector('[data-testid="genui-mermaid-retry"]') as HTMLElement;
+      expect(retry).not.toBeNull();
+
+      retry.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.componentInstance.resolved()).toBe(true);
+      });
+      expect(loadSpy).toHaveBeenCalledTimes(2);
+      expect(figure(fixture)?.querySelector('svg')).not.toBeNull();
+    });
   });
 
   describe('source handling', () => {
@@ -249,7 +270,7 @@ describe('DcfHarnessGenUiMermaidComponent', () => {
       loadSpy.mockImplementation(() => new Promise(() => undefined));
 
       const loading = mount(FLOWCHART);
-      expect(paragraph(loading)?.textContent?.trim()).toBe('A carregar mapa…');
+      expect(paragraph(loading)?.textContent?.trim()).toBe('A preparar o diagrama…');
 
       const failed = mount('   ');
       expect(paragraph(failed)?.textContent?.trim()).toBe('Não foi possível desenhar o diagrama');

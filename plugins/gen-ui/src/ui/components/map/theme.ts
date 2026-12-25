@@ -36,6 +36,7 @@
  * @property {string} itemSelected - Location list option, selected state (full replacement).
  * @property {string} itemDesc - Location description line inside an option.
  * @property {string} note - Offline/loading note.
+ * @property {string} retry - Retry action shown after the engine could not be prepared.
  * @interface IGenuiMapTheme
  * @memberOf module:gen-ui/components/map/theme
  */
@@ -56,6 +57,7 @@ export interface IGenuiMapTheme {
   readonly itemSelected: string;
   readonly itemDesc: string;
   readonly note: string;
+  readonly retry: string;
 }
 
 const ITEM_BASE =
@@ -93,4 +95,6 @@ export const genuiMapTheme = {
   itemSelected: `${ITEM_BASE} border-secondary-light-500 bg-gray-100 hover:bg-gray-100 dark:border-secondary-light-400 dark:bg-white/10 dark:hover:bg-white/10`,
   itemDesc: 'text-xs text-gray-600 dark:text-gray-400',
   note: 'm-0 mt-2 text-xs text-gray-500 dark:text-gray-400',
+  retry:
+    'mt-2 cursor-pointer rounded-lg border border-gray-200 bg-transparent px-2 py-1 text-xs font-medium text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
 } as const satisfies IGenuiMapTheme;

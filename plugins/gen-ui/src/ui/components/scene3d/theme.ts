@@ -17,7 +17,8 @@
  * localized failure paragraph and the imperatively created canvas element classes.
  * @property {string} root - Canvas host hook, stage sizing and surface, joined with `className`.
  * @property {string} title - Caption of the optional scene title.
- * @property {string} empty - Localized failure paragraph.
+ * @property {string} empty - Localized failure and preparing paragraph.
+ * @property {string} retry - Retry action shown after an engine failure.
  * @property {string} canvas - Classes assigned to the imperatively created WebGL canvas.
  * @property {string} meshColor - Kit class whose text colour the meshes take.
  * @property {string} lightColor - Kit class whose text colour the lights take.
@@ -28,6 +29,7 @@ export interface IGenuiScene3dTheme {
   readonly root: string;
   readonly title: string;
   readonly empty: string;
+  readonly retry: string;
   readonly canvas: string;
   readonly meshColor: string;
   readonly lightColor: string;
@@ -48,6 +50,8 @@ export const genuiScene3dTheme = {
   title: "m-0 mb-2 text-sm font-semibold text-gray-900 dark:text-white",
   empty:
     "m-0 rounded-md bg-gray-50 px-2 py-[0.4rem] text-xs text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
+  retry:
+    "m-0 mt-2 cursor-pointer rounded-lg border border-gray-200 bg-transparent px-2 py-1 text-xs font-medium text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400",
   canvas: "block h-full w-full",
   meshColor: "text-primary",
   lightColor: "text-white",

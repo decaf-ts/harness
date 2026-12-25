@@ -1,8 +1,21 @@
 @if (failed()) {
   <p [class]="theme.empty" data-slot="empty">{{ failureText }}</p>
+  @if (unavailable()) {
+    <button
+      type="button"
+      [class]="theme.retry"
+      data-testid="genui-scene3d-retry"
+      (click)="retry()"
+    >
+      {{ retryText }}
+    </button>
+  }
 } @else {
   @if (title()) {
     <figcaption [class]="theme.title" data-slot="title">{{ title() }}</figcaption>
   }
   <div #host [class]="elementClass()" data-slot="root" role="img" [attr.aria-label]="title() ?? '3D scene'"></div>
+  @if (loading()) {
+    <p [class]="theme.empty" data-slot="loading">{{ loadingText }}</p>
+  }
 }

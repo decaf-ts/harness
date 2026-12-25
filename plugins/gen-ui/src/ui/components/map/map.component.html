@@ -49,6 +49,17 @@
     </ul>
     @if (!showMap()) {
       <p [class]="theme.note" data-testid="genui-map-note">{{ offlineText }}</p>
+      @if (failed() && unavailable()) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.retry"
+          data-testid="genui-map-retry"
+          (clickEvent)="retryEngine()"
+        >
+          {{ retryText }}
+        </ngx-decaf-button>
+      }
     }
   }
 </figure>

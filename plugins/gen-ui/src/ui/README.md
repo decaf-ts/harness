@@ -186,10 +186,13 @@ tests. Security review of this boundary is a merge gate.
 ## Heavy engines
 
 `mermaid`, `three`, and `maplibre` are not bundled here or in the plugin package. The
-Gen UI plugin installs them (pinned by SHA-512, fixed list) under the harness home when it
-is turned on, and the renderer fetches each lazily from `GET /genui/assets/:file?rev=…`
-on first use; MapLibre's control stylesheet (`maplibre.css`) travels with it. Offline
-without the engines, the existing fallbacks stay. `diagram`, `plot`, `svg`, and `chart`
+first time a drawing needs one engine, `GenuiAssetLoaderService` reads
+`GET /genui/assets/:file?rev=…`; when absent it asks `POST /genui/assets/:engine/ensure`
+and retries after that single engine is downloaded (pinned by SHA-512, fixed list) under
+the harness home; MapLibre's control stylesheet (`maplibre.css`) travels with it. An engine
+already served by an installed copy, the legacy package folder or the Files `mermaid` extra
+needs no download. While it comes the drawing shows its preparing text; offline it keeps
+its existing fallback and offers Try again. `diagram`, `plot`, `svg`, and `chart`
 render inline and need no engine. The map renderer is offline-only by default.
 
 The `diagram` kind is rendered by `DcfHarnessGenUiDiagramComponent`

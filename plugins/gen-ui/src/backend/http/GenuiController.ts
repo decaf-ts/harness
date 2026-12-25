@@ -5,6 +5,8 @@ import { DecafRequestContext } from "@decaf-ts/for-nest";
 import type { GenuiActionInput, GenuiActionReceipt } from "../services/GenuiActionService";
 import { GenuiActionService } from "../services/GenuiActionService";
 import { genuiEtagMatches, GenuiAssetService } from "../services/GenuiAssetService";
+import { GenuiEngineService } from "../services/GenuiEngineService";
+import type { GenuiEngineJob } from "../../shared/engines";
 import { GenuiNotFoundError, GenuiValidationError } from "../../shared/errors";
 
 function actionService(): GenuiActionService {
@@ -13,6 +15,10 @@ function actionService(): GenuiActionService {
 
 function assetService(): GenuiAssetService {
   return Service.get<GenuiAssetService>("harness-genui-assets");
+}
+
+function engineService(): GenuiEngineService {
+  return Service.get<GenuiEngineService>("harness-genui-engines");
 }
 
 interface GenuiHttpRequest {
@@ -32,9 +38,11 @@ interface GenuiHttpResponse {
  * @summary Mounted at `/genui` when the surface is enabled. `POST
  * /genui/actions` is the single action-intake seam: a rendered component's
  * interaction becomes a durable `genui/action` event plus the same
- * `[genui-action]` message the composer sends. `GET /genui/assets/:file` serves
- * lazy engine bundles with the audited flat-name regex, an explicit
- * JavaScript content type, ETag revalidation, and `nosniff`.
+ * `[genui-action]` message the composer sends. `POST /genui/assets/:engine/ensure`
+ * prepares one pinned engine for a drawing under the same access rule as the
+ * asset route. `GET /genui/assets/:file` serves lazy engine bundles with the
+ * audited flat-name regex, an explicit JavaScript content type, ETag
+ * revalidation, and `nosniff`.
  * @class GenuiController
  * @category Plugins
  * @memberOf module:harness-genui
@@ -67,6 +75,20 @@ export class GenuiController {
       throw new GenuiValidationError("A genui action requires an object body");
     }
     return actionService().relay(body, this.context);
+  }
+
+  /**
+   * @description Ensure one rendering engine is installed for a drawing that needs it
+   * @summary Uses the same access rule as the drawing asset route itself: the REST
+   * authentication of the surface, with no extra loopback restriction, so a user on another
+   * computer who can draw can also get this pinned engine. The id is one of the fixed list;
+   * the answer waits for the single shared install and carries its final state.
+   * @param {string} engine - engine id of the fixed list.
+   * @return {Promise<GenuiEngineJob>} the final job state (`ready` or `failed`).
+   */
+  @Post("assets/:engine/ensure")
+  ensure(@Param("engine") engine: string): Promise<GenuiEngineJob> {
+    return engineService().ensure(engine, this.context);
   }
 
   /**

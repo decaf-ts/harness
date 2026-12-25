@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
@@ -34,10 +34,23 @@ export interface GenuiEngineOptions {
 interface Job {
   readonly id: GenuiEngineId;
   readonly abort: AbortController;
-  done: Promise<void>;
+  done: Promise<GenuiEngineJob>;
+}
+
+interface HeldLock {
+  release(): Promise<void>;
+}
+
+interface LockContent {
+  readonly pid?: unknown;
+  readonly token?: unknown;
+  readonly at?: unknown;
 }
 
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((done) => setTimeout(done, ms));
 
 function defaultDirectory(env: NodeJS.ProcessEnv = process.env): string {
   const home = env["HARNESS__HOME"]?.trim() || join(homedir(), ".decaf-harness");
@@ -49,6 +62,9 @@ function defaultDirectory(env: NodeJS.ProcessEnv = process.env): string {
  * @summary Registered as `harness-genui-engines`. One install runs at a time, into
  * `<harness home>/externals/genui/<id>/<version>/`, through a sibling folder renamed when
  * complete, so a failed or cancelled install leaves nothing and keeps the earlier one.
+ * `ensure` prepares one engine on first drawing use and shares that install across tabs and
+ * servers on the same folder through an atomic per-engine lock; `install` remains for the
+ * settings screen.
  * @class GenuiEngineService
  * @extends Service
  * @category Plugins
@@ -59,8 +75,6 @@ export class GenuiEngineService extends Service {
   private job?: Job;
   private event: GenuiEngineJob = { id: null, state: "idle" };
   private readonly listeners = new Map<(job: GenuiEngineJob) => void, (() => void) | undefined>();
-  /** Wakes the automatic install loop when a job or a removal changes what is missing. */
-  private wake?: () => void;
 
   constructor() {
     super();
@@ -134,38 +148,64 @@ export class GenuiEngineService extends Service {
       if (this.job.id !== id) throw new GenuiEngineFailure("failed", "Another engine is being installed");
       return { started: false, job: this.event };
     }
-    const job: Job = { id: engine.id, abort: new AbortController(), done: Promise.resolve() };
-    this.job = job;
-    this.emit({ id: engine.id, state: "downloading", progress: 0 });
-    job.done = this.run(engine, job.abort).then(() => {
-      log.info("The engine install ended", { id, state: this.event.state, code: this.event.code });
-    });
+    this.start(engine, false, log);
     return { started: true, job: this.event };
   }
 
   /**
-   * @description Install every engine that is absent or damaged, one after the other
-   * @summary Started when the plugin is turned on. A failure of one engine leaves the others to
-   * install; the next activation tries the missing ones again.
+   * @description Make sure one engine is installed, for a drawing that needs it
+   * @summary Starts the download of this one engine only when it is not already installed. Concurrent
+   * callers, other tabs and other servers sharing the folder join the single install; the returned job
+   * is the final one. A failed job is returned, not thrown.
+   * @param {string} id - engine of the list.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {Promise<void>} resolves when every engine was tried.
+   * @returns {Promise<GenuiEngineJob>} the final job state (`ready` or `failed`).
+   * @throws {GenuiNotFoundError} (404) unknown engine.
    */
-  async installMissing(...args: MaybeContextualArg<any>): Promise<void> {
-    for (const engine of this.engines()) {
-      if (this.job) return;
-      if ((await this.state(engine)) === "installed") continue;
-      try {
-        await this.install(engine.id, ...args);
-        await this.waitForJob();
-      } catch {
-        // The failed job has told the screen why; the next engine is tried.
+  async ensure(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<GenuiEngineJob> {
+    const { log } = (await this.logCtx(args, "ensure", true)).for(this.ensure);
+    const engine = this.engine(id);
+    for (;;) {
+      if ((await this.diskState(engine)) === "installed") {
+        return { id: engine.id, state: "ready" };
       }
+      const running = this.job;
+      if (running) {
+        if (running.id !== engine.id) {
+          await running.done;
+          continue;
+        }
+        return running.done;
+      }
+      const job = this.start(engine, true, log);
+      return job.done;
     }
   }
 
-  /** Waits until the running install job ends, if any. */
-  private async waitForJob(): Promise<void> {
-    while (this.job) await this.job.done;
+  private start(
+    engine: GenuiEngine,
+    reuse: boolean,
+    log: { info(message: string, meta?: Record<string, unknown>): void }
+  ): Job {
+    const job: Job = {
+      id: engine.id,
+      abort: new AbortController(),
+      done: Promise.resolve({ id: null, state: "idle" }),
+    };
+    this.job = job;
+    this.emit({ id: engine.id, state: "downloading", progress: 0 });
+    job.done = this.run(engine, job.abort, reuse).then((final) => {
+      log.info("The engine install ended", {
+        id: engine.id,
+        state: final.state,
+        code: final.code,
+      });
+      return final;
+    });
+    return job;
   }
 
   /**
@@ -194,8 +234,20 @@ export class GenuiEngineService extends Service {
   async remove(id: string): Promise<GenuiEngineRemoval> {
     const engine = this.engine(id);
     if (this.job?.id === id) throw new GenuiEngineFailure("failed", "The engine is being installed");
-    await rm(join(this.directory(), engine.id), { recursive: true, force: true });
-    return { id: engine.id, state: "absent" };
+    let lock = await this.tryLock(engine, randomUUID());
+    if (!lock) {
+      const raw = await readFile(this.lockFile(engine), "utf8").catch(() => undefined);
+      if (raw !== undefined && (await this.breakStaleLock(engine, raw))) {
+        lock = await this.tryLock(engine, randomUUID());
+      }
+    }
+    if (!lock) throw new GenuiEngineFailure("failed", "The engine is being installed");
+    try {
+      await rm(join(this.directory(), engine.id), { recursive: true, force: true });
+      return { id: engine.id, state: "absent" };
+    } finally {
+      await lock.release();
+    }
   }
 
   /**
@@ -227,7 +279,6 @@ export class GenuiEngineService extends Service {
 
   /** Stops the job and the followers with the plugin. */
   async dispose(): Promise<void> {
-    this.wake?.();
     const { job } = this;
     job?.abort.abort();
     await job?.done;
@@ -264,6 +315,12 @@ export class GenuiEngineService extends Service {
 
   private async state(engine: GenuiEngine): Promise<GenuiEngineState> {
     if (this.job?.id === engine.id) return "installing";
+    return this.diskState(engine);
+  }
+
+  private async diskState(
+    engine: GenuiEngine
+  ): Promise<Exclude<GenuiEngineState, "installing">> {
     const hashes = await this.marker(engine);
     if (!hashes) return "absent";
     for (const { name } of modules(engine)) {
@@ -279,26 +336,165 @@ export class GenuiEngineService extends Service {
   }
 
   /** The job ends before its last state is told, so a list made on it is current. */
-  private finish(abort: AbortController, event: GenuiEngineJob): void {
+  private finish(abort: AbortController, event: GenuiEngineJob): GenuiEngineJob {
     if (this.job?.abort === abort) this.job = undefined;
     this.emit(event);
-    this.wake?.();
+    return event;
   }
 
-  private async run(engine: GenuiEngine, abort: AbortController): Promise<void> {
+  private lockDirectory(): string {
+    return join(this.directory(), ".locks");
+  }
+
+  private lockFile(engine: GenuiEngine): string {
+    return join(this.lockDirectory(), `${engine.id}.lock`);
+  }
+
+  /**
+   * Creates the per-engine exclusive lock atomically. `link` publishes a complete
+   * file, so another process never reads a half-written holder; a stale lock whose
+   * process is gone (or whose time passed) is broken after a second look.
+   */
+  private async tryLock(engine: GenuiEngine, token: string): Promise<HeldLock | undefined> {
+    const directory = this.lockDirectory();
+    const path = this.lockFile(engine);
+    const draft = join(directory, `.${token}`);
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      draft,
+      JSON.stringify({ pid: process.pid, token, at: Date.now() }),
+      { mode: 0o600, flag: "wx" }
+    );
+    try {
+      await link(draft, path);
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") return undefined;
+      throw error;
+    } finally {
+      await rm(draft, { force: true });
+    }
+    let released = false;
+    return {
+      release: async () => {
+        if (released) return;
+        released = true;
+        try {
+          const raw = await readFile(path, "utf8").catch(() => undefined);
+          if (raw !== undefined && this.lockToken(raw) === token) {
+            await rm(path, { force: true }).catch(() => undefined);
+          }
+        } catch {
+          // The lock is already gone; nothing to release.
+        }
+      },
+    };
+  }
+
+  private lockToken(raw: string): string | undefined {
+    try {
+      const parsed = JSON.parse(raw) as LockContent;
+      return typeof parsed.token === "string" ? parsed.token : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async lockIsStale(engine: GenuiEngine, raw: string): Promise<boolean> {
+    let parsed: LockContent;
+    try {
+      parsed = JSON.parse(raw) as LockContent;
+    } catch {
+      return false;
+    }
+    const timeout = this.options.timeoutMs ?? GENUI_ENGINE_TIMEOUT_MS;
+    if (typeof parsed.at === "number" && Date.now() - parsed.at > timeout + 60_000) {
+      return true;
+    }
+    if (typeof parsed.pid !== "number" || !Number.isSafeInteger(parsed.pid)) return false;
+    if (parsed.pid === process.pid) return false;
+    try {
+      process.kill(parsed.pid, 0);
+      return false;
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code === "ESRCH") return true;
+      return false;
+    }
+  }
+
+  private async breakStaleLock(engine: GenuiEngine, raw: string): Promise<boolean> {
+    if (!(await this.lockIsStale(engine, raw))) return false;
+    const path = this.lockFile(engine);
+    const again = await readFile(path, "utf8").catch(() => undefined);
+    if (again !== raw) return false;
+    await rm(path, { force: true }).catch(() => undefined);
+    return true;
+  }
+
+  /**
+   * Waits for the per-engine lock, joining an install another server already runs.
+   * With `joinExisting`, an installed engine is reused and a failed foreign install
+   * is returned instead of starting the same download a second time.
+   */
+  private async acquireLock(
+    engine: GenuiEngine,
+    joinExisting: boolean,
+    signal?: AbortSignal
+  ): Promise<HeldLock | { result: GenuiEngineJob }> {
+    const timeout = this.options.timeoutMs ?? GENUI_ENGINE_TIMEOUT_MS;
+    const deadline = Date.now() + timeout;
+    const token = randomUUID();
+    let waited: boolean | undefined;
+    for (;;) {
+      if (signal?.aborted) signal.throwIfAborted();
+      if (joinExisting && (await this.diskState(engine)) === "installed") {
+        return { result: { id: engine.id, state: "ready" } };
+      }
+      const lock = await this.tryLock(engine, token);
+      if (lock) {
+        if (joinExisting && (await this.diskState(engine)) === "installed") {
+          await lock.release();
+          return { result: { id: engine.id, state: "ready" } };
+        }
+        return lock;
+      }
+      waited = true;
+      const path = this.lockFile(engine);
+      const raw = await readFile(path, "utf8").catch(() => undefined);
+      if (raw !== undefined && (await this.breakStaleLock(engine, raw))) {
+        continue;
+      }
+      if (joinExisting && (await this.diskState(engine)) === "installed") {
+        return { result: { id: engine.id, state: "ready" } };
+      }
+      if (Date.now() >= deadline) {
+        if (joinExisting) {
+          return { result: { id: engine.id, state: "failed", code: "timeout" } };
+        }
+        throw new GenuiEngineFailure("timeout", "The engine install timed out");
+      }
+      await sleep(100);
+      if (signal?.aborted) signal.throwIfAborted();
+      if (joinExisting) {
+        if ((await this.diskState(engine)) === "installed") {
+          return { result: { id: engine.id, state: "ready" } };
+        }
+        const still = await readFile(path, "utf8").catch(() => undefined);
+        if (still === undefined && waited) {
+          return { result: { id: engine.id, state: "failed", code: "failed" } };
+        }
+      }
+    }
+  }
+
+  private async download(engine: GenuiEngine, abort: AbortController): Promise<GenuiEngineJob> {
     const limit = this.options.maxBytes ?? GENUI_ENGINE_MAX_BYTES;
-    let expired = false;
-    const timer = setTimeout(() => {
-      expired = true;
-      abort.abort();
-    }, this.options.timeoutMs ?? GENUI_ENGINE_TIMEOUT_MS);
     const temporary = join(this.directory(), engine.id, `.tmp-${randomUUID()}`);
     const { id } = engine;
+    let received = 0;
+    let unpacked = 0;
+    let shown = 0;
+    const hashes: Record<string, string> = {};
     try {
-      let received = 0;
-      let unpacked = 0;
-      let shown = 0;
-      const hashes: Record<string, string> = {};
       await mkdir(temporary, { recursive: true });
       for (const archive of engine.packages) {
         const bytes = await fetchEngineArchive(
@@ -334,13 +530,44 @@ export class GenuiEngineService extends Service {
       abort.signal.throwIfAborted();
       await rm(this.folder(engine), { recursive: true, force: true });
       await rename(temporary, this.folder(engine));
-      this.finish(abort, { id, state: "ready" });
-    } catch (error: unknown) {
+      return { id, state: "ready" };
+    } finally {
       await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
-      const code = error instanceof GenuiEngineFailure ? error.reason : "failed";
-      if (expired) this.finish(abort, { id, state: "failed", code: "timeout" });
-      else if (abort.signal.aborted) this.finish(abort, { id: null, state: "idle" });
-      else this.finish(abort, { id, state: "failed", code });
+    }
+  }
+
+  private async run(
+    engine: GenuiEngine,
+    abort: AbortController,
+    joinExisting: boolean
+  ): Promise<GenuiEngineJob> {
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
+      abort.abort();
+    }, this.options.timeoutMs ?? GENUI_ENGINE_TIMEOUT_MS);
+    try {
+      let outcome: GenuiEngineJob;
+      try {
+        const acquired = await this.acquireLock(engine, joinExisting, abort.signal);
+        if ("result" in acquired) {
+          outcome = acquired.result;
+        } else {
+          try {
+            outcome = await this.download(engine, abort);
+          } finally {
+            await acquired.release();
+          }
+        }
+      } catch (error: unknown) {
+        if (expired) outcome = { id: engine.id, state: "failed", code: "timeout" };
+        else if (abort.signal.aborted) outcome = { id: null, state: "idle" };
+        else {
+          const code = error instanceof GenuiEngineFailure ? error.reason : "failed";
+          outcome = { id: engine.id, state: "failed", code };
+        }
+      }
+      return this.finish(abort, outcome);
     } finally {
       clearTimeout(timer);
     }

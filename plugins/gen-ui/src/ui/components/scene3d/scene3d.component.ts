@@ -113,8 +113,16 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
   readonly host = viewChild<ElementRef<HTMLDivElement>>('host');
   /** @description Whether the last render attempt failed. */
   readonly failed = signal(false);
+  /** @description Whether the last failure was the engine not being available yet. */
+  readonly unavailable = signal(false);
+  /** @description Whether the engine is loading or the scene is preparing. */
+  readonly loading = signal(true);
   /** @description Localized failure message. */
   readonly failureText = this.i18n.t('scene3d.failed');
+  /** @description Localized preparing message. */
+  readonly loadingText = this.i18n.t('scene3d.loading');
+  /** @description Localized retry action shown after an engine failure. */
+  readonly retryText = this.i18n.t('engine.retry');
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
@@ -170,9 +178,29 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
     return this.engineColor(element, color) ?? color;
   }
 
+  /** Tries the same scene again after the engine could not be prepared (for example offline). */
+  retry(): void {
+    const element = this.host()?.nativeElement;
+    this.failed.set(false);
+    this.unavailable.set(false);
+    this.loading.set(true);
+    if (element !== undefined) void this.render(element, this.node());
+  }
+
   private async render(element: HTMLElement, node: GenuiNode): Promise<void> {
+    this.loading.set(true);
+    this.failed.set(false);
+    this.unavailable.set(false);
+    let three: ThreeApi;
     try {
-      const three = (await this.assets.load('three')) as ThreeApi;
+      three = (await this.assets.load('three')) as ThreeApi;
+    } catch {
+      this.failed.set(true);
+      this.unavailable.set(true);
+      this.loading.set(false);
+      return;
+    }
+    try {
       const raw = node as unknown as { meshes?: GenuiMesh[]; ambient?: number; background?: string };
       const width = Math.max(1, element.clientWidth || 320);
       const height = Math.max(1, element.clientHeight || 280);
@@ -219,6 +247,8 @@ export class DcfHarnessGenUiScene3dComponent implements IDecafComponent, OnDestr
       this.failed.set(false);
     } catch {
       this.failed.set(true);
+    } finally {
+      this.loading.set(false);
     }
   }
 

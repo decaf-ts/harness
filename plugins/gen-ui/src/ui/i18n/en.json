@@ -42,7 +42,7 @@
       },
       "engines": {
         "title": "Rendering engines",
-        "description": "Mermaid, Three.js and MapLibre are downloaded when the plugin is turned on. Offline, the diagram source, the schematic map and the scene notice stay.",
+        "description": "Mermaid, Three.js and MapLibre are downloaded the first time a drawing needs each engine. Offline, the diagram source, the schematic map and the scene notice stay.",
         "needsPlugin": "The engines need the Gen UI plugin. Enable it above to install them.",
         "loadFailed": "Could not read the engines: {reason}",
         "actionFailed": "Action failed: {reason}",

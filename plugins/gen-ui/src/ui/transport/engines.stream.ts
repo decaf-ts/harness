@@ -12,8 +12,13 @@ import {
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import type { GenuiEngineJob } from "../../shared/engines";
 
-/** Wait between two reads of the install job while the tab rides on HTTP. */
-const POLL_MS = 300;
+/** Wait between two reads of the install job while a job is running on the HTTP carrier. */
+export const ENGINES_JOB_POLL_MS = 1000;
+
+/** Job states that keep the HTTP carrier asking for progress. */
+function running(job: GenuiEngineJob): boolean {
+  return job.state === "downloading" || job.state === "verifying" || job.state === "installing";
+}
 
 /**
  * @description The install job of the rendering engines (`genui.engines`)
@@ -32,7 +37,7 @@ export class DcfHarnessGenuiEnginesStream extends DcfHarnessLiveStream<void, Gen
     super(inject(DcfHarnessLiveService));
   }
 
-  /** Today's carrier, with the bearer token: reads the job until the screen closes. */
+  /** Today's carrier, with the bearer token: reads the job only while one runs. */
   protected openSse(_: void, sink: LiveSink<GenuiEngineJob>, signal: AbortSignal): void {
     const url = `${this.baseUrl.replace(/\/+$/u, "")}/genui/engines/job`;
     const token = this.token?.();
@@ -40,7 +45,7 @@ export class DcfHarnessGenuiEnginesStream extends DcfHarnessLiveStream<void, Gen
     let last = "";
     const wait = (): Promise<void> =>
       new Promise((resolve) => {
-        const timer = setTimeout(resolve, POLL_MS);
+        const timer = setTimeout(resolve, ENGINES_JOB_POLL_MS);
         signal.addEventListener(
           "abort",
           () => {
@@ -79,6 +84,10 @@ export class DcfHarnessGenuiEnginesStream extends DcfHarnessLiveStream<void, Gen
           if (key !== last) {
             last = key;
             sink.item(job, { event: "engine" });
+          }
+          if (!running(job)) {
+            sink.ended?.();
+            return;
           }
         } catch (error) {
           if (!signal.aborted) sink.ended?.(liveStreamError(error));

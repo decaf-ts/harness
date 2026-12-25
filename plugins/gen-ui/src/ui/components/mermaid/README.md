@@ -19,7 +19,10 @@ The `mermaid` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular
 | `html` | `null` | Public signal `SafeHtml \| null`; the trusted SVG while rendered. |
 | `failed` | `false` | Public signal; whether the last render attempt failed. |
 | `failureText` | `mermaid.failed` | Public signal; localized failure message (becomes `mermaid.unsupported` with `{ kind }` for a rejected kind). |
-| `loadingText` | `map.loading` | Public field; localized loading message. |
+| `unavailable` | `false` | Public signal; whether the last failure was the engine not being available yet. |
+| `loadingText` | `mermaid.loading` | Public field; localized preparing message. |
+| `retryText` | `engine.retry` | Public field; localized Try again action shown after an engine failure. |
+| `retry()` | - | Tries the same source again after the engine could not be prepared. |
 | `resolved` | Computed | `true` iff `html()` is not `null`. |
 | `uid` | Generated | `IDecafComponent` instance id, `dcf-genui-mermaid-<value>`. |
 | `className` | `''` | Caller classes appended to the root slot. |
@@ -31,8 +34,9 @@ The `mermaid` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular
 ## Lazy engine and rendering rules
 
 - **Lazy load:** the engine comes from `GenuiAssetLoaderService.load('mermaid')` on first render
-  (fetched from the harness plugin's asset route); nothing is bundled here and concurrent loads
-  share the service's cached promise.
+  (the harness plugin's asset route, which prepares the one engine when absent); nothing is
+  bundled here and concurrent loads share the service's cached promise. While it comes the
+  diagram shows `mermaid.loading`; an engine failure offers `engine.retry`.
 - **Kind detection:** `mermaidKind` reads the first meaningful token past a leading YAML
   frontmatter block and `%%` comments/directives; `ensureFlowchartKind` prefixes `graph TD` when a
   headerless source contains a flowchart edge (`-->`, `==>`, `-.->`).
@@ -59,7 +63,7 @@ The `mermaid` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular
 ## i18n keys
 
 Every visible string is library-owned: `mermaid.failed` (generic failure), `mermaid.unsupported`
-(with `{ kind }`) and `map.loading` (loading message). Both English and Portuguese dictionaries
+(with `{ kind }`), `mermaid.loading` (preparing message) and `engine.retry`. Both English and Portuguese dictionaries
 live in `src/gen-ui/i18n/genui-i18n.ts`; no key is added or renamed here.
 
 ## Class and data hook contract (do not regress)
@@ -71,6 +75,7 @@ selected through a stable `data-slot` attribute (no BEM/state class hooks).
 | ----------------- | --------------------- | ------------------------------------------------------------- |
 | `root`            | `dcf-genui-mermaid` + `data-slot="root"` | Success `figure`, joined with `className`.    |
 | `empty`           | `data-slot="empty"`   | Loading and failure paragraphs (one shared `empty` slot).     |
+| `retry`           | `data-testid="genui-mermaid-retry"` | Try again button shown after an engine failure. |
 
 The stylesheet keeps only the host geometry, the R7 `::ng-deep svg` sizing rule (the engine injects
 its SVG inside `[innerHTML]`) and the dark palette mixin; every other visual lives as palette

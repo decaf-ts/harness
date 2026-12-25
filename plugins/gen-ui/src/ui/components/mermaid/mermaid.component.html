@@ -2,6 +2,16 @@
   <figure [class]="elementClass()" data-slot="root" [innerHTML]="content"></figure>
 } @else if (failed()) {
   <p [class]="theme.empty" data-slot="empty">{{ failureText() }}</p>
+  @if (unavailable()) {
+    <button
+      type="button"
+      [class]="theme.retry"
+      data-testid="genui-mermaid-retry"
+      (click)="retry()"
+    >
+      {{ retryText }}
+    </button>
+  }
 } @else {
   <p [class]="theme.empty" data-slot="empty">{{ loadingText }}</p>
 }

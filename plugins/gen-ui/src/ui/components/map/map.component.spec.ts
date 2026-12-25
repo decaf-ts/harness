@@ -376,6 +376,33 @@ describe('DcfHarnessGenUiMapComponent', () => {
     fixture.destroy();
   });
 
+  it('shows preparing while loading and retries the fallen-back engine', async () => {
+    let pending!: (value: unknown) => void;
+    const load = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (pending = resolve)))
+      .mockRejectedValueOnce(new Error('engine offline'))
+      .mockResolvedValueOnce(FAKE_LIB);
+    const loading = mount(MAP, state(), { styleUrl: STYLE_URL, load });
+    expect(root(loading).querySelector(NOTE)?.textContent).toContain('Preparing map');
+    pending(FAKE_LIB);
+    await settle(loading);
+    expect(loading.componentInstance.mapReady()).toBe(true);
+    loading.destroy();
+
+    const fixture = mount(MAP, state(), { styleUrl: STYLE_URL, load });
+    await settle(fixture);
+    expect(fixture.componentInstance.failed()).toBe(true);
+    expect(fixture.componentInstance.unavailable()).toBe(true);
+    const retry = root(fixture).querySelector('[data-testid="genui-map-retry"]') as HTMLElement;
+    expect(retry).not.toBeNull();
+    (retry.querySelector('button') ?? retry).click();
+    await settle(fixture);
+    expect(fixture.componentInstance.failed()).toBe(false);
+    expect(fixture.componentInstance.mapReady()).toBe(true);
+    fixture.destroy();
+  });
+
   it('renders every theme slot through the DOM', () => {
     const fixture = mount();
     for (const slot of [

@@ -178,13 +178,6 @@ export const genuiBundle: GenuiHarnessBundle = {
           : undefined,
         ctx.context
       );
-      if (settings.assets) {
-        void engines.installMissing(ctx.context).catch((error: unknown) => {
-          log.warn("Could not install the GenUI engines", {
-            error: error instanceof Error ? error.message : String(error),
-          });
-        });
-      }
     };
 
     const first = await store.get(ctx.context);

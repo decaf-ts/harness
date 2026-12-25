@@ -422,6 +422,31 @@ describe('DcfHarnessGenUiScene3dComponent', () => {
       expect(failure(fixture)?.textContent?.trim()).toBe('Não foi possível desenhar a cena 3D');
     });
 
+    it('shows the preparing text while loading and retries an unavailable engine', async () => {
+      let pending!: (value: unknown) => void;
+      loadSpy.mockImplementationOnce(
+        () => new Promise((resolve) => (pending = resolve))
+      );
+      const fixture = mount(scene());
+      expect(root(fixture).querySelector('[data-slot="loading"]')?.textContent?.trim()).toBe(
+        fixture.componentInstance.loadingText
+      );
+      pending(THREE);
+      await rendered(fixture);
+
+      loadSpy.mockRejectedValueOnce(new Error('engine offline')).mockResolvedValueOnce(THREE);
+      const retried = mount(scene({ meshes: [{ shape: 'box' }] }));
+      await vi.waitFor(() => {
+        retried.detectChanges();
+        expect(retried.componentInstance.failed()).toBe(true);
+      });
+      expect(retried.componentInstance.unavailable()).toBe(true);
+      (root(retried).querySelector('[data-testid="genui-scene3d-retry"]') as HTMLElement).click();
+      await rendered(retried, 2);
+      expect(retried.componentInstance.failed()).toBe(false);
+      expect(host(retried)?.querySelector('canvas')).not.toBeNull();
+    });
+
     it('disposes the renderer on destroy', async () => {
       const fixture = mount(scene({ meshes: [{ shape: 'box' }] }));
       await rendered(fixture);
