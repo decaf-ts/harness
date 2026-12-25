@@ -1477,6 +1477,16 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
   switches the plugin; a locked plugin has no such row. Layouts opt in with `static drawnWhileOff` (the dummy); the others keep the page with the switch only.
   Sections and layouts save through `HarnessSettingsHandler` of the core plugin.
 
+## Live channel
+
+- **Added, switched off:** one WebSocket per browser tab (`GET /live`) for every live stream: frames in `src/shared/live.ts`, registry `harness-live`,
+  door and connection in `src/backend/server/live`, base classes `LiveStream` (`harness-plugin-sdk/src/live.ts`, offered with `ctx.registerLive`) and
+  `DcfHarnessLiveStream` (`plugins/core/src/ui/services`). It carries `notices` and `terminal`. `LIVE_TRANSPORT` stays `"sse"`, so the event streams above
+  are still what runs.
+- **Different from upstream's stream socket:** `opened` tells the page that the source is connected, a version travels in `hello`, the token travels in
+  `hello` instead of a cookie, each stream has its own queue and turn instead of one queue for the socket, pings go every 15 s, and the page sends no items: keys and
+  sizes stay on HTTP.
+
 ## Workspace right panel: memory only, hooks and unsaved text
 
 - **Changed:** tabs, panes, active tab, open state and recently closed tabs live in the memory of the page, per workspace and

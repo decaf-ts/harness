@@ -219,6 +219,7 @@ src/
     core/        framework-free runtime of the server, CLI, SDK and plugin back ends
       events/    EventBus (five dispatch modes), live observables
       registry/  HarnessRegistry capability locator
+      live/      the live streams the server offers, by name (`harness-live`); no plugin opens a connection of its own
       session/   append-only SessionLogService, State Map (stateMap.ts),
                  projection publication (projectionRegistry.ts), provider-owned
                  SessionDataService (sessionData.ts), forks, compaction, titles,
@@ -230,7 +231,8 @@ src/
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
-    server/      for-nest module, controllers, SSE bridge (session streams and the one notice stream), command dispatcher,
+    server/      for-nest module, controllers, SSE bridge (session streams and the one notice stream), the live channel
+                 (`live/`, one WebSocket per browser tab at `/live`, unused while `LIVE_TRANSPORT` is `"sse"`), command dispatcher,
                  feedback and SessionExportService, bootstrap
     acp/         ACP JSON-RPC server/client over the SDK runtime
     sdk/         SDK JSON-RPC protocol, server runtime and client
