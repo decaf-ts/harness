@@ -74,19 +74,21 @@ describe("creator scaffold", () => {
     expect(written["src/backend/settings.service.ts"]).toContain(`@service("harness-${id}-settings")`);
   });
 
+  // A name nothing in the harness has: `assertNamesFree` reads the built harness first, and a name taken there
+  // answers before the other plugin is read.
   it.each([
-    ["id", "", 'plugin id "workspace"'],
-    ["table", 'export const T = "harness_workspace_settings";', 'table "harness_workspace_settings"'],
-    ["service key", '__decorate([service("harness-workspace-settings")], X);', 'service key "harness-workspace-settings"'],
-    ["class", "export class WorkspaceSettings extends Model {}", "class name WorkspaceSettings"],
-    ["route", '__decorate([Controller("workspace")], X);', 'plugin id "workspace"'],
+    ["id", "", 'plugin id "probe-taken"'],
+    ["table", 'export const T = "harness_probe_taken_settings";', 'table "harness_probe_taken_settings"'],
+    ["service key", '__decorate([service("harness-probe-taken-settings")], X);', 'service key "harness-probe-taken-settings"'],
+    ["class", "export class ProbeTakenSettings extends Model {}", "class name ProbeTakenSettings"],
+    ["route", '__decorate([Controller("probe-taken")], X);', 'plugin id "probe-taken"'],
   ])("refuses a name whose %s another plugin already uses", async (label, code, message) => {
     const directory = mkdtempSync(join(tmpdir(), "creator-taken-"));
     try {
       mkdirSync(join(directory, "dist"));
       writeFileSync(join(directory, "dist", "index.js"), code);
-      const other = { name: "harness-other", id: label === "id" ? "workspace" : "other", directory };
-      await expect(assertNamesFree("workspace", ALL, [other])).rejects.toThrow(`The ${message} is already in use`);
+      const other = { name: "harness-other", id: label === "id" ? "probe-taken" : "other", directory };
+      await expect(assertNamesFree("probe-taken", ALL, [other])).rejects.toThrow(`The ${message} is already in use by harness-other`);
       // Its own installed version is not in the way of an update.
       await expect(assertNamesFree("harness-other", ALL, [other])).resolves.toBeUndefined();
     } finally {
