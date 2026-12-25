@@ -89,6 +89,9 @@ interface PendingRecord {
   resolve: (answer: ToolApprovalAnswer) => void;
   reject: (error: unknown) => void;
   timer?: NodeJS.Timeout;
+  /** Ends the request when its turn is stopped. */
+  signal?: AbortSignal;
+  onAbort?: () => void;
 }
 
 /**
@@ -192,6 +195,13 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
         400
       );
     }
+    if (req.signal?.aborted) {
+      throw new HarnessError(
+        `Approval request for tool "${req.tool.name}" was cancelled`,
+        "ApprovalUnavailableError",
+        503
+      );
+    }
     const id = randomUUID();
     const request: ApprovalRequest = {
       id,
@@ -217,6 +227,11 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
           this.abandon(record, "timed out");
         }, this.settings.timeoutMs);
         record.timer.unref?.();
+      }
+      if (req.signal) {
+        record.signal = req.signal;
+        record.onAbort = () => this.abandon(record, "was cancelled");
+        req.signal.addEventListener("abort", record.onAbort, { once: true });
       }
     });
     this.publish(APPROVAL_REQUESTED_CHANNEL, {
@@ -296,7 +311,7 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
           ? decision.at
           : Date.now(),
     };
-    if (record.timer) clearTimeout(record.timer);
+    this.release(record);
     record.status = resolved.approved ? "approved" : "rejected";
     record.decision = resolved;
     record.resolve({
@@ -348,11 +363,17 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
     this.records.clear();
   }
 
+  /** Drops what ends a request by itself: its limit and the stop of its turn. */
+  private release(record: PendingRecord): void {
+    if (record.timer) clearTimeout(record.timer);
+    if (record.onAbort) record.signal?.removeEventListener("abort", record.onAbort);
+  }
+
   /** Ends a pending request nobody answered: its caller fails and the listeners learn that it is over. */
   private abandon(record: PendingRecord, how: string): void {
     if (record.status !== "pending") return;
     const { id, sessionId } = record.request;
-    if (record.timer) clearTimeout(record.timer);
+    this.release(record);
     this.records.delete(id);
     record.reject(
       new HarnessError(

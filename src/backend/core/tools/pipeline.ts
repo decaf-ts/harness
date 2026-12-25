@@ -80,6 +80,8 @@ export interface ToolPipelineContext {
   context?: ToolExecutionContext;
   decision?: ToolGuardDecision;
   deadline?: ToolDeadline;
+  /** Aborted when the turn of the call is stopped; an approval still waiting then ends. */
+  signal?: AbortSignal;
   /**
    * Approval a listener wants before the call runs. The listener sets it on the
    * payload and returns nothing, so a later listener can still deny; the
@@ -162,6 +164,8 @@ export interface ToolApprovalRequest {
   sessionId?: string;
   /** Reason to show with the prompt, for example the one a hook returned with `ask`. */
   reason?: string;
+  /** Aborted when nobody waits for the answer any more: the handler ends its request and rejects. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -309,6 +313,7 @@ export function createGuardListener(
         call: payload.call,
         tool: payload.tool,
         sessionId: payload.sessionId,
+        signal: payload.signal,
       });
       const approved =
         typeof answer === "boolean" ? answer : answer.approved;
@@ -377,6 +382,7 @@ export async function resolvePendingAsk(
       call: payload.call,
       tool: payload.tool,
       sessionId: payload.sessionId,
+      signal: payload.signal,
       ...(reason !== undefined ? { reason } : {}),
     });
     if (typeof answer === "boolean" ? answer : answer?.approved === true) {

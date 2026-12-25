@@ -503,6 +503,10 @@ export class ToolRegistry extends Service {
     return results;
   }
 
+  private cancelledCall(): HarnessError {
+    return new HarnessError("Tool call cancelled", "ToolCancelledError", 499);
+  }
+
   private async runOne(
     sessionId: string,
     call: ToolCall,
@@ -525,11 +529,7 @@ export class ToolRegistry extends Service {
       };
 
     if (batchSignal?.aborted) {
-      result = this.errorResult(
-        call,
-        new HarnessError("Tool call cancelled", "ToolCancelledError", 499),
-        started
-      );
+      result = this.errorResult(call, this.cancelledCall(), started);
     } else if (!tool) {
       result = this.errorResult(
         call,
@@ -548,7 +548,7 @@ export class ToolRegistry extends Service {
         );
         const pre = await this.bus.dispatch<ToolPipelineContext>(
           TOOL_PRE_EXECUTE_EVENT,
-          { call, tool: definition, sessionId, workspaceRoot },
+          { call, tool: definition, sessionId, workspaceRoot, signal: batchSignal },
           ...args
         );
         let decision = pre?.decision;
@@ -576,6 +576,7 @@ export class ToolRegistry extends Service {
             writeGrant = pre.escalation?.writeTarget;
           }
         }
+        if (batchSignal?.aborted) throw this.cancelledCall();
         result =
           decision && decision.kind === "deny"
             ? deniedToolResult(call, decision)

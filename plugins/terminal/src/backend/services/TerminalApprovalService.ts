@@ -32,6 +32,8 @@ export interface TerminalApprovalGuardRequest {
   sessionId?: string;
   /** Reason to show with the prompt, for example that the call runs without isolation. */
   reason?: string;
+  /** Aborted when the turn of the call is stopped; the approval then ends. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -238,7 +240,7 @@ export class TerminalApprovalService extends Service {
         sessionId: request.sessionId,
         reason: request.reason || `tool "${request.tool.name}" requires approval`,
       },
-      {},
+      request.signal ? { signal: request.signal } : {},
       ...args
     );
   }

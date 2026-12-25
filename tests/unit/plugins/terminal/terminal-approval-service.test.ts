@@ -137,6 +137,24 @@ describe("TerminalApprovalService (fail-closed approval paths)", () => {
     expect((error as Error).message).toContain("ApprovalRequestError");
   });
 
+  it("handle ends the approval when its turn is stopped", async () => {
+    const session = await openSession(context.sessions, "approval stop");
+    const controller = new AbortController();
+    const pending = captureRejection(
+      approvals.handle({
+        call: { id: "call-stop", name: "shell", args: { command: "true" } },
+        tool: { name: "shell" },
+        sessionId: session.sessionId,
+        signal: controller.signal,
+      })
+    );
+    await waitFor(async () => interactions.pendingFor(session.sessionId), (rows) => rows.length === 1);
+    await nextTick();
+    controller.abort();
+    expect(await pending).toBeInstanceOf(ApprovalUnavailableError);
+    expect(await interactions.pendingFor(session.sessionId)).toEqual([]);
+  });
+
   it("handle forwards the command argument and resolves the decision", async () => {
     const session = await openSession(context.sessions, "approval handle");
 

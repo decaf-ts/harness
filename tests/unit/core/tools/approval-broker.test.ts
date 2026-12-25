@@ -240,6 +240,41 @@ describe("approval broker and tool guard", () => {
     subscriptions.forEach((subscription) => subscription.unsubscribe());
   });
 
+  it.each(["a listener asks", "the tool asks"])("ends the request of a stopped turn and never runs the tool (%s)", async (who) => {
+    const broker = new ApprovalBrokerService();
+    (broker as any).bus = bus;
+    disposers.push(broker.install(registry as any));
+    if (who === "a listener asks") {
+      disposers.push(
+        bus.register<ToolPipelineContext>(TOOL_PRE_EXECUTE_EVENT, "bail", (payload) => {
+          payload.ask = { reason: "a hook wants it" };
+        })
+      );
+    }
+    const tool = new ProbeApprovalTool();
+    register(tool);
+    const live: string[] = [];
+    const watch = bus.observable<any>(SESSION_LIVE_CHANNEL).subscribe((change) => live.push(change.sessionId));
+    const controller = new AbortController();
+    const running = registry.execute(sessionId, [{ id: "call-stop", name: tool.name, args: {} }], { signal: controller.signal });
+    for (let turn = 0; turn < 200 && broker.pending().length === 0; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    expect(broker.pending()).toHaveLength(1);
+    live.length = 0;
+    controller.abort("stopped");
+    const [result] = await running;
+    watch.unsubscribe();
+    expect(broker.pending()).toEqual([]);
+    expect(live).toContain(sessionId);
+    expect(result).toMatchObject({ isError: true, error: { name: "ToolCancelledError" } });
+    expect(tool.calls).toBe(0);
+
+    // A turn that is already stopped asks nothing.
+    await expect(
+      broker.request({ call: { id: "late", name: tool.name, args: {} }, tool: tool.definition(), sessionId, signal: controller.signal })
+    ).rejects.toThrow("was cancelled");
+    expect(broker.pending()).toEqual([]);
+  });
+
   it("createGuardListener treats a handler exception as APPROVAL_UNAVAILABLE", async () => {
     const listener = createGuardListener("ask", async () => {
       throw new Error("broker offline");
