@@ -1691,6 +1691,25 @@ function isCommonJsHost(): boolean {
   );
 }
 
+/**
+ * @description Imports an ESM-only plugin entry from the CommonJS host
+ * @summary The CJS build of `@decaf-ts/integrations`'s `ObjectLoader` resolves
+ * a module source with `require()`, which fails on a `file:` URL. Native
+ * dynamic `import()` works from CommonJS; `new Function` keeps the compiler
+ * from rewriting it into a `require()` in the CJS build.
+ * @param {string} specifier - File URL of the resolved plugin entry module.
+ * @return {Promise<Readonly<Record<string, unknown>>>} Imported module namespace.
+ */
+function importPluginModuleFromCommonJs(
+  specifier: string
+): Promise<Readonly<Record<string, unknown>>> {
+  const dynamicImport = new Function(
+    "specifier",
+    "return import(specifier)"
+  ) as (specifier: string) => Promise<Readonly<Record<string, unknown>>>;
+  return dynamicImport(specifier);
+}
+
 function resolveCommonJsPluginEntry(
   esmEntry: string,
   require: ReturnType<typeof createRequire>
@@ -6265,7 +6284,11 @@ export class PluginLoaderService extends Service {
       try {
         namespace = cjsEntry
           ? requirePluginModule(cjsEntry, require)
-          : await this.loader.loadModule(pathToFileURL(resolved).href);
+          : commonJsHost
+            ? await importPluginModuleFromCommonJs(
+                pathToFileURL(resolved).href
+              )
+            : await this.loader.loadModule(pathToFileURL(resolved).href);
       } catch (error) {
         throw new PluginLoadError(
           `Plugin "${plugin.name}" entry "${entry}" failed to import: ${
