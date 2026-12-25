@@ -94,10 +94,10 @@ describe('DcfHarnessGenUiSvgComponent', () => {
       expect(hasSlot(frame, genuiSvgTheme.frame)).toBe(true);
     });
 
-    it('applies the height as a max-height style and forwards it to the svg cap', () => {
+    it('applies the height only as the svg max-height custom property, never to the figure', () => {
       const sized = mount(VALID_SVG, null, 220);
       const sizedFigure = figureOf(sized) as HTMLElement;
-      expect(sizedFigure.style.maxHeight).toBe('220px');
+      expect(sizedFigure.style.maxHeight).toBe('');
       expect(sizedFigure.style.getPropertyValue('--svg-max-height')).toBe('220px');
       expect(frameOf(sized)!.querySelector('svg')).not.toBeNull();
 

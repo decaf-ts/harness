@@ -5,12 +5,12 @@
 
 /* The sanitized SVG is injected through [innerHTML] and carries style attributes the
  * sanitizer strips, so utilities cannot reach its root; this R7 ::ng-deep exception
- * sizes the drawing and applies the figure's max-height custom property to it. */
+ * sizes the drawing and applies the figure's `--svg-max-height` custom property to it. */
 .dcf-genui-svg ::ng-deep svg {
   display: block;
   max-width: 100%;
   height: auto;
-  /* The figure's max-height does not constrain the painted svg; the same bound reaches it as a
-     custom property so `height` caps the drawing, not only the figure box. */
+  /* The figure carries no height bound of its own, so the custom property is the only cap
+     on the drawing; `height` bounds the svg, never the title above it. */
   max-height: var(--svg-max-height, none);
 }

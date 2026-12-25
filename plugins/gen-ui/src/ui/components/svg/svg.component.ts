@@ -66,11 +66,15 @@ export class DcfHarnessGenUiSvgComponent implements IDecafComponent {
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
-  /** Height bound and the SVG max-height custom property, applied through `ngStyle`. */
+  /**
+   * The drawing's max-height custom property, applied through `ngStyle` on the
+   * figure so the injected `svg` reads it. The figure itself carries no height
+   * bound: it grows with the title and the drawing, whose cap is this property.
+   */
   readonly figureStyle = computed(() => {
     const height = this.height();
     const bound = height === null ? null : `${height}px`;
-    return { "max-height": bound, "--svg-max-height": bound };
+    return { "--svg-max-height": bound };
   });
 
   // The allowlist sanitizer is the security boundary; Angular's bypass is used
