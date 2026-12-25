@@ -38,16 +38,24 @@ const PROTECTED_PLUGIN_PATTERNS = [
   /^(?:@decaf-ts\/)?(?:harness-)?(?:creator|terminal|evals?|audit|sandbox-bwrap|guard|approval(?:-broker)?|secrets?|credentials?|loader)$/i,
 ];
 
-const PROTECTED_PATH_PATTERNS: RegExp[] = [
+/**
+ * @description Paths and folders of the host harness that a proposal may not touch
+ * @summary Each pattern must match at least one file of the repository
+ * (`creator-policy-patterns.test.ts` proves it), so a rename of a protected
+ * file cannot leave the policy guarding a path that does not exist.
+ * @const PROTECTED_PATH_PATTERNS
+ */
+export const PROTECTED_PATH_PATTERNS: RegExp[] = [
   /(^|\/)plugins\/(?:creator|terminal|evals?|audit|sandbox-bwrap)(\/|$)/i,
   /(^|\/)(?:guard|approval|approvals|approval-broker|secrets?|secret-store|credentials?|evaluator|evaluation|evals?|audit|redaction|creator-policy|harness-core|loader|plugin-loader)(\/|\.|$)/i,
   /(^|\/)src\/backend\/core\/tools\/(?:pipeline|SandboxPolicy)\.ts$/i,
-  /(^|\/)src\/backend\/core\/errors\.ts$/i,
+  /(^|\/)src\/shared\/errors\.ts$/i,
   /(^|\/)src\/backend\/plugins\/PluginLoaderService\.ts$/i,
   /(^|\/)src\/backend\/plugins\/types\.ts$/i,
   /(^|\/)src\/backend\/core\/interaction\//i,
   /(^|\/)src\/backend\/core\/credentials\//i,
   /(^|\/)harness-plugin-sdk\//i,
+  /(^|\/)src\/backend\/(?:server|sdk|acp|cli)(\/|\.|$)/i,
 ];
 
 const PROTECTED_IMPORT_PATTERNS: RegExp[] = [
