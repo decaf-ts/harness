@@ -7,6 +7,7 @@ import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import type { HarnessApiClient, HarnessSettingsSection } from '../../services/harness-api.client';
 import { PLUGIN_SETTINGS, findPluginSettings, settingsEntries } from './plugin-settings.registry';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
+import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 
 /** What the server publishes for the terminal plugin, with texts that are not those of the compiled model. */
 const TERMINAL: HarnessSettingsSection = {
@@ -69,6 +70,23 @@ describe('webhooks settings section', () => {
       enabled: true,
       maxBodyBytes: 4096,
     });
+  });
+});
+
+describe('general settings command environment filter', () => {
+  it('edits the list as comma-separated text and sends the list', async () => {
+    const entry = findPluginSettings('general')!.tabs![0];
+    const stored = { ...generalSettingsValues(), commandEnvFilter: ['KEY', 'CUSTOM'] };
+    const saveGeneral = vi.fn(async (patch: Record<string, unknown>) => Object.assign(stored, patch));
+    const values = await entry.load!({ generalSettings: async () => stored } as never);
+    expect(values['commandEnvFilter']).toBe('KEY, CUSTOM');
+    await entry.save!(
+      {} as never,
+      { ...values, commandEnvFilter: 'KEY, OTHER' },
+      { saveGeneral } as never,
+      ['commandEnvFilter']
+    );
+    expect(saveGeneral).toHaveBeenCalledWith({ commandEnvFilter: ['KEY', 'OTHER'] });
   });
 });
 

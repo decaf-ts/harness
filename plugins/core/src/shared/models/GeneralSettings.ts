@@ -9,6 +9,7 @@ import { pk, table } from "@decaf-ts/core";
 import {
   Model,
   type ModelArg,
+  list,
   max,
   maxlength,
   min,
@@ -120,6 +121,16 @@ export class GeneralSettings extends Model {
     options: parseSelectOptions(BUSY_SEND_BEHAVIOURS, { label: "settings.preferences.busySend.options" }),
   })
   busySend!: BusySendBehaviour;
+
+  /** Pieces of environment variable names hidden from commands; empty hides none. */
+  @prop()
+  @list([String])
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.preferences.commandEnvFilter.label",
+    helperText: "settings.preferences.commandEnvFilter.description",
+    type: "text",
+  })
+  commandEnvFilter!: string[];
 
   /** Text size of the application in windows narrower than 1400px, in pixels. */
   @required()

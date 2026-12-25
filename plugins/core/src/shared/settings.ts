@@ -27,6 +27,7 @@ export const DEFAULT_GENERAL_SETTINGS: Readonly<Omit<GeneralSettings, keyof Mode
   language: BROWSER_LANGUAGE,
   workDetail: "standard",
   busySend: "queue",
+  commandEnvFilter: ["KEY", "PASSWORD", "SECRET", "TOKEN"],
   fontSize: 14,
   wideFontSize: 16,
   heroHeadline: "",
@@ -43,6 +44,7 @@ export type GeneralSettingsField =
   | "language"
   | "workDetail"
   | "busySend"
+  | "commandEnvFilter"
   | "fontSize"
   | "wideFontSize"
   | "heroHeadline"
@@ -76,6 +78,7 @@ const READERS: {
     value === BROWSER_LANGUAGE ? "" : oneOf(value, INTERFACE_LANGUAGES, "language", "", refusal),
   workDetail: (value) => oneOf(value, WORK_DETAILS, "workDetail", DEFAULT_GENERAL_SETTINGS.workDetail, refusal),
   busySend: (value) => oneOf(value, BUSY_SEND_BEHAVIOURS, "busySend", DEFAULT_GENERAL_SETTINGS.busySend, refusal),
+  commandEnvFilter,
   fontSize: (value) => pixels(value, "fontSize"),
   wideFontSize: (value) => pixels(value, "wideFontSize"),
   heroHeadline,
@@ -106,6 +109,32 @@ function pixels(value: unknown, field: "fontSize" | "wideFontSize"): number {
     );
   }
   return size;
+}
+
+function commandEnvFilter(value: unknown): string[] {
+  if (value === undefined || value === null) return [...DEFAULT_GENERAL_SETTINGS.commandEnvFilter];
+  if (typeof value === "string") return splitCommandEnvFilter(value);
+  if (!Array.isArray(value)) throw refusal("commandEnvFilter must be a list of names");
+  return value.map((entry) => {
+    if (typeof entry !== "string") throw refusal("commandEnvFilter must be a list of names");
+    return entry.trim();
+  }).filter(Boolean);
+}
+
+function splitCommandEnvFilter(text: string): string[] {
+  return text.split(/[,\n]/).map((entry) => entry.trim()).filter(Boolean);
+}
+
+/**
+ * @description Text of the command environment filter as the settings form shows it
+ * @param {unknown} filter - stored list of names.
+ * @return {string} the names separated by commas.
+ * @function commandEnvFilterText
+ */
+export function commandEnvFilterText(filter: unknown): string {
+  return Array.isArray(filter)
+    ? filter.filter((entry): entry is string => typeof entry === "string").join(", ")
+    : "";
 }
 
 function text(value: unknown, label: string): string {

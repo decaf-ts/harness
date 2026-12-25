@@ -2201,6 +2201,10 @@
           "queue": "Queue",
           "interrupt": "Stop and send"
         }
+      },
+      "commandEnvFilter": {
+        "label": "Environment variables hidden from commands",
+        "description": "Names separated by commas. A variable whose name contains one of these pieces is not given to commands. Leave the list empty to hide none. The harness's own internal variables are always hidden."
       }
     }
   },

@@ -27,6 +27,7 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["wideFontSize", "wideFontSize"],
   ["workDetail", "workDetail"],
   ["busySend", "busySend"],
+  ["commandEnvFilter", "commandEnvFilter"],
 ];
 
 /**

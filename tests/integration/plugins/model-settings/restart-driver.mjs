@@ -153,6 +153,23 @@ if (phase === "save") {
     invalid: (await call("/general-settings", "PUT", { language: "en", fontSize: 99 })).status,
     saved: (await call("/general-settings", "PUT", GENERAL)).status,
   }));
+  await item("generalFilter", async () => {
+    const { childEnvironment } = await import("../../../../lib/esm/backend/core/tools/childEnvironment.js");
+    const source = {
+      PATH: "/bin",
+      HTTPS_PROXY: "http://proxy.test:3128",
+      FAKE_API_KEY: "fake-key",
+      FAKE_TOKEN: "fake-token",
+      HARNESS__X: "fake-internal",
+    };
+    const keys = () => Object.keys(childEnvironment({}, { source })).sort();
+    const before = keys();
+    const saved = (await call("/general-settings", "PUT", { commandEnvFilter: ["FAKE_TOKEN"] })).status;
+    const live = keys();
+    const emptied = (await call("/general-settings", "PUT", { commandEnvFilter: [] })).status;
+    const afterEmpty = keys();
+    return { before, saved, live, emptied, afterEmpty };
+  });
   await item("workspace", async () => ({
     invalid: (await call("/workspace-settings", "PUT", { sidebarActions: "list", workFolder: "/abs" })).status,
     saved: (await call("/workspace-settings", "PUT", WORKSPACE)).status,
@@ -181,6 +198,21 @@ if (phase === "read") {
   await item("skills", async () => (await call("/settings")).body?.values?.skills);
   await item("git", async () => (await call(`${git}/config`)).body?.redactDiff);
   await item("general", async () => (await call("/general-settings")).body);
+  await item("generalFilter", async () => {
+    const { childEnvironment } = await import("../../../../lib/esm/backend/core/tools/childEnvironment.js");
+    const source = {
+      PATH: "/bin",
+      HTTPS_PROXY: "http://proxy.test:3128",
+      FAKE_API_KEY: "fake-key",
+      FAKE_TOKEN: "fake-token",
+      HARNESS__X: "fake-internal",
+    };
+    const answer = (await call("/general-settings")).body;
+    return {
+      stored: answer?.commandEnvFilter,
+      keys: Object.keys(childEnvironment({}, { source })).sort(),
+    };
+  });
   await item("workspace", async () => (await call("/workspace-settings")).body);
   await item("dummy", async () => ({ settings: (await call("/dummy/settings")).body, notes: (await call("/dummy/notes")).body }));
   await item("generated", async () => {
@@ -217,6 +249,21 @@ if (phase === "read") {
 if (phase === "legacy") {
   await item("skills", async () => (await call("/settings")).body?.values?.skills);
   await item("general", async () => (await call("/general-settings")).body);
+  await item("generalFilter", async () => {
+    const { childEnvironment } = await import("../../../../lib/esm/backend/core/tools/childEnvironment.js");
+    const source = {
+      PATH: "/bin",
+      HTTPS_PROXY: "http://proxy.test:3128",
+      FAKE_API_KEY: "fake-key",
+      FAKE_TOKEN: "fake-token",
+      HARNESS__X: "fake-internal",
+    };
+    const answer = (await call("/general-settings")).body;
+    return {
+      stored: answer?.commandEnvFilter,
+      keys: Object.keys(childEnvironment({}, { source })).sort(),
+    };
+  });
   await item("workspace", async () => (await call("/workspace-settings")).body);
   await item("generalAfter", async () => {
     await writeOldGroups({ preferences: { fontSize: 11 }, workspace: { workFolder: "ignored" } });

@@ -7,9 +7,15 @@ import { GeneralSettingsValidationError } from "../../../../plugins/core/src/sha
 import { GeneralSettings } from "../../../../plugins/core/src/shared/models/GeneralSettings";
 import {
   DEFAULT_GENERAL_SETTINGS,
+  commandEnvFilterText,
   generalSettingsPatch,
   generalSettingsValues,
 } from "../../../../plugins/core/src/shared/settings";
+import {
+  DEFAULT_COMMAND_ENV_FILTER,
+  childEnvironment,
+  configureCommandEnvironmentFilter,
+} from "../../../../src/backend/core/tools/childEnvironment";
 import { describe, test, expect, beforeEach, afterEach, beforeAll, vi, type Mock, type MockInstance } from "vitest";
 
 describe("general settings rules", () => {
@@ -25,6 +31,7 @@ describe("general settings rules", () => {
       heroBadge: "",
       harnessName: "",
       appTitle: "",
+      commandEnvFilter: [...DEFAULT_COMMAND_ENV_FILTER],
     });
     expect(generalSettingsPatch({ fontSize: "18", busySend: null, harnessName: "  ", other: 1 })).toEqual({
       fontSize: 18,
@@ -32,6 +39,22 @@ describe("general settings rules", () => {
       harnessName: "",
     });
     expect(generalSettingsPatch({ heroHeadline: "a".repeat(80) }).heroHeadline).toHaveLength(80);
+  });
+
+  test("the command environment filter is a list of names, edited as text", () => {
+    expect(DEFAULT_GENERAL_SETTINGS.commandEnvFilter).toEqual(DEFAULT_COMMAND_ENV_FILTER);
+    expect(commandEnvFilterText(DEFAULT_COMMAND_ENV_FILTER)).toBe("KEY, PASSWORD, SECRET, TOKEN");
+    expect(generalSettingsPatch({ commandEnvFilter: "KEY, Custom , , " })).toEqual({
+      commandEnvFilter: ["KEY", "Custom"],
+    });
+    expect(generalSettingsPatch({ commandEnvFilter: "" })).toEqual({ commandEnvFilter: [] });
+    expect(generalSettingsPatch({ commandEnvFilter: [] })).toEqual({ commandEnvFilter: [] });
+    expect(generalSettingsPatch({ commandEnvFilter: [" ONE ", "", "Tail"] })).toEqual({
+      commandEnvFilter: ["ONE", "Tail"],
+    });
+    // A missing field keeps the default; an emptied one stays empty.
+    expect(generalSettingsValues({}).commandEnvFilter).toEqual([...DEFAULT_COMMAND_ENV_FILTER]);
+    expect(generalSettingsValues({ commandEnvFilter: [] }).commandEnvFilter).toEqual([]);
   });
 
   test.each([
@@ -49,6 +72,8 @@ describe("general settings rules", () => {
     ["heroBadge", 1],
     ["harnessName", 1],
     ["appTitle", 1],
+    ["commandEnvFilter", 42],
+    ["commandEnvFilter", [1]],
   ])("refuses %s = %s and names the field", (field, value) => {
     let error: any;
     try {
@@ -77,6 +102,7 @@ describe("GeneralSettingsService", () => {
     service = new GeneralSettingsService();
   });
   afterEach(async () => {
+    configureCommandEnvironmentFilter(undefined);
     lookup.mockRestore();
     await ModelService.forModel(GeneralSettings).delete("general").catch(() => undefined);
   });
@@ -119,6 +145,52 @@ describe("GeneralSettingsService", () => {
     await expect(service.save({ language: "en", fontSize: 99 })).rejects.toThrow("fontSize");
     expect(await service.get()).toMatchObject({ language: "pt", fontSize: 18 });
   });
+
+  test("an old row without the command filter reads the default, and an emptied list stays empty", async () => {
+    expect((await service.get()).commandEnvFilter).toEqual([...DEFAULT_COMMAND_ENV_FILTER]);
+    await service.save({ commandEnvFilter: [] });
+    expect((await stored()).commandEnvFilter).toEqual([]);
+    expect((await service.get()).commandEnvFilter).toEqual([]);
+    await service.save({ fontSize: 18 });
+    expect((await service.get()).commandEnvFilter).toEqual([]);
+  });
+
+  test("a saved filter is used by the next command without a restart, and the old row means the default", async () => {
+    const applied: Array<readonly string[] | undefined> = [];
+    const apply = (filter: readonly string[] | undefined): void => {
+      applied.push(filter);
+      configureCommandEnvironmentFilter(filter);
+    };
+    const source: NodeJS.ProcessEnv = {
+      PATH: "/usr/bin",
+      FAKE_API_KEY: "fake-key",
+      FAKE_TOKEN: "fake-token",
+      HTTPS_PROXY: "http://proxy.test:3128",
+      HARNESS__X: "fake-internal",
+    };
+    await service.attachCommandEnvironmentFilter(apply);
+    expect(applied.at(-1)).toEqual([...DEFAULT_COMMAND_ENV_FILTER]);
+    expect(childEnvironment({}, { source })).toEqual({
+      PATH: "/usr/bin",
+      HTTPS_PROXY: "http://proxy.test:3128",
+    });
+
+    await service.save({ commandEnvFilter: ["FAKE_TOKEN"] });
+    expect(applied.at(-1)).toEqual(["FAKE_TOKEN"]);
+    expect(childEnvironment({}, { source })).toEqual({
+      PATH: "/usr/bin",
+      FAKE_API_KEY: "fake-key",
+      HTTPS_PROXY: "http://proxy.test:3128",
+    });
+
+    await service.save({ commandEnvFilter: [] });
+    expect(childEnvironment({}, { source })).toEqual({
+      PATH: "/usr/bin",
+      FAKE_API_KEY: "fake-key",
+      FAKE_TOKEN: "fake-token",
+      HTTPS_PROXY: "http://proxy.test:3128",
+    });
+  });
 });
 
 describe("GeneralSettings model", () => {
@@ -152,7 +224,10 @@ describe("GeneralSettings model", () => {
     await ModelService.forModel(GeneralSettings).create(
       new GeneralSettings({ id: "general", ...saved, updatedAt: 1 })
     );
-    expect(await new GeneralSettingsService().get()).toEqual(saved);
+    expect(await new GeneralSettingsService().get()).toEqual({
+      ...saved,
+      commandEnvFilter: [...DEFAULT_COMMAND_ENV_FILTER],
+    });
     await ModelService.forModel(GeneralSettings).delete("general");
   });
 });

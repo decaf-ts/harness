@@ -7,6 +7,7 @@ import type { Type } from "@angular/core";
 import { GeneralSettings } from "../../shared/models/GeneralSettings";
 import {
   DEFAULT_GENERAL_SETTINGS,
+  commandEnvFilterText,
   generalSettingsPatch,
   type GeneralSettingsField,
   type GeneralSettingsValues,
@@ -61,6 +62,7 @@ async function load(api: GeneralSettingsApi): Promise<Record<string, unknown>> {
     ...values,
     sessionPermission: values.sessionPermission || DEFAULT_GENERAL_SETTINGS.sessionPermission,
     language: values.language || DEFAULT_GENERAL_SETTINGS.language,
+    commandEnvFilter: commandEnvFilterText(values.commandEnvFilter),
   };
 }
 
@@ -109,7 +111,7 @@ export const GENERAL_SECTION: {
   icon: "ti-settings",
   tabs: [
     {
-      ...group("general", "preferences", ["sessionPermission", "language", "workDetail", "busySend"]),
+      ...group("general", "preferences", ["sessionPermission", "language", "workDetail", "busySend", "commandEnvFilter"]),
       label: "settings.general.tabs.general",
       blocks: [],
     },

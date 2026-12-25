@@ -2106,6 +2106,10 @@
           "queue": "Colocar na fila",
           "interrupt": "Parar e enviar"
         }
+      },
+      "commandEnvFilter": {
+        "label": "Variáveis de ambiente ocultas dos comandos",
+        "description": "Nomes separados por vírgulas. Uma variável cujo nome contém uma destas partes não é entregue aos comandos. Deixe a lista vazia para não ocultar nenhuma. As variáveis internas do harness ficam sempre ocultas."
       }
     }
   },

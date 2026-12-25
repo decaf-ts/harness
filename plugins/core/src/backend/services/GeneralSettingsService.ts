@@ -14,6 +14,9 @@ import {
   type GeneralSettingsValues,
 } from "../../shared/settings.js";
 
+/** Applies the command environment filter to the builder of child environments. */
+export type CommandEnvFilterApplier = (filter: readonly string[] | undefined) => void;
+
 /** The part of the host settings service this plugin reads. */
 interface HostSettings {
   get(...args: unknown[]): Promise<{ values?: Record<string, unknown> }>;
@@ -31,6 +34,7 @@ interface HostSettings {
 export class GeneralSettingsService extends Service {
   private persistence?: ModelService<GeneralSettings>;
   private writes: Promise<unknown> = Promise.resolve();
+  private applyFilter?: CommandEnvFilterApplier;
 
   constructor() {
     super();
@@ -48,6 +52,25 @@ export class GeneralSettingsService extends Service {
   }
 
   /**
+   * @description Connect the builder filter and apply the stored list now
+   * @summary A missing row, or a row stored before the field existed, applies
+   * {@link DEFAULT_GENERAL_SETTINGS}'s `commandEnvFilter`; an empty saved list
+   * stays empty. Every later save applies its new list on the next command.
+   * @param {CommandEnvFilterApplier} apply - callback that sets the builder filter.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves once the stored filter is applied.
+   */
+  async attachCommandEnvironmentFilter(
+    apply: CommandEnvFilterApplier,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.logCtx(args, "attachCommandEnvironmentFilter", true);
+    const row = await this.row(...args);
+    this.applyFilter = apply;
+    apply(generalSettingsValues(row ?? undefined).commandEnvFilter);
+  }
+
+  /**
    * @description Validate and save some fields; the others keep their value
    * @param {unknown} patch - the fields to change.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -60,8 +83,10 @@ export class GeneralSettingsService extends Service {
     return this.exclusive(async () => {
       const current = await this.ensure(...args);
       const saved = await this.write({ ...generalSettingsValues(current), ...fields }, !!current, ...args);
+      const values = generalSettingsValues(saved);
+      this.applyFilter?.(values.commandEnvFilter);
       log.info("Saved general settings", { fields: Object.keys(fields) });
-      return generalSettingsValues(saved);
+      return values;
     });
   }
 

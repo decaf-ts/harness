@@ -128,6 +128,21 @@ describe("plugin and skill settings are stored as models", () => {
     expect(stored("harness_general_settings")).toBe(true);
   });
 
+  it("general settings: the command environment filter applies live, survives a restart and an empty list stays empty", () => {
+    expect(saved.generalFilter).toEqual({
+      before: ["HTTPS_PROXY", "PATH"],
+      saved: 200,
+      live: ["FAKE_API_KEY", "HTTPS_PROXY", "PATH"],
+      emptied: 200,
+      afterEmpty: ["FAKE_API_KEY", "FAKE_TOKEN", "HTTPS_PROXY", "PATH"],
+    });
+    expect(read.generalFilter).toEqual({
+      stored: [],
+      keys: ["FAKE_API_KEY", "FAKE_TOKEN", "HTTPS_PROXY", "PATH"],
+    });
+    expect(legacy.general.commandEnvFilter).toEqual(["KEY", "PASSWORD", "SECRET", "TOKEN"]);
+  });
+
   it("workspace settings: own table, and the old group is copied into it once", () => {
     // The driver does not list the plugin: it can not be turned off.
     expect(saved.workspace).toEqual({ invalid: 400, saved: 200 });
