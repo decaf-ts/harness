@@ -334,6 +334,11 @@ export async function materializeSourceFiles(
   return meta;
 }
 
+function isInsideRoot(root: string, target: string): boolean {
+  const rel = relative(root, target);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
 /**
  * @description Ensures a target path stays inside a root directory.
  * @summary Resolves the root and target, then rejects a target that escapes the
@@ -348,11 +353,6 @@ export async function materializeSourceFiles(
  * @memberOf module:harness-creator
  * @category Plugins
  */
-function isInsideRoot(root: string, target: string): boolean {
-  const rel = relative(root, target);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
-}
-
 export function ensureInside(
   root: string,
   target: string,

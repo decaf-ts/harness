@@ -22,9 +22,10 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Logging } from "@decaf-ts/logging";
+import { isPathInside } from "../tools/FileSystemService";
 import { HarnessError } from "../../../shared/errors";
 import { isSkillName } from "../../../shared/skills";
 import type {
@@ -97,7 +98,7 @@ async function resolvesInside(
   bases: ReadonlyArray<string | undefined>
 ): Promise<boolean> {
   const real = await realpath(path).catch(() => undefined);
-  return !!real && bases.some((base) => base && real.startsWith(base + sep));
+  return !!real && bases.some((base) => base && isPathInside(base, real));
 }
 
 /** Real paths of the other agents' skill directories that exist. */

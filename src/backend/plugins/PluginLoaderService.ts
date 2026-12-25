@@ -623,10 +623,7 @@ function originalSourcePathForSnapshotFile(
   const resolvedFile = resolve(file);
   let matched: { root: string; sourceRoot: string } | undefined;
   for (const [root, sourceRoot] of snapshotResolutionRoots) {
-    if (
-      resolvedFile === root ||
-      resolvedFile.startsWith(`${root}${sep}`)
-    ) {
+    if (isPathInside(root, resolvedFile)) {
       if (!matched || root.length > matched.root.length) {
         matched = { root, sourceRoot };
       }
@@ -4936,13 +4933,7 @@ export class PluginLoaderService extends Service {
   }
 
   private isInside(root: string, target: string): boolean {
-    const resolvedRoot = resolve(root).replace(/[\\/]+$/, "");
-    const resolvedTarget = resolve(target);
-    return (
-      resolvedTarget === resolvedRoot ||
-      resolvedTarget.startsWith(`${resolvedRoot}/`) ||
-      resolvedTarget.startsWith(`${resolvedRoot}\\`)
-    );
+    return isPathInside(root, target);
   }
 
   private isLocalSpec(spec: string): boolean {

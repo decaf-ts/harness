@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { Service, service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { redactSecrets } from "@decaf-ts/harness-plugin-sdk";
+import { isPathInside } from "../core/tools/FileSystemService";
 import {
   isIgnoredPluginWatchPath,
   type PluginLoaderService,
@@ -64,16 +65,6 @@ function uniqueRoots(values: ReadonlyArray<string>): string[] {
     roots.push(root);
   }
   return roots;
-}
-
-function isPathWithin(root: string, target: string): boolean {
-  const resolvedRoot = resolve(root).replace(/[\\/]+$/, "");
-  const resolvedTarget = resolve(target);
-  return (
-    resolvedTarget === resolvedRoot ||
-    resolvedTarget.startsWith(`${resolvedRoot}/`) ||
-    resolvedTarget.startsWith(`${resolvedRoot}\\`)
-  );
 }
 
 function nearestExistingDirectory(start: string): string | undefined {
@@ -436,7 +427,7 @@ export class PluginWatcherService extends Service {
       }
       if (current === boundary) break;
       const parent = dirname(current);
-      if (parent === current || !isPathWithin(boundary, parent)) break;
+      if (parent === current || !isPathInside(boundary, parent)) break;
       current = parent;
     }
     return undefined;

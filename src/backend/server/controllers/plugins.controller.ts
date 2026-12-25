@@ -1,11 +1,12 @@
 import "reflect-metadata";
 import { Body, Controller, Get, Param, Post, Query, Req, Res } from "@nestjs/common";
 import { readFile, realpath } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { HarnessError } from "../../../shared/errors";
 import { PluginLoaderService } from "../../plugins/PluginLoaderService";
+import { isPathInside } from "../../core/tools/FileSystemService";
 import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
 import type { PluginStatus } from "../../plugins/types";
 import { isLoopbackAddress } from "../auth/remote-method.guard";
@@ -176,7 +177,7 @@ export class PluginsController {
       }
       const root = await realpath(join(match.directory, "theme"));
       const target = await realpath(join(root, file));
-      if (target !== root && !target.startsWith(`${root}${sep}`)) {
+      if (!isPathInside(root, target)) {
         res.status(404).end();
         return;
       }
@@ -352,7 +353,7 @@ async function resolvePluginUiEntry(
   try {
     const root = await realpath(directory);
     const resolved = await realpath(join(root, target));
-    return resolved.startsWith(`${root}${sep}`) ? resolved : undefined;
+    return resolved !== root && isPathInside(root, resolved) ? resolved : undefined;
   } catch {
     return undefined;
   }

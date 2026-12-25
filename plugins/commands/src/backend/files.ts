@@ -17,7 +17,7 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { basename, dirname, join, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { InternalError } from "@decaf-ts/db-decorators";
 import type {
   CustomCommandErrorCode,
@@ -28,6 +28,22 @@ import type {
 export const MAX_COMMAND_BYTES = 100_000;
 /** Deepest folder level scanned below a root. */
 export const MAX_SCAN_DEPTH = 12;
+
+/**
+ * @description Whether a target path equals a root or sits inside it
+ * @summary Compares the resolved paths with the platform path API, so `..`
+ * segments and a sibling whose name starts with the root and a separator cannot
+ * escape the check; a filesystem root of `/` contains every absolute path.
+ * @param {string} root - containing directory.
+ * @param {string} target - path to test.
+ * @return {boolean} true when `target` is `root` or below it.
+ * @function isPathInside
+ * @category Commands
+ */
+export function isPathInside(root: string, target: string): boolean {
+  const rel = relative(resolve(root), resolve(target));
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
 
 /**
  * @description Failure of a custom command operation
@@ -216,7 +232,7 @@ export async function assertInsideWorkspace(
     real = await realpath(probe).catch(() => undefined);
   }
   const base = await realpath(root).catch(() => undefined);
-  if (!real || !base || (real !== base && !real.startsWith(base + sep))) {
+  if (!real || !base || !isPathInside(base, real)) {
     throw new CustomCommandFailure("pathOutsideAllowed");
   }
 }

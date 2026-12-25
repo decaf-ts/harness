@@ -5,7 +5,7 @@
  * keep a repository-keyed layout `<absolute>/<repo-key>/<name>`.
  */
 import { createHash } from "node:crypto";
-import { basename, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { DEFAULT_WORKTREES_PATH } from "../shared/settings.js";
 import { sanitizeWorktreeName } from "../shared/branch-name.js";
 
@@ -68,6 +68,12 @@ export function worktreePathFor(
  * @function isManagedWorktreeOf
  */
 export function isManagedWorktreeOf(dir: string, candidate: string): boolean {
-  if (!candidate.startsWith(dir + sep)) return false;
-  return !candidate.slice(dir.length + 1).includes(sep);
+  const rel = relative(resolve(dir), resolve(candidate));
+  return (
+    rel !== "" &&
+    rel !== ".." &&
+    !rel.startsWith(`..${sep}`) &&
+    !isAbsolute(rel) &&
+    !rel.includes(sep)
+  );
 }

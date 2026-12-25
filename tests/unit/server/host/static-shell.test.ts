@@ -231,3 +231,12 @@ describe("harness static shell service", () => {
     }
   });
 });
+
+describe("static shell root at the filesystem root", () => {
+  it("resolves targets below a root of / instead of refusing them all", () => {
+    expect(resolveStaticTarget("/", "/index.html")).toEqual({
+      target: "/index.html",
+      root: "/",
+    });
+  });
+});

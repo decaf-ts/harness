@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
-import { extname, join, resolve, sep } from "node:path";
+import { extname, join, resolve } from "node:path";
 import { isPathInside } from "../../core/tools/FileSystemService";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { resolveHostConfig } from "./config";
@@ -75,7 +75,7 @@ export function resolveStaticTarget(root: string, requestPath: string): {
   const canonicalRoot = resolve(root);
   const decoded = decodeStaticPath(requestPath);
   const target = resolve(canonicalRoot, `.${decoded}`);
-  if (target !== canonicalRoot && !target.startsWith(canonicalRoot + sep)) {
+  if (!isPathInside(canonicalRoot, target)) {
     throw new HostError(
       "HOST_FORBIDDEN",
       `Static path escapes the configured shell root: ${decoded}`

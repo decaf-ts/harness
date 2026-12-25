@@ -11,7 +11,7 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
-import { dirname, join, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
@@ -219,13 +219,18 @@ async function readOptional(path: string): Promise<string | undefined> {
   }
 }
 
+function isInside(root: string, target: string): boolean {
+  const rel = relative(resolve(root), resolve(target));
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
 /** Refuses a project file whose real location leaves its workspace. */
 async function insideRoot(root: string, path: string): Promise<boolean> {
   const realRoot = await realpath(root);
   for (const candidate of [path, dirname(path)]) {
     try {
       const real = await realpath(candidate);
-      if (real !== realRoot && !real.startsWith(`${realRoot}${sep}`)) return false;
+      if (!isInside(realRoot, real)) return false;
     } catch (error: unknown) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") return false;
     }

@@ -44,6 +44,7 @@ import {
   worktreeRemoveArgv,
 } from "../git-parsers.js";
 import {
+  insideRoot,
   listedWorktrees,
   operationInProgress,
   pathIdentity,
@@ -69,10 +70,10 @@ async function ensureGitignore(
   configuredPath: string
 ): Promise<string | undefined> {
   const target = resolve(root, configuredPath);
-  const rel = relative(root, target);
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+  if (!insideRoot(root, target)) {
     return "worktree path escapes repository; .gitignore was not updated";
   }
+  const rel = relative(root, target);
   const entry =
     "/" +
     rel

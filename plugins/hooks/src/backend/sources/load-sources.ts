@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { readFile as readFileBytes, realpath as resolveRealpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type {
   HookSourceView,
   HooksSettings,
@@ -71,7 +71,8 @@ function formatError(error: unknown): string {
 }
 
 function isInside(root: string, target: string): boolean {
-  return target === root || target.startsWith(`${root}${sep}`);
+  const rel = relative(resolve(root), resolve(target));
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
 /**

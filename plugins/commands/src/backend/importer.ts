@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { lstat, mkdir, realpath, rename, symlink } from "node:fs/promises";
-import { basename, join, sep } from "node:path";
+import { basename, join } from "node:path";
 import {
   normalizeName,
   parseCommandFile,
@@ -16,6 +16,7 @@ import type {
 } from "../shared/index.js";
 import {
   MAX_COMMAND_BYTES,
+  isPathInside,
   readCommandFile,
   walkCommandDir,
   writeAtomic,
@@ -191,7 +192,7 @@ export async function importCommands(
     };
     try {
       const real = await realpath(path);
-      const source = roots.find((entry) => real.startsWith(entry.root + sep));
+      const source = roots.find((entry) => isPathInside(entry.root, real));
       if (!path.endsWith(".md") || !source) {
         done("failed", "pathOutsideAllowed");
         continue;
