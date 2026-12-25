@@ -1757,6 +1757,39 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it.each(['isolation', 'move'])('leaves the focus where the user is typing when the %s ends', async (end) => {
+    const search = document.createElement('input');
+    document.body.appendChild(search);
+    try {
+      textarea().focus();
+      if (end === 'isolation') {
+        page.newSessionIsolating.set(true);
+        await flushAll();
+      }
+      search.focus();
+      if (end === 'isolation') page.newSessionIsolating.set(false);
+      else TestBed.inject(DcfHarnessComposerInsertService).requestFocus();
+      await flushAll();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(document.activeElement).toBe(search);
+    } finally {
+      search.remove();
+    }
+  });
+
+  it('leaves the focus alone when the page is built again while the worktree opens', async () => {
+    page.newSessionIsolating.set(true);
+    fixture.destroy();
+    fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    await flushAll();
+    page.newSessionIsolating.set(false);
+    await flushAll();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('keeps what is written with its conversation, and draws it again after a navigation empties the field', async () => {
     api.history.mockResolvedValue([]);
     page.activeWorkspaceId.set('ws-1');

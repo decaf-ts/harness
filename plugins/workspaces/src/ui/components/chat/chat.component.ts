@@ -235,7 +235,6 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     return inputs;
   }
   constructor() {
-    this.focusAfterIsolation = this.page.newSessionIsolating();
     effect(() => {
       const mode = this.preferences.general().sessionPermission;
       untracked(() => this.page.setNewSessionMode(mode || null));
@@ -246,12 +245,16 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       untracked(() => this.composerInsert.draftScope.set(workspaceId));
     });
     // The composer disables while the worktree is created; its text area loses focus and gets it back.
+    // A page built in the meantime took nothing from the user: only a move asks it for focus, below.
+    let built = false;
     effect(() => {
       const isolating = this.page.newSessionIsolating();
       if (isolating) {
-        this.focusAfterIsolation = true;
+        this.focusAfterIsolation = built;
+        built = true;
         return;
       }
+      built = true;
       if (!this.focusAfterIsolation) return;
       this.focusAfterIsolation = false;
       untracked(() => this.focusComposerWhenReady());
@@ -259,7 +262,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     // A worktree move rebuilds the page; the composer asks for focus once the new one exists.
     effect(() => {
       const request = this.composerInsert.focusRequest();
-      if (!request) return;
+      if (!request || !this.isOpenPage()) return;
       untracked(() => this.focusComposerWhenReady(0, () => this.composerInsert.focusRequest.set(0)));
     });
     this.followConversation();
@@ -268,7 +271,17 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     });
   }
 
-  /** Focuses the composer text area once the form is enabled again. */
+  /** Whether the focus is in the composer or nowhere: a user who works elsewhere keeps it. */
+  private mayFocus(): boolean {
+    const active = document.activeElement;
+    return (
+      !active ||
+      active === document.body ||
+      !!this.elementRef?.nativeElement.querySelector('[data-testid="workspace-composer"]')?.contains(active)
+    );
+  }
+
+  /** Focuses the composer text area once the form is enabled again, unless the user went elsewhere. */
   private focusComposerWhenReady(attempt = 0, focused?: () => void): void {
     if (this.focusTimer) clearTimeout(this.focusTimer);
     this.focusTimer = setTimeout(() => {
@@ -277,7 +290,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
         '[data-testid="chat-composer-input"] textarea'
       );
       if (input && !input.disabled) {
-        input.focus();
+        if (this.mayFocus()) input.focus();
         focused?.();
         return;
       }
@@ -316,7 +329,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
         // Text typed while the first conversation was still being opened belongs to it.
         if (draft || (shown != null && shown !== conversation)) this.write(chat, draft);
         shown = conversation;
-        onCleanup(this.page.registerComposer({ read: () => this.read(chat) }));
+        onCleanup(this.page.registerComposer({ read: () => this.read(chat), mayFocus: () => this.mayFocus() }));
       });
     });
     // The library empties each field when a navigation starts, and the draft would stay without its text.

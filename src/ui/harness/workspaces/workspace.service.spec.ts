@@ -728,6 +728,7 @@ describe('WorkspaceService fork and rewind', () => {
       read() {
         return this.content as never;
       },
+      mayFocus: vi.fn(() => true),
     });
 
     it('keeps a new conversation in its workspace when a slash command comes first', async () => {
@@ -1033,6 +1034,23 @@ describe('WorkspaceService fork and rewind', () => {
         running.mockReturnValue({ id: 2 });
         await service.selectWorkspace('ws-3');
         expect(navigate).toHaveBeenCalledWith(['/workspace', 'ws-3'], { queryParams: {}, onSameUrlNavigation: 'reload' });
+      } finally {
+        dispose();
+      }
+    });
+
+    it('takes the focus after a move only when the user was not working elsewhere', async () => {
+      const { dispose } = setup(provided());
+      try {
+        await service.newSession();
+        TestBed.tick();
+        await ready();
+        service.registerComposer({ ...composer('first'), mayFocus: () => false });
+        await service.sendMessage('first');
+        // Sent: the page of the worktree must not show it again as something still to send.
+        expect(service.takeComposerDraft()).toBeNull();
+        expect(service.activeWorkspaceId()).toBe('ws-2');
+        expect(TestBed.inject(DcfHarnessComposerInsertService).focusRequest()).toBe(0);
       } finally {
         dispose();
       }

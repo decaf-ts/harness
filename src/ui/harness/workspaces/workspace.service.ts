@@ -169,6 +169,8 @@ export interface WorkspaceComposerDraft {
 /** The composer on screen, as the page service reaches it. */
 export interface WorkspaceComposer {
   read(): WorkspaceComposerDraft;
+  /** Whether the keyboard focus is in the composer or nowhere, so taking it disturbs nobody. */
+  mayFocus(): boolean;
 }
 
 /** First message being prepared; `move` is there while its conversation goes to the worktree. */
@@ -1642,6 +1644,8 @@ export class WorkspaceService {
     // A conversation with a tab of its own is not the draft of the workspace, which stays there.
     const draft = this.activeSessionId() === null;
     attempt.move = { from: previousWorkspaceId, to: workspaceId, draft };
+    // The navigation rebuilds the page, so whether the user works elsewhere is only known now.
+    const mayFocus = this.composer?.mayFocus() ?? true;
     this.keepComposerDraft();
     this.activeWorkspaceId.set(workspaceId);
     if (draft) {
@@ -1653,7 +1657,7 @@ export class WorkspaceService {
     this.composerInsert.draftScope.set(workspaceId);
     await this.navigateToRoute(workspaceId, this.activeSessionId());
     const moved = open() && this.activeWorkspaceId() === workspaceId;
-    if (moved) this.composerInsert.requestFocus();
+    if (moved && mayFocus) this.composerInsert.requestFocus();
     return moved;
   }
 
