@@ -6,6 +6,33 @@
 and projects the approval selector and the microphone seat at the end of the composer and the footer
 below it. Its host element keeps its default display, as before the split.
 
+## New conversation row
+
+Before the first message, the chat is empty and the page projects one row into
+`[chatComposerHeader]`, in the strip behind the composer card:
+
+- **Workspace selector** (`workspace-composer-workspace-trigger`): shows the active workspace title
+  and opens a dropdown of `page.workspaces()` above the card; choosing one calls
+  `WorkspaceService.selectWorkspace` (`moveNewConversationToWorkspace`), preserving the draft id,
+  draft map, name draft and draft scope and navigating to the new workspace before the first send.
+- **Branch seat** (`chat-region.footer.branch`): the git plugin's existing branch selector, moved
+  from the old footer into the row; the slot keeps its original name, never copied.
+- **Worktree seat** (`chat-region.composer.worktree`): the git plugin's checkbox
+  `ngx-decaf-harness-git-worktree-toggle`, at the far end of the row; with git off or disabled the
+  seat is empty and the row holds only the workspace selector.
+
+The row is hidden once the conversation has a message; the footer below the composer returns in its
+place. The row and the footer are inside the same `@container` as the composer and use
+`--dcf-chat-width`; the row wraps to two lines on a narrow page without changing the strip overlap.
+
+Worktree choices come from the registered `NewSessionIsolationProvider`
+(`currentNewSessionIsolation`). `WorkspaceService` reads `available` and `defaultEnabled` (`autoIsolate`)
+for the active workspace, keeps the checkbox choice for that conversation only, and on the first
+message isolates through the provider before creating the session when the checkbox is checked.
+While isolating, the composer notice shows the creating status and ignores another send; a failure
+shows the provider's reason in the notice, keeps the draft, sends nothing, and a later unchecked send
+proceeds in the current folder. Without git, or with the plugin off, no worktree choice is offered.
+
 ## Footer
 
 Below the composer one 24 px row with 12 px top margin shows muted 13 px text and 14 px Tabler
@@ -47,9 +74,14 @@ registered as not reading images, the chat says so below the composer and still 
 
 - The workspace chat reads branding through `HarnessPreferencesService` provided by the host app
   (`HARNESS_PREFERENCES_API` bound to `HarnessApiClient`).
-- Do not regress `data-testid="workspace-chat"`, `workspace-composer`, `workspace-footer`,
+- Do not regress `data-testid="workspace-chat"`, `workspace-composer`, `workspace-composer-row`,
+  `workspace-composer-workspace-trigger`, `workspace-composer-workspace-menu`, `workspace-footer`,
   `workspace-footer-folder`, `workspace-footer-branch` and `data-nav-id`; the workspace walks
   select them.
+- `[chatComposerHeader]` and `[chatComposerNotice]` wrappers must stay outside `@if`; put the
+  condition inside them, or Angular stops projecting the node when the condition flips.
+- The strip behind the card uses existing tokens through `color-mix`, no new colour, border or
+  shadow; the focus border belongs to the composer card only.
 - The route-scoped layout rules in `global.scss` depend on the `[data-testid="workspace-chat"]`
   hook; removing it re-enables the library page wrapper's `min-h-screen` padding and page scroll.
 - The live frame sink is registered from `HarnessAgentChatTransport` through

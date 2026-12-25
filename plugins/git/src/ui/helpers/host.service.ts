@@ -12,20 +12,23 @@ import {
   HarnessUiApi,
   WorkspaceService,
   isPluginActive,
-  registerNewSessionTarget,
+  registerNewSessionIsolation,
   requestRightPanelEntry,
 } from "@harness/ui";
+import { TranslateService } from "@ngx-translate/core";
 import { firstValueFrom } from "rxjs";
 import { GIT_DIFF_ID } from "../panels";
 import { GitClient } from "../transport/git.client";
 import type { GitDiffRef, IGitHost } from "../transport/git-host";
-import { autoIsolationTarget } from "./auto-isolation";
+import { autoIsolationProvider } from "./auto-isolation";
 import { diffTabOf } from "./diff-target";
+import { gitErrorMessage } from "./error-copy";
 
 /**
  * @description The host of the git screens, with the actions that need the workspaces
- * @summary Built when the plugin is turned on, in its injector. A new session asks it first, so that
- * `autoIsolate` can open it in a fresh worktree, also before any git screen is loaded.
+ * @summary Built when the plugin is turned on, in its injector. A new conversation asks it for the
+ * worktree choice and its creation, so `autoIsolate` can offer a fresh worktree before any git
+ * screen is loaded.
  * @class DcfHarnessGitHostService
  */
 @Injectable()
@@ -33,17 +36,24 @@ export class DcfHarnessGitHostService implements IGitHost {
   private readonly api = inject(HarnessUiApi);
   private readonly page = inject(WorkspaceService);
   private readonly files = inject(WORKSPACE_FILES_TABS, { optional: true });
+  private readonly translate = inject(TranslateService, { optional: true });
 
   constructor() {
-    const isolate = autoIsolationTarget({
+    const isolation = autoIsolationProvider({
       transport: new GitClient(inject(HARNESS_UI_API_BASE), {
         token: inject(HARNESS_UI_API_TOKEN, { optional: true })?.(),
       }),
       workspacePath: (id) =>
         this.page.workspaces().find((workspace) => workspace.workspaceId === id)?.path,
       createWorkspace: (path) => this.register(path),
+      text: (key, params) => {
+        const translated = this.translate?.instant(key, params);
+        return translated && translated !== key ? translated : key;
+      },
+      errorText: (error) =>
+        gitErrorMessage(error, (key, params) => this.translate?.instant(key, params) ?? key),
     });
-    inject(DestroyRef).onDestroy(registerNewSessionTarget(isolate));
+    inject(DestroyRef).onDestroy(registerNewSessionIsolation(isolation));
   }
 
   /** Absent while the files plugin cannot open a file, so its control is not drawn. */

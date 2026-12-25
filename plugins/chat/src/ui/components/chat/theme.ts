@@ -20,10 +20,13 @@ import { shellResizeBorder } from '@harness/ui';
  */
 export interface IHarnessWorkspaceChatTheme {
   readonly root: string;
+  readonly rootEmpty: string;
   readonly error: string;
   readonly transcriptArea: string;
+  readonly transcriptAreaEmpty: string;
   readonly widthHandles: string;
   readonly conversation: string;
+  readonly conversationEmpty: string;
   readonly messageColumn: string;
   readonly userTurn: string;
   readonly assistantTurn: string;
@@ -52,6 +55,11 @@ export interface IHarnessWorkspaceChatTheme {
   readonly commandError: string;
   readonly empty: string;
   readonly composer: string;
+  readonly composerSettled: string;
+  readonly composerStack: string;
+  readonly composerStrip: string;
+  readonly composerCardWrap: string;
+  readonly composerCardOverlap: string;
   readonly composerCard: string;
   readonly composerPlus: string;
   readonly selectors: string;
@@ -62,10 +70,13 @@ export interface IHarnessWorkspaceChatTheme {
 
 export const harnessWorkspaceChatTheme = {
   root: '@container relative flex h-full min-h-0 w-full flex-col gap-3 overflow-hidden',
+  rootEmpty: '@container relative flex h-full min-h-0 w-full flex-col justify-center gap-4 overflow-hidden',
   error:
     'rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
   transcriptArea: 'relative flex min-h-0 flex-1 flex-col',
+  transcriptAreaEmpty: 'relative flex min-h-0 flex-none flex-col',
   conversation: 'min-h-0 flex-1',
+  conversationEmpty: 'min-h-0',
   // Centred frame around the column; its side borders light up with the handle on that side.
   widthHandles: `pointer-events-none absolute inset-y-0 left-1/2 z-10 -translate-x-1/2 border-x border-transparent ${shellResizeBorder}`,
   messageColumn:
@@ -109,6 +120,12 @@ export const harnessWorkspaceChatTheme = {
     'm-0 whitespace-pre-wrap break-words text-xs leading-[1.55] text-[var(--dcf-harness-color-text-danger)]',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
   composer: '@container flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
+  composerSettled: 'animate-[dcf-chat-composer-settle_180ms_ease-out_both] motion-reduce:animate-none',
+  composerStack: 'relative mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
+  composerStrip:
+    'rounded-[var(--dcf-harness-radius-chat-composer)] bg-[color-mix(in_oklch,var(--dcf-harness-color-bg-elevated)_50%,var(--dcf-harness-bg)_50%)] px-3 pt-2 pb-[var(--dcf-harness-radius-chat-composer)] dark:bg-[color-mix(in_oklch,var(--dcf-harness-color-bg-secondary)_50%,var(--dcf-harness-bg)_50%)]',
+  composerCardWrap: 'relative z-10',
+  composerCardOverlap: '-mt-[var(--dcf-harness-radius-chat-composer)]',
   composerCard: 'mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
   composerPlus:
     'inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-transparent text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
@@ -126,7 +143,7 @@ export const harnessWorkspaceChatTheme = {
  * the secondary surface without shadow in dark.
  */
 export const harnessWorkspaceComposerTheme: Partial<IChatComposerTheme> = {
-  root: 'dcf-chat-composer flex w-full flex-col gap-[6px] rounded-[var(--dcf-harness-radius-chat-composer)] p-3 transition-colors',
+  root: 'dcf-chat-composer flex w-full flex-col gap-[6px] rounded-[var(--dcf-harness-radius-chat-composer)] border border-[var(--dcf-harness-border-1)] p-3 transition-colors focus-within:border-[var(--dcf-harness-alias-border-focus)] focus-within:ring-3 focus-within:ring-[var(--dcf-harness-alias-border-focus)] motion-reduce:transition-none',
   input:
     'block min-h-[72px] max-h-36 w-full resize-none border-0! rounded-none! bg-transparent! p-0! text-base! leading-relaxed text-[var(--dcf-harness-fg)] shadow-none! ring-0! outline-none! focus:border-0! focus:shadow-none! focus:ring-0! focus:outline-none! focus-visible:border-0! focus-visible:shadow-none! focus-visible:ring-0! focus-visible:outline-none! disabled:border-0! disabled:shadow-none! disabled:ring-0! disabled:outline-none! disabled:cursor-not-allowed',
   actions: 'flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1',

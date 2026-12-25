@@ -350,6 +350,7 @@
         "micDisabled": "Entrada de voz (em breve)",
         "send": "Enviar",
         "stop": "Parar",
+        "creatingWorktree": "Criando worktree…",
         "queued": "Mensagem na fila",
         "manageProviders": "Gerenciar provedores",
         "addFavourite": "Adicionar aos favoritos",

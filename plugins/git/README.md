@@ -48,3 +48,11 @@ secrets (`redactDiff`, default true) is a field of the same row, saved through
 the application win), the settings section and, in its injector, the host of the screens (`GIT_HOST`) with the isolation
 of new sessions. The application lists it with `provideHarnessPlugins`; turned off, all of that ends. A file opens
 through `WORKSPACE_FILES_TABS` of the files plugin; without it, or with files off, no "open file" control is drawn.
+
+The new-conversation row above the composer gets the branch seat and the worktree checkbox
+(`ngx-decaf-harness-git-worktree-toggle`, slot `chat-region.composer.worktree`) from this plugin.
+The host registers a `NewSessionIsolationProvider`; `inspect` reports whether the workspace can
+isolate and the `autoIsolate` default, and `isolate` creates and registers the managed worktree
+(base `origin/HEAD` when `autoBaseline` is `default`) or rejects with the reason. The worktree is
+created only when the first message is sent and the checkbox is checked; a failure leaves the
+draft in place and shows the reason. The `+` action creates no worktree on click.

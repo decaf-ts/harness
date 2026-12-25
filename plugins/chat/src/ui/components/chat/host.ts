@@ -17,6 +17,10 @@ import type { AgentChatModel, AgentChatModelFavorite, AgentChatStagedAttachment 
 export interface HarnessChatHost {
   /** Open session, or `null` before the first message. */
   readonly sessionId: Signal<string | null>;
+  /** Whether the open session transcript is being read; keeps the empty layout from flashing. */
+  readonly transcriptLoading: Signal<boolean>;
+  /** Whether the composer is busy preparing the first message (for example creating a worktree). */
+  readonly composerBusy: Signal<boolean>;
   /** Whether the page's part at the end of the composer needs the whole row, as while it records. */
   readonly composerEndExpanded: Signal<boolean>;
   /** Changes when the command catalogue of another place applies, as the workspace of the page does. */

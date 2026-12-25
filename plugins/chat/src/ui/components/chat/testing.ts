@@ -21,6 +21,8 @@ import type { HarnessChatHost } from './host';
 export function fakeHost(fn: typeof Vi.fn) {
   return {
     sessionId: signal<string | null>(null),
+    transcriptLoading: signal(false),
+    composerBusy: signal(false),
     composerEndExpanded: signal(false),
     catalogScope: signal<string | null>(null),
     models: signal<any[]>([]),

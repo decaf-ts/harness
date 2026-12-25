@@ -1,38 +1,58 @@
 /**
  * @module ui/harness/workspaces/workspace-new-session.registry
- * @description Target asked before a new session starts.
- * @summary The git plugin registers a target here to open a new session of a repository in a fresh
- * worktree. `WorkspaceService.newSession` asks the registered target first: a workspace id it
- * resolves starts the session there; anything else (no target, a rejection or an empty answer)
- * keeps the present workspace.
+ * @description Isolation provider asked when the first message of a new conversation starts.
+ * @summary The git plugin registers a provider here to create a fresh managed worktree for a new
+ * session. `WorkspaceService` asks it whether the choice applies to a workspace, its default from
+ * `autoIsolate`, and to create the worktree when the first message is sent with the choice on.
  */
 
-/** Resolves the workspace a new session starts in, or `null`/`undefined` to keep the present one. */
-export type NewSessionTarget = (
-  workspaceId: string
-) => Promise<string | null | undefined>;
+import { signal } from '@angular/core';
 
-let target: NewSessionTarget | null = null;
+/** What the worktree choice of a new conversation looks like for a workspace. */
+export interface NewSessionIsolationInfo {
+  /** Whether a worktree choice applies to the workspace (git is available and the plugin is on). */
+  readonly available: boolean;
+  /** Starting value of the choice from the `autoIsolate` setting. */
+  readonly defaultEnabled: boolean;
+}
+
+/** Provider that inspects and creates the worktree of a new session. */
+export interface NewSessionIsolationProvider {
+  /** Reads whether the choice applies to a workspace and its starting value. */
+  inspect(workspaceId: string): Promise<NewSessionIsolationInfo>;
+  /**
+   * Creates a fresh managed worktree for the workspace, registers it as a workspace and answers
+   * the new workspace id. Rejects with the reason when it cannot be created.
+   */
+  isolate(workspaceId: string): Promise<string>;
+}
+
+const provider = signal<NewSessionIsolationProvider | null>(null);
+
+/** Reactive registration of the isolation provider, so the open conversation reloads its choice. */
+export const newSessionIsolationProvider = provider.asReadonly();
 
 /**
- * @description Registers the target asked when a new session starts
- * @param {NewSessionTarget} next - resolver returning the target workspace id.
- * @returns {() => void} disposer that restores the previous target.
- * @function registerNewSessionTarget
+ * @description Registers the provider asked to isolate a new conversation in a worktree
+ * @param {NewSessionIsolationProvider} next - provider inspecting and creating the worktree.
+ * @returns {() => void} disposer that restores the previous provider.
+ * @function registerNewSessionIsolation
  */
-export function registerNewSessionTarget(next: NewSessionTarget): () => void {
-  const previous = target;
-  target = next;
+export function registerNewSessionIsolation(
+  next: NewSessionIsolationProvider
+): () => void {
+  const previous = provider();
+  provider.set(next);
   return () => {
-    if (target === next) target = previous;
+    if (provider() === next) provider.set(previous);
   };
 }
 
 /**
- * @description Current new-session target, if one is registered
- * @returns {NewSessionTarget | null} the registered target, or `null`.
- * @function currentNewSessionTarget
+ * @description Current new-session isolation provider, if one is registered
+ * @returns {NewSessionIsolationProvider | null} the registered provider, or `null`.
+ * @function currentNewSessionIsolation
  */
-export function currentNewSessionTarget(): NewSessionTarget | null {
-  return target;
+export function currentNewSessionIsolation(): NewSessionIsolationProvider | null {
+  return provider();
 }

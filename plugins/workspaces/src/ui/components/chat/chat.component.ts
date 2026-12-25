@@ -8,9 +8,16 @@
  * @memberOf module:harness-workspaces/ui/components/chat
  */
 import { NgComponentOutlet } from "@angular/common";
-import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, untracked } from "@angular/core";
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from "@angular/core";
 import { Router } from "@angular/router";
-import { DcfIconComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
+import {
+  DcfButtonComponent,
+  DcfDropdownComponent,
+  DcfDropdownItemComponent,
+  DcfIconComponent,
+  DcfTranslatePipe,
+  Dynamic,
+} from "@decaf-ts/for-angular";
 import {
   AgentChatService,
   DcfHarnessChatComponent,
@@ -32,6 +39,7 @@ import {
   workspaceBranchEntry,
   workspaceComposerMicEntry,
   workspaceComposerMicExpanded,
+  workspaceWorktreeEntry,
 } from "@harness/ui";
 import { harnessWorkspaceChatTheme } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
@@ -41,6 +49,9 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
   selector: "ngx-decaf-harness-workspaces-chat",
   standalone: true,
   imports: [
+    DcfButtonComponent,
+    DcfDropdownComponent,
+    DcfDropdownItemComponent,
     DcfHarnessChatComponent,
     DcfHarnessChatMicButtonComponent,
     DcfIconComponent,
@@ -65,10 +76,21 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
   /** Whether a response is running; the approval selector waits for it. */
   protected readonly running = computed(() => this.chat.running());
+  /** Whether the open conversation has no message yet and none is being loaded. */
+  protected readonly isEmptyConversation = computed(
+    () =>
+      !this.page.transcriptLoading() &&
+      this.chat.messages().length === 0 &&
+      !this.running()
+  );
+  /** Whether the workspace selector menu is open. */
+  protected readonly workspaceMenuOpen = signal(false);
 
   /** What the chat reads and calls; every member goes to the workspace of this page. */
   readonly chatHost: HarnessChatHost = {
     sessionId: computed(() => this.page.activeSessionId()),
+    transcriptLoading: computed(() => this.page.transcriptLoading()),
+    composerBusy: this.page.newSessionIsolating,
     composerEndExpanded: computed(() => this.micExpanded()),
     catalogScope: computed(() => this.page.activeWorkspaceId?.() ?? null),
     models: computed(() => this.page.models()),
@@ -151,6 +173,18 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   protected readonly micSeatInputs = computed<Record<string, unknown>>(() =>
     this.seatInputs(this.micSeat()?.entry)
   );
+  /** Worktree-seat entry drawn at the end of the new-conversation row while the git plugin is active. */
+  protected readonly worktreeSeat = computed(() => {
+    const entry = workspaceWorktreeEntry();
+    if (!entry || !isPluginActive(entry.pluginId)) return null;
+    requestComponent(entry);
+    const type = componentOf(entry);
+    return type ? { entry, type } : null;
+  });
+  /** Host inputs forwarded to the worktree-seat component. */
+  protected readonly worktreeSeatInputs = computed<Record<string, unknown>>(() =>
+    this.seatInputs(this.worktreeSeat()?.entry)
+  );
 
   /**
    * Inputs of a slot seat: its static `data` merged with the host values named in `hostInputs`.
@@ -195,6 +229,21 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   /** Opens the providers settings page; the model panel closes before navigating. */
   protected handleManageProviders(): void {
     void this.router.navigateByUrl("/settings/providers");
+  }
+
+  /** Opens or closes the workspace selector of the new-conversation row. */
+  protected handleToggleWorkspaceMenu(): void {
+    this.workspaceMenuOpen.update((open) => !open);
+  }
+
+  /**
+   * Switches the active workspace from the new-conversation row and closes the menu.
+   * @param {string} workspaceId - chosen workspace id.
+   * @return {void}
+   */
+  protected handleSelectWorkspace(workspaceId: string): void {
+    this.workspaceMenuOpen.set(false);
+    void this.page.selectWorkspace(workspaceId);
   }
 
   /**

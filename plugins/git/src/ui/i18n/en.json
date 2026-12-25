@@ -92,7 +92,10 @@
           "worktreeDirty": "The worktree has uncommitted changes or commits that exist only there; they will be lost.",
           "worktreeNotFound": "That worktree was not found (it may already be gone).",
           "worktreeIsMain": "The primary checkout cannot be removed.",
-          "baseRefNotFound": "The base branch or revision does not exist."
+          "baseRefNotFound": "The base branch or revision does not exist.",
+          "worktreeUnavailable": "A worktree cannot be created for this workspace.",
+          "worktreeCreateFailed": "Could not create the worktree: {error}",
+          "worktreeRegisterFailed": "The worktree was created, but its workspace could not be registered: {error}"
         },
         "toast": {
           "switchSuccess": "Switched to branch {branchName}"
@@ -125,6 +128,10 @@
             },
             "deleteBranch": "Also delete the branch",
             "close": "Close"
+          },
+          "toggle": {
+            "label": "Worktree",
+            "description": "Create a new isolated worktree for this conversation when the first message is sent."
           }
         }
       },

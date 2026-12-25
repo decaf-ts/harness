@@ -150,6 +150,7 @@ export class GeneralSettings extends Model {
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.branding.heroHeadline.label",
+    placeholder: "harness.workspace.greeting.title",
     type: "text",
     helperText: "settings.branding.heroHeadline.description",
   })

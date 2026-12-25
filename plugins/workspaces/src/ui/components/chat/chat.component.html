@@ -1,4 +1,82 @@
 <ngx-decaf-harness-chat [host]="chatHost">
+  <div chatComposerHeader class="contents">
+    @if (isEmptyConversation()) {
+      <div [class]="theme.composerRow" data-testid="workspace-composer-row">
+        <div [class]="theme.composerRowStart">
+          @if (page.activeWorkspace(); as workspace) {
+            <div [class]="theme.workspaceSelector">
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [class]="theme.workspaceTriggerHost"
+                [className]="theme.workspaceTrigger"
+                [ariaLabel]="'harness.sessionsList.actions.switchWorkspace.aria' | translate"
+                [ariaExpanded]="workspaceMenuOpen()"
+                [ariaHasPopup]="'menu'"
+                [ariaControls]="'workspace-composer-workspace-menu'"
+                [attr.title]="workspace.title"
+                data-testid="workspace-composer-workspace-trigger"
+                (clickEvent)="handleToggleWorkspaceMenu()"
+              >
+                <span [class]="theme.workspaceFolder" aria-hidden="true">
+                  <ngx-decaf-icon name="folder" [size]="14" aria-hidden="true" />
+                </span>
+                <span [class]="theme.workspaceTitle" data-testid="workspace-composer-workspace-title">{{ workspace.title }}</span>
+                <span [class]="theme.workspaceChevron" aria-hidden="true">
+                  <ngx-decaf-icon name="chevron-down" [size]="12" aria-hidden="true" />
+                </span>
+              </ngx-decaf-button>
+              <ngx-decaf-dropdown
+                id="workspace-composer-workspace-menu"
+                [isOpen]="workspaceMenuOpen()"
+                [ariaLabel]="'harness.sessionsList.actions.switchWorkspace.aria' | translate"
+                [baseClassName]="theme.workspaceMenu"
+                data-testid="workspace-composer-workspace-menu"
+                (closeEvent)="workspaceMenuOpen.set(false)"
+              >
+                @for (option of page.workspaces(); track option.workspaceId) {
+                  <ngx-decaf-dropdown-item
+                    [baseClassName]="theme.workspaceItem"
+                    [checked]="option.workspaceId === workspace.workspaceId"
+                    [ariaLabel]="option.title"
+                    [attr.data-testid]="'workspace-composer-workspace-option-' + option.workspaceId"
+                    (clickEvent)="handleSelectWorkspace(option.workspaceId)"
+                  >
+                    <span [class]="theme.workspaceItemLabel" [attr.title]="option.path">{{ option.title }}</span>
+                    @if (option.workspaceId === workspace.workspaceId) {
+                      <span [class]="theme.workspaceItemCheck" aria-hidden="true">
+                        <ngx-decaf-icon name="check" [size]="14" aria-hidden="true" />
+                      </span>
+                    }
+                  </ngx-decaf-dropdown-item>
+                }
+              </ngx-decaf-dropdown>
+            </div>
+          }
+          @if (branchSeat(); as seat) {
+            <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="branchSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
+          }
+        </div>
+        <div [class]="theme.composerRowEnd">
+          @if (worktreeSeat(); as seat) {
+            <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="worktreeSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
+          }
+        </div>
+      </div>
+    }
+  </div>
+  <div chatComposerNotice class="contents">
+    @if (isEmptyConversation()) {
+      @if (page.newSessionIsolating()) {
+        <p [class]="theme.worktreeStatus" role="status" data-testid="workspace-worktree-status">
+          {{ 'harness.workspace.composer.creatingWorktree' | translate }}
+        </p>
+      }
+      @if (page.newSessionIsolationError(); as message) {
+        <p [class]="theme.worktreeError" role="alert" data-testid="workspace-worktree-error">{{ message }}</p>
+      }
+    }
+  </div>
   <ng-container chatComposerEnd>
     <ngx-decaf-harness-workspace-approval-selector [class.hidden]="micExpanded()" [disabled]="running()" />
     @if (micSeat(); as seat) {
@@ -8,7 +86,7 @@
     }
   </ng-container>
   <ng-container chatFooter>
-  @if (page.activeWorkspace(); as workspace) {
+  @if (!isEmptyConversation() && page.activeWorkspace(); as workspace) {
     <div [class]="theme.footer" data-testid="workspace-footer">
       <span [class]="theme.footerItem" data-testid="workspace-footer-folder">
         <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="folder" [size]="14" /></span>

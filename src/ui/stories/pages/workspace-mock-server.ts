@@ -67,6 +67,7 @@ import {
   type VoiceStatusView,
 } from '@decaf-ts/harness-voice/shared';
 import { type OpenStream, MockServer, json, type MockRoute, type MockRouteContext } from './mock-server';
+import { harnessStoryValue } from '../harness-story-data';
 import {
   closingTurnEvents,
   toolResultEvent,
@@ -369,6 +370,16 @@ export class WorkspaceMockServer extends MockServer {
 
   protected override routes(): MockRoute[] {
     return [
+      {
+        method: 'POST',
+        pattern: /^\/workspaces$/,
+        handler: (_match, context) => {
+          const path = typeof context.body?.path === 'string' && context.body.path.length > 0
+            ? context.body.path
+            : '/workspaces/new';
+          return harnessStoryValue(this.storyApi.createWorkspace({ path }));
+        },
+      },
       ...this.sessionRoutes(),
       ...this.settingsRoutes(),
       ...this.fileRoutes(),

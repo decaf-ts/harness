@@ -1,12 +1,12 @@
-<section [class]="theme.root" [style.--dcf-chat-width]="columnWidth()" data-testid="workspace-chat">
+<section [class]="conversationEmpty() ? theme.rootEmpty : theme.root" [style.--dcf-chat-width]="columnWidth()" data-testid="workspace-chat" [attr.data-empty]="conversationEmpty() ? 'true' : null">
   @if (error(); as message) {
     @if (!errorHasRow()) {
       <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
     }
   }
-  <div [class]="theme.transcriptArea">
+  <div [class]="conversationEmpty() ? theme.transcriptAreaEmpty : theme.transcriptArea">
     <ngx-decaf-harness-chat-conversation
-      [className]="theme.conversation"
+      [className]="conversationEmpty() ? theme.conversationEmpty : theme.conversation"
       [theme]="conversationTheme"
       [messages]="messages()"
       [sessionId]="host().sessionId()"
@@ -15,14 +15,16 @@
       [showEmptyMessage]="false"
       [scrollLabel]="'component.agent.conversation.jump_to_latest'"
     >
-      <div chatConversationEmpty class="mx-auto w-full max-w-2xl">
-        <ngx-decaf-harness-chat-greeting
-          [theme]="greetingTheme"
-          [title]="greetingTitle() || ('harness.workspace.greeting.title' | translate)"
-          [badge]="greetingBadge()"
-          [showMessage]="false"
-        />
-      </div>
+      @if (conversationEmpty()) {
+        <div chatConversationEmpty class="mx-auto w-full max-w-2xl">
+          <ngx-decaf-harness-chat-greeting
+            [theme]="greetingTheme"
+            [title]="greetingTitle() || ('harness.workspace.greeting.title' | translate)"
+            [badge]="greetingBadge()"
+            [showMessage]="false"
+          />
+        </div>
+      }
       <div [class]="theme.messageColumn">
         @for (message of rows(); track message.id) {
           @if (shouldRenderMessage(message)) {
@@ -165,7 +167,7 @@
     }
   </div>
   <div
-    [class]="theme.composer"
+    [class]="theme.composer + (settling() ? ' ' + theme.composerSettled : '')"
     data-testid="workspace-composer"
     (paste)="atFile.handlePaste($event)"
     (keydown)="atFile.handleKeydown($event)"
@@ -267,6 +269,11 @@
         <ngx-decaf-button type="submit" size="small">{{ 'harness.workspace.approval.' + secret + '_save' | translate }}</ngx-decaf-button>
       </form>
     }
+    <div [class]="theme.composerStack">
+      <div [class]="theme.composerStrip" data-testid="workspace-composer-strip" [class.hidden]="!conversationEmpty()">
+        <ng-content select="[chatComposerHeader]" />
+      </div>
+      <div [class]="theme.composerCardWrap + (conversationEmpty() ? ' ' + theme.composerCardOverlap : '')" data-testid="workspace-composer-card">
     <ngx-decaf-harness-chat-composer
       #composer
       [className]="theme.composerCard"
@@ -280,6 +287,7 @@
       [hasAttachments]="attachments().length > 0 || slash.claim() !== null || references().length > 0"
       [clearOnSend]="false"
       [labelOutOfFlow]="true"
+      [disabled]="host().composerBusy()"
       [queueWhileRunning]="true"
       [atFileEnabled]="atFile.atFileEnabled()"
       [slashMenuOpen]="slash.commandMenuOpen()"
@@ -298,6 +306,9 @@
       (slashPick)="slash.handleSlashPick()"
       (slashDismiss)="slash.handleSlashDismiss()"
     >
+      <div chatComposerTop [class.hidden]="!conversationEmpty()">
+        <ng-content select="[chatComposerNotice]" />
+      </div>
       @if (slash.claim(); as activeClaim) {
         <ngx-decaf-harness-chat-command-claim-chip
           chatComposerTop
@@ -377,6 +388,8 @@
         <ng-content select="[chatComposerEnd]" />
       </div>
     </ngx-decaf-harness-chat-composer>
+      </div>
+    </div>
     <ng-content select="[chatFooter]" />
     <div [class]="theme.noProvider" role="status" data-testid="workspace-no-provider">
       @if (host().noProvider()) {

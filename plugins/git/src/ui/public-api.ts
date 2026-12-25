@@ -19,4 +19,5 @@ export { DcfHarnessGitChangesComponent } from "./components/changes/changes.comp
 export * from "./helpers/session-count";
 export * from "./helpers/error-copy";
 export { DcfHarnessGitBranchComponent } from "./components/branch/branch.component";
+export { DcfHarnessGitWorktreeToggleComponent } from "./components/worktree-toggle/worktree-toggle.component";
 export * from "./helpers/auto-isolation";

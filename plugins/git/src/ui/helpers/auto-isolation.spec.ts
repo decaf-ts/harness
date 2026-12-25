@@ -1,38 +1,68 @@
 import { fakeTransport } from "../testing/fake-transport";
-import { autoIsolationTarget } from "./auto-isolation";
+import { autoIsolationProvider } from "./auto-isolation";
 
-describe("autoIsolationTarget", () => {
-  const setup = (autoIsolate = true) => {
+describe("autoIsolationProvider", () => {
+  const setup = (autoIsolate = true, path: string | undefined = "/w") => {
     const transport = fakeTransport();
     transport.config.mockResolvedValue({ autoIsolate, autoBaseline: "current", worktreesHome: "/w/.trees", redactDiff: true });
     const createWorkspace = vi.fn(async () => "w2");
     return {
       transport,
       createWorkspace,
-      target: autoIsolationTarget({ transport, workspacePath: () => "/w", createWorkspace }),
+      provider: autoIsolationProvider({
+        transport,
+        workspacePath: () => path,
+        createWorkspace,
+        text: (key) => key,
+        errorText: (error) => `refused: ${error.code}`,
+      }),
     };
   };
 
-  it("C35 isolates only while the setting is on and the checkout is not one already", async () => {
-    expect(await setup().target("w1")).toBe("w2");
-
-    const off = setup(false);
-    expect(await off.target("w1")).toBeNull();
-    expect(off.transport.addWorktree).not.toHaveBeenCalled();
+  it("inspects whether the choice applies and its default from autoIsolate", async () => {
+    expect(await setup(true).provider.inspect("w1")).toEqual({ available: true, defaultEnabled: true });
+    expect(await setup(false).provider.inspect("w1")).toEqual({ available: true, defaultEnabled: false });
 
     const linked = setup();
     linked.transport.worktrees.mockResolvedValue({
       root: "/w",
       worktrees: [{ path: "/w", branch: "wt/a", head: "a", main: false, current: true, changes: 0 }],
     });
-    expect(await linked.target("w1")).toBeNull();
-    expect(linked.transport.addWorktree).not.toHaveBeenCalled();
+    expect(await linked.provider.inspect("w1")).toEqual({ available: false, defaultEnabled: false });
+
+    const inside = setup(true, "/w/.trees/s-1");
+    expect(await inside.provider.inspect("w1")).toEqual({ available: false, defaultEnabled: false });
+
+    const missing = setup(true);
+    const unknownPath = autoIsolationProvider({
+      transport: missing.transport,
+      workspacePath: () => undefined,
+      createWorkspace: missing.createWorkspace,
+    });
+    expect(await unknownPath.inspect("w1")).toEqual({ available: false, defaultEnabled: false });
   });
 
-  it("C35 removes the worktree when its workspace cannot be registered", async () => {
-    const { target, transport, createWorkspace } = setup();
-    createWorkspace.mockRejectedValue(new Error("refused"));
-    expect(await target("w1")).toBeNull();
+  it("creates the worktree and answers the registered workspace", async () => {
+    const { provider, transport } = setup();
+    expect(await provider.isolate("w1")).toBe("w2");
+    expect(transport.addWorktree).toHaveBeenCalledWith("w1", expect.stringMatching(/^s-/), undefined);
+  });
+
+  it("rejects with the reason when the worktree cannot be created or registered", async () => {
+    const refused = setup();
+    refused.transport.addWorktree.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "base-ref-not-found", message: "missing base" },
+    });
+    await expect(refused.provider.isolate("w1")).rejects.toThrow("refused: base-ref-not-found");
+
+    const { provider, transport, createWorkspace } = setup();
+    createWorkspace.mockRejectedValueOnce(new Error("no workspace"));
+    await expect(provider.isolate("w1")).rejects.toThrow("harness.git.selector.error.worktreeRegisterFailed");
     expect(transport.removeWorktree).toHaveBeenCalledWith("w1", expect.stringContaining("/w/.harness/worktrees/s-"), { acceptLosses: ["uncommitted-files"] });
+
+    const unavailable = setup(true, "/w/.trees/s-1");
+    await expect(unavailable.provider.isolate("w1")).rejects.toThrow("harness.git.selector.error.worktreeUnavailable");
+    expect(unavailable.transport.addWorktree).not.toHaveBeenCalled();
   });
 });

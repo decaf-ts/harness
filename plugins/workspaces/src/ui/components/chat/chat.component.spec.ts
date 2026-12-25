@@ -21,7 +21,7 @@ import { DcfHarnessCommandDirectoryService } from '@decaf-ts/harness-chat/ui';
 import type { AgentChatMessageView } from '@decaf-ts/harness-chat/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActivePlugins } from '@harness/ui';
-import { registerWorkspaceBranchEntry } from '@harness/ui';
+import { registerWorkspaceBranchEntry, registerWorkspaceWorktreeEntry } from '@harness/ui';
 import { registerWorkspaceComposerMicEntry, workspaceComposerMicExpanded } from '@harness/ui';
 import { GENERAL_VALUES } from '../../../../../../src/ui/harness/testing/general-values';
 import { HarnessPreferencesService } from '@harness/ui';
@@ -230,6 +230,14 @@ class TestMicSeatComponent {
   readonly apiBaseUrl = input('');
   readonly apiToken = input<string | undefined>(undefined);
 }
+
+/** Stand-in for the git worktree checkbox of the new-conversation row. */
+@Component({
+  selector: 'ngx-test-worktree-seat',
+  standalone: true,
+  template: `<span data-testid="test-worktree-seat">worktree-seat</span>`,
+})
+class TestWorktreeSeatComponent {}
 
 describe('DcfHarnessWorkspacesChatComponent command plane', () => {
   const EN_JSON = JSON.parse(
@@ -462,7 +470,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
 
   async function flushAll(): Promise<void> {
     await fixture.whenStable();
-    for (let index = 0; index < 4; index += 1) await Promise.resolve();
+    for (let index = 0; index < 12; index += 1) await Promise.resolve();
     fixture.detectChanges();
   }
 
@@ -1082,6 +1090,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     await flushAll();
     expect(transport.expand).toHaveBeenCalledWith('new-session', '/review src "a b"', 'custom.review');
     expect(transport.execute).not.toHaveBeenCalled();
+    expect(toastError.mock.calls).toEqual([]);
     expect(chat.send).toHaveBeenCalledTimes(1);
     expect((chat.send.mock.calls[0] as unknown[])[0]).toBe('Run custom command /review.');
     await flushAll();
@@ -1385,6 +1394,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     typeInto('look');
     pressKey('Enter');
     await flushAll();
+    expect(toastError.mock.calls).toEqual([]);
     expect(chat.send).toHaveBeenCalledWith('look\n\nBLOCK', [], [], expect.anything());
     // The same id, so the panel keeps its page.
     expect(page.activeSessionId()).toBe(draft);
@@ -1560,7 +1570,15 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     page.workspaces.set([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
     page.branch.set('main');
     page.noProvider.set(true);
-    const turn = { usage: { inputTokens: 1200, outputTokens: 30 } };
+    sdkMessages.set([{ id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Started' }] }]);
+    const turn = {
+      turnId: 't1',
+      startedAt: 1,
+      status: 'completed',
+      steps: 1,
+      entries: [],
+      usage: { inputTokens: 1200, outputTokens: 30 },
+    };
     Object.defineProperty(page, 'turns', { value: signal([turn]) });
     const second = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
     second.detectChanges();
@@ -1571,6 +1589,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(text('workspace-footer-turns')).toContain('1');
     expect(text('workspace-footer-input')).toContain('1.2');
     expect(text('workspace-footer-output')).toContain('30');
+    expect(view.querySelector('[data-testid="workspace-composer-row"]')).toBeNull();
     const composer = view.querySelector('[data-testid="chat-composer"] [data-role="end"]') as HTMLElement;
     expect(composer.querySelector('ngx-decaf-harness-workspace-approval-selector')).not.toBeNull();
     expect(composer.querySelector('[data-testid="chat-mic-button"]')).not.toBeNull();
@@ -1579,6 +1598,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     (view.querySelector('[data-testid="workspace-no-provider-settings"] button') as HTMLElement).click();
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/settings/providers');
     second.destroy();
+    sdkMessages.set([]);
     page.workspaces.set([]);
     page.branch.set(null);
     page.noProvider.set(false);
@@ -1595,6 +1615,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     try {
       page.workspaces.set([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
       page.branch.set('main');
+      sdkMessages.set([{ id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Started' }] }]);
       setActivePlugins(['git']);
       fixture.detectChanges();
       expect(root().querySelector('[data-testid="test-branch-seat"]')?.textContent?.trim()).toBe('ws-1');
@@ -1619,10 +1640,83 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       dispose();
       seatRepo.set(true);
       setActivePlugins(null);
+      sdkMessages.set([]);
       page.branch.set(null);
       page.workspaces.set([]);
       page.activeSessionId.set(null);
     }
+  });
+
+  it('draws the new-conversation row with the workspace selector, the branch seat and the worktree seat, and no footer', () => {
+    const disposeBranch = registerWorkspaceBranchEntry({
+      id: 'test.branch',
+      pluginId: 'git',
+      component: TestBranchSeatComponent,
+      hostInputs: ['workspaceId'],
+    });
+    const disposeWorktree = registerWorkspaceWorktreeEntry({
+      id: 'test.worktree',
+      pluginId: 'git',
+      component: TestWorktreeSeatComponent,
+    });
+    try {
+      page.workspaces.set([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
+      setActivePlugins(['git']);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="workspace-composer-row"]')).not.toBeNull();
+      expect(root().querySelector('[data-testid="workspace-composer-workspace-trigger"]')?.textContent).toContain('one');
+      expect(root().querySelector('[data-testid="test-branch-seat"]')?.textContent?.trim()).toBe('ws-1');
+      expect(root().querySelector('[data-testid="test-worktree-seat"]')).not.toBeNull();
+      expect(root().querySelector('[data-testid="workspace-footer"]')).toBeNull();
+    } finally {
+      disposeBranch();
+      disposeWorktree();
+      setActivePlugins(null);
+      page.workspaces.set([]);
+    }
+  });
+
+  it('keeps only the workspace in the new-conversation row while the git plugin is off', () => {
+    const disposeBranch = registerWorkspaceBranchEntry({
+      id: 'test.branch',
+      pluginId: 'git',
+      component: TestBranchSeatComponent,
+      hostInputs: ['workspaceId'],
+    });
+    const disposeWorktree = registerWorkspaceWorktreeEntry({
+      id: 'test.worktree',
+      pluginId: 'git',
+      component: TestWorktreeSeatComponent,
+    });
+    try {
+      page.workspaces.set([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
+      page.branch.set('main');
+      setActivePlugins(['files']);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="workspace-composer-workspace-trigger"]')?.textContent).toContain('one');
+      expect(root().querySelector('[data-testid="test-branch-seat"]')).toBeNull();
+      expect(root().querySelector('[data-testid="test-worktree-seat"]')).toBeNull();
+      expect(root().querySelector('[data-testid="workspace-footer-branch"]')).toBeNull();
+    } finally {
+      disposeBranch();
+      disposeWorktree();
+      setActivePlugins(null);
+      page.branch.set(null);
+      page.workspaces.set([]);
+    }
+  });
+
+  it('says that the worktree is being created and shows why it failed', () => {
+    page.newSessionIsolating.set(true);
+    fixture.detectChanges();
+    expect(root().querySelector('[data-testid="workspace-worktree-status"]')?.textContent).toContain('Creating worktree…');
+
+    page.newSessionIsolating.set(false);
+    page.newSessionIsolationError.set('no disk space');
+    fixture.detectChanges();
+    expect(root().querySelector('[data-testid="workspace-worktree-status"]')).toBeNull();
+    expect(root().querySelector('[data-testid="workspace-worktree-error"]')?.textContent).toContain('no disk space');
+    page.newSessionIsolationError.set(null);
   });
 
   it('C16 the composer shows the voice microphone, or the disabled button without it (C33)', () => {

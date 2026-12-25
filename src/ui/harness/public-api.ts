@@ -300,10 +300,19 @@ export {
 } from "./workspaces/composer-mic.registry";
 export type { WorkspaceComposerMicEntry } from "./workspaces/composer-mic.registry";
 export {
-  currentNewSessionTarget,
-  registerNewSessionTarget,
+  currentNewSessionIsolation,
+  newSessionIsolationProvider,
+  registerNewSessionIsolation,
 } from "./workspaces/workspace-new-session.registry";
-export type { NewSessionTarget } from "./workspaces/workspace-new-session.registry";
+export type {
+  NewSessionIsolationInfo,
+  NewSessionIsolationProvider,
+} from "./workspaces/workspace-new-session.registry";
+export {
+  registerWorkspaceWorktreeEntry,
+  workspaceWorktreeEntry,
+} from "./workspaces/workspace-worktree.registry";
+export type { WorkspaceWorktreeEntry } from "./workspaces/workspace-worktree.registry";
 export type { WorkspaceApprovalMode, WorkspaceTab } from "./workspaces/workspace.service";
 export { sessionTranscript } from "./workspaces/harness-session-transcript";
 export { turnTelemetryByMessage } from "./workspaces/workspace-turn-state";

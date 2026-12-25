@@ -1,14 +1,14 @@
 /**
  * @module harness-workspaces/ui/slots
- * @description The slots of the Workspace page: the tabs of its right panel, the branch seat under the chat, the microphone
- * seat of the composer and its bottom part.
+ * @description The slots of the Workspace page: the tabs of its right panel, the branch and worktree seats of the
+ * new-conversation row, the microphone seat of the composer and its bottom part.
  * @summary Each function hands a panel to the registry its host reads. While the plugin of the panel is off, the right
  * panel keeps its card, with no screen and, of the hooks, only `closed` and `unsaved`, so that closing a tab with unsaved
  * text still asks; the bottom part keeps its name and settings; the
- * branch and microphone seats keep nothing.
+ * branch, worktree and microphone seats keep nothing.
  */
 import type { PanelSlots, PluginPanel } from "@decaf-ts/harness-core/ui/shell";
-import { registerRightPanelEntry, registerWorkspaceBottomEntry, registerWorkspaceBranchEntry, registerWorkspaceComposerMicEntry, type RightPanelEntry } from "@harness/ui";
+import { registerRightPanelEntry, registerWorkspaceBottomEntry, registerWorkspaceBranchEntry, registerWorkspaceComposerMicEntry, registerWorkspaceWorktreeEntry, type RightPanelEntry } from "@harness/ui";
 
 /** The functions of a right panel entry. */
 type PanelHooks = Pick<
@@ -58,6 +58,8 @@ export const WORKSPACE_SLOTS: PanelSlots = {
   "chat-region.footer.branch": (entry) => (entry.injector === null ? undefined : registerWorkspaceBranchEntry(entryOf(entry))),
   "chat-region.composer.microphone": (entry) =>
     entry.injector === null ? undefined : registerWorkspaceComposerMicEntry(entryOf(entry)),
+  "chat-region.composer.worktree": (entry) =>
+    entry.injector === null ? undefined : registerWorkspaceWorktreeEntry(entryOf(entry)),
   "workspace.dock.bottom": (entry) =>
     registerWorkspaceBottomEntry({
       ...entryOf(entry),

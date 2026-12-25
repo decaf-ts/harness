@@ -4,7 +4,7 @@ import {
   HARNESS_UI_API_BASE,
   HarnessUiApi,
   WorkspaceService,
-  currentNewSessionTarget,
+  currentNewSessionIsolation,
   pendingRightPanelRequest,
   setActivePlugins,
 } from "@harness/ui";
@@ -101,7 +101,7 @@ describe("GitPlugin", () => {
     expect((await start()).plugin.host!.openFile).toBeUndefined();
   });
 
-  it("isolates a new session before any git screen is opened, and not while the plugin is off", async () => {
+  it("offers and creates the new-session worktree before any git screen is opened, and removes it while the plugin is off", async () => {
     const answers: Record<string, unknown> = {
       config: { autoIsolate: true, autoBaseline: "current", worktreesHome: "/repo/.trees", redactDiff: true },
       status: { isRepo: true },
@@ -111,20 +111,21 @@ describe("GitPlugin", () => {
     const send = vi.fn(async (url: string) => new Response(JSON.stringify(answers[url.split("/git/")[1].split("?")[0]])));
     vi.stubGlobal("fetch", send);
     const { plugin } = await start();
-    const target = currentNewSessionTarget();
-    expect(await target?.("w1")).toBe("new:/repo/.trees/s-1");
+    const provider = currentNewSessionIsolation();
+    expect(await provider?.inspect("w1")).toEqual({ available: true, defaultEnabled: true });
+    expect(await provider?.isolate("w1")).toBe("new:/repo/.trees/s-1");
     setActivePlugins(["files"]);
     TestBed.tick();
-    expect(currentNewSessionTarget()).toBeNull();
+    expect(currentNewSessionIsolation()).toBeNull();
     setActivePlugins(["files", "git"]);
     TestBed.tick();
     expect(plugin.starts).toBe(2);
-    expect(currentNewSessionTarget()).not.toBeNull();
-    expect(currentNewSessionTarget()).not.toBe(target);
+    expect(currentNewSessionIsolation()).not.toBeNull();
+    expect(currentNewSessionIsolation()).not.toBe(provider);
     // Turned off again, nothing of the first run is left behind it.
     setActivePlugins([]);
     TestBed.tick();
-    expect(currentNewSessionTarget()).toBeNull();
+    expect(currentNewSessionIsolation()).toBeNull();
   });
 
   it("reads the settings with the models of the providers, and sends only the fields of the form", async () => {

@@ -331,6 +331,19 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   constructor() {
     // The box that asks for the token takes the keyboard; the PIN boxes focus the first one themselves.
     effect(() => this.secretInput()?.nativeElement.focus());
+    // A conversation that gains its first message settles the composer at the bottom with a short move.
+    effect(() => {
+      const empty = this.conversationEmpty();
+      const count = this.messages().length;
+      untracked(() => {
+        if (this.previousEmpty === true && !empty && count > 0) this.settleComposer();
+        this.previousEmpty = empty;
+      });
+    });
+    this.destroyRef.onDestroy(() => {
+      if (this.settleTimer) clearTimeout(this.settleTimer);
+      this.settleTimer = undefined;
+    });
     effect(() => {
       const request = this.composerInsert.request();
       const composer = this.composer();
@@ -369,6 +382,17 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   }
   /** Transcript messages; what a failed reply already said is a row of its own. */
   protected readonly messages = computed(() => splitFailedReplies(this.chat.messages()));
+  /** Whether the conversation has no message yet and none is being loaded. */
+  protected readonly conversationEmpty = computed(
+    () =>
+      !this.host().transcriptLoading() &&
+      this.messages().length === 0 &&
+      !this.running()
+  );
+  /** Whether the composer is settling at the bottom after the first message was sent. */
+  protected readonly settling = signal(false);
+  private previousEmpty: boolean | null = null;
+  private settleTimer?: ReturnType<typeof setTimeout>;
   /** Rows on the screen: the messages, with one failure row for each failed turn. */
   protected readonly rows = computed(() => withFailedTurns(this.messages(), this.host().turns(), this.running()));
   /** Ids of the assistant messages that a later user message follows, so there is something to roll back. */
@@ -540,6 +564,15 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   handleDraftChange(value: string): void {
     this.draft.set(value);
   }
+  /** Shows the short settle movement of the composer once. */
+  private settleComposer(): void {
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+    this.settling.set(true);
+    this.settleTimer = setTimeout(() => {
+      this.settleTimer = undefined;
+      this.settling.set(false);
+    }, 220);
+  }
   /** Translates a copy key and fills any remaining single-brace parameters. */
   private translateText(key: string, params?: Record<string, unknown>): string {
     const translated = this.translate?.instant(key, params) ?? key;
@@ -561,6 +594,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
    * @return {Promise<void>}
    */
   async handleSend(message: string, alternate = false): Promise<void> {
+    if (this.host().composerBusy()) return;
     const text = (message ?? "").trim();
     const command = this.slash.route(text);
     if (command) {
@@ -583,6 +617,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
    * goes only when the send succeeds, and only if nothing newer replaced it meanwhile.
    */
   private async sendChatMessage(text: string, interrupt = false): Promise<void> {
+    if (this.host().composerBusy()) return;
     const staged = this.attachments();
     const key = this.host().sessionId() ?? "";
     const sent = this.composerInsert.readReferences(key);

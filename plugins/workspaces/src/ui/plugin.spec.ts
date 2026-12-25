@@ -1,6 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins, registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
-import { rightPanelEntries, setActivePlugins, workspaceBottomEntry, workspaceBranchEntry } from "@harness/ui";
+import { rightPanelEntries, setActivePlugins, workspaceBottomEntry, workspaceBranchEntry, workspaceWorktreeEntry } from "@harness/ui";
 import { provideTranslateService } from "@ngx-translate/core";
 import { getPluginContributions, panel } from "@decaf-ts/ui-decorators/plugin";
 import { afterEach, describe, expect, it } from "vitest";
@@ -26,12 +26,17 @@ class BranchPanel {
   static readonly components = components;
 }
 
+@panel({ id: "x.worktree", pluginId: "x", slot: "chat-region.composer.worktree", component: "Screen" })
+class WorktreePanel {
+  static readonly components = components;
+}
+
 @panel({ id: "x.bottom", pluginId: "x", slot: "workspace.dock.bottom", title: "x.name", component: "Screen" })
 class BottomPanel {
   static readonly components = components;
 }
 
-const PANELS = [TabPanel, TitlePanel, BranchPanel, BottomPanel];
+const PANELS = [TabPanel, TitlePanel, BranchPanel, WorktreePanel, BottomPanel];
 
 describe("WorkspacesPlugin", () => {
   let dispose: (() => void) | undefined;
@@ -53,6 +58,7 @@ describe("WorkspacesPlugin", () => {
     start();
     expect(tab()).toMatchObject({ ...TabPanel.hooks, loadComponent: load, loadTitle, icon: "puzzle", order: 0, settingsKey: "x-settings" });
     expect(workspaceBranchEntry()).toMatchObject({ id: "x.branch", loadComponent: load });
+    expect(workspaceWorktreeEntry()).toMatchObject({ id: "x.worktree", loadComponent: load });
     expect(workspaceBottomEntry()).toMatchObject({ id: "x.bottom", labelKey: "x.name", loadComponent: load });
     TestBed.resetTestingModule();
     expect([tab(), workspaceBranchEntry(), workspaceBottomEntry()]).toEqual([undefined, null, null]);
@@ -64,6 +70,7 @@ describe("WorkspacesPlugin", () => {
     expect(tab()).toMatchObject({ closed: TabPanel.hooks.closed, unsaved: TabPanel.hooks.unsaved, settingsKey: "x-settings" });
     expect([tab()?.loadComponent, tab()?.loadTitle, tab()?.badge]).toEqual([undefined, undefined, undefined]);
     expect(workspaceBranchEntry()).toBeNull();
+    expect(workspaceWorktreeEntry()).toBeNull();
     expect(workspaceBottomEntry()).toMatchObject({ id: "x.bottom", labelKey: "x.name" });
     expect(workspaceBottomEntry()?.loadComponent).toBeUndefined();
     dispose();

@@ -5,13 +5,29 @@
 import { ApplicationRef, Component } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { NgxMenuService } from '@decaf-ts/for-angular';
-import { HARNESS_CHAT_ENGINE, WorkspaceService } from '@harness/ui';
+import { HARNESS_CHAT_ENGINE, HARNESS_WORKSPACE_API, WorkspaceService, setActivePlugins } from '@harness/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appEn from '../../../frontend/src/assets/i18n/en.json';
 import { MockAppComponent, mockAppProviders } from './mock-app';
 import { turnEvents } from './session-fixture';
 import { SESSIONS } from './sessions';
+import { HARNESS_PLUGINS } from '../../../frontend/src/app/plugins/plugins.generated';
+import type { MockRoute } from './mock-server';
 import { WorkspaceMockServer } from './workspace-mock-server';
+
+/** Mock server whose worktree creation fails with a known reason. */
+class FailingWorktreeServer extends WorkspaceMockServer {
+  protected override routes(): MockRoute[] {
+    return [
+      {
+        method: 'POST',
+        pattern: /^\/workspaces\/([^/]+)\/git\/worktree-add$/,
+        handler: () => ({ ok: false, error: { code: 'internal', message: 'disk full' } }),
+      },
+      ...super.routes(),
+    ];
+  }
+}
 
 @Component({
   selector: 'harness-test-host',
@@ -94,6 +110,44 @@ function clearBrowserState(): void {
   localStorage.clear();
 }
 
+function textarea(): HTMLTextAreaElement {
+  return document.querySelector<HTMLTextAreaElement>('[data-testid="chat-composer-input"] textarea')!;
+}
+
+function worktreeCheckbox(): HTMLInputElement | null {
+  return document.querySelector<HTMLInputElement>('[data-testid="git-worktree-checkbox"] input');
+}
+
+async function waitForNewConversation(appRef: ApplicationRef): Promise<WorkspaceService> {
+  const workspaces = appRef.injector.get(WorkspaceService);
+  await vi.waitFor(
+    () => {
+      expect(workspaces.loading()).toBe(false);
+      expect(workspaces.activeWorkspaceId()).toBe('ws-ops');
+      expect(workspaces.draftSessionId()).toBeTruthy();
+      expect(document.querySelector('[data-testid="workspace-composer-row"]')).not.toBeNull();
+      expect(worktreeCheckbox()).not.toBeNull();
+    },
+    { timeout: 15000 }
+  );
+  // Let the initial route navigation settle, as the session helper does.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  return workspaces;
+}
+
+function sendDraft(text: string): void {
+  const input = textarea();
+  input.focus();
+  input.value = text;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+}
+
+async function sessionWorkspaceOf(appRef: ApplicationRef, sessionId: string): Promise<string | undefined> {
+  const sessions = await appRef.injector.get(HARNESS_WORKSPACE_API).listSessions();
+  return sessions.find((session) => session.sessionId === sessionId)?.workspaceId;
+}
+
 describe('mock application', () => {
   let appRef: ApplicationRef | null = null;
   let host: Element | null = null;
@@ -104,6 +158,7 @@ describe('mock application', () => {
     host?.remove();
     host = null;
     clearBrowserState();
+    setActivePlugins(null);
     vi.unstubAllGlobals();
   });
 
@@ -457,6 +512,130 @@ describe('mock application', () => {
         expect(document.querySelector('ngx-decaf-harness-chat-greeting')).not.toBeNull();
         expect(document.querySelectorAll('[data-nav-id]')).toHaveLength(0);
         expect(document.querySelector('[data-testid="chat-composer-input"] textarea')).not.toBeNull();
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('centres the greeting and composer of a new conversation, with the workspace, branch and worktree row and no footer', async () => {
+    ({ appRef, host } = await mount());
+    const workspaces = await waitForNewConversation(appRef);
+    const chat = document.querySelector<HTMLElement>('[data-testid="workspace-chat"]')!;
+    expect(chat.getAttribute('data-empty')).toBe('true');
+    expect(chat.querySelector('ngx-decaf-harness-chat-greeting')?.textContent).toContain('What do you want to work on?');
+    const row = document.querySelector<HTMLElement>('[data-testid="workspace-composer-row"]')!;
+    const strip = document.querySelector<HTMLElement>('[data-testid="workspace-composer-strip"]')!;
+    const card = document.querySelector<HTMLElement>('[data-testid="workspace-composer-card"]')!;
+    expect(strip.contains(row)).toBe(true);
+    expect(strip.classList.contains('hidden')).toBe(false);
+    expect(strip.className).toContain('color-mix');
+    expect(card.contains(row)).toBe(false);
+    expect(row.querySelector('[data-testid="workspace-composer-workspace-title"]')?.textContent?.trim()).toBe('Ops Hub');
+    expect(row.querySelector('[data-testid="git-branch-trigger"]')?.textContent).toContain('main');
+    expect(worktreeCheckbox()!.checked).toBe(false);
+    expect(document.querySelector('[data-testid="workspace-footer"]')).toBeNull();
+    expect(workspaces.newSessionIsolate()).toBe(false);
+  });
+
+  it('moves the composer to the bottom, brings the footer back and removes the row on the first message', async () => {
+    ({ appRef, host } = await mount());
+    await waitForNewConversation(appRef);
+    const input = textarea();
+    sendDraft('first message');
+    await vi.waitFor(
+      () => {
+        expect(document.querySelector('[data-testid="workspace-chat"]')?.getAttribute('data-empty')).toBeNull();
+        expect(document.querySelector('[data-testid="workspace-footer"]')).not.toBeNull();
+        expect(document.querySelector('[data-testid="workspace-composer-row"]')).toBeNull();
+        expect(document.querySelector('ngx-decaf-harness-chat-greeting')).toBeNull();
+      },
+      { timeout: 15000 }
+    );
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('creates the worktree on the first message when the checkbox is on and starts the session in it', async () => {
+    ({ appRef, host } = await mount());
+    const workspaces = await waitForNewConversation(appRef);
+    const checkbox = worktreeCheckbox()!;
+    checkbox.click();
+    await vi.waitFor(() => expect(workspaces.newSessionIsolate()).toBe(true));
+    sendDraft('start in a worktree');
+    await vi.waitFor(
+      () => {
+        expect(workspaces.activeWorkspaceId()).not.toBe('ws-ops');
+      },
+      { timeout: 15000 }
+    );
+    const activeId = workspaces.activeWorkspaceId()!;
+    const created = workspaces.workspaces().find((workspace) => workspace.workspaceId === activeId);
+    expect(created?.path).toContain('/tmp/harness-worktrees/');
+    await vi.waitFor(
+      async () => {
+        const sessionId = workspaces.activeSessionId();
+        expect(sessionId).toBeTruthy();
+        expect(await sessionWorkspaceOf(appRef!, sessionId!)).toBe(activeId);
+      },
+      { timeout: 15000 }
+    );
+  });
+
+  it('keeps the first message in the present workspace when the worktree checkbox is off', async () => {
+    ({ appRef, host } = await mount());
+    const workspaces = await waitForNewConversation(appRef);
+    expect(worktreeCheckbox()!.checked).toBe(false);
+    sendDraft('stay here');
+    await vi.waitFor(() => expect(workspaces.activeSessionId()).toBeTruthy(), { timeout: 15000 });
+    expect(workspaces.activeWorkspaceId()).toBe('ws-ops');
+    expect(await sessionWorkspaceOf(appRef, workspaces.activeSessionId()!)).toBe('ws-ops');
+  });
+
+  it('shows why the worktree failed, keeps the draft and sends nothing', async () => {
+    ({ appRef, host } = await mount(FailingWorktreeServer));
+    const workspaces = await waitForNewConversation(appRef);
+    worktreeCheckbox()!.click();
+    await vi.waitFor(() => expect(workspaces.newSessionIsolate()).toBe(true));
+    sendDraft('keep this draft');
+    await vi.waitFor(
+      () => {
+        expect(document.querySelector('[data-testid="workspace-worktree-error"]')?.textContent).toContain('disk full');
+      },
+      { timeout: 15000 }
+    );
+    expect(textarea().value).toBe('keep this draft');
+    expect(workspaces.activeWorkspaceId()).toBe('ws-ops');
+    expect(workspaces.activeSessionId()).toBeNull();
+    expect(document.querySelector('[data-role="user"]')).toBeNull();
+    expect(appRef.injector.get(HARNESS_CHAT_ENGINE).running()).toBe(false);
+  });
+
+  it('keeps only the workspace in the new-conversation row while the git plugin is off', async () => {
+    ({ appRef, host } = await mount());
+    await waitForNewConversation(appRef);
+    setActivePlugins(HARNESS_PLUGINS.map(({ id }) => id).filter((id) => id !== 'git'));
+    await vi.waitFor(
+      () => {
+        expect(worktreeCheckbox()).toBeNull();
+        expect(document.querySelector('[data-testid="git-branch-trigger"]')).toBeNull();
+      },
+      { timeout: 15000 }
+    );
+    const row = document.querySelector<HTMLElement>('[data-testid="workspace-composer-row"]')!;
+    expect(row.querySelector('[data-testid="workspace-composer-workspace-title"]')?.textContent?.trim()).toBe('Ops Hub');
+    expect(row.querySelector('[data-testid="workspace-footer"]')).toBeNull();
+  });
+
+  it('opens a conversation with history without the empty layout', async () => {
+    ({ appRef, host } = await mount());
+    await waitForNewConversation(appRef);
+    await openSalesReport(appRef);
+    await vi.waitFor(
+      () => {
+        expect(document.querySelector('[data-testid="workspace-chat"]')?.getAttribute('data-empty')).toBeNull();
+        expect(document.querySelector('ngx-decaf-harness-chat-greeting')).toBeNull();
+        expect(document.querySelector('[data-testid="workspace-footer"]')).not.toBeNull();
+        expect(document.querySelector('[data-testid="workspace-composer-row"]')).toBeNull();
+        expect(document.querySelectorAll('[data-nav-id]').length).toBeGreaterThan(0);
       },
       { timeout: 15000 }
     );

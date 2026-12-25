@@ -14,7 +14,7 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   one, with its model, stays after a disable: `registerAlways`),
   the `/git-preview/*` route and the `git_worktree` tool.
 - `src/ui/` holds the Angular screens (branch selector with its dialogs,
-  Changes tab with its Git and Session sides, diff preview) and the transport,
+  worktree toggle for a new conversation, Changes tab with its Git and Session sides, diff preview) and the transport,
   whose change stream is one per browser and connects again after it closes. A
   late answer of a workspace or checkout left behind is dropped, and a
   destructive action checks the branch again after its question. It imports only
@@ -26,7 +26,10 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
 - Texts live in `src/ui/i18n/{en,pt}.json`, the same keys in both; a text of the application wins.
 - `DEFAULT_GIT_SETTINGS` holds every default of the row. `normalizeGitSettings` answers only the fields of the
   plugin configuration: `id`, `enabled` and `redactDiff` are never set
-  through `PUT /git/settings` nor `POST /plugins/git/config`.
+  through `PUT /git/settings` nor `POST /plugins/git/config`. New sessions isolate
+  only from the first message, through the registered `NewSessionIsolationProvider`;
+  the checkbox in the new-conversation row follows `autoIsolate` and lasts for that
+  conversation only.
 - Every git command runs through `GitRunner`: no shell, the limits of the
   plugin contracts, inherited `GIT_*` variables removed, read commands without
   repository hooks, external diff or text conversion.

@@ -19,15 +19,23 @@ application provides with `provideHarnessChat`.
 
 ## Places for the page
 
+- `[chatComposerHeader]`: the strip behind the composer card, above it (the new-conversation workspace, branch and worktree row).
+- `[chatComposerNotice]`: inside the composer card, above the prompt (worktree status and error).
 - `[chatComposerEnd]`: end of the composer (approval selector, microphone).
 - `[chatFooter]`: below the composer.
 
 ```html
 <ngx-decaf-harness-chat [host]="chatHost">
+  <div chatComposerHeader class="contents">...</div>
+  <div chatComposerNotice class="contents">...</div>
   <ng-container chatComposerEnd>...</ng-container>
   <ng-container chatFooter>...</ng-container>
 </ngx-decaf-harness-chat>
 ```
+
+Keep the projected wrappers outside `@if`: an Angular projected node inside a conditional does not
+reach the matching `ng-content` when the condition flips. Put the condition inside a stable
+wrapper.
 
 The host element is `display: contents`: the section fills the container of the page, which gives it its height.
 
@@ -45,6 +53,21 @@ The sections below that name the server or the workspace service describe what t
 
 ## Layout
 
+- A conversation without messages (`host.transcriptLoading()` finished and no rendered message)
+  centres the greeting and the composer stack in the chat region (`rootEmpty`, `justify-center`);
+  the greeting renders only in that state, and the page hides its footer row. When the first
+  message is sent the composer settles to its usual bottom place with a short
+  `dcf-chat-composer-settle` motion (none under `prefers-reduced-motion`), the page brings back
+  its footer and removes the composer strip; the prompt keeps focus. An opening conversation whose
+  transcript is still loading renders no empty layout, so an existing conversation does not flash.
+- The composer stack (`composerStack`) keeps the strip and the card at the same width. The strip
+  (`composerStrip`) is the surface behind the card: existing tokens mixed with `color-mix` (no new
+  colour), rounded with the composer radius, no border and no shadow. The card wrapper overlaps it
+  by `composerCardOverlap` (`-mt-[var(--dcf-harness-radius-chat-composer)]`, one badge radius) and
+  paints the card (`composerCard` / `harnessWorkspaceComposerTheme.root`) with its own surface,
+  border and four rounded corners in front. The strip shows behind the top corners; the card's
+  focus border and ring cover only the card. The strip holds only the page's row; a wrapped row
+  grows the strip and the card stays below it with the same overlap.
 - The root is a `@container` flex column that fills its parent (`h-full min-h-0`); the viewport
   subtraction was removed. The workspace route's page wrapper is height-constrained in
   `src/frontend/src/global.scss` (scoped by the chat root) so `ion-content` does not scroll and

@@ -1,0 +1,22 @@
+@if (visible()) {
+  <div [class]="theme.root" data-testid="git-worktree-toggle">
+    <ngx-decaf-checkbox
+      [name]="inputId()"
+      [for]="inputId()"
+      [checked]="checked()"
+      [disabled]="busy()"
+      [label]="'harness.git.selector.worktree.toggle.label' | translate"
+      [translatable]="false"
+      [ariaDescribedBy]="descriptionId()"
+      data-testid="git-worktree-checkbox"
+      (changeEvent)="handleChange($event)"
+    ></ngx-decaf-checkbox>
+    <span
+      [id]="descriptionId()"
+      [class]="theme.description"
+      data-testid="git-worktree-description"
+    >
+      {{ "harness.git.selector.worktree.toggle.description" | translate }}
+    </span>
+  </div>
+}

@@ -12,7 +12,7 @@ import { HARNESS_CHAT_ENGINE } from './chat-engine';
 import { GenuiActionEvents } from './genui-action-events';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
-import { registerNewSessionTarget } from './workspace-new-session.registry';
+import { registerNewSessionIsolation } from './workspace-new-session.registry';
 import { WorkspaceService } from './workspace.service';
 import { mergeActionTranscript, mergeCommandTranscript, sessionTranscript } from './harness-session-transcript';
 import type { HarnessChatEngine } from './chat-engine';
@@ -388,27 +388,83 @@ describe('WorkspaceService fork and rewind', () => {
     expect(service.draftSessionId()).toBe(draft);
   });
 
-  it('C35 a new session is isolated by the setting', async () => {
+  it('C35 isolates a new conversation into a worktree only when its first message is sent', async () => {
     api.listWorkspaces.mockResolvedValue([
       { workspaceId: 'ws-1', title: 'one', path: '/w' },
       { workspaceId: 'ws-2', title: 'two', path: '/w/wt' },
     ]);
-    const target = vi.fn<(id: string) => Promise<string | null>>();
-    const dispose = registerNewSessionTarget(target);
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE) as unknown as { send: ReturnType<typeof vi.fn> };
+    chat.send = vi.fn().mockResolvedValue(undefined);
+    const provider = {
+      inspect: vi.fn(async () => ({ available: true, defaultEnabled: true })),
+      isolate: vi.fn(async () => 'ws-2'),
+    };
+    const dispose = registerNewSessionIsolation(provider);
     try {
-      target.mockResolvedValueOnce(null);
       await service.newSession();
-      expect(service.activeWorkspaceId()).toBe('ws-1');
-      target.mockRejectedValueOnce(new Error('no worktree'));
-      await service.newSession();
-      expect(service.activeWorkspaceId()).toBe('ws-1');
-      target.mockResolvedValueOnce('ws-2');
-      await service.newSession();
-      expect(target).toHaveBeenLastCalledWith('ws-1');
+      TestBed.tick();
+      expect(provider.isolate).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(service.newSessionIsolationAvailable()).toBe(true));
+      expect(service.newSessionIsolate()).toBe(true);
+
+      await service.sendMessage('first');
+      expect(provider.isolate).toHaveBeenCalledWith('ws-1');
       expect(service.activeWorkspaceId()).toBe('ws-2');
+      expect(chat.send).toHaveBeenCalledWith('first', [], [], undefined);
       expect(navigate).toHaveBeenLastCalledWith(['/workspace', 'ws-2'], {
         queryParams: { sessionId: service.activeSessionId() },
       });
+    } finally {
+      dispose();
+    }
+  });
+
+  it('C35 leaves the first message in the present workspace when the worktree choice is off', async () => {
+    api.listWorkspaces.mockResolvedValue([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE) as unknown as { send: ReturnType<typeof vi.fn> };
+    chat.send = vi.fn().mockResolvedValue(undefined);
+    const provider = {
+      inspect: vi.fn(async () => ({ available: true, defaultEnabled: false })),
+      isolate: vi.fn(async () => 'ws-2'),
+    };
+    const dispose = registerNewSessionIsolation(provider);
+    try {
+      await service.newSession();
+      TestBed.tick();
+      await vi.waitFor(() => expect(service.newSessionIsolationAvailable()).toBe(true));
+      expect(service.newSessionIsolate()).toBe(false);
+      await service.sendMessage('first');
+      expect(provider.isolate).not.toHaveBeenCalled();
+      expect(service.activeWorkspaceId()).toBe('ws-1');
+    } finally {
+      dispose();
+    }
+  });
+
+  it('C35 keeps the draft and says why when the worktree cannot be created', async () => {
+    api.listWorkspaces.mockResolvedValue([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE) as unknown as { send: ReturnType<typeof vi.fn> };
+    chat.send = vi.fn().mockResolvedValue(undefined);
+    const provider = {
+      inspect: vi.fn(async () => ({ available: true, defaultEnabled: true })),
+      isolate: vi.fn(async () => {
+        throw new Error('no disk space');
+      }),
+    };
+    const dispose = registerNewSessionIsolation(provider);
+    try {
+      await service.newSession();
+      TestBed.tick();
+      await vi.waitFor(() => expect(service.newSessionIsolationAvailable()).toBe(true));
+      await expect(service.sendMessage('first')).rejects.toThrow('no disk space');
+      expect(service.newSessionIsolationError()).toBe('no disk space');
+      expect(service.activeWorkspaceId()).toBe('ws-1');
+      expect(chat.send).not.toHaveBeenCalled();
+
+      service.setNewSessionIsolate(false);
+      await service.sendMessage('first');
+      expect(provider.isolate).toHaveBeenCalledTimes(1);
+      expect(chat.send).toHaveBeenCalledWith('first', [], [], undefined);
     } finally {
       dispose();
     }

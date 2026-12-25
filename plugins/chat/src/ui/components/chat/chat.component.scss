@@ -4,3 +4,14 @@
 [data-slot='command-input'] {
   font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 }
+
+@keyframes dcf-chat-composer-settle {
+  from {
+    transform: translateY(-14px);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

@@ -886,6 +886,62 @@ describe('DcfHarnessChatComponent with any host', () => {
     localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
   });
 
+  it('centres the greeting and the composer on an empty conversation, and moves the composer on the first message', async () => {
+    const chatRoot = () => root().querySelector('[data-testid="workspace-chat"]') as HTMLElement;
+    expect(chatRoot().getAttribute('data-empty')).toBe('true');
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')).not.toBeNull();
+    const input = chat.textarea();
+    input.focus();
+    expect(document.activeElement).toBe(input);
+
+    chat.sdkMessages.set([{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'hello' }] }]);
+    await chat.flush();
+    expect(chatRoot().getAttribute('data-empty')).toBeNull();
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')).toBeNull();
+    const composer = root().querySelector('[data-testid="workspace-composer"]') as HTMLElement;
+    expect(composer.className).toContain('dcf-chat-composer-settle');
+    expect(document.activeElement).toBe(chat.textarea());
+  });
+
+  it('does not flash the empty layout while a session transcript is loaded', async () => {
+    chat.host.transcriptLoading.set(true);
+    await chat.flush();
+    expect((root().querySelector('[data-testid="workspace-chat"]') as HTMLElement).getAttribute('data-empty')).toBeNull();
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')).toBeNull();
+
+    chat.sdkMessages.set([{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'history' }] }]);
+    chat.host.transcriptLoading.set(false);
+    await chat.flush();
+    expect((root().querySelector('[data-testid="workspace-chat"]') as HTMLElement).getAttribute('data-empty')).toBeNull();
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')).toBeNull();
+    expect(root().textContent).toContain('history');
+  });
+
+  it('blocks a second send while the host prepares the first message', async () => {
+    chat.host.composerBusy.set(true);
+    await chat.flush();
+    const send = root().querySelector('[data-action="send"] button') as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    chat.type('hello');
+    chat.key('Enter');
+    await chat.flush();
+    expect(chat.host.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('follows the hero headline and badge preferences at once, with the translated default when empty', async () => {
+    const preferences = TestBed.inject(HarnessPreferencesService) as unknown as {
+      branding: ReturnType<typeof signal<{ heroHeadline: string; heroBadge: string }>>;
+    };
+    preferences.branding.set({ heroHeadline: 'Ship it', heroBadge: 'Beta' });
+    await chat.flush();
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')?.textContent).toContain('Ship it');
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')?.textContent).toContain('Beta');
+
+    preferences.branding.set({ heroHeadline: '', heroBadge: '' });
+    await chat.flush();
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')?.textContent).toContain('What do you want to work on?');
+  });
+
   it.each([
     ['900', '900px'],
     ['abc', ''],
@@ -928,7 +984,12 @@ describe('DcfHarnessChatComponent composer reference', () => {
     store.writeReference('session-1', reference);
     component = TestBed.runInInjectionContext(() =>
       Object.assign(new DcfHarnessChatComponent(), {
-        host: () => ({ ...page, sessionId: page.activeSessionId }),
+        host: () => ({
+          ...page,
+          sessionId: page.activeSessionId,
+          transcriptLoading: signal(false),
+          composerBusy: signal(false),
+        }),
       })
     );
   });

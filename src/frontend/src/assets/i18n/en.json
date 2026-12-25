@@ -350,6 +350,7 @@
         "micDisabled": "Voice input (coming soon)",
         "send": "Send",
         "stop": "Stop",
+        "creatingWorktree": "Creating worktree…",
         "queued": "Queued message",
         "manageProviders": "Manage providers",
         "addFavourite": "Add to favourites",

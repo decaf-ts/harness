@@ -240,6 +240,9 @@ describe('settings form save', () => {
       expect(item.querySelectorAll('ngx-decaf-label, .dcf-input-helper')).toHaveLength(0);
       expect(item.querySelector('input')!.getAttribute('aria-labelledby')).toBe(label.id);
     }
+    expect(
+      root().querySelector('[data-name="heroHeadline"] input')!.getAttribute('placeholder')
+    ).toContain('harness.workspace.greeting.title');
   });
 
   it('draws and saves the browser settings, whose fields are declared with the settings item', async () => {

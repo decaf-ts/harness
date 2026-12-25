@@ -85,5 +85,20 @@ export class GitBranchPanel {
   };
 }
 
+/** The worktree checkbox of a new conversation. */
+@panel({
+  id: "git.worktree.toggle",
+  pluginId: "git",
+  slot: "chat-region.composer.worktree",
+  title: "harness.git.selector.worktree.toggle.label",
+  component: "DcfHarnessGitWorktreeToggleComponent",
+})
+export class GitWorktreeTogglePanel {
+  static readonly components = {
+    DcfHarnessGitWorktreeToggleComponent: () =>
+      import("./components/worktree-toggle/worktree-toggle.component").then((m) => m.DcfHarnessGitWorktreeToggleComponent),
+  };
+}
+
 /** What `GitPlugin` lists. */
-export const GIT_PANELS = [GitChangesPanel, GitChangesTitlePanel, GitDiffPanel, GitBranchPanel] as const;
+export const GIT_PANELS = [GitChangesPanel, GitChangesTitlePanel, GitDiffPanel, GitBranchPanel, GitWorktreeTogglePanel] as const;
