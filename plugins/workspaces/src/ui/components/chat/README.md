@@ -13,8 +13,10 @@ Before the first message, the chat is empty and the page projects one row into
 
 - **Workspace selector** (`workspace-composer-workspace-trigger`): shows the active workspace title
   and opens a dropdown of `page.workspaces()` above the card; choosing one calls
-  `WorkspaceService.selectWorkspace` (`moveNewConversationToWorkspace`), preserving the draft id,
-  draft map, name draft and draft scope and navigating to the new workspace before the first send.
+  `WorkspaceService.selectWorkspace`, which starts the selected workspace's empty conversation and
+  clears the text written in the previous one (the owner's build does the same; switching back does
+  not restore it). An explicit workspace switch is different from the worktree move of the first
+  send, which keeps the draft id, draft map, name draft and draft scope.
 - **Branch seat** (`chat-region.footer.branch`): the git plugin's existing branch selector, moved
   from the old footer into the row; the slot keeps its original name, never copied.
 - **Worktree seat** (`chat-region.composer.worktree`): the git plugin's checkbox
