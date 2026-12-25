@@ -27,6 +27,8 @@ export interface AttributionRow {
   inputTokens: number;
   outputTokens: number;
   cost: number;
+  /** `false` when none of the group's calls had a known price. */
+  priceKnown: boolean;
 }
 
 /** Cost of one project or one model. */
@@ -117,11 +119,13 @@ export function attributionOf(rows: readonly HarnessCostRow[]): AttributionRow[]
       inputTokens: 0,
       outputTokens: 0,
       cost: 0,
+      priceKnown: false,
     };
     entry.calls += 1;
     entry.inputTokens += row.inputTokens ?? 0;
     entry.outputTokens += row.outputTokens ?? 0;
     entry.cost += row.totalCost ?? 0;
+    if (row.priceKnown !== false) entry.priceKnown = true;
     groups.set(id, entry);
   }
   return [...groups.values()].sort(byCost);

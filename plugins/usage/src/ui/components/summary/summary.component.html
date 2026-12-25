@@ -112,7 +112,13 @@
                 <td [ngClass]="[slots.cell, slots.secondary]">{{ row.sessionId || "—" }}</td>
                 <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.inputTokens) }}</td>
                 <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.outputTokens) }}</td>
-                <td [ngClass]="[slots.cell, slots.numeric]">{{ money(row.totalCost, row.currency) }}</td>
+                <td [ngClass]="[slots.cell, slots.numeric]">
+                  @if (row.priceKnown === false) {
+                    {{ "harness.ai.usage.priceUnknown" | translate }}
+                  } @else {
+                    {{ money(row.totalCost, row.currency) }}
+                  }
+                </td>
               </tr>
             }
           </tbody>

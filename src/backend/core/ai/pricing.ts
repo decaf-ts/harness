@@ -93,15 +93,44 @@ export function computeCost(
 /**
  * @description Build the registry key used to store and look up a model price
  * @summary Joins provider and model with `::`, matching the key the cost service
- * uses for its in-memory price map.
+ * uses for its in-memory price map. A non-standard service tier appends
+ * `#<tier>` (for example `<provider>::<model>#fast`), as the reference price
+ * catalogue does.
  * @param {string} provider - the provider identifier.
  * @param {string} model - the model identifier within `provider`.
- * @return {string} the `"<provider>::<model>"` key.
+ * @param {string} [tier] - normalized price tier, when the call used a non-standard tier.
+ * @return {string} the `"<provider>::<model>"` or `"<provider>::<model>#<tier>"` key.
  * @function priceKey
  * @category AI
  */
-export function priceKey(provider: string, model: string): string {
-  return `${provider}::${model}`;
+export function priceKey(provider: string, model: string, tier?: string): string {
+  return tier ? `${provider}::${model}#${tier}` : `${provider}::${model}`;
+}
+
+/** Served tier names that mean standard pricing, or no tier at all. */
+const STANDARD_TIERS = new Set([
+  "default",
+  "standard",
+  "standard_only",
+  "auto",
+  "unspecified",
+]);
+
+/**
+ * @description Normalize a served service tier to its price-tier name
+ * @summary Standard and unspecified tiers return `undefined` (the base price
+ * applies). `fast` and `priority` share the `fast` price row; any other served
+ * tier keeps its own lower-case name, so a caller with no row for it prices the
+ * call as unknown instead of charging the standard rate.
+ * @param {string} [serviceTier] - the tier the provider reported serving the call.
+ * @return {string | undefined} the price tier, or `undefined` for standard pricing.
+ * @function priceTierOf
+ * @category AI
+ */
+export function priceTierOf(serviceTier?: string): string | undefined {
+  const tier = typeof serviceTier === "string" ? serviceTier.trim().toLowerCase() : "";
+  if (!tier || STANDARD_TIERS.has(tier)) return undefined;
+  return tier === "priority" || tier === "fast" ? "fast" : tier;
 }
 
 export const BUILTIN_MODEL_PRICING: Record<string, LlmTokenPrice> = {
@@ -136,9 +165,20 @@ export const BUILTIN_MODEL_PRICING: Record<string, LlmTokenPrice> = {
     outputPerMillion: 2,
     currency: "USD",
   },
+  // Fast mode costs twice the standard rate for the same context length.
+  [priceKey("openai", "gpt-5-mini", "fast")]: {
+    inputPerMillion: 0.5,
+    outputPerMillion: 4,
+    currency: "USD",
+  },
   [priceKey("openai", "gpt-5")]: {
     inputPerMillion: 1.25,
     outputPerMillion: 10,
+    currency: "USD",
+  },
+  [priceKey("openai", "gpt-5", "fast")]: {
+    inputPerMillion: 2.5,
+    outputPerMillion: 20,
     currency: "USD",
   },
   [priceKey("mock", "mock-model")]: {

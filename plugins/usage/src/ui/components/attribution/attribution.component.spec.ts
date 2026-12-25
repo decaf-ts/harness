@@ -337,6 +337,17 @@ describe('DcfHarnessUsageAttributionComponent', () => {
     expect(rows[1]).toBe(second);
   });
 
+  it('shows an unknown price instead of zero for a group with no known price', () => {
+    const fixture = mount({
+      rows: [costRow({ id: 'unpriced', provider: 'openai', model: 'gpt-5', totalCost: 0, priceKnown: false })],
+    });
+    const cells = Array.from(
+      byTestId(fixture, 'usage-cost-row-project-1-openai-gpt-5')!.querySelectorAll('td')
+    ).map(flat);
+    expect(cells.at(-2)).toBe(texts.priceUnknown);
+    expect(cells.at(-1)).toBe(texts.priceUnknown);
+  });
+
   it('renders the budget meter and hard-stop threshold', () => {
     const fixture = mount({ rows: ROWS, budget: BUDGET });
 

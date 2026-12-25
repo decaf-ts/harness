@@ -123,6 +123,15 @@ export interface HarnessCostRow {
   totalCost: number;
   currency: string;
   createdAt: number | string | Date;
+  /**
+   * `false` when the server had no price for the call (for example a model
+   * without a rate card, or a service tier with no tier price). Costs are then
+   * zero because the price is unknown, not because the call was free. Absent
+   * on older rows means known.
+   */
+  priceKnown?: boolean;
+  /** Service tier the provider reported serving the call, when it reported one. */
+  serviceTier?: string;
 }
 
 /**
@@ -348,6 +357,8 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
     totalCost: readNumber(value, 'totalCost') ?? 0,
     currency: currency.toUpperCase(),
     createdAt,
+    ...(typeof value['priceKnown'] === 'boolean' ? { priceKnown: value['priceKnown'] } : {}),
+    ...(readString(value, 'serviceTier') ? { serviceTier: readString(value, 'serviceTier') } : {}),
   };
 }
 

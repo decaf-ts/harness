@@ -201,6 +201,22 @@ describe('DcfHarnessUsageSummaryComponent', () => {
     expect(root(fixture).querySelector('[data-slot="empty"]')).toBeNull();
   });
 
+  it('shows an unknown price instead of zero for a call without a price', () => {
+    const unpriced: HarnessCostRow = {
+      provider: 'openai',
+      model: 'gpt-5',
+      inputTokens: 10,
+      outputTokens: 20,
+      totalCost: 0,
+      currency: 'USD',
+      priceKnown: false,
+      createdAt: '2026-01-05T05:06:07.000Z',
+    };
+    const fixture = mount({ rows: [unpriced] });
+    const cells = Array.from(root(fixture).querySelectorAll('tbody tr td')).map(flat);
+    expect(cells.at(-1)).toBe(texts.priceUnknown);
+  });
+
   it('lets the caller change a slot and keeps the others', () => {
     const fixture = mount({ rows: ROWS, theme: { table: 'w-auto' } });
     expect(root(fixture).querySelector('table')!.className).toBe('w-auto');

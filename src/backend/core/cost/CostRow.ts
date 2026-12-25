@@ -77,6 +77,14 @@ export class CostRow extends Model {
   @column("reasoning_tokens")
   reasoningTokens?: number;
 
+  /**
+   * @description Service tier the provider reported serving the call
+   * @summary Absent when the provider reported none; standard tiers may be
+   * named explicitly (for example `default`).
+   */
+  @column("service_tier")
+  serviceTier?: string;
+
   @column("input_cost")
   inputCost!: number;
 

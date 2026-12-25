@@ -21,6 +21,7 @@
         "inputTokens": "Tokens de entrada",
         "outputTokens": "Tokens de saída",
         "cost": "Custo",
+        "priceUnknown": "Preço desconhecido",
         "costSubtitle": "Gastos, tokens e chamadas atribuídos por projeto, modelo e provedor.",
         "total": "Total",
         "tokens": "Tokens",

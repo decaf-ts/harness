@@ -5,6 +5,7 @@ import {
   BUILTIN_MODEL_PRICING,
   computeCost,
   priceKey,
+  priceTierOf,
 } from "../../../../src/backend/core/ai/pricing";
 import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
 import type { LlmTokenPrice } from "../../../../src/backend/core/ai/models";
@@ -150,6 +151,17 @@ describe("computeCost (unit)", () => {
       "deepseek::deepseek-chat"
     );
     expect(priceKey("a::b", "c")).toBe("a::b::c");
+    expect(priceKey("openai", "gpt-5", "fast")).toBe("openai::gpt-5#fast");
+  });
+
+  it("normalizes a served tier to its price row", () => {
+    expect(priceTierOf(undefined)).toBeUndefined();
+    for (const standard of ["default", "standard", "standard_only", "auto", "unspecified"]) {
+      expect(priceTierOf(standard)).toBeUndefined();
+    }
+    expect(priceTierOf("priority")).toBe("fast");
+    expect(priceTierOf("FAST")).toBe("fast");
+    expect(priceTierOf("flex")).toBe("flex");
   });
 
   it("has a price for every DeepSeek catalog model", () => {

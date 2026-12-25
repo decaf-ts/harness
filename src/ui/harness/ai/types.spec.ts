@@ -31,6 +31,26 @@ describe('normalizeCostRow', () => {
     ).toBeUndefined();
   });
 
+  it('keeps the unknown-price flag and the served service tier when present', () => {
+    const normalized = normalizeCostRow({
+      provider: 'openai',
+      model: 'gpt-5',
+      totalCost: 0,
+      currency: 'USD',
+      priceKnown: false,
+      serviceTier: 'priority',
+      createdAt: '2026-01-02T03:04:05.000Z',
+    });
+    expect(normalized).toMatchObject({ priceKnown: false, serviceTier: 'priority' });
+    expect(
+      normalizeCostRow({
+        provider: 'openai',
+        model: 'gpt-5',
+        createdAt: '2026-01-02T03:04:05.000Z',
+      })
+    ).not.toHaveProperty('priceKnown');
+  });
+
   it('coerces a non-string currency and non-finite numbers', () => {
     const normalized = normalizeCostRow({
       provider: 'openai',

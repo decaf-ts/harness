@@ -154,6 +154,76 @@ describe("CostService (unit)", () => {
       expect(row.priceSnapshot).toBeUndefined();
     });
 
+    it("prices a fast call with the fast price row when the cost knows it", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        currency: "USD",
+      });
+      service.registerPrice("openai", "gpt-5#fast", {
+        inputPerMillion: 2.5,
+        outputPerMillion: 20,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "openai",
+            message: { model: "gpt-5" },
+            usage: { inputTokens: 1_000_000, outputTokens: 500_000, serviceTier: "priority" },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(true);
+      expect(row.serviceTier).toBe("priority");
+      expect(row.totalCost).toBeCloseTo(2.5 + 10, 12);
+    });
+
+    it("leaves a fast call unpriced when the cost has no fast price row", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "openai",
+            message: { model: "gpt-5" },
+            usage: { inputTokens: 1_000_000, outputTokens: 500_000, serviceTier: "fast" },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(false);
+      expect(row.totalCost).toBe(0);
+      expect(row.priceSnapshot).toBeUndefined();
+    });
+
+    it("charges the standard price when the provider served the standard tier", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "openai",
+            message: { model: "gpt-5" },
+            usage: { inputTokens: 1_000_000, outputTokens: 500_000, serviceTier: "default" },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(true);
+      expect(row.totalCost).toBeCloseTo(1.25 + 5, 12);
+    });
+
     it("ignores events that are not assistant messages or carry no usage/model", async () => {
       await bus.dispatch(SESSION_EVENT_CHANNEL, {
         type: "user/message",

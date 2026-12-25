@@ -16,7 +16,7 @@ import {
   type SessionEvent,
 } from "../../../shared/session/models";
 import { SessionLogService } from "../session/SessionLogService";
-import { computeCost, priceKey } from "../ai/pricing";
+import { computeCost, priceKey, priceTierOf } from "../ai/pricing";
 import type {
   LlmCostRowInput,
   LlmModelProviderDescriptor,
@@ -214,17 +214,23 @@ export class CostService extends Service {
    * @description Look up the registered rate card for a provider/model
    * @param {string} provider - the provider identifier.
    * @param {string} model - the model identifier within `provider`.
+   * @param {string} [tier] - normalized price tier (for example `fast`); absent for standard pricing.
    * @return {LlmTokenPrice | undefined} the registered price, if any.
    */
-  priceFor(provider: string, model: string): LlmTokenPrice | undefined {
-    return this.prices.get(priceKey(provider, model));
+  priceFor(
+    provider: string,
+    model: string,
+    tier?: string
+  ): LlmTokenPrice | undefined {
+    return this.prices.get(priceKey(provider, model, tier));
   }
 
   /**
    * @description Price and store one model call as a cost row
    * @summary Uses `input.pricing` when supplied, otherwise the registered price
-   * for the provider/model; with no price, costs are zero and `priceKnown` is
-   * `false`. The row is appended (evicting the oldest rows past `maxRows`) and
+   * for the provider/model and the served service tier (`#fast` for fast or
+   * priority). A non-standard tier with no registered row has no price: costs
+   * stay zero and `priceKnown` is `false`, never the standard rate. The row is appended (evicting the oldest rows past `maxRows`) and
    * saved, and a {@link COST_ROW_EVENT_TYPE} event is dispatched, both without
    * waiting; their failures are captured, not thrown.
    * @param {LlmCostRowInput} input - the call's provider, model, usage, and
@@ -240,7 +246,9 @@ export class CostService extends Service {
     if (!input.usage || typeof input.usage !== "object") {
       throw new HarnessError("A cost row requires usage data");
     }
-    const price = input.pricing ?? this.priceFor(input.provider, input.model);
+    const tier = priceTierOf(input.usage.serviceTier);
+    const price =
+      input.pricing ?? this.priceFor(input.provider, input.model, tier);
     const computed = price
       ? computeCost(input.usage, price)
       : {
@@ -269,6 +277,7 @@ export class CostService extends Service {
       cacheReadTokens: input.usage.cacheReadTokens,
       cacheWriteTokens: input.usage.cacheWriteTokens,
       reasoningTokens: input.usage.reasoningTokens,
+      ...(input.usage.serviceTier ? { serviceTier: input.usage.serviceTier } : {}),
       inputCost: computed.inputCost,
       outputCost: computed.outputCost,
       cacheReadCost: computed.cacheReadCost,
