@@ -7,6 +7,7 @@ import {
 } from "@decaf-ts/core";
 import { EventBus } from "../events/EventBus";
 import { SessionLogService } from "../session/SessionLogService";
+import { TurnTrackingService } from "../session/turnTracking";
 import type { SessionEvent } from "../../../shared/session/models";
 import {
   PROVIDER_REPLAY_FIELD,
@@ -441,6 +442,13 @@ export class AgentLoopService extends Service {
   @service("harness-token-meter")
   protected meter!: TokenMeterService;
 
+  /**
+   * @description Record of the turns that run in this process
+   * @type {TurnTrackingService}
+   */
+  @service("harness-turn-tracking")
+  protected tracking!: TurnTrackingService;
+
   private readonly agents = new Map<string, Agent>();
   private mock?: MockLlmService;
   private maxSteps = DEFAULT_MAX_STEPS;
@@ -578,7 +586,8 @@ export class AgentLoopService extends Service {
    * `tool/call`, `tool/result`, `step/end`, and `turn/end` events are appended
    * to the session log and mirrored live on the bus. Usage is summed across
    * steps in tokens. Provider and tool failures propagate to the caller and
-   * leave the agent in the `error` state.
+   * leave the agent in the `error` state. Once this settles the turn does not run
+   * any more, also when its `turn/end` could not be written.
  * @param {string} sessionId - the session to run against.
  * @param {string | Object} input - raw text or `{ content, id?, message? }`.
  * @param {AgentTurnOptions} options - per-turn overrides; defaults to `{}`.
@@ -1179,6 +1188,8 @@ export class AgentLoopService extends Service {
         }
       }
       throw error;
+    } finally {
+      this.tracking.markTurnEnded(sessionId, turnId);
     }
   }
 

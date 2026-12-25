@@ -12,6 +12,8 @@ import { Service } from "@decaf-ts/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import type { SessionEvent } from "../../../src/shared/session/models";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { bootHarness, postJson, request, serverUrl, sessionsApi } from "./server-support";
 
@@ -76,6 +78,59 @@ describe("session activity over HTTP", () => {
     await postJson(`${serverUrl(server)}/sessions/${sessionId}/turns/current/cancel`, { messageId: first });
     await api.whenIdle(sessionId);
     expect(await activity(sessionId)).toEqual({ running: false, pendingMessages: [] });
+  });
+
+  describe("a turn that settles without its end in the log", () => {
+    /** The storage refuses every `turn/end` until it is restored, as a file lock that times out does. */
+    const refuseEnds = () => {
+      const storage = SessionLogService.prototype as unknown as {
+        createEvent(event: SessionEvent, ...args: unknown[]): Promise<SessionEvent>;
+      };
+      const create = storage.createEvent;
+      return vi.spyOn(storage, "createEvent").mockImplementation(async function (this: unknown, event, ...args) {
+        if (event.type === "turn/end") throw new Error("lock timeout");
+        return create.call(this, event, ...args);
+      });
+    };
+    const typesOf = async (sessionId: string): Promise<string[]> =>
+      (await request<Array<{ type: string }>>(`${serverUrl(server)}/sessions/${sessionId}/events`)).body.map(
+        ({ type }) => type
+      );
+    const settled = async (sessionId: string): Promise<void> => {
+      await send(sessionId, "one");
+      await (await sessionsApi(server)).whenIdle(sessionId);
+    };
+    const newSession = async (): Promise<string> =>
+      String((await postJson(`${serverUrl(server)}/sessions`, { title: "No end" })).body.sessionId);
+
+    it("does not run any more when turn/end cannot be written", async () => {
+      const sessionId = await newSession();
+      const refuse = refuseEnds();
+      try {
+        await settled(sessionId);
+      } finally {
+        refuse.mockRestore();
+      }
+      const types = await typesOf(sessionId);
+      expect(types).toContain("turn/start");
+      expect(types).not.toContain("turn/end");
+      expect(await activity(sessionId)).toEqual({ running: false, pendingMessages: [] });
+    });
+
+    it("keeps an overlapping turn running when the other one settles without its end", async () => {
+      const sessionId = await newSession();
+      const { sessions } = server as unknown as { sessions: SessionLogService };
+      await sessions.append(sessionId, "turn/start", { turnId: "long", sessionId });
+      const refuse = refuseEnds();
+      try {
+        await settled(sessionId);
+      } finally {
+        refuse.mockRestore();
+      }
+      expect(await activity(sessionId)).toEqual({ running: true, pendingMessages: [] });
+      await sessions.append(sessionId, "turn/end", { turnId: "long", sessionId, status: "done" });
+      expect(await activity(sessionId)).toEqual({ running: false, pendingMessages: [] });
+    });
   });
 
   it("does not take for running a turn that a stopped server left open", async () => {

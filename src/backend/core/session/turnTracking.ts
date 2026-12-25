@@ -184,7 +184,8 @@ export interface TurnTrackingBus {
  * session in this process, and projects a session's latest turn state from its
  * append-only log so a caller can tell whether a crash left an unsealed tail.
  * The durable marker is the `turn/start` event itself, so no separate marker
- * row is required for detection. The live state is in memory and per process:
+ * row is required for detection. The agent loop also clears a turn when it settles,
+ * so one whose `turn/end` could not be written does not stay running. The live state is in memory and per process:
  * with two servers on one data root, a turn run by the other process is not
  * seen here and its open tail reads as interrupted.
  * @class TurnTrackingService
