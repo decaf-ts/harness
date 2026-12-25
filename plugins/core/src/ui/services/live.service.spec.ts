@@ -10,6 +10,8 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DcfHarnessLiveService, LIVE_TRANSPORT, type LiveSink } from "./live.service";
 import { DcfHarnessLiveStream } from "./live-stream";
+import { DcfHarnessNoticesStream } from "./notices-stream";
+import { DcfHarnessNoticesService } from "./notices.service";
 
 type Frame = Record<string, unknown>;
 
@@ -320,5 +322,154 @@ describe("DcfHarnessLiveService", () => {
     stream.open({ from: 3 }, sink());
     expect(FakeSocket.last.accept().opens()).toEqual([{ t: "open", id: 1, name: "count", params: { from: 3 } }]);
     expect(stream.sse).not.toHaveBeenCalled();
+  });
+
+  it("restarts the probe wait whenever a frame arrives, and drops only after 5 s of silence", () => {
+    setup().open("a", {}, sink());
+    const socket = FakeSocket.last.accept();
+    socket.give({ t: "opened", id: 1 });
+    turn("hidden");
+    turn("visible");
+    expect(socket.sent.at(-1)).toEqual({ t: "probe" });
+    vi.advanceTimersByTime(LIVE_LIMITS.probeMs - 1_000);
+    socket.give({ t: "item", id: 1, data: 1 });
+    vi.advanceTimersByTime(LIVE_LIMITS.probeMs - 1);
+    expect(FakeSocket.all).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(socket.closed).toBe(true);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it("grows the pause after 1013 when the stream never opened, and starts over after one that lasted", () => {
+    setup().open("a", {}, sink());
+    const socket = FakeSocket.last.accept();
+    const slow = () =>
+      socket.give({
+        t: "error",
+        id: (socket.opens().at(-1)! as { id: number }).id,
+        code: LIVE_CODE.slow,
+        name: "LiveSlowError",
+        message: "slow",
+      });
+    slow();
+    let opens = 1;
+    for (const wait of [500, 1000, 2000, 4000]) {
+      vi.advanceTimersByTime(wait - 1);
+      expect(socket.opens()).toHaveLength(opens);
+      vi.advanceTimersByTime(1);
+      opens += 1;
+      expect(socket.opens()).toHaveLength(opens);
+      slow();
+    }
+    // An opening that opened and lasted starts again from the smallest wait.
+    vi.advanceTimersByTime(10_000);
+    const lasting = (socket.opens().at(-1)! as { id: number }).id;
+    socket.give({ t: "opened", id: lasting });
+    vi.advanceTimersByTime(LIVE_LIMITS.retryMaxMs + 1);
+    socket.give({ t: "error", id: lasting, code: LIVE_CODE.slow, name: "LiveSlowError", message: "slow" });
+    const before = socket.opens().length;
+    vi.advanceTimersByTime(499);
+    expect(socket.opens()).toHaveLength(before);
+    vi.advanceTimersByTime(1);
+    expect(socket.opens()).toHaveLength(before + 1);
+  });
+
+  it("refuses an open whose frame passes 64 KiB, and opens the others", async () => {
+    const live = setup();
+    const big = sink();
+    const ok = sink();
+    const handle = live.open("a", { big: "x".repeat(LIVE_LIMITS.frameBytes) }, big);
+    const refusal = handle.ready.then(
+      () => undefined,
+      (error: HarnessError) => error.code
+    );
+    const other = live.open("b", {}, ok);
+    const socket = FakeSocket.last.accept();
+    expect(socket.opens()).toEqual([{ t: "open", id: 2, name: "b", params: {} }]);
+    expect(big.log).toEqual([["ended", 413]]);
+    expect(await refusal).toBe(413);
+    socket.give({ t: "opened", id: 2 });
+    await other.ready;
+    socket.give({ t: "item", id: 2, data: 1 });
+    expect(ok.log).toEqual([["opened", false, undefined], 1]);
+    expect(socket.closed).toBe(false);
+  });
+
+  it("a screen that opens again inside ended after a refusal does not loop", async () => {
+    const live = setup();
+    let ended = 0;
+    const again: LiveSink<number> = {
+      item: () => undefined,
+      ended: () => {
+        ended += 1;
+        if (ended < 500) live.open("again", {}, again);
+      },
+    };
+    live.open("a", {}, again);
+    const socket = FakeSocket.last;
+    socket.readyState = 1;
+    socket.onopen?.();
+    socket.cut(LIVE_CODE.token);
+    for (let n = 0; n < 10; n++) await Promise.resolve();
+    expect(ended).toBe(1);
+  });
+
+  it("clears a pending reopening when the stream closes", () => {
+    const seen = sink();
+    const handle = setup().open("a", {}, seen);
+    const socket = FakeSocket.last.accept();
+    socket.give({ t: "error", id: 1, code: LIVE_CODE.slow, name: "LiveSlowError", message: "slow" });
+    handle.close();
+    vi.advanceTimersByTime(60_000);
+    expect(socket.opens()).toHaveLength(1);
+    expect(seen.log).toEqual([]);
+  });
+
+  it("closes its socket and streams when the tab is destroyed", async () => {
+    const live = setup();
+    const handle = live.open("a", {}, sink());
+    const socket = FakeSocket.last.accept();
+    const remaining = handle.ready.then(
+      () => "open",
+      (error: HarnessError) => error.code
+    );
+    TestBed.resetTestingModule();
+    expect(socket.closed).toBe(true);
+    expect(await Promise.race([remaining, Promise.resolve().then(() => "still open")])).toBe(499);
+    turn("visible");
+    view.dispatchEvent(new Event("online"));
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it('notices on "sse" says opened before the first item, also when the stream is already open', () => {
+    const connected = new Set<() => void>();
+    const listeners = new Set<(notice: unknown) => void>();
+    const notices = {
+      start: vi.fn(),
+      onConnected: (listener: () => void) => {
+        connected.add(listener);
+        listener();
+        return () => void connected.delete(listener);
+      },
+      onNotice: (listener: (notice: unknown) => void) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: DOCUMENT, useValue: tab },
+        { provide: HARNESS_UI_API_BASE, useValue: "http://127.0.0.1:3999" },
+        { provide: DcfHarnessNoticesService, useValue: notices },
+      ],
+    });
+    const seen = sink();
+    TestBed.inject(DcfHarnessNoticesStream).open(undefined, seen);
+    expect(seen.log).toEqual([["opened", false, undefined]]);
+    for (const listener of listeners) listener({ type: "plugins" });
+    expect(seen.log).toEqual([["opened", false, undefined], { type: "plugins" }]);
+    for (const listener of connected) listener();
+    expect(seen.log.at(-1)).toEqual(["opened", true, undefined]);
   });
 });
