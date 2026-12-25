@@ -71,12 +71,9 @@ export class HarnessSessionFollower {
   ): HarnessSessionFollowerHandle {
     const folder = new HarnessTurnFolder(options.runId ?? `harness:${sessionId}:live`);
     let cursor = options.after;
-    let floor = options.after;
     let liveStep: unknown;
     let answeredStep: unknown;
-    let turnId: unknown;
     let closed = false;
-    const seen = new Set<number>();
 
     const emit = (folded: HarnessFoldResult): void => {
       for (const envelope of folded.envelopes) {
@@ -96,12 +93,9 @@ export class HarnessSessionFollower {
       ) {
         return;
       }
-      if (floor !== undefined && event.seq <= floor) return;
-      if (seen.has(event.seq)) return;
-      seen.add(event.seq);
-      cursor = cursor === undefined ? event.seq : Math.max(cursor, event.seq);
+      if (cursor !== undefined && event.seq <= cursor) return;
+      cursor = event.seq;
       handlers.onDurable?.(event);
-      if (event.type === "turn/start") turnId = event.payload?.["turnId"];
       if (event.type === "assistant/message") answeredStep = event.payload?.["stepId"];
       emit(folder.foldSessionEvent(event));
     };
@@ -111,7 +105,6 @@ export class HarnessSessionFollower {
         // A live frame of the old connection says nothing about this one.
         liveStep = undefined;
         if (typeof seq === "number" && Number.isFinite(seq)) {
-          if (floor === undefined) floor = seq;
           cursor = cursor === undefined ? seq : Math.max(cursor, seq);
         }
         handlers.onOpened?.(again, seq);
@@ -129,7 +122,6 @@ export class HarnessSessionFollower {
         }
         if (
           channel === "llm/stream" &&
-          turnId !== undefined &&
           data?.["stepId"] === liveStep &&
           data?.["stepId"] !== answeredStep
         ) {

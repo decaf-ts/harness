@@ -3,16 +3,15 @@
  * @description The durable events and live frames of one conversation, as a live stream of the tab.
  */
 import { Injectable, inject } from "@angular/core";
-import { LIVE_LIMITS } from "@decaf-ts/harness/shared";
+import { HarnessError } from "@decaf-ts/harness/shared";
 import {
   DcfHarnessLiveService,
   DcfHarnessLiveStream,
   liveStreamError,
   type LiveSink,
 } from "@decaf-ts/harness-core/ui/shell";
-import { readSseStream } from "@decaf-ts/harness-plugin-sdk/sse";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
-import type { HarnessError } from "@decaf-ts/harness/shared";
+import { ReconnectingSseStream } from "../runtime/connection";
+import { HarnessApiClient } from "../services/harness-api.client";
 
 /** What the page asks the `session` stream for. */
 export interface HarnessSessionStreamParams {
@@ -26,23 +25,12 @@ export type HarnessSessionStreamData = Record<string, unknown>;
 
 const SESSION_EVENT_CHANNEL = "session/event";
 
-/** Wait before a reconnection try, doubling to the live-channel maximum with a fifth earlier at most. */
-function pause(tries: number): number {
-  const full = Math.min(LIVE_LIMITS.retryMaxMs, LIVE_LIMITS.retryMinMs * 2 ** Math.min(tries, 10));
-  return full * (1 - Math.random() * 0.2);
-}
-
-/** Whether a refusal will not change by trying again. */
-function fatal(error: HarnessError): boolean {
-  return error.code >= 400 && error.code < 500 && error.code !== 429;
-}
-
 /**
  * @description Events of one conversation (`session`)
  * @summary On the socket the base carries every stream and reopens it with the last durable order.
- * On the legacy carrier it opens `GET /sessions/:id/stream?after=` (replaying after `after`), or,
- * without `after`, reads the present tail and starts live from there, and reconnects after a cut
- * from the last durable order with the same backoff. Both carriers send the bearer token.
+ * On the legacy carrier (`"sse"`) it calls today's code: with `after`, `ReconnectingSseStream` over
+ * `openSessionStream` (the replay path); without it, `startEventStream` (the send path), with no
+ * history read. Both carriers send the bearer token.
  * @class DcfHarnessSessionStream
  * @category Harness UI
  */
@@ -52,123 +40,99 @@ export class DcfHarnessSessionStream extends DcfHarnessLiveStream<
   HarnessSessionStreamData
 > {
   protected readonly name = "session";
-  private readonly baseUrl = inject(HARNESS_UI_API_BASE);
-  private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  private readonly api = inject(HarnessApiClient);
 
   constructor() {
     super(inject(DcfHarnessLiveService));
   }
 
-  /** Today's session stream reader with reconnection, used only while the carrier is SSE. */
+  /** Today's session stream readers, used only while the carrier is SSE. */
   protected openSse(
-    params: HarnessSessionStreamParams,
+    { sessionId, after }: HarnessSessionStreamParams,
     sink: LiveSink<HarnessSessionStreamData>,
     signal: AbortSignal
   ): void {
-    void this.runSse(params, sink, signal);
-  }
-
-  private async runSse(
-    params: HarnessSessionStreamParams,
-    sink: LiveSink<HarnessSessionStreamData>,
-    signal: AbortSignal
-  ): Promise<void> {
-    const sessionId = params.sessionId;
-    const base = this.baseUrl.replace(/\/+$/u, "");
-    const token = this.token?.();
-    const headers: Record<string, string> = {
-      Accept: "text/event-stream",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-    let cursor = params.after;
-    let opened = false;
-    let attempts = 0;
-    while (!signal.aborted) {
-      if (cursor === undefined) {
-        try {
-          cursor = await this.tailOf(base, sessionId, token, signal);
-        } catch (error) {
-          if (signal.aborted) return;
-          const mapped = liveStreamError(error);
-          if (fatal(mapped)) {
-            sink.ended?.(mapped);
-            return;
-          }
-          await this.wait(signal, pause(attempts));
-          attempts += 1;
-          continue;
-        }
-      }
-      if (signal.aborted) return;
-      const query = cursor === undefined ? "" : `?after=${encodeURIComponent(String(cursor))}`;
-      const url = `${base}/sessions/${encodeURIComponent(sessionId)}/stream${query}`;
-      let failure: HarnessError | undefined;
-      let connected = false;
-      // PERSISTENT-CONNECTION: legacy SSE carrier of a DcfHarnessLiveStream; removed in phase 5.
-      await readSseStream(url, {
-        signal,
-        headers,
-        onOpen: () => {
-          connected = true;
-          const again = opened;
-          opened = true;
-          attempts = 0;
-          sink.opened?.(again, cursor);
+    if (after !== undefined) {
+      let opened = false;
+      let announced = false;
+      let currentCursor: number | undefined = after;
+      const announce = (cursor?: number): void => {
+        if (announced) return;
+        announced = true;
+        const again = opened;
+        opened = true;
+        sink.opened?.(again, cursor ?? currentCursor);
+      };
+      const stream = new ReconnectingSseStream({
+        initialCursor: after,
+        open: ({ cursor, signal: generation }) => {
+          currentCursor = cursor ?? after;
+          announced = false;
+          // PERSISTENT-CONNECTION: legacy SSE carrier of a DcfHarnessLiveStream; removed in phase 5.
+          return this.api.openSessionStream(sessionId, cursor, generation);
+        },
+        onConnected: (cursor) => {
+          currentCursor = cursor ?? currentCursor;
+          announce(cursor);
         },
         onFrame: (frame) => {
-          const seq = this.seqOfFrame(frame.event, frame.data, frame.id);
-          if (seq !== undefined) cursor = cursor === undefined ? seq : Math.max(cursor, seq);
-          sink.item((frame.data ?? {}) as HarnessSessionStreamData, {
-            event: frame.event,
+          // A first frame can arrive before the controller's connected callback.
+          announce();
+          const data = (frame.data ?? {}) as HarnessSessionStreamData;
+          const seq = this.seqOfFrame(frame.channel, data, frame.id);
+          sink.item(data, {
+            event: frame.channel,
             ...(seq !== undefined ? { seq } : {}),
           });
         },
         onError: (error) => {
-          if (!signal.aborted) failure = liveStreamError(error);
+          if (signal.aborted) return;
+          const mapped = error instanceof HarnessError ? error : liveStreamError(error);
+          if (mapped.code >= 400 && mapped.code < 500 && mapped.code !== 429) {
+            stream.stop();
+            sink.ended?.(mapped);
+          }
         },
       });
+      signal.addEventListener("abort", () => stream.stop(), { once: true });
       if (signal.aborted) return;
-      if (failure && fatal(failure)) {
-        sink.ended?.(failure);
-        return;
-      }
-      if (connected) attempts = 0;
-      await this.wait(signal, pause(attempts));
-      if (!connected) attempts += 1;
+      stream.start();
+      return;
     }
-  }
-
-  /** Durable tail of the session for the live-from-now start of the legacy carrier. */
-  private async tailOf(
-    base: string,
-    sessionId: string,
-    token: string | undefined,
-    signal: AbortSignal
-  ): Promise<number> {
-    const url = `${base}/sessions/${encodeURIComponent(sessionId)}/events`;
-    // PERSISTENT-CONNECTION: reads the present durable tail once before the legacy session SSE.
-    const response = await fetch(url, {
-      headers: {
-        Accept: "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    let ended = false;
+    const finish = (error: HarnessError): void => {
+      if (ended || signal.aborted) return;
+      ended = true;
+      sink.ended?.(error);
+    };
+    // PERSISTENT-CONNECTION: legacy SSE carrier of a DcfHarnessLiveStream; removed in phase 5.
+    const stream = this.api.startEventStream(sessionId, {
+      onFrame: (frame) => {
+        const data = (frame.data ?? {}) as HarnessSessionStreamData;
+        const seq = this.seqOfFrame(frame.channel, data, frame.id);
+        sink.item(data, {
+          event: frame.channel,
+          ...(seq !== undefined ? { seq } : {}),
+        });
       },
-      signal,
-      cache: "no-store",
+      onError: (error) => finish(error instanceof HarnessError ? error : liveStreamError(error)),
+      onClose: () =>
+        finish(
+          new HarnessError(
+            "The harness event stream closed before the turn completed",
+            "EventStreamClosedError",
+            502
+          )
+        ),
     });
-    if (!response.ok) {
-      throw Object.assign(new Error(`Session history rejected with status ${response.status}`), {
-        status: response.status,
-      });
-    }
-    const events = (await response.json().catch(() => [])) as Record<string, unknown>[];
-    let tail = -1;
-    if (Array.isArray(events)) {
-      for (const event of events) {
-        const seq = Number(event?.["seq"]);
-        if (Number.isSafeInteger(seq) && seq > tail) tail = seq;
-      }
-    }
-    return tail;
+    void stream.ready.then(
+      () => {
+        if (!signal.aborted) sink.opened?.(false);
+      },
+      (error: unknown) => finish(error instanceof HarnessError ? error : liveStreamError(error))
+    );
+    signal.addEventListener("abort", () => stream.controller.abort(), { once: true });
+    if (signal.aborted) stream.controller.abort();
   }
 
   /** Durable order of a `session/event` frame, from its data or its `${sessionId}:${seq}` id. */
@@ -183,28 +147,11 @@ export class DcfHarnessSessionStream extends DcfHarnessLiveStream<
     if (typeof id === "string") {
       const separator = id.lastIndexOf(":");
       const text = separator >= 0 ? id.slice(separator + 1) : id;
-      if (/^\d+$/u.test(text)) {
+      if (/^\d+$/.test(text)) {
         const value = Number(text);
         if (Number.isSafeInteger(value)) return value;
       }
     }
     return undefined;
-  }
-
-  /** Waits before a reconnection try, ending early when the stream closes. */
-  private wait(signal: AbortSignal, ms: number): Promise<void> {
-    return new Promise((resolve) => {
-      if (signal.aborted) {
-        resolve();
-        return;
-      }
-      const done = (): void => {
-        clearTimeout(timer);
-        signal.removeEventListener("abort", done);
-        resolve();
-      };
-      const timer = setTimeout(done, ms);
-      signal.addEventListener("abort", done, { once: true });
-    });
   }
 }
