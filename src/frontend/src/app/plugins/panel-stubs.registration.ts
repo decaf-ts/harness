@@ -7,7 +7,7 @@
  */
 import { registerRightPanelEntry, HarnessRightPanelStubComponent } from '@harness/ui';
 
-const STUBS: ReadonlyArray<readonly [id: string, icon: string, order: number]> = [
+const STUBS: readonly (readonly [id: string, icon: string, order: number])[] = [
   ['sites', 'world-www', 120],
   ['sideConversation', 'message', 130],
 ];

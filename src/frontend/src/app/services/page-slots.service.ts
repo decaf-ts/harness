@@ -40,7 +40,7 @@ export class PageSlotsService {
   private readonly registry = inject(SLOT_REGISTRY);
   private readonly menu = inject(MenuService);
   private readonly layoutMenu = inject(NgxMenuService);
-  private disposers: Array<() => void> = [];
+  private disposers: (() => void)[] = [];
   private activePath: string | null = null;
   /** Menu presentation state saved before a left part forced the menu expanded and fixed. */
   private previousMenuState: { collapsed: boolean; fixed: boolean } | null = null;

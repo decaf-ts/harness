@@ -36,7 +36,7 @@ export class WorkspaceSidebarHostComponent implements OnInit, OnDestroy {
   /** Tailwind class slots of the host wrapper. */
   readonly theme: IWorkspaceSidebarHostTheme = workspaceSidebarHostTheme;
   private readonly sidebar = viewChild(HarnessWorkspaceSidebarComponent);
-  private disposers: Array<() => void> = [];
+  private disposers: (() => void)[] = [];
 
   /**
    * @description Registers the workspace header actions on the logo line.

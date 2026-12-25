@@ -44,6 +44,46 @@ function dynamicImportRule(regex, message) {
 // The contracts are the only path of the chat that `src/ui` takes, by package name or by relative path.
 const chatBeyondShared = "^@decaf-ts/harness-chat(?!/shared$)(?:/|$)|(?:^|/)plugins/chat/src/(?:ui|backend)(?:/|$)";
 const chatBeyondSharedMessage = "src/ui may import only @decaf-ts/harness-chat/shared";
+// `src/ui` is browser code: never a back-end folder, by relative path or package entry.
+// The story mock app and its test catalog helpers mirror the frontend shell on purpose.
+const uiBackendBoundary = [
+  { regex: "^(?:\\.\\./)+(?:src/)?backend(?:/|$)" },
+  { group: ["@decaf-ts/harness-*/backend"] },
+];
+const uiFrontendBoundary = [{ regex: "^(?:\\.\\./)+(?:src/)?frontend(?:/|$)" }];
+const uiBoundaryMessage =
+  "src/ui may import only plugin shared/ui entries, @decaf-ts/harness/shared, @harness/* and external packages";
+
+/**
+ * The `no-restricted-imports` rule of `src/ui`: its boundary patterns plus the chat contracts rule.
+ *
+ * @param {Array} patterns - boundary patterns for this folder kind.
+ * @param {boolean} includeChat - whether the chat contracts rule is added.
+ * @returns {Array} the `no-restricted-imports` rule entry.
+ */
+function uiBoundaryRule(patterns, includeChat = true) {
+  return [
+    "error",
+    {
+      patterns: [
+        ...patterns.map((pattern) => ({
+          ...pattern,
+          caseSensitive: true,
+          message: uiBoundaryMessage,
+        })),
+        ...(includeChat
+          ? [
+              {
+                regex: chatBeyondShared,
+                caseSensitive: true,
+                message: chatBeyondSharedMessage,
+              },
+            ]
+          : []),
+      ],
+    },
+  ];
+}
 
 export default [
   { files: ["**/*.{js,mjs,cjs,ts}"] },
@@ -194,13 +234,38 @@ export default [
     "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk"
   ),
   // The chat is a plugin: `src/ui` takes only its contracts. The frozen `src/ui/agent` and the at-file
-  // composer use its components until they are deleted.
+  // composer use its components until they are deleted; the story mock app and its test catalog
+  // helpers mirror the frontend shell on purpose.
   {
     files: ["src/ui/**/*.ts"],
     rules: {
-      ...boundaryBlock("src/ui/**/*.ts", [{ regex: chatBeyondShared }], chatBeyondSharedMessage).rules,
+      "no-restricted-imports": uiBoundaryRule([
+        ...uiBackendBoundary,
+        ...uiFrontendBoundary,
+      ]),
       "no-restricted-syntax": dynamicImportRule(chatBeyondShared, chatBeyondSharedMessage),
     },
-    ignores: ["src/ui/agent/**", "src/ui/files/components/at-file-composer/**"],
+    ignores: [
+      "src/ui/agent/**",
+      "src/ui/files/components/at-file-composer/**",
+      "src/ui/stories/**",
+      "src/ui/harness/testing/**",
+    ],
+  },
+  {
+    files: [
+      "src/ui/agent/**/*.ts",
+      "src/ui/files/components/at-file-composer/**/*.ts",
+    ],
+    rules: {
+      "no-restricted-imports": uiBoundaryRule(uiBackendBoundary, false),
+    },
+  },
+  {
+    files: ["src/ui/stories/**/*.ts", "src/ui/harness/testing/**/*.ts"],
+    rules: {
+      "no-restricted-imports": uiBoundaryRule(uiBackendBoundary),
+      "no-restricted-syntax": dynamicImportRule(chatBeyondShared, chatBeyondSharedMessage),
+    },
   },
 ];

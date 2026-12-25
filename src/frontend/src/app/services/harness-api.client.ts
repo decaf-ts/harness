@@ -405,7 +405,7 @@ export interface HarnessPluginDetail {
   contributions: HarnessPluginContributionView[];
   catalogue: HarnessPluginCatalogueEntry[];
   catalogueTruncated: boolean;
-  versions: Array<{ version: string; current: boolean }>;
+  versions: { version: string; current: boolean }[];
   error?: string;
 }
 
@@ -1269,7 +1269,7 @@ export class HarnessApiClient {
    * @method
    */
   async listWorkspaces(): Promise<
-    Array<{ workspaceId: string; title: string; path: string }>
+    { workspaceId: string; title: string; path: string }[]
   > {
     const value = await this.request<unknown>(
       "GET",
@@ -1310,7 +1310,7 @@ export class HarnessApiClient {
    * @method
    */
   async listProjects(): Promise<
-    Array<{ id: string; name: string; key: string }>
+    { id: string; name: string; key: string }[]
   > {
     const value = await this.request<unknown>(
       "GET",

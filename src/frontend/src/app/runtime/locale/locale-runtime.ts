@@ -156,7 +156,7 @@ export class LocaleRuntime {
     localeOrDicts: string | Record<string, LocaleDict>,
     dict?: LocaleDict,
   ): () => void {
-    const pairs: Array<[string, LocaleDict]> =
+    const pairs: [string, LocaleDict][] =
       typeof localeOrDicts === "string"
         ? [[localeOrDicts, dict as LocaleDict]]
         : Object.entries(localeOrDicts);

@@ -98,10 +98,10 @@ const TOGGLING = "settings-toggling";
 /** Structural view of the renderer session owned by the library renderer directive. */
 interface RendererSessionHost {
   ownedSession?: {
-    componentRefs?: ReadonlyArray<{
+    componentRefs?: readonly {
       instance: unknown;
       setInput(name: string, value: unknown): void;
-    }>;
+    }[];
     formGroup?: {
       get?(path: string): unknown;
       controls?: Record<string, { get?(path: string): unknown }>;

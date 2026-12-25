@@ -363,9 +363,9 @@ export class HarnessTurnFolder {
 
   private parts(
     streaming: boolean,
-    blocks: Array<Record<string, any>> = [],
-  ): Array<Record<string, any>> {
-    const parts: Array<Record<string, any>> = [];
+    blocks: Record<string, any>[] = [],
+  ): Record<string, any>[] {
+    const parts: Record<string, any>[] = [];
     if (this.state.reasoning) {
       parts.push({
         id: `${this.messageId()}:reasoning:${this.state.step}`,

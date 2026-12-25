@@ -10,6 +10,9 @@ const eslint = new ESLint({
   cwd: ROOT,
   overrideConfigFile: resolve(ROOT, "eslint.config.js"),
 });
+// The same lookup the `npm run lint` run uses, with no config pinned: this is
+// what proves the real frontend config applies the boundary to src/app.
+const lintRun = new ESLint({ cwd: ROOT });
 
 /**
  * Lint one synthetic import and report whether the folder boundary rule fired.
@@ -314,5 +317,31 @@ describe("src-boundaries import rules", () => {
         'import * as x from "../../../../../../plugins/creator/src/shared/models/CreatorSettingsModel";'
       )
     ).toBe(false);
+  });
+
+  it("C11c the lint run enforces the frontend and src/ui boundaries", async () => {
+    const linted = async (
+      filePath: string,
+      specifier: string
+    ): Promise<boolean> => {
+      const [result] = await lintRun.lintText(
+        `import * as x from "${specifier}"; export default x;`,
+        { filePath: resolve(ROOT, filePath) }
+      );
+      return result.messages.some(
+        (message) => message.ruleId === "no-restricted-imports"
+      );
+    };
+    const app = "src/frontend/src/app/app.component.ts";
+    expect(await linted(app, "../../../backend/core/errors")).toBe(true);
+    expect(await linted(app, "@decaf-ts/harness-genui/backend")).toBe(true);
+    expect(await linted(app, "@decaf-ts/harness/shared")).toBe(false);
+    const ui = "src/ui/harness/probe.ts";
+    expect(await linted(ui, "../../backend/core/errors")).toBe(true);
+    expect(await linted(ui, "../../frontend/src/app/AppRoutes")).toBe(true);
+    expect(await linted(ui, "@decaf-ts/harness-chat/ui")).toBe(true);
+    expect(await linted("src/ui/agent/probe.ts", "../../backend/core/errors")).toBe(
+      true
+    );
   });
 });
