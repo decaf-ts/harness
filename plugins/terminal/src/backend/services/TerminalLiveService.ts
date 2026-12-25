@@ -37,7 +37,11 @@ import {
   nodePtyRepairCommand,
   NodePtyBackend,
 } from "../pty/NodePtyBackend";
-import { buildTerminalEnvironment } from "../pty/environment";
+import {
+  buildTerminalEnvironment,
+  terminalEnvironmentOverrides,
+  type ChildEnvironmentBuilder,
+} from "../pty/environment";
 import { trimTranscript } from "../pty/transcript";
 import {
   defaultShell,
@@ -287,6 +291,13 @@ export interface TerminalLiveServiceOptions {
   stallMs?: number;
   /** Bytes of output that may wait for a page before it is dropped. */
   stallBytes?: number;
+  /**
+   * Core builder of a command environment, received from the host's
+   * `BundleContext.llmCore`; every agent terminal gets the core allowlist and
+   * its session secrets through it. Without it an agent terminal gets no
+   * server variable.
+   */
+  childEnvironment?: ChildEnvironmentBuilder;
 }
 
 /** A page whose stream moves nothing for this long is dropped. */
@@ -1015,7 +1026,10 @@ export class TerminalLiveService extends Service {
       spec.kind === "agent" && spec.sessionId ? this.sessionSecrets() : undefined;
     const scrubber = await secrets?.scrubber(spec.sessionId as string);
     const variables = secrets?.environment(spec.sessionId as string) ?? {};
-    const env = buildTerminalEnvironment(process.env, variables, spec.kind);
+    const env =
+      spec.kind === "agent"
+        ? this.agentEnvironment(variables)
+        : buildTerminalEnvironment(process.env, variables, "user");
     this.assertStarting(start);
     let ptyId: string;
     try {
@@ -1083,6 +1097,27 @@ export class TerminalLiveService extends Service {
       }
     }
     return record;
+  }
+
+  /**
+   * @description Environment of an agent terminal: the core allowlist plus its session secrets
+   * @summary Calls the core builder the bundle hands in `childEnvironment` with the terminal
+   * variables and the session secrets as explicit entries. Without that builder it fails closed:
+   * only those explicit entries reach the program, no variable of the server.
+   * @param {NodeJS.ProcessEnv} overrides - secret answers of the session.
+   * @returns {NodeJS.ProcessEnv} the environment of the agent terminal.
+   */
+  private agentEnvironment(overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const explicit = terminalEnvironmentOverrides(overrides);
+    const childEnvironment = this.overrides.childEnvironment;
+    if (!childEnvironment) {
+      const result: NodeJS.ProcessEnv = {};
+      for (const [key, value] of Object.entries(explicit)) {
+        if (value !== undefined) result[key] = value;
+      }
+      return result;
+    }
+    return childEnvironment(explicit, { source: process.env });
   }
 
   private sessionSecrets(): TerminalSessionSecrets | undefined {

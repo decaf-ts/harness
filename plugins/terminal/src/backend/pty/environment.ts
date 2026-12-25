@@ -8,6 +8,39 @@ export const TERMINAL_ENV_TERM = "xterm-256color";
 export const TERMINAL_ENV_COLORTERM = "truecolor";
 
 /**
+ * @description Builder of a command environment from the core allowlist
+ * @summary Structural type of the host's `@decaf-ts/harness/llm`
+ * `childEnvironment` function, received through the bundle context.
+ * @typedef {function} ChildEnvironmentBuilder
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export type ChildEnvironmentBuilder = (
+  overrides?: NodeJS.ProcessEnv,
+  options?: { source?: NodeJS.ProcessEnv; allowlist?: readonly string[] }
+) => NodeJS.ProcessEnv;
+
+/**
+ * @description Explicit variables handed to the builder of an agent terminal
+ * @summary Forces `TERM=xterm-256color` and `COLORTERM=truecolor`, then applies the caller's
+ * overrides last, as the user filter also does.
+ * @param {NodeJS.ProcessEnv} [overrides={}] - extra variables applied after the terminal variables.
+ * @returns {NodeJS.ProcessEnv} the explicit entries of the terminal environment.
+ * @function terminalEnvironmentOverrides
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export function terminalEnvironmentOverrides(
+  overrides: NodeJS.ProcessEnv = {}
+): NodeJS.ProcessEnv {
+  return {
+    TERM: TERMINAL_ENV_TERM,
+    COLORTERM: TERMINAL_ENV_COLORTERM,
+    ...overrides,
+  };
+}
+
+/**
  * @description Whether an environment variable belongs to the harness configuration
  * @summary Matches names with a double underscore after the first word (the
  * `Environment.accumulate` groups such as `HARNESS__LLM__API_KEY` or
@@ -80,16 +113,19 @@ export function credentialVariableNames(env: NodeJS.ProcessEnv): Set<string> | u
 
 /**
  * @description Build the environment handed to a terminal program
- * @summary Starts from the server environment. A terminal of the agent drops every harness
- * configuration variable and every secret ({@link isSecretVariable}). A terminal of the user
- * drops only the harness's own variables and the model providers' keys, so the user's own tokens
- * work as in any terminal. In both, a dropped secret is also removed under another name. Undefined
- * entries are removed, `TERM=xterm-256color` and `COLORTERM=truecolor` are forced and explicit
- * overrides are applied last.
+ * @summary A terminal of the agent uses the host's core builder
+ * (`childEnvironment` of `@decaf-ts/harness/llm`, passed as `childEnvironment`), so only the core
+ * allowlist and the explicit entries cross; `TERM=xterm-256color` and `COLORTERM=truecolor` are
+ * forced and the overrides are applied last. Without the builder wired an agent terminal gets no
+ * source variable at all, only those explicit entries. A terminal of the user keeps the scrub of
+ * the server environment: it drops the harness's own variables and the model providers' keys, so
+ * the user's own tokens work as in any terminal, and also removes a dropped secret under another
+ * name. Undefined entries are removed in both kinds.
  * @param {NodeJS.ProcessEnv} [source] - source environment; defaults to `process.env`.
  * @param {NodeJS.ProcessEnv} [overrides] - extra variables applied after scrubbing.
- * @param {TerminalKind} [kind] - whose terminal; the agent's, the wider filter, by default.
- * @returns {NodeJS.ProcessEnv} the scrubbed environment.
+ * @param {TerminalKind} [kind] - whose terminal; the agent's by default.
+ * @param {ChildEnvironmentBuilder} [childEnvironment] - the core builder for an agent terminal.
+ * @returns {NodeJS.ProcessEnv} the terminal environment.
  * @function buildTerminalEnvironment
  * @category Plugins
  * @memberOf module:harness-terminal
@@ -97,8 +133,21 @@ export function credentialVariableNames(env: NodeJS.ProcessEnv): Set<string> | u
 export function buildTerminalEnvironment(
   source: NodeJS.ProcessEnv = process.env,
   overrides: NodeJS.ProcessEnv = {},
-  kind: TerminalKind = "agent"
+  kind: TerminalKind = "agent",
+  childEnvironment?: ChildEnvironmentBuilder
 ): NodeJS.ProcessEnv {
+  if (kind === "agent") {
+    const explicit = terminalEnvironmentOverrides(overrides);
+    if (childEnvironment) {
+      return childEnvironment(explicit, { source });
+    }
+    // Fail closed: without the core builder no server variable reaches the agent.
+    const result: NodeJS.ProcessEnv = {};
+    for (const [key, value] of Object.entries(explicit)) {
+      if (value !== undefined) result[key] = value;
+    }
+    return result;
+  }
   const result: NodeJS.ProcessEnv = {};
   const secrets = new Set<string>();
   const credentials = credentialVariableNames(source);
@@ -108,7 +157,7 @@ export function buildTerminalEnvironment(
     const secret = named || isSecretVariable(key, value);
     const own = isHarnessConfigurationVariable(key) || /^HARNESS_/i.test(key);
     // Without the list of names, the user's shell gets the wider filter too.
-    const dropped = named || own || ((kind === "agent" || !credentials) && secret);
+    const dropped = named || own || (!credentials && secret);
     if (!dropped) result[key] = value;
     else if (secret && value.length >= SECRET_VALUE_MIN) secrets.add(value);
   }

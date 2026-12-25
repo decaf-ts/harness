@@ -13,6 +13,7 @@ import type { TerminalStreamSink } from "../../../../plugins/terminal/src/backen
 import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/NodePtyBackend";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { buildTerminalEnvironment } from "../../../../plugins/terminal/src/backend/pty/environment";
+import { childEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
 import { createTerminalTools } from "../../../../plugins/terminal/src/backend/tools/terminal.tools";
 import { terminalBundle } from "../../../../plugins/terminal/src/backend/bundle";
 import type { TerminalBundleContext } from "../../../../plugins/terminal/src/shared/contracts";
@@ -316,7 +317,7 @@ describe("terminal live review", () => {
     withCatalogue(() => {
       const user = buildTerminalEnvironment(source, {}, "user");
       expect(Object.keys(user).sort()).toEqual(["COLORTERM", "GH_TOKEN", "NPM_TOKEN", "PATH", "TERM"]);
-      expect(Object.keys(buildTerminalEnvironment(source)).sort()).toEqual(["COLORTERM", "PATH", "TERM"]);
+      expect(Object.keys(buildTerminalEnvironment(source, {}, "agent", childEnvironment)).sort()).toEqual(["COLORTERM", "PATH", "TERM"]);
     });
     // Without anyone to name the variables, nothing secret reaches the user's shell either.
     const none = vi.spyOn(Service, "get").mockImplementation((() => {
@@ -338,7 +339,16 @@ describe("terminal live review", () => {
     };
     withCatalogue(() => {
       for (const kind of ["user", "agent"] as const) {
-        expect(Object.keys(buildTerminalEnvironment(source, {}, kind)).sort()).toEqual(["COLORTERM", "PATH", "TERM"]);
+        expect(
+          Object.keys(
+            buildTerminalEnvironment(
+              source,
+              {},
+              kind,
+              kind === "agent" ? childEnvironment : undefined
+            )
+          ).sort()
+        ).toEqual(["COLORTERM", "PATH", "TERM"]);
       }
       // Read at each start: the next shell follows the configuration as it is now.
       source.HARNESS__PROVIDERS__ENV_CREDENTIALS = "";

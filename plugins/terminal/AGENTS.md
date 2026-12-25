@@ -101,9 +101,12 @@ SAA-2194): nothing here imports or reads it at runtime.
 - A secret answer goes to the core store (`harness-session-secrets`) before the row is saved; the plugin keeps
   no copy. Only an agent terminal gets the variables of its session, and `handleData` scrubs the secrets of
   the family of the session before the transcript and the stream.
-- An agent shell carries no secret of the server (`isSecretVariable`), a user shell none of the
-  harness's own or the model providers' keys, and a close ends the
-  shell's whole session, never anything outside it.
+- An agent shell (from `terminal_create`) uses the host's core builder
+  (`BundleContext.llmCore.childEnvironment`, from `@decaf-ts/harness/llm`): only the core allowlist,
+  `TERM=xterm-256color`, `COLORTERM=truecolor` and the explicit secret answers of its session cross
+  (without the builder wired it fails closed and gets no server variable). A user shell keeps the
+  plugin filter: none of the harness's own variables or the model providers' keys, while the user's
+  own tokens stay. A close ends the shell's whole session, never anything outside it.
 - One event stream per page: tabs never open their own. A view that leaves parks its terminal; only
   `closeTerminal(id)` (the closed tab) kills it. Typed input and output are never logged.
 - A tab is keyed by its terminal id; a pinned terminal in another session's panel by

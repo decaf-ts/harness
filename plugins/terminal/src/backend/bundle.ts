@@ -17,6 +17,7 @@ import { TerminalPtyService } from "./pty/TerminalPtyService";
 import { TerminalLiveService } from "./services/TerminalLiveService";
 import { TerminalSettingsService } from "./services/TerminalSettingsService";
 import { createTerminalTools } from "./tools/terminal.tools";
+import type { ChildEnvironmentBuilder } from "./pty/environment";
 import { BOTTOM_TERMINAL_PREFIX } from "../shared/live";
 
 void TerminalInteractionService;
@@ -106,6 +107,12 @@ export const terminalBundle: TerminalHarnessBundle = {
       void pty.dispose();
     });
     const live = Service.get<TerminalLiveService>("harness-terminal-live");
+    const childEnvironment = (
+      ctx.llmCore as { childEnvironment?: ChildEnvironmentBuilder } | undefined
+    )?.childEnvironment;
+    if (typeof childEnvironment === "function") {
+      live.configure({ childEnvironment });
+    }
     let agentToolsDisposer: (() => void) | undefined;
     const syncAgentTools = (enabled: boolean): void => {
       if (enabled) {

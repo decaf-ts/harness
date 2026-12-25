@@ -167,6 +167,11 @@ export interface TerminalBundleContext {
   /** The installed plugin being registered. */
   readonly plugin: TerminalInstalledPlugin;
   /**
+   * The host's `@decaf-ts/harness/llm` module, when the loader wired it; its `childEnvironment`
+   * builds the environment of an agent terminal.
+   */
+  readonly llmCore?: unknown;
+  /**
    * @param {any} model - persisted model class to register with the adapter.
    * @returns {function(): void} disposer that unregisters the model.
    */

@@ -12,6 +12,7 @@ import {
   buildTerminalEnvironment,
   isHarnessConfigurationVariable,
 } from "../../../../plugins/terminal/src/backend/pty/environment";
+import { childEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
 import { trimTranscript } from "../../../../plugins/terminal/src/backend/pty/transcript";
 import { describe, it, expect } from "vitest";
 
@@ -184,19 +185,23 @@ describe("terminal shell resolution", () => {
     expect(unquotePath("/bin/zsh'")).toBe("/bin/zsh'");
   });
 
-  it("the terminal environment drops harness configuration and sets TERM", () => {
-    const env = buildTerminalEnvironment({
-      PATH: "/usr/bin",
-      TERM: "dumb",
-      ENCRYPTION_KEY: "secret",
-      HARNESS__X__Y: "secret",
-      TERMINAL__LIVE__GRACE_MS: "10",
-      CRYPTO__ENCRYPTION_KEY: "secret",
-      PLAIN_VALUE: "kept",
-    });
+  it("an agent terminal uses the core allowlist and sets TERM and COLORTERM", () => {
+    const env = buildTerminalEnvironment(
+      {
+        PATH: "/usr/bin",
+        TERM: "dumb",
+        ENCRYPTION_KEY: "secret",
+        HARNESS__X__Y: "secret",
+        TERMINAL__LIVE__GRACE_MS: "10",
+        CRYPTO__ENCRYPTION_KEY: "secret",
+        PLAIN_VALUE: "kept",
+      },
+      {},
+      "agent",
+      childEnvironment
+    );
     expect(env).toEqual({
       PATH: "/usr/bin",
-      PLAIN_VALUE: "kept",
       TERM: "xterm-256color",
       COLORTERM: "truecolor",
     });
@@ -206,27 +211,93 @@ describe("terminal shell resolution", () => {
     expect(isHarnessConfigurationVariable("_PRIVATE__KEY")).toBe(false);
   });
 
-  it("the terminal environment carries no secret of the server", () => {
+  it("the user terminal keeps the wider filter and sets TERM", () => {
+    const env = buildTerminalEnvironment(
+      {
+        PATH: "/usr/bin",
+        TERM: "dumb",
+        ENCRYPTION_KEY: "secret",
+        HARNESS__X__Y: "secret",
+        TERMINAL__LIVE__GRACE_MS: "10",
+        CRYPTO__ENCRYPTION_KEY: "secret",
+        PLAIN_VALUE: "kept",
+      },
+      {},
+      "user"
+    );
+    expect(env).toEqual({
+      PATH: "/usr/bin",
+      PLAIN_VALUE: "kept",
+      TERM: "xterm-256color",
+      COLORTERM: "truecolor",
+    });
+  });
+
+  it("an agent terminal without the core builder gets no server variable", () => {
     const env = buildTerminalEnvironment({
       PATH: "/usr/bin",
-      DEEPSEEK_API_KEY: "sk-deepseek-value",
-      OPENAI_API_KEY: "sk-openai-value",
-      GITHUB_TOKEN: "ghp-token-value",
-      CLIENT_SECRET: "client-secret-value",
-      AWS_SECRET_ACCESS_KEY: "aws-secret-value",
-      DB_PASSWORD: "database-password",
-      PGPASSWORD: "database-password",
-      GOOGLE_APPLICATION_CREDENTIALS: "/keys/file.json",
-      DATABASE_URL: "postgres://db/app",
-      REDIS: "redis://user:hunter22@cache:6379",
-      HARNESS_PROVIDER_AB_API_KEY: "provider-key-value",
-      HARNESS_HOME: "/srv/harness",
-      COPY_OF_KEY: "sk-openai-value",
-      HARNESS__GUARD: "auto",
-      EDITOR: "auto",
-      TOKENIZERS_PARALLELISM: "false",
-      SSH_AUTH_SOCK: "/run/agent",
+      PLAIN_VALUE: "kept",
     });
+    expect(env).toEqual({
+      TERM: "xterm-256color",
+      COLORTERM: "truecolor",
+    });
+  });
+
+  it("an agent terminal carries no secret of the server", () => {
+    const env = buildTerminalEnvironment(
+      {
+        PATH: "/usr/bin",
+        DEEPSEEK_API_KEY: "sk-deepseek-value",
+        OPENAI_API_KEY: "sk-openai-value",
+        GITHUB_TOKEN: "ghp-token-value",
+        CLIENT_SECRET: "client-secret-value",
+        AWS_SECRET_ACCESS_KEY: "aws-secret-value",
+        DB_PASSWORD: "database-password",
+        PGPASSWORD: "database-password",
+        GOOGLE_APPLICATION_CREDENTIALS: "/keys/file.json",
+        DATABASE_URL: "postgres://db/app",
+        REDIS: "redis://user:hunter22@cache:6379",
+        HARNESS_PROVIDER_AB_API_KEY: "provider-key-value",
+        HARNESS_HOME: "/srv/harness",
+        COPY_OF_KEY: "sk-openai-value",
+        HARNESS__GUARD: "auto",
+        EDITOR: "auto",
+        TOKENIZERS_PARALLELISM: "false",
+        SSH_AUTH_SOCK: "/run/agent",
+      },
+      {},
+      "agent",
+      childEnvironment
+    );
+    expect(Object.keys(env).sort()).toEqual(["COLORTERM", "PATH", "TERM"]);
+  });
+
+  it("the user terminal carries no key of the server or the model providers", () => {
+    const env = buildTerminalEnvironment(
+      {
+        PATH: "/usr/bin",
+        DEEPSEEK_API_KEY: "sk-deepseek-value",
+        OPENAI_API_KEY: "sk-openai-value",
+        GITHUB_TOKEN: "ghp-token-value",
+        CLIENT_SECRET: "client-secret-value",
+        AWS_SECRET_ACCESS_KEY: "aws-secret-value",
+        DB_PASSWORD: "database-password",
+        PGPASSWORD: "database-password",
+        GOOGLE_APPLICATION_CREDENTIALS: "/keys/file.json",
+        DATABASE_URL: "postgres://db/app",
+        REDIS: "redis://user:hunter22@cache:6379",
+        HARNESS_PROVIDER_AB_API_KEY: "provider-key-value",
+        HARNESS_HOME: "/srv/harness",
+        COPY_OF_KEY: "sk-openai-value",
+        HARNESS__GUARD: "auto",
+        EDITOR: "auto",
+        TOKENIZERS_PARALLELISM: "false",
+        SSH_AUTH_SOCK: "/run/agent",
+      },
+      {},
+      "user"
+    );
     expect(Object.keys(env).sort()).toEqual(
       ["COLORTERM", "EDITOR", "PATH", "SSH_AUTH_SOCK", "TERM", "TOKENIZERS_PARALLELISM"]
     );

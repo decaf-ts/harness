@@ -492,7 +492,7 @@ export class NodePtyBackend implements PtyBackend {
     if (argv.length === 0) {
       throw new ShellNotFoundError("a terminal requires a shell executable");
     }
-    const env = spec.env ?? buildTerminalEnvironment();
+    const env = spec.env ?? buildTerminalEnvironment(process.env, {}, "user");
     const executable = resolveShellExecutable(argv[0], { env });
     const loaded = await this.probe();
     if (!loaded.ok) {
