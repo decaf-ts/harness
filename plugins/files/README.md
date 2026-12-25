@@ -144,9 +144,9 @@ helpers, and the transport seam (`WORKSPACE_FILES_TRANSPORT` with
 the default `DcfHarnessWorkspaceFilesService`, `provideWorkspaceFilesTransport`,
 and the optional `WORKSPACE_FILES_CHAT`, `WORKSPACE_FILES_TABS` and
 `WORKSPACE_FILES_EXTRAS` (which has a root default)). The tab consumes inputs `workspaceId`,
-`workspacePath`, `defaultEditor`, `focusRequest`, `openRequest`, `savedState` and
+`workspacePath`, `focusRequest`, `openRequest`, `savedState` and
 `saveState`; `FilesPlugin` declares it as the right-panel tab `files.panel` (host
-inputs `workspaceId`, `workspacePath`, `defaultEditor`, `savedState`,
+inputs `workspaceId`, `workspacePath`, `savedState`,
 `saveState`; `Mod+P` shortcut; a tab with unsaved text is marked), and
 `provideHarnessFiles()` (`ui/shell`) provides `WORKSPACE_FILES_CHAT`,
 `WORKSPACE_FILES_TABS` and the mermaid engine of the generated UI, with the plugin

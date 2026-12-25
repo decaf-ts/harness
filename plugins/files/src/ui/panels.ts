@@ -24,7 +24,7 @@ export const FILES_PANEL_ID = "files.panel";
     icon: "folder-open",
     settingsKey: "files",
     shortcut: "Mod+P",
-    hostInputs: ["workspaceId", "workspacePath", "defaultEditor", "savedState", "saveState"],
+    hostInputs: ["workspaceId", "workspacePath", "savedState", "saveState"],
   },
 })
 export class FilesPanel {

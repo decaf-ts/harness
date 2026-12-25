@@ -19,7 +19,7 @@ The component reaches the server only through `WORKSPACE_FILES_TRANSPORT`
 (default `DcfHarnessWorkspaceFilesService`) and chat only through the optional
 `WORKSPACE_FILES_CHAT`. It imports no host service and knows no page. The app
 mounts it through the right-panel entry `files.panel`, which forwards
-`workspaceId`, `workspacePath` and `defaultEditor`; the right panel handles
+`workspaceId` and `workspacePath`; the right panel handles
 `Mod+P` by requesting that entry with a fresh `focusRequest`, and the root
 shell opens the right region (or its narrow drawer). Styling comes from
 `harnessWorkspaceFilesTabTheme` (`theme.ts`); it implements `IDecafComponent`,
@@ -31,7 +31,6 @@ carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
 <ngx-decaf-harness-workspace-files-tab
   [workspaceId]="activeWorkspaceId()"       <!-- string | null; default null -->
   [workspacePath]="activeWorkspacePath()"   <!-- absolute root; used in header and copy path -->
-  [defaultEditor]="defaultEditor()"         <!-- discovered editor id | null -->
   [focusRequest]="focusSequence()"          <!-- opens and focuses the search field -->
   (fileSelected)="onFile($event)"           <!-- WorkspaceFilesListEntry -->
   [className]="extra"                       <!-- appended to the root slot -->
@@ -43,7 +42,6 @@ carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
 | --- | --- | --- |
 | `workspaceId` | input, default `null` | Registered workspace whose files are shown. A change aborts requests, closes the stream, clears the tree/search/file view and lists the root of the new workspace; `null` renders the pick-a-workspace line without requests. |
 | `workspacePath` | input, default `""` | Absolute workspace root; the root row shows its folder name with the full path in its `title`, `Copy path` builds the absolute path from it, and it keys the search preferences. |
-| `defaultEditor` | input, default `null` | Discovered default editor id kept for the right-panel host binding; the row menu lists every discovered application, the default editor included. |
 | `focusRequest` | input, default `null` | A new value (number or string) opens the search bar and focuses the field after the render, including on mount. |
 | `fileSelected` | output | Emits the activated `WorkspaceFilesListEntry` when a file opens. |
 

@@ -2333,7 +2333,6 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     const fixture = mount({
       workspaceId: "w1",
       workspacePath: "/repo/ws",
-      defaultEditor: "code",
     });
     await flush(fixture, 12);
     expect(byTestId(fixture, "workspace-files-search-toggle")).toBeNull();

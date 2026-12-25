@@ -214,7 +214,7 @@ function ignoreAbort(error: unknown): string {
  * @summary Host-agnostic tree, search, change-stream, context-menu and file-view
  * component that reaches the server only through `WORKSPACE_FILES_TRANSPORT`
  * and chat only through the optional `WORKSPACE_FILES_CHAT`. The host supplies
- * `workspaceId`, `workspacePath`, `defaultEditor` and `focusRequest`; the
+ * `workspaceId`, `workspacePath` and `focusRequest`; the
  * component owns its expanded-set state and releases every stream and object
  * URL when destroyed.
  * @class HarnessWorkspaceFilesTab
@@ -301,12 +301,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   readonly workspaceId = input<string | null>(null);
   /** Absolute root path of the workspace; the root row carries it as its tooltip and copy path uses it. */
   readonly workspacePath = input("");
-  /**
-   * Discovered default editor id of the workspace, or `null`. Kept for the
-   * right-panel host binding; the context menu lists every discovered
-   * application, the default editor included.
-   */
-  readonly defaultEditor = input<string | null>(null);
   /** Sequence requesting the search field to open and take focus. */
   readonly focusRequest = input<number | string | null>(null);
 
@@ -369,7 +363,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   protected readonly openWithApps = signal<readonly WorkspaceFilesOpenWithApp[]>(
     []
   );
-  /** Whether open-with answered successfully; hides the opener and app item when false. */
+  /** Whether open-with answered successfully; hides the row menu applications when false. */
   protected readonly openWithAvailable = signal(false);
   /** File currently shown in the file view, or `null`. */
   protected readonly currentFile = signal<WorkspaceFilesListEntry | null>(null);
