@@ -2,10 +2,10 @@ import { ElementRef, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { NgxMediaService } from "@decaf-ts/for-angular";
 import { provideTranslateService } from "@ngx-translate/core";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceFilesRequestError } from "../../../shared/workspace-files";
 import { readDraft, writeDraft } from "../../helpers/draft-backup";
-import { dropFileBuffer, fileBuffer, isFileUnsaved, moveFileText } from "../../helpers/buffers";
+import { fileBuffer, isFileUnsaved, moveFileText } from "../../helpers/buffers";
 import { WORKSPACE_FILES_CHAT } from "../../transport/chat";
 import { WORKSPACE_FILES_EXTRAS } from "../../transport/extras.transport";
 import { WORKSPACE_FILES_TRANSPORT } from "../../transport/workspace.transport";
@@ -73,9 +73,16 @@ Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
 describe("DcfHarnessFileEditorComponent", () => {
-  beforeEach(() => {
+  // The unsaved texts live in the module, which every spec of the worker shares: the last test cleans up too.
+  const forget = () => {
+    TestBed.resetTestingModule();
+    for (const path of ["a.csv", "a.md", "a.ts", "b.ts", "c.txt", "d", "e"]) moveFileText(`/r::${path}`, null);
     localStorage.clear();
-    for (const path of ["a.ts", "b.ts", "d/a.ts"]) dropFileBuffer(`/r::${path}`);
+  };
+  afterEach(forget);
+
+  beforeEach(() => {
+    forget();
     transport.save.mockClear();
     transport.settings.mockResolvedValue({ askUnsaved: false });
   });
