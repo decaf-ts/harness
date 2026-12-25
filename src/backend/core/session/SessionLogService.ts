@@ -186,6 +186,16 @@ class AdapterBoundModelService<
 export const SERVER_CLOSING = "server closing";
 
 /**
+ * @description Append callback given to work running inside a session's append queue
+ * @summary Persists one event without re-entering the queue; the event is
+ * published after the queued work settles.
+ */
+export type SessionQueueAppend = (
+  type: string,
+  payload?: Record<string, any>
+) => Promise<SessionEvent>;
+
+/**
  * @description Append-only durable session log
  * @summary The harness' "model-visible means logged" boundary. Every durable
  * session event is appended with a monotonically increasing per-session
@@ -515,6 +525,77 @@ export class SessionLogService extends Service {
   ): Promise<SessionEvent> {
     const { log } = (await this.logCtx(args, "append", true)).for(this.append);
     this.assertSessionId(sessionId);
+    this.validateAppend(type, payload);
+    await this.ensureReady();
+
+    const event = await this.enqueue(sessionId, async () => {
+      await this.ensureSession(sessionId, log, ...args);
+      return this.appendQueued(sessionId, type, payload, log, ...args);
+    });
+    return this.publishSessionEvent(event, log, ...args);
+  }
+
+  /**
+   * @description Run work inside the session's serialized append queue
+   * @summary Reads and appends made inside `task` cannot interleave with any
+   * other append to the same session: a goal check and its continuation
+   * message, or a goal read and its `goal/change` mutation, stay atomic. The
+   * callback's `append` persists an event without re-entering the queue; the
+   * events it stored are driven and published after the queued work settles.
+   * @param {string} sessionId - the session whose queue to hold.
+   * @param {function(SessionQueueAppend): Promise<T>} task - queued work; call its `append` to store events.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<T>} the value returned by `task`.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async runInAppendQueue<T>(
+    sessionId: string,
+    task: (append: SessionQueueAppend) => Promise<T>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<T> {
+    const { log } = (await this.logCtx(args, "runInAppendQueue", true)).for(
+      this.runInAppendQueue
+    );
+    this.assertSessionId(sessionId);
+    await this.ensureReady();
+    const appended: SessionEvent[] = [];
+    let taskError: unknown;
+    let result: T | undefined;
+    try {
+      result = await this.enqueue(sessionId, async () => {
+        await this.ensureSession(sessionId, log, ...args);
+        return task(async (type, payload = {}) => {
+          this.validateAppend(type, payload);
+          const event = await this.appendQueued(
+            sessionId,
+            type,
+            payload,
+            log,
+            ...args
+          );
+          appended.push(event);
+          return event;
+        });
+      });
+    } catch (error: unknown) {
+      taskError = error;
+    }
+    for (const event of appended) {
+      try {
+        await this.publishSessionEvent(event, log, ...args);
+      } catch (error: unknown) {
+        if (taskError === undefined) taskError = error;
+      }
+    }
+    if (taskError !== undefined) throw taskError;
+    return result as T;
+  }
+
+  private validateAppend(
+    type: string,
+    payload: Record<string, any>
+  ): void {
     if (!type) {
       throw new HarnessError("Cannot append a session event without a type");
     }
@@ -523,48 +604,65 @@ export class SessionLogService extends Service {
         `Session event "${type}" payload must be an object`
       );
     }
-    await this.ensureReady();
+  }
 
-    const event = await this.enqueue(sessionId, async () => {
-      await this.ensureSession(sessionId, log, ...args);
-      // another writer may hold the number this process thinks is next
-      for (let attempt = 1; ; attempt += 1) {
-        const seq = await this.nextSeq(sessionId, ...args);
-        const candidate = new SessionEvent({
-          id: `${sessionId}:${seq}`,
-          sessionId,
-          seq,
-          type,
-          payload,
-          ts: Date.now(),
-        });
-        log.verbose(
-          `Appending "${type}" to session "${sessionId}" at seq ${seq}`
-        );
-        try {
-          const created = await this.createEvent(candidate, ...args);
-          this.lastSeq.set(sessionId, seq);
-          if (type === SESSION_TITLE_EVENT) {
-            await this.copyTitle(sessionId, payload.title, log, ...args);
-          }
-          return created;
-        } catch (error) {
-          if (error instanceof ConflictError && attempt < MAX_SEQ_ATTEMPTS) {
-            await this.skipTakenSeq(sessionId, seq, ...args);
-            continue;
-          }
-          throw asHarnessError(
-            error,
-            `Failed to append "${type}" to session "${sessionId}"`,
-            "SessionAppendError"
-          );
+  private async appendQueued(
+    sessionId: string,
+    type: string,
+    payload: Record<string, any>,
+    log: {
+      verbose: (message: string) => void;
+      warn: (message: string, error?: unknown) => void;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionEvent> {
+    // another writer may hold the number this process thinks is next
+    for (let attempt = 1; ; attempt += 1) {
+      const seq = await this.nextSeq(sessionId, ...args);
+      const candidate = new SessionEvent({
+        id: `${sessionId}:${seq}`,
+        sessionId,
+        seq,
+        type,
+        payload,
+        ts: Date.now(),
+      });
+      log.verbose(
+        `Appending "${type}" to session "${sessionId}" at seq ${seq}`
+      );
+      try {
+        const created = await this.createEvent(candidate, ...args);
+        this.lastSeq.set(sessionId, seq);
+        if (type === SESSION_TITLE_EVENT) {
+          await this.copyTitle(sessionId, payload.title, log, ...args);
         }
+        return created;
+      } catch (error) {
+        if (error instanceof ConflictError && attempt < MAX_SEQ_ATTEMPTS) {
+          await this.skipTakenSeq(sessionId, seq, ...args);
+          continue;
+        }
+        throw asHarnessError(
+          error,
+          `Failed to append "${type}" to session "${sessionId}"`,
+          "SessionAppendError"
+        );
       }
-    });
+    }
+  }
 
-    if (!sessionEventTypes.has(type)) {
+  private async publishSessionEvent(
+    event: SessionEvent,
+    log: {
+      debug: (message: string) => void;
+      info: (message: string) => void;
+      warn: (message: string, error?: unknown) => void;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionEvent> {
+    if (!sessionEventTypes.has(event.type)) {
       log.debug(
-        `Event type "${type}" is not registered; plugins may extend the registry`
+        `Event type "${event.type}" is not registered; plugins may extend the registry`
       );
     }
     log.info(`Appended session event "${event.id}"`);
@@ -572,10 +670,10 @@ export class SessionLogService extends Service {
     const published = withoutProviderReplay(event);
     if (this.dataService?.hasRegistrations()) {
       try {
-        await this.dataService.drive(sessionId, published);
+        await this.dataService.drive(event.sessionId, published);
       } catch (error) {
         log.warn(
-          `Failed to drive session data for "${sessionId}": ${
+          `Failed to drive session data for "${event.sessionId}": ${
             error instanceof Error ? error.message : String(error)
           }`
         );

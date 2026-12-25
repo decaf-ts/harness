@@ -34,6 +34,7 @@ import {
   type FoldedGoal,
   type GoalActivation,
   type GoalBlockReason,
+  type GoalClearChange,
   type GoalProjection,
   type GoalRef,
   type GoalRound,
@@ -43,7 +44,6 @@ import {
   type GoalTurnAuthority,
   type GoalView,
   type GoalPhase,
-  type GoalChange,
   type ResolvedGoalServiceConfig,
 } from "./types";
 
@@ -208,6 +208,33 @@ export class GoalService extends Service {
     return this.view(projection, this.activationOf(sessionId));
   }
 
+  /**
+   * Read the goal by folding the durable log afresh, bypassing the hydrate cache.
+   *
+   * Used by a continuation guard running inside the session's append queue, so
+   * it sees a goal change committed while the cache invalidation event is still
+   * in flight.
+   *
+   * @param {string} sessionId - the session to read.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<GoalView | undefined>} the fresh view, or undefined when no goal is current.
+   * @method
+   * @memberOf GoalService
+   */
+  async getFresh(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<GoalView | undefined> {
+    this.assertSessionId(sessionId);
+    const events = await this.history(sessionId, ...args);
+    const projection = this.projectionOfEvents(events);
+    this.states.set(sessionId, projection);
+    this.hydrated.add(sessionId);
+    return projection === null
+      ? undefined
+      : this.view(projection, this.activationOf(sessionId));
+  }
+
   async replay(
     sessionId: string,
     ...args: MaybeContextualArg<any>
@@ -237,30 +264,32 @@ export class GoalService extends Service {
         request?.maxGoalRounds ?? this.config.defaultMaxGoalRounds
       ),
     };
-    const current = await this.hydrate(sessionId, ...args);
-    const existing = current?.goal;
-    if (existing !== undefined && existing.phase !== "complete") {
-      throw new GoalError(
-        `goal "${existing.id}" already exists with phase "${existing.phase}"`,
-        "GOAL_ALREADY_EXISTS"
-      );
-    }
-    const now = Date.now();
-    const goal = normalizeGoalSnapshot({
-      id: `goal-${randomUUID()}`,
-      revision: 1,
-      objective: spec.objective,
-      phase: "active",
-      maxGoalRounds: spec.maxGoalRounds,
-    });
-    return this.commitSnapshot(
+    return this.mutateSnapshot(
       sessionId,
-      "create",
-      goal,
-      0,
-      now,
-      now,
-      "armed",
+      (current) => {
+        const existing = current?.goal;
+        if (existing !== undefined && existing.phase !== "complete") {
+          throw new GoalError(
+            `goal "${existing.id}" already exists with phase "${existing.phase}"`,
+            "GOAL_ALREADY_EXISTS"
+          );
+        }
+        const now = Date.now();
+        return {
+          operation: "create",
+          goal: normalizeGoalSnapshot({
+            id: `goal-${randomUUID()}`,
+            revision: 1,
+            objective: spec.objective,
+            phase: "active",
+            maxGoalRounds: spec.maxGoalRounds,
+          }),
+          roundsStarted: 0,
+          createdAt: now,
+          updatedAt: now,
+          activation: "armed",
+        };
+      },
       ...args
     );
   }
@@ -271,8 +300,6 @@ export class GoalService extends Service {
     request: EditGoalRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<GoalView> {
-    const current = await this.hydrate(sessionId, ...args);
-    const state = this.expectCurrent(current, ref);
     if (
       request?.objective === undefined &&
       request?.maxGoalRounds === undefined
@@ -282,24 +309,29 @@ export class GoalService extends Service {
         "GOAL_INVALID_EDIT"
       );
     }
-    const goal = normalizeGoalSnapshot({
-      ...state.goal,
-      revision: state.goal.revision + 1,
-      ...(request.objective === undefined
-        ? {}
-        : { objective: resolveObjective(request.objective) }),
-      ...(request.maxGoalRounds === undefined
-        ? {}
-        : { maxGoalRounds: resolveMaxGoalRounds(request.maxGoalRounds) }),
-    });
-    return this.commitSnapshot(
+    return this.mutateSnapshot(
       sessionId,
-      "edit",
-      goal,
-      state.roundsStarted,
-      state.createdAt,
-      this.nextMutationTime(state),
-      this.activationOf(sessionId),
+      (current) => {
+        const state = this.expectCurrent(current, ref);
+        const goal = normalizeGoalSnapshot({
+          ...state.goal,
+          revision: state.goal.revision + 1,
+          ...(request.objective === undefined
+            ? {}
+            : { objective: resolveObjective(request.objective) }),
+          ...(request.maxGoalRounds === undefined
+            ? {}
+            : { maxGoalRounds: resolveMaxGoalRounds(request.maxGoalRounds) }),
+        });
+        return {
+          operation: "edit",
+          goal,
+          roundsStarted: state.roundsStarted,
+          createdAt: state.createdAt,
+          updatedAt: this.nextMutationTime(state),
+          activation: this.activationOf(sessionId),
+        };
+      },
       ...args
     );
   }
@@ -325,41 +357,44 @@ export class GoalService extends Service {
     ref: GoalRef,
     ...args: MaybeContextualArg<any>
   ): Promise<GoalView> {
-    const current = await this.hydrate(sessionId, ...args);
-    const state = this.expectCurrent(current, ref);
-    const resumable: readonly GoalPhase[] = ["active", "paused", "blocked"];
-    if (!resumable.includes(state.goal.phase)) {
-      throw this.transitionError(state.goal, "resume", resumable);
-    }
-    if (
-      state.goal.phase === "active" &&
-      this.activationOf(sessionId) === "armed"
-    ) {
-      throw new GoalError(
-        `goal "${state.goal.id}" is already active and armed`,
-        "GOAL_INVALID_TRANSITION"
-      );
-    }
-    if (state.roundsStarted >= state.goal.maxGoalRounds) {
-      throw new GoalError(
-        `goal "${state.goal.id}" exhausted ${state.goal.maxGoalRounds} goal rounds; increase maxGoalRounds before resuming`,
-        "GOAL_INVALID_TRANSITION"
-      );
-    }
-    return this.commitSnapshot(
+    return this.mutateSnapshot(
       sessionId,
-      "resume",
-      normalizeGoalSnapshot({
-        id: state.goal.id,
-        revision: state.goal.revision + 1,
-        objective: state.goal.objective,
-        phase: "active",
-        maxGoalRounds: state.goal.maxGoalRounds,
-      }),
-      state.roundsStarted,
-      state.createdAt,
-      this.nextMutationTime(state),
-      "armed",
+      (current) => {
+        const state = this.expectCurrent(current, ref);
+        const resumable: readonly GoalPhase[] = ["active", "paused", "blocked"];
+        if (!resumable.includes(state.goal.phase)) {
+          throw this.transitionError(state.goal, "resume", resumable);
+        }
+        if (
+          state.goal.phase === "active" &&
+          this.activationOf(sessionId) === "armed"
+        ) {
+          throw new GoalError(
+            `goal "${state.goal.id}" is already active and armed`,
+            "GOAL_INVALID_TRANSITION"
+          );
+        }
+        if (state.roundsStarted >= state.goal.maxGoalRounds) {
+          throw new GoalError(
+            `goal "${state.goal.id}" exhausted ${state.goal.maxGoalRounds} goal rounds; increase maxGoalRounds before resuming`,
+            "GOAL_INVALID_TRANSITION"
+          );
+        }
+        return {
+          operation: "resume",
+          goal: normalizeGoalSnapshot({
+            id: state.goal.id,
+            revision: state.goal.revision + 1,
+            objective: state.goal.objective,
+            phase: "active",
+            maxGoalRounds: state.goal.maxGoalRounds,
+          }),
+          roundsStarted: state.roundsStarted,
+          createdAt: state.createdAt,
+          updatedAt: this.nextMutationTime(state),
+          activation: "armed",
+        };
+      },
       ...args
     );
   }
@@ -386,26 +421,30 @@ export class GoalService extends Service {
     reason: GoalBlockReason,
     ...args: MaybeContextualArg<any>
   ): Promise<GoalView> {
-    const current = await this.hydrate(sessionId, ...args);
-    const state = this.expectCurrent(current, ref);
-    if (state.goal.phase !== "active") {
-      throw this.transitionError(state.goal, "block", ["active"]);
-    }
-    return this.commitSnapshot(
+    const blockedReason = resolveBlockReason(reason);
+    return this.mutateSnapshot(
       sessionId,
-      "block",
-      normalizeGoalSnapshot({
-        id: state.goal.id,
-        revision: state.goal.revision + 1,
-        objective: state.goal.objective,
-        phase: "blocked",
-        maxGoalRounds: state.goal.maxGoalRounds,
-        blockedReason: resolveBlockReason(reason),
-      }),
-      state.roundsStarted,
-      state.createdAt,
-      this.nextMutationTime(state),
-      "disarmed",
+      (current) => {
+        const state = this.expectCurrent(current, ref);
+        if (state.goal.phase !== "active") {
+          throw this.transitionError(state.goal, "block", ["active"]);
+        }
+        return {
+          operation: "block",
+          goal: normalizeGoalSnapshot({
+            id: state.goal.id,
+            revision: state.goal.revision + 1,
+            objective: state.goal.objective,
+            phase: "blocked",
+            maxGoalRounds: state.goal.maxGoalRounds,
+            blockedReason,
+          }),
+          roundsStarted: state.roundsStarted,
+          createdAt: state.createdAt,
+          updatedAt: this.nextMutationTime(state),
+          activation: "disarmed",
+        };
+      },
       ...args
     );
   }
@@ -415,24 +454,23 @@ export class GoalService extends Service {
     ref: GoalRef,
     ...args: MaybeContextualArg<any>
   ): Promise<GoalRef> {
-    const current = await this.hydrate(sessionId, ...args);
-    const state = this.expectCurrent(current, ref);
-    const tombstone: GoalRef = {
-      id: state.goal.id,
-      revision: state.goal.revision + 1,
-    };
-    const change = {
-      kind: "goal/change" as const,
-      version: GOAL_CHANGE_VERSION,
-      operation: "clear" as const,
-      cleared: tombstone,
-      clearedAt: this.nextMutationTime(state),
-    };
-    await this.appendChange(sessionId, change, ...args);
-    await this.refold(sessionId, ...args);
-    this.setActivation(sessionId, "disarmed");
-    this.emitChanged(sessionId, "clear", tombstone, undefined, ...args);
-    return { ...tombstone };
+    return this.mutateClear(
+      sessionId,
+      (events) => {
+        const state = this.expectCurrent(
+          this.projectionOfEvents(events),
+          ref
+        );
+        return {
+          tombstone: {
+            id: state.goal.id,
+            revision: state.goal.revision + 1,
+          },
+          clearedAt: this.nextMutationTime(state),
+        };
+      },
+      ...args
+    );
   }
 
   /**
@@ -453,31 +491,26 @@ export class GoalService extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<GoalRef> {
-    this.assertSessionId(sessionId);
-    const events = await this.history(sessionId, ...args);
-    const last = lastValidGoalState(events);
-    if (!last) {
-      throw new GoalError(
-        "goal replay has no valid state to clear",
-        "GOAL_STATE_CORRUPT"
-      );
-    }
-    const tombstone: GoalRef = {
-      id: last.goal.id,
-      revision: last.goal.revision + 1,
-    };
-    const change = {
-      kind: "goal/change" as const,
-      version: GOAL_CHANGE_VERSION,
-      operation: "clear" as const,
-      cleared: tombstone,
-      clearedAt: Math.max(Date.now(), last.updatedAt),
-    };
-    await this.appendChange(sessionId, change, ...args);
-    await this.refold(sessionId, ...args);
-    this.setActivation(sessionId, "disarmed");
-    this.emitChanged(sessionId, "clear", tombstone, undefined, ...args);
-    return { ...tombstone };
+    return this.mutateClear(
+      sessionId,
+      (events) => {
+        const last = lastValidGoalState(events);
+        if (!last) {
+          throw new GoalError(
+            "goal replay has no valid state to clear",
+            "GOAL_STATE_CORRUPT"
+          );
+        }
+        return {
+          tombstone: {
+            id: last.goal.id,
+            revision: last.goal.revision + 1,
+          },
+          clearedAt: Math.max(Date.now(), last.updatedAt),
+        };
+      },
+      ...args
+    );
   }
 
   async disarm(
@@ -499,7 +532,7 @@ export class GoalService extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<GoalRound | undefined> {
-    const goal = await this.get(sessionId, ...args);
+    const goal = await this.getFresh(sessionId, ...args);
     if (
       goal === undefined ||
       goal.phase !== "active" ||
@@ -561,57 +594,143 @@ export class GoalService extends Service {
     activation: GoalActivation,
     ...args: MaybeContextualArg<any>
   ): Promise<GoalView> {
-    const current = await this.hydrate(sessionId, ...args);
-    const state = this.expectCurrent(current, ref);
-    if (!allowed.includes(state.goal.phase)) {
-      throw this.transitionError(state.goal, operation, allowed);
-    }
-    return this.commitSnapshot(
+    return this.mutateSnapshot(
       sessionId,
-      operation,
-      normalizeGoalSnapshot({
-        id: state.goal.id,
-        revision: state.goal.revision + 1,
-        objective: state.goal.objective,
-        phase,
-        maxGoalRounds: state.goal.maxGoalRounds,
-      }),
-      state.roundsStarted,
-      state.createdAt,
-      this.nextMutationTime(state),
-      activation,
+      (current) => {
+        const state = this.expectCurrent(current, ref);
+        if (!allowed.includes(state.goal.phase)) {
+          throw this.transitionError(state.goal, operation, allowed);
+        }
+        return {
+          operation,
+          goal: normalizeGoalSnapshot({
+            id: state.goal.id,
+            revision: state.goal.revision + 1,
+            objective: state.goal.objective,
+            phase,
+            maxGoalRounds: state.goal.maxGoalRounds,
+          }),
+          roundsStarted: state.roundsStarted,
+          createdAt: state.createdAt,
+          updatedAt: this.nextMutationTime(state),
+          activation,
+        };
+      },
       ...args
     );
   }
 
-  private async commitSnapshot(
+  /**
+   * Read, validate, append and fold one snapshot mutation inside the session's
+   * append queue, so no round message can interleave between the read and write.
+   */
+  private async mutateSnapshot(
     sessionId: string,
-    operation: GoalSnapshotChange["operation"],
-    goal: GoalSnapshot,
-    roundsStarted: number,
-    createdAt: number,
-    updatedAt: number,
-    activation: GoalActivation,
+    build: (current: GoalProjection | null) => {
+      operation: GoalSnapshotChange["operation"];
+      goal: GoalSnapshot;
+      roundsStarted: number;
+      createdAt: number;
+      updatedAt: number;
+      activation: GoalActivation;
+    },
     ...args: MaybeContextualArg<any>
   ): Promise<GoalView> {
-    const change: GoalSnapshotChange = {
-      kind: "goal/change",
-      version: GOAL_CHANGE_VERSION,
-      operation,
-      goal,
-      roundsStarted,
-      createdAt,
-      updatedAt,
-    };
-    await this.appendChange(sessionId, change, ...args);
-    const next = await this.refold(sessionId, ...args);
-    if (!next) {
-      throw new GoalError(
-        "goal mutation lost its durable snapshot",
-        "GOAL_STATE_CORRUPT"
-      );
-    }
-    this.setActivation(sessionId, activation);
+    const { change, view } = await this.sessionLog().runInAppendQueue(
+      sessionId,
+      async (append) => {
+        const events = await this.history(sessionId, ...args);
+        const current = this.projectionOfEvents(events);
+        const plan = build(current);
+        const change: GoalSnapshotChange = {
+          kind: "goal/change",
+          version: GOAL_CHANGE_VERSION,
+          operation: plan.operation,
+          goal: plan.goal,
+          roundsStarted: plan.roundsStarted,
+          createdAt: plan.createdAt,
+          updatedAt: plan.updatedAt,
+        };
+        const event = await append(GOAL_CHANGE_EVENT, {
+          ...change,
+        } as Record<string, any>);
+        const next = this.projectionOfFolded(
+          foldGoal([...events, event])
+        );
+        if (!next) {
+          throw new GoalError(
+            "goal mutation lost its durable snapshot",
+            "GOAL_STATE_CORRUPT"
+          );
+        }
+        this.states.set(sessionId, next);
+        this.hydrated.add(sessionId);
+        this.setActivation(sessionId, plan.activation);
+        this.applyAwaitingAgent(sessionId, plan.activation);
+        return { change, view: this.view(next, plan.activation) };
+      },
+      ...args
+    );
+    this.emitChanged(
+      sessionId,
+      change.operation,
+      goalChangeRef(change),
+      view,
+      ...args
+    );
+    return view;
+  }
+
+  /**
+   * Read, validate, append and fold one clear tombstone inside the session's
+   * append queue, including recovery of an already corrupt log.
+   */
+  private async mutateClear(
+    sessionId: string,
+    build: (events: SessionEvent[]) => {
+      tombstone: GoalRef;
+      clearedAt: number;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<GoalRef> {
+    const { tombstone } = await this.sessionLog().runInAppendQueue(
+      sessionId,
+      async (append) => {
+        const events = await this.history(sessionId, ...args);
+        const plan = build(events);
+        const change: GoalClearChange = {
+          kind: "goal/change",
+          version: GOAL_CHANGE_VERSION,
+          operation: "clear",
+          cleared: plan.tombstone,
+          clearedAt: plan.clearedAt,
+        };
+        const event = await append(GOAL_CHANGE_EVENT, {
+          ...change,
+        } as Record<string, any>);
+        const next = foldGoal([...events, event]);
+        if (next.goal !== undefined) {
+          throw new GoalError(
+            "goal clear did not clear the goal",
+            "GOAL_STATE_CORRUPT"
+          );
+        }
+        this.states.set(sessionId, null);
+        this.hydrated.add(sessionId);
+        this.setActivation(sessionId, "disarmed");
+        this.awaitingAgent.delete(sessionId);
+        return { change, tombstone: plan.tombstone };
+      },
+      ...args
+    );
+    this.emitChanged(sessionId, "clear", { ...tombstone }, undefined, ...args);
+    return { ...tombstone };
+  }
+
+  private applyAwaitingAgent(
+    sessionId: string,
+    activation: GoalActivation
+  ): void {
     if (activation === "armed") {
       if (this.agentsRef && !this.agentsRef.getAgent(sessionId)) {
         this.awaitingAgent.add(sessionId);
@@ -621,36 +740,6 @@ export class GoalService extends Service {
     } else {
       this.awaitingAgent.delete(sessionId);
     }
-    const view = this.view(next, activation);
-    this.emitChanged(
-      sessionId,
-      operation,
-      goalChangeRef(change),
-      view,
-      ...args
-    );
-    return view;
-  }
-
-  private async appendChange(
-    sessionId: string,
-    change: GoalChange,
-    ...args: MaybeContextualArg<any>[]
-  ): Promise<void> {
-    await this.sessionLog().append(
-      sessionId,
-      GOAL_CHANGE_EVENT,
-      { ...change } as Record<string, any>,
-      ...args
-    );
-  }
-
-  private async refold(
-    sessionId: string,
-    ...args: MaybeContextualArg<any>[]
-  ): Promise<GoalProjection | null> {
-    this.hydrated.delete(sessionId);
-    return this.hydrate(sessionId, ...args);
   }
 
   private async hydrate(
@@ -668,24 +757,34 @@ export class GoalService extends Service {
     } catch (error: unknown) {
       if (!(error instanceof SessionNotFoundError)) throw error;
     }
-    const folded = foldGoal(events);
-    if (folded.goal !== undefined) {
-      if (folded.createdAt === undefined || folded.updatedAt === undefined) {
-        throw new GoalError(
-          "goal replay produced a snapshot without timestamps",
-          "GOAL_STATE_CORRUPT"
-        );
-      }
-      projection = {
-        goal: folded.goal,
-        roundsStarted: folded.roundsStarted,
-        createdAt: folded.createdAt,
-        updatedAt: folded.updatedAt,
-      };
-    }
+    projection = this.projectionOfEvents(events);
     this.states.set(sessionId, projection);
     this.hydrated.add(sessionId);
     return projection;
+  }
+
+  private projectionOfEvents(
+    events: readonly Pick<SessionEvent, "type" | "payload">[]
+  ): GoalProjection | null {
+    return this.projectionOfFolded(foldGoal(events));
+  }
+
+  private projectionOfFolded(
+    folded: ReturnType<typeof foldGoal>
+  ): GoalProjection | null {
+    if (folded.goal === undefined) return null;
+    if (folded.createdAt === undefined || folded.updatedAt === undefined) {
+      throw new GoalError(
+        "goal replay produced a snapshot without timestamps",
+        "GOAL_STATE_CORRUPT"
+      );
+    }
+    return {
+      goal: folded.goal,
+      roundsStarted: folded.roundsStarted,
+      createdAt: folded.createdAt,
+      updatedAt: folded.updatedAt,
+    };
   }
 
   private expectCurrent(
