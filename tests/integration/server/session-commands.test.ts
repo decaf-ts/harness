@@ -4,8 +4,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { allPluginDirs, request, serverUrl, type JsonResponse } from "./server-support";
-import { bootHarnessFromLib } from "./terminal-server-support";
-import { removeDir } from "../../unit/core/tools/support";
+import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-session-commands-ws-"));
@@ -119,8 +119,16 @@ describe("session slash-command routes over the real harness (Nest e2e)", () => 
     delete process.env.HARNESS__HOME;
   });
 
-  it("C1 a command line runs the handler without a model turn", async () => {
+  it("C1 a command line runs the handler and the goal driver starts the round", async () => {
     const sessionId = await createSession("Goal line");
+    const llm = await libService<{ providerService: { enqueue(response: object): void } }>(
+      "harness-llm"
+    );
+    llm.providerService.enqueue({
+      text: "working",
+      finishReason: "stop",
+      delayMs: 2_000,
+    });
 
     const response = await send<CommandExecutionView>(
       "POST",
@@ -132,6 +140,29 @@ describe("session slash-command routes over the real harness (Nest e2e)", () => 
     expect(response.body.result.kind).toBe("success");
     expect(response.body.result.text).toContain("Goal created");
     expect(response.body.result.text).toContain("Objective: ship it");
+
+    // The command itself adds no model turn; the goal driver starts the round on its own.
+    await waitFor(
+      async () =>
+        (await readEvents(sessionId)).filter((event) => event.type === "user/message")
+          .length,
+      (count) => count >= 1,
+      5000
+    );
+    const goals = await libService<{
+      get(sessionId: string): Promise<{ id: string; revision: number } | undefined>;
+      pause(sessionId: string, ref: { id: string; revision: number }): Promise<unknown>;
+    }>("harness-goals");
+    const goal = await goals.get(sessionId);
+    expect(goal).toBeDefined();
+    await goals.pause(sessionId, { id: goal!.id, revision: goal!.revision });
+    await waitFor(
+      async () =>
+        (await readEvents(sessionId)).filter((event) => event.type === "turn/end")
+          .length,
+      (count) => count >= 1,
+      5000
+    );
 
     const events = await readEvents(sessionId);
     const run = events.find((event) => event.type === "command/run");
@@ -146,12 +177,15 @@ describe("session slash-command routes over the real harness (Nest e2e)", () => 
       result: { kind: "success" },
     });
     expect(events.find((event) => event.type === "goal/change")).toBeDefined();
-    const modelTurns = events.filter((event) =>
-      ["user/message", "turn/start", "step/start", "assistant/message"].includes(
-        event.type
-      )
-    );
-    expect(modelTurns).toHaveLength(0);
+    const userMessages = events.filter((event) => event.type === "user/message");
+    expect(userMessages).toHaveLength(1);
+    expect(userMessages[0].payload.source).toMatchObject({
+      kind: "goal",
+      round: 1,
+    });
+    const starts = events.filter((event) => event.type === "turn/start");
+    expect(starts).toHaveLength(1);
+    expect(String(starts[0].payload.inputId)).toMatch(/^goal-round-/);
   });
 
   it("C2 an invalid line returns 400 and appends nothing", async () => {
