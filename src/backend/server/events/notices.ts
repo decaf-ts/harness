@@ -9,17 +9,9 @@ import {
   SESSION_CHANGE_CHANNEL,
   type SessionChange,
 } from "../../core/events/EventBus";
-import {
-  INTERACTION_LIVE_CHANNEL,
-  type InteractionLiveFrame,
-} from "../../core/events/interaction-events";
-import {
-  APPROVAL_REQUESTED_CHANNEL,
-  APPROVAL_RESOLVED_CHANNEL,
-} from "../../core/tools/ApprovalBrokerService";
+import type { SessionLiveState } from "../../core/session/liveState";
 import { SESSION_TITLE_EVENT } from "../../core/session/titles";
 import type { SessionEvent } from "../../../shared/session/models";
-import type { InteractionLiveFrame as Frame } from "../../core/events/interaction-events";
 
 /** Optional row scope of a session notice, copied from a session change when known. */
 function noticeScope(
@@ -40,8 +32,8 @@ function noticeScope(
 
 /**
  * @description Map one `session/event` payload onto a short notice
- * @summary Only the turn boundaries and the title event become notices; every
- * other durable event stays on the session stream.
+ * @summary Only the title event becomes a notice; every other durable event
+ * stays on the session stream.
  * @param {SessionEvent} event - the durable session event just appended.
  * @return {HarnessNotice | undefined} the notice, or `undefined` for other events.
  * @function sessionEventNotice
@@ -51,19 +43,6 @@ export function sessionEventNotice(
   event: SessionEvent
 ): HarnessNotice | undefined {
   if (!event || typeof event.type !== "string") return undefined;
-  if (event.type === "turn/start") {
-    return { type: "session-turn", sessionId: event.sessionId, state: "running" };
-  }
-  if (event.type === "turn/end") {
-    const status = event.payload?.["status"];
-    const state =
-      status === "failed"
-        ? "failed"
-        : status === "cancelled"
-          ? "cancelled"
-          : "ended";
-    return { type: "session-turn", sessionId: event.sessionId, state };
-  }
   if (event.type === SESSION_TITLE_EVENT) {
     return { type: "session-title", sessionId: event.sessionId };
   }
@@ -103,59 +82,22 @@ export function sessionChangeNotice(
 }
 
 /**
- * @description Map one interaction live frame onto a waiting notice
- * @param {InteractionLiveFrame} frame - the interaction frame.
- * @return {HarnessNotice} the waiting or resolved notice.
- * @function interactionNotice
+ * @description The notice of what a session does now
+ * @param {SessionLiveState} state - the whole state, as the workspace registry read it.
+ * @return {HarnessNotice} the notice.
+ * @function sessionLiveNotice
  * @category Server
  */
-export function interactionNotice(frame: InteractionLiveFrame): HarnessNotice {
-  const pending =
-    frame?.interaction?.status === "pending" &&
-    (frame.type === "interaction/question" ||
-      frame.type === "interaction/approval");
-  return {
-    type: "session-waiting",
-    sessionId: frame.sessionId,
-    state: pending ? "waiting" : "resolved",
-  };
-}
-
-/**
- * @description Map one tool approval channel payload onto a waiting notice
- * @summary The approval broker opens `approval/requested` and settles
- * `approval/resolved`; both name the session through their request. A request
- * without a session produces no notice.
- * @param {string} channel - the approval channel name.
- * @param {unknown} data - the published broker payload.
- * @return {HarnessNotice | undefined} the waiting or resolved notice, or `undefined`.
- * @function approvalNotice
- * @category Server
- */
-export function approvalNotice(
-  channel: string,
-  data: unknown
-): HarnessNotice | undefined {
-  const payload = data as
-    | { id?: unknown; request?: { sessionId?: unknown } }
-    | null
-    | undefined;
-  const sessionId = payload?.request?.sessionId;
-  if (typeof sessionId !== "string" || sessionId.length === 0) return undefined;
-  if (channel === APPROVAL_REQUESTED_CHANNEL) {
-    return { type: "session-waiting", sessionId, state: "waiting" };
-  }
-  if (channel === APPROVAL_RESOLVED_CHANNEL) {
-    return { type: "session-waiting", sessionId, state: "resolved" };
-  }
-  return undefined;
+export function sessionLiveNotice(state: SessionLiveState): HarnessNotice {
+  const { sessionId, running, waiting, rev } = state;
+  return { type: "session-live", sessionId, running, waiting, rev };
 }
 
 /**
  * @description Map one server channel payload onto a short notice
- * @summary The single vocabulary map of the notice stream: plugin catalogue
- * changes, session row changes, turn boundaries, title changes, pending
- * interactions and tool approvals. Anything else produces no notice.
+ * @summary Plugin catalogue changes, session row changes and title changes. What
+ * a session does now is read, not mapped: see {@link sessionLiveNotice}.
+ * Anything else produces no notice.
  * @param {string} channel - the bus channel name.
  * @param {unknown} data - the dispatched payload.
  * @return {HarnessNotice | undefined} the notice, when the channel maps to one.
@@ -171,15 +113,6 @@ export function noticeOf(channel: string, data: unknown): HarnessNotice | undefi
   }
   if (channel === "session/event") {
     return sessionEventNotice(data as SessionEvent);
-  }
-  if (channel === INTERACTION_LIVE_CHANNEL) {
-    return interactionNotice(data as Frame);
-  }
-  if (
-    channel === APPROVAL_REQUESTED_CHANNEL ||
-    channel === APPROVAL_RESOLVED_CHANNEL
-  ) {
-    return approvalNotice(channel, data);
   }
   return undefined;
 }

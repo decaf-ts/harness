@@ -4,6 +4,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { EventBus } from "../events/EventBus";
 import { HarnessError } from "../../../shared/errors";
 import { withHarnessContext } from "../context";
+import { notifySessionLive } from "../session/liveState";
 import type {
   ToolApprovalAnswer,
   ToolApprovalRequest,
@@ -18,6 +19,7 @@ import type { ToolDefinition } from "./Tool";
 export const APPROVAL_REQUESTED_CHANNEL = "approval/requested";
 /**
  * @description Event channel emitted when a tool approval request is resolved
+ * @summary Without a `decision` the request ended with no answer: it expired or was cancelled.
  * @const APPROVAL_RESOLVED_CHANNEL
  * @category Tools
  */
@@ -212,16 +214,7 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
       this.records.set(id, record);
       if (this.settings.timeoutMs > 0) {
         record.timer = setTimeout(() => {
-          const current = this.records.get(id);
-          if (!current || current.status !== "pending") return;
-          this.records.delete(id);
-          current.reject(
-            new HarnessError(
-              `Approval request "${id}" timed out`,
-              "ApprovalUnavailableError",
-              503
-            )
-          );
+          this.abandon(record, "timed out");
         }, this.settings.timeoutMs);
         record.timer.unref?.();
       }
@@ -235,6 +228,7 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
         parameters: req.tool.parameters,
       },
     });
+    notifySessionLive(this.bus, request.sessionId);
     return promise;
   }
 
@@ -319,6 +313,7 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
         parameters: record.tool.parameters,
       },
     });
+    notifySessionLive(this.bus, record.request.sessionId);
     return resolved;
   }
 
@@ -342,15 +337,40 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
   }
 
   /**
-   * @description Cancels pending timers and clears every stored approval record
+   * @description Ends every pending request without a decision and clears every stored record
    * @return {void}
    * @method
    */
   clear(): void {
-    for (const record of this.records.values()) {
-      if (record.timer) clearTimeout(record.timer);
+    for (const record of [...this.records.values()]) {
+      this.abandon(record, "was cancelled");
     }
     this.records.clear();
+  }
+
+  /** Ends a pending request nobody answered: its caller fails and the listeners learn that it is over. */
+  private abandon(record: PendingRecord, how: string): void {
+    if (record.status !== "pending") return;
+    const { id, sessionId } = record.request;
+    if (record.timer) clearTimeout(record.timer);
+    this.records.delete(id);
+    record.reject(
+      new HarnessError(
+        `Approval request "${id}" ${how}`,
+        "ApprovalUnavailableError",
+        503
+      )
+    );
+    this.publish(APPROVAL_RESOLVED_CHANNEL, {
+      id,
+      request: record.request,
+      tool: {
+        name: record.tool.name,
+        description: record.tool.description,
+        parameters: record.tool.parameters,
+      },
+    });
+    notifySessionLive(this.bus, sessionId);
   }
 
   private snapshot(record: PendingRecord): ApprovalSnapshot {

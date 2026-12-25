@@ -1,23 +1,24 @@
 import "reflect-metadata";
 import type { MessageEvent } from "@nestjs/common";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { Observable, merge } from "rxjs";
-import { filter, map } from "rxjs/operators";
+import { EMPTY, Observable, defer, merge } from "rxjs";
+import { catchError, filter, map, mergeMap } from "rxjs/operators";
 import { withHarnessContext } from "../../core/context";
 import {
   EventBus,
   SESSION_CHANGE_CHANNEL,
   SESSION_EVENT_CHANNEL,
 } from "../../core/events/EventBus";
-import { INTERACTION_LIVE_CHANNEL } from "../../core/events/interaction-events";
 import {
-  APPROVAL_REQUESTED_CHANNEL,
-  APPROVAL_RESOLVED_CHANNEL,
-} from "../../core/tools/ApprovalBrokerService";
+  SESSION_LIVE_CHANNEL,
+  type SessionLiveChange,
+} from "../../core/session/liveState";
+import { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
 import type { HarnessNotice } from "../../../shared/notices";
 import {
   noticeOf,
+  sessionLiveNotice,
   toNoticeMessageEvent,
 } from "./notices";
 import { HarnessError } from "../../../shared/errors";
@@ -70,6 +71,9 @@ export class SseBridgeService extends Service {
 
   @service("harness-sessions")
   protected sessions!: SessionLogService;
+
+  @service("harness-workspace-registry")
+  protected workspaces!: WorkspaceRegistry;
 
   private enabled = false;
   private frames$?: Observable<HarnessSseFrame>;
@@ -256,8 +260,9 @@ export class SseBridgeService extends Service {
    * @description The live notice stream of the application
    * @summary Streams only short {@link HarnessNotice} frames (the plugin
    * catalogue changed, a session was created, removed, changed its title,
-   * started or ended a turn, waits for the person) and never the data behind
-   * them. Waiting covers pending questions, interactions and tool approvals.
+   * started or stopped running or waiting for the person) and never the data
+   * behind them. What a session does is read again after each change, whole and
+   * with its order, by the same reading `GET /workspaces` answers with.
    * One stream per browser tab, kept open only while the tab is visible.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Observable<MessageEvent>} the notice frame stream.
@@ -275,20 +280,33 @@ export class SseBridgeService extends Service {
       PLUGIN_CATALOG_CHANNEL,
       SESSION_CHANGE_CHANNEL,
       SESSION_EVENT_CHANNEL,
-      INTERACTION_LIVE_CHANNEL,
-      APPROVAL_REQUESTED_CHANNEL,
-      APPROVAL_RESOLVED_CHANNEL,
     ];
+    const live = this.bus
+      .observable<SessionLiveChange>(SESSION_LIVE_CHANNEL)
+      .pipe(
+        mergeMap(({ sessionId }) =>
+          defer(() => this.workspaces.liveState(sessionId)).pipe(
+            map(sessionLiveNotice),
+            catchError((error: unknown) => {
+              log.warn(
+                `Could not read what session "${sessionId}" does`,
+                error as Error
+              );
+              return EMPTY;
+            })
+          )
+        )
+      );
     let seq = 0;
     return merge(
+      live,
       ...channels.map((channel) =>
         this.bus.observable<unknown>(channel).pipe(
           map((data) => noticeOf(channel, data)),
-          filter((notice): notice is HarnessNotice => notice !== undefined),
-          map((notice) => toNoticeMessageEvent(notice, ++seq))
+          filter((notice): notice is HarnessNotice => notice !== undefined)
         )
       )
-    );
+    ).pipe(map((notice) => toNoticeMessageEvent(notice, ++seq)));
   }
 
   /**

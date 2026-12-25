@@ -2,6 +2,8 @@ import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
 import { HarnessError, asHarnessError } from "../../../shared/errors";
+import type { EventBus } from "../events/EventBus";
+import { notifySessionLive } from "./liveState";
 import type { SessionLogService } from "./SessionLogService";
 import type { SessionEvent } from "../../../shared/session/models";
 
@@ -207,6 +209,9 @@ export class TurnTrackingService extends Service {
   @service("harness-sessions")
   protected sessions!: SessionLogService;
 
+  @service("harness-event-bus")
+  protected bus!: EventBus;
+
   private readonly inProgress = new Map<string, Set<string>>();
   private readonly subscriptions = new Set<() => void>();
 
@@ -281,6 +286,7 @@ export class TurnTrackingService extends Service {
       this.inProgress.set(sessionId, turns);
     }
     turns.add(key);
+    if (turns.size === 1) notifySessionLive(this.bus, sessionId);
   }
 
   /**
@@ -296,7 +302,9 @@ export class TurnTrackingService extends Service {
     const turns = this.inProgress.get(sessionId);
     if (!turns) return;
     turns.delete(turnId ?? "");
-    if (turns.size === 0) this.inProgress.delete(sessionId);
+    if (turns.size > 0) return;
+    this.inProgress.delete(sessionId);
+    notifySessionLive(this.bus, sessionId);
   }
 
   /**

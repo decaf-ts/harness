@@ -101,13 +101,15 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   the clear button clears and refocuses.
 - **Data gaps**: the API exposes no pinned ids, pin/unpin, rename or read-state; `pinnedSessionIds`
   stays empty (Fixadas renders the empty text) and no rename/pin/archive controls exist.
-- **Live notices** (`workspace-session-notices.ts`): `session-turn` changes only `running` and
-  `session-waiting` only `waiting` (a count; two pending questions need two resolved notices);
+- **Live notices** (`workspace-session-notices.ts`): `session-live` carries the whole state of a
+  session (`running`, `waiting`) and the order of its reading (`rev`); the workspace activity has
+  the same `rev`, and the higher one is right, whatever arrives first. A session of no workspace
+  has no loaded state, so a load drops its mark until its next notice;
   `session-removed` drops the row; `session-created`/`session-title` read that one session and
   skip reads the notice itself says are outside the list (another workspace or a child session
   with `origin` `subagent`/`agentic`/`workflow`). Reads are coalesced per session, a read older
   than a newer notice for that session is dropped, and a read answer older than a newer load is
-  dropped. Notices that arrive during a list load are replayed onto the loaded baseline; a
+  dropped. Rows that change during a list load are changed again on its answer; a
   newer load wins over an older one; a restored session is removed from the stale archived set
   before its row shows. A row keeps `running` and `waiting` separately; its single `status`
   shows `waiting` over `running` over `idle`.

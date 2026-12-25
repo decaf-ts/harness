@@ -48,7 +48,13 @@ import { forkJoin } from "rxjs";
 import { harnessErrorMessage } from "../../api/errors";
 import { HarnessUiApi } from "../../api/harness-api.service";
 import { HARNESS_WORKSPACE_NOTICES } from "../workspace-notices";
-import { applyLiveNotice, noticeReadsSession, type SessionLiveStates } from "../workspace-session-notices";
+import {
+  applyLiveNotice,
+  dropLoadedLiveStates,
+  newestLiveReading,
+  noticeReadsSession,
+  type SessionLiveStates,
+} from "../workspace-session-notices";
 import type { HarnessNotice } from "@decaf-ts/harness/shared";
 import type { WorkspaceView } from "../../api/types";
 import {
@@ -71,7 +77,6 @@ const UNGROUPED_KEY = "ungrouped";
 
 /** One change applied to the list while a load may be in flight, replayed on the fresh baseline. */
 type SessionListMutation =
-  | { kind: "live"; notice: HarnessNotice }
   | { kind: "remove"; sessionId: string }
   | { kind: "upsert"; row: IHarnessSessionListSession }
   | { kind: "restore"; sessionId: string };
@@ -175,7 +180,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly workspaces = signal<WorkspaceView[]>([]);
   /** Session summaries loaded from the API. */
   readonly sessions = signal<IHarnessSessionListSession[]>([]);
-  /** Live status per session from the tab's notices, over the loaded workspace activity. */
+  /** Newest live state per session from the tab's notices, joined with the loaded workspace activity. */
   private readonly liveStatuses = signal<SessionLiveStates>({});
   /** Pinned session ids (empty until the API exposes a baseline). */
   readonly pinnedSessionIds = signal<string[]>([]);
@@ -304,7 +309,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
 
   /**
    * @description Patch the list from one short notice
-   * @summary A turn or waiting notice changes the row's marks, a removed
+   * @summary A live notice changes the row's marks, a removed
    * session leaves the list, and a created or renamed one is read alone so only
    * that line changes; the whole list is never reloaded for one notice. Reads
    * are coalesced per session and a read older than a newer notice is dropped.
@@ -313,7 +318,10 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
    * @method
    */
   private applyNotice(notice: HarnessNotice): void {
-    if (notice.type === "plugins") return;
+    if (notice.type === "session-live") {
+      this.liveStatuses.update((current) => applyLiveNotice(current, notice));
+      return;
+    }
     if (notice.type === "session-removed") {
       const sessionId = notice.sessionId;
       this.sessionEpoch.set(sessionId, (this.sessionEpoch.get(sessionId) ?? 0) + 1);
@@ -344,9 +352,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
       }
       this.pendingReads.add(sessionId);
       this.scheduleReadFlush();
-      return;
     }
-    this.commit({ kind: "live", notice });
   }
 
   /** Apply one mutation to the current signals and log it for a load in flight. */
@@ -358,16 +364,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   /** Apply one mutation to the current list signals. */
   private applyMutation(mutation: SessionListMutation): void {
     switch (mutation.kind) {
-      case "live":
-        this.liveStatuses.update((current) => applyLiveNotice(current, mutation.notice));
-        return;
       case "remove":
-        this.liveStatuses.update((current) =>
-          applyLiveNotice(current, {
-            type: "session-removed",
-            sessionId: mutation.sessionId,
-          })
-        );
         this.sessions.update((list) =>
           list.filter((session) => session.sessionId !== mutation.sessionId)
         );
@@ -429,6 +426,13 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
     this.readsInFlight.add(sessionId);
     const epoch = this.sessionEpoch.get(sessionId) ?? 0;
     const loadSeq = this.loadSeq;
+    const settled = (): void => {
+      this.readsInFlight.delete(sessionId);
+      if (this.dirtyReads.delete(sessionId)) {
+        this.pendingReads.add(sessionId);
+        this.scheduleReadFlush();
+      }
+    };
     this.api
       .session(sessionId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -440,14 +444,8 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
           const row = session as IHarnessSessionListSession;
           this.commit({ kind: "upsert", row });
         },
-        error: () => undefined,
-        complete: () => {
-          this.readsInFlight.delete(sessionId);
-          if (this.dirtyReads.delete(sessionId)) {
-            this.pendingReads.add(sessionId);
-            this.scheduleReadFlush();
-          }
-        },
+        error: settled,
+        complete: settled,
       });
   }
 
@@ -778,6 +776,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
     const seq = ++this.loadSeq;
     const mutations: SessionListMutation[] = [];
     this.loadMutations = mutations;
+    const newestBefore = untracked(() => newestLiveReading(this.liveStatuses()));
     this.loading.set(true);
     this.error.set(null);
     forkJoin({
@@ -795,7 +794,9 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
               ? (sessions as IHarnessSessionListSession[])
               : []
           );
-          this.liveStatuses.set({});
+          this.liveStatuses.update((current) =>
+            dropLoadedLiveStates(current, this.workspaces(), newestBefore)
+          );
           for (const mutation of mutations) this.applyMutation(mutation);
           this.loading.set(false);
           if (emitDone) this.refreshDone.emit();

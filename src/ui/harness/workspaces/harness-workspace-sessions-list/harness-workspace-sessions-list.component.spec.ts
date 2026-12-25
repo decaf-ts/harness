@@ -835,6 +835,15 @@ describe('HarnessWorkspaceSessionsList', () => {
 });
 
 describe('live notices', () => {
+  /** One `session-live` notice, in the shape of the server. */
+  const live = (sessionId: string, rev: number, state: { running?: boolean; waiting?: boolean } = {}) => ({
+    type: 'session-live',
+    sessionId,
+    running: false,
+    waiting: false,
+    rev,
+    ...state,
+  });
   let api: Record<HarnessApiMethod, Mock>;
   let notices: {
     onNotice: (listener: (notice: { type: string; [key: string]: unknown }) => void) => () => void;
@@ -890,59 +899,48 @@ describe('live notices', () => {
     expect(fixture.componentInstance.groups()[0].rows).toHaveLength(20);
     expect(fixture.componentInstance.groups()[0].rows.every((row) => row.status === 'idle')).toBe(true);
 
-    notices.emit({ type: 'session-waiting', sessionId: 's1', state: 'waiting' });
+    notices.emit(live('s1', 1, { waiting: true }));
     fixture.detectChanges();
     const waiting = fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's1');
     expect(waiting?.status).toBe('waiting');
     expect(waiting?.waiting).toBe(true);
     expect(waiting?.running).toBe(false);
 
-    notices.emit({ type: 'session-waiting', sessionId: 's1', state: 'resolved' });
-    notices.emit({ type: 'session-turn', sessionId: 's1', state: 'ended' });
+    notices.emit(live('s1', 2));
     fixture.detectChanges();
     expect(fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's1')?.status).toBe('idle');
   });
 
   it('marks a running session and drops the mark when its turn ends', () => {
     const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
-    notices.emit({ type: 'session-turn', sessionId: 's2', state: 'running' });
+    notices.emit(live('s2', 1, { running: true }));
     fixture.detectChanges();
     expect(fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's2')?.running).toBe(true);
-    notices.emit({ type: 'session-turn', sessionId: 's2', state: 'failed' });
+    notices.emit(live('s2', 2));
     fixture.detectChanges();
     expect(fixture.componentInstance.groups()[0].rows.find((row) => row.sessionId === 's2')?.status).toBe('idle');
   });
 
-  it('keeps running and waiting separate and needs every pending request answered', () => {
+  it('keeps running and waiting separate, and takes the newest reading in any order of arrival', () => {
     const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
-    notices.emit({ type: 'session-turn', sessionId: 's2', state: 'running' });
-    notices.emit({ type: 'session-waiting', sessionId: 's2', state: 'waiting' });
-    notices.emit({ type: 'session-waiting', sessionId: 's2', state: 'waiting' });
-    fixture.detectChanges();
-    let row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's2');
-    expect(row?.running).toBe(true);
-    expect(row?.waiting).toBe(true);
-    expect(row?.status).toBe('waiting');
-
-    notices.emit({ type: 'session-waiting', sessionId: 's2', state: 'resolved' });
-    fixture.detectChanges();
-    row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's2');
-    expect(row?.waiting).toBe(true);
-    expect(row?.running).toBe(true);
-
-    notices.emit({ type: 'session-waiting', sessionId: 's2', state: 'resolved' });
-    notices.emit({ type: 'session-turn', sessionId: 's2', state: 'ended' });
-    fixture.detectChanges();
-    row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's2');
-    expect(row?.waiting).toBe(false);
-    expect(row?.running).toBe(false);
-    expect(row?.status).toBe('idle');
+    const row = () => {
+      fixture.detectChanges();
+      return fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's2');
+    };
+    notices.emit(live('s2', 3, { running: true, waiting: true }));
+    notices.emit(live('s2', 1, { running: true }));
+    expect(row()).toMatchObject({ running: true, waiting: true, status: 'waiting' });
+    notices.emit(live('s2', 5, { running: true }));
+    notices.emit(live('s2', 4, { running: true, waiting: true }));
+    expect(row()).toMatchObject({ running: true, waiting: false, status: 'running' });
+    notices.emit(live('s2', 6));
+    expect(row()).toMatchObject({ running: false, waiting: false, status: 'idle' });
   });
 
   it('returns to idle, not running, when a question outside a turn is answered', () => {
     const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
-    notices.emit({ type: 'session-waiting', sessionId: 's5', state: 'waiting' });
-    notices.emit({ type: 'session-waiting', sessionId: 's5', state: 'resolved' });
+    notices.emit(live('s5', 1, { waiting: true }));
+    notices.emit(live('s5', 2));
     fixture.detectChanges();
     const row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's5');
     expect(row?.waiting).toBe(false);
@@ -975,6 +973,86 @@ describe('live notices', () => {
     fixture.detectChanges();
     row = fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's1');
     expect(row?.waiting).toBe(true);
+  });
+
+  it('joins the loaded activity and the notices by their order', () => {
+    const active = { sessionId: 's1', state: 'running', running: true, waiting: true, waitingCount: 1 };
+    const answers = (rev: number, activeSessions: (typeof active)[]) =>
+      api.workspaces.mockReturnValue(
+        of([workspaceView({ workspaceId: 'ws-live', title: 'Live', sessionIds: ['s1', 's2'], activity: { rev, activeSessions } })])
+      );
+    answers(10, [active]);
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const statusOf = (sessionId: string) =>
+      fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === sessionId)?.status;
+    expect(statusOf('s1')).toBe('waiting');
+
+    // Read before the list was, delivered after it.
+    notices.emit(live('s1', 9));
+    expect(statusOf('s1')).toBe('waiting');
+    notices.emit(live('s1', 11));
+    expect(statusOf('s1')).toBe('idle');
+
+    // A later load that leaves a session out says it is idle, whatever an older notice said.
+    notices.emit(live('s2', 12, { running: true }));
+    expect(statusOf('s2')).toBe('running');
+    answers(20, []);
+    fixture.componentInstance.refresh();
+    expect(statusOf('s2')).toBe('idle');
+    expect(statusOf('s1')).toBe('idle');
+  });
+
+  it('does not mark background work as waiting', () => {
+    api.workspaces.mockReturnValue(
+      of([
+        workspaceView({
+          workspaceId: 'ws-live',
+          title: 'Live',
+          sessionIds: ['s1'],
+          activity: { rev: 1, activeSessions: [{ sessionId: 's1', state: 'waiting', running: false, waiting: false }] },
+        }),
+      ])
+    );
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    expect(fixture.componentInstance.groups()[0].rows.find((entry) => entry.sessionId === 's1')?.status).toBe('idle');
+  });
+
+  it('drops the mark of a session of no workspace when the list is loaded again', () => {
+    api.workspaces.mockReturnValue(of([]));
+    api.sessions.mockReturnValue(of([sessionSummary({ sessionId: 'loose', title: 'Loose' })]));
+    const fixture = mountHarness(HarnessWorkspaceSessionsList);
+    const statusOf = () => fixture.componentInstance.allRows().find((entry) => entry.sessionId === 'loose')?.status;
+    notices.emit(live('loose', 1, { running: true }));
+    expect(statusOf()).toBe('running');
+    notices.connect();
+    expect(statusOf()).toBe('idle');
+    notices.emit(live('loose', 2, { running: true }));
+    expect(statusOf()).toBe('running');
+  });
+
+  it('reads a session again after a read that failed, also for a rename that came meanwhile', async () => {
+    const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
+    const titleOf = () => fixture.componentInstance.sessions().find((row) => row.sessionId === 's3')?.title;
+    const rename = async (title: string) => {
+      api.session.mockReturnValueOnce(of(sessionSummary({ sessionId: 's3', title, workspaceId: 'ws-live' })));
+      notices.emit({ type: 'session-title', sessionId: 's3' });
+      await Promise.resolve();
+    };
+    api.session.mockReturnValueOnce(throwError(() => new Error('no answer')));
+    notices.emit({ type: 'session-title', sessionId: 's3' });
+    await Promise.resolve();
+    await rename('After');
+    expect(titleOf()).toBe('After');
+
+    const slow = new Subject<SessionSummary>();
+    api.session.mockReturnValueOnce(slow);
+    notices.emit({ type: 'session-title', sessionId: 's3' });
+    await Promise.resolve();
+    await rename('Meanwhile');
+    expect(titleOf()).toBe('After');
+    slow.error(new Error('no answer'));
+    await Promise.resolve();
+    expect(titleOf()).toBe('Meanwhile');
   });
 
   it('patches one title from a single session read without reloading the list', async () => {
@@ -1043,7 +1121,7 @@ describe('live notices', () => {
     const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
     fixture.componentInstance.refresh();
 
-    notices.emit({ type: 'session-waiting', sessionId: 's1', state: 'waiting' });
+    notices.emit(live('s1', 1, { waiting: true }));
     const secondWs = workspaceView({
       workspaceId: 'ws-live',
       title: 'Live',

@@ -30,6 +30,7 @@ import {
 import { SessionSecretService } from "./SessionSecretService";
 import { asHarnessError, SessionNotFoundError } from "../../../shared/errors";
 import type { SessionLogService } from "../session/SessionLogService";
+import { notifySessionLive } from "../session/liveState";
 import type { ToolApprovalRequest } from "../tools/pipeline";
 import {
   ApprovalUnavailableError,
@@ -582,14 +583,24 @@ export class InteractionService extends Service {
     );
     await this.ensureReady();
     await this.sweep(...args);
-    const pending = [...this.pending.values()]
+    const pending = this.answerable(sessionId);
+    log.debug(`Reporting ${pending.length} pending harness interaction(s)`);
+    return pending;
+  }
+
+  /**
+   * @description What {@link listPending} reports, without settling the rows left behind
+   * @summary Reads memory only, so it also works before the service starts and after it stops.
+   * @param {string} [sessionId] - restrict to one session.
+   * @returns {InteractionSnapshot[]} the answerable snapshots, oldest first.
+   */
+  answerable(sessionId?: string): InteractionSnapshot[] {
+    return [...this.pending.values()]
       .filter((entry) => !entry.settled)
       .map((entry) => entry.row)
       .filter((row) => !sessionId || row.sessionId === sessionId)
       .sort((left, right) => left.createdAt - right.createdAt)
       .map((row) => toInteractionSnapshot(row));
-    log.debug(`Reporting ${pending.length} pending harness interaction(s)`);
-    return pending;
   }
 
   /**
@@ -1014,6 +1025,7 @@ export class InteractionService extends Service {
       settled: false,
     };
     this.pending.set(row.id, entry);
+    notifySessionLive(this.bus, row.sessionId);
     return entry;
   }
 
@@ -1035,7 +1047,9 @@ export class InteractionService extends Service {
       entry.signal.removeEventListener("abort", entry.abortListener);
       entry.abortListener = undefined;
     }
-    this.pending.delete(entry.row.id);
+    if (this.pending.delete(entry.row.id)) {
+      notifySessionLive(this.bus, entry.row.sessionId);
+    }
   }
 
   private repo(): ModelService<Interaction> {

@@ -1,87 +1,64 @@
 /**
  * @module harness-ui/workspaces/workspace-session-notices
- * @description Pure derivation of the session list live state from short notices.
- * @summary A notice names a session change and never carries its data, so the
- * list patches its own signals from the notices it already has (separate
- * running and waiting counts) or from the one session it reads for a created or
- * renamed line. A notice whose optional scope names a child session or another
- * workspace asks for no read.
+ * @description What the session list takes from the short notices of the tab.
+ * @summary A `session-live` notice carries the whole live state of its session
+ * and the order of its reading; the newest reading wins, whatever the order of
+ * arrival. A created or renamed line is read alone from the server; a notice
+ * whose optional scope names a child session or another workspace asks for no
+ * read.
  */
 import type { HarnessNotice } from "@decaf-ts/harness/shared";
-import type { SessionLiveState } from "./harness-workspace-sessions-list/harness-session-list.model";
+import type { WorkspaceView } from "../api/types";
+import type { SessionLiveReading } from "./harness-workspace-sessions-list/harness-session-list.model";
 
-/** Live state per session id, overlaid on the workspace activity snapshot. */
-export type SessionLiveStates = Readonly<Record<string, SessionLiveState>>;
-
-const EMPTY_LIVE: SessionLiveState = { running: false, waiting: false, waitingCount: 0 };
-
-/** Normalize a stored state, keeping running and waiting independent. */
-function stateOf(current: SessionLiveStates, sessionId: string): SessionLiveState {
-  const existing = current[sessionId];
-  if (!existing) return EMPTY_LIVE;
-  return {
-    running: existing.running === true,
-    waiting: existing.waiting === true,
-    waitingCount:
-      typeof existing.waitingCount === "number" && existing.waitingCount > 0
-        ? existing.waitingCount
-        : existing.waiting === true ? 1 : 0,
-  };
-}
+/** Newest live state per session id, from the notices. */
+export type SessionLiveStates = Readonly<Record<string, SessionLiveReading>>;
 
 /**
- * @description Apply one notice to the live state map
- * @summary Running and waiting are independent fields. A turn start marks
- * running and a turn end clears only running; a pending question or approval
- * adds one waiting request and a resolved one removes it, so answering one of
- * two pending questions keeps the session waiting, and a question outside a
- * turn resolves back to idle (not running). Other notices do not change the
- * state map.
- * @param {SessionLiveStates} current - the current state map.
- * @param {HarnessNotice} notice - the notice to apply.
- * @return {SessionLiveStates} the next state map (the same one when unchanged).
+ * @description Join one notice with the live states
+ * @param {SessionLiveStates} current - the current states.
+ * @param {HarnessNotice} notice - the notice to join.
+ * @return {SessionLiveStates} the next states; the same ones when the notice is
+ * not `session-live` or is older than what is known.
  * @function applyLiveNotice
  */
 export function applyLiveNotice(
   current: SessionLiveStates,
   notice: HarnessNotice
 ): SessionLiveStates {
-  if (notice.type === "session-turn") {
-    const state = stateOf(current, notice.sessionId);
-    if (notice.state === "running") {
-      if (state.running) return current;
-      return { ...current, [notice.sessionId]: { ...state, running: true } };
-    }
-    if (!state.running) return current;
-    return { ...current, [notice.sessionId]: { ...state, running: false } };
-  }
-  if (notice.type === "session-waiting") {
-    const state = stateOf(current, notice.sessionId);
-    if (notice.state === "waiting") {
-      const count = (state.waiting ? state.waitingCount ?? 1 : 0) + 1;
-      return {
-        ...current,
-        [notice.sessionId]: { ...state, waiting: true, waitingCount: count },
-      };
-    }
-    if (!state.waiting) return current;
-    const count = Math.max(0, (state.waitingCount ?? 1) - 1);
-    return {
-      ...current,
-      [notice.sessionId]: {
-        ...state,
-        waiting: count > 0,
-        waitingCount: count,
-      },
-    };
-  }
-  if (notice.type === "session-removed") {
-    if (!(notice.sessionId in current)) return current;
-    const next = { ...current };
-    delete next[notice.sessionId];
-    return next;
-  }
-  return current;
+  if (notice.type !== "session-live") return current;
+  const { sessionId, running, waiting, rev } = notice;
+  const known = current[sessionId];
+  if (known && known.rev >= rev) return current;
+  return { ...current, [sessionId]: { running, waiting, rev } };
+}
+
+/**
+ * @description Drop the live states a list load makes useless
+ * @summary A state no newer than every workspace of the answer says nothing more
+ * than the answer. A session of no workspace has nothing there, so it loses its
+ * mark instead of keeping one that nothing may ever clear.
+ * @param {SessionLiveStates} current - the current states.
+ * @param {readonly WorkspaceView[]} workspaces - the workspaces just loaded.
+ * @param {number} before - newest reading known when the load began, for an answer without `rev`.
+ * @return {SessionLiveStates} the states newer than the answer.
+ * @function dropLoadedLiveStates
+ */
+export function dropLoadedLiveStates(
+  current: SessionLiveStates,
+  workspaces: readonly WorkspaceView[],
+  before: number
+): SessionLiveStates {
+  const revs = workspaces.flatMap(({ activity }) => activity?.rev ?? []);
+  const loaded = revs.length ? Math.min(...revs) : before;
+  return Object.fromEntries(
+    Object.entries(current).filter(([, state]) => state.rev > loaded)
+  );
+}
+
+/** Order of the newest live state, `0` without any. */
+export function newestLiveReading(current: SessionLiveStates): number {
+  return Math.max(0, ...Object.values(current).map((state) => state.rev));
 }
 
 /** Origins of child sessions the list does not show as their own row. */

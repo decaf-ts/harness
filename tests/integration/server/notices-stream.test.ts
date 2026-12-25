@@ -2,21 +2,22 @@
  * @module harness/tests/integration/server/notices-stream.test
  * @summary The server's single notice stream: short frames for each mapped
  * event, bearer-token gating, and the subscription released when the client
- * leaves. Boots the built harness from `lib/esm`.
+ * leaves.
  */
 import "reflect-metadata";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
 import { removeDir, sleep, waitFor } from "../../unit/core/tools/support";
 import {
+  bootHarness,
   openSseStream,
   postJson,
   request,
   serverUrl,
   waitForSseFrame,
 } from "./server-support";
-import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const TOKEN = "notices-token";
@@ -32,18 +33,19 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: notice stream", () => {
-  let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
+  let server: Awaited<ReturnType<typeof bootHarness>>;
   let baseUrl = "";
   const bearer = { authorization: `Bearer ${TOKEN}` };
 
   beforeAll(async () => {
-    server = await bootHarnessFromLib({
+    server = await bootHarness({
       persistence: { adapter: "ram", alias: "notices-stream" },
       port: 0,
       host: "127.0.0.1",
       profile: "web",
       patchPath: false,
       pluginRoots: [],
+      enabledPlugins: [],
     });
     baseUrl = serverUrl(server);
   });
@@ -103,15 +105,16 @@ describe("harness server integration: notice stream", () => {
         "type",
       ]);
 
-      const sessions = await libService<any>("harness-sessions");
+      const sessions = Service.get<any>("harness-sessions");
       await sessions.append(sessionId, "turn/start", { turnId: "t1" });
       await waitForSseFrame(
         stream.frames,
         (frame) =>
           frame.event === "notice" &&
-          frame.data?.type === "session-turn" &&
+          frame.data?.type === "session-live" &&
           frame.data?.sessionId === sessionId &&
-          frame.data?.state === "running"
+          frame.data?.running === true &&
+          frame.data?.waiting === false
       );
       await sessions.append(sessionId, "turn/end", {
         turnId: "t1",
@@ -121,9 +124,9 @@ describe("harness server integration: notice stream", () => {
         stream.frames,
         (frame) =>
           frame.event === "notice" &&
-          frame.data?.type === "session-turn" &&
+          frame.data?.type === "session-live" &&
           frame.data?.sessionId === sessionId &&
-          frame.data?.state === "failed"
+          frame.data?.running === false
       );
       await sessions.append(sessionId, "session/title", { title: "Renamed" });
       await waitForSseFrame(
@@ -140,32 +143,34 @@ describe("harness server integration: notice stream", () => {
       expect(renamed.status).toBe(200);
       expect(renamed.body.title).toBe("Renamed");
 
-      const interactions = await libService<any>("harness-interactions");
+      const interactions = Service.get<any>("harness-interactions");
       const interaction = await interactions.create({
         sessionId,
         kind: "question",
         payload: { questions: [{ id: "q1", question: "Which?" }] },
         timeoutMs: 0,
       });
-      await waitForSseFrame(
+      const asked = await waitForSseFrame(
         stream.frames,
         (frame) =>
           frame.event === "notice" &&
-          frame.data?.type === "session-waiting" &&
+          frame.data?.type === "session-live" &&
           frame.data?.sessionId === sessionId &&
-          frame.data?.state === "waiting"
+          frame.data?.waiting === true
       );
+      expect(Object.keys(asked.data).sort()).toEqual(["rev", "running", "sessionId", "type", "waiting"]);
       await interactions.cancel(interaction.id);
       await waitForSseFrame(
         stream.frames,
         (frame) =>
           frame.event === "notice" &&
-          frame.data?.type === "session-waiting" &&
+          frame.data?.type === "session-live" &&
           frame.data?.sessionId === sessionId &&
-          frame.data?.state === "resolved"
+          frame.data?.waiting === false &&
+          frame.data?.rev > asked.data.rev
       );
 
-      const bus = await libService<any>("harness-event-bus");
+      const bus = Service.get<any>("harness-event-bus");
       await bus.dispatch("plugin.catalog", { rev: 1 });
       await waitForSseFrame(
         stream.frames,
@@ -176,7 +181,7 @@ describe("harness server integration: notice stream", () => {
         stream.frames.every(
           (frame) =>
             frame.event === "notice" &&
-            ["plugins", "session-created", "session-title", "session-turn", "session-waiting"].includes(
+            ["plugins", "session-created", "session-title", "session-live"].includes(
               frame.data?.type
             )
         )
@@ -188,7 +193,7 @@ describe("harness server integration: notice stream", () => {
 
   it("sends waiting and resolved notices for a real tool approval", async () => {
     const stream = await openSseStream(`${baseUrl}/notices/stream`, bearer);
-    const broker = await libService<any>("harness-approval-broker");
+    const broker = Service.get<any>("harness-approval-broker");
     try {
       const created = await postJson<{ sessionId: string }>(
         `${baseUrl}/sessions`,
@@ -202,15 +207,15 @@ describe("harness server integration: notice stream", () => {
         call: { id: "call-1", name: "probe_tool", args: {} },
         sessionId,
       });
-      const requested = await waitForSseFrame(
+      const asked = await waitForSseFrame(
         stream.frames,
         (frame) =>
           frame.event === "notice" &&
-          frame.data?.type === "session-waiting" &&
+          frame.data?.type === "session-live" &&
           frame.data?.sessionId === sessionId &&
-          frame.data?.state === "waiting"
+          frame.data?.waiting === true
       );
-      expect(requested.data?.state).toBe("waiting");
+      expect(asked.data?.running).toBe(false);
       const pending = broker.pending();
       expect(pending.length).toBeGreaterThan(0);
       const approval = pending.find((entry: any) => entry.sessionId === sessionId);
@@ -226,9 +231,10 @@ describe("harness server integration: notice stream", () => {
         stream.frames,
         (frame) =>
           frame.event === "notice" &&
-          frame.data?.type === "session-waiting" &&
+          frame.data?.type === "session-live" &&
           frame.data?.sessionId === sessionId &&
-          frame.data?.state === "resolved"
+          frame.data?.waiting === false &&
+          frame.data?.rev > asked.data.rev
       );
     } finally {
       broker.clear?.();
@@ -237,9 +243,9 @@ describe("harness server integration: notice stream", () => {
   });
 
   it("reports waiting questions and approvals on the workspace activity answer", async () => {
-    const registry = await libService<any>("harness-workspace-registry");
-    const interactions = await libService<any>("harness-interactions");
-    const broker = await libService<any>("harness-approval-broker");
+    const registry = Service.get<any>("harness-workspace-registry");
+    const interactions = Service.get<any>("harness-interactions");
+    const broker = Service.get<any>("harness-approval-broker");
     const created = await postJson<{ sessionId: string }>(
       `${baseUrl}/sessions`,
       { title: "Waiting activity" },
@@ -329,7 +335,7 @@ describe("harness server integration: notice stream", () => {
 
   it("sends a created notice for a fork and a rewind child", async () => {
     const stream = await openSseStream(`${baseUrl}/notices/stream`, bearer);
-    const sessions = await libService<any>("harness-sessions");
+    const sessions = Service.get<any>("harness-sessions");
     try {
       const created = await postJson<{ sessionId: string }>(
         `${baseUrl}/sessions`,
@@ -420,14 +426,12 @@ describe("harness server integration: notice stream", () => {
   });
 
   it("releases the notice subscription when the client leaves", async () => {
-    const bus = await libService<any>("harness-event-bus");
+    const bus = Service.get<any>("harness-event-bus");
     const channels = [
       "plugin.catalog",
       "session/change",
       "session/event",
-      "interaction/event",
-      "approval/requested",
-      "approval/resolved",
+      "session/live",
     ];
     await waitFor(
       async () => channels.every((channel) => bus.observerCount(channel) === 0),

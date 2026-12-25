@@ -27,6 +27,7 @@ import {
   type SessionChange,
 } from "../events/EventBus";
 import { SESSION_TITLE_EVENT } from "./titles";
+import { notifySessionLive } from "./liveState";
 import {
   deriveMessageFromEvent,
   SESSION_STATUSES,
@@ -1192,6 +1193,7 @@ export class SessionLogService extends Service {
       this.turnControllers.set(sessionId, controllers);
     }
     controllers.add(controller);
+    if (controllers.size === 1) notifySessionLive(this.bus, sessionId);
     let released = false;
     return () => {
       if (released) return;
@@ -1199,7 +1201,9 @@ export class SessionLogService extends Service {
       const current = this.turnControllers.get(sessionId);
       if (!current) return;
       current.delete(controller);
-      if (current.size === 0) this.turnControllers.delete(sessionId);
+      if (current.size > 0) return;
+      this.turnControllers.delete(sessionId);
+      notifySessionLive(this.bus, sessionId);
     };
   }
 

@@ -7,19 +7,14 @@
 import "reflect-metadata";
 import { describe, expect, it } from "vitest";
 import { EventBus, SESSION_CHANGE_CHANNEL, SESSION_EVENT_CHANNEL } from "../../../src/backend/core/events/EventBus";
-import { INTERACTION_LIVE_CHANNEL } from "../../../src/backend/core/events/interaction-events";
+import { SESSION_LIVE_CHANNEL, nextLiveRevision, notifySessionLive, type SessionLiveState } from "../../../src/backend/core/session/liveState";
 import { SESSION_TITLE_EVENT } from "../../../src/backend/core/session/titles";
 import { PLUGIN_CATALOG_CHANNEL } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import {
-  APPROVAL_REQUESTED_CHANNEL,
-  APPROVAL_RESOLVED_CHANNEL,
-} from "../../../src/backend/core/tools/ApprovalBrokerService";
-import {
-  approvalNotice,
-  interactionNotice,
   noticeOf,
   sessionChangeNotice,
   sessionEventNotice,
+  sessionLiveNotice,
   toNoticeMessageEvent,
 } from "../../../src/backend/server/events/notices";
 import { SseBridgeService } from "../../../src/backend/server/events/sse";
@@ -90,46 +85,9 @@ describe("noticeOf: the notice vocabulary map", () => {
     });
   });
 
-  it("maps tool approvals from the broker to waiting and resolved", () => {
-    expect(
-      noticeOf(APPROVAL_REQUESTED_CHANNEL, {
-        id: "approval-1",
-        request: { id: "approval-1", sessionId: "s" },
-      })
-    ).toEqual({ type: "session-waiting", sessionId: "s", state: "waiting" });
-    expect(
-      noticeOf(APPROVAL_RESOLVED_CHANNEL, {
-        id: "approval-1",
-        request: { id: "approval-1", sessionId: "s" },
-        decision: { approved: true },
-      })
-    ).toEqual({ type: "session-waiting", sessionId: "s", state: "resolved" });
-    expect(
-      approvalNotice(APPROVAL_REQUESTED_CHANNEL, { id: "approval-2", request: {} })
-    ).toBeUndefined();
-  });
-
-  it("maps the turn boundaries and the title event, and nothing else", () => {
-    expect(noticeOf(SESSION_EVENT_CHANNEL, session("turn/start"))).toEqual({
-      type: "session-turn",
-      sessionId: "s",
-      state: "running",
-    });
-    expect(noticeOf(SESSION_EVENT_CHANNEL, session("turn/end", "done"))).toEqual({
-      type: "session-turn",
-      sessionId: "s",
-      state: "ended",
-    });
-    expect(noticeOf(SESSION_EVENT_CHANNEL, session("turn/end", "cancelled"))).toEqual({
-      type: "session-turn",
-      sessionId: "s",
-      state: "cancelled",
-    });
-    expect(noticeOf(SESSION_EVENT_CHANNEL, session("turn/end", "failed"))).toEqual({
-      type: "session-turn",
-      sessionId: "s",
-      state: "failed",
-    });
+  it("maps the title event, and nothing else of the log: what a session does is read, not mapped", () => {
+    expect(noticeOf(SESSION_EVENT_CHANNEL, session("turn/start"))).toBeUndefined();
+    expect(noticeOf(SESSION_EVENT_CHANNEL, session("turn/end", "done"))).toBeUndefined();
     expect(noticeOf(SESSION_EVENT_CHANNEL, session(SESSION_TITLE_EVENT))).toEqual({
       type: "session-title",
       sessionId: "s",
@@ -140,29 +98,23 @@ describe("noticeOf: the notice vocabulary map", () => {
     expect(sessionChangeNotice(undefined as never)).toBeUndefined();
   });
 
-  it("maps pending interactions to waiting and settled ones to resolved", () => {
-    expect(
-      noticeOf(INTERACTION_LIVE_CHANNEL, {
-        type: "interaction/question",
-        sessionId: "s",
-        interaction: { id: "i", kind: "question", status: "pending" },
-      })
-    ).toEqual({ type: "session-waiting", sessionId: "s", state: "waiting" });
-    expect(interactionNotice({
-      type: "interaction/approval",
+  it("carries the whole live state with its order, and only that", () => {
+    const state = { sessionId: "s", running: true, waiting: false, rev: 7, title: "private" };
+    expect(sessionLiveNotice(state)).toEqual({
+      type: "session-live",
       sessionId: "s",
-      interaction: { id: "i", kind: "approval", status: "pending" },
-    } as never)).toEqual({ type: "session-waiting", sessionId: "s", state: "waiting" });
-    expect(interactionNotice({
-      type: "interaction/answer",
-      sessionId: "s",
-      interaction: { id: "i", kind: "question", status: "answered" },
-    } as never)).toEqual({ type: "session-waiting", sessionId: "s", state: "resolved" });
-    expect(interactionNotice({
-      type: "interaction/cancelled",
-      sessionId: "s",
-      interaction: { id: "i", kind: "approval", status: "cancelled" },
-    } as never)).toEqual({ type: "session-waiting", sessionId: "s", state: "resolved" });
+      running: true,
+      waiting: false,
+      rev: 7,
+    });
+  });
+
+  it("numbers every reading higher than the one before, also over a restart", () => {
+    const first = nextLiveRevision();
+    const second = nextLiveRevision();
+    expect(second).toBeGreaterThan(first);
+    expect(first).toBeGreaterThan((Date.now() - 60_000) * 1_000);
+    expect(Number.isSafeInteger(second)).toBe(true);
   });
 
   it("serializes a notice as one notice SSE message without the data behind it", () => {
@@ -179,9 +131,15 @@ describe("SseBridgeService.noticeStream", () => {
   function bridgeWithBus() {
     const bus = new EventBus();
     const bridge = new SseBridgeService();
-    (bridge as unknown as { bus: EventBus }).bus = bus;
+    const states = new Map<string, SessionLiveState>();
+    const liveState = async (sessionId: string): Promise<SessionLiveState> => {
+      const state = states.get(sessionId);
+      if (!state) throw new Error("unknown session");
+      return state;
+    };
+    Object.assign(bridge, { bus, workspaces: { liveState } });
     const dispose = bridge.enable();
-    return { bus, bridge, dispose };
+    return { bus, bridge, dispose, states };
   }
 
   it("emits one notice per mapped event and ignores the others", async () => {
@@ -191,31 +149,32 @@ describe("SseBridgeService.noticeStream", () => {
     await bus.dispatch(PLUGIN_CATALOG_CHANNEL, { rev: 1 });
     await bus.dispatch(SESSION_EVENT_CHANNEL, session("assistant/message"));
     await bus.dispatch(SESSION_CHANGE_CHANNEL, { type: "created", sessionId: "s" });
-    await bus.dispatch(SESSION_EVENT_CHANNEL, session("turn/start"));
+    await bus.dispatch(SESSION_EVENT_CHANNEL, session(SESSION_TITLE_EVENT));
     expect(notices).toEqual([
       { type: "plugins" },
       { type: "session-created", sessionId: "s" },
-      { type: "session-turn", sessionId: "s", state: "running" },
+      { type: "session-title", sessionId: "s" },
     ]);
     subscription.unsubscribe();
     dispose();
   });
 
-  it("emits waiting notices for approval broker requests and decisions", async () => {
-    const { bus, bridge, dispose } = bridgeWithBus();
+  it("reads the state of a session after each change, and goes on after a reading that failed", async () => {
+    const { bus, bridge, dispose, states } = bridgeWithBus();
     const notices: HarnessNotice[] = [];
     const subscription = bridge.noticeStream().subscribe((frame) => notices.push(frame.data as HarnessNotice));
-    await bus.dispatch(APPROVAL_REQUESTED_CHANNEL, {
-      id: "approval-1",
-      request: { id: "approval-1", sessionId: "s" },
-    });
-    await bus.dispatch(APPROVAL_RESOLVED_CHANNEL, {
-      id: "approval-1",
-      request: { id: "approval-1", sessionId: "s" },
-    });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+    notifySessionLive(bus, "missing");
+    await settle();
+    states.set("s", { sessionId: "s", running: true, waiting: true, rev: 1 });
+    notifySessionLive(bus, "s");
+    await settle();
+    states.set("s", { sessionId: "s", running: false, waiting: false, rev: 2 });
+    notifySessionLive(bus, "s");
+    await settle();
     expect(notices).toEqual([
-      { type: "session-waiting", sessionId: "s", state: "waiting" },
-      { type: "session-waiting", sessionId: "s", state: "resolved" },
+      { type: "session-live", sessionId: "s", running: true, waiting: true, rev: 1 },
+      { type: "session-live", sessionId: "s", running: false, waiting: false, rev: 2 },
     ]);
     subscription.unsubscribe();
     dispose();
@@ -227,7 +186,9 @@ describe("SseBridgeService.noticeStream", () => {
     const subscription = bridge.noticeStream().subscribe((frame) => notices.push(frame.data as HarnessNotice));
     expect(bus.observerCount(SESSION_CHANGE_CHANNEL)).toBeGreaterThan(0);
     expect(bus.observerCount(SESSION_EVENT_CHANNEL)).toBeGreaterThan(0);
+    expect(bus.observerCount(SESSION_LIVE_CHANNEL)).toBeGreaterThan(0);
     subscription.unsubscribe();
+    expect(bus.observerCount(SESSION_LIVE_CHANNEL)).toBe(0);
     expect(bus.observerCount(SESSION_CHANGE_CHANNEL)).toBe(0);
     expect(bus.observerCount(SESSION_EVENT_CHANNEL)).toBe(0);
     await bus.dispatch(SESSION_CHANGE_CHANNEL, { type: "created", sessionId: "s" });

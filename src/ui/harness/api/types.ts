@@ -531,6 +531,8 @@ export interface WorkspaceIndexStatus {
  * @memberOf module:for-angular/harness-ui/api
  */
 export interface WorkspaceActivityView {
+  /** Order of the reading of `activeSessions`; a `session-live` notice with a higher one is newer. */
+  rev?: number;
   activeSessions?: WorkspaceActiveSessionView[];
   archivedSessionIds?: string[];
   index?: WorkspaceIndexStatus;

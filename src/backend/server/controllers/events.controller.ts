@@ -29,14 +29,11 @@ function interactionStream(
 
 function approvalStream(bus: EventBus): Observable<MessageEvent> {
   return merge(
-    bus.observable<Record<string, any>>("approval/requested"),
-    bus.observable<Record<string, any>>("approval/resolved")
-  ).pipe(
-    map((data) => ({
-      id: `${(data as any)?.id ?? Date.now()}`,
-      type: (data as any)?.decision ? "approval/resolved" : "approval/requested",
-      data,
-    }))
+    ...["approval/requested", "approval/resolved"].map((type) =>
+      bus
+        .observable<Record<string, any>>(type)
+        .pipe(map((data) => ({ id: `${data?.id ?? Date.now()}`, type, data })))
+    )
   );
 }
 

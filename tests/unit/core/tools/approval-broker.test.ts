@@ -9,6 +9,7 @@ import {
   APPROVAL_RESOLVED_CHANNEL,
   ApprovalBrokerService,
 } from "../../../../src/backend/core/tools/ApprovalBrokerService";
+import { SESSION_LIVE_CHANNEL } from "../../../../src/backend/core/session/liveState";
 import {
   createGuardListener,
   TOOL_PRE_EXECUTE_EVENT,
@@ -198,6 +199,45 @@ describe("approval broker and tool guard", () => {
     expect(result.error?.code).toBe("APPROVAL_REJECTED");
     expect(result.content).toContain("guard mode never");
     expect(tool.calls).toBe(0);
+  });
+
+  it("tells the end of a request that expires or is cleared, and fails its caller", async () => {
+    const broker = new ApprovalBrokerService();
+    (broker as any).bus = bus;
+    const resolved: any[] = [];
+    const live: string[] = [];
+    const subscriptions = [
+      bus.observable<any>(APPROVAL_RESOLVED_CHANNEL).subscribe((payload) => resolved.push(payload)),
+      bus.observable<any>(SESSION_LIVE_CHANNEL).subscribe((change) => live.push(change.sessionId)),
+    ];
+    const request = () =>
+      broker
+        .request({
+          tool: { name: "probe", description: "probe", parameters: { type: "object" } },
+          call: { id: "call", name: "probe", args: {} },
+          sessionId,
+        } as any)
+        .catch((error: Error) => error);
+
+    broker.configure({ timeoutMs: 20 });
+    const expired = request();
+    const [{ id }] = broker.pending();
+    expect(await expired).toMatchObject({ code: 503, message: expect.stringMatching(/ApprovalUnavailableError.*timed out/) });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(broker.pending()).toEqual([]);
+    expect(resolved).toEqual([expect.objectContaining({ id, request: expect.objectContaining({ id, sessionId }) })]);
+    expect(resolved[0].decision).toBeUndefined();
+    expect(live).toEqual([sessionId, sessionId]);
+
+    broker.configure({ timeoutMs: 0 });
+    const cleared = request();
+    broker.clear();
+    expect(await cleared).toMatchObject({ code: 503, message: expect.stringContaining("ApprovalUnavailableError") });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(broker.list()).toEqual([]);
+    expect(resolved).toHaveLength(2);
+    expect(live).toHaveLength(4);
+    subscriptions.forEach((subscription) => subscription.unsubscribe());
   });
 
   it("createGuardListener treats a handler exception as APPROVAL_UNAVAILABLE", async () => {

@@ -20,8 +20,12 @@ export interface SessionLiveState {
   running: boolean;
   /** Whether the session waits for the person (pending question or approval). */
   waiting: boolean;
-  /** Number of pending human-input requests behind `waiting`. */
-  waitingCount?: number;
+}
+
+/** One reading of the live state of a session, with its order. */
+export interface SessionLiveReading extends SessionLiveState {
+  /** Of two readings the higher one is right; same order as `rev` of the workspace activity. */
+  rev: number;
 }
 
 /** Compact relative-time buckets. */
@@ -83,8 +87,8 @@ export interface IDeriveGroupsInput {
   workspaceId?: string | null;
   pinnedSessionIds?: readonly string[];
   archivedSessionIds?: readonly string[];
-  /** Live status per session from the tab's notices; overrides the workspace activity snapshot. */
-  liveStatuses?: Readonly<Record<string, SessionLiveState>>;
+  /** Live state per session from the tab's notices; the newer of it and the workspace activity counts. */
+  liveStatuses?: Readonly<Record<string, SessionLiveReading>>;
   orderBy?: SessionsListOrderBy;
 }
 
@@ -421,22 +425,6 @@ function statusOf(state: unknown): SessionRowStatus {
   return 'idle';
 }
 
-function liveStateOf(
-  running: unknown,
-  waiting: unknown,
-  waitingCount?: unknown
-): SessionLiveState {
-  const count =
-    typeof waitingCount === 'number' && waitingCount > 0
-      ? waitingCount
-      : waiting === true ? 1 : 0;
-  return {
-    running: running === true,
-    waiting: waiting === true || count > 0,
-    waitingCount: count,
-  };
-}
-
 function collectArchivedIds(input: IDeriveGroupsInput): Set<string> {
   const archived = new Set<string>();
   for (const id of input.archivedSessionIds ?? []) {
@@ -503,30 +491,27 @@ function buildGroup(
   };
 }
 
+/**
+ * The state of each session: what the workspace activity said, unless a notice is newer. The
+ * activity names only the active sessions, so one it leaves out was idle.
+ */
 function statusMapFor(
   workspace: WorkspaceView | null,
-  liveStatuses?: Readonly<Record<string, SessionLiveState>>
+  liveStatuses?: Readonly<Record<string, SessionLiveReading>>
 ): Map<string, SessionLiveState> {
   const statuses = new Map<string, SessionLiveState>();
   for (const active of workspace?.activity?.activeSessions ?? []) {
     if (!active?.sessionId) continue;
     const state = statusOf(active.state);
-    const running = active.running === true || state === 'running';
-    const waiting =
-      active.waiting === true ||
-      typeof active.waitingCount === 'number' && active.waitingCount > 0 ||
-      state === 'waiting';
-    statuses.set(
-      active.sessionId,
-      liveStateOf(running, waiting, active.waitingCount)
-    );
+    // `state` says `waiting` for background work too; it only counts for a server without the fields.
+    statuses.set(active.sessionId, {
+      running: active.running ?? state === 'running',
+      waiting: active.waiting ?? state === 'waiting',
+    });
   }
+  const loaded = workspace?.activity?.rev ?? 0;
   for (const [sessionId, live] of Object.entries(liveStatuses ?? {})) {
-    if (!sessionId || !live) continue;
-    statuses.set(
-      sessionId,
-      liveStateOf(live.running, live.waiting, live.waitingCount)
-    );
+    if (live.rev > loaded) statuses.set(sessionId, live);
   }
   return statuses;
 }

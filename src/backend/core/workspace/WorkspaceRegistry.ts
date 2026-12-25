@@ -19,6 +19,8 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import { withHarnessContext } from "../context";
 import { SESSION_CHANGE_CHANNEL } from "../events/EventBus";
 import type { InteractionService } from "../interaction/InteractionService";
+import { nextLiveRevision, type SessionLiveState } from "../session/liveState";
+import type { TurnTrackingService } from "../session/turnTracking";
 import type { ApprovalBrokerService } from "../tools/ApprovalBrokerService";
 import { WorkspaceError } from "./errors";
 import { WorkspaceRecord, WorkspaceRegistryState } from "./models";
@@ -1488,10 +1490,10 @@ export class WorkspaceRegistry extends Service {
    * @description Build the activity descriptor of one workspace
    * @summary Skips archived sessions, reports sessions with provider activity,
    * a running turn, or a pending question/approval, keeps `running` and
-   * `waiting` as separate fields (`waiting` also counts pending human-input
-   * requests and `waitingCount` says how many), marks the coarse `state`
-   * `running` when a turn family or live turn is present and `waiting`
-   * otherwise, and enriches each entry from the bounded index when it has
+   * `waiting` as separate fields (`waiting` means only a pending question or
+   * approval, and `waitingCount` says how many), marks the coarse `state`
+   * `running` when a turn runs and `waiting` otherwise, stamps `rev` before the
+   * first reading, and enriches each entry from the bounded index when it has
    * already resolved the session. The `index` field is only attached when a
    * session store is configured and the run has indexed, pending or in-flight
    * work; without a session store or bus the whole descriptor is `undefined`.
@@ -1505,26 +1507,24 @@ export class WorkspaceRegistry extends Service {
     this.ensureIndexStarted();
     const snapshot = this.requireSnapshot();
     const archived = new Set(snapshot.archivedSessionIds);
-    const waitingCounts = await this.waitingCounts(...args);
+    const rev = nextLiveRevision();
+    const waitingCounts = this.waitingCounts(...args);
     const activeSessions: WorkspaceActiveSessionView[] = [];
     for (const sessionId of record.sessionIds) {
       if (archived.has(sessionId)) continue;
       const activity = await this.collectActivity(sessionId, ...args);
-      const turnRunning = this.isSessionTurnRunning(sessionId);
-      const running =
-        turnRunning || activity.some((item) => item.kind === "turn");
+      const running = this.runsTurn(sessionId, activity, ...args);
       const waitingCount = waitingCounts.get(sessionId) ?? 0;
-      const waitingForPerson = waitingCount > 0;
-      if (!running && activity.length === 0 && !waitingForPerson) continue;
+      const waiting = waitingCount > 0;
+      if (!running && activity.length === 0 && !waiting) continue;
       const state = running ? "running" : "waiting";
-      const waiting = waitingForPerson || state === "waiting";
       const entry = this.indexEntries.get(sessionId);
       activeSessions.push({
         sessionId,
         state,
         running,
         waiting,
-        ...(waitingCount > 0 ? { waitingCount } : {}),
+        ...(waiting ? { waitingCount } : {}),
         ...(entry?.title ? { title: entry.title } : {}),
         ...(entry?.model ? { model: entry.model } : {}),
         ...(entry?.updatedAt !== undefined
@@ -1534,6 +1534,7 @@ export class WorkspaceRegistry extends Service {
       });
     }
     const activity: WorkspaceActivityView = {
+      rev,
       activeSessions,
       archivedSessionIds: record.sessionIds.filter((id) => archived.has(id)),
     };
@@ -1547,62 +1548,109 @@ export class WorkspaceRegistry extends Service {
   }
 
   /**
+   * @description Read what one session does now, whole
+   * @summary The same reading as the `running` and `waiting` of the activity descriptor. Of two
+   * readings the one with the higher `rev` is right, also when they overlap.
+   * @param {string} sessionId - the session to read.
+   * @param {...MaybeContextualArg} args - contextual arguments for logging.
+   * @return {Promise<SessionLiveState>} the state, with the order of the reading.
+   * @method
+   * @category Workspace
+   */
+  async liveState(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionLiveState> {
+    const rev = nextLiveRevision();
+    const activity = await this.collectActivity(sessionId, ...args);
+    return {
+      sessionId,
+      running: this.runsTurn(sessionId, activity, ...args),
+      waiting: this.waitingCounts(...args).has(sessionId),
+      rev,
+    };
+  }
+
+  /**
+   * Whether a turn runs in this server: one a client started, one a provider reports, or one the
+   * turn tracker saw start by itself (a goal, a schedule, a webhook).
+   */
+  private runsTurn(
+    sessionId: string,
+    activity: ReadonlyArray<WorkspaceSessionActivity>,
+    ...args: MaybeContextualArg<any>
+  ): boolean {
+    return (
+      activity.some((item) => item.kind === "turn") ||
+      this.readLive<TurnTrackingService, boolean>(
+        "harness-turn-tracking",
+        (tracking) => tracking.isTurnInProgress(sessionId),
+        false,
+        ...args
+      )
+    );
+  }
+
+  /**
+   * @description Count the questions and approvals this server can answer, per session
+   * @summary A request another server of the same data root waits for is not counted:
+   * no answer or end of it ever reaches this one.
+   * @param {...MaybeContextualArg} args - contextual arguments for logging.
+   * @return {Map<string, number>} pending count by session id.
+   * @private
+   */
+  private waitingCounts(...args: MaybeContextualArg<any>): Map<string, number> {
+    const counts = new Map<string, number>();
+    const requests = [
+      ...this.readLive<InteractionService, Array<{ sessionId?: string }>>(
+        "harness-interactions",
+        (interactions) => interactions.answerable(),
+        [],
+        ...args
+      ),
+      ...this.readLive<ApprovalBrokerService, Array<{ sessionId?: string }>>(
+        "harness-approval-broker",
+        (broker) => broker.pending(),
+        [],
+        ...args
+      ),
+    ];
+    for (const { sessionId } of requests) {
+      if (sessionId) counts.set(sessionId, (counts.get(sessionId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  /** Reads a live service of this process. One that is absent has nothing; a failure is logged. */
+  private readLive<S, T>(
+    key: string,
+    read: (service: S) => T,
+    absent: T,
+    ...args: MaybeContextualArg<any>
+  ): T {
+    const { log } = this.logCtx(withHarnessContext(args), this.readLive);
+    let live: S | undefined;
+    try {
+      live = Service.get(key) as unknown as S | undefined;
+    } catch (error: unknown) {
+      log.debug(`Service "${key}" is not in this process`, error as Error);
+    }
+    if (!live) return absent;
+    try {
+      return read(live);
+    } catch (error: unknown) {
+      log.warn(`Could not read "${key}" for the session activity`, error as Error);
+      return absent;
+    }
+  }
+
+  /**
    * @description Collect every activity family a session reports
    * @summary Seeds the built-in `turn` family from the session store, then runs
    * the `workspace/session-activity` waterfall and merges entries by `kind`,
    * unioning their `items` by id. Returns an empty list when nothing is active.
    * @private
    */
-  /**
-   * @description Count the pending human-input requests per session
-   * @summary Reads the registry's `waiting` dependency when supplied, otherwise
-   * the live interaction service (questions and core approvals) and the tool
-   * approval broker when they are registered in this process.
-   * @param {...MaybeContextualArg} args - contextual arguments for logging.
-   * @return {Promise<Map<string, number>>} pending count by session id.
-   * @private
-   */
-  private async waitingCounts(
-    ...args: MaybeContextualArg<any>
-  ): Promise<Map<string, number>> {
-    const counts = new Map<string, number>();
-    const add = (sessionId: unknown): void => {
-      if (typeof sessionId !== "string" || sessionId.length === 0) return;
-      counts.set(sessionId, (counts.get(sessionId) ?? 0) + 1);
-    };
-    if (typeof this.deps.waiting === "function") {
-      try {
-        const entries = await this.deps.waiting(...args);
-        for (const entry of entries ?? []) add(entry?.sessionId);
-      } catch {
-        // A failing waiting provider must not hide the rest of the activity.
-      }
-      return counts;
-    }
-    try {
-      const interactions = Service.get<InteractionService>(
-        "harness-interactions"
-      );
-      if (typeof interactions?.listPending === "function") {
-        const pending = await interactions.listPending(undefined, ...args);
-        for (const row of pending ?? []) add(row?.sessionId);
-      }
-    } catch {
-      // The interaction service is absent or not initialized.
-    }
-    try {
-      const broker = Service.get<ApprovalBrokerService>(
-        "harness-approval-broker"
-      );
-      if (typeof broker?.pending === "function") {
-        for (const request of broker.pending() ?? []) add(request?.sessionId);
-      }
-    } catch {
-      // The approval broker is only mounted on the web surface.
-    }
-    return counts;
-  }
-
   private async collectActivity(
     sessionId: string,
     ...args: MaybeContextualArg<any>

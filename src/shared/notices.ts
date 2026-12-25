@@ -1,10 +1,10 @@
 /**
  * @module shared/notices
- * @description Short, data-free notices one browser tab receives over its single
- * notice stream.
- * @summary A notice names a change; it never carries the changed data. Whoever
- * receives a notice reads what it needs through the regular, access-checked
- * routes. The server maps its event channels onto this vocabulary
+ * @description Short notices one browser tab receives over its single notice
+ * stream.
+ * @summary A notice names a change; it never carries the content of a session.
+ * Whoever receives a notice reads what it needs through the regular,
+ * access-checked routes. The server maps its event channels onto this vocabulary
  * (`src/backend/server/events/notices.ts`) and the client service of the core
  * plugin consumes it.
  */
@@ -80,33 +80,28 @@ export interface SessionTitleNotice extends SessionNoticeScope {
 }
 
 /**
- * @description Notice that a session started or ended a turn
- * @summary `failed` and `cancelled` are the two ways a turn ends without
- * finishing; the session list draws no mark of its own for `failed`.
- * @interface SessionTurnNotice
+ * @description Notice that a session started or stopped running or waiting for the person
+ * @summary Carries the whole state the server read, not what changed, so joining, losing the order
+ * of or repeating these notices does no harm: of two readings the one with the higher `rev` is
+ * right. `rev` has the same order as the one of the workspace activity (`GET /workspaces`).
+ * @interface SessionLiveNotice
  * @category Notices
  */
-export interface SessionTurnNotice {
-  readonly type: "session-turn";
+export interface SessionLiveNotice {
+  readonly type: "session-live";
   readonly sessionId: string;
-  readonly state: "running" | "ended" | "failed" | "cancelled";
-}
-
-/**
- * @description Notice that a session waits for the person, or stopped waiting
- * @interface SessionWaitingNotice
- * @category Notices
- */
-export interface SessionWaitingNotice {
-  readonly type: "session-waiting";
-  readonly sessionId: string;
-  readonly state: "waiting" | "resolved";
+  /** A turn runs. */
+  readonly running: boolean;
+  /** A question or an approval waits for the person. */
+  readonly waiting: boolean;
+  /** Order of the reading; it also grows over a restart of the server. */
+  readonly rev: number;
 }
 
 /**
  * @description One short notice of the application notice stream
  * @summary Discriminated by `type`; every variant carries no payload beyond
- * the ids and the state that name the change.
+ * the ids and the marks that name the change.
  * @typedef HarnessNotice
  * @category Notices
  */
@@ -115,5 +110,4 @@ export type HarnessNotice =
   | SessionCreatedNotice
   | SessionRemovedNotice
   | SessionTitleNotice
-  | SessionTurnNotice
-  | SessionWaitingNotice;
+  | SessionLiveNotice;
