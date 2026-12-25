@@ -51,131 +51,20 @@
               }
             </details>
           }
-          @for (block of markdownBlocks(); track $index) {
-            @switch (block.type) {
-              @case ('heading') {
-                @let heading = asHeading(block);
-                @switch (heading.level) {
-                  @case (1) {
-                    <h1 [class]="theme.heading1" [attr.data-slug]="slugOf(heading.inline)">
-                      <ng-container
-                        [ngTemplateOutlet]="inlineTpl"
-                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
-                      />
-                    </h1>
-                  }
-                  @case (2) {
-                    <h2 [class]="theme.heading2" [attr.data-slug]="slugOf(heading.inline)">
-                      <ng-container
-                        [ngTemplateOutlet]="inlineTpl"
-                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
-                      />
-                    </h2>
-                  }
-                  @case (3) {
-                    <h3 [class]="theme.heading3" [attr.data-slug]="slugOf(heading.inline)">
-                      <ng-container
-                        [ngTemplateOutlet]="inlineTpl"
-                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
-                      />
-                    </h3>
-                  }
-                  @case (4) {
-                    <h4 [class]="theme.heading4" [attr.data-slug]="slugOf(heading.inline)">
-                      <ng-container
-                        [ngTemplateOutlet]="inlineTpl"
-                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
-                      />
-                    </h4>
-                  }
-                  @default {
-                    <h5 [class]="theme.heading5" [attr.data-slug]="slugOf(heading.inline)">
-                      <ng-container
-                        [ngTemplateOutlet]="inlineTpl"
-                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
-                      />
-                    </h5>
-                  }
-                }
-              }
-              @case ('html') {
-                <div [class]="theme.html" [innerHTML]="htmlOf($any(block))"></div>
-              }
-              @case ('code') {
-                @let code = asCode(block);
-                @if (code.language === 'mermaid' && mermaid(); as component) {
-                  <ng-container *ngComponentOutlet="component; inputs: { code: code.code }" />
-                } @else {
-                <pre
-                  [class]="theme.codeBlock"
-                  data-testid="harness-file-preview-pre"
-                ><code [attr.data-lang]="code.language ?? ''">{{ code.code }}</code></pre>
-                }
-              }
-              @case ('list') {
-                @let list = asList(block);
-                <ng-container
-                  [ngTemplateOutlet]="listTpl"
-                  [ngTemplateOutletContext]="{ $implicit: list }"
-                />
-              }
-              @case ('table') {
-                @let table = asTable(block);
-                <div
-                  [class]="theme.tableWrap"
-                  data-testid="harness-file-preview-table-wrap"
-                >
-                  <table [class]="theme.table" data-testid="harness-file-preview-table">
-                    <thead>
-                      <tr [class]="theme.tableRow">
-                        @for (cell of table.header; track $index) {
-                          <th [class]="theme.tableHead" scope="col">
-                            <ng-container
-                              [ngTemplateOutlet]="inlineTpl"
-                              [ngTemplateOutletContext]="{ $implicit: cell }"
-                            />
-                          </th>
-                        }
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (row of table.rows; track $index) {
-                        <tr [class]="theme.tableRow">
-                          @for (cell of row; track $index) {
-                            <td [class]="theme.tableCell">
-                              <ng-container
-                                [ngTemplateOutlet]="inlineTpl"
-                                [ngTemplateOutletContext]="{ $implicit: cell }"
-                              />
-                            </td>
-                          }
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
-              @case ('quote') {
-                @let quote = asQuote(block);
-                <blockquote [class]="theme.quote">
-                  <ng-container
-                    [ngTemplateOutlet]="inlineTpl"
-                    [ngTemplateOutletContext]="{ $implicit: quote.inline }"
-                  />
-                </blockquote>
-              }
-              @case ('hr') {
-                <hr [class]="theme.hr" />
-              }
-              @default {
-                @let paragraph = asParagraph(block);
-                <p>
-                  <ng-container
-                    [ngTemplateOutlet]="inlineTpl"
-                    [ngTemplateOutletContext]="{ $implicit: paragraph.inline }"
-                  />
-                </p>
-              }
+          @for (run of markdownRuns(); track $index) {
+            @if (run.blocks) {
+              <ngx-decaf-harness-markdown
+                class="contents"
+                [blocks]="run.blocks"
+                [theme]="markdownTheme"
+                [headingLevels]="5"
+                [anchors]="true"
+                [enableDarkMode]="enableDarkMode()"
+                [codeTemplate]="codeTpl"
+                [imageTemplate]="imageTpl"
+              />
+            } @else {
+              <div [class]="theme.html" [innerHTML]="htmlOf(run.html)"></div>
             }
           }
         </div>
@@ -223,90 +112,21 @@
   </div>
 </section>
 
-<ng-template #inlineTpl let-tokens>
-  @for (token of this.tokens(tokens); track $index) {
-    @switch (token.type) {
-      @case ('image') {
-        @if (imageSource($any(token).href); as src) {
-          <ngx-decaf-image [className]="theme.inlineImage" [src]="src" [alt]="token.value" />
-        } @else {
-          {{ token.value }}
-        }
-      }
-      @case ('code') {
-        <code
-          class="rounded bg-[var(--dcf-harness-bg-2)] px-1 py-0.5 font-mono text-[0.85em] text-[var(--dcf-harness-fg)]"
-        >
-          {{ token.value }}
-        </code>
-      }
-      @case ('strong') {
-        <strong>{{ token.value }}</strong>
-      }
-      @case ('em') {
-        <em>{{ token.value }}</em>
-      }
-      @case ('link') {
-        @if (linkHref(token); as href) {
-          <a
-            [class]="theme.link"
-            [href]="href"
-            [attr.target]="isExternalLink(token) ? '_blank' : null"
-            [attr.rel]="isExternalLink(token) ? 'noopener noreferrer' : null"
-          >
-            {{ token.value }}
-          </a>
-        } @else {
-          {{ token.value }}
-        }
-      }
-      @default {
-        {{ token.value }}
-      }
-    }
+<ng-template #codeTpl let-block>
+  @if (block.lang === 'mermaid' && mermaid(); as component) {
+    <ng-container *ngComponentOutlet="component; inputs: { code: block.value }" />
+  } @else {
+    <pre
+      [class]="theme.codeBlock"
+      data-testid="harness-file-preview-pre"
+    ><code [attr.data-lang]="block.lang ?? ''">{{ block.value }}</code></pre>
   }
 </ng-template>
 
-<ng-template #listTpl let-list>
-  @if (list.ordered) {
-    <ol
-      [class]="theme.list"
-      class="list-decimal"
-      [attr.start]="list.start > 1 ? list.start : null"
-    >
-      @for (item of list.items; track $index) {
-        <li>
-          <ng-container
-            [ngTemplateOutlet]="inlineTpl"
-            [ngTemplateOutletContext]="{ $implicit: item.inline }"
-          />
-          @for (child of item.children; track $index) {
-            <ng-container
-              [ngTemplateOutlet]="listTpl"
-              [ngTemplateOutletContext]="{ $implicit: child }"
-            />
-          }
-        </li>
-      }
-    </ol>
-  } @else {
-    <ul [class]="theme.list" class="list-disc">
-      @for (item of list.items; track $index) {
-        <li>
-          <ng-container
-            [ngTemplateOutlet]="inlineTpl"
-            [ngTemplateOutletContext]="{ $implicit: item.inline }"
-          />
-          @for (child of item.children; track $index) {
-            <ng-container
-              [ngTemplateOutlet]="listTpl"
-              [ngTemplateOutletContext]="{ $implicit: child }"
-            />
-          }
-        </li>
-      }
-    </ul>
-  }
+<ng-template #imageTpl let-image>
+  @if (imageSource(image); as src) {
+    <ngx-decaf-image [className]="theme.inlineImage" [src]="src" [alt]="image.alt" />
+  } @else {<ng-container>{{ image.alt }}</ng-container>}
 </ng-template>
 
 <ng-template #treeTpl let-value let-node="node">

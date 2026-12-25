@@ -8,11 +8,14 @@ const CHAT = "plugins/chat/src/ui/components";
 const fromAgent = (prefix: string, names: string): [string, string][] =>
   names.split(" ").map((name) => [`${CHAT}/${name}`, `src/ui/agent/components/${prefix}${name}`]);
 
-/** New folder to old folder, for the 27 chat components and the workspace chat screen. */
+/**
+ * New folder to old folder, for the 26 chat components and the workspace chat screen. The 27th, the Markdown reader, went on
+ * to the core plugin: `file-preview-markdown.test.ts`.
+ */
 export const MOVED_FROM: Readonly<Record<string, string>> = Object.fromEntries([
   ...fromAgent(
     "chat-",
-    "attachment-input attachment-preview code-block composer context-meter conversation greeting icon markdown " +
+    "attachment-input attachment-preview code-block composer context-meter conversation greeting icon " +
       "message message-actions mic-button model-selector navigation reasoning reference-text slash-commands " +
       "telemetry thinking-message tool"
   ),

@@ -126,7 +126,8 @@ walk over the 27 theme slots and every key of the `state`, `bodyState` and `tool
 `DcfHarnessChatMessageComponent` accepts a `theme` input merged with `mergeTheme` and opt-in inputs that
 reproduce the original DOM when left at their defaults: `showMeta` hides the avatar/role/timestamp
 header, `hideReasoning` omits inline reasoning parts, `renderMarkdown` routes assistant text through
-`ngx-decaf-harness-chat-markdown` with the optional `markdownTheme` and `codeBlockTheme` overrides, and
+`ngx-decaf-harness-markdown` of the core plugin with the optional `markdownTheme` override, its code blocks through
+`ngx-decaf-harness-chat-code-block` with `codeBlockTheme`, and
 `groupTools` folds consecutive tool parts into a summary row while rendering each tool as a compact
 row through `ngx-decaf-harness-chat-tool` with the optional `toolTheme` override. The extra theme slots
 `textUser` and `toolGroup`/`toolGroupButton`/`toolGroupLabel`/`toolGroupChevron`/

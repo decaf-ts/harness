@@ -3,7 +3,7 @@ import type { IChatCodeBlockTheme } from '../code-block/theme';
 import type { IChatComposerTheme } from '../composer/theme';
 import type { IChatConversationTheme } from '../conversation/theme';
 import type { IChatGreetingTheme } from '../greeting/theme';
-import type { IChatMarkdownTheme } from '../markdown/theme';
+import type { IHarnessMarkdownTheme } from '@decaf-ts/harness-core/ui/markdown';
 import type { IChatMessageActionsTheme } from '../message-actions/theme';
 import type { IChatMessageTheme } from '../message/theme';
 import type { IChatThinkingMessageTheme } from '../thinking-message/theme';
@@ -261,7 +261,7 @@ export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsThe
 
 
 /** Markdown theme override matching the reference conversation typography and block measures. */
-export const harnessWorkspaceMarkdownTheme: Partial<IChatMarkdownTheme> = {
+export const harnessWorkspaceMarkdownTheme: Partial<IHarnessMarkdownTheme> = {
   root: 'dcf-chat-markdown flex min-w-0 flex-col text-[length:var(--text-sm)] leading-[1.58] text-[var(--dcf-harness-fg)]',
   paragraph: 'my-2 break-words',
   heading: 'font-semibold text-[var(--dcf-harness-fg)]',

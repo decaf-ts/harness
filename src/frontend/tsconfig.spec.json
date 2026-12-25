@@ -12,6 +12,7 @@
       "@harness/files": ["../ui/files/public-api.ts"],
       "@harness/stories/*": ["../ui/stories/*"],
       "@decaf-ts/harness-core/ui/slots": ["../../plugins/core/src/ui/slots/public-api.ts"],
+      "@decaf-ts/harness-core/ui/markdown": ["../../plugins/core/src/ui/components/markdown/public-api.ts"],
       "@harness/agent": ["../ui/agent/public-api.ts"],
       "@decaf-ts/harness-browser/ui": ["../../plugins/browser/src/ui/public-api.ts"],
       "@decaf-ts/harness-browser/ui/shell": ["../../plugins/browser/src/ui/shell.ts"],

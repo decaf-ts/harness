@@ -2,11 +2,12 @@
  * @module harness-ui/workspaces/harness-file-preview/theme
  * @description Theme types of the harness workspace file preview.
  * @summary Holds the class slots rendered by
- * {@link HarnessFilePreviewComponent}. The markdown block and inline models come from the
- * parser of the chat contracts (`@decaf-ts/harness-chat/shared`). Every slot is a plain
+ * {@link HarnessFilePreviewComponent}. The markdown slots reach the reader of the
+ * core plugin through {@link harnessFilePreviewMarkdownTheme}. Every slot is a plain
  * Tailwind class string; a class that changes between palettes carries its `dark:`
  * counterpart in the same string.
  */
+import type { IHarnessMarkdownTheme } from '@decaf-ts/harness-core/ui/markdown';
 
 /**
  * @description Rendering mode selected for a workspace file preview.
@@ -36,8 +37,7 @@ export type HarnessFilePreviewKind = 'markdown' | 'image' | 'text' | 'code' | 'l
  * @property {string} heading3 - Level-3 markdown heading.
  * @property {string} heading4 - Level-4 markdown heading.
  * @property {string} heading5 - Level-5 and level-6 markdown heading.
- * @property {string} list - Ordered and unordered list layout; the marker style is bound in
- * the template. Nested lists reuse the slot, adding one indent step per depth.
+ * @property {string} list - Ordered and unordered list layout, without the marker style. Nested lists reuse the slot, adding one indent step per depth.
  * @property {string} tableWrap - Horizontal-scroll wrapper around a GFM table.
  * @property {string} table - Table element layout inside {@link tableWrap}.
  * @property {string} tableRow - Table row rule.
@@ -45,6 +45,7 @@ export type HarnessFilePreviewKind = 'markdown' | 'image' | 'text' | 'code' | 'l
  * @property {string} tableCell - Table body cell typography.
  * @property {string} quote - Block-quote rule and muted text.
  * @property {string} hr - Horizontal rule.
+ * @property {string} inlineCode - Inline code, in the font of the page as the code blocks of the preview.
  * @property {string} link - Safe markdown link.
  * @property {string} empty - Loading text beside the spinner.
  * @interface IHarnessFilePreviewTheme
@@ -71,6 +72,7 @@ export interface IHarnessFilePreviewTheme {
   readonly tableCell: string;
   readonly quote: string;
   readonly hr: string;
+  readonly inlineCode: string;
   readonly link: string;
   readonly empty: string;
   readonly toc: string;
@@ -116,6 +118,7 @@ export const harnessFilePreviewTheme = {
   tableCell: 'px-2.5 py-1.5 align-top whitespace-nowrap text-[var(--dcf-harness-fg)]',
   quote: 'my-3 border-s-2 border-[var(--dcf-harness-color-border)] ps-3 text-[var(--dcf-harness-fg-muted)]',
   hr: 'my-4 border-0 border-t border-[var(--dcf-harness-color-border)]',
+  inlineCode: 'rounded bg-[var(--dcf-harness-bg-2)] px-1 py-0.5 font-[inherit]! text-[0.85em] text-[var(--dcf-harness-fg)]',
   link: 'text-[var(--dcf-harness-fg)] underline underline-offset-2 hover:text-[var(--dcf-harness-fg)]',
   empty: 'm-0 text-xs text-[var(--dcf-harness-fg-muted)]',
   toc: 'mb-2 rounded-md border border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs',
@@ -130,3 +133,37 @@ export const harnessFilePreviewTheme = {
   summary: 'cursor-pointer truncate',
   tree: 'm-0 list-none ps-4',
 } as const satisfies IHarnessFilePreviewTheme;
+
+/**
+ * @description The markdown slots of the file preview, as the markdown reader takes them.
+ * @summary Replaces every slot the preview draws in its own way; bold, emphasis and paragraphs keep the look of the page.
+ * @const harnessFilePreviewMarkdownTheme
+ * @type {Partial<IHarnessMarkdownTheme>}
+ * @memberOf module:harness-ui/workspaces/harness-file-preview/theme
+ */
+export const harnessFilePreviewMarkdownTheme = {
+  root: '',
+  paragraph: '',
+  heading: '',
+  heading1: harnessFilePreviewTheme.heading1,
+  heading2: harnessFilePreviewTheme.heading2,
+  heading3: harnessFilePreviewTheme.heading3,
+  heading4: harnessFilePreviewTheme.heading4,
+  heading5: harnessFilePreviewTheme.heading5,
+  quote: harnessFilePreviewTheme.quote,
+  list: harnessFilePreviewTheme.list,
+  listOrdered: 'list-decimal',
+  listUnordered: 'list-disc',
+  listItem: '',
+  nestedList: '',
+  tableWrap: harnessFilePreviewTheme.tableWrap,
+  table: harnessFilePreviewTheme.table,
+  tableRow: harnessFilePreviewTheme.tableRow,
+  tableHead: harnessFilePreviewTheme.tableHead,
+  tableCell: harnessFilePreviewTheme.tableCell,
+  inlineCode: harnessFilePreviewTheme.inlineCode,
+  strong: '',
+  em: '',
+  link: harnessFilePreviewTheme.link,
+  hr: harnessFilePreviewTheme.hr,
+} as const satisfies Partial<IHarnessMarkdownTheme>;

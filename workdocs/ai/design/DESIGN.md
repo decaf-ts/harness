@@ -343,8 +343,8 @@ inputs: `timestampMode` on `ngx-decaf-harness-chat-message` and `actionsMode` on
 output); the workspace chat passes assistant `always`, user `hover`, streaming `never` and timestamp
 `hover` explicitly.
 
-Markdown assistant text renders through `ngx-decaf-harness-chat-markdown` and `parseChatMarkdown` (no HTML
-injection, no extra dependency): paragraphs 8 px margins, h1 subtitle size with 14/6 px margins,
+Markdown assistant text renders through `ngx-decaf-harness-markdown`, the one reader of the core plugin (no HTML
+injection; strikethrough as a line through the text): paragraphs 8 px margins, h1 subtitle size with 14/6 px margins,
 h2/h3 14 px semibold with 12/4 px margins, lists indented 16 px with 4 px item gaps, blockquotes
 with a 12 px left padding and 1 px rule, tables at 12 px with 6×10 px cells inside a horizontal
 scroll wrapper, inline code 12 px mono on the code fill with the markdown-code text token, safe

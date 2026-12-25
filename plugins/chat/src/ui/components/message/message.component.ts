@@ -43,11 +43,10 @@ import type {
 } from '../../../shared/types';
 import { DcfHarnessChatCodeBlockComponent } from '../code-block/code-block.component';
 import type { IChatCodeBlockTheme } from '../code-block/theme';
-import { DcfHarnessChatMarkdownComponent } from '../markdown/markdown.component';
 import { DcfHarnessChatToolComponent, chatToolEditPath, chatToolKind } from '../tool/tool.component';
 import type { IChatToolTheme } from '../tool/theme';
-import type { IChatMarkdownTheme } from '../markdown/theme';
 import { HarnessInnerAriaDirective } from '@harness/ui';
+import { DcfHarnessMarkdownComponent, type IHarnessMarkdownTheme } from '@decaf-ts/harness-core/ui/markdown';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessChatReasoningComponent } from '../reasoning/reasoning.component';
 import { DcfHarnessChatReferenceTextComponent } from '../reference-text/reference-text.component';
@@ -126,7 +125,7 @@ export type ChatMessageRenderRow =
     DcfHarnessChatIconComponent,
     DcfHarnessChatReasoningComponent,
     DcfHarnessChatCodeBlockComponent,
-    DcfHarnessChatMarkdownComponent,
+    DcfHarnessMarkdownComponent,
     DcfHarnessChatToolComponent,
     DcfButtonComponent,
     DcfHarnessChatReferenceTextComponent,
@@ -176,8 +175,8 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
   /** Whether text content is rendered through the shared markdown renderer; defaults to plain text. */
   readonly renderMarkdown = input<boolean>(false);
   /** Optional markdown theme forwarded to the renderer when `renderMarkdown` is on. */
-  readonly markdownTheme = input<Partial<IChatMarkdownTheme>>();
-  /** Optional code-block theme forwarded through the markdown renderer. */
+  readonly markdownTheme = input<Partial<IHarnessMarkdownTheme>>();
+  /** Optional theme of the code blocks inside the markdown text. */
   readonly codeBlockTheme = input<Partial<IChatCodeBlockTheme>>();
   /** Opt-in: folds consecutive tool parts into a summary row and renders each tool as a row. */
   readonly groupTools = input<boolean>(false);

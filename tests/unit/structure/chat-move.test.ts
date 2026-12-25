@@ -25,7 +25,7 @@ const filesAt = (commit: string, folder: string): string[] => git("ls-tree", "-r
 const filesIn = (folder: string): string[] => readdirSync(join(ROOT, folder)).map((file) => `${folder}/${file}`);
 
 const pascal = (name: string): string => name.replace(/(^|-)(\w)/g, (_match, _dash, letter: string) => letter.toUpperCase());
-/** The 27 chat components: every moved folder but the workspace screen. */
+/** The 26 chat components (the Markdown reader is now of the core plugin): every moved folder but the workspace screen. */
 const COMPONENTS = Object.keys(MOVED_FROM).filter((folder) => folder !== SCREEN).map((folder) => folder.slice(CHAT.length + 1));
 
 /** What a component was called before the move; the skill row kept its name. */
@@ -39,8 +39,8 @@ const oldNames = (folder: string): { className: string; tag: string } => {
 };
 
 describe("the move of the chat into its plugin", () => {
-  it("C10 the 27 chat components have the folder, class, tag and export of the plan", () => {
-    expect(COMPONENTS).toHaveLength(27);
+  it("C10 the 26 chat components have the folder, class, tag and export of the plan", () => {
+    expect(COMPONENTS).toHaveLength(26);
     const entry = read("plugins/chat/src/ui/public-api.ts");
     for (const name of COMPONENTS) {
       const file = `${CHAT}/${name}/${name}.component.ts`;
@@ -55,6 +55,8 @@ describe("the move of the chat into its plugin", () => {
     const old = Object.keys(MOVED_FROM)
       .filter((folder) => !folder.endsWith("/skill-row"))
       .flatMap((folder) => Object.values(oldNames(folder)));
+    // The Markdown reader left the chat afterwards. Written in two parts: this file is one of those searched.
+    old.push(...["DcfChat" + "MarkdownComponent", "ngx-decaf-chat" + "-markdown"]);
     expect(old).toHaveLength(54);
     const named = new RegExp(`(?<![\\w-])(${old.join("|")})(?![\\w-])`, "i");
     // A regular expression written in a test reads `\bName`: the letter before the name is not part of it.

@@ -1,8 +1,8 @@
 /**
  * @module harness-ui/workspaces/harness-file-preview/harness-file-preview.component
  * @description In-harness preview for workspace files.
- * @summary Renders markdown through the shared `parseChatMarkdown` block model from
- * `@decaf-ts/harness-chat/shared`, images from an authenticated blob URL and everything else as
+ * @summary Renders markdown through the reader of the core plugin
+ * (`@decaf-ts/harness-core/ui/markdown`), images from an authenticated blob URL and everything else as
  * preformatted text, through an external template and the `harnessFilePreviewTheme` slots.
  * Markdown also shows local images, safe raw HTML, Mermaid blocks and a contents list;
  * `lines` and `jsonl` show a large text by numbered lines or records.
@@ -33,25 +33,11 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import {
-  isSafeMarkdownHref,
-  parseChatMarkdown,
-  tokenizeChatMarkdownInline,
-} from "@decaf-ts/harness-chat/shared";
-import type {
-  ChatMarkdownBlock,
-  ChatMarkdownCodeBlock,
-  ChatMarkdownHeadingBlock,
-  ChatMarkdownInline,
-  ChatMarkdownListBlock,
-  ChatMarkdownParagraphBlock,
-  ChatMarkdownQuoteBlock,
-  ChatMarkdownTableBlock,
-} from "@decaf-ts/harness-chat/shared";
+import { DcfHarnessMarkdownComponent, headingSlug, markdownText, parseMarkdown, type MarkdownImage, type MarkdownNode } from "@decaf-ts/harness-core/ui/markdown";
 import { HARNESS_MERMAID_RENDERER } from "./mermaid-renderer.token";
-import { headingSlug, jsonlRecords, markdownSegments, withImages } from "./preview-content";
+import { jsonlRecords, markdownSegments } from "./preview-content";
 import type { HarnessFilePreviewKind, IHarnessFilePreviewTheme } from "./theme";
-import { harnessFilePreviewTheme } from "./theme";
+import { harnessFilePreviewMarkdownTheme, harnessFilePreviewTheme } from "./theme";
 
 /**
  * @description Lowercase extensions rendered with the markdown viewer.
@@ -185,8 +171,7 @@ export function filePreviewKind(path: string): HarnessFilePreviewKind {
 /**
  * @description In-harness preview for workspace files
  * (`ngx-decaf-harness-file-preview`).
- * @summary Renders markdown through the shared `parseChatMarkdown` block model (`@decaf-ts/harness-chat/shared`)
- * — headings, paragraphs, nested lists, tables, quotes, fenced code and horizontal rules —
+ * @summary Renders markdown through the reader of the core plugin (`ngx-decaf-harness-markdown`),
  * images from an authenticated blob URL, and everything else as preformatted text. It is a
  * pure presentational component: the host supplies the path, preview kind, text, and optional
  * image URL. Every visual class comes from {@link harnessFilePreviewTheme}; the host palette
@@ -201,6 +186,7 @@ export function filePreviewKind(path: string): HarnessFilePreviewKind {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DcfButtonComponent,
+    DcfHarnessMarkdownComponent,
     DcfImageComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
@@ -214,6 +200,8 @@ export function filePreviewKind(path: string): HarnessFilePreviewKind {
 export class HarnessFilePreviewComponent implements IDecafComponent {
   /** Theme slots of the file preview. */
   readonly theme: IHarnessFilePreviewTheme = harnessFilePreviewTheme;
+  /** The same slots, as the markdown reader takes them. */
+  protected readonly markdownTheme = harnessFilePreviewMarkdownTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
@@ -248,22 +236,22 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
   /** The reader is near the end of the text. */
   readonly endReached = output<void>();
 
-  /** Markdown blocks of {@link text}, raw HTML runs kept apart. */
-  readonly markdownBlocks = computed(() =>
-    markdownSegments(this.text()).flatMap(
-      (segment): (ChatMarkdownBlock | { type: "html"; html: string })[] =>
-        segment.html !== undefined
-          ? [{ type: "html", html: segment.html }]
-          : parseChatMarkdown(segment.markdown)
+  /** Runs of {@link text}: Markdown already read, and raw HTML kept apart. */
+  readonly markdownRuns = computed(() =>
+    markdownSegments(this.text()).map(
+      (segment): { html: string; blocks?: undefined } | { blocks: MarkdownNode[]; html?: undefined } =>
+        segment.html !== undefined ? { html: segment.html } : { blocks: parseMarkdown(segment.markdown) }
     )
   );
   /** Headings offered as contents, from three up. */
   readonly headings = computed(() => {
-    const found = this.markdownBlocks().flatMap((block) => {
-      if (block.type !== "heading") return [];
-      const title = block.inline.map((token) => token.value).join("");
-      return [{ level: block.level, title, slug: headingSlug(title) }];
-    });
+    const found = this.markdownRuns().flatMap(({ blocks = [] }) =>
+      blocks.flatMap((block) => {
+        if (block.type !== "heading") return [];
+        const title = markdownText(block);
+        return [{ level: block.depth, title, slug: headingSlug(title) }];
+      })
+    );
     return found.length >= 3 ? found : [];
   });
   /** Lines of a large text. */
@@ -298,7 +286,7 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
     effect(() => {
       const resolve = this.resolveImage();
       if (!resolve || this.kind() !== "markdown") return;
-      const sources = this.markdownSources(this.markdownBlocks());
+      const sources = this.markdownSources();
       untracked(() => {
         for (const source of sources) {
           if (this.requested.has(source)) continue;
@@ -322,51 +310,33 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
     });
   }
 
-  /** Every relative image source of the blocks, in Markdown and in raw HTML. */
-  private markdownSources(blocks: readonly unknown[]): string[] {
+  /** Every relative image source of the text, in Markdown and in raw HTML. */
+  private markdownSources(): string[] {
     const found = new Set<string>();
-    const walk = (value: unknown): void => {
-      if (Array.isArray(value)) {
-        for (const token of withImages(value as ChatMarkdownInline[])) {
-          if ((token as { image?: boolean }).image) found.add((token as { href: string }).href);
-        }
-        value.forEach(walk);
-      } else if (value && typeof value === "object") {
-        const block = value as { type?: string; html?: string };
-        if (block.type === "html") {
-          for (const match of (block.html ?? "").matchAll(/<img\b[^>]*?\ssrc=["']([^"']+)["']/gi)) {
-            found.add(match[1]);
-          }
-        } else Object.values(value).forEach(walk);
-      }
+    const walk = (node: MarkdownNode): void => {
+      if (node.type === "image") found.add(node.url);
+      if ("children" in node) node.children.forEach(walk);
     };
-    blocks.forEach(walk);
+    for (const { html, blocks = [] } of this.markdownRuns()) {
+      blocks.forEach(walk);
+      for (const match of (html ?? "").matchAll(/<img\b[^>]*?\ssrc=["']([^"']+)["']/gi)) found.add(match[1]);
+    }
     return [...found].filter((source) => !/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(source));
   }
 
-  /** Inline tokens with `![alt](src)` turned into images. */
-  tokens(tokens: ChatMarkdownInline[]): ReturnType<typeof withImages> {
-    return withImages(tokens);
-  }
-
   /** Address to draw an image from, or `null` while a relative one is not loaded. */
-  imageSource(source: string): string | null {
+  imageSource({ url: source }: MarkdownImage): string | null {
     return /^https?:\/\//i.test(source) ? source : (this.images()[source] ?? null);
   }
 
   /** A raw HTML run with its relative images pointed at the loaded copies; Angular sanitizes it. */
-  htmlOf(block: { html: string }): string {
+  htmlOf(html: string): string {
     const images = this.images();
-    return block.html.replace(
+    return html.replace(
       /(<img\b[^>]*?\ssrc=)(["'])([^"']+)\2/gi,
       (whole, head: string, quote: string, source: string) =>
         images[source] ? `${head}${quote}${images[source]}${quote}` : whole
     );
-  }
-
-  /** Heading anchor of a title. */
-  slugOf(tokens: ChatMarkdownInline[]): string {
-    return headingSlug(tokens.map((token) => token.value).join(""));
   }
 
   /**
@@ -437,101 +407,5 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
     if (Array.isArray(value)) return `[${value.length}]`;
     if (this.isBranch(value)) return "{…}";
     return JSON.stringify(value);
-  }
-
-  /**
-   * @description Narrows a block for the template's paragraph branch.
-   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
-   * @returns {ChatMarkdownParagraphBlock} the paragraph-shaped block.
-   * @method
-   */
-  asParagraph(block: ChatMarkdownBlock): ChatMarkdownParagraphBlock {
-    return block as ChatMarkdownParagraphBlock;
-  }
-
-  /**
-   * @description Narrows a block for the template's heading branch.
-   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
-   * @returns {ChatMarkdownHeadingBlock} the heading-shaped block.
-   * @method
-   */
-  asHeading(block: ChatMarkdownBlock): ChatMarkdownHeadingBlock {
-    return block as ChatMarkdownHeadingBlock;
-  }
-
-  /**
-   * @description Narrows a block for the template's code branch.
-   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
-   * @returns {ChatMarkdownCodeBlock} the code-shaped block.
-   * @method
-   */
-  asCode(block: ChatMarkdownBlock): ChatMarkdownCodeBlock {
-    return block as ChatMarkdownCodeBlock;
-  }
-
-  /**
-   * @description Narrows a block for the template's quote branch.
-   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
-   * @returns {ChatMarkdownQuoteBlock} the quote-shaped block.
-   * @method
-   */
-  asQuote(block: ChatMarkdownBlock): ChatMarkdownQuoteBlock {
-    return block as ChatMarkdownQuoteBlock;
-  }
-
-  /**
-   * @description Narrows a block for the template's list branch.
-   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
-   * @returns {ChatMarkdownListBlock} the list-shaped block.
-   * @method
-   */
-  asList(block: ChatMarkdownBlock): ChatMarkdownListBlock {
-    return block as ChatMarkdownListBlock;
-  }
-
-  /**
-   * @description Narrows a block for the template's table branch.
-   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
-   * @returns {ChatMarkdownTableBlock} the table-shaped block.
-   * @method
-   */
-  asTable(block: ChatMarkdownBlock): ChatMarkdownTableBlock {
-    return block as ChatMarkdownTableBlock;
-  }
-
-  /**
-   * @description Resolve the href of an inline link token.
-   * @summary Returns the target only for link tokens that pass the shared
-   * {@link isSafeMarkdownHref} policy; unsafe links render as plain text.
-   * @param {ChatMarkdownInline} token - inline token to resolve.
-   * @returns {string | null} the safe href, or `null` when the token is not a safe link.
-   * @method
-   */
-  linkHref(token: ChatMarkdownInline): string | null {
-    return token.type === "link" && isSafeMarkdownHref(token.href)
-      ? token.href
-      : null;
-  }
-
-  /**
-   * @description Check whether an inline link token points to an external HTTP(S) target.
-   * @summary External links render with `target="_blank"` and `rel="noopener noreferrer"`.
-   * @param {ChatMarkdownInline} token - inline token to inspect.
-   * @returns {boolean} `true` when the token is a link to an `http(s)://` target.
-   * @method
-   */
-  isExternalLink(token: ChatMarkdownInline): boolean {
-    return token.type === "link" && /^https?:\/\//i.test(token.href);
-  }
-
-  /**
-   * @description Tokenize one line of inline markdown for template rendering.
-   * @summary Delegates to the shared `tokenizeChatMarkdownInline` helper.
-   * @param {string} text - the inline markdown text.
-   * @returns {ChatMarkdownInline[]} the ordered inline tokens.
-   * @method
-   */
-  inline(text: string): ChatMarkdownInline[] {
-    return tokenizeChatMarkdownInline(text);
   }
 }

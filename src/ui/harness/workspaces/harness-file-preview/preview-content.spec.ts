@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { tokenizeChatMarkdownInline } from '@decaf-ts/harness-chat/shared';
 
-import { headingSlug, jsonlRecords, markdownSegments, withImages } from './preview-content';
+import { jsonlRecords, markdownSegments } from './preview-content';
 
 describe('file preview content', () => {
   it('keeps raw HTML apart from Markdown and leaves fences alone', () => {
@@ -12,9 +11,7 @@ describe('file preview content', () => {
     ]);
   });
 
-  it('reads images, heading anchors and records', () => {
-    expect(withImages(tokenizeChatMarkdownInline('see ![logo](img/a.png)')).map((token) => token.type)).toEqual(['text', 'image']);
-    expect(headingSlug('Using the API (v2)!')).toBe('using-the-api-v2');
+  it('reads the records', () => {
     expect(jsonlRecords('{"a":1}\n\nnope\n').map((record) => [record.number, record.invalid])).toEqual([[1, false], [3, true]]);
   });
 });

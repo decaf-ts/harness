@@ -6,8 +6,8 @@ touching the component internals.
 ## What it is
 
 Presentational preview of a harness workspace file (`src/ui/harness`, entry `@harness/ui`).
-It renders markdown through the shared `parseChatMarkdown` parser from `@harness/agent`
-(`plugins/chat/src/shared/markdown.ts`), raster images through an authenticated blob URL, and
+It renders markdown through the reader of the core plugin (`ngx-decaf-harness-markdown`,
+`@decaf-ts/harness-core/ui/markdown`), raster images through an authenticated blob URL, and
 everything else as preformatted text with no syntax highlighting. It never fetches: the
 host supplies every value. Styling comes from `harnessFilePreviewTheme` (`theme.ts`); the
 component implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the
@@ -40,20 +40,22 @@ suffixes and handling dotfiles:
   `dockerfile`, `makefile`, `gemfile`, `rakefile`.
 - everything else: `text`.
 
-## Markdown subset
+## Markdown
 
-Block level (shared `parseChatMarkdown` block model in `@harness/agent`): ATX headings `#`
-to `######` (levels 5 and 6 share the `heading5` slot), fenced code blocks (``` with an
-optional language tag rendered as `data-lang`), block quotes, ordered and unordered lists
-with nested child lists (each depth reuses the `list` slot indent), GFM tables (wrapped in
-the horizontal-scroll `tableWrap` slot; header in `thead th`, body rows in `tbody td`),
-horizontal rules, and blank-line separated paragraphs. Raw HTML is never interpreted.
-Inline: `` `code` ``, `**bold**`, `*emphasis*`/`_emphasis_` and inline links.
+What is read and how is in the README of the reader (`plugins/core/src/ui/components/markdown/README.md`): CommonMark and
+GFM. This component keeps, around it:
+
+- **Raw HTML**: `markdownSegments` cuts the text into Markdown and blocks of raw HTML, and only those go through
+  `[innerHTML]`, sanitized by Angular. Tags inside a paragraph stay text. Each Markdown run is read by itself, so a
+  reference link needs its definition in the same run.
+- **Images**: `resolveImage` loads the relative ones; until it does, or without it, the description shows.
+- **Code**: `pre` with the language in `data-lang`, or the Mermaid renderer.
+- **Contents and anchors**: from three headings up; each heading carries its anchor in `data-slug`.
+- **Look**: `harnessFilePreviewMarkdownTheme`. Levels 5 and 6 share the `heading5` slot.
 
 ## Link policy (do not regress)
 
-Links come from the shared `isSafeMarkdownHref` policy in `@harness/agent` and are checked
-again in the preview before rendering an anchor. `http(s)://` with a host, `mailto:`,
+The reader draws an anchor only for an address `isSafeMarkdownHref` accepts. `http(s)://` with a host, `mailto:`,
 `#fragment`, absolute paths starting with a single `/` and relative paths render as anchors;
 other schemes, including `javascript:` and `data:`, backslash-bearing targets and
 protocol-relative `//host` render as plain label text. External `http(s)://` anchors carry
@@ -69,9 +71,8 @@ alt is `path`, falling back to the translated `harness.workspaces.preview.image`
 
 ## Gotchas
 
-- **Stable selectors are `data-testid` hooks**: `harness-file-preview` (root),
+- **Stable selectors are `data-testid` hooks** (a table is `data-slot="table"`, of the reader): `harness-file-preview` (root),
   `harness-file-preview-surface`, `harness-file-preview-pre`, `harness-file-preview-markdown`,
-  `harness-file-preview-table-wrap`, `harness-file-preview-table`,
   `harness-file-preview-image` and `harness-file-preview-empty`; the root also keeps the
   non-BEM `dcf-harness-file-preview` class. Images render through `ngx-decaf-image`.
 - **`svg` stays code**: raster formats only in `IMAGE_EXTENSIONS`; adding SVG to the image set

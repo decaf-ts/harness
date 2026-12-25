@@ -274,6 +274,21 @@ describe('DcfHarnessChatMessageComponent', () => {
     expect(code?.querySelector('[data-token="keyword"]')?.textContent).toBe('const');
   });
 
+  it('draws the code blocks of a markdown answer with the code block of the chat', () => {
+    const block = (inputs: Record<string, unknown>) => element(mount({ role: 'assistant', renderMarkdown: true, ...inputs }));
+    const done = block({ content: 'see:\n\n```ts\nconst a = 1;\n```', codeBlockTheme: { root: 'my-code' } });
+    const figure = done.querySelector('ngx-decaf-harness-chat-code-block figure') as HTMLElement;
+    expect(figure.getAttribute('data-language')).toBe('ts');
+    expect(figure.classList.contains('my-code')).toBe(true);
+    expect(figure.querySelector('[data-slot="wrap"]')).not.toBeNull();
+    expect(figure.querySelector('code')!.textContent).toBe('const a = 1;');
+
+    const parts = [{ id: 'p', kind: 'text', text: 'before\n\n```js\nconst a', streaming: true }];
+    const open = block({ parts, streaming: true });
+    expect(open.querySelector('ngx-decaf-harness-chat-code-block code')!.textContent).toBe('const a');
+    expect(open.querySelector('[data-slot="caret"]')).toBeNull();
+  });
+
   it('suppresses the content fallback when parts are present', () => {
     const fixture = mount({
       content: 'outer content',

@@ -29,8 +29,6 @@ export * from "./components/greeting/greeting.component";
 export * from "./components/greeting/theme";
 export * from "./components/icon/icon.component";
 export * from "./components/icon/theme";
-export * from "./components/markdown/markdown.component";
-export * from "./components/markdown/theme";
 export * from "./components/message-actions/message-actions.component";
 export * from "./components/message-actions/theme";
 export * from "./components/message/message.component";

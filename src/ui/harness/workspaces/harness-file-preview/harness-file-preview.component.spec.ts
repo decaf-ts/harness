@@ -10,6 +10,7 @@ import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 
+import { vi } from 'vitest';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import {
   HARNESS_MERMAID_RENDERER,
@@ -168,11 +169,8 @@ describe('HarnessFilePreviewComponent', () => {
     it.each(UNSAFE_HREFS)('leaves the unsafe link [link](%s) as text and renders no anchor', (href) => {
       const markdown = `[link](${href})`;
       const fixture = render({ kind: 'markdown', text: markdown });
-      const tokens = fixture.componentInstance.inline(markdown);
       const root = harnessRoot(fixture);
 
-      expect(tokens.some((token) => token.type === 'link')).toBe(false);
-      expect(tokens).toEqual([{ type: 'text', value: 'link' }]);
       expect(root.querySelectorAll('a')).toHaveLength(0);
       expect(root.textContent?.replace(/\s+/g, ' ').trim()).toBe('link');
     });
@@ -216,6 +214,48 @@ describe('HarnessFilePreviewComponent', () => {
       expect(root.querySelector('h1')?.textContent?.trim()).toBe('Heading');
       expect(root.querySelector('strong')?.textContent).toBe('bold');
       expect(root.querySelector('[data-testid="harness-file-preview-surface"]')?.getAttribute('data-preview-kind')).toBe('markdown');
+    });
+
+    it('reads the markdown the old parser drew wrong', () => {
+      const fixture = render({
+        kind: 'markdown',
+        text: 'in [0, 1) with **see [docs](./d_(x)) here**, ~~gone~~, 2 * 3 * 4 and snake_case_name\n\n> - a\n> - b\n\n| `a \\| b` |\n| --- |\n\n<p>raw <b>html</b></p>\n\nlast',
+      });
+      const root = harnessRoot(fixture).querySelector('[data-testid="harness-file-preview-markdown"]')!;
+
+      expect(root.querySelector('p')!.textContent).toBe('in [0, 1) with see docs here, gone, 2 * 3 * 4 and snake_case_name');
+      expect(root.querySelector('strong a')!.getAttribute('href')).toBe('./d_(x)');
+      expect(root.querySelectorAll('blockquote li')).toHaveLength(2);
+      expect(root.querySelector('th code')!.textContent).toBe('a | b');
+      expect(root.querySelector('p b')!.textContent).toBe('html');
+    });
+
+    it('loads the relative images once, also inside a link, and shows the description of the others', async () => {
+      const resolveImage = vi.fn(async (source: string) => (source === 'lost.png' ? null : `blob:${source}`));
+      const fixture = mountHarness(HarnessFilePreviewComponent, {
+        kind: 'markdown',
+        text: '[![logo](img/a.png)](./d) ![web](https://a.test/b.png) ![lost](lost.png) ![bad](data:image/png,x)\n\n<p><img src="c.png"></p>',
+        resolveImage,
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const root = harnessRoot(fixture);
+
+      expect(resolveImage.mock.calls.flat().sort()).toEqual(['c.png', 'img/a.png', 'lost.png']);
+      expect(root.querySelector('a[href="./d"] img')!.getAttribute('src')).toBe('blob:img/a.png');
+      expect(Array.from(root.querySelectorAll('img')).map((image) => image.getAttribute('src'))).toContain('https://a.test/b.png');
+      expect(root.textContent).toContain('lost bad');
+    });
+
+    it('offers the contents of the headings and marks each with its anchor', () => {
+      const root = harnessRoot(render({ kind: 'markdown', text: '# The `API` (v2)\n\n## [Use](./d)\n\n<p>x</p>\n\n#### Deep' }));
+      const titles = Array.from(root.querySelectorAll('[data-testid="harness-file-preview-toc"] button')).map((item) => item.textContent!.trim());
+      expect(titles).toEqual(['The API (v2)', 'Use', 'Deep']);
+      expect(Array.from(root.querySelectorAll('[data-slug]')).map((title) => [title.tagName, title.getAttribute('data-slug')])).toEqual([
+        ['H1', 'the-api-v2'],
+        ['H2', 'use'],
+        ['H4', 'deep'],
+      ]);
     });
 
     it('renders code and text kinds in a preformatted block', () => {
