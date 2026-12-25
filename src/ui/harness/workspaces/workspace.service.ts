@@ -486,11 +486,17 @@ export class WorkspaceService {
       .subscribe(() => {
         if (this.isWorkspaceUrl(this.router.url)) this.syncFromRoute();
       });
-    const stopNotices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true })?.onNotice((notice) => {
+    const notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
+    const stopNotices = notices?.onNotice((notice) => {
       if (notice.type === 'session-removed') this.composerDrafts.delete(notice.sessionId);
       if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
     });
-    if (stopNotices) destroyRef.onDestroy(stopNotices);
+    // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
+    const stopConnected = notices?.onConnected(() => this.turnBeganElsewhere(this.activeSessionId()));
+    destroyRef.onDestroy(() => {
+      stopNotices?.();
+      stopConnected?.();
+    });
     effect(() => {
       const running = this.chat.running();
       untracked(() => {
@@ -2030,8 +2036,11 @@ export class WorkspaceService {
   }
 
   /** Shows the turn that another tab, a goal or a schedule began in the open conversation, so it can be stopped here. */
-  private turnBeganElsewhere(sessionId: string): void {
-    if (sessionId !== this.activeSessionId() || this.current().kind !== 'idle') return;
+  private turnBeganElsewhere(sessionId: string | null): void {
+    if (!sessionId || sessionId !== this.activeSessionId()) return;
+    const state = this.current();
+    // A look on its way may have read too early; the one that ends a load comes after this.
+    if (state.kind !== 'idle' && !(state.kind === 'loading' && state.shown)) return;
     if (!this.chat.running() && !this.sends.has(sessionId)) void this.look(sessionId);
   }
 

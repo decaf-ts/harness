@@ -112,6 +112,7 @@ describe('a session opened while its turn runs', () => {
   let service: WorkspaceService;
   let chat: AgentChatService;
   let notify: (notice: HarnessNotice) => void;
+  let reconnect: () => void;
   /** The six events of one turn: turn/start, step/start, user/message, assistant/message, step/end, turn/end. */
   let turn: HarnessSessionEvent[];
 
@@ -144,7 +145,10 @@ describe('a session opened while its turn runs', () => {
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
           provide: HARNESS_WORKSPACE_NOTICES,
-          useValue: { onNotice: (listener: typeof notify) => ((notify = listener), () => undefined), onConnected: () => () => undefined },
+          useValue: {
+            onNotice: (listener: typeof notify) => ((notify = listener), () => undefined),
+            onConnected: (listener: () => void) => ((reconnect = listener), () => undefined),
+          },
         },
         provideHarnessChat({
           transport: HarnessAgentChatTransport,
@@ -548,6 +552,45 @@ describe('a session opened while its turn runs', () => {
       expect(server.opened).toBe(1);
     });
 
+    it('is offered when the tab comes back to a turn that began while it was hidden', async () => {
+      await open(RUNNING);
+      await settle(() => expect(service.transcriptLoading()).toBe(false));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // A hidden tab has no notice stream: nothing tells it.
+      server.running = true;
+      server.write(turn.slice(0, 3));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(chat.running()).toBe(false);
+      reconnect();
+      await settle(() => expect(chat.running()).toBe(true));
+      reconnect();
+      await settle(() => expect(server.following).toEqual([RUNNING]));
+      expect(server.opened).toBe(1);
+    });
+
+    it('is offered for a turn that begins while the page looks at the server', async () => {
+      await open(RUNNING);
+      await settle(() => expect(service.transcriptLoading()).toBe(false));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const api = TestBed.inject(HarnessApiClient);
+      const read = api.history.bind(api);
+      let answer!: () => void;
+      const looked = vi.spyOn(api, 'history').mockImplementationOnce(async (id) => {
+        const log = await read(id);
+        await new Promise<void>((resolve) => (answer = resolve));
+        return log;
+      });
+      reconnect();
+      await settle(() => expect(looked).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      server.running = true;
+      server.write(turn.slice(0, 3));
+      notify({ type: 'session-live', sessionId: RUNNING, running: true, waiting: false, rev: 1 });
+      answer();
+      await settle(() => expect(chat.running()).toBe(true));
+      expect(server.opened).toBe(1);
+    });
+
     it('goes on, says why, and can be asked again when the server refuses', async () => {
       await follow();
       server.onCancel = () => json({ message: 'no' }, 500);
@@ -586,13 +629,18 @@ describe('a session opened while its turn runs', () => {
       expect(chat.error()).toBeNull();
     });
 
-    it('never sends a message that had not left', async () => {
+    it.each(['its session is created', 'its stream opens'])('never sends a message that had not left, while %s', async (phase) => {
       await open('sales-report');
       await settle(() => expect(service.transcriptLoading()).toBe(false));
       let connect!: () => void;
       const held = new Promise<void>((resolve) => (connect = resolve));
-      vi.spyOn(TestBed.inject(HarnessApiClient), 'ensureSession').mockReturnValueOnce(held as never);
+      const api = TestBed.inject(HarnessApiClient);
+      const opening =
+        phase === 'its stream opens'
+          ? vi.spyOn(api, 'startEventStream').mockReturnValueOnce({ controller: new AbortController(), ready: held } as never)
+          : vi.spyOn(api, 'ensureSession').mockReturnValueOnce(held as never);
       await service.sendMessage('not this');
+      await settle(() => expect(opening).toHaveBeenCalled());
       await settle(() => expect(chat.running()).toBe(true));
       await chat.cancel();
       await settle(() => expect(chat.running()).toBe(false));
