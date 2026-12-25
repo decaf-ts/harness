@@ -3,6 +3,7 @@ import Module from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, expect } from "vitest";
+import { isolatePersistenceRoot } from "./persistence-root";
 
 // A CommonJS fixture entry requires `@decaf-ts/ui-decorators/plugin`, which
 // would load the package's CJS build and its own Decaf metadata store while
@@ -40,6 +41,12 @@ process.env.HARNESS__ATTACHMENTS__ROOT ||= join(
 process.env.HARNESS__HOME ||= mkdtempSync(
   join(process.env.HARNESS_VITEST_HOMES || tmpdir(), "harness-vitest-home-")
 );
+
+// The default persistence root is `./.harness/data` in the working directory,
+// which is the owner's real data in the repository or an export that carries
+// it. Each test file gets a private one under the folder of the run, which the
+// teardown removes; a root inside the repository is refused.
+isolatePersistenceRoot();
 
 // Importing `@decaf-ts/core/ram` after `@decaf-ts/core/fs` leaves the RAM
 // adapter as the default flavour. Vite resolves external imports concurrently,
