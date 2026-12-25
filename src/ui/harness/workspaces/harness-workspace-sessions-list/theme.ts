@@ -15,6 +15,7 @@
  * non-BEM `dcf-harness-sessions-list` hook; tests select through roles and `data-testid`s.
  * @property {string} root - Root hook and column layout.
  * @property {string} hostFull - Full-width host class for row and control buttons.
+ * @property {string} rowButtonHost - Growing row button host that leaves action space in flow.
  * @property {string} header - Project header row base (34 px, padding, gap, radius).
  * @property {string} headerFixed - Fixed header addition (non-foldable cursor).
  * @property {string} folder - Leading 16 px folder icon slot.
@@ -78,6 +79,7 @@
 export interface IHarnessWorkspaceSessionsListTheme {
   readonly root: string;
   readonly hostFull: string;
+  readonly rowButtonHost: string;
   readonly header: string;
   readonly headerFixed: string;
   readonly folder: string;
@@ -166,6 +168,7 @@ export interface IHarnessWorkspaceSessionsListTheme {
 export const harnessWorkspaceSessionsListTheme = {
   root: 'dcf-harness-sessions-list flex min-h-0 w-full flex-col text-[var(--dcf-harness-fg)]',
   hostFull: 'flex w-full min-w-0 [&>div]:flex [&>div]:w-full [&>div]:min-w-0',
+  rowButtonHost: 'flex min-w-0 flex-1 [&>div]:flex [&>div]:w-full [&>div]:min-w-0',
   header: 'flex h-[34px] items-center gap-[6px] rounded-lg px-2 text-[var(--dcf-harness-fg)] select-none',
   headerFixed: 'cursor-default',
   folder: 'flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
@@ -221,7 +224,7 @@ export const harnessWorkspaceSessionsListTheme = {
   sessionRowArchived:
     'flex h-8 w-full cursor-default items-center rounded-lg px-2 text-left text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   rowActions:
-    'absolute top-1/2 right-1 z-10 hidden -translate-y-1/2 items-center gap-0.5 group-hover:flex group-focus-within:flex data-[menu-open=true]:flex [@media(pointer:coarse)]:flex',
+    'relative z-10 hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex data-[menu-open=true]:flex [@media(pointer:coarse)]:flex',
   rowMenu:
     'absolute top-full right-0 z-40 mt-1 flex min-w-48 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
   rowMenuItem:

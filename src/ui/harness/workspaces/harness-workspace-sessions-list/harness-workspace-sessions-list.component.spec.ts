@@ -1076,12 +1076,18 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(dialogRoot(fixture)).toBeNull();
     });
 
-    it('surfaces row actions only on hover, focus, open menu or a coarse pointer without narrowing the row title', () => {
+    it('surfaces row actions in flow only on hover, focus, open menu or a coarse pointer', () => {
       const fixture = mount({ workspaceId: 'ws-1' });
       const row = clickable(fixture, 'sessions-list-session-s1');
       expect(row.className).toContain('px-2');
       expect(row.className).not.toContain('pr-8');
+      const rowHost = byTestId(fixture, 'sessions-list-session-s1');
+      expect(rowHost?.className).toContain('flex-1');
+      expect(rowHost?.className).toContain('min-w-0');
       const actions = byTestId(fixture, 'sessions-list-session-menu-s1')?.parentElement;
+      expect(actions?.className).not.toContain('absolute');
+      expect(actions?.className).toContain('relative');
+      expect(actions?.className).toContain('shrink-0');
       expect(actions?.className).toContain('hidden');
       expect(actions?.className).toContain('group-hover:flex');
       expect(actions?.className).toContain('group-focus-within:flex');

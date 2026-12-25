@@ -21,7 +21,7 @@ describe("running subagents in session archive admission", () => {
 
   beforeEach(async () => {
     llm = new AbortAwareLlm();
-    graph = await bootSubagentGraph({ llm, maxDepth: 1 });
+    graph = await bootSubagentGraph({ llm, maxDepth: 2 });
   });
 
   afterEach(() => {
@@ -74,6 +74,78 @@ describe("running subagents in session archive admission", () => {
             event.payload.reason === "session archived"
         )
       ).toBe(true);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("reports a running grandchild with its own label and stops both descendants", async () => {
+    const parent = await graph.sessions.createSession({
+      title: "archive grandparent",
+      model: "mock-model",
+    });
+    const childSessionId = `subagent-archive-child-${randomUUID()}`;
+    const grandchildSessionId = `subagent-archive-grandchild-${randomUUID()}`;
+    const childRun = graph.subagents.start({
+      parentSessionId: parent.sessionId,
+      prompt: "review this",
+      label: "Review helper",
+      childSessionId,
+    });
+    await waitUntil(() => graph.subagents.isActive(childSessionId));
+    await llm.started;
+    const grandchildRun = graph.subagents.start({
+      parentSessionId: childSessionId,
+      prompt: "review the nested part",
+      label: "Nested helper",
+      childSessionId: grandchildSessionId,
+    });
+    await waitUntil(() => graph.subagents.isActive(grandchildSessionId));
+    await waitUntil(() => graph.sessions.isTurnRunning(grandchildSessionId));
+    const dispose = registerSubagentArchiveAdmission(graph.bus, graph.subagents);
+    try {
+      expect(graph.subagents.activeDescendants(parent.sessionId)).toEqual([
+        { id: childSessionId, label: "Review helper" },
+        { id: grandchildSessionId, label: "Nested helper" },
+      ]);
+      const activity = await graph.bus.dispatch<{
+        activity: Array<{ kind: string; items?: Array<{ id: string; label?: string }> }>;
+      }>(WORKSPACE_SESSION_ACTIVITY_CHANNEL, {
+        sessionId: parent.sessionId,
+        activity: [],
+      });
+      expect(activity.activity).toEqual([
+        {
+          kind: "subagent",
+          items: [
+            { id: childSessionId, label: "Review helper" },
+            { id: grandchildSessionId, label: "Nested helper" },
+          ],
+        },
+      ]);
+      await graph.bus.dispatch(WORKSPACE_SESSION_STOP_CHANNEL, {
+        sessionId: parent.sessionId,
+      });
+      const [childResult, grandchildResult] = await Promise.all([
+        childRun,
+        grandchildRun,
+      ]);
+      expect(childResult.cancelled).toBe(true);
+      expect(grandchildResult.cancelled).toBe(true);
+      expect(childResult.label).toBe("Review helper");
+      expect(grandchildResult.label).toBe("Nested helper");
+      expect(graph.subagents.isActive(childSessionId)).toBe(false);
+      expect(graph.subagents.isActive(grandchildSessionId)).toBe(false);
+      for (const id of [childSessionId, grandchildSessionId]) {
+        const history = await graph.sessions.history(id);
+        expect(
+          history.some(
+            (event) =>
+              event.type === "subagent/cancelled" &&
+              event.payload.reason === "session archived"
+          )
+        ).toBe(true);
+      }
     } finally {
       dispose();
     }

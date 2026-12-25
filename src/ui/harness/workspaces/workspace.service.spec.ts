@@ -2286,17 +2286,54 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expect(read('ws-2', 'source')).toContain('draft of other workspace');
   });
 
-  it('ignores a workspace no longer in the list so its draft key cannot come back', async () => {
+  it('keeps a draft and saves new text when a workspace is missing from a settled list', async () => {
     build('ws-1', 'source');
-    saveDraft(localStorage, 'ws-1', 'source', 'orphan of a removed workspace');
+    saveDraft(localStorage, 'ws-1', 'source', 'draft of a workspace missing from the list');
     api.listWorkspaces.mockResolvedValueOnce([{ workspaceId: 'ws-2', title: 'Workspace two' }] as never);
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
     await service.refresh();
 
-    service.noteComposerDraft({ text: 'typed after removal', attachments: [] });
+    service.noteComposerDraft({ text: 'typed after the list omitted it', attachments: [] });
     window.dispatchEvent(new Event('pagehide'));
     await new Promise((resolve) => setTimeout(resolve, 400));
 
-    expect(read('ws-1', 'source')).toBeNull();
+    expect(read('ws-1', 'source')).toContain('typed after the list omitted it');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('ignores an older workspace list answer that resolves after a newer one', async () => {
+    build('ws-3', 's3');
+    saveDraft(localStorage, 'ws-3', 's3', 'draft of the newer workspace');
+    const deferred = <T,>() => {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((done) => (resolve = done));
+      return { promise, resolve };
+    };
+    const older = deferred<never[]>();
+    const newer = deferred<never[]>();
+    api.listWorkspaces
+      .mockReturnValueOnce(older.promise)
+      .mockReturnValueOnce(newer.promise);
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+    const first = service.refresh();
+    const second = service.refresh();
+    newer.resolve([
+      { workspaceId: 'ws-1', title: 'Workspace one' },
+      { workspaceId: 'ws-3', title: 'Workspace three' },
+    ] as never);
+    await second;
+    older.resolve([{ workspaceId: 'ws-1', title: 'Workspace one' }] as never);
+    await first;
+
+    expect(service.workspaces().map((workspace) => workspace.workspaceId)).toEqual(['ws-1', 'ws-3']);
+    expect(read('ws-3', 's3')).toContain('draft of the newer workspace');
+    service.noteComposerDraft({ text: 'typed after the stale answer', attachments: [] });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(read('ws-3', 's3')).toContain('typed after the stale answer');
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('keeps the stored draft and saves new text while the workspace list is loading', async () => {
@@ -2390,21 +2427,98 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expect(service.activeWorkspaceId()).toBe('ws-1');
   });
 
-  it('drops the draft and leaves when a settled successful list lacks the open workspace', async () => {
+  it('keeps the draft and stays on the page when a settled successful list lacks the open workspace', async () => {
     build('ws-1', 'source');
-    saveDraft(localStorage, 'ws-1', 'source', 'draft of a removed workspace');
+    saveDraft(localStorage, 'ws-1', 'source', 'draft of a workspace missing from the list');
     api.listWorkspaces.mockResolvedValueOnce([{ workspaceId: 'ws-2', title: 'Workspace two' }] as never);
     const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
     navigateByUrl.mockClear();
 
     await service.refresh();
 
-    await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalledWith('/home'));
-    expect(read('ws-1', 'source')).toBeNull();
-    service.noteComposerDraft({ text: 'typed after removal', attachments: [] });
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(read('ws-1', 'source')).toContain('draft of a workspace missing from the list');
+    service.noteComposerDraft({ text: 'typed after the list omitted it', attachments: [] });
     window.dispatchEvent(new Event('pagehide'));
     await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(read('ws-1', 'source')).toBeNull();
+    expect(read('ws-1', 'source')).toContain('typed after the list omitted it');
+  });
+
+  it('redirects a truly gone workspace address to /home while keeping its draft', async () => {
+    build('ws-1', 'source');
+    saveDraft(localStorage, 'ws-gone', 'source', 'draft of a truly gone workspace');
+    service.workspaces.set([{ workspaceId: 'ws-2', title: 'Workspace two' }] as never);
+    service.activeWorkspaceId.set(null);
+    service.activeSessionId.set(null);
+    vi.spyOn(service as unknown as { routeWorkspaceId(): string | null }, 'routeWorkspaceId').mockReturnValue('ws-gone');
+    api.listWorkspaces.mockResolvedValueOnce([{ workspaceId: 'ws-2', title: 'Workspace two' }] as never);
+    const inner = service as unknown as { isWorkspaceUrl(): boolean; applyRouteSelection(): Promise<void> };
+    vi.spyOn(inner, 'isWorkspaceUrl').mockReturnValue(true);
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+    await service.refresh();
+
+    await inner.applyRouteSelection();
+
+    await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalledWith('/home'));
+    expect(toastError).toHaveBeenCalledWith('harness.workspace.route.unknownWorkspace');
+    expect(read('ws-gone', 'source')).toContain('draft of a truly gone workspace');
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(read('ws-gone', 'source')).toContain('draft of a truly gone workspace');
+  });
+
+  it('redirects a truly gone workspace even when the route selected it before the list arrived', async () => {
+    build('ws-gone', 'source');
+    saveDraft(localStorage, 'ws-gone', 'source', 'draft of a workspace gone before the tab opened');
+    api.listWorkspaces.mockResolvedValueOnce([{ workspaceId: 'ws-2', title: 'Workspace two' }] as never);
+    await service.refresh();
+    const inner = service as unknown as {
+      routeSelection(): unknown;
+      isWorkspaceUrl(): boolean;
+      applyRouteSelection(): Promise<void>;
+    };
+    vi.spyOn(inner, 'routeSelection').mockReturnValue({ workspaceId: 'ws-gone', sessionId: 'source' });
+    vi.spyOn(inner, 'isWorkspaceUrl').mockReturnValue(true);
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+
+    await inner.applyRouteSelection();
+
+    await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalledWith('/home'));
+    expect(toastError).toHaveBeenCalledWith('harness.workspace.route.unknownWorkspace');
+    expect(read('ws-gone', 'source')).toContain('draft of a workspace gone before the tab opened');
+  });
+
+  it('clears an explicit removal when the workspace reappears in a later successful list', async () => {
+    build('ws-1', 'source');
+    service.workspaces.set([{ workspaceId: 'ws-1', title: 'Workspace one' }] as never);
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+    notify({ type: 'workspace-removed', workspaceId: 'ws-1' });
+    await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalledWith('/home'));
+    expect(service.activeWorkspaceId()).toBeNull();
+
+    api.listWorkspaces.mockResolvedValueOnce([{ workspaceId: 'ws-1', title: 'Workspace one' }] as never);
+    await service.refresh();
+    expect(service.workspaces().map((workspace) => workspace.workspaceId)).toContain('ws-1');
+    navigateByUrl.mockClear();
+    const inner = service as unknown as {
+      routeSelection(): unknown;
+      isWorkspaceUrl(): boolean;
+      applyRouteSelection(): Promise<void>;
+    };
+    vi.spyOn(inner, 'routeSelection').mockReturnValue({ workspaceId: 'ws-1', sessionId: null });
+    vi.spyOn(inner, 'isWorkspaceUrl').mockReturnValue(true);
+    await inner.applyRouteSelection();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(service.activeWorkspaceId()).toBe('ws-1');
+
+    service.activeSessionId.set('source');
+    service.noteComposerDraft({ text: 'written after the workspace reappeared', attachments: [] });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(read('ws-1', 'source')).toContain('written after the workspace reappeared');
   });
 
   it('leaves the page at once with a removed notice when another tab removes the open workspace', async () => {

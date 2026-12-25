@@ -9,8 +9,17 @@ import type { WorkspaceSessionActivity } from "../workspace/types";
 
 const log = Logging.for("HarnessSubagentArchive");
 
+/**
+ * @description Session-scoped seam of running subagents for archive admission
+ * @summary A producer that cannot show its descendants in session headers
+ * registers this seam so archive admission can report and stop its children.
+ * @interface SubagentArchiveAdmission
+ * @category Subagent
+ */
 export interface SubagentArchiveAdmission {
+  /** Lists the running descendants of a parent session with their labels. */
   activeDescendants(parentSessionId: string): { id: string; label: string }[];
+  /** Cancels one running child and returns whether it was cancelled. */
   cancel(childSessionId: string, reason?: string): Promise<boolean>;
 }
 

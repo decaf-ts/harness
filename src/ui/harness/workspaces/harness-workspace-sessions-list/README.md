@@ -18,9 +18,10 @@ workspace activity (`running`/`waiting` as separate fields, with pending questio
 `waiting`) onto row marks, applies the tab's live notices, and keeps all interaction state
 local (section/group fold, 5-row overflow, search box, selector menu; nothing is persisted).
 The "Orquestração" pill is hidden unless `showOrchestration` is true. Styling comes from
-`harnessWorkspaceSessionsListTheme` (`theme.ts` with the non-BEM `dcf-harness-sessions-list` root, plus the `hostFull` slot bound on the session rows, section toggles, overflow and search-result button hosts so they stretch to the list width
-hook and Tailwind utilities
-plus `dark:` pairs); the component implements `IDecafComponent`, carries `@Dynamic()` and
+`harnessWorkspaceSessionsListTheme` (`theme.ts` with the non-BEM `dcf-harness-sessions-list` root
+and Tailwind utilities plus `dark:` pairs; `hostFull` is bound on section toggles and overflow
+controls and `rowButtonHost` on session rows and search-result button hosts so they grow beside the
+in-flow row action); the component implements `IDecafComponent`, carries `@Dynamic()` and
 OnPush, and follows the media service's dark palette.
 
 ## Consumer API
@@ -105,8 +106,9 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
 - **Archive and archived view**: each session row has a `...` actions menu (`ngx-decaf-dropdown`)
   offering `Archive session` or `Unarchive session`. The action stays hidden until the row is
   hovered, focused, its menu is open or the pointer is coarse (touch); while it shows, the relative
-  time hides and the title keeps the row width of the previous list (the row keeps `px-2`; no
-  right padding is reserved). The header view options trigger renders
+  time hides and the action takes its own space in the row flow so the title truncates before it.
+  At rest the row keeps the previous list geometry (`px-2`, full title and time; no width is
+  reserved while the action is hidden). The header view options trigger renders
   even with `headerActions=false`; its menu lists `Hide archived` (default), `All conversations
   (show archived)` and `Archived only`. Archived rows are grayed, drop their pin, keep their
   status slot empty and cannot be opened (clicking shows `archivedNotOpenable`). `Archived only`
