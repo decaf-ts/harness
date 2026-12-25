@@ -2,11 +2,12 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
- * Creates a temp plugin root inside the package tree so fixture modules can
- * resolve the harness' `@decaf-ts/*` dependencies, then deletes it after use.
+ * Creates a temp plugin root inside `node_modules` so fixture modules resolve
+ * the harness' `@decaf-ts/*` dependencies while scans of `tests` do not race
+ * with it, then deletes it after use.
  */
 export function createPluginRoot(prefix: string): Promise<string> {
-  return mkdtemp(join(process.cwd(), "tests/unit/plugins", prefix));
+  return mkdtemp(join(process.cwd(), "node_modules", prefix));
 }
 
 export interface BundlePluginOptions {
