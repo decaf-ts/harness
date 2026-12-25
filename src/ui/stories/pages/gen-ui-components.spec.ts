@@ -49,7 +49,11 @@ describe('Gen UI components session', () => {
     );
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  // Destroy the fixture first: a deferred chart drawn after the stub leaves throws.
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
 
   it('asks for every component type once, in alphabetical order', () => {
     expect(genUiComponents.turns.map((turn) => turn.ask)).toEqual(Object.keys(COMPONENT_SCHEMAS).sort());

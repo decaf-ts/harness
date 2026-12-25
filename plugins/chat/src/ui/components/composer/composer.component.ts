@@ -439,7 +439,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
     if (textarea && typeof document.execCommand === 'function') {
       textarea.focus();
       textarea.setSelectionRange(start, end);
-      let inserted = false;
+      let inserted: boolean;
       try {
         inserted = document.execCommand('insertText', false, text);
       } catch {

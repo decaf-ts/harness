@@ -9,7 +9,6 @@ import {
   activeAtQuery,
   candidateRows,
   mentionDrillToken,
-  mentionToken,
   protectPastedMentions,
   rankEntries,
 } from "@harness/files";
