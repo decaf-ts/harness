@@ -79,7 +79,7 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
   hovered row paints a token background in both palettes. An empty cell (`null`, `""` or missing)
   stays an empty cell in its own column; the guard keeps `null` cells as empty strings so the cells
   after them never shift.
-- **Table sort:** every header cell holds a real `<button type="button">`; a click cycles
+- **Table sort:** every header cell holds an `ngx-decaf-button` (unstyled, native `<button>` inside); a click cycles
   ascending, descending, then none, and the `<th>` carries `aria-sort` (`ascending`, `descending` or
   `none`) for the active sort, with `▲` / `▼` on the sorted header and an idle marker otherwise.
   Numbers compare by value (`1,234`, `1 234` (spaces, no-break spaces and full-width commas are
@@ -92,13 +92,13 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
   ascending when no header was clicked; a click on a header wins over it, and clearing the click
   cycle returns to the `sortField` column.
 - **Table `details`:** `details[i]` belongs to the original row `i`, not to its place after a filter
-  or a sort. A row with detail shows a first-column `<button type="button">` with `aria-expanded`
+  or a sort. A row with detail shows a first-column `ngx-decaf-button` with `aria-expanded`
   and an accessible label (`Show` / `Hide details for {label}`); an open detail renders its nodes
   in a full-width row under it. Rows with `null` or empty details get no toggle. Sort, folds and
   open details survive rows streaming into the same table.
 - **Table `group`:** with `types[0] === "group"`, a row whose first cell is filled and whose other
   cells are empty is a group heading over the rows after it; rows before the first heading keep a
-  standalone section. The heading spans every column, is a `<button type="button">` with
+  standalone section. The heading spans every column, is an `ngx-decaf-button` with
   `aria-expanded` (fold/unfold), its label, a chevron and the child count. A sort sorts the rows
   inside each group; group heading rows stay in place and are left out of the total.
 - **Table column alignment (`tableColumnNum`):** header, values and total share one rule. A declared
@@ -165,7 +165,7 @@ the keyboard navigation.
 
 The alert and badge hosts carry no styling of their own; the look comes from the library theme.
 Every native control the node renders is a library component too: `ngx-decaf-button` (node,
-choices, quiz, submit, copy, table export and entity-card actions), `ngx-decaf-input`/
+choices, quiz, submit, copy, table export, table sort, group and row-detail toggles and entity-card actions), `ngx-decaf-input`/
 `ngx-decaf-password-field` (input and typed date nodes), `ngx-decaf-text-area`
 (textarea/editor), `ngx-decaf-select` (select), `ngx-decaf-checkbox` (checkbox and switcher),
 `ngx-decaf-radio` (radio), `ngx-decaf-range` (slider), `ngx-decaf-image` (image, image-group,

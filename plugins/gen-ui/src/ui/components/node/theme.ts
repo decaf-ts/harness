@@ -144,6 +144,7 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} tableHeaderCellNum - Right-aligned table header cell of a numeric column.
  * @property {string} tableFootCell - Left-aligned table footer cell.
  * @property {string} tableFootCellNum - Right-aligned table footer cell of a numeric column.
+ * @property {string} tableSortHost - Host layout of a header sort button, full width through the kit wrapper.
  * @property {string} tableSortButton - Full-width header sort button inside a column header.
  * @property {string} tableSortStart - Left alignment of a header sort button of a text column.
  * @property {string} tableSortEnd - Right alignment of a header sort button of a numeric column.
@@ -303,6 +304,7 @@ export interface IGenuiNodeTheme {
   readonly tableHeaderCellNum: string;
   readonly tableFootCell: string;
   readonly tableFootCellNum: string;
+  readonly tableSortHost: string;
   readonly tableSortButton: string;
   readonly tableSortStart: string;
   readonly tableSortEnd: string;
@@ -518,6 +520,7 @@ export const genuiNodeTheme = {
   tableHeaderCellNum: `${TABLE_CELL_BASE} text-right`,
   tableFootCell: `${TABLE_CELL_BASE} text-left font-semibold`,
   tableFootCellNum: `${TABLE_CELL_BASE} text-right font-semibold`,
+  tableSortHost: 'flex w-full [&>div]:w-full',
   tableSortButton:
     'flex w-full cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 font-[inherit] text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400',
   tableSortStart: 'justify-start',

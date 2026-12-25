@@ -273,7 +273,13 @@
                         scope="col"
                         [attr.aria-sort]="tableAriaSort(node(), $index)"
                       >
-                        <button type="button" [class]="tableSortButtonClass(node(), $index)" (click)="toggleTableSort($index)">
+                        <ngx-decaf-button
+                          type="button"
+                          [unstyled]="true"
+                          [class]="theme.tableSortHost"
+                          [className]="tableSortButtonClass(node(), $index)"
+                          (clickEvent)="toggleTableSort($index)"
+                        >
                           <span>{{ column }}</span>
                           @if (tableSortMark(node(), $index); as mark) {
                             <span [class]="theme.tableSortMark" aria-hidden="true">{{ mark }}</span>
@@ -283,7 +289,7 @@
                               <path d="M4 9L1 6H7L4 9Z" fill="currentColor" />
                             </svg>
                           }
-                        </button>
+                        </ngx-decaf-button>
                       </th>
                     }
                   </tr>
@@ -293,17 +299,18 @@
                     @if (section.header; as header) {
                       <tr data-group-header="true" [attr.data-row]="header.index">
                         <td [class]="theme.tableGroupCell" [attr.colSpan]="n().columns.length">
-                          <button
+                          <ngx-decaf-button
                             type="button"
-                            [class]="theme.tableGroupToggle"
-                            [attr.aria-expanded]="section.open"
-                            [attr.aria-label]="tableGroupLabel(section.open, header.row[0])"
-                            (click)="toggleTableGroup(header.index)"
+                            [unstyled]="true"
+                            [className]="theme.tableGroupToggle"
+                            [ariaExpanded]="section.open"
+                            [ariaLabel]="tableGroupLabel(section.open, header.row[0])"
+                            (clickEvent)="toggleTableGroup(header.index)"
                           >
                             <span [class]="theme.tableGroupChevron" aria-hidden="true">{{ section.open ? '▾' : '▸' }}</span>
                             <span>{{ cellText(header.row[0]) }}</span>
                             <span [class]="theme.tableGroupCount">{{ section.children.length }}</span>
-                          </button>
+                          </ngx-decaf-button>
                         </td>
                       </tr>
                     }
@@ -317,16 +324,17 @@
                           @for (cell of entry.row; track $index; let columnIndex = $index) {
                             @if (columnIndex === 0 && detailNodes(node(), entry.index).length > 0) {
                               <td [class]="tableCellClass(node(), 0, cell)">
-                                <button
+                                <ngx-decaf-button
                                   type="button"
-                                  [class]="theme.tableDetailToggle"
-                                  [attr.aria-expanded]="tableDetailOpen(entry.index)"
-                                  [attr.aria-label]="tableDetailLabel(tableDetailOpen(entry.index), cell)"
-                                  (click)="toggleTableDetail(entry.index)"
+                                  [unstyled]="true"
+                                  [className]="theme.tableDetailToggle"
+                                  [ariaExpanded]="tableDetailOpen(entry.index)"
+                                  [ariaLabel]="tableDetailLabel(tableDetailOpen(entry.index), cell)"
+                                  (clickEvent)="toggleTableDetail(entry.index)"
                                 >
                                   <span [class]="theme.tableDetailChevron" [attr.data-open]="tableDetailOpen(entry.index) ? 'true' : null" aria-hidden="true">▸</span>
                                   <span>{{ cellText(cell) }}</span>
-                                </button>
+                                </ngx-decaf-button>
                               </td>
                             } @else {
                               <td [class]="tableCellClass(node(), columnIndex, cell)">
