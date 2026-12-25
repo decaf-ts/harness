@@ -141,6 +141,8 @@ export interface HookBridgeDependencies {
   now?: () => number;
   /** Enabled managed user hooks, run ahead of the configured sources. */
   userSources?: (...args: MaybeContextualArg<any>) => Promise<LoadedHookSource[]>;
+  /** Host command environment builder from the plugin context. */
+  childEnvironment?: import("../runner/env.js").HookEnvironmentBuilder;
 }
 
 /** Error thrown by a `UserPromptSubmit` block so the turn ends failed. */
@@ -744,6 +746,9 @@ export class HookBridgeService extends Service {
             passthrough: input.settings.envPassthrough,
             projectDir,
             ...(pluginRoot !== undefined ? { pluginRoot } : {}),
+            ...(deps.childEnvironment
+              ? { childEnvironment: deps.childEnvironment }
+              : {}),
           });
           const timeoutMs =
             hook.timeoutSec !== undefined

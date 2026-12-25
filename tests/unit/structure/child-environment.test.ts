@@ -270,7 +270,7 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
   "plugins/hooks/src/backend/runner/run-hook.ts": {
     calls: {
       "runHook: request.subprocess.run([...HOOK_ARGV, request.command]) env request.env":
-        "built by buildHookEnv: its own list and the names the user passes on, every other name of the server undefined",
+        "built by buildHookEnv with the command environment builder and the explicit hook entries",
     },
     usedBy: {
       runHook: ["plugins/hooks/src/backend/services/HookBridgeService.ts"],

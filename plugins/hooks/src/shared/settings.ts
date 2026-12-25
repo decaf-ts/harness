@@ -14,18 +14,6 @@ import type {
   HooksSettings,
 } from "./contracts.js";
 
-/** Environment variable names a hook process inherits (door 5). */
-export const HOOK_ENV_ALLOWLIST: readonly string[] = [
-  "PATH",
-  "HOME",
-  "USER",
-  "LANG",
-  "LC_ALL",
-  "TERM",
-  "TMPDIR",
-  "SHELL",
-];
-
 /** Environment variable names always provided to a hook process (door 5). */
 export const HOOK_ENV_PROVIDED: readonly string[] = [
   "CLAUDE_PROJECT_DIR",

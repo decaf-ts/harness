@@ -1,17 +1,20 @@
 /**
  * @module harness-hooks/backend/runner/env
  * @description Door 5 hook process environment.
- * @summary Builds the only environment a hook process receives: the fixed
- * allowlist, the provided variables (`CLAUDE_PROJECT_DIR`, `CLAUDE_PLUGIN_ROOT`,
- * `HARNESS_SESSION_ID`) and accepted user passthrough names. Every other name
- * present in the server environment is set to `undefined` so `ProcessManager`'s
- * `{ ...process.env, ...env }` merge removes it; denied names are refused even
- * when listed.
+ * @summary Builds the environment of a hook through the host command builder:
+ * every server variable except the internal names of the harness and the
+ * configured command filter, with the provided variables (`CLAUDE_PROJECT_DIR`,
+ * `CLAUDE_PLUGIN_ROOT`, `HARNESS_SESSION_ID`) and accepted passthrough names as
+ * explicit entries. Without a builder no server variable is copied (fail
+ * closed).
  */
-import {
-  HOOK_ENV_ALLOWLIST,
-  acceptedPassthroughNames,
-} from "../../shared/settings.js";
+import { acceptedPassthroughNames } from "../../shared/settings.js";
+
+/** Builder of the host command environment (structural subset). */
+export type HookEnvironmentBuilder = (
+  overrides?: Record<string, string | undefined>,
+  options?: { source?: Record<string, string | undefined> }
+) => Record<string, string | undefined>;
 
 /** Inputs used to build one hook process environment. */
 export interface HookEnvironmentInput {
@@ -23,55 +26,41 @@ export interface HookEnvironmentInput {
   projectDir?: string;
   /** Plugin root exported as `CLAUDE_PLUGIN_ROOT` when non-empty. */
   pluginRoot?: string;
-  /** Base environment to copy allowed values from; defaults to `process.env`. */
+  /** Base environment to copy values from; defaults to `process.env`. */
   baseEnv?: NodeJS.ProcessEnv;
+  /** Host command environment builder from the plugin context. */
+  childEnvironment?: HookEnvironmentBuilder;
 }
 
 /**
- * @description Build the door 5 environment for one hook process
- * @summary Copies the fixed allowlist values, the provided variables and valid
- * passthrough names, and explicitly sets every other base-environment name to
- * `undefined`. Passthrough names matching the denylist are refused even when
- * listed.
+ * @description Build the environment for one hook process
+ * @summary Calls the host command builder with the provided variables and
+ * accepted passthrough names as explicit entries, so normal server variables
+ * pass by the same rule as commands; without the builder only the explicit
+ * entries are kept.
  * @param {HookEnvironmentInput} input - session, passthrough and directory values.
- * @return {NodeJS.ProcessEnv} the environment object handed to the subprocess service.
+ * @return {NodeJS.ProcessEnv} the environment handed to the subprocess service.
  * @function buildHookEnv
  * @category Hooks
  */
 export function buildHookEnv(input: HookEnvironmentInput): NodeJS.ProcessEnv {
   const base = input.baseEnv ?? process.env;
-  const allowed = new Set(HOOK_ENV_ALLOWLIST);
   const passthrough = acceptedPassthroughNames(input.passthrough);
-  const passthroughSet = new Set(passthrough);
-  const provided: Record<string, string> = {
+  const overrides: Record<string, string> = {
     HARNESS_SESSION_ID: input.sessionId,
   };
   if (input.projectDir !== undefined && input.projectDir.length > 0) {
-    provided["CLAUDE_PROJECT_DIR"] = input.projectDir;
+    overrides["CLAUDE_PROJECT_DIR"] = input.projectDir;
   }
   if (input.pluginRoot !== undefined && input.pluginRoot.length > 0) {
-    provided["CLAUDE_PLUGIN_ROOT"] = input.pluginRoot;
+    overrides["CLAUDE_PLUGIN_ROOT"] = input.pluginRoot;
   }
-  const env: NodeJS.ProcessEnv = {};
-  for (const key of Object.keys(base)) {
-    if (
-      !allowed.has(key) &&
-      !passthroughSet.has(key) &&
-      !(key in provided)
-    ) {
-      env[key] = undefined;
-    }
+  for (const name of passthrough) {
+    const value = base[name];
+    if (value !== undefined) overrides[name] = value;
   }
-  for (const key of allowed) {
-    const value = base[key];
-    if (value !== undefined) env[key] = value;
+  if (input.childEnvironment) {
+    return input.childEnvironment(overrides, { source: base }) as NodeJS.ProcessEnv;
   }
-  for (const key of passthrough) {
-    const value = base[key];
-    if (value !== undefined) env[key] = value;
-  }
-  for (const [key, value] of Object.entries(provided)) {
-    env[key] = value;
-  }
-  return env;
+  return overrides;
 }

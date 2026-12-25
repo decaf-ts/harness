@@ -50,6 +50,9 @@ interface HooksBundleContext {
   sessionEventTypes?: HookSessionEventTypesLike;
   effect(disposer: () => void | Promise<void>, options?: any): void;
   context: unknown;
+  commandEnvironment?: {
+    readonly childEnvironment?: import("./runner/env.js").HookEnvironmentBuilder;
+  };
 }
 
 function resolveService<T>(ctx: HooksBundleContext, key: string): T {
@@ -125,6 +128,9 @@ export const hooksBundle = defineBundle({
           }
         },
         context: ctx.context,
+        ...(ctx.commandEnvironment?.childEnvironment
+          ? { childEnvironment: ctx.commandEnvironment.childEnvironment }
+          : {}),
       },
       ctx.context as any
     );

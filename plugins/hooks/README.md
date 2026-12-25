@@ -46,11 +46,10 @@ recorded only.
 - A managed hook runs only after a confirmed switch-on. `~/.claude/settings.json`
   and `~/.codex/hooks.json` are never run as sources, only imported.
 - Project files must be trusted explicitly; trust is bound to the file sha256.
-- A hook process gets a fixed environment allowlist: `PATH`, `HOME`, `USER`,
-  `LANG`, `LC_ALL`, `TERM`, `TMPDIR`, `SHELL`, `CLAUDE_PROJECT_DIR`,
-  `CLAUDE_PLUGIN_ROOT`, `HARNESS_SESSION_ID` plus configured `envPassthrough`
-  names. `HARNESS__*`, `*_KEY`, `*_TOKEN`, `*_SECRET` and `*PASSWORD*` are
-  refused even when listed.
+- A hook process gets the same environment as a command: every server variable
+  except the harness internal names and the configured command environment
+  filter, plus `CLAUDE_PROJECT_DIR`, `CLAUDE_PLUGIN_ROOT`, `HARNESS_SESSION_ID`
+  and the configured `envPassthrough` names as explicit entries.
 - `/hooks/*` routes and the plugin config route answer 403 to non-local peers.
 
 ## Model tools and the local-user boundary

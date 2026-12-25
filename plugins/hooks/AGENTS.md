@@ -28,9 +28,10 @@ harness (v2 plugin, id `hooks`, off by default).
 
 ## Security
 
-- The hook process receives only the door 5 environment allowlist plus valid
-  passthrough names; `HARNESS__*`, `*_KEY`, `*_TOKEN`, `*_SECRET` and
-  `*PASSWORD*` are refused even when listed.
+- The hook process receives the command environment rule (every server
+  variable except internal names and the configured command filter) plus valid
+  passthrough names as explicit entries; without the host builder it fails
+  closed to the explicit entries.
 - Event data reaches a hook only as stdin JSON, never in the command string.
 - One parser (`shared/protocol/parse.ts`) decides what a file runs and what the
   trust card lists.
