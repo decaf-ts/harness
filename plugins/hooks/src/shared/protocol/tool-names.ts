@@ -259,17 +259,6 @@ export function resolveHookToolTargets(
 }
 
 /**
- * @description Evaluate a matcher against one hook target
- * @summary Tests the matcher against both the harness tool name and the Claude
- * tool name (door 11).
- * @param {string | undefined} matcher - configured matcher pattern.
- * @param {HookToolTarget} target - resolved tool target.
- * @param {HookDialect} dialect - matcher dialect.
- * @return {MatcherEvaluation} the match result and optional warning.
- * @function evaluateTargetMatcher
- * @category Hooks
- */
-/**
  * @description Names a hook matcher may test for one target
  * @summary The harness name, the Claude name when different, and every
  * hidden alias of the tool, each once.
@@ -287,6 +276,17 @@ export function hookTargetNames(target: HookToolTarget): string[] {
   return names;
 }
 
+/**
+ * @description Evaluate a matcher against one hook target
+ * @summary Tests the matcher against every name of {@link hookTargetNames}
+ * (door 11).
+ * @param {string | undefined} matcher - configured matcher pattern.
+ * @param {HookToolTarget} target - resolved tool target.
+ * @param {HookDialect} dialect - matcher dialect.
+ * @return {MatcherEvaluation} the match result and optional warning.
+ * @function evaluateTargetMatcher
+ * @category Hooks
+ */
 export function evaluateTargetMatcher(
   matcher: string | undefined,
   target: HookToolTarget,
