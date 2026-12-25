@@ -57,6 +57,9 @@ import { SchedulerLease } from "./schedulerLease";
 // an owner silent for this long is dead
 const MIN_LEASE_STALE_MS = 30_000;
 
+// bounded retries of a delivery that failed before its message was stored
+const MAX_DELIVERY_ATTEMPTS = 3;
+
 const DEFAULT_CONFIG = {
   adapter: "fs" as const,
   watch: false,
@@ -230,12 +233,14 @@ function renderScheduledMessage(
  *
  * CRUD and recurrence evaluation live here; each due occurrence is executed as
  * one `schedule/deliver` core task. {@link completeDelivery} delivers the
- * instruction to the target session exactly once per occurrence: when an agent
- * loop is registered it starts the scheduled turn on the session's queue and
- * acknowledges the delivery once the turn stored its `user/message`; without
- * one it only appends that `user/message`. The service keeps only in-process
- * bookkeeping (`pending`/`attempted`) because the durable schedule row is the
- * source of truth after a restart.
+ * instruction to the target session exactly once per occurrence: it skips a
+ * busy or archived target without holding the worker, re-checks the row and
+ * permission boundary through the turn's `inputGuard`, starts the scheduled
+ * turn when an agent loop is registered, and acknowledges once its
+ * `user/message` is durable. Without an agent loop it only appends that
+ * `user/message`. The service keeps only in-process bookkeeping (`inFlight`,
+ * bounded failure attempts) because the durable schedule row is the source of
+ * truth after a restart.
  */
 export class ScheduleService extends Service {
   private static active?: ScheduleService;
@@ -255,7 +260,9 @@ export class ScheduleService extends Service {
   private lease?: SchedulerLease;
   private disposed = false;
   private readonly queues = new Map<string, Promise<unknown>>();
-  private readonly attempted = new Set<string>();
+  private readonly inFlight = new Set<string>();
+  private readonly attempts = new Map<string, number>();
+  private readonly exhausted = new Set<string>();
 
   constructor() {
     super();
@@ -350,6 +357,9 @@ export class ScheduleService extends Service {
         : {}),
     });
     await this.assertNotWider(row.createdBySessionId, row.targetSessionId);
+    await this.assertNotArchived(
+      row.targetKind === "session" ? row.targetSessionId : undefined
+    );
     try {
       const created = await this.schedules!.create(row, ...args);
       return this.view(created);
@@ -444,9 +454,15 @@ export class ScheduleService extends Service {
           target.kind === "session" ? target.sessionId : undefined;
       }
       await this.assertNotWider(row.createdBySessionId, row.targetSessionId);
+      await this.assertNotArchived(
+        row.targetKind === "session" || row.targetKind === "new_once"
+          ? row.targetSessionId
+          : undefined
+      );
       row.revision += 1;
       row.updatedAt = now;
       const updated = await this.schedules!.update(row, ...args);
+      this.clearAttempts(id);
       return this.view(updated);
     });
   }
@@ -467,6 +483,7 @@ export class ScheduleService extends Service {
       row.revision += 1;
       row.updatedAt = this.now();
       const updated = await this.schedules!.update(row, ...args);
+      this.clearAttempts(id);
       return this.view(updated);
     });
   }
@@ -496,9 +513,15 @@ export class ScheduleService extends Service {
       row.status = "active";
       row.scheduledAt = firstRunAt(timing, now);
       row.lastError = undefined;
+      await this.assertNotArchived(
+        row.targetKind === "session" || row.targetKind === "new_once"
+          ? row.targetSessionId
+          : undefined
+      );
       row.revision += 1;
       row.updatedAt = now;
       const updated = await this.schedules!.update(row, ...args);
+      this.clearAttempts(id);
       return this.view(updated);
     });
   }
@@ -515,7 +538,7 @@ export class ScheduleService extends Service {
         if (error instanceof NotFoundError) return;
         throw asHarnessError(error, `Failed to delete schedule "${id}"`);
       }
-      this.attempted.clear();
+      this.clearAttempts(id);
     });
   }
 
@@ -561,37 +584,49 @@ export class ScheduleService extends Service {
         continue;
       }
       const key = `${row.id}:${latest}`;
-      if (this.attempted.has(key)) continue;
-      this.attempted.add(key);
+      if (this.exhausted.has(key) || this.inFlight.has(key)) continue;
+      this.inFlight.add(key);
       result.due += 1;
-      try {
-        if (options.await) {
-          const delivered = await this.runDeliveryTask(row.id, latest, ...args);
-          if (delivered === undefined) {
-            result.skipped += 1;
-          } else {
-            result.delivered += 1;
-            result.results.push(delivered);
-          }
-        } else {
-          void this.runDeliveryTask(row.id, latest, ...args).catch((error) => {
-            result.failed += 1;
-            result.failures.push({
-              scheduleId: row.id,
-              occurrenceAt: latest,
-              message: messageOf(error),
-            });
-            void this.recordDeliveryFailure(row.id, latest, error, ...args);
-          });
+      const delivered = (value: ScheduleDeliveryResult | undefined): void => {
+        this.inFlight.delete(key);
+        if (value === undefined) {
+          result.skipped += 1;
+          return;
         }
-      } catch (error: unknown) {
+        this.attempts.delete(key);
+        result.delivered += 1;
+        result.results.push(value);
+      };
+      const failed = async (
+        error: unknown,
+        record: boolean
+      ): Promise<void> => {
         result.failed += 1;
         result.failures.push({
           scheduleId: row.id,
           occurrenceAt: latest,
           message: messageOf(error),
         });
-        await this.recordDeliveryFailure(row.id, latest, error, ...args);
+        this.noteFailure(key);
+        try {
+          if (record) await this.recordDeliveryFailure(row.id, latest, error, ...args);
+        } finally {
+          this.inFlight.delete(key);
+        }
+      };
+      if (options.await) {
+        try {
+          delivered(await this.runDeliveryTask(row.id, latest, ...args));
+        } catch (error: unknown) {
+          await failed(error, true);
+        }
+      } else {
+        void this.runDeliveryTask(row.id, latest, ...args).then(
+          (value) => delivered(value),
+          (error: unknown) => {
+            void failed(error, true);
+          }
+        );
       }
     }
     return result;
@@ -620,8 +655,10 @@ export class ScheduleService extends Service {
    * Deliver one occurrence through the core task engine.
    *
    * This is the task handler entry point. It is serialized per schedule, skips
-   * already-delivered occurrences, appends the instruction to the target
-   * session, and advances the durable schedule row.
+   * already-delivered occurrences, leaves a busy target due without holding the
+   * worker, re-checks the row and permission boundary when the turn starts,
+   * stores the instruction once in the target session, and advances only the
+   * delivery fields of the durable schedule row.
    */
   async completeDelivery(
     scheduleId: string,
@@ -630,17 +667,8 @@ export class ScheduleService extends Service {
   ): Promise<ScheduleDeliveryResult | undefined> {
     await this.ensureReady();
     return this.enqueue(`deliver:${scheduleId}`, async () => {
-      let row: Schedule;
-      try {
-        row = await this.schedules!.read(scheduleId, ...args);
-      } catch (error: unknown) {
-        if (error instanceof NotFoundError) return undefined;
-        throw asHarnessError(
-          error,
-          `Failed to read schedule "${scheduleId}"`
-        );
-      }
-      if (row.status !== "active") return undefined;
+      const row = await this.readCurrentRow(scheduleId, ...args);
+      if (!row || row.status !== "active") return undefined;
       if (
         row.lastOccurrenceAt !== undefined &&
         occurrenceAt <= row.lastOccurrenceAt
@@ -648,17 +676,7 @@ export class ScheduleService extends Service {
         return undefined;
       }
       const receiptId = deliveryId(scheduleId, occurrenceAt);
-      try {
-        await this.deliveries!.read(receiptId, ...args);
-        return undefined;
-      } catch (error: unknown) {
-        if (!(error instanceof NotFoundError)) {
-          throw asHarnessError(
-            error,
-            `Failed to read delivery receipt "${receiptId}"`
-          );
-        }
-      }
+      if (await this.hasReceipt(receiptId, ...args)) return undefined;
       const now = this.now();
       const timing = timingOf(row);
       const target = targetOf(row);
@@ -668,9 +686,24 @@ export class ScheduleService extends Service {
         now,
         ...args
       );
+      await this.assertNotArchived(sessionId);
       // Modes change after a schedule is written, so delivery checks again.
       await this.assertNotWider(row.createdBySessionId, sessionId);
       const messageId = `schedule-message-${scheduleId}-${occurrenceAt}`;
+      if (await this.findStoredMessage(sessionId, messageId, ...args)) {
+        // The occurrence was already stored (for example by a crashed pass):
+        // acknowledge it without starting a second turn.
+        return this.commitDelivery(
+          row,
+          scheduleId,
+          occurrenceAt,
+          now,
+          sessionId,
+          messageId,
+          ...args
+        );
+      }
+      if (await this.sessionBusy(sessionId)) return undefined;
       const message = {
         id: messageId,
         role: "user" as const,
@@ -683,40 +716,15 @@ export class ScheduleService extends Service {
         source: { kind: "schedule", scheduleId, occurrenceAt },
       };
       if (this.deps.agents) {
-        // Start the scheduled turn on the session's queue; the delivery is
-        // acknowledged once the turn has stored its user message (not model completion).
-        let settleCommit!: () => void;
-        let failCommit!: (error: unknown) => void;
-        let committed = false;
-        const stored = new Promise<void>((resolve, reject) => {
-          settleCommit = () => {
-            if (committed) return;
-            committed = true;
-            resolve();
-          };
-          failCommit = (error: unknown) => {
-            if (committed) return;
-            committed = true;
-            reject(error);
-          };
-        });
-        const turn = this.deps.agents.runTurn(
+        const stored = await this.runScheduledTurn(
+          scheduleId,
+          occurrenceAt,
           sessionId,
-          { content: message.content, id: messageId, message },
-          { onInputCommitted: settleCommit },
+          row,
+          message,
           ...args
         );
-        void turn.then(
-          () =>
-            failCommit(
-              new ScheduleError(
-                `schedule turn for "${scheduleId}" ended before storing its message`,
-                "SCHEDULE_DELIVERY_FAILED"
-              )
-            ),
-          (error: unknown) => failCommit(error)
-        );
-        await stored;
+        if (!stored) return undefined;
       } else {
         await this.sessions().append(
           sessionId,
@@ -725,22 +733,8 @@ export class ScheduleService extends Service {
           ...args
         );
       }
-      row.lastOccurrenceAt = occurrenceAt;
-      row.lastDeliveredAt = now;
-      row.deliveredCount = (row.deliveredCount ?? 0) + 1;
-      row.targetSessionId = sessionId;
-      row.lastError = undefined;
-      row.revision += 1;
-      row.updatedAt = now;
-      if (timing.kind === "at") {
-        row.status = "ended";
-        row.scheduledAt = undefined;
-      } else {
-        row.scheduledAt = nextOccurrence(timing, now);
-      }
-      await this.schedules!.update(row, ...args);
-      await this.recordReceipt(
-        receiptId,
+      return this.commitDelivery(
+        row,
         scheduleId,
         occurrenceAt,
         now,
@@ -748,14 +742,257 @@ export class ScheduleService extends Service {
         messageId,
         ...args
       );
-      return {
-        scheduleId,
-        occurrenceAt,
-        deliveredAt: now,
-        sessionId,
-        messageId,
+    });
+  }
+
+  /**
+   * Start the scheduled turn and report whether its message reached the log.
+   *
+   * The row and permission boundary are checked again through `inputGuard`
+   * when the turn starts. A failure before the message is stored falls back to
+   * storing the message directly (after the same checks), so a model that
+   * cannot start leaves the occurrence delivered as before.
+   */
+  private async runScheduledTurn(
+    scheduleId: string,
+    occurrenceAt: number,
+    sessionId: string,
+    snapshot: Schedule,
+    message: { id: string; role: "user"; content: string; source: any },
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const agents = this.deps.agents;
+    if (!agents) return true;
+    const guardState = { evaluated: false, allowed: true, rejected: false };
+    let guardError: unknown;
+    let turnError: unknown;
+    let settled = false;
+    let resolveCommit!: () => void;
+    let rejectCommit!: (error: unknown) => void;
+    const committed = new Promise<void>((resolve, reject) => {
+      resolveCommit = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      rejectCommit = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(error);
       };
     });
+    const turn = agents.runTurn(
+      sessionId,
+      { content: message.content, id: message.id, message },
+      {
+        onInputCommitted: resolveCommit,
+        inputGuard: async () => {
+          guardState.evaluated = true;
+          try {
+            const allowed = await this.deliveryAllowed(
+              scheduleId,
+              occurrenceAt,
+              sessionId,
+              snapshot,
+              ...args
+            );
+            guardState.allowed = allowed;
+            if (!allowed) guardState.rejected = true;
+            return allowed;
+          } catch (error: unknown) {
+            guardState.rejected = true;
+            guardError = error;
+            throw error;
+          }
+        },
+      },
+      ...args
+    );
+    void turn.then(
+      () =>
+        rejectCommit(
+          new ScheduleError(
+            `schedule turn for "${scheduleId}" ended before storing its message`,
+            "SCHEDULE_DELIVERY_FAILED"
+          )
+        ),
+      (error: unknown) => {
+        turnError = error;
+        rejectCommit(error);
+      }
+    );
+    try {
+      await committed;
+      return true;
+    } catch {
+      if (guardState.rejected) {
+        if (guardError !== undefined) throw guardError;
+        return false;
+      }
+      if (turnError === undefined) return false;
+      const allowed = await this.deliveryAllowed(
+        scheduleId,
+        occurrenceAt,
+        sessionId,
+        snapshot,
+        ...args
+      );
+      if (!allowed) return false;
+      if (!(await this.findStoredMessage(sessionId, message.id, ...args))) {
+        await this.sessions().append(
+          sessionId,
+          "user/message",
+          message,
+          ...args
+        );
+      }
+      return true;
+    }
+  }
+
+  /**
+   * Advance only the delivery fields of the durable row, merging into the
+   * latest stored value so a concurrent pause, edit or delete is preserved.
+   */
+  private async commitDelivery(
+    snapshot: Schedule,
+    scheduleId: string,
+    occurrenceAt: number,
+    now: number,
+    sessionId: string,
+    messageId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleDeliveryResult> {
+    const fresh = await this.readCurrentRow(scheduleId, ...args);
+    if (fresh) {
+      const unchanged = fresh.revision === snapshot.revision;
+      fresh.lastOccurrenceAt = occurrenceAt;
+      fresh.lastDeliveredAt = now;
+      fresh.deliveredCount = (fresh.deliveredCount ?? 0) + 1;
+      fresh.lastError = undefined;
+      fresh.revision += 1;
+      fresh.updatedAt = now;
+      if (unchanged) {
+        fresh.targetSessionId = sessionId;
+        if (fresh.status === "active") {
+          const freshTiming = timingOf(fresh);
+          if (freshTiming.kind === "at") {
+            fresh.status = "ended";
+            fresh.scheduledAt = undefined;
+          } else {
+            fresh.scheduledAt = nextOccurrence(freshTiming, now);
+          }
+        }
+      }
+      await this.schedules!.update(fresh, ...args);
+    }
+    await this.recordReceipt(
+      deliveryId(scheduleId, occurrenceAt),
+      scheduleId,
+      occurrenceAt,
+      now,
+      sessionId,
+      messageId,
+      ...args
+    );
+    this.clearAttempts(scheduleId);
+    return {
+      scheduleId,
+      occurrenceAt,
+      deliveredAt: now,
+      sessionId,
+      messageId,
+    };
+  }
+
+  /** Re-read the row and check every condition that a waiting delivery may have lost. */
+  private async deliveryAllowed(
+    scheduleId: string,
+    occurrenceAt: number,
+    sessionId: string,
+    snapshot: Schedule,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const fresh = await this.readCurrentRow(scheduleId, ...args);
+    if (!fresh || fresh.status !== "active") return false;
+    if (
+      fresh.lastOccurrenceAt !== undefined &&
+      occurrenceAt <= fresh.lastOccurrenceAt
+    ) {
+      return false;
+    }
+    if (fresh.revision !== snapshot.revision) return false;
+    if (fresh.targetKind !== snapshot.targetKind) return false;
+    if (
+      fresh.targetKind === "session" &&
+      fresh.targetSessionId !== sessionId
+    ) {
+      return false;
+    }
+    await this.assertNotArchived(sessionId);
+    await this.assertNotWider(fresh.createdBySessionId, sessionId);
+    return true;
+  }
+
+  private async readCurrentRow(
+    scheduleId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Schedule | undefined> {
+    await this.reloadSchedules();
+    try {
+      return await this.schedules!.read(scheduleId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) return undefined;
+      throw asHarnessError(
+        error,
+        `Failed to read schedule "${scheduleId}"`
+      );
+    }
+  }
+
+  private async hasReceipt(
+    receiptId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    try {
+      await this.deliveries!.read(receiptId, ...args);
+      return true;
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) return false;
+      throw asHarnessError(
+        error,
+        `Failed to read delivery receipt "${receiptId}"`
+      );
+    }
+  }
+
+  private async findStoredMessage(
+    sessionId: string,
+    messageId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (typeof this.deps.sessions?.history !== "function") return false;
+    try {
+      const events = await this.deps.sessions.history(sessionId, ...args);
+      return events.some(
+        (event) =>
+          event.type === "user/message" &&
+          event.payload?.["id"] === messageId
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  private async sessionBusy(sessionId: string): Promise<boolean> {
+    try {
+      if (this.deps.agents?.isBusy) {
+        return Boolean(await this.deps.agents.isBusy(sessionId));
+      }
+      return this.deps.sessions?.isTurnRunning?.(sessionId) ?? false;
+    } catch {
+      return false;
+    }
   }
 
   /** Tear down task execution, the runtime loop and owned adapters. */
@@ -763,7 +1000,9 @@ export class ScheduleService extends Service {
     this.stop();
     this.disposed = true;
     await this.lease?.release().catch(() => undefined);
-    this.attempted.clear();
+    this.inFlight.clear();
+    this.attempts.clear();
+    this.exhausted.clear();
     this.queues.clear();
     const inFlight = this.initializing;
     if (inFlight) {
@@ -823,6 +1062,44 @@ export class ScheduleService extends Service {
         `conversation "${target}" allows more than the one that wrote the schedule`,
         "SCHEDULE_TARGET_WIDER"
       );
+    }
+  }
+
+  /**
+   * @description Refuse a schedule whose target conversation is archived
+   * @param {string} [sessionId] - conversation the instruction would reach.
+   * @return {Promise<void>}
+   * @throws {ScheduleError} `SCHEDULE_TARGET_ARCHIVED` (409).
+   */
+  private async assertNotArchived(sessionId: string | undefined): Promise<void> {
+    if (!sessionId) return;
+    let archived: boolean;
+    try {
+      archived = Boolean(await this.deps.isArchived?.(sessionId));
+    } catch {
+      archived = false;
+    }
+    if (archived) {
+      throw new ScheduleError(
+        `conversation "${sessionId}" is archived`,
+        "SCHEDULE_TARGET_ARCHIVED"
+      );
+    }
+  }
+
+  private noteFailure(key: string): void {
+    const attempts = (this.attempts.get(key) ?? 0) + 1;
+    this.attempts.set(key, attempts);
+    if (attempts >= MAX_DELIVERY_ATTEMPTS) this.exhausted.add(key);
+  }
+
+  private clearAttempts(scheduleId: string): void {
+    const prefix = `${scheduleId}:`;
+    for (const key of [...this.attempts.keys()]) {
+      if (key.startsWith(prefix)) this.attempts.delete(key);
+    }
+    for (const key of [...this.exhausted]) {
+      if (key.startsWith(prefix)) this.exhausted.delete(key);
     }
   }
 
@@ -904,7 +1181,8 @@ export class ScheduleService extends Service {
   ): Promise<void> {
     void occurrenceAt;
     try {
-      const row = await this.schedules!.read(scheduleId, ...args);
+      const row = await this.readCurrentRow(scheduleId, ...args);
+      if (!row) return;
       row.lastError = messageOf(error);
       row.revision += 1;
       row.updatedAt = this.now();

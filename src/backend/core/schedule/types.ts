@@ -221,6 +221,11 @@ export interface ScheduleServiceDependencies {
    * without a turn runtime).
    */
   agents?: ScheduleTurnRunner;
+  /**
+   * Whether the Workspace registry lists a session as archived. A delivery to
+   * an archived session is refused before any message or turn is stored.
+   */
+  isArchived?: (sessionId: string) => boolean | Promise<boolean>;
 }
 
 /** Minimal agent-loop surface used to start a scheduled turn. */
@@ -235,6 +240,11 @@ export interface ScheduleTurnRunner {
     options?: any,
     ...args: any[]
   ): Promise<unknown>;
+  /**
+   * Whether the session already has a turn running or waiting in its queue.
+   * Delivery keeps the row due instead of waiting behind a busy conversation.
+   */
+  isBusy?(sessionId: string): boolean | Promise<boolean>;
 }
 
 /** Minimal session-log shape the schedule runtime needs. */
@@ -259,6 +269,13 @@ export interface ScheduleServiceSessionLog {
     sessionId: string,
     ...args: any[]
   ): Promise<{ sessionId: string } & Record<string, any>>;
+  /** Whether a turn currently runs in the session. */
+  isTurnRunning?(sessionId: string): boolean;
+  /** Durable event history, used to avoid starting an already stored occurrence twice. */
+  history?(
+    sessionId: string,
+    ...args: any[]
+  ): Promise<Array<{ type?: string; payload?: Record<string, any> }>>;
 }
 
 /** Stable machine-routable schedule failure classes. */
@@ -269,6 +286,7 @@ export type ScheduleErrorCode =
   | "SCHEDULE_INVALID_TARGET"
   | "SCHEDULE_NOT_FOUND"
   | "SCHEDULE_TARGET_WIDER"
+  | "SCHEDULE_TARGET_ARCHIVED"
   | "SCHEDULE_STALE_REVISION"
   | "SCHEDULE_DELIVERY_FAILED"
   | "SCHEDULE_NOT_READY";

@@ -135,7 +135,7 @@ describe("integration: a delivered schedule starts its turn", () => {
     expect(created.target).toEqual({ kind: "session", sessionId });
   });
 
-  it("waits for a busy conversation to finish before the scheduled turn starts", async () => {
+  it("skips a busy conversation and leaves its schedule due for the next pass", async () => {
     mock.enqueue({
       toolCalls: [{ id: "call-hold", name: "hold", arguments: "{}" }],
       finishReason: "tool-calls",
@@ -152,16 +152,21 @@ describe("integration: a delivered schedule starts its turn", () => {
       timing: { kind: "at", at: NOW },
       target: { kind: "session", sessionId },
     });
-    const delivery = schedules.deliverDue(NOW, { await: true });
-    let settled = false;
-    void delivery.then(() => (settled = true));
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(settled).toBe(false);
-    // Stop the busy turn: the queued scheduled turn starts, stores its message and answers.
+    const tick = await schedules.deliverDue(NOW, { await: true });
+    expect(tick.delivered).toBe(0);
+    expect(tick.skipped).toBe(1);
+    expect(
+      (await sessions.history(sessionId)).filter(
+        (event) =>
+          event.type === "user/message" &&
+          (event.payload as any).source?.kind === "schedule"
+      )
+    ).toHaveLength(0);
+    // Stop the busy turn and try again: the row stayed due and now delivers.
     sessions.cancelRunningTurns(sessionId, "test stop");
-    const tick = await delivery;
-    expect(tick.delivered).toBe(1);
     await busy.catch(() => undefined);
+    const next = await schedules.deliverDue(NOW, { await: true });
+    expect(next.delivered).toBe(1);
     await waitFor(
       async () =>
         (await sessions.history(sessionId)).filter(
@@ -176,6 +181,59 @@ describe("integration: a delivered schedule starts its turn", () => {
       .map((event) => String(event.payload?.inputId));
     expect(inputs[0]).toBe("human-busy");
     expect(inputs[1]).toMatch(/^schedule-message-/);
+  });
+
+  it("delivers a due schedule for an idle conversation while another target is busy", async () => {
+    const idleSession = await sessions.createSession({
+      title: "idle schedule target",
+      provider: "mock",
+      model: "mock-model",
+    });
+    mock.enqueue({
+      toolCalls: [{ id: "call-hold-busy", name: "hold", arguments: "{}" }],
+      finishReason: "tool-calls",
+    });
+    mock.enqueue({ text: "Idle target answer.", finishReason: "stop" });
+    mock.enqueue({ text: "Busy target answer later.", finishReason: "stop" });
+    const busy = loop.runTurn(sessionId, {
+      id: "human-busy-other",
+      content: "human busy",
+    });
+    await waitFor(() => hold.held.has(sessionId), Boolean, 5000);
+    await schedules.create({
+      title: "Busy target reminder",
+      prompt: "Wait until idle.",
+      timing: { kind: "at", at: NOW },
+      target: { kind: "session", sessionId },
+    });
+    await schedules.create({
+      title: "Idle target reminder",
+      prompt: "Run now.",
+      timing: { kind: "at", at: NOW },
+      target: { kind: "session", sessionId: idleSession.sessionId },
+    });
+    const started = Date.now();
+    const tick = await schedules.deliverDue(NOW, { await: true });
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(tick.delivered).toBe(1);
+    expect(tick.skipped).toBe(1);
+    await waitFor(
+      async () =>
+        (await sessions.history(idleSession.sessionId)).filter(
+          (event) => event.type === "assistant/message"
+        ).length,
+      (count) => count >= 1,
+      5000
+    );
+    expect(
+      (await sessions.history(sessionId)).filter(
+        (event) =>
+          event.type === "user/message" &&
+          (event.payload as any).source?.kind === "schedule"
+      )
+    ).toHaveLength(0);
+    sessions.cancelRunningTurns(sessionId, "test stop");
+    await busy.catch(() => undefined);
   });
 
   it("delivers a missed schedule once after a restart and starts its turn", async () => {
