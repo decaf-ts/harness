@@ -103,6 +103,13 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
     await this.legacy.cancel(runId);
   }
 
+  /** Asks the legacy transport to stop its run; `false` when it cannot, and only {@link cancel} is left. */
+  async stop(): Promise<boolean> {
+    if (!this.legacy.stop) return false;
+    await this.legacy.stop();
+    return true;
+  }
+
   /** Stops reading the runs of the legacy transport, which go on in the backend. */
   detach(): void {
     this.legacy.detach?.();

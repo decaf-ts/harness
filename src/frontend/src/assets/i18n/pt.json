@@ -351,6 +351,7 @@
         "micDisabled": "Entrada de voz (em breve)",
         "send": "Enviar",
         "stop": "Parar",
+        "stopping": "Parando…",
         "creatingWorktree": "Criando worktree…",
         "conversationChanged": "A conversa mudou antes de a mensagem sair. Nada foi enviado.",
         "queued": "Mensagem na fila",
@@ -398,6 +399,7 @@
           "title": "O agente encontrou um problema",
           "retry": "Tentar novamente",
           "interrupted": "O turno foi interrompido antes de terminar.",
+          "stop_unconfirmed": "O servidor não confirmou a parada. O trabalho ainda pode estar em andamento. Tente de novo.",
           "rollback_unavailable": "Esta resposta ainda não está salva na sessão. Recarregue a página e tente novamente."
         }
       }

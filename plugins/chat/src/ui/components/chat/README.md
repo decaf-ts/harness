@@ -104,6 +104,11 @@ title, the reason in a scrollable focusable block and one Retry. The rows come f
   middle of a turn. A failure row carries that id (`inputId` of `AgentChatMessageView`).
 - A cancelled turn has no failure row; the turn line says `Stopped`. The end of a turn stopped here may never be
   read, and the log then looks failed: `AgentChatService.cancel` marks the message (`cancelled`), and the mark wins.
+- Stop asks the server and waits: until the turn ends there the row and the button say `Stopping…`
+  (`AgentChatService.stopping`), and a second click asks nothing. Without a confirmation (a refusal, or 10 s with no
+  answer) the banner says so, the turn stays as running and Stop can be used again.
+- Escape twice within 500 ms, with the focus inside the chat and nothing waiting for the user, is Stop
+  (`services/stop-shortcut.ts`).
 - A failed turn that only the session log knows gets the row as well (`withFailedTurns`), once nothing runs.
 - Without a reason the row says `harness.workspace.turn.error_unknown`.
 - Retry sends again the message that opened that turn. The last turn is replaced; an older one goes as a new

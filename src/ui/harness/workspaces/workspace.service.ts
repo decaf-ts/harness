@@ -40,7 +40,7 @@ import {
   openTurns,
   sessionTranscript,
 } from './harness-session-transcript';
-import { IDLE, awaitsTurn, cutTurn, isBehind, joinLog, nextStep, withoutAnswerOf } from './workspace-conversation-state';
+import { IDLE, cutTurn, isBehind, joinLog, nextStep, waitingMessage, withoutAnswerOf } from './workspace-conversation-state';
 import type { ConversationState, SessionActivity } from './workspace-conversation-state';
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
@@ -488,6 +488,7 @@ export class WorkspaceService {
       });
     const stopNotices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true })?.onNotice((notice) => {
       if (notice.type === 'session-removed') this.composerDrafts.delete(notice.sessionId);
+      if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
     });
     if (stopNotices) destroyRef.onDestroy(stopNotices);
     effect(() => {
@@ -1410,7 +1411,8 @@ export class WorkspaceService {
       this.queued.set(next);
       this.persistQueue(sessionId, next);
       if (!busy) this.flushQueued();
-      else if (interrupt && this.chat.running()) await this.chat.cancel();
+      // The message is taken; the stop shows its own progress.
+      else if (interrupt && this.chat.running()) void this.chat.cancel();
       return;
     }
     if (this.newSessionIsolating()) {
@@ -2022,9 +2024,15 @@ export class WorkspaceService {
     const known = this.turnEvents();
     const step = sessionId && !turn?.gaveUp ? nextStep(events, known, session, turn?.left, turn?.behind) : 'idle';
     if (sessionId && step === 'load') await this.showTranscript(sessionId);
-    else if (sessionId && step === 'follow') this.followTurn(sessionId, known.at(-1)?.seq ?? -1);
+    else if (sessionId && step === 'follow') this.followTurn(sessionId, known.at(-1)?.seq ?? -1, undefined, waitingMessage(session?.pendingMessages ?? [], known));
     else if (turn) this.flushQueued();
     else if (sessionId) this.flushAfterLoad(sessionId);
+  }
+
+  /** Shows the turn that another tab, a goal or a schedule began in the open conversation, so it can be stopped here. */
+  private turnBeganElsewhere(sessionId: string): void {
+    if (sessionId !== this.activeSessionId() || this.current().kind !== 'idle') return;
+    if (!this.chat.running() && !this.sends.has(sessionId)) void this.look(sessionId);
   }
 
   /** Puts the user message of the followed turn before its answer, once. */
@@ -2043,8 +2051,9 @@ export class WorkspaceService {
    * @param {string} sessionId - the open session.
    * @param {number} after - sequence of the event before the turn.
    * @param {HarnessSessionEvent} [start] - its `turn/start`, when it began.
+   * @param {string} [waits] - the accepted message whose turn is next, so that Stop can name it.
    */
-  private followTurn(sessionId: string, after: number, start?: HarnessSessionEvent): void {
+  private followTurn(sessionId: string, after: number, start?: HarnessSessionEvent, waits?: string): void {
     after = Math.floor(after);
     const runId = `harness:${sessionId}:after:${after}`;
     this.conversation.set({
@@ -2058,7 +2067,7 @@ export class WorkspaceService {
     });
     void this.chat.replay({
       runId,
-      eventsUrl: `/events/stream?sessionId=${encodeURIComponent(sessionId)}&after=${after}`,
+      eventsUrl: `/events/stream?sessionId=${encodeURIComponent(sessionId)}&after=${after}${waits && !start ? `&waits=${encodeURIComponent(waits)}` : ''}`,
     });
   }
 
@@ -2345,7 +2354,7 @@ export class WorkspaceService {
       return joinLog(Array.isArray(events) ? events : [], this.turnEvents());
     };
     let start: HarnessSessionEvent | undefined;
-    let awaited = false;
+    let awaited: string | undefined;
     let failure: unknown;
     try {
       let [session, log] = await Promise.all([this.sessionNow(sessionId), readLog()]);
@@ -2364,13 +2373,13 @@ export class WorkspaceService {
         this.applyContextReading(sessionId, list);
         this.turnEvents.set(list);
         start = cut ? undefined : openTurnStart(list);
-        awaited = !start && awaitsTurn(session?.pendingMessages ?? [], list);
+        awaited = start ? undefined : waitingMessage(session?.pendingMessages ?? [], list);
         const sdk = this.chat.transcript();
         if (sdk && !this.chat.running()) {
           sdk.messages = sessionTranscript(withoutAnswerOf(list, start), start).messages;
         } else {
           start = undefined;
-          awaited = false;
+          awaited = undefined;
         }
       }
     } catch (error) {
@@ -2382,7 +2391,7 @@ export class WorkspaceService {
       return;
     }
     if (start || awaited) {
-      this.followTurn(sessionId, start ? start.seq - 1 : (this.turnEvents().at(-1)?.seq ?? -1), start);
+      this.followTurn(sessionId, start ? start.seq - 1 : (this.turnEvents().at(-1)?.seq ?? -1), start, awaited);
       return;
     }
     if (failure === undefined) {

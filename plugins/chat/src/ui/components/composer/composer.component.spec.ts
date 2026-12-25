@@ -430,7 +430,8 @@ describe('DcfHarnessChatComposerComponent', () => {
     };
     const { background, ...slots } = chatComposerTheme;
     for (const [slot, classes] of Object.entries(slots)) {
-      fixture.componentRef.setInput('running', slot === 'stop');
+      fixture.componentRef.setInput('running', slot === 'stop' || slot === 'stopping');
+      fixture.componentRef.setInput('stopping', slot === 'stopping');
       fixture.detectChanges();
       expect(renders(classes), slot).toBe(true);
     }

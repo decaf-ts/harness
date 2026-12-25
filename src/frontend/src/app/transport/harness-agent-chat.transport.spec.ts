@@ -8,7 +8,8 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService } from '@decaf-ts/for-angular';
 import { AgentChatService, provideHarnessChat } from '@decaf-ts/harness-chat/ui';
-import { GenuiActionEvents, HARNESS_PROVIDERS_API, HARNESS_WORKSPACE_API, WorkspaceService } from '@harness/ui';
+import type { HarnessNotice } from '@decaf-ts/harness/shared';
+import { GenuiActionEvents, HARNESS_PROVIDERS_API, HARNESS_WORKSPACE_API, HARNESS_WORKSPACE_NOTICES, WorkspaceService } from '@harness/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessApiClient, resolveHarnessApiBase } from '../services/harness-api.client';
 import { HarnessAgentChatTransport } from './harness-agent-chat.transport';
@@ -59,6 +60,8 @@ class TestServer extends WorkspaceMockServer {
   refusals: number[] = [];
   /** Bodies of the cancel requests. */
   readonly cancelled: unknown[] = [];
+  /** Takes the place of the cancel route when it returns something. */
+  onCancel: () => Promise<Response> | undefined = () => undefined;
 
   protected override activityOf(sessionId: string): { running?: boolean; pendingMessages?: string[] } {
     return { running: this.running ?? super.activityOf(sessionId).running, pendingMessages: this.accepted };
@@ -67,6 +70,16 @@ class TestServer extends WorkspaceMockServer {
   /** Sessions with a stream open now. */
   get following(): string[] {
     return [...this.streams].flatMap((entry) => (entry.sessionId ? [entry.sessionId] : []));
+  }
+
+  /** Ends the open turn of a session, as the server does with one that is stopped. */
+  endOpenTurn(sessionId: string): void {
+    const log = this.sessionEventsOf(sessionId);
+    const last = log.filter(({ type }) => type === 'turn/start' || type === 'turn/end').at(-1);
+    if (last?.type !== 'turn/start') return;
+    const seq = log.at(-1)!.seq + 1;
+    const payload = { turnId: last.payload['turnId'], status: 'cancelled', steps: 0 };
+    this.write([{ id: `${sessionId}:${seq}`, sessionId, seq, type: 'turn/end', payload, ts: Date.now() }]);
   }
 
   write(events: HarnessSessionEvent[]): void {
@@ -98,6 +111,7 @@ describe('a session opened while its turn runs', () => {
   let server: TestServer;
   let service: WorkspaceService;
   let chat: AgentChatService;
+  let notify: (notice: HarnessNotice) => void;
   /** The six events of one turn: turn/start, step/start, user/message, assistant/message, step/end, turn/end. */
   let turn: HarnessSessionEvent[];
 
@@ -107,7 +121,18 @@ describe('a session opened while its turn runs', () => {
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       server.calls.push(`${init?.method ?? 'GET'} ${url.pathname}`);
-      if (url.pathname.endsWith('/cancel')) server.cancelled.push(JSON.parse(String(init?.body ?? '{}')));
+      if (url.pathname.endsWith('/cancel')) {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { messageId?: string };
+        server.cancelled.push(body);
+        const answer = server.onCancel();
+        if (answer) return answer;
+        // As the server does: a message that waits leaves the queue.
+        server.accepted = server.accepted.filter((id) => id !== body.messageId);
+        return server.fetch(input, init).then((response) => {
+          server.endOpenTurn(decodeURIComponent(url.pathname.split('/').at(-4)!));
+          return response;
+        });
+      }
       return server.fetch(input, init);
     });
     TestBed.configureTestingModule({
@@ -117,6 +142,10 @@ describe('a session opened while its turn runs', () => {
         { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
         { provide: HARNESS_PROVIDERS_API, useValue: { aiProviders: async () => [], providerDefault: async () => null } },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
+        {
+          provide: HARNESS_WORKSPACE_NOTICES,
+          useValue: { onNotice: (listener: typeof notify) => ((notify = listener), () => undefined), onConnected: () => () => undefined },
+        },
         provideHarnessChat({
           transport: HarnessAgentChatTransport,
           commands: HarnessAgentCommandTransport,
@@ -437,11 +466,13 @@ describe('a session opened while its turn runs', () => {
     await settle(() => expect(server.following).toEqual(['sales-report']));
     await chat.cancel();
     await settle(() => expect(chat.running()).toBe(false));
+    expect(server.cancelled).toEqual([{ messageId: 'mine' }]);
     await new Promise((resolve) => setTimeout(resolve, 100));
     TestBed.tick();
     expect(server.opened).toBe(1);
 
     server.refusals = [404, 404, 404];
+    server.accepted = ['mine'];
     await open(RUNNING);
     await settle(() => expect(server.opened).toBe(2));
     await settle(() => expect(chat.running()).toBe(false));
@@ -460,6 +491,131 @@ describe('a session opened while its turn runs', () => {
     expect(service.turns().map(({ status }) => status)).toEqual(['stopped']);
     expect(chat.running()).toBe(false);
     expect(server.opened).toBe(0);
+  });
+
+  describe('Stop', () => {
+    const json = (body: unknown, status = 201): Promise<Response> =>
+      Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+    const follow = async (): Promise<void> => {
+      server.write(turn.slice(0, 3));
+      server.running = true;
+      await open(RUNNING);
+      await settle(() => expect(server.following).toEqual([RUNNING]));
+      await settle(() => expect(chat.running()).toBe(true));
+    };
+    const end = (): void => {
+      server.running = false;
+      server.write([{ ...turn[5]!, seq: 3, id: `${RUNNING}:3`, payload: { ...turn[5]!.payload, status: 'cancelled' } }]);
+    };
+
+    it('says that it is stopping until the end of the turn arrives, and asks once', async () => {
+      await follow();
+      server.onCancel = () => json({ sessionId: RUNNING, cancelled: true });
+      const stopped = chat.cancel();
+      const again = chat.cancel();
+      await settle(() => expect(cancels()).toHaveLength(1));
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      // A tool that does not hear the stop still runs: nothing says that it stopped.
+      expect([chat.stopping(), chat.running()]).toEqual([true, true]);
+      expect(chat.messages().some((message) => message.cancelled)).toBe(false);
+      end();
+      await Promise.all([stopped, again]);
+      await settle(() => expect([chat.stopping(), chat.running()]).toEqual([false, false]));
+      expect(service.turns().at(-1)?.status).toBe('stopped');
+      expect(cancels()).toHaveLength(1);
+      expect(chat.error()).toBeNull();
+    });
+
+    it('is offered for a turn that begins elsewhere in the conversation that is open and idle', async () => {
+      await open(RUNNING);
+      await settle(() => expect(service.transcriptLoading()).toBe(false));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(server.opened).toBe(0);
+      server.running = true;
+      server.write(turn.slice(0, 3));
+      notify({ type: 'session-live', sessionId: 'sales-report', running: true, waiting: false, rev: 1 });
+      notify({ type: 'session-live', sessionId: RUNNING, running: false, waiting: true, rev: 2 });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(server.opened).toBe(0);
+      notify({ type: 'session-live', sessionId: RUNNING, running: true, waiting: false, rev: 3 });
+      await settle(() => expect(chat.running()).toBe(true));
+      // The same notice again changes nothing.
+      notify({ type: 'session-live', sessionId: RUNNING, running: true, waiting: true, rev: 4 });
+      server.onCancel = () => (end(), json({ sessionId: RUNNING, cancelled: true }));
+      await chat.cancel();
+      await settle(() => expect(chat.running()).toBe(false));
+      expect(server.cancelled).toEqual([{ messageId: 'asked' }]);
+      expect(server.opened).toBe(1);
+    });
+
+    it('goes on, says why, and can be asked again when the server refuses', async () => {
+      await follow();
+      server.onCancel = () => json({ message: 'no' }, 500);
+      await chat.cancel();
+      expect(chat.error()).toBe('harness.workspace.chat.error.stop_unconfirmed');
+      expect([chat.stopping(), chat.running()]).toEqual([false, true]);
+      expect(server.following).toEqual([RUNNING]);
+      server.onCancel = () => (end(), json({ sessionId: RUNNING, cancelled: true }));
+      await chat.cancel();
+      await settle(() => expect(chat.running()).toBe(false));
+      expect(chat.error()).toBeNull();
+    });
+
+    it('gives up on a server that does not answer', async () => {
+      await follow();
+      server.onCancel = () => new Promise<Response>(() => undefined);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const stopped = chat.cancel();
+        await vi.advanceTimersByTimeAsync(9_000);
+        expect(chat.stopping()).toBe(true);
+        await vi.advanceTimersByTimeAsync(1_100);
+        await stopped;
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(chat.error()).toBe('harness.workspace.chat.error.stop_unconfirmed');
+      expect([chat.stopping(), chat.running()]).toEqual([false, true]);
+    });
+
+    it('settles by asking the session when the end never comes by the stream', async () => {
+      await follow();
+      server.onCancel = () => ((server.running = false), json({ sessionId: RUNNING, cancelled: false }));
+      await chat.cancel();
+      await settle(() => expect(chat.running()).toBe(false));
+      expect(chat.error()).toBeNull();
+    });
+
+    it('never sends a message that had not left', async () => {
+      await open('sales-report');
+      await settle(() => expect(service.transcriptLoading()).toBe(false));
+      let connect!: () => void;
+      const held = new Promise<void>((resolve) => (connect = resolve));
+      vi.spyOn(TestBed.inject(HarnessApiClient), 'ensureSession').mockReturnValueOnce(held as never);
+      await service.sendMessage('not this');
+      await settle(() => expect(chat.running()).toBe(true));
+      await chat.cancel();
+      await settle(() => expect(chat.running()).toBe(false));
+      connect();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(server.calls.filter((call) => call.startsWith('POST') && call.endsWith('/messages'))).toEqual([]);
+      expect(cancels()).toEqual([]);
+    });
+
+    it('stops a message whose answer had not come yet, also when the conversation is left', async () => {
+      await open('sales-report');
+      await settle(() => expect(service.transcriptLoading()).toBe(false));
+      let accept!: (id: string) => void;
+      const post = vi.spyOn(TestBed.inject(HarnessApiClient), 'sendMessage').mockReturnValueOnce(new Promise<string>((resolve) => (accept = resolve)));
+      await service.sendMessage('too late');
+      await settle(() => expect(post).toHaveBeenCalled());
+      const stopped = chat.cancel();
+      await open(RUNNING);
+      expect(chat.stopping()).toBe(false);
+      accept('late-id');
+      await stopped;
+      await settle(() => expect(server.cancelled).toEqual([{ messageId: 'late-id' }]));
+    });
   });
 
   it('Stop names the message of the followed turn, so a queued one is not cancelled', async () => {

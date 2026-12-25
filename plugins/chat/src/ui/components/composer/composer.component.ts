@@ -168,6 +168,8 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
       (this.queueWhileRunning() || !this.running()) &&
       (this.draft().trim().length > 0 || this.hasAttachments())
   );
+  /** Whether the stop was asked and is not confirmed yet: the button says so and takes no other click. */
+  readonly stopping = input(false);
   readonly canStop = computed(() => this.running() && !this.disabled());
   readonly hintKey = computed(() =>
     this.running() ? 'component.agent.composer.running_hint' : 'component.agent.composer.hint'
@@ -278,7 +280,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   /** Stop button handler: always requests cancellation, never queues a draft. */
   requestStop(): void {
     if (this.disabled()) return;
-    if (this.canStop()) this.stop.emit();
+    if (this.canStop() && !this.stopping()) this.stop.emit();
   }
 
   submit(): void {

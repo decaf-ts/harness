@@ -111,6 +111,8 @@ export class AgentChatService {
     const status = this.chat.status;
     return status === 'submitted' || status === 'streaming';
   });
+  /** `true` from the click on Stop until the backend confirms that the run ended. */
+  readonly stopping = signal(false);
   /** Run id of the in-flight roundtrip, or `null`. */
   readonly activeRunId = signal<string | null>(null);
   /** Last surfaced error text, or `null`. */
@@ -236,11 +238,32 @@ export class AgentChatService {
       .catch((err) => this.surfaceStreamError(err));
   }
 
-  /** Stops the active run; the transport aborts the stream and cancels the backend run.
+  /**
+   * Stops the active run. It is shown as running, with {@link stopping}, until the backend confirms; when it does
+   * not, the reason is on {@link error} and the run goes on. A transport that cannot ask only aborts its stream.
+   * A second call meanwhile does nothing.
    *
-   * @returns Resolves once the SDK stop request settles.
+   * @returns Resolves once the run ended, was left, or could not be stopped.
    */
   async cancel(): Promise<void> {
+    if (this.stopping()) return;
+    const chat = this.chat;
+    if (this.running() && this.transport.stop) {
+      this.stopping.set(true);
+      this.error.set(null);
+      try {
+        // What the end of the run wrote reaches the chat in the next turn.
+        if (await this.transport.stop()) await new Promise((resolve) => setTimeout(resolve));
+      } catch {
+        if (this.chat === chat) {
+          this.stopping.set(false);
+          this.error.set('harness.workspace.chat.error.stop_unconfirmed');
+        }
+        return;
+      }
+      if (this.chat !== chat) return;
+      this.stopping.set(false);
+    }
     if (this.running()) this.markCancelled();
     try {
       await this.chat.stop();
@@ -314,6 +337,7 @@ export class AgentChatService {
    * @returns Nothing.
    */
   detach(): void {
+    this.stopping.set(false);
     this.transport.detach?.();
     this.chatState.set(this.createChat(this.chat.messages));
   }

@@ -14,6 +14,8 @@ export interface IChatComposerTheme {
   readonly hint: string;
   readonly send: string;
   readonly stop: string;
+  /** Added to the stop button while the stop is not confirmed. */
+  readonly stopping: string;
   /** Surface fill classes per background choice; `none` keeps the card transparent. */
   readonly background: Readonly<Partial<Record<ChatComposerBackground, string>>>;
   /** Optional custom send glyph class (for example a CSS mask); empty keeps the sprite icon. */
@@ -33,6 +35,7 @@ export const chatComposerTheme = {
   hint: 'sr-only',
   send: 'dcf-touch-target-hit inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--dcf-harness-fg)] text-[var(--dcf-harness-bg)] outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed forced-colors:forced-color-adjust-auto',
   stop: 'dcf-touch-target-hit inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--dcf-harness-fg)] text-[var(--dcf-harness-bg)] outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed forced-colors:forced-color-adjust-auto',
+  stopping: 'cursor-progress opacity-50 motion-safe:animate-pulse',
   background: {
     none: '',
     transparent: 'bg-transparent',

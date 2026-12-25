@@ -172,6 +172,73 @@ describe('DcfHarnessChatComponent with any host', () => {
     }
   });
 
+  describe('Stop', () => {
+    const stop = () => root().querySelector('[data-action="stop"] button') as HTMLButtonElement;
+    const escape = (target: Element = chat.textarea(), init: KeyboardEventInit = {}) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init }));
+
+    it('says that it is stopping, and takes no second click', async () => {
+      chat.service.running.set(true);
+      await chat.flush();
+      stop().click();
+      expect(chat.service.cancel).toHaveBeenCalledTimes(1);
+      chat.service.stopping.set(true);
+      await chat.flush();
+      expect(root().querySelector('ngx-decaf-harness-chat-thinking-message')?.textContent).toContain('Stopping…');
+      expect(root().querySelector('[data-action="stop"]')?.getAttribute('data-stopping')).toBe('true');
+      stop().click();
+      expect(chat.service.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('is Escape twice inside the chat, for the same turn', async () => {
+      escape();
+      escape();
+      expect(chat.service.cancel).not.toHaveBeenCalled();
+      chat.service.running.set(true);
+      await chat.flush();
+      escape();
+      expect(chat.service.cancel).not.toHaveBeenCalled();
+      escape();
+      expect(chat.service.cancel).toHaveBeenCalledTimes(1);
+      // Two presses are used up: a third one begins again.
+      escape();
+      expect(chat.service.cancel).toHaveBeenCalledTimes(1);
+      escape(chat.textarea(), { repeat: true });
+      expect(chat.service.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['another key between', () => { escape(); chat.key('a'); escape(); }],
+      ['a modifier', () => { escape(); escape(chat.textarea(), { shiftKey: true }); }],
+      ['another turn', () => { escape(); chat.host.turns.set([{ turnId: 'next', usage: {}, entries: [] }]); escape(); }],
+      ['a press that closed something', () => {
+        const close = (event: Event) => event.preventDefault();
+        chat.textarea().addEventListener('keydown', close);
+        escape(); escape();
+        chat.textarea().removeEventListener('keydown', close);
+      }],
+      ['a dialog', () => {
+        const dialog = document.createElement('div');
+        dialog.setAttribute('role', 'dialog');
+        root().firstElementChild!.append(dialog);
+        escape(dialog); escape(dialog);
+        dialog.remove();
+      }],
+      ['a question that waits', () => { chat.host.pendingQuestion.set({ id: 'q', kind: 'question', payload: { questions: [] } }); escape(); escape(); }],
+      ['too slow', () => {
+        escape();
+        const late = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        Object.defineProperty(late, 'timeStamp', { value: late.timeStamp + 600 });
+        chat.textarea().dispatchEvent(late);
+      }],
+    ])('does not stop with %s', async (_name, press) => {
+      chat.service.running.set(true);
+      await chat.flush();
+      press();
+      expect(chat.service.cancel).not.toHaveBeenCalled();
+    });
+  });
+
   it('resumes following after a composer send', async () => {
     const follow = vi.spyOn(conversation(), 'followLatest');
     chat.type('hello');

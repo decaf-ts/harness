@@ -112,6 +112,7 @@ import { DcfHarnessChatAtFileController } from "../../services/at-file.controlle
 import { DcfHarnessChatQuestionController } from "../../services/question.controller";
 import { DcfHarnessChatSlashController } from "../../services/slash.controller";
 import { followInsertions } from "../../services/insertions";
+import { stopOnDoubleEscape } from "../../services/stop-shortcut";
 import type { HarnessChatHost } from "./host";
 
 /** `localStorage` key holding the dragged width of the conversation column. */
@@ -356,6 +357,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
       this.settleTimer = undefined;
     });
     followInsertions(() => this.host(), () => this.composer());
+    stopOnDoubleEscape(this.elementRef.nativeElement, () => this.stoppableTurn(), () => void this.handleStop());
     effect(() => {
       this.navigationItems();
       untracked(() => queueMicrotask(() => this.syncActiveFromScroll()));
@@ -406,6 +408,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   });
   /** Whether a response is running. */
   protected readonly running = this.chat.running;
+  /** Whether the stop of that response was asked and is not confirmed yet. */
+  protected readonly stopping = this.chat.stopping;
   /** Last surfaced error, or `null`. */
   protected readonly error = this.chat.error;
   /** Whether the failure row of the last turn already tells the error (hides the top banner). */
@@ -413,6 +417,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   /** Thinking placeholder shows while a turn runs and no assistant text has streamed yet. */
   protected readonly showThinking = computed(() => {
     if (!this.running()) return false;
+    if (this.stopping()) return true;
     const messages = this.messages();
     let start = 0;
     for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -682,6 +687,12 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   /** Selects the reasoning effort, or `undefined` for the provider default. */
   protected handleEffortChange(effort: string | undefined): void {
     this.host().selectEffort(effort ?? null);
+  }
+  /** What Escape twice would stop; `null` with nothing running or while something waits for the user. */
+  private stoppableTurn(): string | null {
+    const host = this.host();
+    if (!this.running() || this.stopping() || host.pendingApproval() || host.pendingQuestion()) return null;
+    return `${this.chat.sessionId}|${host.turns().at(-1)?.turnId ?? ""}`;
   }
   /** Stops the active run. */
   async handleStop(): Promise<void> {

@@ -72,6 +72,7 @@ export async function setupChat(options: { fn: typeof Vi.fn; host?: (host: Retur
   const service = {
     messages: computed(() => agentChatMessagesFromUI(sdkMessages() as any)),
     running: signal(false),
+    stopping: signal(false),
     error: signal<string | null>(null),
     sessionId: 'new-session',
     editMessage: fn(async () => undefined),

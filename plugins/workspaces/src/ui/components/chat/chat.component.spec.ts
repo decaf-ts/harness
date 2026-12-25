@@ -344,6 +344,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
   const chat = {
     messages: computed(() => agentChatMessagesFromUI(sdkMessages() as any)),
     running: signal(false),
+    stopping: signal(false),
     error: signal<string | null>(null),
     sessionId: 'new-session',
     chat: {

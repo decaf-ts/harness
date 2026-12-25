@@ -606,6 +606,11 @@ export interface AgentChatSideChannelSource {
 export interface AgentChatSdkTransport extends ChatTransport<AgentChatUIMessage>, AgentChatSideChannelSource {
   /** Stops reading every run without cancelling any of them in the backend. */
   detach?(): void;
+  /**
+   * Asks the backend to stop the run in flight, whose stream stays open. Resolves `true` once it does not run
+   * there any more, `false` when the transport cannot ask; rejects when the backend does not confirm.
+   */
+  stop?(): Promise<boolean>;
 }
 
 /** Callbacks a transport invokes while streaming a run's envelopes. */
@@ -643,6 +648,11 @@ export interface AgentChatTransport {
   cancel(runId: string): Promise<void>;
   /** Stops reading every run without cancelling any of them in the backend; their handlers are not called again. */
   detach?(): void;
+  /**
+   * Asks the backend to stop the run in flight and goes on reading it. Resolves once it does not run there any
+   * more, after its terminal envelope; rejects when the backend does not confirm, and the run then goes on.
+   */
+  stop?(): Promise<void>;
 }
 
 /** Component-provided defaults consumed by {@link AgentChatService}. */

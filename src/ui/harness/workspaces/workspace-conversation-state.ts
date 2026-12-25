@@ -16,7 +16,7 @@
  * | `idle` | a message of this page is sent | `answering` |
  * | `answering`, `following` | the chat stops | `loading`, `shown` |
  * | `following` | the server says that nothing runs or waits | `loading` |
- * | `idle`; `loading`, `shown` | something may have begun a turn | `loading`, `shown` |
+ * | `idle`; `loading`, `shown` | something may have begun a turn (a GenUI action, the notice that the session runs) | `loading`, `shown` |
  *
  * A message the user sends in `loading` or `following` goes to the queue. A state belongs to its session:
  * leaving the session is `idle`, whatever is on its way.
@@ -66,15 +66,15 @@ const startsOf = (events: readonly HarnessSessionEvent[]): HarnessSessionEvent[]
   events.filter((event) => event.type === 'turn/start');
 
 /**
- * @description Whether an accepted message has no turn in these events
+ * @description The accepted message that has no turn in these events
  * @summary Its turn comes next.
  * @param {string[]} accepted - ids of the accepted messages.
  * @param {HarnessSessionEvent[]} events - durable events.
- * @return {boolean} `true` when one of them still waits.
+ * @return {string | undefined} the first one that still waits.
  */
-export function awaitsTurn(accepted: readonly string[], events: readonly HarnessSessionEvent[]): boolean {
+export function waitingMessage(accepted: readonly string[], events: readonly HarnessSessionEvent[]): string | undefined {
   const known = new Set(startsOf(events).map((event) => event.payload['inputId']));
-  return accepted.some((messageId) => !known.has(messageId));
+  return accepted.find((messageId) => !known.has(messageId));
 }
 
 /**
@@ -145,7 +145,7 @@ export function nextStep(
   );
   const open = new Set(openTurns(log).map((event) => event.seq));
   if (missed || behind.some((seq) => starts.includes(seq) && !open.has(seq))) return 'load';
-  return starts.some((seq) => seq > last) || awaitsTurn(session?.pendingMessages ?? [], known) ? 'follow' : 'idle';
+  return starts.some((seq) => seq > last) || waitingMessage(session?.pendingMessages ?? [], known) ? 'follow' : 'idle';
 }
 
 /**

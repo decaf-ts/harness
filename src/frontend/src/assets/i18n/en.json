@@ -351,6 +351,7 @@
         "micDisabled": "Voice input (coming soon)",
         "send": "Send",
         "stop": "Stop",
+        "stopping": "Stopping…",
         "creatingWorktree": "Creating worktree…",
         "conversationChanged": "The conversation changed before the message left. Nothing was sent.",
         "queued": "Queued message",
@@ -398,6 +399,7 @@
           "title": "The agent ran into a problem",
           "retry": "Retry",
           "interrupted": "The turn was interrupted before it finished.",
+          "stop_unconfirmed": "The server did not confirm the stop. The work may still be running. Try again.",
           "rollback_unavailable": "This reply is not saved in the session yet. Reload the page and try again."
         }
       }

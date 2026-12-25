@@ -1,7 +1,7 @@
 <section [class]="conversationEmpty() ? theme.rootEmpty : theme.root" [style.--dcf-chat-width]="columnWidth()" data-testid="workspace-chat" [attr.data-empty]="conversationEmpty() ? 'true' : null">
   @if (error(); as message) {
     @if (!errorHasRow()) {
-      <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
+      <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ errorText(message) }}</div>
     }
   }
   <div [class]="conversationEmpty() ? theme.transcriptAreaEmpty : theme.transcriptArea">
@@ -160,7 +160,7 @@
           </div>
         }
         @if (showThinking()) {
-          <ngx-decaf-harness-chat-thinking-message [theme]="thinkingTheme" [variant]="'inline'" />
+          <ngx-decaf-harness-chat-thinking-message [theme]="thinkingTheme" [variant]="'inline'" [label]="stopping() ? ('harness.workspace.composer.stopping' | translate) : ''" />
         }
       </div>
     </ngx-decaf-harness-chat-conversation>
@@ -288,7 +288,8 @@
       [background]="'default'"
       [placeholder]="'harness.workspace.composer.placeholder'"
       [sendLabel]="'harness.workspace.composer.send'"
-      [stopLabel]="'harness.workspace.composer.stop'"
+      [stopLabel]="stopping() ? 'harness.workspace.composer.stopping' : 'harness.workspace.composer.stop'"
+      [stopping]="stopping()"
       [value]="draft()"
       [running]="running()"
       [hasAttachments]="attachments().length > 0 || slash.claim() !== null || references().length > 0"

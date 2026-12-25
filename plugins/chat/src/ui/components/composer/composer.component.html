@@ -80,11 +80,12 @@
       @if (running()) {
         <ngx-decaf-button
           type="button"
-          [className]="resolvedTheme().stop"
+          [className]="resolvedTheme().stop + (stopping() ? ' ' + resolvedTheme().stopping : '')"
           [unstyled]="true"
           [disabled]="!canStop()"
           [aria-label]="stopLabel() | translate"
           [attr.title]="stopLabel() | translate"
+          [attr.data-stopping]="stopping() ? 'true' : null"
           data-action="stop"
           (clickEvent)="requestStop()"
         >

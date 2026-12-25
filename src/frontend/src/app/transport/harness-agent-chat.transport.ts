@@ -23,7 +23,16 @@ interface ActiveHarnessRun {
   terminal: boolean;
   /** Server id of the sent message, known once its POST answered. */
   messageId?: string;
+  /** Set when its POST leaves; settles with the answer. A followed run was accepted long ago. */
+  accepted?: Promise<unknown>;
+  /** Stop was asked: a message that has not left never does. */
+  stopping?: boolean;
 }
+
+/** Longest wait for one answer of the server to a stop. */
+const STOP_ANSWER_MS = 10_000;
+/** Pause between two looks at a turn that is still ending. */
+const STOP_LOOK_MS = 250;
 
 /**
  * Harness implementation of for-angular's `AgentChatTransport`.
@@ -38,7 +47,8 @@ interface ActiveHarnessRun {
  * the live session stream. `detach` closes every stream and cancels nothing. `cancel` posts the
  * server turn-cancel route, naming the sent message, before aborting the live stream and settling the
  * roundtrip locally; a failed server call is logged and the local terminal
- * still settles.
+ * still settles. `stop` is what the Stop button uses: it posts the same route and goes on reading until the
+ * server says that the turn ended.
  */
 @Injectable({ providedIn: "root" })
 export class HarnessAgentChatTransport implements AgentChatTransport {
@@ -73,6 +83,11 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       titleOf(request.message),
       workspaceId,
     );
+    const descriptor = {
+      runId,
+      eventsUrl: `/events/stream?sessionId=${encodeURIComponent(sessionId)}`,
+    };
+    if (active.stopping) return descriptor;
 
     // Frames wait until the POST answers with the message id that tells which turn is this one.
     let held: HarnessSseFrame[] | null = [];
@@ -104,12 +119,21 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
         // Left while it connected: the message is still sent.
         if (!active.terminal) throw error;
       });
-      messageId = await this.api.sendMessage(
+      if (active.stopping) {
+        active.controller.abort();
+        return descriptor;
+      }
+      const sent = this.api.sendMessage(
         sessionId,
         request.message,
         request.modelSelection,
         request.attachments,
       );
+      active.accepted = sent.then(
+        (id) => (active.messageId = id),
+        () => undefined,
+      );
+      messageId = await sent;
       // Left while the message was on its way: it is sent, and nobody reads the answer here.
       if (active.terminal) active.controller.abort();
       active.messageId = messageId;
@@ -121,10 +145,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       throw error;
     }
 
-    return {
-      runId,
-      eventsUrl: `/events/stream?sessionId=${encodeURIComponent(sessionId)}`,
-    };
+    return descriptor;
   }
 
   /**
@@ -147,7 +168,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     descriptor: AgentChatRunDescriptor,
     handlers: AgentChatTransportHandlers,
   ): Promise<void> {
-    const { sessionId, after } = targetOfDescriptor(descriptor);
+    const { sessionId, after, waits } = targetOfDescriptor(descriptor);
     if (!sessionId) {
       handlers.onError(
         new HarnessError(
@@ -165,6 +186,8 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       handlers,
       folder: new HarnessTurnFolder(runId),
       terminal: false,
+      accepted: Promise.resolve(),
+      ...(waits ? { messageId: waits } : {}),
     };
     this.runs.set(runId, active);
 
@@ -269,6 +292,52 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       this.finish(runId, active);
       active.controller.abort();
     }
+  }
+
+  /**
+   * Stop the turn of the run in flight and wait for its end.
+   * @summary Names the message of the turn, so another turn of the session is not stopped by mistake. The end
+   * comes by the stream that is still being read; the session is also asked, for a message that never got a turn
+   * and for a stream that dropped. A message that has not left yet is not sent. When the conversation is left
+   * meanwhile, the server is still asked.
+   * @return {Promise<void>} resolves once the turn does not run any more.
+   * @throws {HarnessError} when the server refuses or does not answer; the run goes on being read.
+   */
+  async stop(): Promise<void> {
+    const [entry] = [...this.runs].filter(([, run]) => !run.terminal);
+    if (!entry) return;
+    const [runId, active] = entry;
+    active.stopping = true;
+    if (!active.accepted) return this.settleStopped(runId, active);
+    try {
+      await answered(active.accepted);
+      if (active.terminal && !active.messageId) return;
+      await answered(this.api.cancelTurn(active.sessionId, undefined, active.messageId));
+      let over = 0;
+      while (!active.terminal) {
+        const { running, pendingMessages = [] } = (await answered(this.api.getSession(active.sessionId))) as {
+          running?: boolean;
+          pendingMessages?: string[];
+        };
+        const waiting = active.messageId ? pendingMessages.includes(active.messageId) : pendingMessages.length > 0;
+        // Twice in a row: the end may still be on its way in the stream.
+        over = running || waiting ? 0 : over + 1;
+        if (over > 1) return this.settleStopped(runId, active);
+        if (!active.terminal) await new Promise((resolve) => setTimeout(resolve, STOP_LOOK_MS));
+      }
+    } catch (error) {
+      active.stopping = false;
+      this.log.warn(`The server did not confirm the stop of session "${active.sessionId}"`, { error });
+      throw error;
+    }
+  }
+
+  /** Ends here a run that does not run in the server. */
+  private settleStopped(runId: string, active: ActiveHarnessRun): void {
+    if (active.terminal) return;
+    const envelope = active.folder.cancelEnvelope();
+    this.consume(active, { envelopes: [envelope], terminal: envelope });
+    this.finish(runId, active);
   }
 
   /**
@@ -377,8 +446,25 @@ function titleOf(message: string): string {
   return trimmed.length > 48 ? `${trimmed.slice(0, 47)}…` : trimmed;
 }
 
-/** Session of a descriptor, and the sequence its events come after (`-1` for all of them). */
-function targetOfDescriptor(descriptor: AgentChatRunDescriptor): { sessionId: string | null; after: number } {
+/** The answer of the server, or a rejection when it takes too long. */
+function answered<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new HarnessError("The server did not answer in time", "HarnessTimeoutError", 504)),
+      STOP_ANSWER_MS,
+    );
+  });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Session of a descriptor, the sequence its events come after (`-1` for all of them), and the accepted message
+ * whose turn is awaited, when it has not begun.
+ */
+function targetOfDescriptor(
+  descriptor: AgentChatRunDescriptor,
+): { sessionId: string | null; after: number; waits: string | null } {
   const params = new URL(descriptor.eventsUrl, "http://harness.local").searchParams;
-  return { sessionId: params.get("sessionId"), after: Number(params.get("after") ?? -1) };
+  return { sessionId: params.get("sessionId"), after: Number(params.get("after") ?? -1), waits: params.get("waits") };
 }
