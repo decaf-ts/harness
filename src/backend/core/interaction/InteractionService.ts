@@ -67,7 +67,9 @@ export interface InteractionServiceConfig {
   root?: string;
   alias?: string;
   watch?: boolean;
+  /** Wait limit for a question in milliseconds; `0` (default) means no limit. */
   questionTimeoutMs?: number;
+  /** Wait limit for an approval in milliseconds; `0` (default) means no limit. */
   approvalTimeoutMs?: number;
 }
 

@@ -45,7 +45,9 @@ function planFailure(code: PlanModeErrorCode | string, message: string): ToolOut
  * {@link PLAN_KEEP_PLANNING_LABEL}. Only a clean single `Approve` selection
  * leaves plan mode; anything else (keep planning, custom feedback alongside
  * approve, multiple selections) returns a `PLAN_REVISION_REQUESTED` failure so
- * the model revises and presents again.
+ * the model revises and presents again. A timeout or server stop returns
+ * `PLAN_REVIEW_INTERRUPTED` with its own text; a delegated sub-agent gets
+ * `DELEGATED_CALLER`.
  * @class ExitPlanModeTool
  * @category Plan
  * @extends {Tool}
