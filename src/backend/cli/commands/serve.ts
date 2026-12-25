@@ -86,6 +86,7 @@ function waitForShutdown(server: HarnessServer): Promise<void> {
     };
     process.once("SIGINT", () => void shutdown("SIGINT"));
     process.once("SIGTERM", () => void shutdown("SIGTERM"));
+    process.once("SIGHUP", () => void shutdown("SIGHUP"));
   });
 }
 

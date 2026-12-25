@@ -20,6 +20,7 @@ startHarnessServer()
     };
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);
+    process.on("SIGHUP", shutdown);
   })
   .catch((error) => {
     console.error(error);
