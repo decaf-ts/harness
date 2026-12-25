@@ -107,7 +107,9 @@ describe("harness server integration: a scaffolded plugin", () => {
       expect(result.updated).toEqual(kept);
       expect(result.removed).toEqual(["applied", 404, "rolled_back", "hi"]);
       expect(result.summary).toContain("there is no screen and no settings page");
-      expect(result.taken).toContain('already in use by @decaf-ts/harness-workspaces');
+      expect(result.taken).toBe(
+        '[CreatorPipelineError][400] The service key "harness-workspace-settings" is already in use by the harness; choose another package name'
+      );
       // A proposal that names itself `creator` gets no link.
       expect(result.proposal).toEqual(["applied", false]);
       expect(result.restored).toEqual([false, true, "hi"]);

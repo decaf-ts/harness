@@ -12,6 +12,7 @@ import {
 import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import {
+  CHAT_SKILL_SOURCE_PANEL,
   FAILING_FIXTURE,
   PLUGIN_FIXTURES_ROOT,
   libEventBus,
@@ -77,7 +78,11 @@ describe("harness server integration: plugin v2 activation-failure unwind", () =
       const catalog = (
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
-      report.assertToEqual([], catalog.panels, "no panel leaked after failure");
+      report.assertToEqual(
+        [CHAT_SKILL_SOURCE_PANEL],
+        catalog.panels,
+        "no panel leaked after failure; the locked chat plugin keeps its own"
+      );
       report.assertToEqual(
         ["workspaces"],
         catalog.pages.map((page) => page.id),
@@ -112,9 +117,9 @@ describe("harness server integration: plugin v2 activation-failure unwind", () =
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
       report.assertToEqual(
-        [],
+        [CHAT_SKILL_SOURCE_PANEL],
         afterRetry.panels,
-        "retry failure leaves no catalog entry"
+        "retry failure leaves no catalog entry; the locked chat plugin keeps its own"
       );
       report.assertToEqual(
         ["workspaces"],

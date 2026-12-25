@@ -21,6 +21,7 @@ import { bootHarnessFromLib } from "./terminal-server-support";
 import {
   CATALOG_FIXTURE,
   CATALOG_UPDATE_FIXTURE,
+  CHAT_SKILL_SOURCE_PANEL,
   PLUGIN_FIXTURES_ROOT,
   type CatalogBody,
   type ContributionChange,
@@ -227,7 +228,11 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         const afterDisable = (
           await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
         ).body;
-        report.assertToEqual([], afterDisable.panels, "panels unwound on disable");
+        report.assertToEqual(
+          [CHAT_SKILL_SOURCE_PANEL],
+          afterDisable.panels,
+          "panels unwound on disable; the locked chat plugin keeps its own"
+        );
         report.assertToEqual(
           ["workspaces"],
           afterDisable.pages.map((page) => page.id),
@@ -281,6 +286,11 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           (entry) => entry.id === "fixture-panel"
         );
         report.assertToBeDefined(restoredPanel, "panel restored after enable");
+        report.assertToEqual(
+          CHAT_SKILL_SOURCE_PANEL,
+          afterEnable.panels.find((entry) => entry.id === "skill.source"),
+          "the locked chat plugin keeps its skill source panel after enable"
+        );
         report.assertToBeGreaterThan(
           afterDisable.catalogRevision,
           afterEnable.catalogRevision,

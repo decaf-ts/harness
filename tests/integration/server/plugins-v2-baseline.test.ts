@@ -12,6 +12,7 @@ import {
 import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import {
+  CHAT_SKILL_SOURCE_PANEL,
   EXISTING_PLUGINS,
   MEMORY_PLUGIN,
   MODLENS_PLUGIN,
@@ -104,9 +105,14 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
 
       report.assertToBe(
-        7,
+        8,
         catalog.body.panels.length,
-        "files, gen-ui, memory, modlens, terminal and workflow are the only panel contributors"
+        "the six plugin panels plus the skill source of the locked chat plugin are the only panel contributors"
+      );
+      report.assertToEqual(
+        CHAT_SKILL_SOURCE_PANEL,
+        catalog.body.panels.find((entry) => entry.id === "skill.source"),
+        "the locked chat plugin keeps its skill source panel"
       );
 
       const filesPanel = catalog.body.panels.find(

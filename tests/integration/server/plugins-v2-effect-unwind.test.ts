@@ -13,6 +13,7 @@ import {
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import {
+  CHAT_SKILL_SOURCE_PANEL,
   EFFECT_FIXTURE,
   PLUGIN_FIXTURES_ROOT,
   libEventBus,
@@ -80,9 +81,9 @@ describe("harness server integration: plugin v2 effect unwind on disable", () =>
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
       report.assertToEqual(
-        [],
+        [CHAT_SKILL_SOURCE_PANEL],
         emptyCatalog.panels,
-        "catalog empty before the effect plugin activates"
+        "only the locked chat plugin panel is in the catalog before the effect plugin activates"
       );
 
       const enabled = await postJson(

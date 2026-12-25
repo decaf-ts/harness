@@ -17,6 +17,7 @@ import {
 } from "./server-support";
 import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { CHAT_SKILL_SOURCE_PANEL } from "./plugins-v2-support";
 import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-symmetry-ws-"));
@@ -513,7 +514,11 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           .sort(),
         "built-in command contributions remain"
       );
-      report.assertToEqual([], catalog.panels, "no panels remain");
+      report.assertToEqual(
+        [CHAT_SKILL_SOURCE_PANEL],
+        catalog.panels,
+        "only the panel of the locked chat plugin remains"
+      );
       report.assertToEqual(
         ["workspaces"],
         catalog.pages.map((page) => page.id),

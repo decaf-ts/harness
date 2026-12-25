@@ -57,6 +57,18 @@ export const LLM_PROVIDER_FIXTURE = "harness-llm-provider-fixture";
 /** Provider id contributed by the `@llmProvider` fixture. */
 export const LLM_PROVIDER_FIXTURE_ID = "fixture-contributed";
 
+/** The panel the locked chat plugin contributes to the catalog. */
+export const CHAT_SKILL_SOURCE_PANEL = {
+  id: "skill.source",
+  pluginId: "chat",
+  slot: "sidebar.right.pane.tab",
+  title: "Skill source preview",
+  description: "Shows the source of a skill opened from a skill chip in the chat.",
+  order: 40,
+  kind: "panel",
+  component: "ChatSkillSourcePanel",
+};
+
 export interface CatalogBody {
   catalogRevision: number;
   panels: Array<Record<string, any>>;
