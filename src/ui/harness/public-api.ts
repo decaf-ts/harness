@@ -2,6 +2,13 @@ export { HarnessShellComponent } from "./shell/harness-shell/harness-shell.compo
 export { HarnessRailComponent } from "./shell/harness-rail/harness-rail.component";
 export { HarnessBreadcrumbComponent } from "./shell/harness-breadcrumb/harness-breadcrumb.component";
 export { HarnessCommandPaletteComponent } from "./command-palette/harness-command-palette.component";
+export { HARNESS_LIVE_STREAMS } from "./live/live-streams";
+export type {
+  HarnessLiveHandle,
+  HarnessLiveSink,
+  HarnessLiveStreamLike,
+  HarnessLiveStreams,
+} from "./live/live-streams";
 export type {
   HarnessBreadcrumbItem,
   HarnessCommand,

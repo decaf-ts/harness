@@ -12,7 +12,7 @@ export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels"
 export { provideHarnessPlugins } from "./plugin/provide";
 export { DcfHarnessLiveService, LIVE_TRANSPORT } from "./services/live.service";
 export type { LiveHandle, LiveSink, LiveTransport } from "./services/live.service";
-export { DcfHarnessLiveStream } from "./services/live-stream";
+export { DcfHarnessLiveStream, liveStreamError } from "./services/live-stream";
 export {
   DcfHarnessNoticesService,
   applyPluginStatuses,

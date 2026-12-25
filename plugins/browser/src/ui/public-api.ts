@@ -22,6 +22,9 @@ export { browserPanelTheme } from "./components/panel/theme.js";
 export type { IBrowserPanelTheme } from "./components/panel/theme.js";
 export type { IBrowserFeed, IBrowserFeedHandlers, IHttpBrowserFeedOptions } from "./transport/feed.js";
 export { createHttpBrowserFeed, endSessionBrowser, hasSessionBrowser } from "./transport/feed.js";
+export { DcfHarnessBrowserViewStream } from "./transport/view.stream.js";
+export type { BrowserViewEvent } from "./transport/view.stream.js";
+export { DcfHarnessBrowserInstallStream } from "./transport/install.stream.js";
 export { createFrameDrawer, decodeBase64, decodeFrameEvent, encodeBase64, parseBinaryFrame } from "./helpers/frame-codec.js";
 export {
   addressValue,

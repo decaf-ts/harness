@@ -54,3 +54,21 @@ export abstract class DcfHarnessLiveStream<P = void, D = unknown> {
   /** Today's code of this stream, called as it is while `LIVE_TRANSPORT` is `"sse"`. */
   protected abstract openSse(params: P, sink: LiveSink<D>, signal: AbortSignal): void;
 }
+
+/**
+ * @description Turns a failed stream into a {@link HarnessError} carrying its HTTP status when known
+ * @param {unknown} error - the failure of today's reader.
+ * @param {number} [fallback] - status used when the failure carries none.
+ * @return {HarnessError} the error for the sink.
+ * @function liveStreamError
+ * @category Harness UI
+ */
+export function liveStreamError(error: unknown, fallback = 503): HarnessError {
+  if (error instanceof HarnessError) return error;
+  const status = (error as { status?: unknown } | null)?.status;
+  const code =
+    typeof status === "number" && status >= 400 && status <= 599 ? status : fallback;
+  const message =
+    error instanceof Error && error.message ? error.message : "The live stream failed";
+  return new HarnessError(message, "LiveStreamError", code);
+}

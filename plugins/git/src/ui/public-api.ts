@@ -8,6 +8,7 @@ export * from "../shared/index";
 export * from "./transport/git.transport";
 export * from "./transport/git.client";
 export * from "./transport/git-host";
+export { DcfHarnessGitChangesStream } from "./transport/stream";
 export { DcfHarnessGitCommitRowsComponent } from "./components/commit-rows/commit-rows.component";
 export * from "./helpers/diff-target";
 export * from "./helpers/session-operations";
