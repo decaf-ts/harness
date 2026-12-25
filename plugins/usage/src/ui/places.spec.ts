@@ -76,7 +76,8 @@ describe('the places of the usage', () => {
 
   beforeEach(() => {
     statuses = ['providers', 'usage'].map((id) => ({ id, name: `@decaf-ts/harness-${id}`, enabled: true }));
-    fetch.mockReset().mockImplementation(async () => new Response(JSON.stringify([ROW])));
+    // The notices service reads which plugins are on with `fetch`; the rest is what the calls cost.
+    fetch.mockReset().mockImplementation(async (url) => new Response(JSON.stringify(String(url).endsWith('/plugins') ? statuses : [ROW])));
     vi.stubGlobal('fetch', fetch);
     setup([
       provideRouter([
