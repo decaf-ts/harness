@@ -136,6 +136,8 @@ export interface GoalCommandGoals {
   pause(sessionId: string, ref: GoalRef, ...args: any[]): Promise<GoalView>;
   resume(sessionId: string, ref: GoalRef, ...args: any[]): Promise<GoalView>;
   clear(sessionId: string, ref: GoalRef, ...args: any[]): Promise<GoalRef>;
+  /** Recover a corrupt log with a clear tombstone when supported. */
+  clearCorrupt?(sessionId: string, ...args: any[]): Promise<GoalRef>;
 }
 
 /**
@@ -182,7 +184,8 @@ function callArgs(context: unknown): any[] {
  * checked before any mutation and one `user/message` composed by
  * `AttachmentService.composeUserMessage` is appended afterwards. A `GoalError`
  * other than a corrupt state becomes an error result without ids or revisions;
- * a corrupt state is rethrown.
+ * a corrupt state is rethrown, except `/goal clear`, which calls the optional
+ * `clearCorrupt` recovery when the goal surface provides it.
  * @param {GoalCommandDependencies} deps - goal, session and attachment collaborators.
  * @return {function(CommandInvocation): Promise<CommandResult>} the handler.
  * @function createGoalCommandHandler
@@ -240,7 +243,26 @@ export function createGoalCommandHandler(
       await deps.sessions.append(sessionId, "user/message", message, ...args);
     };
     try {
-      const current = await deps.goals.get(sessionId, ...args);
+      let current: GoalView | undefined;
+      let corruptCleared = false;
+      try {
+        current = await deps.goals.get(sessionId, ...args);
+      } catch (error: unknown) {
+        if (
+          command.kind === "clear" &&
+          error instanceof GoalError &&
+          error.reason === "GOAL_STATE_CORRUPT" &&
+          deps.goals.clearCorrupt
+        ) {
+          await deps.goals.clearCorrupt(sessionId, ...args);
+          corruptCleared = true;
+        } else {
+          throw error;
+        }
+      }
+      if (corruptCleared) {
+        return { kind: "success", text: "Goal cleared." };
+      }
       switch (command.kind) {
         case "show":
           return current === undefined

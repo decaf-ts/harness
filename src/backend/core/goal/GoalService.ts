@@ -20,6 +20,7 @@ import { renderGoalRoundPrompt } from "./prompt";
 import {
   foldGoal,
   goalChangeRef,
+  lastValidGoalState,
   registerGoalEventType,
   resolveTurnAuthority,
 } from "./state";
@@ -426,6 +427,51 @@ export class GoalService extends Service {
       operation: "clear" as const,
       cleared: tombstone,
       clearedAt: this.nextMutationTime(state),
+    };
+    await this.appendChange(sessionId, change, ...args);
+    await this.refold(sessionId, ...args);
+    this.setActivation(sessionId, "disarmed");
+    this.emitChanged(sessionId, "clear", tombstone, undefined, ...args);
+    return { ...tombstone };
+  }
+
+  /**
+   * Clear an already corrupt goal log with a recovery tombstone.
+   *
+   * Appends one durable `clear` event advancing the last valid goal revision;
+   * replay skips the corrupt tail up to that tombstone, so `/goal clear` and a
+   * new goal work again without deleting any event of the log.
+   *
+   * @param {string} sessionId - the session whose corrupt goal to clear.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<GoalRef>} the tombstone ref of the cleared goal.
+   * @throws {GoalError} `GOAL_STATE_CORRUPT` when no valid goal precedes the corruption.
+   * @method
+   * @memberOf GoalService
+   */
+  async clearCorrupt(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<GoalRef> {
+    this.assertSessionId(sessionId);
+    const events = await this.history(sessionId, ...args);
+    const last = lastValidGoalState(events);
+    if (!last) {
+      throw new GoalError(
+        "goal replay has no valid state to clear",
+        "GOAL_STATE_CORRUPT"
+      );
+    }
+    const tombstone: GoalRef = {
+      id: last.goal.id,
+      revision: last.goal.revision + 1,
+    };
+    const change = {
+      kind: "goal/change" as const,
+      version: GOAL_CHANGE_VERSION,
+      operation: "clear" as const,
+      cleared: tombstone,
+      clearedAt: Math.max(Date.now(), last.updatedAt),
     };
     await this.appendChange(sessionId, change, ...args);
     await this.refold(sessionId, ...args);

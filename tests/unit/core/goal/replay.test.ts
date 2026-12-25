@@ -213,6 +213,74 @@ describe("unit: goal replay from the durable session log", () => {
   );
 
   void itReportsOnFailure(
+    "clears a corrupt goal with a recovery tombstone and permits a fresh goal without deleting events",
+    async () => {
+      const report = newReport();
+      const created = await h.goals.create(h.sessionId, {
+        objective: "will be cleared after corruption",
+        maxGoalRounds: 4,
+      });
+      const healthy = await h.goals.get(h.sessionId);
+      const corrupt = snapshotChange(
+        "pause",
+        {
+          id: created.id,
+          revision: created.revision + 2,
+          objective: created.objective,
+          phase: "paused",
+          maxGoalRounds: created.maxGoalRounds,
+        },
+        healthy?.roundsStarted ?? 0,
+        healthy?.createdAt ?? 1,
+        healthy?.updatedAt ?? 1
+      );
+      await h.sessions.append(h.sessionId, "goal/change", { ...corrupt });
+      const beforeClear = await h.sessions.history(h.sessionId);
+      const corruptError = await captureError(() => h.goals.get(h.sessionId));
+      report.assertToBe(
+        "GOAL_STATE_CORRUPT",
+        corruptError?.reason,
+        "get surfaces corrupt log before clear"
+      );
+
+      const tombstone = await h.goals.clearCorrupt(h.sessionId);
+      report.assertToBe(created.id, tombstone.id, "recovery tombstone id");
+      report.assertToBe(
+        created.revision + 1,
+        tombstone.revision,
+        "recovery tombstone advances the last valid revision"
+      );
+      const afterClear = await h.sessions.history(h.sessionId);
+      report.assertToBe(
+        beforeClear.length + 1,
+        afterClear.length,
+        "only one event was appended"
+      );
+      report.assertToEqual(
+        beforeClear.map((event) => event.id),
+        afterClear.slice(0, beforeClear.length).map((event) => event.id),
+        "no earlier event was deleted"
+      );
+      report.assertToBe(undefined, await h.goals.get(h.sessionId), "cleared goal");
+
+      const fresh = await h.goals.create(h.sessionId, {
+        objective: "fresh after clear",
+      });
+      report.assertToBe("active", fresh.phase, "fresh goal works");
+      report.assertToBe("armed", fresh.activation, "fresh goal armed");
+      report.assertToBe(
+        true,
+        fresh.id !== created.id,
+        "fresh goal uses a new id"
+      );
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { tombstone, fresh },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
     "rejects a durably appended malformed change without exposing partial state",
     async () => {
       const report = newReport();

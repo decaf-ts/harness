@@ -92,6 +92,7 @@ function goalDependencies(current?: GoalView) {
       id: ref.id,
       revision: ref.revision + 1,
     })),
+    clearCorrupt: vi.fn(async () => ({ id: "goal-1", revision: 3 })),
   };
   return { goals, goal };
 }
@@ -207,6 +208,14 @@ describe("built-in first-party commands (unit)", () => {
     await expect(
       createGoalCommandHandler({ goals: corrupt.goals })(invocation(" pause"))
     ).rejects.toBe(corruptError);
+
+    const recoverable = goalDependencies(goalView());
+    recoverable.goals.get.mockRejectedValueOnce(corruptError);
+    const recovered = await createGoalCommandHandler({
+      goals: recoverable.goals,
+    })(invocation(" clear"));
+    expect(recovered).toEqual({ kind: "success", text: "Goal cleared." });
+    expect(recoverable.goals.clearCorrupt).toHaveBeenCalledWith("session-1");
   });
 
   it("C26 goal attachments become one user followup only on create or edit", async () => {

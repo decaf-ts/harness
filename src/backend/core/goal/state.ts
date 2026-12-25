@@ -12,6 +12,7 @@ import {
   type GoalMessageSource,
   type GoalOperation,
   type GoalPhase,
+  type GoalProjection,
   type GoalRef,
   type GoalSnapshot,
   type GoalTurnAuthority,
@@ -253,6 +254,40 @@ export function goalMessageSource(
   };
 }
 
+function recoveryClearFor(
+  state: GoalFoldState,
+  event: Pick<SessionEvent, "type" | "payload">
+): GoalChange | undefined {
+  if (event.type !== GOAL_CHANGE_EVENT) return undefined;
+  let change: GoalChange | undefined;
+  try {
+    change = decodeGoalChange(event.payload);
+  } catch {
+    return undefined;
+  }
+  const current = state.goal;
+  if (
+    change?.operation !== "clear" ||
+    current === undefined ||
+    state.updatedAt === undefined ||
+    change.cleared.id !== current.id ||
+    change.cleared.revision !== current.revision + 1 ||
+    change.clearedAt < state.updatedAt
+  ) {
+    return undefined;
+  }
+  return change;
+}
+
+function applyRecoveryClear(state: GoalFoldState, change: GoalChange): void {
+  if (change.operation !== "clear") return;
+  state.goal = undefined;
+  state.roundsStarted = 0;
+  state.createdAt = undefined;
+  state.updatedAt = undefined;
+  state.lastRef = { ...change.cleared };
+}
+
 function requireNextRevision(
   current: GoalSnapshot,
   next: GoalRef,
@@ -446,7 +481,23 @@ export function foldGoal(
   events: readonly Pick<SessionEvent, "type" | "payload">[]
 ): FoldedGoal {
   const state = emptyGoalFoldState();
-  for (const event of events) applyGoalEvent(state, event);
+  let corruption: unknown;
+  for (const event of events) {
+    if (corruption !== undefined) {
+      const change = recoveryClearFor(state, event);
+      if (change !== undefined) {
+        applyRecoveryClear(state, change);
+        corruption = undefined;
+      }
+      continue;
+    }
+    try {
+      applyGoalEvent(state, event);
+    } catch (error: unknown) {
+      corruption = error;
+    }
+  }
+  if (corruption !== undefined) throw corruption;
   return {
     ...(state.goal === undefined ? {} : { goal: { ...state.goal } }),
     roundsStarted: state.roundsStarted,
@@ -454,6 +505,40 @@ export function foldGoal(
     ...(state.updatedAt === undefined ? {} : { updatedAt: state.updatedAt }),
     ...(state.lastRef === undefined ? {} : { lastRef: { ...state.lastRef } }),
   };
+}
+
+/**
+ * Return the last valid goal projection before the first corrupt event.
+ *
+ * A clear tombstone matching this state is the recovery marker `/goal clear`
+ * appends to make a corrupt log usable again without deleting any event.
+ *
+ * @param {Object[]} events - durable events in order.
+ * @return {Object|undefined} the last valid projection, or undefined when no goal was current.
+ */
+export function lastValidGoalState(
+  events: readonly Pick<SessionEvent, "type" | "payload">[]
+): GoalProjection | undefined {
+  const state = emptyGoalFoldState();
+  let last: GoalProjection | undefined;
+  for (const event of events) {
+    try {
+      applyGoalEvent(state, event);
+    } catch {
+      break;
+    }
+    if (state.goal && state.createdAt !== undefined && state.updatedAt !== undefined) {
+      last = {
+        goal: { ...state.goal },
+        roundsStarted: state.roundsStarted,
+        createdAt: state.createdAt,
+        updatedAt: state.updatedAt,
+      };
+    } else {
+      last = undefined;
+    }
+  }
+  return last;
 }
 
 /**
