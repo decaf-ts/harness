@@ -68,6 +68,15 @@ File-watch hot reload is available but **off by default**. Set
 per-plugin lifecycle lock. A watcher reload failure is recorded on the plugin
 status without stopping the server.
 
+Before unwinding a running plugin, `PluginLoaderService.reload()` computes the
+plugin's source-tree digest under the same lifecycle lock and compares it with
+the digest recorded for the last reload attempt (seeded when the module
+snapshot is resolved and cleared when the plugin's module snapshots are
+removed). If the digest is unchanged, the current
+plugin status is returned with no teardown or reactivation; a changed or
+uncomputable digest records the new attempt and runs the full unwind,
+re-resolve, re-activate, and smoke-verify path.
+
 ### Configuration is boot-time from env; runtime via config updates
 
 Environment variables (mode, roots, enabled/disabled, registries, watcher,

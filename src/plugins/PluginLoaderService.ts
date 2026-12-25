@@ -358,10 +358,25 @@ interface ResolvedModules {
   previousSnapshotRoot?: string;
 }
 
+/**
+ * @description Cached module snapshot metadata for one plugin
+ * @summary `digest` is the versioned snapshot key derived from the plugin
+ * source digest and the active resolution mode. `sourceDigest` is the pure
+ * source-tree digest computed before snapshot rewriting; it lets
+ * {@link PluginLoaderService.reload} detect unchanged on-disk plugin sources.
+ * @interface ModuleSnapshot
+ * @category Plugins
+ */
 interface ModuleSnapshot {
+  /** Versioned snapshot cache directory for the plugin. */
   root: string;
+  /** Snapshot key combining the source digest with the resolution mode. */
   digest: string;
+  /** Source-tree digest captured when the module snapshot was prepared. */
+  sourceDigest: string;
+  /** Per-plugin module cache root that contains `root`. */
   cacheRoot: string;
+  /** Importable package root inside the snapshot with rewritten imports. */
   packageRoot: string;
 }
 
@@ -1678,6 +1693,14 @@ export class PluginLoaderService extends Service {
   private readonly loader = new ObjectLoader({ family: "generic" });
   private readonly installed = new Map<string, LoadedPlugin>();
   private readonly moduleSnapshots = new Map<string, ModuleSnapshot>();
+  /**
+   * Last reload-attempt source digest per plugin package name. Seeded when a
+   * module snapshot is resolved (and restored on snapshot paths) and cleared
+   * in `removeModuleSnapshots`, so `reload()` can skip teardown and
+   * reactivation when the plugin source tree has not changed since the last
+   * reload attempt.
+   */
+  private readonly reloadDigests = new Map<string, string>();
   private readonly installSources = new Map<string, string>();
   private readonly uninstalledNames = new Set<string>();
   private contributions = new ContributionRegistry();
@@ -4014,14 +4037,20 @@ export class PluginLoaderService extends Service {
    * @description Live-reloads one plugin from its current on-disk source
    * @summary For a disabled plugin the cached resolved modules are dropped so
    * the next `enable()` resolves a fresh versioned snapshot without activating
-   * anything. For an enabled plugin the loader unwinds the current runtime,
-   * re-discovers package metadata, re-resolves the module graph from a fresh
-   * content-digest snapshot, re-activates it, and smoke-verifies the result.
-   * When any step fails the previously active modules and module snapshot are
-   * restored and re-activated so the old runtime keeps working, while the
-   * returned status records `error`, `requiresRestart: true`, and
-   * `restartReason` instead of throwing. Runs under the per-plugin lifecycle
-   * lock so watcher reloads serialize with enable/disable/update.
+   * anything. For an enabled plugin the source-tree digest is computed under
+   * the per-plugin lifecycle lock; when it matches the last recorded reload
+   * digest for the plugin, the current status is returned via `toStatus(entry)`
+   * with no runtime teardown or reactivation. When the source digest changed
+   * (or cannot be computed) the digest is recorded as the last reload attempt
+   * and the loader unwinds the current runtime, re-discovers package metadata,
+   * re-resolves the module graph from a fresh content-digest snapshot,
+   * re-activates it, and smoke-verifies the result. When any step fails the
+   * previously active modules and module snapshot are restored and
+   * re-activated so the old runtime keeps working, while the returned status
+   * records `error`, `requiresRestart: true`, and `restartReason` instead of
+   * throwing; restore and logging behavior is unchanged. Runs under the
+   * per-plugin lifecycle lock so watcher reloads serialize with
+   * enable/disable/update.
    * @param {string} name - the plugin package name.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<PluginStatus>} the reloaded (or restored) plugin status.
@@ -4057,6 +4086,19 @@ export class PluginLoaderService extends Service {
         });
         return this.toStatus(entry);
       }
+      let sourceDigest: string | undefined;
+      try {
+        sourceDigest = await this.digestPackageTree(entry.plugin.directory);
+      } catch {
+        sourceDigest = undefined;
+      }
+      if (
+        sourceDigest &&
+        this.reloadDigests.get(name) === sourceDigest
+      ) {
+        return this.toStatus(entry);
+      }
+      if (sourceDigest) this.reloadDigests.set(name, sourceDigest);
       const previousPlugin = entry.plugin;
       const previousModules: CachedPluginModules = {
         bundles: entry.bundles,
@@ -5848,7 +5890,13 @@ export class PluginLoaderService extends Service {
           snapshotRoot,
         });
         registerSnapshotResolutionRoot(packageRoot, sourceRoot);
-        return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+        return {
+          root: snapshotRoot,
+          digest,
+          sourceDigest,
+          cacheRoot,
+          packageRoot,
+        };
       }
     } catch {
       // No ready marker yet; materialize the snapshot below.
@@ -5903,7 +5951,13 @@ export class PluginLoaderService extends Service {
               { digest, snapshotRoot }
             );
             registerSnapshotResolutionRoot(packageRoot, sourceRoot);
-            return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+            return {
+              root: snapshotRoot,
+              digest,
+              sourceDigest,
+              cacheRoot,
+              packageRoot,
+            };
           }
         } catch {
           // Re-throw the original rename failure below.
@@ -5915,7 +5969,13 @@ export class PluginLoaderService extends Service {
         snapshotRoot,
       });
       registerSnapshotResolutionRoot(packageRoot, sourceRoot);
-      return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+      return {
+        root: snapshotRoot,
+        digest,
+        sourceDigest,
+        cacheRoot,
+        packageRoot,
+      };
     } catch (error: unknown) {
       await rm(staging, { recursive: true, force: true }).catch(
         () => undefined
@@ -5970,6 +6030,15 @@ export class PluginLoaderService extends Service {
     });
   }
 
+  /**
+   * @description Removes the cached module snapshots for one plugin
+   * @summary Deletes the plugin's `moduleSnapshots` entry and its
+   * `reloadDigests` guard so a later resolve/reload recomputes and records a
+   * fresh source digest, then removes the per-plugin snapshot cache directory.
+   * @param {string} name - the plugin package name.
+   * @param {object} log - logger used for debug and warning diagnostics.
+   * @return {Promise<void>} resolves after the snapshot cache cleanup attempt.
+   */
   private async removeModuleSnapshots(
     name: string,
     log: {
@@ -5978,6 +6047,7 @@ export class PluginLoaderService extends Service {
     }
   ): Promise<void> {
     this.moduleSnapshots.delete(name);
+    this.reloadDigests.delete(name);
     const cacheRootBase = join(this.installRoot(), MODULE_CACHE_DIR);
     const cacheRoot = join(cacheRootBase, safeToken(name));
     if (!isInsideRoot(cacheRootBase, cacheRoot)) return;
@@ -5993,6 +6063,17 @@ export class PluginLoaderService extends Service {
       });
   }
 
+  /**
+   * @description Resolves one plugin's bundles and contributions from a content-digest snapshot
+   * @summary Materializes or reuses the plugin's versioned module snapshot,
+   * imports the declared entry modules, and collects bundles, contributions,
+   * definitions, and LLM providers. On success it records the snapshot in
+   * `moduleSnapshots` and seeds `reloadDigests` with the snapshot's
+   * `sourceDigest` so a subsequent `reload()` can skip unchanged sources.
+   * @param {InstalledPlugin} plugin - the installed plugin to resolve.
+   * @param {object} log - logger used for info and debug diagnostics.
+   * @return {Promise<ResolvedModules>} the resolved modules and snapshot metadata.
+   */
   private async resolveModules(
     plugin: InstalledPlugin,
     log: {
@@ -6108,9 +6189,11 @@ export class PluginLoaderService extends Service {
     this.moduleSnapshots.set(plugin.name, {
       root: cacheSnapshotRoot,
       digest: snapshot.digest,
+      sourceDigest: snapshot.sourceDigest,
       cacheRoot: snapshot.cacheRoot,
       packageRoot: snapshotRoot,
     });
+    this.reloadDigests.set(plugin.name, snapshot.sourceDigest);
     return result;
   }
 
