@@ -138,6 +138,16 @@ describe("skill library", () => {
     expect(existsSync(join(library(), "secret"))).toBe(false);
   });
 
+  it("refuses the import folder itself as a skill source", async () => {
+    writeSkill(claude(), "inside");
+    const results = await importSkills("copy", [{ path: claude(), harnessId: "claude-code" }]);
+
+    expect(results.map((r) => [r.name, r.status, r.reason])).toEqual([
+      ["skills", "failed", "pathOutsideAllowed"],
+    ]);
+    expect(existsSync(join(library(), "skills"))).toBe(false);
+  });
+
   it("re-copies from the source on refresh and keeps the copy when the source is gone", async () => {
     const source = writeSkill(claude(), "copied");
     await importSkills("copy", [{ path: source }]);

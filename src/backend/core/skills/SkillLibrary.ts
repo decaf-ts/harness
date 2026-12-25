@@ -92,13 +92,13 @@ async function entriesOf(dir: string) {
   return readdir(dir, { withFileTypes: true }).catch(() => []);
 }
 
-/** Whether `path` resolves inside one of the real directories `bases`. */
+/** Whether `path` resolves inside one of the real directories `bases`, not the folder itself. */
 async function resolvesInside(
   path: string,
   bases: ReadonlyArray<string | undefined>
 ): Promise<boolean> {
   const real = await realpath(path).catch(() => undefined);
-  return !!real && bases.some((base) => base && isPathInside(base, real));
+  return !!real && bases.some((base) => !!base && base !== real && isPathInside(base, real));
 }
 
 /** Real paths of the other agents' skill directories that exist. */
