@@ -245,7 +245,8 @@ describe('DcfHarnessChatAtFileController', () => {
     expect(rows.join(' ')).toContain('my docs');
     chat.key('Tab');
     await chat.flush();
-    expect(chat.textarea().value).toBe('@"my docs/"');
+    expect(chat.textarea().value).toBe('@"my docs/');
+    expect(picker()).not.toBeNull();
     chat.type('@"my docs/" @space');
     await chat.flush();
     await chat.flush();
@@ -276,6 +277,36 @@ describe('DcfHarnessChatAtFileController', () => {
     expect(tab.defaultPrevented).toBe(true);
     resolveIndex({ files: [], truncated: false });
     await chat.flush();
+  });
+
+  it('keeps the menu open while typing inside a drilled folder with a space and closes the quote on the pick', async () => {
+    chat.host.loadFileIndex.mockResolvedValue({
+      files: [
+        { relative: 'my docs', kind: 'dir', name: 'my docs' },
+        { relative: 'my docs/plan.md', kind: 'file', name: 'plan.md' },
+      ],
+      truncated: false,
+    });
+    chat.type('@my');
+    await chat.flush();
+    await chat.flush();
+    expect(selected()).toMatch(/^my docs/);
+    chat.key('Tab');
+    await chat.flush();
+    await chat.flush();
+    expect(chat.textarea().value).toBe('@"my docs/');
+    expect(picker()).not.toBeNull();
+
+    chat.type('@"my docs/pl');
+    await chat.flush();
+    await chat.flush();
+    expect(picker()).not.toBeNull();
+    expect(selected()).toMatch(/^plan\.md/);
+    chat.key('Enter');
+    await vi.waitFor(async () => {
+      await chat.flush();
+      expect(chat.textarea().value).toBe('@"my docs/plan.md" ');
+    });
   });
 
   it('clears the active @ token when the picker is dismissed, so arrows and Enter work again', async () => {

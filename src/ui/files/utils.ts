@@ -55,7 +55,8 @@ function mentionPath(raw: string): string | null {
 /**
  * @description Spell one workspace-relative path as an `@path` mention
  * @summary Paths with whitespace or `@` are quoted as `@"..."`; a folder keeps its trailing
- * slash inside the quote.
+ * slash inside the quote. Folder drilling uses {@link mentionDrillToken} instead, which leaves
+ * the quote open until a candidate is picked.
  * @param {string} relative - workspace-relative path.
  * @param {"file" | "dir"} [kind="file"] - whether the path is a folder.
  * @returns {string} the mention spelling, without a trailing space.
@@ -72,6 +73,28 @@ export function mentionToken(relative: string, kind: 'file' | 'dir' = 'file'): s
   const path = relative.replace(/\/+$/, '');
   const target = kind === 'dir' ? `${path}/` : path;
   return /[\s@]/u.test(target) ? `@"${target}"` : `@${target}`;
+}
+
+/**
+ * @description Spell a folder as an open quoted `@` mention while drilling into it
+ * @summary A folder whose path has whitespace or `@` keeps the quote open (`@"my docs/`)
+ * while the user types inside it, so the query stays active; the closing quote is added
+ * only when a candidate is picked through {@link mentionToken}.
+ * @param {string} relative - workspace-relative folder path.
+ * @returns {string} the drill spelling, without a trailing space.
+ * @function mentionDrillToken
+ * @memberOf module:harness-ui/files
+ * @example
+ * ```typescript
+ * import { mentionDrillToken } from "@harness/files";
+ *
+ * console.log(mentionDrillToken("my docs")); // '@"my docs/'
+ * ```
+ */
+export function mentionDrillToken(relative: string): string {
+  const path = relative.replace(/\/+$/, '');
+  const target = `${path}/`;
+  return /[\s@]/u.test(target) ? `@"${target}` : `@${target}`;
 }
 
 /**

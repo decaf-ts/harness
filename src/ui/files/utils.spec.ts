@@ -11,6 +11,7 @@ import {
   ignoreRuleKey,
   insertReference,
   mentionToken,
+  mentionDrillToken,
   isProtectedMentionToken,
   protectPastedMentions,
   rankEntries,
@@ -132,6 +133,21 @@ describe('at-file utils', () => {
     expect(insertReference('hi @sr', query, 'my docs', 'dir')).toEqual({
       text: 'hi @"my docs/" ',
       caret: 15,
+    });
+  });
+
+  it('keeps the quote open while drilling into a folder with a space', () => {
+    expect(mentionDrillToken('src')).toBe('@src/');
+    expect(mentionDrillToken('my docs')).toBe('@"my docs/');
+    expect(activeAtQuery('@"my docs/')).toEqual({
+      query: 'my docs/',
+      start: 0,
+      end: 10,
+    });
+    expect(activeAtQuery('@"my docs/pl')).toEqual({
+      query: 'my docs/pl',
+      start: 0,
+      end: 12,
     });
   });
 

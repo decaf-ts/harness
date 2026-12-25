@@ -8,6 +8,7 @@ import {
   MAX_CANDIDATES,
   activeAtQuery,
   candidateRows,
+  mentionDrillToken,
   mentionToken,
   protectPastedMentions,
   rankEntries,
@@ -144,7 +145,7 @@ export class DcfHarnessChatAtFileController {
     const token =
       activeAtQuery(text, caret) ?? activeAtQuery(text, text.length);
     if (!token) return;
-    const replacement = mentionToken(candidate.relative, "dir");
+    const replacement = mentionDrillToken(candidate.relative);
     const nextCaret = token.start + replacement.length;
     if (!textarea) {
       const next =
