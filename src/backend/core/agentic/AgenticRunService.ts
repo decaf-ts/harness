@@ -736,6 +736,26 @@ export class AgenticRunService extends Service {
     runId: string,
     ...args: MaybeContextualArg<any>
   ): Observable<AgenticRunEventFrame> {
+    return this.streamFrom(runId, undefined, ...args);
+  }
+
+  /**
+   * @description Stream a run's transcript from an exclusive event order
+   * @summary Same frames as {@link AgenticRunService#stream}, with the present
+   * state frame first and only persisted or live events whose `seq` is greater
+   * than `after`; a reopening page does not receive the history it already has.
+   * @param {string} runId - the run id to stream.
+   * @param {number} [after] - exclusive lower bound; omitted returns all.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Observable<AgenticRunEventFrame>} a hot observable of event frames.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  streamFrom(
+    runId: string,
+    after: number | undefined,
+    ...args: MaybeContextualArg<any>[]
+  ): Observable<AgenticRunEventFrame> {
     const id = requiredText(runId, "runId", 200);
     return new Observable<AgenticRunEventFrame>((subscriber) => {
       const meta = new Map<string, AgenticSessionMeta>();
@@ -755,7 +775,9 @@ export class AgenticRunService extends Service {
         if (closed || completed) return;
         if (seen.has(event.id)) return;
         seen.add(event.id);
-        subscriber.next(frameOf(id, event, info));
+        const frame = frameOf(id, event, info);
+        if (after !== undefined && typeof frame.seq === "number" && frame.seq <= after) return;
+        subscriber.next(frame);
         if (event.type === AGENTIC_RUN_END_EVENT) finish();
       };
 

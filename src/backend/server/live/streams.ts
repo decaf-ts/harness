@@ -72,8 +72,11 @@ export class WorkflowRunStream extends LiveStream<{ runId: string }, WorkflowRun
   readonly name = "workflow.run";
   override readonly description = "Live events of a workflow run as its blocks advance.";
 
-  params(raw: unknown): { runId: string } {
-    return { runId: requiredText(raw, "runId") };
+  async params(raw: unknown): Promise<{ runId: string }> {
+    const runId = requiredText(raw, "runId");
+    const service = Service.get<WorkflowService>("harness-workflows");
+    await service.getRun(runId);
+    return { runId };
   }
 
   connect(
@@ -102,13 +105,16 @@ export class AgenticRunStream extends LiveStream<{ runId: string }, AgenticRunEv
   readonly name = "agentic.run";
   override readonly description = "Live transcript and status of an agentic team run.";
 
-  params(raw: unknown): { runId: string } {
-    return { runId: requiredText(raw, "runId") };
+  async params(raw: unknown): Promise<{ runId: string }> {
+    const runId = requiredText(raw, "runId");
+    const service = Service.get<AgenticRunService>("harness-agentic-runs");
+    await service.get(runId);
+    return { runId };
   }
 
   connect({ runId }: { runId: string }, link: LiveLink<AgenticRunEventFrame>, ...args: unknown[]): () => void {
     const service = Service.get<AgenticRunService>("harness-agentic-runs");
-    const source = service.stream(runId, ...(args as any[]));
+    const source = service.streamFrom(runId, link.after, ...(args as any[]));
     return this.follow(messagesOf(source, (frame) => frame.type), link);
   }
 
