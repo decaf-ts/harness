@@ -56,7 +56,7 @@ import { distinctLabels, KIT_SERIES, markColors, paintRows, seriesRows } from '.
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
 import { type GenuiBlockState } from '../../helpers/render-context';
 import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
-import { type GenuiChartDatum, type GenuiComputedRef, type GenuiNode, type GenuiQuizOption, type TableCellType } from '../../helpers/types';
+import { type GenuiChartDatum, type GenuiComputedRef, type GenuiNode, type GenuiQuizOption, type GenuiTable } from '../../helpers/types';
 import { DcfHarnessGenUiDiagramComponent } from '../diagram/diagram.component';
 import { DcfHarnessGenUiFileTreeComponent } from '../file-tree/file-tree.component';
 import { DcfHarnessGenUiIconComponent } from '../icon/icon.component';
@@ -1326,21 +1326,44 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   }
 
   /**
+   * @description Whether a table column aligns to the right
+   * @summary The one alignment rule shared by the header, the values and the
+   * total row. A declared `num` or `delta` column is numeric; every other
+   * declared type (`text`, `badge`, `bar`, `ring`, `spark`, `index`, `group`)
+   * stays left-aligned. A column with no declared type is numeric when it has
+   * at least one non-empty value and every non-empty value is numeric; the
+   * decision is taken once for the whole column, never per cell.
+   * @param {GenuiNode} node The table node.
+   * @param {number} column Column index.
+   * @returns {boolean} `true` when the column's header, values and total align right.
+   */
+  tableColumnNum(node: GenuiNode, column: number): boolean {
+    const type = (node as GenuiTable).types?.[column];
+    if (type === 'num' || type === 'delta') return true;
+    if (type !== undefined) return false;
+    const values = this.allTableRows(node)
+      .map((row) => row[column])
+      .filter((cell) => this.cellText(cell).trim() !== '');
+    return values.length > 0 && values.every((cell) => this.state().numericCell(cell) !== undefined);
+  }
+
+  /**
    * @description Compute the Tailwind classes for a typed table cell
-   * @param {TableCellType|undefined} type Declared column type.
+   * @param {GenuiNode} node The table node.
+   * @param {number} column Column index.
    * @param {unknown} cell The cell value.
    * @returns {string} The composed cell classes.
    */
-  tableCellClass(type: TableCellType | undefined, cell: unknown): string {
-    const numeric = this.state().numericCell(cell);
+  tableCellClass(node: GenuiNode, column: number, cell: unknown): string {
+    const type = (node as GenuiTable).types?.[column];
     if (type === 'delta') {
+      const numeric = this.state().numericCell(cell);
       return numeric !== undefined && numeric < 0
         ? this.theme.tableCellDeltaNegative
         : this.theme.tableCellDelta;
     }
     if (type === 'badge') return this.theme.tableCellBadge;
-    const isNum = type === 'num' || (type === undefined && numeric !== undefined);
-    return isNum ? this.theme.tableCellNum : this.theme.tableCellLeft;
+    return this.tableColumnNum(node, column) ? this.theme.tableCellNum : this.theme.tableCellLeft;
   }
 
   /**

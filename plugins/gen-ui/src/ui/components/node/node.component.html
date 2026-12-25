@@ -268,7 +268,7 @@
                 <thead>
                   <tr>
                     @for (column of n().columns; track $index) {
-                      <th [class]="theme.tableHeaderCell" scope="col">{{ column }}</th>
+                      <th [class]="tableColumnNum(node(), $index) ? theme.tableHeaderCellNum : theme.tableHeaderCell" scope="col">{{ column }}</th>
                     }
                   </tr>
                 </thead>
@@ -276,7 +276,7 @@
                   @for (row of tableRows(node()); track $index) {
                     <tr class="hover:bg-gray-50 dark:hover:bg-white/5">
                       @for (cell of row; track $index) {
-                        <td [class]="tableCellClass(n().types ? n().types[$index] : undefined, cell)">
+                        <td [class]="tableCellClass(node(), $index, cell)">
                           @switch (n().types ? n().types[$index] : undefined) {
                             @case ("bar") {
                               <span [class]="theme.meter"><span [class]="theme.meterFill" [ngStyle]="{ width: cellBar(cell) + '%' }"></span></span>
@@ -305,7 +305,7 @@
                   <tfoot>
                     <tr>
                       @for (column of n().columns; track $index) {
-                        <td [class]="theme.tableFootCell">{{ $index === 0 ? t("table.total") : tableTotal(node(), $index) }}</td>
+                        <td [class]="tableColumnNum(node(), $index) ? theme.tableFootCellNum : theme.tableFootCell">{{ $index === 0 ? t("table.total") : tableTotal(node(), $index) }}</td>
                       }
                     </tr>
                   </tfoot>

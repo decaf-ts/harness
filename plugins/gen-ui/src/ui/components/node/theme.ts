@@ -139,8 +139,10 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} tableCellDelta - Right-aligned delta cell.
  * @property {string} tableCellDeltaNegative - Right-aligned negative delta cell.
  * @property {string} tableCellBadge - Compact badge cell.
- * @property {string} tableHeaderCell - Table header cell.
- * @property {string} tableFootCell - Table footer cell.
+ * @property {string} tableHeaderCell - Left-aligned table header cell.
+ * @property {string} tableHeaderCellNum - Right-aligned table header cell of a numeric column.
+ * @property {string} tableFootCell - Left-aligned table footer cell.
+ * @property {string} tableFootCellNum - Right-aligned table footer cell of a numeric column.
  * @property {string} meter - Inline meter track.
  * @property {string} meterFill - Inline meter fill.
  * @property {string} ring - Inline ring value.
@@ -282,7 +284,9 @@ export interface IGenuiNodeTheme {
   readonly tableCellDeltaNegative: string;
   readonly tableCellBadge: string;
   readonly tableHeaderCell: string;
+  readonly tableHeaderCellNum: string;
   readonly tableFootCell: string;
+  readonly tableFootCellNum: string;
   readonly meter: string;
   readonly meterFill: string;
   readonly ring: string;
@@ -480,7 +484,9 @@ export const genuiNodeTheme = {
   tableCellDeltaNegative: `${TABLE_CELL_BASE} text-right text-error-700 dark:text-error-400`,
   tableCellBadge: `${TABLE_CELL_BASE} text-left text-xs`,
   tableHeaderCell: `${TABLE_CELL_BASE} text-left`,
+  tableHeaderCellNum: `${TABLE_CELL_BASE} text-right`,
   tableFootCell: `${TABLE_CELL_BASE} text-left font-semibold`,
+  tableFootCellNum: `${TABLE_CELL_BASE} text-right font-semibold`,
   meter:
     'inline-block h-[0.4rem] w-16 overflow-hidden rounded-full bg-gray-200 align-middle dark:bg-gray-700',
   meterFill: 'block h-full bg-secondary-light-500 dark:bg-secondary-light-400',

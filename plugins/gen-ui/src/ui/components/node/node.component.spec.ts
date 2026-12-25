@@ -404,6 +404,55 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect(root.querySelector(hand), hand).toBeNull();
   });
 
+  it('aligns header, values and total of a numeric column to the same right edge', () => {
+    const table = {
+      type: 'table',
+      columns: ['Product', 'Qty', 'Rate', 'Units', 'Note'],
+      types: ['text', 'num', 'delta'],
+      rows: [
+        ['Widget', 3, 0.12, 120, 'ok'],
+        ['Gadget', 4, -0.05, 80, 'ok'],
+      ],
+      total: true,
+    } as unknown as GenuiNode;
+    const root = el(mountNode(table));
+    const aligned = (node: Element | null): string =>
+      node?.classList.contains('text-right') ? 'right' : node?.classList.contains('text-left') ? 'left' : 'none';
+    const heads = [...root.querySelectorAll('thead th')].map(aligned);
+    const body = [...root.querySelectorAll('tbody tr')].map((row) => [...row.children].map(aligned));
+    const foot = [...root.querySelectorAll('tfoot td')].map(aligned);
+
+    expect(heads).toEqual(['left', 'right', 'right', 'right', 'left']);
+    expect(body).toEqual([
+      ['left', 'right', 'right', 'right', 'left'],
+      ['left', 'right', 'right', 'right', 'left'],
+    ]);
+    expect(foot).toEqual(['left', 'right', 'right', 'right', 'left']);
+  });
+
+  it('decides an untyped column once from its values, not cell by cell', () => {
+    const table = {
+      type: 'table',
+      columns: ['Name', 'Mixed', 'Declared text'],
+      types: ['text', undefined, 'text'],
+      rows: [
+        ['a', 10, 5],
+        ['b', 'n/a', 6],
+      ],
+      total: true,
+    } as unknown as GenuiNode;
+    const root = el(mountNode(table));
+    const aligned = (node: Element | null): string =>
+      node?.classList.contains('text-right') ? 'right' : node?.classList.contains('text-left') ? 'left' : 'none';
+
+    expect([...root.querySelectorAll('thead th')].map(aligned)).toEqual(['left', 'left', 'left']);
+    expect([...root.querySelectorAll('tbody tr')].map((row) => [...row.children].map(aligned))).toEqual([
+      ['left', 'left', 'left'],
+      ['left', 'left', 'left'],
+    ]);
+    expect([...root.querySelectorAll('tfoot td')].map(aligned)).toEqual(['left', 'left', 'left']);
+  });
+
   it('filters a table and a list live by the text of their field, and says how many are left', () => {
     const state = new GenuiBlockState();
     const table = {
