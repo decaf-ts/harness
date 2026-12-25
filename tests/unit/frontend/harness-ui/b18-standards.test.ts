@@ -298,7 +298,8 @@ describe("batch B18 standards", () => {
       "plugins/gen-ui/src/ui/components/svg/svg.component.ts"
     );
     expect(svgTs).toContain('"--svg-max-height": bound');
-    expect(svgTs).toContain('"max-height": bound');
+    expect(svgTs).not.toContain('"max-height": bound');
+    expect(svgTs).not.toContain('"min-height":');
     const svgScss = read(
       "plugins/gen-ui/src/ui/components/svg/svg.component.scss"
     );

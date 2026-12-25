@@ -69,8 +69,8 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
   indent until the panel cannot hold the icon, chevron, link mark, `@` action,
   right padding and a 72 px minimum name; rename field and search results use
   the same expression over the tree or row container). Past the limit the
-  levels share one indent: from level 4 at 280 px, level 9 at 400 px and
-  level 28 at 800 px. Dot entries are always listed, dimmed. A folder is
+  levels share one indent: from level 5 at 280 px, level 11 at 400 px and
+  level 29 at 800 px. Dot entries are always listed, dimmed. A folder is
   listed before it opens (2 s at most), an empty one stays closed, and the
   folders open below a closed one are remembered. Links open like their target
   and carry a mark. Listing uses the tree route and falls back to the core list

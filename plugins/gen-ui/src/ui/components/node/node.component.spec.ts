@@ -453,6 +453,58 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect([...root.querySelectorAll('tfoot td')].map(aligned)).toEqual(['left', 'left', 'left']);
   });
 
+  it('ignores empty cells when deciding whether an untyped column is numeric', () => {
+    const table = {
+      type: 'table',
+      columns: ['Name', 'Empty', 'Amount'],
+      rows: [
+        ['a', '', 10],
+        ['b', null, ''],
+        ['c', '', 20],
+      ],
+      total: true,
+    } as unknown as GenuiNode;
+    const root = el(mountNode(table));
+    const aligned = (node: Element | null): string =>
+      node?.classList.contains('text-right') ? 'right' : node?.classList.contains('text-left') ? 'left' : 'none';
+
+    expect([...root.querySelectorAll('thead th')].map(aligned)).toEqual(['left', 'left', 'right']);
+    expect([...root.querySelectorAll('tbody tr')].map((row) => [...row.children].map(aligned))).toEqual([
+      ['left', 'left', 'right'],
+      ['left', 'left', 'right'],
+      ['left', 'left', 'right'],
+    ]);
+    expect([...root.querySelectorAll('tfoot td')].map(aligned)).toEqual(['left', 'left', 'right']);
+    expect([...root.querySelectorAll('tfoot td')].slice(1).map((cell) => cell.textContent!.trim())).toEqual(['0', '30']);
+  });
+
+  it('decides an untyped column from every row before the filter hides some', () => {
+    const state = new GenuiBlockState();
+    const table = {
+      type: 'table',
+      columns: ['Name', 'Score'],
+      rows: [
+        ['Ana', 10],
+        ['Rui', 20],
+        ['Eva', 'n/a'],
+      ],
+      filter: 'q',
+      filterColumn: 0,
+      total: true,
+    } as unknown as GenuiNode;
+    const fixture = mountNode(table, state);
+    state.setField('q', 'Rui');
+    fixture.detectChanges();
+    const root = el(fixture);
+    const aligned = (node: Element | null): string =>
+      node?.classList.contains('text-right') ? 'right' : node?.classList.contains('text-left') ? 'left' : 'none';
+
+    expect([...root.querySelectorAll('tbody tr')].map((row) => row.children[0]!.textContent!.trim())).toEqual(['Rui']);
+    expect([...root.querySelectorAll('thead th')].map(aligned)).toEqual(['left', 'left']);
+    expect([...root.querySelectorAll('tbody tr')].map((row) => [...row.children].map(aligned))).toEqual([['left', 'left']]);
+    expect([...root.querySelectorAll('tfoot td')].map(aligned)).toEqual(['left', 'left']);
+  });
+
   it('filters a table and a list live by the text of their field, and says how many are left', () => {
     const state = new GenuiBlockState();
     const table = {

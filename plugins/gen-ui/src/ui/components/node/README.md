@@ -59,7 +59,7 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 `blockCellClass`, `tableWrapClass`, `stepDotClass`, `quizOptionClass`, `quizResultToneClass`,
 `choiceItemClass`, `buttonClass`, `nodeButtonClass`, `segmentedOptionClass`, `segmentedActive`,
 `compareClass`); presentation (`initials`, `sparkPoints`, `sparkArea`, `chartData`,
-`tableRows`, `tableCellClass`, `cellText`,
+`tableRows`, `tableColumnNum`, `tableCellClass`, `cellText`,
 `cellBar`, `cellSpark`, `tableTotal`, `copy`, `tableMarkdown`, `tableCsv`, `answerOption`,
 `gradeQuiz`, `answeredCount`, `canSubmit`, `submit`, `resetPaper`, `stepState`, `stringify`,
 `blockCellText`, `blockCellSub`, `blockCellTone`, `blockCellColor`,
@@ -74,6 +74,13 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 - **Tables:** rows are capped at `GENUI_LIMITS.maxTableRows`. Table body rows and cells carry
   `hover:bg-gray-50 dark:hover:bg-white/5` (from `TABLE_CELL_BASE` and the body `<tr>`), so a
   hovered row paints a token background in both palettes.
+- **Table column alignment (`tableColumnNum`):** header, values and total share one rule. A declared
+  `num` or `delta` type is numeric (right-aligned); any other declared type (`text`, `badge`, `bar`,
+  `ring`, `spark`, `index`, `group`) is left-aligned. A column with no declared type is numeric when it
+  has at least one non-empty cell and every non-empty cell is numeric (`numericCell`); empty cells
+  are ignored and a column with only empty cells stays left-aligned. The decision is taken once for
+  the whole column from every row before any `filter` hides rows, never cell by cell and never from
+  the visible rows alone; every cell of a numeric column, including an empty one, aligns right.
 - **Sanitizers:** links go through `safeHref`, media through `safeMediaSrc`; rejected values render
   the localized failure line.
 - **Submit:** the persisted payload excludes secret (`inputType: "password"`) field ids; a grouped

@@ -80,6 +80,22 @@ describe("gen-ui guard: valid and repaired specs", () => {
     expect(isRenderableProcess(processed)).toBe(false);
   });
 
+  it("pads the cell types to one per column and degrades unknown ones to text", () => {
+    const processed = processGenuiSpec({
+      items: [
+        {
+          type: "table",
+          columns: ["a", "b", "c", "d", "e"],
+          rows: [["1", 2, 3, 4, 5]],
+          types: ["num", "nope", "delta"],
+        },
+      ],
+    });
+
+    const table = processed.spec?.items[0] as { types?: string[] };
+    expect(table.types).toEqual(["num", "text", "delta", "text", "text"]);
+  });
+
   it("normalizes component field aliases before repair", () => {
     const processed = processGenuiSpec({
       items: [
