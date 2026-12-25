@@ -3,7 +3,8 @@ import type { CostRow } from "./CostRow";
 /**
  * @description Model calls of one day of the server
  * @summary `cost` has one amount for each currency, as amounts of two currencies are never added.
- * A call without a known price has no amount: it is only counted in `callsWithoutPrice`.
+ * A call without a full known price counts in `callsWithoutPrice`; its known part is still added
+ * to `cost`, while a wholly unknown call adds no amount and creates no currency entry.
  * @interface CostDay
  * @category Cost
  */
@@ -97,6 +98,9 @@ export function foldDays(rows: CostRow[]): CostDay[] {
       total.cost[row.currency] = (total.cost[row.currency] ?? 0) + row.totalCost;
     } else {
       total.callsWithoutPrice += 1;
+      if (row.totalCost > 0) {
+        total.cost[row.currency] = (total.cost[row.currency] ?? 0) + row.totalCost;
+      }
     }
   }
   return [...days.values()].sort((left, right) => left.day.localeCompare(right.day));

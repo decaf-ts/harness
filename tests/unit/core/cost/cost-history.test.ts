@@ -177,6 +177,47 @@ describe("the saved calls", () => {
     await expect(service.days("2026-02-30", "2026-12-31")).rejects.toMatchObject({ code: 400 });
   });
 
+  it("adds the known part of a partially priced call and keeps unknown-only currency entries absent", async () => {
+    await start();
+    call({
+      provider: "openai",
+      model: "gpt-5",
+      pricing: { inputPerMillion: 2.5, outputPerMillion: 20, currency: "USD" },
+      usage: {
+        inputTokens: 600_000,
+        outputTokens: 500_000,
+        cacheReadTokens: 400_000,
+        serviceTier: "priority",
+      },
+      createdAt: at(10),
+    });
+    call({ provider: "other", model: "no-price", pricing: undefined, createdAt: at(11) });
+
+    const days = await service.days("2026-12-01", "2026-12-31");
+    expect(days).toEqual([
+      {
+        day: "2026-12-10",
+        calls: 1,
+        callsWithoutPrice: 1,
+        inputTokens: 600_000,
+        outputTokens: 500_000,
+        cacheReadTokens: 400_000,
+        cacheWriteTokens: 0,
+        cost: { USD: expect.closeTo(11.5, 12) },
+      },
+      {
+        day: "2026-12-11",
+        calls: 1,
+        callsWithoutPrice: 1,
+        inputTokens: 1000,
+        outputTokens: 100,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        cost: {},
+      },
+    ]);
+  });
+
   it("answers no saved call while the tracking is off", async () => {
     await start();
     call();
