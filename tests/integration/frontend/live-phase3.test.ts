@@ -16,7 +16,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DOCUMENT } from "@angular/common";
 import {
+  provideHttpClient,
+  withFetch,
+  withNoXsrfProtection,
+  ɵREQUESTS_CONTRIBUTE_TO_STABILITY as REQUESTS_CONTRIBUTE_TO_STABILITY,
+} from "@angular/common/http";
+import {
   NgZone,
+  PendingTasks,
   createEnvironmentInjector,
   type EnvironmentInjector,
   ɵChangeDetectionScheduler as ChangeDetectionScheduler,
@@ -29,11 +36,13 @@ import {
 } from "@decaf-ts/as-graph/shared";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import WebSocketClient from "ws";
+import { Observable } from "rxjs";
 import { LIVE_TRANSPORT, type LiveTransport } from "../../../plugins/core/src/ui/services/live.service";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../src/ui/harness/api/harness-api.service";
 import type { HarnessSessionEvent } from "../../../src/frontend/src/app/services/harness-api.client";
 import type { HarnessSessionFollowerHandle } from "../../../src/frontend/src/app/transport/session.follower";
 import { HarnessSessionFollower } from "../../../src/frontend/src/app/transport/session.follower";
+import { DcfHarnessSessionStream } from "../../../src/frontend/src/app/transport/session.stream";
 import type { CompactionService } from "../../../src/backend/core/session/CompactionService";
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import type { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
@@ -70,9 +79,11 @@ const originalWebSocket = globalThis.WebSocket;
 const originalFetch = globalThis.fetch.bind(globalThis);
 const sockets: WebSocketClient[] = [];
 const sseConnections = new Map<string, Array<() => void>>();
-const sseOpenCount = new Map<string, number>();
+const fetchedUrls: string[] = [];
+const sseStreamUrls: string[] = [];
 
 class TrackedWebSocket extends originalWebSocket {
+  readonly sent: Array<Record<string, unknown>> = [];
   private handler: ((event: MessageEvent) => void) | null = null;
   private closing = false;
 
@@ -91,6 +102,15 @@ class TrackedWebSocket extends originalWebSocket {
     });
   }
 
+  override send(data: string): void {
+    try {
+      this.sent.push(JSON.parse(data) as Record<string, unknown>);
+    } catch {
+      // not a JSON frame of ours
+    }
+    super.send(data);
+  }
+
   /** Drops this socket: nothing more of it reaches the page, and it closes. */
   cut(): void {
     this.closing = true;
@@ -103,6 +123,7 @@ class TrackedWebSocket extends originalWebSocket {
 async function fetchWithCuts(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const response = await originalFetch(input as never, init);
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  fetchedUrls.push(url);
   let pathname: string;
   try {
     pathname = new URL(url, "http://harness.local").pathname;
@@ -112,7 +133,7 @@ async function fetchWithCuts(input: RequestInfo | URL, init?: RequestInit): Prom
   const match = /^\/sessions\/([^/]+)\/stream$/.exec(pathname);
   if (!match || !response.ok || !response.body) return response;
   const sessionId = decodeURIComponent(match[1]);
-  sseOpenCount.set(sessionId, (sseOpenCount.get(sessionId) ?? 0) + 1);
+  sseStreamUrls.push(url);
   const reader = response.body.getReader();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   const stream = new ReadableStream<Uint8Array>({
@@ -191,6 +212,15 @@ function openTab(baseUrl: string, transport: LiveTransport): Tab {
       { provide: INJECTOR_SCOPE, useValue: "root" },
       { provide: NgZone, useValue: new NgZone({ enableLongStackTrace: false }) },
       { provide: ChangeDetectionScheduler, useValue: { notify: () => undefined, runningTick: false } },
+      { provide: REQUESTS_CONTRIBUTE_TO_STABILITY, useValue: false },
+      {
+        provide: PendingTasks,
+        useValue: {
+          add: () => () => undefined,
+          run: (fn: () => Promise<unknown>) => void fn(),
+        },
+      },
+      provideHttpClient(withFetch(), withNoXsrfProtection()),
       { provide: DOCUMENT, useValue: document },
       { provide: HARNESS_UI_API_BASE, useValue: baseUrl },
       { provide: HARNESS_UI_API_TOKEN, useValue: () => TOKEN },
@@ -579,6 +609,8 @@ let live: { find(name: string): { description?: string } | undefined };
 let disposeTools: Array<() => void> = [];
 let originalStream: MockLlmService["mockClient"]["stream"] | undefined;
 
+const previousGlobals = [globalThis.HARNESS_API_BASE_URL, globalThis.HARNESS_API_TOKEN] as const;
+
 beforeAll(async () => {
   Object.assign(process.env, ENV);
   vi.stubGlobal("WebSocket", TrackedWebSocket);
@@ -594,6 +626,8 @@ beforeAll(async () => {
     enabledPlugins: [REWIND_PLUGIN],
   });
   baseUrl = serverUrl(server);
+  (globalThis as Record<string, unknown>)["HARNESS_API_BASE_URL"] = baseUrl;
+  (globalThis as Record<string, unknown>)["HARNESS_API_TOKEN"] = TOKEN;
   sessions = Service.get<SessionLogService>("harness-sessions");
   llm = Service.get<MockLlmService>("harness-llm-mock");
   agents = Service.get<AgentLoopService>("harness-agents");
@@ -608,6 +642,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   steps.length = 0;
+  fetchedUrls.length = 0;
+  sseStreamUrls.length = 0;
 });
 
 afterEach(async () => {
@@ -628,7 +664,6 @@ afterEach(async () => {
     }
   }
   sseConnections.clear();
-  sseOpenCount.clear();
   steps.length = 0;
 });
 
@@ -638,6 +673,11 @@ afterAll(async () => {
   await server?.close();
   resetHarnessProcessState();
   vi.unstubAllGlobals();
+  const [previousBase, previousToken] = previousGlobals;
+  if (previousBase === undefined) delete (globalThis as Record<string, unknown>)["HARNESS_API_BASE_URL"];
+  else (globalThis as Record<string, unknown>)["HARNESS_API_BASE_URL"] = previousBase;
+  if (previousToken === undefined) delete (globalThis as Record<string, unknown>)["HARNESS_API_TOKEN"];
+  else (globalThis as Record<string, unknown>)["HARNESS_API_TOKEN"] = previousToken;
   await removeDir(root);
   for (const [name, value] of previous) {
     if (value === undefined) delete process.env[name];
@@ -716,7 +756,15 @@ describe("the session stream", () => {
       await until(() => replay.durable.length === 2);
       expect(replay.durable.map((event) => event.seq), `${transport} replay`).toEqual([1, 2]);
       const liveNow = await follow(baseUrl, transport, sessionId);
-      expect(liveNow.opened[0]?.seq, `${transport} opened.seq`).toBe(2);
+      if (transport === "socket") {
+        expect(liveNow.opened[0]?.seq, "socket opened.seq").toBe(2);
+      } else {
+        expect(liveNow.opened[0]?.seq, "the old send path carries no opened.seq").toBeUndefined();
+        expect(
+          fetchedUrls.some((url) => url.includes(`/sessions/${sessionId}/events`)),
+          "no whole history download when there is no cursor"
+        ).toBe(false);
+      }
       expect(liveNow.durable).toEqual([]);
       await sessions.append(sessionId, "context/note", { index: 3 });
       await until(() => liveNow.durable.length === 1 && replay.durable.length === 3);
@@ -736,6 +784,215 @@ describe("the session stream", () => {
     await expect(capture.handle.ready).rejects.toMatchObject({ code: 400 });
     expect(capture.errors.length).toBeGreaterThan(0);
   });
+
+  it("honours the open frame after over the params cursor", async () => {
+    const sessionId = await createSession("frame after");
+    for (let index = 0; index < 5; index += 1) {
+      await sessions.append(sessionId, "context/note", { index });
+    }
+    const socket = new WebSocketClient(`${baseUrl.replace(/^http/, "ws")}/live`);
+    const frames: Array<Record<string, any>> = [];
+    try {
+      await new Promise<void>((resolve, reject) => {
+        socket.once("open", resolve);
+        socket.once("error", reject);
+      });
+      socket.on("message", (raw) => frames.push(JSON.parse(String(raw)) as Record<string, any>));
+      socket.send(JSON.stringify({ t: "hello", v: 1, token: TOKEN }));
+      await until(() => frames.some((frame) => frame["t"] === "ready"));
+      socket.send(
+        JSON.stringify({
+          t: "open",
+          id: 1,
+          name: "session",
+          params: { sessionId, after: 0 },
+          after: 2,
+        })
+      );
+      await until(() => frames.some((frame) => frame["t"] === "item" && frame["seq"] === 4));
+      const seqs = frames
+        .filter((frame) => frame["t"] === "item" && frame["id"] === 1)
+        .map((frame) => Number(frame["seq"]));
+      expect(seqs).toEqual([3, 4]);
+    } finally {
+      await new Promise<void>((resolve) => {
+        socket.once("close", () => resolve());
+        socket.close();
+      });
+    }
+  });
+
+  it("delivers writes made during a slow getSession and flush after the baseline", async () => {
+    const sessionId = await createSession("slow flush");
+    const originalGet = sessions.getSession.bind(sessions);
+    const originalFlush = sessions.flush.bind(sessions);
+    const getEntered = deferred();
+    const getGate = deferred();
+    const flushEntered = deferred();
+    const flushGate = deferred();
+    let flushTail = -1;
+    (sessions as unknown as Record<string, unknown>)["getSession"] = async (...args: unknown[]) => {
+      getEntered.resolve();
+      const row = await (originalGet as (...given: unknown[]) => Promise<unknown>)(...args);
+      await getGate.promise;
+      return row;
+    };
+    (sessions as unknown as Record<string, unknown>)["flush"] = async (...args: unknown[]) => {
+      const tail = await (originalFlush as (...given: unknown[]) => Promise<number>)(...args);
+      flushTail = tail;
+      flushEntered.resolve();
+      await flushGate.promise;
+      return tail;
+    };
+    try {
+      const tab = openTab(baseUrl, "socket");
+      const state = captureOf(tab, sessionId);
+      await getEntered.promise;
+      await sessions.append(sessionId, "context/note", { phase: "get" });
+      await sessions.append(sessionId, "context/note", { phase: "get" });
+      getGate.resolve();
+      await flushEntered.promise;
+      expect(flushTail).toBe(1);
+      await sessions.append(sessionId, "context/note", { phase: "flush" });
+      await sessions.append(sessionId, "context/note", { phase: "flush" });
+      flushGate.resolve();
+      await until(() => state.durable.length === 2, 10_000);
+      expect(state.opened[0]?.seq).toBe(1);
+      expect(state.durable.map((event) => event.seq)).toEqual([2, 3]);
+      await sessions.append(sessionId, "context/note", { phase: "after" });
+      await until(() => state.durable.length === 3);
+      expect(state.durable.map((event) => event.seq)).toEqual([2, 3, 4]);
+    } finally {
+      delete (sessions as unknown as Record<string, unknown>)["getSession"];
+      delete (sessions as unknown as Record<string, unknown>)["flush"];
+    }
+  });
+
+  it("releases the session stream subscribers when closed", async () => {
+    const bridge = Service.get<{
+      frames(...args: never[]): Observable<unknown>;
+    }>("harness-sse");
+    const originalFrames = bridge.frames;
+    let active = 0;
+    (bridge as unknown as { frames: typeof bridge.frames }).frames = ((...args: never[]) => {
+      const source = originalFrames.apply(bridge, args);
+      return new Observable((subscriber) => {
+        active += 1;
+        const subscription = source.subscribe(subscriber);
+        return () => {
+          active -= 1;
+          subscription.unsubscribe();
+        };
+      });
+    }) as typeof bridge.frames;
+    try {
+      const sessionId = await createSession("subscribers");
+      const baseline = active;
+      for (const options of [{ after: -1 }, {}]) {
+        const tab = openTab(baseUrl, "socket");
+        const state = captureOf(tab, sessionId, options);
+        await state.handle.ready;
+        await until(() => active > baseline, 5_000);
+        state.handle.close();
+        await until(() => active === baseline, 5_000);
+        expect(active).toBe(baseline);
+      }
+    } finally {
+      (bridge as unknown as { frames: unknown }).frames = originalFrames;
+    }
+  });
+
+  it("gates live text by a live step, resets it on reopen, and stops at the answered step", () => {
+    let sink:
+      | {
+          opened?: (again: boolean, seq?: number) => void;
+          item: (data: Record<string, any>, meta: { event?: string; seq?: number }) => void;
+        }
+      | undefined;
+    const fake = {
+      open(_params: unknown, given: typeof sink) {
+        sink = given;
+        return { ready: Promise.resolve(), close: () => undefined };
+      },
+    };
+    const injector = createEnvironmentInjector(
+      [
+        { provide: DcfHarnessSessionStream, useValue: fake },
+        HarnessSessionFollower,
+      ],
+      null as never,
+      "fake-session-follower"
+    );
+    try {
+      const follower = injector.get(HarnessSessionFollower);
+      const events: GraphRunEventEnvelope[] = [];
+      const durableSeqs: number[] = [];
+      const handle = follower.follow("s-fake", {
+        onEvent: (envelope) => events.push(envelope),
+        onDurable: (event) => durableSeqs.push(event.seq),
+      });
+      const outputs = () =>
+        events.filter((envelope) => envelope.type === GraphExecutionEventType.NODE_OUTPUT);
+      const given = sink!;
+      given.item(
+        { stepId: "step-a", chunk: { type: "text-delta", text: "outside" } },
+        { event: "llm/stream" }
+      );
+      expect(outputs()).toHaveLength(0);
+      given.item({ stepId: "step-a" }, { event: "step/start" });
+      given.item(
+        { stepId: "step-a", chunk: { type: "text-delta", text: "live" } },
+        { event: "llm/stream" }
+      );
+      expect((outputs().at(-1)?.payload as Record<string, any>)["response"]).toBe("live");
+      given.item(
+        {
+          sessionId: "s-fake",
+          seq: 0,
+          type: "assistant/message",
+          payload: {
+            stepId: "step-a",
+            message: { id: "a", role: "assistant", content: [{ type: "text", text: "live" }] },
+          },
+        },
+        { event: "session/event", seq: 0 }
+      );
+      const answered = events.length;
+      given.item(
+        { stepId: "step-a", chunk: { type: "text-delta", text: "after answer" } },
+        { event: "llm/stream" }
+      );
+      expect(events.length).toBe(answered);
+      given.item({ stepId: "step-b" }, { event: "step/start" });
+      given.item(
+        { stepId: "step-b", chunk: { type: "text-delta", text: "before cut" } },
+        { event: "llm/stream" }
+      );
+      const reopened = events.length;
+      given.opened?.(true, 0);
+      given.item(
+        { stepId: "step-b", chunk: { type: "text-delta", text: "after reopen" } },
+        { event: "llm/stream" }
+      );
+      expect(events.length).toBe(reopened);
+      given.item(
+        { sessionId: "s-fake", seq: 1, type: "context/note", payload: {} },
+        { event: "session/event", seq: 1 }
+      );
+      given.item(
+        { sessionId: "s-fake", seq: 0, type: "context/note", payload: {} },
+        { event: "session/event", seq: 0 }
+      );
+      given.item(
+        { sessionId: "s-fake", seq: 1, type: "context/note", payload: {} },
+        { event: "session/event", seq: 1 }
+      );
+      expect(durableSeqs).toEqual([0, 1]);
+      handle.close();
+    } finally {
+      injector.destroy();
+    }
+  });
 });
 
 describe.each(["sse", "socket"] as const)("session follower on %s", (transport) => {
@@ -743,7 +1000,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     const baseline = await (async () => {
       const sessionId = await createSession("before first baseline");
       scriptStep({ parts: [{ text: "first " }, { text: "event" }], finishReason: "stop" });
-      const state = await follow(baseUrl, transport, sessionId);
+      const state = await follow(baseUrl, transport, sessionId, { after: -1 });
       await startMessage(sessionId, "go");
       await until(() => state.terminals.length === 1);
       return state;
@@ -751,7 +1008,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     const sessionId = await createSession("before first cut");
     const gate = deferred();
     scriptStep({ parts: [{ text: "first ", wait: gate.promise }, { text: "event" }], finishReason: "stop" });
-    const state = await follow(baseUrl, transport, sessionId);
+    const state = await follow(baseUrl, transport, sessionId, { after: -1 });
     await startMessage(sessionId, "go");
     await until(() => state.durable.some((event) => event.type === "step/start"));
     await cutConnection(baseUrl, transport, sessionId, state);
@@ -767,7 +1024,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     const baseline = await (async () => {
       const sessionId = await createSession("middle baseline");
       scriptStep({ parts: [{ text: "Hello " }, { text: "world" }], finishReason: "stop" });
-      const state = await follow(baseUrl, transport, sessionId);
+      const state = await follow(baseUrl, transport, sessionId, { after: -1 });
       await startMessage(sessionId, "go");
       await until(() => state.terminals.length === 1);
       return state;
@@ -775,7 +1032,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     const sessionId = await createSession("middle cut");
     const gate = deferred();
     scriptStep({ parts: [{ text: "Hello " }, { text: "world", wait: gate.promise }], finishReason: "stop" });
-    const state = await follow(baseUrl, transport, sessionId);
+    const state = await follow(baseUrl, transport, sessionId, { after: -1 });
     await startMessage(sessionId, "go");
     await until(() => streamingText(state, "Hello "));
     await cutConnection(baseUrl, transport, sessionId, state);
@@ -792,14 +1049,14 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     const baseline = await (async () => {
       const sessionId = await createSession("before end baseline");
       scriptStep({ parts: [{ text: "Finished" }], finishReason: "stop" });
-      const state = await follow(baseUrl, transport, sessionId);
+      const state = await follow(baseUrl, transport, sessionId, { after: -1 });
       await startMessage(sessionId, "go");
       await until(() => state.terminals.length === 1);
       return state;
     })();
     const sessionId = await createSession("before end cut");
     scriptStep({ parts: [{ text: "Finished" }], finishReason: "stop" });
-    const state = await follow(baseUrl, transport, sessionId);
+    const state = await follow(baseUrl, transport, sessionId, { after: -1 });
     let triggered = false;
     let cutting: Promise<void> | undefined;
     const off = bus.register(
@@ -832,7 +1089,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
       const sessionId = await createSession("stop baseline");
       const never = deferred();
       scriptStep({ parts: [{ text: "partial " }, { text: "tail", wait: never.promise }], finishReason: "stop" });
-      const state = await follow(baseUrl, transport, sessionId);
+      const state = await follow(baseUrl, transport, sessionId, { after: -1 });
       const messageId = await startMessage(sessionId, "go");
       await until(() => streamingText(state, "partial "));
       await stopTurn(sessionId, messageId);
@@ -842,7 +1099,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     const sessionId = await createSession("stop cut");
     const never = deferred();
     scriptStep({ parts: [{ text: "partial " }, { text: "tail", wait: never.promise }], finishReason: "stop" });
-    const state = await follow(baseUrl, transport, sessionId);
+    const state = await follow(baseUrl, transport, sessionId, { after: -1 });
     const messageId = await startMessage(sessionId, "go");
     await until(() => streamingText(state, "partial "));
     const stopping = stopTurn(sessionId, messageId);
@@ -860,6 +1117,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
 
   it("cut during a question", async () => {
     const run = async (sessionId: string, cut: boolean) => {
+      const gate = deferred();
       scriptStep({
         parts: [
           {
@@ -874,12 +1132,14 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
         ],
         finishReason: "tool_calls",
       });
-      scriptStep({ parts: [{ text: "question answered" }], finishReason: "stop" });
-      const state = await follow(baseUrl, transport, sessionId);
+      scriptStep({ parts: [{ text: "question " }, { text: "answered", wait: gate.promise }], finishReason: "stop" });
+      const state = await follow(baseUrl, transport, sessionId, { after: -1 });
       await startMessage(sessionId, "ask me");
       await until(() => hasTool(state, "ask_user", "running"));
       if (cut) await cutConnection(baseUrl, transport, sessionId, state);
       await answer(sessionId, { answer: { answers: [{ selected: [], custom: "blue" }] } });
+      await until(() => streamingText(state, "question "), 15_000);
+      gate.resolve();
       await until(() => state.terminals.length === 1);
       return state;
     };
@@ -889,6 +1149,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     assertDurableOnce(cut);
     expect(outcomeOf(cut)).toEqual(outcomeOf(baseline));
     expect(outcomeOf(cut).text).toBe("question answered");
+    expect(streamingText(cut, "question "), "live text of the step that started after the cut").toBe(true);
   });
 
   it("cut during an approval", async () => {
@@ -898,7 +1159,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
         finishReason: "tool_calls",
       });
       scriptStep({ parts: [{ text: "approval done" }], finishReason: "stop" });
-      const state = await follow(baseUrl, transport, sessionId);
+      const state = await follow(baseUrl, transport, sessionId, { after: -1 });
       await startMessage(sessionId, "approve please");
       await until(() => hasTool(state, "gate_approval", "running"));
       if (cut) await cutConnection(baseUrl, transport, sessionId, state);
@@ -979,8 +1240,14 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     const sessionId = await createSession("idle");
     const state = await follow(baseUrl, transport, sessionId);
     expect(state.opened).toHaveLength(1);
-    expect(state.opened[0]?.seq).toBe(-1);
-    const requestsBefore = sseOpenCount.get(sessionId) ?? 0;
+    if (transport === "socket") {
+      expect(state.opened[0]?.seq).toBe(-1);
+    } else {
+      expect(state.opened[0]?.seq).toBeUndefined();
+    }
+    const requestsBefore = fetchedUrls.filter((url) =>
+      url.includes(`/events/stream?sessionId=${sessionId}`)
+    ).length;
     const socketsBefore = sockets.length;
 
     scriptStep({
@@ -1008,7 +1275,9 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     if (transport === "socket") {
       expect(sockets.length).toBe(socketsBefore);
     } else {
-      expect(sseOpenCount.get(sessionId) ?? 0).toBe(requestsBefore);
+      expect(
+        fetchedUrls.filter((url) => url.includes(`/events/stream?sessionId=${sessionId}`)).length
+      ).toBe(requestsBefore);
     }
   });
 
@@ -1049,6 +1318,76 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     assertDurableOnce(second);
   });
 
+  it("shows the live text of a step that starts after the page joined", async () => {
+    for (const mode of ["live", "after"] as const) {
+      const sessionId = await createSession(`join ${mode}`);
+      const gate = deferred();
+      scriptStep({
+        parts: [{ toolCalls: [{ id: `approval-${mode}`, name: "gate_approval", arguments: "{}" }] }],
+        finishReason: "tool_calls",
+      });
+      scriptStep({ parts: [{ text: "fresh " }, { text: "words", wait: gate.promise }], finishReason: "stop" });
+      await startMessage(sessionId, "join mid turn");
+      await waitFor(
+        () => pending(sessionId),
+        (rows) => Array.isArray(rows) && rows.length === 1
+      );
+      const tail = await sessions.flush(sessionId);
+      const state = await follow(
+        baseUrl,
+        transport,
+        sessionId,
+        mode === "after" ? { after: tail } : {}
+      );
+      await answer(sessionId, { answer: { approved: true } }, true);
+      await until(() => streamingText(state, "fresh "), 15_000);
+      gate.resolve();
+      await until(() => state.terminals.length === 1);
+      assertDurableOnce(state);
+      expect(outcomeOf(state).text).toBe("fresh words");
+      expect(streamingText(state, "fresh "), `${transport} ${mode}: live text after joining`).toBe(true);
+      state.handle.close();
+    }
+  });
+
+  it("asks the second opening from the last durable order", async () => {
+    const sessionId = await createSession("second opening");
+    for (let index = 0; index < 4; index += 1) {
+      await sessions.append(sessionId, "context/note", { index });
+    }
+    const state = await follow(baseUrl, transport, sessionId, { after: 0 });
+    await until(() => state.durable.length === 3);
+    expect(state.durable.map((event) => event.seq)).toEqual([1, 2, 3]);
+    await cutConnection(baseUrl, transport, sessionId, state);
+    if (transport === "socket") {
+      const opens = sockets
+        .at(-1)
+        ?.sent.filter((frame) => frame["t"] === "open") as Array<Record<string, unknown>> | undefined;
+      expect(opens?.at(-1)?.["after"]).toBe(3);
+    } else {
+      const urls = sseStreamUrls.filter((url) => url.includes(`/sessions/${sessionId}/stream`));
+      expect(urls.length).toBeGreaterThanOrEqual(2);
+      expect(new URL(urls.at(-1)!, "http://harness.local").searchParams.get("after")).toBe("3");
+    }
+  });
+
+  it("refuses an unknown session with 404 once", async () => {
+    const missing = `missing-${randomUUID()}`;
+    const tab = openTab(baseUrl, transport);
+    const state = captureOf(tab, missing, { after: -1 });
+    await expect(state.handle.ready).rejects.toMatchObject({ code: 404 });
+    const streamsAtReject = sseStreamUrls.filter((url) => url.includes(`/sessions/${missing}/stream`)).length;
+    const socketsAtReject = sockets.length;
+    await pause(900);
+    expect(state.errors).toHaveLength(1);
+    expect(state.errors[0]).toMatchObject({ code: 404 });
+    expect(
+      sseStreamUrls.filter((url) => url.includes(`/sessions/${missing}/stream`)).length,
+      "a 4xx is not retried"
+    ).toBe(streamsAtReject);
+    expect(sockets.length, "a refused socket stream opens no other socket").toBe(socketsAtReject);
+  });
+
   it("compaction, fork and rewind while connected", async () => {
     const sessionId = await createSession("connected lifecycle");
     for (let index = 0; index < 4; index += 1) {
@@ -1061,7 +1400,11 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     }
     const tail = await sessions.flush(sessionId);
     const source = await follow(baseUrl, transport, sessionId);
-    expect(source.opened[0]?.seq).toBe(tail);
+    if (transport === "socket") {
+      expect(source.opened[0]?.seq).toBe(tail);
+    } else {
+      expect(source.opened[0]?.seq).toBeUndefined();
+    }
 
     const compaction = Service.get<CompactionService>("harness-compaction-basic");
     const compacted = await compaction.compact(sessionId, { reason: "manual", force: true });
