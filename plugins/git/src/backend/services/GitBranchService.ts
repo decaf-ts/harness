@@ -5,6 +5,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   GIT_WORKTREE_BRANCH_PREFIX,
+  type GitChangePayload,
   type GitOperationError,
   type GitStatusResult,
   type GitSwitchResult,
@@ -808,7 +809,7 @@ export class GitBranchService extends Service {
    */
   watchEvents(
     workspaceId: string,
-    listener: (payload: { path: string; status: GitStatusResult | null }) => void
+    listener: (payload: GitChangePayload) => void
   ): () => void {
     let poll = this.events.get(workspaceId);
     if (poll === undefined) {

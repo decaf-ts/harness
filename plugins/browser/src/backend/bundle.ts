@@ -14,6 +14,8 @@ import { BrowserManager, type IBrowserLaunchConfig } from "./browser/manager.js"
 import { PlaywrightDriver } from "./browser/playwright-driver.js";
 import { type IBrowserConfig, resolveBrowserConfig } from "./config.js";
 import { BrowserController } from "./http/BrowserController.js";
+import { BrowserInstallStream } from "./live/BrowserInstallStream.js";
+import { BrowserViewStream } from "./live/BrowserViewStream.js";
 import { BrowserSettingsController } from "./http/BrowserSettingsController.js";
 import { PlaywrightInstaller, resolvePlaywrightCli } from "./install/playwright-installer.js";
 import { PkexecRunner } from "./install/privilege-runner.js";
@@ -46,6 +48,7 @@ export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus
   };
   registerModel(model: unknown, options?: { always?: boolean }): () => void;
   registerController?(controller: unknown, options?: { always?: boolean }): () => void;
+  registerLive?(stream: unknown): () => void;
   effect(disposer: () => void | Promise<void>, options?: { label?: string; group?: string }): void;
 }
 
@@ -206,6 +209,10 @@ export async function activateBrowser(
     )
   );
   if (ctx.registerController) ctx.effect(ctx.registerController(BrowserController));
+  if (ctx.registerLive) {
+    ctx.effect(ctx.registerLive(new BrowserViewStream()));
+    ctx.effect(ctx.registerLive(new BrowserInstallStream()));
+  }
   log.info("Registered browser harness bundle");
 }
 

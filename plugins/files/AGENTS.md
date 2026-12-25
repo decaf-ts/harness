@@ -62,7 +62,7 @@ allowlist.
   pushed through `ctx.effect`, so a disable unwinds all of it.
 - The workspace files routes are mounted at `/workspaces`: `GET
   :workspaceId/files/tree`, `.../search`, `.../changes` (SSE, at most 64 named
-  directories and 8 streams per workspace), `.../download` (up to
+  directories and 64 streams per workspace), `.../download` (up to
   `files.download.maxBytes`, 32 MiB), `GET/PUT .../content`,
   `GET .../content/page`, `POST .../create`, `.../rename`, `.../delete` and
   `.../upload`. Extras live under `/files/extras*` and quote chips under

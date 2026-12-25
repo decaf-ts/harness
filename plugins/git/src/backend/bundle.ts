@@ -15,6 +15,7 @@ import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
 import { normalizeGitSettings, type GitSettingsValues } from "../shared/settings.js";
 import { GitSettings } from "../shared/models/GitSettings.js";
 import { GitController } from "./http/GitController.js";
+import { GitChangesStream } from "./live/GitChangesStream.js";
 import { GitSettingsController } from "./http/GitSettingsController.js";
 import {
   createGitPreviewHandler,
@@ -47,6 +48,7 @@ interface GitBundleContext {
     register(tool: unknown, context?: unknown): () => void;
   };
   commandEnvironment?: GitEnvironmentBuilders;
+  registerLive?(stream: unknown): () => void;
   effect(disposer: () => void | Promise<void>, options?: unknown): void;
 }
 
@@ -131,6 +133,9 @@ const activation = defineBundle({
 
     if (typeof ctx.registerController === "function") {
       ctx.effect(ctx.registerController(GitController));
+    }
+    if (typeof ctx.registerLive === "function") {
+      ctx.effect(ctx.registerLive(new GitChangesStream()));
     }
 
     pluginLog.info("Registered git harness bundle");

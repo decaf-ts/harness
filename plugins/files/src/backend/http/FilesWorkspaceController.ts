@@ -384,7 +384,7 @@ export class FilesWorkspaceController {
    * @throws {FilesValidationError} (400) for missing or invalid `dir` values.
    * @throws {WorkspaceError} (404) for an unknown workspace.
    * @throws {FilesForbiddenError} (403) when a directory escapes the workspace.
-   * @throws {FilesStreamLimitError} (429) when the workspace holds 8 streams.
+   * @throws {FilesStreamLimitError} (429) when the workspace holds 64 streams.
    */
   @Sse(":workspaceId/files/changes")
   async changes(

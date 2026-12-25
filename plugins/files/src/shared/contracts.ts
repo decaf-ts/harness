@@ -329,6 +329,12 @@ export interface FilesBundleContext {
     controller: any,
     options?: { always?: boolean }
   ): () => void;
+  /**
+   * @description Offer a live stream on the WebSocket of each browser tab
+   * @param {unknown} stream - the stream, extending `LiveStream` of the plugin sdk.
+   * @returns {function(): void} disposer that ends the stream in every page.
+   */
+  registerLive?(stream: unknown): () => void;
 }
 
 /**

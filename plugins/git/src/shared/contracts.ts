@@ -280,6 +280,12 @@ export interface GitPreviewAddress {
   url: string;
 }
 
+/** One change frame of `GET .../git/events` and the `git.changes` live stream. */
+export interface GitChangePayload {
+  readonly path: string;
+  readonly status: GitStatusResult | null;
+}
+
 /**
  * @description Tell whether a path is a safe workspace-relative path
  * @summary Refuses a non-string, an empty path, one over 4096 characters, one

@@ -18,6 +18,8 @@ import { SessionQuotes } from "./models/SessionQuotes";
 import { FileQuotesService } from "./services/FileQuotesService";
 import { FilesSettingsController } from "./http/FilesSettingsController";
 import { FilesWorkspaceController } from "./http/FilesWorkspaceController";
+import { FilesChangesStream } from "./live/FilesChangesStream";
+import { FilesExtrasStream } from "./live/FilesExtrasStream";
 import { FileContentService } from "./services/FileContentService";
 import { FileMutationService } from "./services/FileMutationService";
 import { FileUploadService } from "./services/FileUploadService";
@@ -186,6 +188,10 @@ export const filesBundle: FilesHarnessBundle = {
       const extras = Service.get<FilesExtrasService>("harness-files-extras");
       // Returned so a shutdown waits for the temporary folder to go.
       ctx.effect(() => extras.dispose());
+      if (typeof ctx.registerLive === "function") {
+        ctx.effect(ctx.registerLive(new FilesChangesStream()));
+        ctx.effect(ctx.registerLive(new FilesExtrasStream()));
+      }
     }
 
     log.info("Registered files harness bundle", {

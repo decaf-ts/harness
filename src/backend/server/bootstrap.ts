@@ -170,7 +170,7 @@ import {
 import { SseBridgeService } from "./events/sse";
 import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
 import { LiveDoor } from "./live/LiveDoor";
-import { NoticesStream } from "./live/streams";
+import { AgenticRunStream, NoticesStream, WorkflowRunStream } from "./live/streams";
 import type { LiveService } from "../core/live/LiveService";
 import type { LiveStreamLike } from "../../shared/live";
 import { sessionEventTypes } from "../../shared/session/models";
@@ -2459,6 +2459,8 @@ export async function bootstrapHarnessServer(
   // routes resolve without a restart.
   app.use(pluginHttp.middleware);
   unwinders.push(live.register(new NoticesStream(sse), context));
+  unwinders.push(live.register(new WorkflowRunStream(), context));
+  unwinders.push(live.register(new AgenticRunStream(), context));
   const sources = createSourceRules(host, corsOrigins);
   const door = new LiveDoor({
     live,

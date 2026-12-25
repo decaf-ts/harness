@@ -21,6 +21,7 @@ import {
   type TurnTrackingLike,
 } from "./services/SessionAutoResumeService";
 import { SessionAutoResumeController } from "./http/SessionAutoResumeController";
+import { RecoveryStream } from "./backend/live/RecoveryStream";
 
 const log = Logging.for("HarnessSessionAutoResumeBundle");
 
@@ -41,6 +42,7 @@ export interface SessionAutoResumeBundleContext {
   readonly llm?: LlmLike;
   registerModel(model: unknown): () => void;
   registerController?(controller: unknown): () => void;
+  registerLive?(stream: unknown): () => void;
   effect(disposer: () => void): void;
 }
 
@@ -99,6 +101,9 @@ export const sessionAutoResumeBundle = {
 
     if (ctx.registerController) {
       ctx.effect(ctx.registerController(SessionAutoResumeController));
+    }
+    if (ctx.registerLive) {
+      ctx.effect(ctx.registerLive(new RecoveryStream()));
     }
 
     log.info("Registered session auto-resume bundle", {

@@ -601,15 +601,16 @@ export const WORKSPACE_FILES_SEARCH_LIMITS = {
 
 /**
  * @description Default budgets of the change stream (approved door 2)
- * @summary A stream names at most 64 directories, a workspace holds at most 8
- * concurrent streams, and change frames are coalesced over 200 ms.
+ * @summary A stream names at most 64 directories, a workspace holds at most 64
+ * concurrent streams (the browser limit of 6 is gone with the one live channel,
+ * AD-061), and change frames are coalesced over 200 ms.
  * @const WORKSPACE_FILES_CHANGE_LIMITS
  * @type {Object}
  * @memberOf module:harness-files
  */
 export const WORKSPACE_FILES_CHANGE_LIMITS = {
   maxDirs: 64,
-  maxStreamsPerWorkspace: 8,
+  maxStreamsPerWorkspace: 64,
   coalesceMs: 200,
 } as const;
 

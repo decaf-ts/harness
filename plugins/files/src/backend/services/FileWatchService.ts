@@ -230,6 +230,43 @@ class WatchStream implements FileWatchStream {
  * stream.onDirsChanged((dirs) => console.log(dirs));
  * ```
  */
+/**
+ * @description Check the directories of a change stream before it opens
+ * @summary Resolves the workspace root through `harness-workspace-registry`
+ * (`requireRoot`, 404) and checks that every directory's realpath stays
+ * inside the canonical workspace root (403).
+ * @param {string} workspaceId - registered workspace id.
+ * @param {readonly string[]} dirs - normalized workspace-relative directories.
+ * @returns {Promise<Array<{relative: string; path?: string}>>} the confined targets.
+ * @throws {WorkspaceError} (404) for an unknown workspace.
+ * @throws {FilesForbiddenError} (403) when a directory resolves outside the workspace.
+ * @function validateWatchDirs
+ * @memberOf module:harness-files
+ */
+export async function validateWatchDirs(
+  workspaceId: string,
+  dirs: readonly string[]
+): Promise<Array<{ relative: string; path?: string }>> {
+  const root = await resolveRegisteredWorkspaceRoot(workspaceId);
+  const targets: Array<{ relative: string; path?: string }> = [];
+  for (const dir of dirs) {
+    const target = dir === "." ? root : join(root, ...dir.split("/"));
+    let canonical: string | undefined;
+    try {
+      canonical = await realpath(target);
+    } catch {
+      canonical = undefined;
+    }
+    if (canonical !== undefined && !insideRoot(root, canonical)) {
+      throw new FilesForbiddenError(
+        `The directory "${dir}" escapes the workspace`
+      );
+    }
+    targets.push({ relative: dir, path: canonical });
+  }
+  return targets;
+}
+
 @service("harness-files-watch")
 export class FileWatchService extends Service {
   private readonly watchers = new Map<string, DirectoryWatch>();
@@ -262,12 +299,11 @@ export class FileWatchService extends Service {
   /**
    * @description Open one change stream for the named workspace directories
    * @summary Validates `rawDirs` with {@link normalizeWatchDirs} (400),
-   * resolves the workspace root through `harness-workspace-registry`
-   * (`requireRoot`, 404), checks that every directory's realpath stays inside
-   * the canonical workspace root (403), enforces at most 8 concurrent streams
-   * per workspace (429), and subscribes the directories to shared
-   * `fs.watch` handles. A directory missing at open time gets no handle; the
-   * stream stays open.
+   * checks the directories with {@link validateWatchDirs} (404, 403), enforces
+   * at most {@link WORKSPACE_FILES_CHANGE_LIMITS.maxStreamsPerWorkspace}
+   * concurrent streams per workspace (429), and subscribes the directories to
+   * shared `fs.watch` handles. A directory missing at open time gets no handle;
+   * the stream stays open.
    * @param {string} workspaceId - registered workspace id.
    * @param {unknown} rawDirs - raw `dir` query parameter (1-64 values).
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -275,7 +311,7 @@ export class FileWatchService extends Service {
    * @throws {FilesValidationError} (400) for invalid directories.
    * @throws {WorkspaceError} (404) for an unknown workspace.
    * @throws {FilesForbiddenError} (403) when a directory resolves outside the workspace.
-   * @throws {FilesStreamLimitError} (429) when the workspace already holds 8 streams.
+   * @throws {FilesStreamLimitError} (429) when the workspace already holds its limit of streams.
    */
   async openChanges(
     workspaceId: string,
@@ -284,23 +320,7 @@ export class FileWatchService extends Service {
   ): Promise<FileWatchStream> {
     const { log } = this.logCtx(args, this.openChanges);
     const dirs = normalizeWatchDirs(rawDirs);
-    const root = await resolveRegisteredWorkspaceRoot(workspaceId);
-    const targets: Array<{ relative: string; path?: string }> = [];
-    for (const dir of dirs) {
-      const target = dir === "." ? root : join(root, ...dir.split("/"));
-      let canonical: string | undefined;
-      try {
-        canonical = await realpath(target);
-      } catch {
-        canonical = undefined;
-      }
-      if (canonical !== undefined && !insideRoot(root, canonical)) {
-        throw new FilesForbiddenError(
-          `The directory "${dir}" escapes the workspace`
-        );
-      }
-      targets.push({ relative: dir, path: canonical });
-    }
+    const targets = await validateWatchDirs(workspaceId, dirs);
     const active = this.streamsByWorkspace.get(workspaceId) ?? new Set();
     if (active.size >= WORKSPACE_FILES_CHANGE_LIMITS.maxStreamsPerWorkspace) {
       throw new FilesStreamLimitError(
