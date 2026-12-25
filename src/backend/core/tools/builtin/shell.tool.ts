@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdir, realpath } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
@@ -25,6 +25,7 @@ import {
 } from "../escalation";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 import { childEnvironment } from "../childEnvironment";
+import { commandMark, ProcessTree } from "../processTree";
 
 /**
  * @description Configuration for {@link ShellTool}
@@ -204,30 +205,6 @@ async function resolveWorkingDirectory(
   return real;
 }
 
-function signalProcessTree(
-  pid: number | undefined,
-  signal: NodeJS.Signals,
-  child: { kill: (signal?: NodeJS.Signals | number) => boolean }
-): void {
-  if (pid === undefined || pid <= 0) return;
-  if (process.platform === "win32") {
-    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
-      stdio: "ignore",
-      windowsHide: true,
-    });
-    return;
-  }
-  try {
-    process.kill(-pid, signal);
-  } catch {
-    try {
-      child.kill(signal);
-    } catch {
-      // The process group may already be gone.
-    }
-  }
-}
-
 function runProcess(
   argv: string[],
   cwd: string,
@@ -239,6 +216,14 @@ function runProcess(
   signal?: AbortSignal,
   original?: string
 ): Promise<ShellRunResult> {
+  const aborted = (): HarnessError =>
+    new HarnessError(
+      `shell command "${argv[0]}" was aborted`,
+      "ToolAbortedError",
+      499
+    );
+  // The stop may have come while the sandbox was prepared: no event tells it now.
+  if (signal?.aborted) return Promise.reject(aborted());
   return new Promise<ShellRunResult>((resolvePromise, rejectPromise) => {
     const [command, ...args] = argv;
     const child = spawn(command, args, {
@@ -249,6 +234,7 @@ function runProcess(
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    const tree = new ProcessTree(child, environment);
 
     scrubStream(child.stdout, scrubbers.stdout);
     scrubStream(child.stderr, scrubbers.stderr);
@@ -257,37 +243,22 @@ function runProcess(
     let stderr = "";
     let truncated = false;
     let settled = false;
-    let termination: HarnessError | undefined;
-    let graceTimer: ReturnType<typeof setTimeout> | undefined;
-    let safetyTimer: ReturnType<typeof setTimeout> | undefined;
-    const clearTerminationTimers = (): void => {
-      if (graceTimer) clearTimeout(graceTimer);
-      if (safetyTimer) clearTimeout(safetyTimer);
-    };
-    const settleTerminating = (error: HarnessError): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      if (safetyTimer) clearTimeout(safetyTimer);
-      signal?.removeEventListener("abort", onAbort);
-      rejectPromise(error);
-    };
+    let terminating = false;
+    let lookTimer: ReturnType<typeof setTimeout> | undefined;
     const terminate = (error: HarnessError): void => {
-      if (settled || termination) return;
-      termination = error;
-      signalProcessTree(child.pid, "SIGTERM", child);
-      if (process.platform === "win32") {
-        // taskkill /T /F ends the whole tree at once.
-        safetyTimer = setTimeout(() => settleTerminating(error), graceMs + 500);
-        return;
-      }
-      // Keep escalating even when the direct child exits first: a group member
-      // that trapped SIGTERM must still receive SIGKILL after the grace period.
-      graceTimer = setTimeout(() => {
-        graceTimer = undefined;
-        signalProcessTree(child.pid, "SIGKILL", child);
-      }, graceMs);
-      safetyTimer = setTimeout(() => settleTerminating(error), graceMs + 500);
+      if (settled || terminating) return;
+      terminating = true;
+      clearTimeout(timer);
+      clearTimeout(lookTimer);
+      signal?.removeEventListener("abort", onAbort);
+      // The answer waits for the whole tree: the first process may end long before a child.
+      void tree.end(graceMs).finally(() => {
+        settled = true;
+        // Something outside the tree may still hold the output.
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        rejectPromise(error);
+      });
     };
 
     const collect = (chunk: Buffer, target: "stdout" | "stderr"): void => {
@@ -319,26 +290,15 @@ function runProcess(
       );
     }, timeoutMs);
 
-    const onAbort = (): void => {
-      terminate(
-        new HarnessError(
-          `shell command "${argv[0]}" was aborted`,
-          "ToolAbortedError",
-          499
-        )
-      );
-    };
+    const onAbort = (): void => terminate(aborted());
     signal?.addEventListener("abort", onAbort, { once: true });
 
     child.once("error", (error: Error) => {
-      if (settled) return;
-      if (termination) {
-        settleTerminating(termination);
-        return;
-      }
+      if (settled || terminating) return;
       settled = true;
       clearTimeout(timer);
-      clearTerminationTimers();
+      clearTimeout(lookTimer);
+      tree.release();
       signal?.removeEventListener("abort", onAbort);
       if (sandboxSpawnFailure(error as NodeJS.ErrnoException, command, original)) {
         rejectPromise(
@@ -359,15 +319,19 @@ function runProcess(
       );
     });
 
+    child.once("exit", () => {
+      if (settled || terminating) return;
+      // A child still holds the output. From here on the group number may become free, so the
+      // processes that are in it now are the ones a later stop may signal.
+      lookTimer = setTimeout(() => tree.look(), 50);
+    });
+
     child.once("close", (code, closedSignal) => {
-      if (settled) return;
-      clearTimeout(timer);
-      clearTerminationTimers();
-      if (termination) {
-        settleTerminating(termination);
-        return;
-      }
+      if (settled || terminating) return;
       settled = true;
+      clearTimeout(timer);
+      clearTimeout(lookTimer);
+      tree.release();
       signal?.removeEventListener("abort", onAbort);
       resolvePromise({ stdout, stderr, code, signal: closedSignal, truncated });
     });
@@ -518,7 +482,7 @@ export class ShellTool extends Tool {
       timeoutMs,
       this.config.graceMs,
       this.config.maxOutputBytes,
-      childEnvironment(sessionSecrets().environment(context.sessionId), {
+      childEnvironment({ ...sessionSecrets().environment(context.sessionId), ...commandMark() }, {
         ...(this.config.envAllowlist === undefined
           ? {}
           : { allowlist: this.config.envAllowlist }),

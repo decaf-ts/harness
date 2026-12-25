@@ -6,6 +6,7 @@ import {
   childEnvironment,
   refreshCommandEnvironmentFilter,
 } from "../../core/tools/childEnvironment";
+import { commandMark } from "../../core/tools/processTree";
 import {
   HarnessJobService,
   type JobOutputReadLike,
@@ -42,7 +43,7 @@ export class JobsController {
         argv: body.argv,
         cwd: body.cwd,
         label: body.label,
-        env: childEnvironment(),
+        env: childEnvironment({ ...commandMark() }),
       },
       body.sessionId
     );

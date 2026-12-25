@@ -10,6 +10,7 @@ import {
 } from "../Tool";
 import { isPathInside } from "./fs.tool";
 import { childEnvironment, commandEnvironmentFilter, isolatedEnvironment } from "../childEnvironment";
+import { commandMark } from "../processTree";
 import {
   assertSandboxEnforced,
   resolveConfiguredSandbox,
@@ -339,7 +340,12 @@ export class PtyTool extends Tool {
     const session = await this.pty.spawn(owner, {
       ...(spawnArgv ? { argv: spawnArgv } : {}),
       cwd,
-      env: isolatedEnvironment(childEnvironment(sessionSecrets().environment(context.sessionId))),
+      env: isolatedEnvironment(
+        childEnvironment({
+          ...sessionSecrets().environment(context.sessionId),
+          ...commandMark(),
+        })
+      ),
       ...(typeof args.name === "string" && args.name.length > 0
         ? { name: args.name }
         : {}),

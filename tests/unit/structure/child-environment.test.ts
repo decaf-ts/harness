@@ -141,8 +141,8 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
   },
   "src/backend/core/tools/SubprocessService.ts": {
     calls: {
-      "SubprocessService.run: this.runner.run(request) env of (options.env ? { env: options.env } : {})":
-        "hands on the env of its caller; the hooks, its only caller, give a whole one",
+      "SubprocessService.run: this.runner.run(request) env { ...options.env, ...commandMark() }":
+        "hands on the env of its caller with the mark of the command; the hooks, its only caller, give a whole one",
     },
     usedBy: {
       SubprocessService: ["src/backend/plugins/builtin/base.bundle.ts"],
@@ -165,13 +165,21 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
         "passes on the input of createCommandJob, whose env is isolatedEnvironment()",
     },
   },
-  "src/backend/core/tools/builtin/shell.tool.ts": {
+  "src/backend/core/tools/processTree.ts": {
     calls: {
-      'signalProcessTree: spawnSync("taskkill") env not given':
-        "taskkill on the Windows process tree of the command; it takes no environment of ours",
+      'endWindowsTree: spawnSync("taskkill") env not given':
+        "taskkill on the Windows process tree of a command; it takes no environment of ours",
     },
     usedBy: {
-      ShellTool: ["src/backend/core/tools/builtin/index.ts"],
+      ProcessTree: ["src/backend/core/tools/builtin/shell.tool.ts"],
+      commandMark: [
+        "src/backend/core/tools/SubprocessService.ts",
+        "src/backend/core/tools/builtin/bash.tool.ts",
+        "src/backend/core/tools/builtin/job.tool.ts",
+        "src/backend/core/tools/builtin/pty.tool.ts",
+        "src/backend/core/tools/builtin/shell.tool.ts",
+        "src/backend/server/controllers/jobs.controller.ts",
+      ],
     },
   },
   "src/backend/core/tools/builtin/lsp.tool.ts": {

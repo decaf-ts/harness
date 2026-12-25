@@ -12,6 +12,7 @@ import {
 } from "../Tool";
 import { isPathInside } from "./fs.tool";
 import { childEnvironment, commandEnvironmentFilter, isolatedEnvironment } from "../childEnvironment";
+import { commandMark } from "../processTree";
 import {
   assertSandboxEnforced,
   resolveConfiguredSandbox,
@@ -590,6 +591,7 @@ export class PersistentBashTool extends Tool {
             NO_COLOR: "1",
             BASH_SILENCE_DEPRECATION_WARNING: "1",
             ...secrets,
+            ...commandMark(),
           })
         )
       ),

@@ -18,6 +18,7 @@ import {
   withEscalationHint,
 } from "../escalation";
 import { childEnvironment } from "../childEnvironment";
+import { commandMark } from "../processTree";
 import {
   HarnessJobService,
   type JobChunkLike,
@@ -306,7 +307,10 @@ export class JobCreateTool extends Tool {
       {
         argv: spawnArgv,
         cwd,
-        env: childEnvironment(sessionSecrets().environment(context.sessionId)),
+        env: childEnvironment({
+          ...sessionSecrets().environment(context.sessionId),
+          ...commandMark(),
+        }),
         label:
           typeof args.label === "string" && args.label.trim().length > 0
             ? args.label

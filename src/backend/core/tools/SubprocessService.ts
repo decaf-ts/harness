@@ -11,6 +11,7 @@ import {
   type SandboxModelContext,
   type SandboxPolicyResolver,
 } from "./SandboxPolicy";
+import { commandMark } from "./processTree";
 import type { ToolExecutionContext, ToolOutput } from "./Tool";
 
 export interface SubprocessRunRequest {
@@ -223,7 +224,7 @@ export class SubprocessService {
       argv: spawnArgv,
       owner,
       cwd: options.cwd ?? context.workingDirectory ?? context.workspaceRoot,
-      ...(options.env ? { env: options.env } : {}),
+      env: { ...options.env, ...commandMark() },
       ...(options.graceMs !== undefined || this.graceMs !== undefined
         ? { graceMs: limit(options.graceMs, this.graceMs, "graceMs") }
         : {}),
