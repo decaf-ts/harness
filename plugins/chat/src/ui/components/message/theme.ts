@@ -130,7 +130,7 @@ export const chatMessageTheme = {
   role: 'text-[length:calc(var(--dcf-font-size)*10.88/14)] uppercase tracking-widest text-[var(--dcf-harness-fg-muted)]',
   time: 'text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-fg-muted)]',
   streaming: 'text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-color-text-success)]',
-  interrupted: 'text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-color-text-warning)]',
+  interrupted: 'text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-color-warning)]',
   content: 'flex min-w-0 flex-col gap-1',
   text: 'm-0 whitespace-pre-wrap break-words text-sm leading-[calc(var(--dcf-font-size)*24/14)]',
   textUser: '',
