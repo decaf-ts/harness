@@ -62,7 +62,7 @@ The composer owns the rounded card and bottom action row. Project an attachment 
 Visible labels and status text use the `component.agent.composer` English and Portuguese catalog entries. The prompt placeholder uses `promptPlaceholder`. Focus indicators and action target sizes are included in the component theme.
 
 - `insertionPoint()` reads the selection and the draft; `insertAtCursor(text, at)` replaces that selection
-  while the draft is unchanged, and uses the present caret otherwise.
+  while the draft is unchanged, and uses the present caret otherwise. Picks, removals and insertions use the browser's `insertText` command over the selected range so the native undo/redo history stays single; the component keeps no undo stack and leaves Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl+Y to the browser.
 
 ## Testing
 
@@ -113,17 +113,19 @@ with `--dcf-harness-color-brand-primary-shade` (the derived AA shade of `--dcf-h
 the same token used by sent-message references) without leaving the native textarea. The layer is `aria-hidden` and `pointer-events-none`; the textarea
 keeps its name, value and native caret/selection, with transparent text (visible caret and native
 selection highlight) while the layer shows the glyphs. While an IME composition runs the layer hides
-and the textarea uses native text. The layer follows the textarea's inner width (scrollbar
+and the textarea uses native text. The layer is rendered only while the draft contains at least
+one known mention; plain drafts and unknown `@path` tokens stay in the native textarea, avoiding
+a second copy of a large draft. The layer follows the textarea's inner width (scrollbar
 included) and scroll offset, and auto-grow resizes it with the textarea.
 
 | Input | Type | Default | Purpose |
 | --- | --- | --- | --- |
-| `knownPaths` | `readonly KnownDraftPath[]` | `[]` | Workspace-relative paths (`{ relative, kind }`) that count as known; only `@path` tokens resolving to one get colour and click handling, including quoted `@"my docs/"` spellings. Unknown hand-typed paths stay plain text. |
+| `knownPaths` | `readonly KnownDraftPath[]` | `[]` | Workspace-relative paths (`{ relative, kind }`) that count as known; only `@path` tokens resolving to one get colour and click handling, including quoted `@"my docs/"` spellings. An unquoted token is tried exactly first (names ending in `)`, `]`, `}` or `!`), then without trailing sentence punctuation. Unknown hand-typed paths stay plain text. |
 | `mentionOpen` | `output<string>` | — | Emits the relative path when a single click lands on a highlighted file mention (double-click keeps native word selection). |
 
-`acceptAtFileReference` records an undo step: Ctrl/Cmd+Z restores the previous draft and selection,
-Ctrl/Cmd+Shift+Z or Ctrl+Y redoes it. Native typing clears the programmatic history and keeps the
-browser's own undo. Mentions make no chip; editing the text removes them like any word. The link
+`acceptAtFileReference` and `removeAtFileToken` replace their range with
+`document.execCommand('insertText')`, so picks, typing, undo and redo share the browser's single
+history. The component keeps no undo stack. Mentions make no chip; editing the text removes them like any word. The link
 colour lives in `chatComposerMentionTheme` (`theme.ts`); `IChatComposerTheme` is unchanged.
 
 Alignment limits: the layer reuses `resolvedTheme().input`, so a theme override that changes font

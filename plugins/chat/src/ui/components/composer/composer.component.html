@@ -19,34 +19,36 @@
     (mousemove)="onComposerMouseMove($event)"
     (mouseleave)="onComposerMouseLeave()"
   >
-    <div
-      #mentionLayer
-      [class]="mentionTheme.layer"
-      [class.hidden]="composing()"
-      aria-hidden="true"
-      data-testid="composer-mention-layer"
-    >
+    @if (hasMentions()) {
       <div
-        [class]="resolvedTheme().input + ' ' + mentionTheme.text"
-        [style.width]="layerWidth() !== null ? layerWidth() + 'px' : null"
-        [style.transform]="'translateY(' + -layerScrollTop() + 'px)'"
+        #mentionLayer
+        [class]="mentionTheme.layer"
+        [class.hidden]="composing()"
+        aria-hidden="true"
+        data-testid="composer-mention-layer"
       >
-        @for (segment of layerSegments(); track $index) {
-          @if (segment.mention; as mention) {
-            <span
-              [class]="mentionTheme.mention"
-              [attr.data-mention-path]="mention.relative"
-              [attr.data-hover]="mention.relative === hoveredMention() ? 'true' : null"
-            >{{ segment.text }}</span>
-          } @else {
-            <span>{{ segment.text }}</span>
+        <div
+          [class]="resolvedTheme().input + ' ' + mentionTheme.text"
+          [style.width]="layerWidth() !== null ? layerWidth() + 'px' : null"
+          [style.transform]="'translateY(' + -layerScrollTop() + 'px)'"
+        >
+          @for (segment of layerSegments(); track $index) {
+            @if (segment.mention; as mention) {
+              <span
+                [class]="mentionTheme.mention"
+                [attr.data-mention-path]="mention.relative"
+                [attr.data-hover]="mention.relative === hoveredMention() ? 'true' : null"
+              >{{ segment.text }}</span>
+            } @else {
+              <span>{{ segment.text }}</span>
+            }
           }
-        }
-        @if (trailingNewline()) {
-          <span aria-hidden="true">&#8203;</span>
-        }
+          @if (trailingNewline()) {
+            <span aria-hidden="true">&#8203;</span>
+          }
+        </div>
       </div>
-    </div>
+    }
     <ngx-decaf-text-area
       #textarea
       data-testid="chat-composer-input"

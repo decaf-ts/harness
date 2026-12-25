@@ -55,8 +55,6 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly mentionLayer = viewChild<ElementRef<HTMLElement>>('mentionLayer');
   protected readonly mentionTheme: IChatComposerMentionTheme = chatComposerMentionTheme;
-  private undoStack: DraftSnapshot[] = [];
-  private redoStack: DraftSnapshot[] = [];
   protected readonly hoveredMention = signal<string | null>(null);
   protected readonly composing = signal(false);
   protected readonly layerScrollTop = signal(0);
@@ -147,11 +145,13 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   protected readonly layerSegments = computed<DraftSegment[]>(() =>
     draftSegments(this.draft(), this.mentions())
   );
+  /** Whether the draft has at least one known mention that needs the highlight layer. */
+  protected readonly hasMentions = computed(() => this.mentions().length > 0);
   /** A trailing newline closes an empty line in the layer, which needs a zero-width anchor. */
   protected readonly trailingNewline = computed(() => this.draft().endsWith('\n'));
-  /** Textarea class: transparent text over the layer, or native text while an IME composes. */
+  /** Textarea class: transparent text over the layer, or native text while an IME composes or no mention is highlighted. */
   protected readonly inputClass = computed(() =>
-    this.composing()
+    this.composing() || !this.hasMentions()
       ? this.resolvedTheme().input
       : `${this.resolvedTheme().input} ${this.mentionTheme.inputTransparent}`
   );
@@ -198,7 +198,6 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
 
   onInputValue(value: string | null | undefined): void {
     value ??= '';
-    this.clearHistory();
     this.draft.set(value);
     this.valueChange.emit(value);
     this.emitSlashQuery(value);
@@ -207,14 +206,6 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
-    if (
-      !event.isComposing &&
-      (event.ctrlKey || event.metaKey) &&
-      !event.altKey &&
-      this.handleHistoryKey(event)
-    ) {
-      return;
-    }
     if (this.slashMenuOpen() && !event.isComposing) {
       if (event.key === 'ArrowDown') {
         event.preventDefault();
@@ -307,7 +298,6 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   private emitDraft(alternate = false): void {
     (alternate ? this.sendAlternate : this.send).emit(this.draft().trim());
     if (!this.clearOnSend()) return;
-    this.clearHistory();
     this.draft.set('');
     this.valueChange.emit('');
     this.emitSlashQuery('');
@@ -323,7 +313,6 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
 
   acceptSlashCommand(command: string): void {
     if (this.disabled()) return;
-    this.clearHistory();
     const next = `/${command.replace(/^\//, '')} `;
     this.draft.set(next);
     this.valueChange.emit(next);
@@ -334,29 +323,27 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
 
   /**
    * Replace the active `@` token with a workspace reference (`@relative`, plus `/` for a directory and a space).
-   * No-op when disabled.
+   * The replacement runs through `document.execCommand('insertText')` over the token range so the browser
+   * owns one undo history. No-op when disabled.
    */
   acceptAtFileReference(relative: string, kind: 'file' | 'dir'): void {
     if (this.disabled()) return;
     const token = `${mentionToken(relative, kind)} `;
     const span = this.atToken ?? { start: this.draft().length, end: this.draft().length };
-    this.recordUndo();
-    const next = this.draft().slice(0, span.start) + token + this.draft().slice(span.end);
-    this.writeDraft(next, next.length);
+    this.replaceRange(span.start, span.end, token);
     this.scheduleFocus();
   }
 
   /** Replace the draft and keep the slash and `@` query state in sync; the caret is taken as `text.length`. */
   setDraft(text: string): void {
     if (this.disabled()) return;
-    this.clearHistory();
     this.writeDraft(text, text.length);
   }
 
-  /** Remove one referenced `@path` token (`[start, end)`) from the draft. */
+  /** Remove one referenced `@path` token (`[start, end)`) from the draft through the browser insertText command. */
   removeAtFileToken(start: number, end: number): void {
     if (this.disabled()) return;
-    this.writeDraft(this.draft().slice(0, start) + this.draft().slice(end), start);
+    this.replaceRange(start, end, '');
   }
 
   /** The current selection of the input and the draft it belongs to. */
@@ -369,25 +356,14 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   /**
    * Insert text at the current selection and restore the caret after it. No-op when disabled.
    * With `at`, taken earlier by {@link insertionPoint}, the text replaces that selection instead,
-   * as long as the draft is still the one it was taken from.
+   * as long as the draft is still the one it was taken from. Uses the browser insertText command
+   * when the textarea exists so native undo and redo cover the edit.
    */
   insertAtCursor(text: string, at?: { start: number; end: number; draft: string }): void {
     if (this.disabled()) return;
-    this.clearHistory();
     const { start, end } = at && at.draft === this.draft() ? at : this.insertionPoint();
-    const next = this.draft().slice(0, start) + text + this.draft().slice(end);
-    this.draft.set(next);
-    this.valueChange.emit(next);
-    this.emitSlashQuery(next);
-    const caret = start + text.length;
-    this.updateAtQuery(next, caret);
-    setTimeout(() => {
-      const element = this.textareaElement();
-      if (!element) return;
-      element.focus();
-      element.setSelectionRange(caret, caret);
-    });
-    this.scheduleAutoGrow();
+    this.replaceRange(start, end, text);
+    this.scheduleFocus();
   }
 
   /** Clear the active `@` token span and emit `null` so the host hides the picker. */
@@ -453,6 +429,32 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
     this.slashQuery.emit(text.startsWith('/') && !/\s/.test(text) ? text.slice(1) : null);
   }
 
+  /**
+   * Replace `[start, end)` with `text` through the browser's insertText command so the native undo
+   * history stays single; falls back to a controlled draft write when the command is unavailable.
+   */
+  private replaceRange(start: number, end: number, text: string): void {
+    const caret = start + text.length;
+    const textarea = this.textareaElement();
+    if (textarea && typeof document.execCommand === 'function') {
+      textarea.focus();
+      textarea.setSelectionRange(start, end);
+      let inserted = false;
+      try {
+        inserted = document.execCommand('insertText', false, text);
+      } catch {
+        inserted = false;
+      }
+      if (inserted) {
+        this.scheduleAutoGrow();
+        queueMicrotask(() => this.syncMentionLayer());
+        return;
+      }
+    }
+    const next = this.draft().slice(0, start) + text + this.draft().slice(end);
+    this.writeDraft(next, caret);
+  }
+
   /** Write the draft, keep query state aligned and place the caret. */
   private writeDraft(text: string, caret: number = text.length): void {
     this.draft.set(text);
@@ -466,54 +468,6 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
       textarea.setSelectionRange(caret, caret);
       this.syncMentionLayer();
     });
-  }
-
-  private snapshot(): DraftSnapshot {
-    const text = this.draft();
-    const textarea = this.textareaElement();
-    const start = textarea?.selectionStart ?? text.length;
-    return { text, start, end: textarea?.selectionEnd ?? start };
-  }
-
-  private recordUndo(): void {
-    this.undoStack.push(this.snapshot());
-    this.redoStack = [];
-  }
-
-  private clearHistory(): void {
-    this.undoStack = [];
-    this.redoStack = [];
-  }
-
-  private restore(snapshot: DraftSnapshot): void {
-    this.writeDraft(snapshot.text, snapshot.start);
-    queueMicrotask(() => {
-      const textarea = this.textareaElement();
-      if (!textarea) return;
-      textarea.focus();
-      textarea.setSelectionRange(snapshot.start, snapshot.end);
-    });
-  }
-
-  private handleHistoryKey(event: KeyboardEvent): boolean {
-    const key = event.key.toLowerCase();
-    const redo = (event.shiftKey && key === 'z') || key === 'y';
-    if (key !== 'z' && key !== 'y') return false;
-    if (redo) {
-      const next = this.redoStack.pop();
-      if (!next) return false;
-      event.preventDefault();
-      this.undoStack.push(this.snapshot());
-      this.restore(next);
-      return true;
-    }
-    if (event.shiftKey) return false;
-    const previous = this.undoStack.pop();
-    if (!previous) return false;
-    event.preventDefault();
-    this.redoStack.push(this.snapshot());
-    this.restore(previous);
-    return true;
   }
 
   /** Follow the textarea's inner width and scroll position so the layer stays aligned. */
@@ -619,12 +573,4 @@ function activeAtPathQuery(text: string, caret: number): { query: string; start:
   const suffix = /^\S*/u.exec(text.slice(caret))?.[0] ?? '';
   if (suffix.includes('@') || suffix.includes('\u2060')) return null;
   return { query: token + suffix, start, end: caret + suffix.length };
-}
-
-
-/** Draft and selection captured for one undo or redo step. */
-interface DraftSnapshot {
-  readonly text: string;
-  readonly start: number;
-  readonly end: number;
 }

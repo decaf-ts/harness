@@ -144,13 +144,22 @@ describe('DcfHarnessChatAtFileController', () => {
     expect(layerTokens.map((token) => token.dataset['mentionPath'])).toEqual(['README.md', 'README.md', 'src/wiki']);
 
     const token = layerTokens[0]!;
+    const folder = layerTokens[2]!;
     const rect = { left: 0, top: 0, right: 80, bottom: 20, width: 80, height: 20, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
     token.getClientRects = () => [rect] as unknown as DOMRectList;
+    folder.getClientRects = () => [rect] as unknown as DOMRectList;
     const textarea = chat.textarea();
     textarea.setSelectionRange(0, 0);
     textarea.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 10, detail: 1, button: 0 }));
     await chat.flush();
     expect(openFile).toHaveBeenCalledWith('README.md');
+
+    token.getClientRects = () => [] as unknown as DOMRectList;
+    layerTokens[1]!.getClientRects = () => [] as unknown as DOMRectList;
+    textarea.setSelectionRange(0, 0);
+    textarea.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 10, detail: 1, button: 0 }));
+    await chat.flush();
+    expect(openFile).toHaveBeenCalledTimes(1);
 
     chat.type('Explica e depois @src/wiki/ e @missing.ts ');
     await chat.flush();
@@ -193,6 +202,7 @@ describe('DcfHarnessChatAtFileController', () => {
     expect(chip()).toBeNull();
     expect(removed).toHaveBeenCalledTimes(1);
     expect(chat.textarea().value).toBe('Explica @README.md e mais texto ');
+    expect(document.activeElement).toBe(chat.textarea());
     expect(mention()).toHaveLength(1);
 
     insert.writeReference('', { ...reference, remove: undefined });

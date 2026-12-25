@@ -1,6 +1,7 @@
 import { Component, ElementRef, isSignal, signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { provideRouter } from '@angular/router';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 
 import { DcfHarnessChatComposerComponent } from './composer.component';
-import { chatComposerTheme } from './theme';
+import { chatComposerMentionTheme, chatComposerTheme } from './theme';
 import { hasUtility } from '../../../../../../src/ui/harness/testing/app-css';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
@@ -699,6 +700,35 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(changes).toEqual(['hello ']);
     });
 
+    it('removes a referenced token through the browser insertText command over its range', async () => {
+      const fixture = mount({ value: 'hello @a.txt rest' });
+      const original = document.execCommand;
+      const selections: Array<[number, number]> = [];
+      const exec = vi.fn((_command: string, _showUi: boolean, text?: string) => {
+        const textarea = textareaOf(fixture);
+        selections.push([textarea.selectionStart, textarea.selectionEnd]);
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const value = text ?? '';
+        textarea.value = textarea.value.slice(0, start) + value + textarea.value.slice(end);
+        textarea.setSelectionRange(start + value.length, start + value.length);
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      });
+      Object.defineProperty(document, 'execCommand', { configurable: true, value: exec });
+      try {
+        fixture.componentInstance.removeAtFileToken(6, 12);
+        await flush();
+        fixture.detectChanges();
+
+        expect(exec).toHaveBeenCalledWith('insertText', false, '');
+        expect(selections).toEqual([[6, 12]]);
+        expect(fixture.componentInstance.draft()).toBe('hello  rest');
+      } finally {
+        Object.defineProperty(document, 'execCommand', { configurable: true, value: original });
+      }
+    });
+
     it('inserts text at the current selection', () => {
       const fixture = mount({ value: 'ab' });
       const textarea = textareaOf(fixture);
@@ -760,7 +790,7 @@ describe('DcfHarnessChatComposerComponent', () => {
     });
 
     it('hides the layer and shows native text while an IME composition runs', () => {
-      const fixture = mount({ value: 'hi', knownPaths: known });
+      const fixture = mount({ value: 'hi @README.md', knownPaths: known });
       const textarea = textareaOf(fixture);
       const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
       textarea.dispatchEvent(new CompositionEvent('compositionstart'));
@@ -771,6 +801,16 @@ describe('DcfHarnessChatComposerComponent', () => {
       fixture.detectChanges();
       expect(layer.classList.contains('hidden')).toBe(false);
       expect(textarea.className).toContain('text-transparent!');
+    });
+
+    it('leaves plain and unknown-mention drafts in the native textarea without a layer', () => {
+      const plain = mount({ value: 'plain draft', knownPaths: known });
+      expect(element(plain).querySelector('[data-testid="composer-mention-layer"]')).toBeNull();
+      expect(textareaOf(plain).className).not.toContain('text-transparent!');
+
+      const unknown = mount({ value: 'see @missing.ts', knownPaths: known });
+      expect(element(unknown).querySelector('[data-testid="composer-mention-layer"]')).toBeNull();
+      expect(textareaOf(unknown).className).not.toContain('text-transparent!');
     });
 
     it('opens a mention on a single click at its letters and keeps double-click selection native', () => {
@@ -789,16 +829,70 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(opened).toEqual([]);
     });
 
-    it('accepts a picked reference and undoes the pick with Ctrl+Z', async () => {
+    it('does not open a mention when the click ends a text selection', () => {
+      const fixture = mount({ value: '@README.md', knownPaths: known });
+      const opened: string[] = [];
+      fixture.componentInstance.mentionOpen.subscribe((path) => opened.push(path));
+      const token = element(fixture).querySelector<HTMLElement>('[data-mention-path="README.md"]')!;
+      const rect = { left: 0, top: 0, right: 80, bottom: 20, width: 80, height: 20, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      token.getClientRects = () => [rect] as unknown as DOMRectList;
+      const textarea = textareaOf(fixture);
+      textarea.setSelectionRange(0, 5);
+      textarea.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 10, detail: 1, button: 0 }));
+
+      expect(opened).toEqual([]);
+    });
+
+    it('uses the brand-primary shade token for the draft mention link', () => {
+      expect(chatComposerMentionTheme.mention).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
+    });
+
+    it('accepts a picked reference through the browser insertText command', async () => {
+      const fixture = mount({ atFileEnabled: true, knownPaths: known });
+      typeInto(fixture, 'look @READ');
+      const original = document.execCommand;
+      const selections: Array<[number, number]> = [];
+      const exec = vi.fn((command: string, _showUi: boolean, text?: string) => {
+        const textarea = textareaOf(fixture);
+        selections.push([textarea.selectionStart, textarea.selectionEnd]);
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const value = text ?? '';
+        textarea.value = textarea.value.slice(0, start) + value + textarea.value.slice(end);
+        textarea.setSelectionRange(start + value.length, start + value.length);
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      });
+      Object.defineProperty(document, 'execCommand', { configurable: true, value: exec });
+      try {
+        fixture.componentInstance.acceptAtFileReference('README.md', 'file');
+        await flush();
+        fixture.detectChanges();
+
+        expect(exec).toHaveBeenCalledTimes(1);
+        expect(exec).toHaveBeenCalledWith('insertText', false, '@README.md ');
+        expect(selections).toEqual([[5, 10]]);
+        expect(textareaOf(fixture).value).toBe('look @README.md ');
+        expect(fixture.componentInstance.draft()).toBe('look @README.md ');
+      } finally {
+        Object.defineProperty(document, 'execCommand', { configurable: true, value: original });
+      }
+    });
+
+    it('leaves Ctrl+Z and Ctrl+Shift+Z to the browser history after a pick', async () => {
       const fixture = mount({ atFileEnabled: true, knownPaths: known });
       typeInto(fixture, 'look @READ');
       fixture.componentInstance.acceptAtFileReference('README.md', 'file');
       await flush();
       fixture.detectChanges();
-      expect(fixture.componentInstance.draft()).toBe('look @README.md ');
+
       const undo = keydown(fixture, { key: 'z', ctrlKey: true });
-      expect(undo.defaultPrevented).toBe(true);
-      expect(fixture.componentInstance.draft()).toBe('look @READ');
+      const redo = keydown(fixture, { key: 'z', ctrlKey: true, shiftKey: true });
+      const redoAlias = keydown(fixture, { key: 'y', ctrlKey: true });
+
+      expect(undo.defaultPrevented).toBe(false);
+      expect(redo.defaultPrevented).toBe(false);
+      expect(redoAlias.defaultPrevented).toBe(false);
     });
 
     it('accepts a quoted path with spaces', async () => {
@@ -815,14 +909,41 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(token?.textContent).toBe('@"my docs/"');
     });
 
+    it('quotes and colours a picked name that ends in punctuation', async () => {
+      const fixture = mount({
+        atFileEnabled: true,
+        knownPaths: [{ relative: 'notes(1)', kind: 'file' as const }],
+      });
+      typeInto(fixture, 'look @notes');
+      fixture.componentInstance.acceptAtFileReference('notes(1)', 'file');
+      await flush();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.draft()).toBe('look @"notes(1)" ');
+      const token = element(fixture).querySelector<HTMLElement>(
+        '[data-testid="composer-mention-layer"] [data-mention-path="notes(1)"]'
+      );
+      expect(token?.textContent).toBe('@"notes(1)"');
+    });
+
     it('keeps the layer aligned with the textarea scroll', () => {
-      const fixture = mount({ value: 'line1\nline2\nline3', knownPaths: known });
+      const fixture = mount({ value: 'line1 @README.md\nline2\nline3', knownPaths: known });
       const textarea = textareaOf(fixture);
       const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
       Object.defineProperty(textarea, 'scrollTop', { configurable: true, value: 18 });
       textarea.dispatchEvent(new Event('scroll'));
       fixture.detectChanges();
       expect(layer.firstElementChild?.getAttribute('style')).toContain('translateY(-18px)');
+    });
+
+    it('syncs the layer width to the textarea', () => {
+      const fixture = mount({ value: '@README.md', knownPaths: known });
+      const textarea = textareaOf(fixture);
+      const layer = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"]')!;
+      Object.defineProperty(textarea, 'clientWidth', { configurable: true, value: 420 });
+      textarea.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      expect(layer.firstElementChild?.getAttribute('style')).toContain('width: 420px');
     });
   });
 

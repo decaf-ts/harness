@@ -135,7 +135,7 @@ export class DcfHarnessChatAtFileController {
     this.atQuery.set(null);
     this.atActiveIndex.set(0);
   }
-  /** Replaces the active token with `@relative/` and keeps the picker open inside the folder. */
+  /** Replaces the active token with the drilled folder spelling (`@relative/`, or `@"relative/` with the quote left open while typing inside) and keeps the picker open. */
   handleNavigate(candidate: HarnessAtFileCandidate): void {
     if (candidate.kind !== "dir") return;
     this.rememberPick(candidate);
