@@ -36,7 +36,8 @@ loaded lazily. No front-end file imports core. Pure contracts live in
 | `tools/SandboxPolicy.ts` | `SandboxPolicyService` and the logical sandbox policy contract: modes `read-only`, `workspace-write`, `danger-full-access`; provider registration (`SandboxProviderLike`, `LOGICAL_ONLY_SANDBOX_PROVIDER`), confinement options, verdicts, and `sandbox/policy` / `sandbox/mode` session-event types. `enforcement` (`full\|partial\|none`) is reported honestly; logical-only providers do not provide OS isolation. |
 | `tools/sandboxWrite.ts` | `assertSandboxWrite`/`assertSandboxMkdir`: the one sandbox decision of every core tool that changes files (`fs_write`, `fs_edit`, `str_replace`, `apply_patch`, a `cwd` a command tool would create, `harness_plugins` install/remove/update), taken before anything is written. A path is followed link by link, also to a place that does not exist yet; a loop is refused. When a link takes the one file of `fs_write`, `fs_edit` or `str_replace` out of the workspace, `judgeLinkedWrite` gives the real place, `PermissionPresetService.authorize` asks for it and the tool writes exactly there with `ToolExecutionContext.writeGrant`. Every write goes to the path that was checked (`FileSystemService.exactly`); `apply_patch` refuses. That data, and the places of `forbiddenPlaces` (`workspace/paths.ts`), are refused without a question; after the answer `authorize` runs again, for a parent that became narrower. Every path in a question or denial goes through `shownPath`. Command tools (`shell`, `bash_persistent`, `pty`, `job_create`) are confined by `SandboxPolicyService.confine`. The data of the server (`protectedRoots`, the harness home, and `persistenceRoot`, both set by the base bundle; the folder of the session stays writable in the home; a CLI with full access is held only by `persistenceRoot`) is not writable in a confined mode, by these tools or by a sandboxed command. |
 | `tools/escalation.ts` | One call in a wider sandbox mode: the `sandbox_permissions`/`justification` arguments of `shell` and `job_create`, their judgement (`judgeEscalation`) and the grant check (`grantedMode`). `PermissionPresetService.authorize` asks, `ToolRegistry` stamps `ToolExecutionContext.sandboxGrant` only after that prompt is approved. Persistent shells and terminals never widen. |
-| `tools/builtin/` | `fs_read`/`fs_write` (workspace-rooted path guard), `shell` (argv allowlist, no shell expansion, per-session cwd, scrubbed subprocess environment), `todo_write`/`todo_read`, `web_fetch` (host allowlist), and the `skill` tool wiring. `registerBuiltinTools(registry, config)` installs the non-skill set. |
+| `tools/childEnvironment.ts` | The one environment builder of every command the model, a session or a workspace can start. `childEnvironment(overrides, options)` copies only the names of the allowlist (`DEFAULT_SHELL_ENV_ALLOWLIST`, matched case-insensitively) from the source environment and then applies the caller's explicit entries (the secret answers of the session, for example). `isolatedEnvironment(overrides, options)` is for a runner that spreads what it receives over `process.env` (the packaged job runner): every source name the caller did not give is named `undefined`, and a caller that gives no environment gets the allowlist. |
+| `tools/builtin/` | `fs_read`/`fs_write` (workspace-rooted path guard), `shell` (argv allowlist, no shell expansion, per-session cwd, environment from `childEnvironment()`), `todo_write`/`todo_read`, `web_fetch` (host allowlist), and the `skill` tool wiring. `registerBuiltinTools(registry, config)` installs the non-skill set. |
 | `skills/SkillRegistryService.ts` | Decaf service `harness-skills`. Reversible provider registration, merged `snapshot()`/`catalog()` with `complete` and per-skill `invocation` policy, `load(name)`/`loadUnexcluded(name)`, and `save(name, content, layer)` self-update writes over the five ranked layers (`project` 100, `project-agents` 200, `custom` 300, `user` 400, `user-agents` 500); `excludedSkills` hides a name from catalog, load and `/name`, and `configure(preferences)` pushes live skills settings to providers. |
 | `skills/SkillFsProvider.ts` | Filesystem provider over the five ranked roots (`.harness/skills` workspace then `.git` project root, `.agents/skills`, custom roots, `~/.decaf-harness/skills`, `~/.agents/skills`); parses `SKILL.md` frontmatter including `disable-model-invocation` and `user-invocable`, skips files over 256 KiB, escaping symlinks and non-kebab names with one warning, reports `complete: false` for unreadable roots, writes to any writable layer, and watches roots with `fs.watch` to invalidate the catalog. A not-yet-existing root is covered by a watcher on its nearest existing ancestor, promoted to a recursive root watcher once the root appears; `configure(preferences)` applies custom roots and watching live; `observeMutation(path)` lets the tool pipeline invalidate the catalog after a tool-actor `fs_write`/`fs_edit`. |
 | `skills/SkillCatalogPublisher.ts` | Decaf service `harness-skill-catalog`. On `agent/pre-step` appends one initial `skills/catalog-update` (user-role message carrying the model-invocable catalog, capped descriptions and the incomplete-discovery warning) before the first request of a session when a model-invocable skill exists or discovery is incomplete; seeds one SHA-256 catalog digest per active agent session (`agent/created`) and, on `skills/change`, appends a durable replacement `skills/catalog-update` (`complete`, `initial`) to every session whose digest changed; no-op invalidations are suppressed by the digest. |
@@ -155,7 +156,8 @@ values only.
   variable }`. `ask_user` (with the hidden alias `ask_user_question`) uses this one store. A new way to answer a question
   must call `capture` first.
 - The value leaves only as the environment variable `HARNESS_SECRET_<n>` of a command the agent starts in
-  the same session (`shell`, `job_create`, `bash_persistent`, `pty`, `terminal_create`). Never in an
+  the same session (`shell`, `job_create`, `bash_persistent`, `pty`, `terminal_create`), passed as an
+  explicit entry of `childEnvironment()`. Never in an
   argument, a prompt or a log. Not a child session, a user terminal, a plugin process, a hook or an MCP
   server. A new command tool of the agent adds `environment(sessionId)` and scrubs each output stream with
   `scrubber(sessionId)`.
@@ -240,10 +242,18 @@ values only.
 - Built-in guards are defensive, not a sandbox: `fs_*` rejects paths escaping the
   workspace root and shell rejects non-allowlisted executables, absolute-path
   arguments outside the root, and parent-directory escapes.
-- `shell` spawns with a scrubbed environment built from
-  `DEFAULT_SHELL_ENV_ALLOWLIST` (runtime essentials such as `PATH` and `HOME`),
-  so configured secrets never reach command output, the session log, or SSE
-  frames. `ShellToolConfig.envAllowlist` replaces the default list.
+- Every command the model, a session or a workspace can start (`shell`,
+  `bash_persistent`, `pty`, `job_create`, `POST /jobs`, and a job started
+  without an environment) builds its environment with `childEnvironment()`:
+  the shell allowlist (`DEFAULT_SHELL_ENV_ALLOWLIST`, runtime essentials such
+  as `PATH` and `HOME`), then the explicit entries of the caller (the secret
+  answers of the session). Configured secrets never reach command output, the
+  session log, or SSE frames. `ShellToolConfig.envAllowlist` replaces the
+  default list for `shell`. The packaged job runner spreads what it receives
+  over `process.env`, so `HarnessJobService.createCommandJob` passes
+  `isolatedEnvironment(input.env)`: every server name the caller did not give
+  is `undefined`, and a caller with no environment gets the allowlist, never
+  the whole server environment.
 
 ## Skills invariants
 
