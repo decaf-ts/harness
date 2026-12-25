@@ -142,6 +142,106 @@ describe("shell tool ends the whole process tree", () => {
     await dead(parent);
   });
 
+  /** A command whose child ignores SIGTERM and holds no pipe; `detached` gives the child its own group. */
+  const stubborn = (detached: boolean): string =>
+    [
+      "const {spawn}=require('node:child_process');",
+      "const fs=require('node:fs');",
+      "fs.writeFileSync('parent.pid',String(process.pid));",
+      "const code=\"process.on('SIGTERM',()=>{});require('node:fs').writeFileSync('ready.txt','x');setInterval(()=>{},1000);\";",
+      `const kid=spawn(process.execPath,['-e',code],{stdio:'ignore',detached:${detached}});`,
+      "fs.writeFileSync('kids.json',JSON.stringify([kid.pid]));",
+      "setInterval(()=>{},1000);",
+    ].join("");
+
+  for (const detached of [false, true]) {
+    const which = detached ? "detached itself" : "holds no pipe";
+    it(`on Stop, ending a child that ignores SIGTERM and ${which}, before it answers`, async () => {
+      const { root, context, cwd } = await workspace();
+      const tool = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"], graceMs: 300 });
+      const controller = new AbortController();
+      const running = tool.execute({ argv: ["node", "-e", stubborn(detached)] }, { ...context, signal: controller.signal }).catch((error: unknown) => error);
+      await waitFor(() => existsSync(join(cwd, "ready.txt")), Boolean, 5000, 25);
+      const pids = pidsIn(cwd);
+      controller.abort();
+      expect(await running).toMatchObject({ code: 499 });
+      expect(pids.filter(alive)).toEqual([]);
+    });
+
+    it(`at the time limit, ending a child that ignores SIGTERM and ${which}`, async () => {
+      const { root, context, cwd } = await workspace();
+      const tool = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"], timeoutMs: 1000, graceMs: 200 });
+      const running = tool.execute({ argv: ["node", "-e", stubborn(detached)] }, context).catch((error: unknown) => error);
+      await waitFor(() => existsSync(join(cwd, "ready.txt")), Boolean, 5000, 25);
+      const pids = pidsIn(cwd);
+      expect(await running).toMatchObject({ code: 504 });
+      expect(pids.filter(alive)).toEqual([]);
+    });
+  }
+
+  it("on Stop, ending a detached grandchild whose parent is already gone", async () => {
+    const { root, context, cwd } = await workspace();
+    const tool = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"], graceMs: 300 });
+    const inner = "const k=require('node:child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore',detached:true});require('node:fs').writeFileSync('kids.json',JSON.stringify([k.pid]));k.unref();";
+    const script = [
+      "require('node:fs').writeFileSync('parent.pid',String(process.pid));",
+      `require('node:child_process').spawnSync(process.execPath,['-e',${JSON.stringify(inner)}]);`,
+      "require('node:fs').writeFileSync('ready.txt','x');",
+      "setInterval(()=>{},1000);",
+    ].join("");
+    const controller = new AbortController();
+    const running = tool.execute({ argv: ["node", "-e", script] }, { ...context, signal: controller.signal }).catch((error: unknown) => error);
+    await waitFor(() => existsSync(join(cwd, "ready.txt")), Boolean, 5000, 25);
+    const pids = pidsIn(cwd);
+    controller.abort();
+    expect(await running).toMatchObject({ code: 499 });
+    expect(pids.filter(alive)).toEqual([]);
+  });
+
+  it("leaves a background child of a command that ended well alone", async () => {
+    const { root, context, cwd } = await workspace();
+    const tool = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"], graceMs: 100 });
+    const script = [
+      "const fs=require('node:fs');",
+      "const kid=require('node:child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});",
+      "fs.writeFileSync('parent.pid',String(process.pid));",
+      "fs.writeFileSync('kids.json',JSON.stringify([kid.pid]));",
+      "kid.unref();",
+    ].join("");
+    const controller = new AbortController();
+    const output = await tool.execute({ argv: ["node", "-e", script] }, { ...context, signal: controller.signal });
+    expect(output.meta).toMatchObject({ code: 0 });
+    const [, kid] = pidsIn(cwd);
+    controller.abort();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(alive(kid)).toBe(true);
+  });
+
+  it("does not start a command that was stopped before", async () => {
+    const { root, context, cwd } = await workspace();
+    const tool = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"], graceMs: 100 });
+    const outcome = await tool
+      .execute({ argv: ["node", "-e", "require('node:fs').writeFileSync('ran.txt','x')"] }, { ...context, signal: AbortSignal.abort() })
+      .catch((error: unknown) => error);
+    expect(outcome).toMatchObject({ code: 499, message: expect.stringContaining("was aborted") });
+    expect(existsSync(join(cwd, "ran.txt"))).toBe(false);
+  });
+
+  it("answers after the grace when a child that ignores SIGTERM holds the output", async () => {
+    const { root, context, cwd } = await workspace();
+    const tool = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"], graceMs: 300 });
+    const script = stubborn(false).replace("stdio:'ignore'", "stdio:'inherit'").replace(/setInterval\(\(\)=>\{\},1000\);$/, "process.exit(0);");
+    const controller = new AbortController();
+    const running = tool.execute({ argv: ["node", "-e", script] }, { ...context, signal: controller.signal }).catch((error: unknown) => error);
+    await waitFor(() => existsSync(join(cwd, "ready.txt")), Boolean, 5000, 25);
+    const pids = pidsIn(cwd);
+    const started = Date.now();
+    controller.abort();
+    expect(await running).toMatchObject({ code: 499 });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(280);
+    expect(pids.filter(alive)).toEqual([]);
+  });
+
   it.skipIf(process.platform !== "linux")("ends the tree inside the bwrap sandbox runner too", async () => {
     const probe = spawnSync("bwrap", ["--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "--die-with-parent", "--", "true"], { stdio: "ignore" });
     if (probe.status !== 0) return;
