@@ -39,7 +39,6 @@ describe("integration: a delivered schedule starts its turn", () => {
   const aliases: string[] = [];
   let bus: EventBus;
   let sessions: SessionLogService;
-  let prompts: SystemPromptService;
   let tools: ToolRegistry;
   let selector: LlmSelector;
   let mock: MockLlmService;
@@ -72,7 +71,7 @@ describe("integration: a delivered schedule starts its turn", () => {
       adapter: "ram",
       alias: trackAlias("harness-schedule-turns-sessions"),
     });
-    prompts = new SystemPromptService();
+    new SystemPromptService();
     tools = new ToolRegistry();
     tools.configure({
       guardMode: "auto",
