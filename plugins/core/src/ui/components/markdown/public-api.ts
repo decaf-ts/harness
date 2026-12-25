@@ -5,6 +5,6 @@
  * imports `src/ui`.
  */
 export { DcfHarnessMarkdownComponent } from './markdown.component';
-export { headingSlug, isSafeMarkdownHref, markdownText, parseMarkdown } from './parse';
+export { headingSlug, isSafeMarkdownHref, markdownText, parseMarkdown, shareDefinitions } from './parse';
 export type { MarkdownImage, MarkdownNode } from './parse';
 export type { IHarnessMarkdownTheme } from './theme';

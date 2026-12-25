@@ -2,6 +2,7 @@
  * @module harness-core/tests/unit/markdown.test
  * @summary The Markdown reader without its component: the tree it reads, the links it accepts, a growing source and hostile ones.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   MARKDOWN_MAX_DEPTH,
@@ -9,6 +10,8 @@ import {
   isSafeMarkdownHref,
   markdownText,
   parseMarkdown,
+  readMarkdown,
+  shareDefinitions,
   type MarkdownNode,
 } from "../../src/ui/components/markdown/parse";
 import { StreamingMarkdown, completeMarkdown } from "../../src/ui/components/markdown/streaming";
@@ -29,6 +32,17 @@ function tokens(blocks: readonly MarkdownNode[]): { type: string; value: string;
     }
   };
   for (const block of blocks) walk(block, "");
+  return found;
+}
+
+/** Every address on screen: of a link, and of an image, which is a link when it is not inside another one. */
+function hrefsOf(blocks: readonly MarkdownNode[]): Set<string> {
+  const found = new Set<string>();
+  const walk = (node: MarkdownNode): void => {
+    if (node.type === "link" || (node.type === "image" && !(node as { linked?: boolean }).linked)) found.add(node.url);
+    if ("children" in node) node.children.forEach(walk);
+  };
+  blocks.forEach(walk);
   return found;
 }
 
@@ -162,6 +176,61 @@ describe("what the reader reads", () => {
     expect(tokens(parseMarkdown("<div>\n**bold**\n</div>"))).toContainEqual({ type: "strong", value: "bold" });
   });
 
+  it.each([
+    ["**重要：**内容", ["重要："]],
+    ["请**注意（重要）**后面", ["注意（重要）"]],
+    ["**「引用」**です", ["「引用」"]],
+    ["请**「引用」**后面", ["「引用」"]],
+    ["**Nota:**texto", ["Nota:"]],
+    ["**重要**，然后**注意**。", ["重要", "注意"]],
+    ["(**a**) and foo:**b** end", ["a", "b"]],
+  ])("reads the bold beside punctuation of %j", (source, bold) => {
+    for (const blocks of [parseMarkdown(source), stream(source)]) {
+      expect(tokens(blocks).filter(({ type }) => type === "strong").map(({ value }) => value)).toEqual(bold);
+      expect(blocks.map(markdownText).join("")).not.toContain("*");
+    }
+  });
+
+  it.each(["\\**注意：**内容", "`**注意：**内容`", "词*“引号”*继续", "*提醒！*继续", "word**“x”**word", "src/**/*.ts"])("leaves the markers of %j", (source) => {
+    expect(tokens(parseMarkdown(source)).filter(({ type }) => /strong|em/.test(type))).toEqual([]);
+  });
+
+  it("ends an address written alone at full-width punctuation, and goes on reading after it", () => {
+    for (const [source, hrefs] of [
+      ["访问https://a.test/x，然后继续", ["https://a.test/x"]],
+      ["（见https://a.test/x_(y)）和www.b.test。", ["https://a.test/x_(y)"]],
+      ["看https://a.test/x.，**重 要** https://b.test/y；", ["https://a.test/x", "https://b.test/y"]],
+      ["in [0, 1) 见 https://a.test/x，和", ["https://a.test/x"]],
+      ["https://a.test/日本 end", ["https://a.test/日本"]],
+    ] as const) {
+      expect(tokens(parseMarkdown(source)).flatMap(({ href }) => href ?? []), source).toEqual(hrefs);
+      expect(parseMarkdown(source).map(markdownText).join(""), source).toBe(source.replaceAll("**", ""));
+    }
+  });
+
+  it("draws nothing for a definition, also when it reads as a log line", () => {
+    expect(parseMarkdown("[ERROR]: timeout")).toEqual([]);
+    expect(tokens(parseMarkdown("[ERROR]: timeout in the server"))).toEqual([{ type: "text", value: "[ERROR]: timeout in the server" }]);
+  });
+
+  it("takes the first definition of a name", () => {
+    const source = "[1]: https://a.test/first\n[1]: https://a.test/second\n\nsee [docs][1]";
+    expect([...hrefsOf(parseMarkdown(source))]).toEqual(["https://a.test/first"]);
+    // The first one is no longer read again when the second arrives.
+    const growing = new StreamingMarkdown();
+    const long = "[1]: https://a.test/first\n\none\n\ntwo\n\nthree\n\n[1]: https://a.test/second\n\nsee [docs][1] end";
+    let last: readonly MarkdownNode[] = [];
+    for (let end = 1; end <= long.length; end += 1) last = growing.update(long.slice(0, end));
+    expect([...hrefsOf(last)]).toEqual(["https://a.test/first"]);
+  });
+
+  it("shares the definitions of the parts of one document, the first one of a name for all", () => {
+    const parts = shareDefinitions(["see [docs][1] and [^1]\n", "> [1]: https://a.test/first\n> \"T\"\n\n[^1]: note", "[1]: https://a.test/second\n\n[x][1]"]);
+    expect(parts.map((part) => [...hrefsOf(parseMarkdown(part))])).toEqual([["https://a.test/first"], [], ["https://a.test/first"]]);
+    expect(parseMarkdown(parts[0]).map(markdownText)).toEqual(["see docs and [^1]"]);
+    expect(shareDefinitions(["a", "b"])).toEqual(["a", "b"]);
+  });
+
   it("makes the anchor of a title", () => {
     expect(headingSlug("Using the API (v2)!")).toBe("using-the-api-v2");
   });
@@ -257,6 +326,63 @@ describe("a growing source", () => {
       expect(inline.map(({ value }) => value).join(""), prefix).not.toMatch(/[*_[\]()]|https|(?<!`)`(?!`)/);
       for (const { href } of inline) if (href) expect(["https://a.test/path", "./docs", "https://b.test"]).toContain(href);
     }
+  });
+
+  /** Sources whose cuts could show an address the finished text does not have. */
+  const CUT_SOURCES = [
+    "in [0, 1) see https://a.test/x and more",
+    "in [0, 1) see https://a.test/x **bold** end",
+    "[https://a.test/path](https://a.test/other) end",
+    "[see https://a.test/path now](./d) end",
+    "[![Build](https://a.test/b.svg)](https://a.test/build) end",
+    "[![A](https://a.test/a.svg)](https://a.test/a)[![B](https://a.test/b.svg)](https://a.test/b)",
+    "[![Build][img]][url]\n\n[img]: https://a.test/b.svg\n[url]: https://a.test/build\n",
+    "see [docs][1]\n\n[1]: https://a.test/ref\n",
+    "see [docs][1]\n\n> [1]: https://a.test/ref\n",
+    '[1]: https://a.test/ref "a title"\n\nsee [1] here',
+    "[docs]: https://a.test/ref\n\nsee [docs](https://a.test/other) and [docs][other]\n\n[other]: ./o\n",
+    "a ` tick, https://a.test/x and [docs](./d) ` end",
+    '<a href="https://a.test/x" title="[x](./y) z">link</a>',
+    "![alt [b](./c) d](https://a.test/i.png) end",
+    "| a | b |\n| - | - |\n| [x](https://a.test/x) | https://a.test/y |\n",
+    "a [x](./u|v) b | c\n- | -\nd | e\n",
+    "go www.a.test/x. Then a.b@c.test/x and **https://a.test/z** end",
+    "访问https://a.test/x，然后 https://a.test/y。",
+    `[a ${"long label ".repeat(220)} https://a.test/in ](https://a.test/out) end`,
+  ];
+
+  it.each(CUT_SOURCES)("shows at every cut only addresses of the finished text: %j", (source) => {
+    const final = [...hrefsOf(parseMarkdown(source))];
+    const growing = new StreamingMarkdown();
+    for (let end = 1; end <= source.length; end += 1) {
+      const cut = source.slice(0, end);
+      for (const blocks of source.length < 300 ? [growing.update(cut), stream(cut)] : [growing.update(cut)]) {
+        expect(final, cut).toEqual(expect.arrayContaining([...hrefsOf(blocks)]));
+      }
+    }
+  });
+
+  it("shows at every cut of a README only addresses of the finished text", () => {
+    const source = readFileSync(new URL("../../../../README.md", import.meta.url), "utf8").slice(0, 7000);
+    const final = hrefsOf(parseMarkdown(source));
+    const growing = new StreamingMarkdown();
+    const wrong: string[] = [];
+    for (let end = 1; end <= source.length; end += 1) {
+      for (const href of hrefsOf(growing.update(source.slice(0, end)))) if (!final.has(href)) wrong.push(`${end}: ${href}`);
+    }
+    expect(final.size).toBeGreaterThan(15);
+    expect(wrong).toEqual([]);
+  }, 30000);
+
+  it("draws the text around an address that is held back", () => {
+    expect(tokens(stream("in [0, 1) see https://a.test/x **bol")).at(-1)).toEqual({ type: "strong", value: "bol" });
+    // An interval is not a label.
+    expect(stream("in [0, 1) see https://a.te").map(markdownText)).toEqual(["in [0, 1) see https://a.te"]);
+    expect(stream("[https://a.test/path](https://a.te").map(markdownText)).toEqual(["https://a.test/path"]);
+    expect(stream("[![Build](https://a.te").map(markdownText)).toEqual(["Build"]);
+    expect(stream('see\n\n[1]: https://a.te "ti').map(markdownText)).toEqual(["see"]);
+    // What the end of the block proves is linked before the end of the answer.
+    expect([...hrefsOf(stream("in [0, 1) see https://a.test/x.\n\nnext"))]).toEqual(["https://a.test/x"]);
   });
 
   it("gives the same blocks as the finished text once everything is closed", () => {
@@ -359,8 +485,14 @@ describe("a growing source", () => {
     const windows = "a\r\n\r\n```\r\nx\r\n\r\ny\r\n```\r\n\r\n- b\r\n- c\r\n";
     const lists = "intro\n- a\n- b **x**\n  - n\n- c\n\n- d\n\n  more\n- e\n\nend\n\n7. x\n8. y\n9. z\n10. w\n\n - i\n - j\n - k\n - l\n* o\n* p\n* q\n* r\n***\n";
     const tables = "| a | b |\n| - | :-: |\n| 1 | `x` |\n| 2 | [l](./d) |\n| 3 |\n| 4 | **y** |\n| 5 | z |\nafter\n\ntext\n\n```\ncode\n";
-    for (const source of [SAMPLE, fence, windows, lists, tables, lists.replace(/\n/g, "\r\n"), "- a\n\n- b\n\n  c\n\ntext\n\n> q\n\n***\n\n1. x\n2. y\n"]) {
-      for (const step of [1, 2, 7]) {
+    const steps = (source: string): number[] => (source.length > 1000 ? [13] : [1, 2, 7]);
+    const indented = " - a\n  - b\n - c\n   more\n   - d\n - e\n  - f\n\n   - g\n - h\n";
+    const codeInItem = "text\n\n  ```js\n  const a;\n    b\n  c\n  ```\n\n   ~~~\n   open\n  x\n";
+    const sentence = "Some **bold** and `code` with a [link](./x_(y)) in [0] and\nsnake_case 2 * 3, *it* - x 1. y # z. ";
+    const paragraphs = `${sentence.repeat(8)}\n- item\n\n${sentence.repeat(6)}\n===\n\nend`;
+    const header = `${"word ".repeat(120)}\n| - |\n| x |\n| y |\n`;
+    for (const source of [indented, codeInItem, paragraphs, header, SAMPLE, fence, windows, lists, tables, lists.replace(/\n/g, "\r\n"), "- a\n\n- b\n\n  c\n\ntext\n\n> q\n\n***\n\n1. x\n2. y\n"]) {
+      for (const step of steps(source)) {
         const growing = new StreamingMarkdown();
         for (let end = step; end < source.length + step; end += step) {
           const prefix = source.slice(0, end);
@@ -383,6 +515,31 @@ describe("a growing source", () => {
     const after = growing.update(`${long} And more.`);
     expect(after).toHaveLength(50);
     expect(before.slice(0, 48).every((block, index) => block === after[index])).toBe(true);
+  });
+
+  it.each([
+    ["one list", "- item with **bold** and `code` here\n"],
+    ["a list indented by one space", " - item with **bold** and `code` here\n"],
+    ["one table", "| **x** one | `y` two |\n", "| a | b |\n| - | - |\n"],
+    ["one paragraph", "Some **bold** and `code` with a [link](https://a.test/x) and words. "],
+    ["one paragraph of many lines", "Some **bold** and `code` with a [link](https://a.test/x) and words.\n"],
+    ["one paragraph after a lone bracket", "Some **bold** and `code` with a [link](https://a.test/x) and words. ", "in [0, 1) "],
+    ["one paragraph with lone markers", "a 2*3 and `` tick with <b and words. "],
+  ])("reads each character a bounded number of times: %s", (_name, unit, head = "") => {
+    const source = head + unit.repeat(Math.ceil(20000 / unit.length));
+    let characters = 0;
+    const growing = new StreamingMarkdown((text) => {
+      characters += text.length;
+      return readMarkdown(text);
+    });
+    let updates = 0;
+    for (let end = 20; end <= source.length; end += 20) {
+      growing.update(source.slice(0, end));
+      updates += 1;
+    }
+    expect(characters).toBeGreaterThan(source.length);
+    // Whole at each update it would be 10,000 on average, twice.
+    expect(characters / updates).toBeLessThan(6000);
   });
 
   it.each([
@@ -430,6 +587,9 @@ describe("hostile sources", () => {
     ["entities", "&".repeat(SIZE)],
     ["addresses", "https://a.b/(".repeat(SIZE)],
     ["mails", "a@".repeat(SIZE)],
+    ["a run after an address", `https://a.b/x${".".repeat(SIZE * 5)}x`],
+    ["a run of two markers", `a ${"_*".repeat(SIZE)}x`],
+    ["addresses before full-width punctuation", "https://a.b，".repeat(SIZE)],
   ];
 
   it.each(SOURCES)("reads %s in a bounded time and depth", (_name, source) => {
@@ -440,11 +600,30 @@ describe("hostile sources", () => {
   });
 
   it("draws what is too deep as its text", () => {
+    expect(MARKDOWN_MAX_DEPTH).toBe(40);
     const source = Array.from({ length: 60 }, (_, index) => `${"  ".repeat(index)}- level${index}`).join("\n");
     const [list] = parseMarkdown(source);
     expect(depthOf(list)).toBeLessThanOrEqual(MARKDOWN_MAX_DEPTH + 2);
     expect(markdownText(list)).toContain("level59");
     expect(tokens(parseMarkdown(`${"> ".repeat(100)}end`)).at(-1)!.value).toMatch(/end$/);
+  });
+
+  it("reads 200 images in a paragraph and leaves the next ones as text", () => {
+    const imagesOf = (blocks: readonly MarkdownNode[]): number => blocks.reduce((sum, node) => sum + (node.type === "image" ? 1 : "children" in node ? imagesOf(node.children) : 0), 0);
+    const blocks = parseMarkdown("![a](b.png) ".repeat(205));
+    expect(imagesOf(blocks)).toBe(200);
+    expect(markdownText(blocks[0])).toContain("![a](b.png) ![a](b.png)");
+    expect(imagesOf(parseMarkdown("![a](b.png) ".repeat(150) + "\n\n" + "![a](b.png) ".repeat(150)))).toBe(300);
+  });
+
+  it("does not fill a wide table of short rows with empty cells", () => {
+    const source = `${"|a".repeat(300)}|\n${"|-".repeat(300)}|\n${"|a\n".repeat(300)}`;
+    const cellsOf = (blocks: readonly MarkdownNode[]): number => (blocks[0].type === "table" ? blocks[0].children.reduce((sum, row) => sum + row.children.length, 0) : 0);
+    expect(cellsOf(parseMarkdown(source))).toBe(600 + 2000);
+    const growing = new StreamingMarkdown();
+    let blocks: readonly MarkdownNode[] = [];
+    for (let end = 100; end < source.length + 100; end += 100) blocks = growing.update(source.slice(0, end));
+    expect(cellsOf(blocks)).toBe(600 + 2000);
   });
 
   it("keeps a long rule and many bold cells", () => {

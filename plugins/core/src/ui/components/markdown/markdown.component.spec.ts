@@ -134,6 +134,12 @@ describe('DcfHarnessMarkdownComponent', () => {
     expect(root.querySelector('a[href="./d"] [data-testid="image"]')!.textContent).toBe('logo|a.png');
   });
 
+  it('draws an image inside a link as its description, with no link inside the link', () => {
+    const { all } = mount('[![logo](a.png)](./d) [![](b.png)](./e) ![alone](c.png)');
+    expect(all('a').map((link) => [link.getAttribute('href'), link.textContent])).toEqual([['./d', 'logo'], ['./e', 'b.png'], ['c.png', 'alone']]);
+    expect(all('a a, img')).toHaveLength(0);
+  });
+
   it('draws given blocks, headings down to the asked level and their anchors', () => {
     TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
     const fixture = TestBed.createComponent(DcfHarnessMarkdownComponent);

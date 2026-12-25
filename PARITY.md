@@ -1522,10 +1522,12 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
   `@decaf-ts/harness-core/ui/markdown`), the one reader of the chat and of the file preview, on the same parser: `mdast-util-from-markdown`,
   `mdast-util-gfm` and `micromark-extension-gfm`. It replaced the hand-made parser of the chat.
 - **Taken as an idea:** `parse.ts` (GFM, `~~` only), `incremental.ts` (what ended is not read again while the answer grows; here also the items and rows
-  of the last list or table, and an open fence grows with no parser), `render.tsx` (the tree is drawn node by node, here with Angular templates).
-- **Not ported:** math and KaTeX (`math.ts`, `katex.tsx`, `copy-tex.ts`), strong next to CJK punctuation (`cjkFriendlyStrong.ts`), paths with a line and local or Windows paths
+  of the last list or table, and an open fence grows with no parser), `render.tsx` (the tree is drawn node by node, here with Angular templates),
+  `cjkFriendlyStrong.ts` (`**` beside CJK punctuation; here also after `:` or `.` before a Latin letter).
+- **Not ported:** math and KaTeX (`math.ts`, `katex.tsx`, `copy-tex.ts`), paths with a line and local or Windows paths
   (`file-link.ts`, `local-image-syntax.ts`, `windows-path-destinations.ts`), footnotes and checkboxes (kept as text), JSON and diff fences, the Shiki highlight.
-- **Added:** open syntax drawn as closed and the fade of the new text while streaming, the limits of depth, markers and images of a hostile source, and
+- **Added:** no address on screen while streaming that the finished text does not have, an address that ends at full-width punctuation, a long paragraph read in
+  parts, YAML front matter left out of the file preview, open syntax drawn as closed and the fade of the new text while streaming, the limits of depth, markers and images of a hostile source, and
   `isSafeMarkdownHref` on the decoded address of every link and image.
 
 ## Chat plugin
