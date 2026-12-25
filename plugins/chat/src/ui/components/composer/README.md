@@ -111,8 +111,8 @@ inserts the chosen command).
 same text, typography and wrapping so known workspace `@path` mentions render as coloured links
 with `--dcf-harness-color-brand-primary-shade` (the derived AA shade of `--dcf-harness-color-brand-primary`,
 the same token used by sent-message references) without leaving the native textarea. The layer is `aria-hidden` and `pointer-events-none`; the textarea
-keeps its name, value and native caret/selection, with transparent text (visible caret and
-selection colour) while the layer shows the glyphs. While an IME composition runs the layer hides
+keeps its name, value and native caret/selection, with transparent text (visible caret and native
+selection highlight) while the layer shows the glyphs. While an IME composition runs the layer hides
 and the textarea uses native text. The layer follows the textarea's inner width (scrollbar
 included) and scroll offset, and auto-grow resizes it with the textarea.
 

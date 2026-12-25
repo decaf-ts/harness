@@ -79,5 +79,5 @@ export const chatComposerMentionTheme = {
   mention:
     'rounded-[var(--dcf-harness-radius-sm)] text-[var(--dcf-harness-color-brand-primary-shade)] data-[hover=true]:bg-[color-mix(in_oklch,var(--dcf-harness-color-brand-primary)_15%,transparent)]',
   inputTransparent:
-    'text-transparent! caret-[var(--dcf-harness-fg)] selection:text-[var(--dcf-harness-fg)] forced-colors:text-[CanvasText]!',
+    'text-transparent! caret-[var(--dcf-harness-fg)] forced-colors:text-[CanvasText]!',
 } as const satisfies IChatComposerMentionTheme;

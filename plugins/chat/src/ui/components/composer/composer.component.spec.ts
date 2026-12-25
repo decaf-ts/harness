@@ -733,6 +733,14 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(textareaOf(fixture).className).toContain('text-transparent!');
     });
 
+    it('keeps the native selection highlight visible over the transparent textarea', () => {
+      const fixture = mount({ value: '@README.md', knownPaths: known });
+      const textarea = textareaOf(fixture);
+
+      expect(textarea.className).toContain('text-transparent!');
+      expect(textarea.className).not.toMatch(/(^|\s)selection:text-/);
+    });
+
     it('updates the layer while typing and keeps the textarea transparent text', () => {
       const fixture = mount({ knownPaths: known });
       typeInto(fixture, 'veja @README.md');
