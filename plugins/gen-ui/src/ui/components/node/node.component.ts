@@ -54,7 +54,17 @@ import { genuiNodeTheme } from './theme';
 import { GenuiI18nService } from '../../services/genui-i18n';
 import { distinctLabels, KIT_SERIES, markColors, paintRows, seriesRows } from '../../helpers/chart-view';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
-import { formatMoneyCell, type GenuiBlockState } from '../../helpers/render-context';
+import { isTableGroupHeaderRow } from '../../../shared/genui/table-details';
+import {
+  groupTableSections,
+  sortTableSections,
+  tableEntries,
+  viewTableSections,
+  type TableEntry,
+  type TableSectionView,
+  type TableSort,
+} from './table';
+import { formatMoneyCell, guessMoneySeparators, type GenuiBlockState } from '../../helpers/render-context';
 import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
 import { type GenuiChartDatum, type GenuiComputedRef, type GenuiNode, type GenuiQuizOption, type GenuiTable } from '../../helpers/types';
 import { DcfHarnessGenUiDiagramComponent } from '../diagram/diagram.component';
@@ -695,6 +705,12 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   readonly selectedChoices = signal<string[]>([]);
   /** @description Open accordion/detail panels by index. */
   readonly openPanels = signal<ReadonlySet<number>>(new Set<number>());
+  /** @description Sort of a table node chosen by clicking its header; `null` when none was clicked. */
+  readonly tableSort = signal<TableSort | null>(null);
+  /** @description Original row indexes of the folded group header rows of a table. */
+  readonly tableCollapsedGroups = signal<ReadonlySet<number>>(new Set<number>());
+  /** @description Original row indexes of the table rows whose details are open. */
+  readonly tableOpenDetails = signal<ReadonlySet<number>>(new Set<number>());
   /** @description Key of the most recently copied value. */
   readonly copied = signal<string | null>(null);
 
@@ -1309,20 +1325,219 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
    * @returns {unknown[][]} Rows.
    */
   tableRows(node: GenuiNode): unknown[][] {
+    return this.tableEntries(node).map((entry) => entry.row);
+  }
+
+  /** Filtered table entries, each carrying its original row index. */
+  private tableEntries(node: GenuiNode): TableEntry[] {
     const table = node as unknown as { filterColumn?: number };
-    const needle = this.filterText();
-    if (needle === '') return this.allTableRows(node);
-    return this.allTableRows(node).filter((row) =>
-      (table.filterColumn === undefined ? row : [row[table.filterColumn]]).some((cell) =>
-        this.cellText(cell).toLowerCase().includes(needle)
-      )
-    );
+    return tableEntries(this.allTableRows(node), this.filterText(), table.filterColumn, this.state());
   }
 
   /** Every row the table has, before its filter. */
   private allTableRows(node: GenuiNode): unknown[][] {
     const table = node as unknown as { rows?: unknown[][] };
     return (table.rows ?? []).filter((row) => Array.isArray(row)).slice(0, GENUI_LIMITS.maxTableRows);
+  }
+
+  /** Text of the `sortField` control: the field value, else its preset. */
+  private tableSortField(node: GenuiNode): string {
+    const id = (node as { sortField?: unknown }).sortField;
+    if (typeof id !== 'string' || id === '') return '';
+    const fields = this.state().fields();
+    const written = Object.hasOwn(fields, id) ? fields[id] : '';
+    return String(written || (this.state().presets().get(id) ?? '')).trim();
+  }
+
+  /**
+   * @description Sort a table is drawn with: a click on a header wins over the column named by `sortField`
+   * @summary `sortField` names a column and sorts it ascending; once a header was clicked, its column and
+   * direction win until the click cycle returns to none.
+   * @param {GenuiNode} node The table node.
+   * @returns {TableSort|null} The active sort, or `null` for the authored row order.
+   */
+  tableSortState(node: GenuiNode): TableSort | null {
+    const columns = ((node as unknown as { columns?: unknown }).columns ?? []) as unknown[];
+    const clicked = this.tableSort();
+    if (clicked !== null && clicked.column < columns.length) return clicked;
+    const field = this.tableSortField(node);
+    if (field === '') return null;
+    const column = columns.indexOf(field);
+    return column >= 0 ? { column, dir: 1 } : null;
+  }
+
+  /**
+   * @description `aria-sort` value of a table header cell
+   * @param {GenuiNode} node The table node.
+   * @param {number} column Column index.
+   * @returns {"ascending"|"descending"|"none"} The value for the header order.
+   */
+  tableAriaSort(node: GenuiNode, column: number): 'ascending' | 'descending' | 'none' {
+    const sort = this.tableSortState(node);
+    if (sort === null || sort.column !== column) return 'none';
+    return sort.dir === 1 ? 'ascending' : 'descending';
+  }
+
+  /**
+   * @description Sort arrow shown on a sorted header cell
+   * @param {GenuiNode} node The table node.
+   * @param {number} column Column index.
+   * @returns {string} `▲` or `▼`, or `""` when the column is not sorted.
+   */
+  tableSortMark(node: GenuiNode, column: number): string {
+    const sort = this.tableSortState(node);
+    if (sort === null || sort.column !== column) return '';
+    return sort.dir === 1 ? '▲' : '▼';
+  }
+
+  /**
+   * @description Classes of a header sort button: base layout plus the column alignment
+   * @param {GenuiNode} node The table node.
+   * @param {number} column Column index.
+   * @returns {string} The composed Tailwind classes.
+   */
+  tableSortButtonClass(node: GenuiNode, column: number): string {
+    return `${this.theme.tableSortButton} ${this.tableColumnNum(node, column) ? this.theme.tableSortEnd : this.theme.tableSortStart}`;
+  }
+
+  /**
+   * @description Cycle the sort of a column: ascending, descending, then none
+   * @param {number} column Column index.
+   * @returns {void}
+   */
+  toggleTableSort(column: number): void {
+    this.tableSort.update((current) =>
+      current !== null && current.column === column
+        ? current.dir === 1
+          ? { column, dir: -1 }
+          : null
+        : { column, dir: 1 }
+    );
+  }
+
+  /** Locale tag used to compare table text. */
+  private tableLocale(): string {
+    return this.locale() || this.i18n.locale();
+  }
+
+  /**
+   * @description Sections of a table as drawn: filtered, grouped by `group` header rows, sorted inside each group, folded and numbered
+   * @param {GenuiNode} node The table node.
+   * @returns {TableSectionView[]} The sections in display order.
+   */
+  tableSections(node: GenuiNode): TableSectionView[] {
+    const grouped = groupTableSections(this.tableEntries(node), (node as GenuiTable).types);
+    const sorted = sortTableSections(grouped, this.tableSortState(node), this.state(), this.tableLocale());
+    return viewTableSections(sorted, this.tableCollapsedGroups());
+  }
+
+  /**
+   * @description Rows the table shows in display order: group header rows and the shown children of each group
+   * @summary Folded group children are left out; used by the Markdown and CSV copy so both match what is drawn.
+   * @param {GenuiNode} node The table node.
+   * @returns {Array<{ row: unknown[]; number: number | null }>} The displayed rows, with the shown row number or `null` for a group header.
+   */
+  private tableDisplayRows(node: GenuiNode): { row: unknown[]; number: number | null }[] {
+    return this.tableSections(node).flatMap((section) => [
+      ...(section.header === null ? [] : [{ row: section.header.row, number: null }]),
+      ...(section.open ? section.children.map((child) => ({ row: child.row, number: child.number })) : []),
+    ]);
+  }
+
+  /**
+   * @description Display text of one cell for the Markdown and CSV copy
+   * @summary An `index` column copies the row number shown on screen; every other column copies
+   * the cell text.
+   * @param {GenuiNode} node The table node.
+   * @param {unknown[]} row The row.
+   * @param {number | null} number Shown row number, or `null` for a group header row.
+   * @param {number} column Column index.
+   * @returns {string} The text to copy.
+   */
+  private tableCopyCell(node: GenuiNode, row: unknown[], number: number | null, column: number): string {
+    const type = (node as GenuiTable).types?.[column];
+    return type === 'index' && number !== null ? String(number) : this.cellText(row[column]);
+  }
+
+  /**
+   * @description Whether a table row is a group header row
+   * @param {GenuiNode} node The table node.
+   * @param {unknown[]} row The row.
+   * @returns {boolean} `true` when the row opens a group.
+   */
+  private isTableGroupRow(node: GenuiNode, row: unknown[]): boolean {
+    return isTableGroupHeaderRow(row, (node as GenuiTable).types);
+  }
+
+  /**
+   * @description Fold or unfold a grouped section from its header row
+   * @param {number} index Original row index of the group header.
+   * @returns {void}
+   */
+  toggleTableGroup(index: number): void {
+    this.tableCollapsedGroups.update((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  }
+
+  /**
+   * @description Accessible label of a group header button
+   * @param {boolean} open Whether the group is open.
+   * @param {unknown} cell First cell of the group header row.
+   * @returns {string} The localized label.
+   */
+  tableGroupLabel(open: boolean, cell: unknown): string {
+    return this.t(open ? 'table.collapseGroup' : 'table.expandGroup', { label: this.cellText(cell) });
+  }
+
+  /**
+   * @description Nodes of the detail of an original table row
+   * @param {GenuiNode} node The table node.
+   * @param {number} index Original row index.
+   * @returns {GenuiNode[]} The detail nodes, empty when the row has no detail.
+   */
+  detailNodes(node: GenuiNode, index: number): GenuiNode[] {
+    const details = (node as { details?: unknown }).details;
+    const entry = Array.isArray(details) ? details[index] : null;
+    return Array.isArray(entry)
+      ? (entry.filter((item) => item !== null && typeof item === 'object' && 'type' in item) as GenuiNode[])
+      : [];
+  }
+
+  /**
+   * @description Whether the detail of an original table row is open
+   * @param {number} index Original row index.
+   * @returns {boolean} Open state.
+   */
+  tableDetailOpen(index: number): boolean {
+    return this.tableOpenDetails().has(index);
+  }
+
+  /**
+   * @description Open or close the detail of an original table row
+   * @param {number} index Original row index.
+   * @returns {void}
+   */
+  toggleTableDetail(index: number): void {
+    this.tableOpenDetails.update((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  }
+
+  /**
+   * @description Accessible label of a row detail button
+   * @param {boolean} open Whether the detail is open.
+   * @param {unknown} cell First cell of the row.
+   * @returns {string} The localized label.
+   */
+  tableDetailLabel(open: boolean, cell: unknown): string {
+    return this.t(open ? 'table.collapseDetails' : 'table.expandDetails', { label: this.cellText(cell) });
   }
 
   /**
@@ -1402,15 +1617,17 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
   /**
    * @description Sum a numeric table column, rounded to two decimals
    * @summary Money cells are summed in the format of the column (prefix/suffix, separators,
-   * fraction digits). A column with text, percentage, mixed currencies/formats or any cell that
-   * cannot be read has an empty total, never 0. Plain numbers and computed cells sum as before;
-   * empty cells are ignored.
+   * fraction digits). A cell without separators has an open format: it takes the format from the
+   * cells that have separators, guessed only when none has. A column with text, percentage, mixed
+   * currencies/formats or any cell that cannot be read has an empty total, never 0. Plain numbers
+   * and computed cells sum as before; empty cells and group header rows are ignored.
    * @param {GenuiNode} node The table node.
    * @param {number} column Column index.
    * @returns {string} The total as a string, or `""` when the column cannot be summed.
    */
   tableTotal(node: GenuiNode, column: number): string {
     const cells = this.tableRows(node)
+      .filter((row) => !this.isTableGroupRow(node, row))
       .map((row) => row[column])
       .filter((cell) => this.cellText(cell).trim() !== '');
     if (cells.length === 0) return '';
@@ -1418,9 +1635,16 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
     if (money.some((entry) => entry !== undefined)) {
       if (money.some((entry) => entry === undefined)) return '';
       const first = money[0]!;
-      if (money.some((entry) => entry!.currency !== first.currency || entry!.group !== first.group || entry!.decimal !== first.decimal)) return '';
+      if (money.some((entry) => entry!.currency !== first.currency)) return '';
+      const known = money.find((entry) => entry!.group !== '');
+      const format = known === undefined ? guessMoneySeparators(first.currency) : { group: known.group, decimal: known.decimal };
+      if (money.some((entry) => entry!.group !== '' && (entry!.group !== format.group || entry!.decimal !== format.decimal))) return '';
       const fractionDigits = Math.max(...money.map((entry) => entry!.fractionDigits));
-      return formatMoneyCell(money.reduce((total, entry) => total + entry!.value, 0), first, fractionDigits);
+      return formatMoneyCell(
+        money.reduce((total, entry) => total + entry!.value, 0),
+        { ...first, ...format },
+        fractionDigits
+      );
     }
     let sum = 0;
     for (const cell of cells) {
@@ -1449,13 +1673,17 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
 
   /**
    * @description Serialize a table node as Markdown
+   * @summary Copies the rows as displayed (filter and sort applied, group header rows included, folded groups left out);
+   * an `index` column copies the row number shown on screen.
    * @param {GenuiNode} node The table node.
    * @returns {string} Markdown table.
    */
   tableMarkdown(node: GenuiNode): string {
     const table = node as unknown as { columns?: string[] };
     const columns = table.columns ?? [];
-    const rows = this.tableRows(node).map((row) => columns.map((_, index) => this.cellText(row[index])).join(' | '));
+    const rows = this.tableDisplayRows(node).map(({ row, number }) =>
+      columns.map((_, index) => this.tableCopyCell(node, row, number, index)).join(' | ')
+    );
     return [
       `| ${columns.join(' | ')} |`,
       `| ${columns.map(() => '---').join(' | ')} |`,
@@ -1465,12 +1693,18 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
 
   /**
    * @description Serialize a table node as CSV
+   * @summary Copies the rows as displayed (filter and sort applied, group header rows included, folded groups left out);
+   * an `index` column copies the row number shown on screen.
    * @param {GenuiNode} node The table node.
    * @returns {string} CSV text with quoted cells.
    */
   tableCsv(node: GenuiNode): string {
-    return this.tableRows(node)
-      .map((row) => row.map((cell) => `"${this.cellText(cell).replace(/"/g, '""')}"`).join(','))
+    return this.tableDisplayRows(node)
+      .map(({ row, number }) =>
+        row
+          .map((_cell, index) => `"${this.tableCopyCell(node, row, number, index).replace(/"/g, '""')}"`)
+          .join(',')
+      )
       .join('\n');
   }
 

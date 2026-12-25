@@ -6,6 +6,10 @@ import stories, {
   Default,
   Fallback,
   Gated,
+  TableDetails,
+  TableGroups,
+  TableSort,
+  TableSortField,
 } from './genui-node.stories';
 
 function argsOf(story: unknown): any {
@@ -39,5 +43,18 @@ describe('genui-node.stories — Storybook contract', () => {
     expect(argsOf(Fallback).node.type).toBe('unknown-widget');
     expect(typeof (Fallback as any).play).toBe('function');
     expect(typeof (DarkMode as any).render).toBe('function');
+  });
+
+  it('wires a story for the header sort, the sort field, the row details and the groups', () => {
+    expect(argsOf(TableSort).node.columns).toEqual(['Item', 'Qty']);
+    expect(argsOf(TableSort).node.rows.length).toBeGreaterThan(1);
+    expect(argsOf(TableSortField).node.items.map((item: any) => item.type)).toEqual(['select', 'table']);
+    expect(argsOf(TableSortField).node.items[1].sortField).toBe('sort');
+    expect(argsOf(TableSortField).state).toBeInstanceOf(GenuiBlockState);
+    expect(argsOf(TableDetails).node.details.length).toBe(argsOf(TableDetails).node.rows.length);
+    expect(argsOf(TableGroups).node.types).toEqual(['group', 'num']);
+    for (const story of [TableSort, TableSortField, TableDetails, TableGroups]) {
+      expect(typeof (story as any).play).toBe('function');
+    }
   });
 });

@@ -76,13 +76,15 @@ export interface GenuiOpenLinkEvent {
 
 /**
  * @description Currency-formatted table cell read as a number
- * @summary Carries the value and the format used to render a same-format total.
+ * @summary Carries the value and the format used to render a same-format total. `group` and
+ * `decimal` are empty when the cell has no separator, which leaves its format open: a column
+ * takes the format of the cells that have separators and guesses it only when none has.
  * @property {number} value Parsed amount.
  * @property {string} currency Currency symbol found in the cell.
  * @property {string} prefix Text before the number, including its spacing.
  * @property {string} suffix Text after the number, including its spacing.
- * @property {string} group Thousands separator.
- * @property {string} decimal Decimal separator.
+ * @property {string} group Thousands separator, or `""` when the cell has no separator.
+ * @property {string} decimal Decimal separator, or `""` when the cell has no separator.
  * @property {number} fractionDigits Digits written after the decimal separator.
  * @interface GenuiMoneyCell
  * @memberOf module:gen-ui
@@ -104,13 +106,12 @@ const MONEY_TEXT = new RegExp(
 );
 
 function parseMoneyAmount(
-  raw: string,
-  currency: string
+  raw: string
 ): { value: number; group: string; decimal: string; fractionDigits: number } | undefined {
   const dots = (raw.match(/\./g) ?? []).length;
   const commas = (raw.match(/,/g) ?? []).length;
-  let group: string;
-  let decimal: string;
+  let group = '';
+  let decimal = '';
   if (dots && commas) {
     decimal = raw.lastIndexOf('.') > raw.lastIndexOf(',') ? '.' : ',';
     group = decimal === '.' ? ',' : '.';
@@ -118,26 +119,26 @@ function parseMoneyAmount(
     const separator = dots ? '.' : ',';
     const count = dots || commas;
     const trailing = raw.length - raw.lastIndexOf(separator) - 1;
-    if (count > 1 || trailing === 3) {
+    const whole = raw.slice(0, raw.indexOf(separator));
+    // A whole part of 0, or one with a leading zero, is always a decimal fraction ($0.125).
+    const zeroWhole = /^0/.test(whole);
+    if (count > 1 || (trailing === 3 && !zeroWhole)) {
       group = separator;
       decimal = separator === '.' ? ',' : '.';
     } else {
       decimal = separator;
       group = separator === '.' ? ',' : '.';
     }
-  } else {
-    group = currency === '$' || currency === 'US$' || currency === '£' ? ',' : '.';
-    decimal = group === ',' ? '.' : ',';
   }
   let integer = raw;
   let fraction = '';
-  if (raw.includes(decimal)) {
+  if (decimal !== '' && raw.includes(decimal)) {
     const index = raw.lastIndexOf(decimal);
     integer = raw.slice(0, index);
     fraction = raw.slice(index + 1);
   }
   if (fraction !== '' && !/^\d+$/.test(fraction)) return undefined;
-  const groups = integer.split(group);
+  const groups = group === '' ? [integer] : integer.split(group);
   if (groups.length > 1) {
     if (!/^\d{1,3}$/.test(groups[0]!) || !groups.slice(1).every((part) => /^\d{3}$/.test(part))) return undefined;
   } else if (!/^\d+$/.test(integer)) {
@@ -148,20 +149,40 @@ function parseMoneyAmount(
 }
 
 /**
+ * @description Separators assumed for a currency amount that has no separator at all
+ * @summary Used only when no cell of the column carries a separator; a cell that has one sets the
+ * format of the whole column.
+ * @param {string} currency Currency symbol found in the cell.
+ * @return {{ group: string; decimal: string }} The assumed thousands and decimal separators.
+ * @function guessMoneySeparators
+ * @memberOf module:gen-ui
+ */
+export function guessMoneySeparators(currency: string): { group: string; decimal: string } {
+  return currency === '$' || currency === 'US$' || currency === '£'
+    ? { group: ',', decimal: '.' }
+    : { group: '.', decimal: ',' };
+}
+
+/**
  * @description Format a summed currency total in the format of the column's cells
  * @param {number} total Summed amount.
- * @param {GenuiMoneyCell} format Cell whose prefix, suffix and separators the total follows.
+ * @param {GenuiMoneyCell} format Cell whose prefix, suffix and separators the total follows; empty
+ * separators fall back to {@link guessMoneySeparators}.
  * @param {number} fractionDigits Fraction digits to show.
- * @return {string} The formatted total.
+ * @return {string} The formatted total; a total that rounds to zero carries no minus sign.
  * @function formatMoneyCell
  * @memberOf module:gen-ui
  */
 export function formatMoneyCell(total: number, format: GenuiMoneyCell, fractionDigits: number): string {
   const absolute = Math.abs(total);
   const written = fractionDigits > 0 ? absolute.toFixed(fractionDigits) : String(Math.round(absolute * 100) / 100);
+  const negative = total < 0 && Number(written) !== 0;
+  const guessed = guessMoneySeparators(format.currency);
+  const group = format.group || guessed.group;
+  const decimal = format.decimal || guessed.decimal;
   const [integer = '0', fraction] = written.split('.');
-  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, format.group);
-  return `${total < 0 ? '-' : ''}${format.prefix}${grouped}${fraction === undefined ? '' : `${format.decimal}${fraction}`}${format.suffix}`;
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  return `${negative ? '-' : ''}${format.prefix}${grouped}${fraction === undefined ? '' : `${decimal}${fraction}`}${format.suffix}`;
 }
 
 /**
@@ -469,9 +490,11 @@ export class GenuiBlockState {
   /**
    * @description Read a currency-formatted table cell
    * @summary Accepts a number with a common currency symbol before (`R$ 1.000`, `$1,000.50`) or
-   * after (`1.000,50 €`). With both separators the rightmost is decimal. A single separator followed
-   * by exactly three digits is a thousands separator (`1.000` = 1000); any other single separator is
-   * decimal. Plain numbers without a currency symbol are not money cells.
+   * after (`1.000,50 €`). With both separators the rightmost is decimal. A single separator is a
+   * thousands separator only when it is followed by exactly three digits and the whole part is not
+   * zero nor has a leading zero (`1.000` = 1000, `$0.125` = 0.125); any other single separator is
+   * decimal. A cell with no separator carries an open format (`group` and `decimal` empty). Plain
+   * numbers without a currency symbol are not money cells.
    * @param {unknown} cell The cell value.
    * @returns {GenuiMoneyCell|undefined} The parsed amount and its format, or `undefined`.
    */
@@ -483,7 +506,7 @@ export class GenuiBlockState {
     const { signA, signB, prefix, prefixSpace, digits, suffixSpace, suffix } = groups;
     if ((!prefix && !suffix) || (prefix && suffix) || (signA && signB)) return undefined;
     const currency = prefix ?? suffix!;
-    const parsed = parseMoneyAmount(digits!, currency);
+    const parsed = parseMoneyAmount(digits!);
     if (!parsed) return undefined;
     const sign = signA === '-' || signB === '-' ? -1 : 1;
     return {

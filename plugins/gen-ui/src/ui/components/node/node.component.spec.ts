@@ -453,6 +453,29 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect([...root.querySelectorAll('tfoot td')].map(aligned)).toEqual(['left', 'left', 'left']);
   });
 
+  it('reads money cells through numericCell for alignment, delta and bar', () => {
+    const table = {
+      type: 'table',
+      columns: ['Item', 'Amount'],
+      rows: [['A', 'R$ 1.000'], ['B', 'R$ 200']],
+    } as unknown as GenuiNode;
+    const aligned = [...el(mountNode(table)).querySelectorAll('thead th')].map((head) =>
+      head.classList.contains('text-right') ? 'right' : 'left'
+    );
+    expect(aligned).toEqual(['left', 'right']);
+
+    const typed = {
+      type: 'table',
+      columns: ['Item', 'Delta', 'Bar'],
+      types: ['text', 'delta', 'bar'],
+      rows: [['A', '-R$ 10', 'R$ 50']],
+    } as unknown as GenuiNode;
+    const root = el(mountNode(typed));
+    expect(root.querySelectorAll('tbody td')[1]!.classList.contains('text-error-700')).toBe(true);
+    const fill = root.querySelectorAll('tbody td')[2]!.querySelectorAll('span')[1] as HTMLElement;
+    expect(fill.style.width).toBe('50%');
+  });
+
   it('ignores empty cells when deciding whether an untyped column is numeric', () => {
     const table = {
       type: 'table',
@@ -505,7 +528,15 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     ['R$ integers', [['A', 'R$ 1.000'], ['B', 'R$ 200']], 'R$ 1.200'],
     ['R$ decimals', [['A', 'R$ 1.000,50'], ['B', 'R$ 200']], 'R$ 1.200,50'],
     ['US dollars', [['A', '$1,000.50'], ['B', '$200']], '$1,200.50'],
+    ['dollars with three decimals and a zero whole part', [['A', '$0.125'], ['B', '$0.250']], '$0.375'],
     ['euro suffix', [['A', '1.000,50 €'], ['B', '200,25 €']], '1.200,75 €'],
+    ['euro prefix with a comma group', [['A', '€1,000.50'], ['B', '€200']], '€1,200.50'],
+    ['yen', [['A', '¥1,000'], ['B', '¥200']], '¥1,200'],
+    ['rupee', [['A', '₹1,000'], ['B', '₹200']], '₹1,200'],
+    ['R$ with a dot group', [['A', 'R$ 1,000.50'], ['B', 'R$ 200']], 'R$ 1,200.50'],
+    ['cancelled to zero without a minus sign', [['A', 'R$ 0,30'], ['B', '-R$ 0,20'], ['C', '-R$ 0,10']], 'R$ 0,00'],
+    ['a negative sum with its minus sign before the symbol', [['A', 'R$ 100,00'], ['B', '-R$ 200,00']], '-R$ 100,00'],
+    ['signed cells with the sign before the symbol', [['A', 'R$ 1.000,00'], ['B', 'R$ -200,00']], 'R$ 800,00'],
     ['plain numbers', [['A', 10], ['B', 20]], '30'],
     ['plain numeric text', [['A', '10'], ['B', '20']], '30'],
   ])('sums %s in the same format', (_name, rows, expected) => {
@@ -523,6 +554,9 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
     expect(total([['A', 'R$ 10'], ['B', 'n/a']])).toBe('');
     expect(total([['A', '10%'], ['B', '20%']])).toBe('');
     expect(total([['A', 'R$ 10'], ['B', '$20']])).toBe('');
+    expect(total([['A', 'R$ 1,000.50'], ['B', '€10']])).toBe('');
+    expect(total([['A', 'R$ 1.000,50'], ['B', 'R$ 1,000.50']])).toBe('');
+    expect(total([['A', 'R$ 1.00,50'], ['B', 'R$ 200,00']])).toBe('');
     expect(total([['A', 'R$ 10'], ['B', 20]])).toBe('');
     expect(total([['A', 10], ['B', 'N/A']])).toBe('');
     expect(total([['A', ''], ['B', '']])).toBe('');
@@ -751,5 +785,278 @@ describe('DcfHarnessGenUiNodeComponent progress', () => {
       const node = mountNode({ type: 'progress', variant: 'ring', value: 1 } as unknown as GenuiNode);
       expect(el(node).querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(name);
     }
+  });
+});
+
+describe('DcfHarnessGenUiNodeComponent table view', () => {
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessGenUiNodeComponent, TranslateModule.forRoot()],
+      providers: [mediaProvider()],
+    });
+    await TestBed.compileComponents();
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  const rowNames = (fixture: ComponentFixture<DcfHarnessGenUiNodeComponent>): string[] =>
+    [...el(fixture).querySelectorAll('tbody tr[data-row]')].map((row) =>
+      (row.children[0]!.textContent ?? '').replace(/[▸▾]/g, '').replace(/\s+/g, ' ').trim()
+    );
+  const headerButton = (fixture: ComponentFixture<DcfHarnessGenUiNodeComponent>, column: number): HTMLButtonElement =>
+    el(fixture).querySelectorAll('thead th')[column]!.querySelector<HTMLButtonElement>('button')!;
+  const click = (fixture: ComponentFixture<DcfHarnessGenUiNodeComponent>, button: HTMLElement): void => {
+    button.click();
+    fixture.detectChanges();
+  };
+
+  it('sorts a column on each click of its header button and clears on the third', () => {
+    const fixture = mountNode({
+      type: 'table',
+      columns: ['Name', 'Qty'],
+      rows: [['A', '1.2k'], ['B', '950'], ['C', '1,100'], ['D', '3,000']],
+    } as unknown as GenuiNode);
+    const headers = el(fixture).querySelectorAll('thead th');
+    const button = headerButton(fixture, 1);
+
+    expect(headers[1]!.getAttribute('aria-sort')).toBe('none');
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.type).toBe('button');
+    expect(button.classList.contains(genuiNodeTheme.tableSortButton.split(' ')[0])).toBe(true);
+    expect(headers[1]!.querySelector('svg')).not.toBeNull();
+
+    click(fixture, button);
+    expect(rowNames(fixture)).toEqual(['B', 'C', 'A', 'D']);
+    expect(headers[1]!.getAttribute('aria-sort')).toBe('ascending');
+    expect(button.textContent).toContain('▲');
+
+    click(fixture, button);
+    expect(rowNames(fixture)).toEqual(['D', 'A', 'C', 'B']);
+    expect(headers[1]!.getAttribute('aria-sort')).toBe('descending');
+    expect(button.textContent).toContain('▼');
+
+    click(fixture, button);
+    expect(rowNames(fixture)).toEqual(['A', 'B', 'C', 'D']);
+    expect(headers[1]!.getAttribute('aria-sort')).toBe('none');
+  });
+
+  it('sorts text by the locale and keeps empty cells last both ways', () => {
+    const fixture = mountNode({
+      type: 'table',
+      columns: ['Name', 'Note'],
+      rows: [['b', ''], ['a', 'x'], ['c', 'y']],
+    } as unknown as GenuiNode);
+    fixture.componentRef.setInput('locale', 'pt');
+    fixture.detectChanges();
+
+    click(fixture, headerButton(fixture, 0));
+    expect(rowNames(fixture)).toEqual(['a', 'b', 'c']);
+    click(fixture, headerButton(fixture, 0));
+    expect(rowNames(fixture)).toEqual(['c', 'b', 'a']);
+
+    click(fixture, headerButton(fixture, 1));
+    expect(rowNames(fixture)).toEqual(['a', 'c', 'b']);
+    click(fixture, headerButton(fixture, 1));
+    expect(rowNames(fixture)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('sorts by the select named in sortField while a header click wins until it is cleared', () => {
+    const table = {
+      type: 'table',
+      columns: ['Name', 'Score'],
+      rows: [['B', 3], ['A', 1], ['C', 2]],
+      sortField: 'sort',
+    } as unknown as GenuiNode;
+    const state = new GenuiBlockState();
+    const select = { type: 'select', id: 'sort', options: ['Score', 'Name'], selected: 0 } as unknown as GenuiNode;
+    state.configure({ items: [select, table] }, { sessionId: 's', blockId: 'b', specId: '1' }, new Set());
+    const fixture = mountNode(table, state);
+    const headers = el(fixture).querySelectorAll('thead th');
+
+    expect(rowNames(fixture)).toEqual(['A', 'C', 'B']);
+    expect(headers[1]!.getAttribute('aria-sort')).toBe('ascending');
+    expect(headers[0]!.getAttribute('aria-sort')).toBe('none');
+
+    click(fixture, headerButton(fixture, 0));
+    expect(rowNames(fixture)).toEqual(['A', 'B', 'C']);
+    expect(headers[0]!.getAttribute('aria-sort')).toBe('ascending');
+    expect(headers[1]!.getAttribute('aria-sort')).toBe('none');
+
+    click(fixture, headerButton(fixture, 0));
+    expect(rowNames(fixture)).toEqual(['C', 'B', 'A']);
+
+    click(fixture, headerButton(fixture, 0));
+    expect(rowNames(fixture)).toEqual(['A', 'C', 'B']);
+    expect(headers[1]!.getAttribute('aria-sort')).toBe('ascending');
+
+    state.setField('sort', 'Name');
+    fixture.detectChanges();
+    expect(rowNames(fixture)).toEqual(['A', 'B', 'C']);
+    expect(headers[0]!.getAttribute('aria-sort')).toBe('ascending');
+  });
+
+  it('opens and closes a row detail from a real button, tied to the original row across filter and sort', () => {
+    const rows = [['Alpha', '30'], ['Beta', '10'], ['Gamma', '20']];
+    const details = rows.map(([name]) => [{ type: 'text', content: `Details for ${name}` }]);
+    const table = {
+      type: 'table',
+      columns: ['Name', 'Duration'],
+      rows,
+      details,
+      filter: 'q',
+    } as unknown as GenuiNode;
+    const state = new GenuiBlockState();
+    state.configure({ items: [table] }, { sessionId: 's', blockId: 'b', specId: '1' }, new Set());
+    const fixture = mountNode(table, state);
+    const detailButton = (name: string): HTMLButtonElement =>
+      [...el(fixture).querySelectorAll<HTMLButtonElement>('tbody tr[data-row] button[aria-expanded]')].find((button) =>
+        button.closest('tr')!.textContent!.includes(name)
+      )!;
+
+    expect(el(fixture).querySelectorAll('tbody button[aria-expanded]')).toHaveLength(3);
+    const beta = detailButton('Beta');
+    expect(beta.tagName).toBe('BUTTON');
+    expect(beta.type).toBe('button');
+    expect(beta.getAttribute('aria-expanded')).toBe('false');
+    expect(beta.getAttribute('aria-label')).toBe('Show details for Beta');
+    expect(beta.classList.contains(genuiNodeTheme.tableDetailToggle.split(' ')[0])).toBe(true);
+
+    click(fixture, beta);
+    expect(detailButton('Beta').getAttribute('aria-expanded')).toBe('true');
+    expect(detailButton('Beta').getAttribute('aria-label')).toBe('Hide details for Beta');
+    expect(detailButton('Beta').querySelector('[data-open="true"]')).not.toBeNull();
+    const detail = el(fixture).querySelector('[data-testid="genui-table-detail"]')!;
+    expect(detail.textContent).toContain('Details for Beta');
+    expect(detail.classList.contains(genuiNodeTheme.tableDetailBody.split(' ')[0])).toBe(true);
+
+    click(fixture, detailButton('Beta'));
+    expect(el(fixture).querySelector('[data-testid="genui-table-detail"]')).toBeNull();
+
+    click(fixture, detailButton('Alpha'));
+    state.setField('q', 'Beta');
+    fixture.detectChanges();
+    expect(rowNames(fixture)).toEqual(['Beta']);
+    expect(el(fixture).querySelector('[data-testid="genui-table-detail"]')).toBeNull();
+
+    state.setField('q', '');
+    fixture.detectChanges();
+    click(fixture, detailButton('Beta'));
+    click(fixture, headerButton(fixture, 1));
+    expect(rowNames(fixture)).toEqual(['Beta', 'Gamma', 'Alpha']);
+    expect(el(fixture).querySelector('[data-testid="genui-table-detail"]')?.textContent).toContain('Details for Beta');
+  });
+
+  it('folds grouped rows and sorts the rows inside each group', () => {
+    const table = {
+      type: 'table',
+      columns: ['Group', 'Amount'],
+      types: ['group', 'num'],
+      rows: [
+        ['Drop', ''],
+        ['Drop-b', '30'],
+        ['Drop-a', '10'],
+        ['Keep', ''],
+        ['Keep-b', '20'],
+        ['Keep-a', '40'],
+      ],
+      total: true,
+    } as unknown as GenuiNode;
+    const fixture = mountNode(table);
+    const groupButtons = (): HTMLButtonElement[] =>
+      [...el(fixture).querySelectorAll<HTMLButtonElement>('tbody tr[data-group-header] button')];
+    const rows = (): string[] =>
+      [...el(fixture).querySelectorAll('tbody tr[data-group-child]')].map((row) => row.children[0]!.textContent!.trim());
+
+    expect(groupButtons().map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Collapse group Drop',
+      'Collapse group Keep',
+    ]);
+    expect(groupButtons().map((button) => button.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
+    expect(groupButtons()[0]!.classList.contains(genuiNodeTheme.tableGroupToggle.split(' ')[0])).toBe(true);
+    expect(el(fixture).querySelector('tbody td[colspan="2"]')).not.toBeNull();
+    expect(rows()).toEqual(['Drop-b', 'Drop-a', 'Keep-b', 'Keep-a']);
+    expect(el(fixture).querySelector('tbody tr[data-group-child]')!.classList.contains(genuiNodeTheme.tableGroupChild)).toBe(true);
+    expect(el(fixture).querySelector('tfoot td:last-child')!.textContent!.trim()).toBe('100');
+
+    click(fixture, groupButtons()[0]!);
+    expect(groupButtons()[0]!.getAttribute('aria-expanded')).toBe('false');
+    expect(groupButtons()[0]!.getAttribute('aria-label')).toBe('Expand group Drop');
+    expect(rows()).toEqual(['Keep-b', 'Keep-a']);
+
+    click(fixture, headerButton(fixture, 1));
+    expect(rows()).toEqual(['Keep-b', 'Keep-a']);
+    click(fixture, groupButtons()[0]!);
+    expect(rows()).toEqual(['Drop-a', 'Drop-b', 'Keep-b', 'Keep-a']);
+  });
+
+  it('numbers the index column as shown after a sort and copies the rows as displayed', () => {
+    const table = {
+      type: 'table',
+      columns: ['#', 'Name', 'Amount'],
+      types: ['index', 'text', 'num'],
+      rows: [['x', 'A', 10], ['x', 'B', 20], ['x', 'C', 30]],
+      export: true,
+    } as unknown as GenuiNode;
+    const fixture = mountNode(table);
+    click(fixture, headerButton(fixture, 2));
+    click(fixture, headerButton(fixture, 2));
+
+    expect(
+      [...el(fixture).querySelectorAll('tbody tr[data-row]')].map((row) =>
+        [...row.children].map((cell) => cell.textContent!.trim())
+      )
+    ).toEqual([
+      ['1', 'C', '30'],
+      ['2', 'B', '20'],
+      ['3', 'A', '10'],
+    ]);
+    const component = fixture.componentInstance;
+    expect(component.tableMarkdown(table)).toBe('| # | Name | Amount |\n| --- | --- | --- |\n| 1 | C | 30 |\n| 2 | B | 20 |\n| 3 | A | 10 |');
+    expect(component.tableCsv(table)).toBe('"1","C","30"\n"2","B","20"\n"3","A","10"');
+
+    const copy = vi.spyOn(component, 'copy').mockResolvedValue();
+    const markdownButton = [...el(fixture).querySelectorAll('ngx-decaf-button button')].find((button) =>
+      button.textContent!.includes('Copy Markdown')
+    ) as HTMLButtonElement;
+    click(fixture, markdownButton);
+    expect(copy).toHaveBeenCalledWith(component.tableMarkdown(table), 'md');
+  });
+
+  it('keeps the sort and an open detail when rows stream into the same table', () => {
+    const table = {
+      type: 'table',
+      columns: ['Name', 'Qty'],
+      rows: [['A', '10'], ['C', '30']],
+      details: [[{ type: 'text', content: 'Detail A' }], null],
+    } as unknown as GenuiNode;
+    const fixture = mountNode(table);
+    click(fixture, headerButton(fixture, 1));
+    click(fixture, headerButton(fixture, 1));
+    click(fixture, el(fixture).querySelector<HTMLButtonElement>('tbody tr[data-row] button[aria-expanded]')!);
+
+    fixture.componentRef.setInput('node', {
+      ...table,
+      rows: [['A', '10'], ['C', '30'], ['B', '20']],
+      details: [[{ type: 'text', content: 'Detail A' }], null, null],
+    } as unknown as GenuiNode);
+    fixture.detectChanges();
+
+    expect(rowNames(fixture)).toEqual(['C', 'B', 'A']);
+    expect(el(fixture).querySelector('[data-testid="genui-table-detail"]')?.textContent).toContain('Detail A');
+  });
+
+  it('draws a null cell as an empty cell without shifting the cells after it', () => {
+    const fixture = mountNode({
+      type: 'table',
+      columns: ['Name', 'Note', 'Amount'],
+      rows: [['a', null, 10], ['b', '', 20]],
+    } as unknown as GenuiNode);
+    const cells = [...el(fixture).querySelectorAll('tbody tr')[0]!.children] as HTMLElement[];
+
+    expect(cells).toHaveLength(3);
+    expect(cells.map((cell) => cell.textContent!.trim())).toEqual(['a', '', '10']);
   });
 });

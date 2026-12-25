@@ -268,37 +268,104 @@
                 <thead>
                   <tr>
                     @for (column of n().columns; track $index) {
-                      <th [class]="tableColumnNum(node(), $index) ? theme.tableHeaderCellNum : theme.tableHeaderCell" scope="col">{{ column }}</th>
+                      <th
+                        [class]="tableColumnNum(node(), $index) ? theme.tableHeaderCellNum : theme.tableHeaderCell"
+                        scope="col"
+                        [attr.aria-sort]="tableAriaSort(node(), $index)"
+                      >
+                        <button type="button" [class]="tableSortButtonClass(node(), $index)" (click)="toggleTableSort($index)">
+                          <span>{{ column }}</span>
+                          @if (tableSortMark(node(), $index); as mark) {
+                            <span [class]="theme.tableSortMark" aria-hidden="true">{{ mark }}</span>
+                          } @else {
+                            <svg [class]="theme.tableSortIdle" width="8" height="10" viewBox="0 0 8 10" aria-hidden="true" focusable="false">
+                              <path d="M4 1L7 4H1L4 1Z" fill="currentColor" />
+                              <path d="M4 9L1 6H7L4 9Z" fill="currentColor" />
+                            </svg>
+                          }
+                        </button>
+                      </th>
                     }
                   </tr>
                 </thead>
                 <tbody>
-                  @for (row of tableRows(node()); track $index; let rowIndex = $index) {
-                    <tr class="hover:bg-gray-50 dark:hover:bg-white/5">
-                      @for (cell of row; track $index) {
-                        <td [class]="tableCellClass(node(), $index, cell)">
-                          @switch (n().types ? n().types[$index] : undefined) {
-                            @case ("bar") {
-                              <span [class]="theme.meter"><span [class]="theme.meterFill" [ngStyle]="{ width: cellBar(cell) + '%' }"></span></span>
-                            }
-                            @case ("ring") {
-                              <span [class]="theme.ring">{{ cellBar(cell) }}</span>
-                            }
-                            @case ("spark") {
-                              <svg [class]="theme.sparkInline" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
-                                <polyline [attr.points]="cellSpark(cell)" fill="none" stroke="currentColor" stroke-width="1.5"></polyline>
-                              </svg>
-                            }
-                            @case ("index") {
-                              {{ rowIndex + 1 }}
-                            }
-                            @default {
-                              {{ cellText(cell) }}
+                  @for (section of tableSections(node()); track section.header ? 'g-' + section.header.index : 's-' + $index) {
+                    @if (section.header; as header) {
+                      <tr data-group-header="true" [attr.data-row]="header.index">
+                        <td [class]="theme.tableGroupCell" [attr.colSpan]="n().columns.length">
+                          <button
+                            type="button"
+                            [class]="theme.tableGroupToggle"
+                            [attr.aria-expanded]="section.open"
+                            [attr.aria-label]="tableGroupLabel(section.open, header.row[0])"
+                            (click)="toggleTableGroup(header.index)"
+                          >
+                            <span [class]="theme.tableGroupChevron" aria-hidden="true">{{ section.open ? '▾' : '▸' }}</span>
+                            <span>{{ cellText(header.row[0]) }}</span>
+                            <span [class]="theme.tableGroupCount">{{ section.children.length }}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                    @if (section.open) {
+                      @for (entry of section.children; track entry.index) {
+                        <tr
+                          [attr.data-row]="entry.index"
+                          [attr.data-group-child]="section.header ? 'true' : null"
+                          [class]="section.header ? theme.tableRow + ' ' + theme.tableGroupChild : theme.tableRow"
+                        >
+                          @for (cell of entry.row; track $index; let columnIndex = $index) {
+                            @if (columnIndex === 0 && detailNodes(node(), entry.index).length > 0) {
+                              <td [class]="tableCellClass(node(), 0, cell)">
+                                <button
+                                  type="button"
+                                  [class]="theme.tableDetailToggle"
+                                  [attr.aria-expanded]="tableDetailOpen(entry.index)"
+                                  [attr.aria-label]="tableDetailLabel(tableDetailOpen(entry.index), cell)"
+                                  (click)="toggleTableDetail(entry.index)"
+                                >
+                                  <span [class]="theme.tableDetailChevron" [attr.data-open]="tableDetailOpen(entry.index) ? 'true' : null" aria-hidden="true">▸</span>
+                                  <span>{{ cellText(cell) }}</span>
+                                </button>
+                              </td>
+                            } @else {
+                              <td [class]="tableCellClass(node(), columnIndex, cell)">
+                                @switch (n().types ? n().types[columnIndex] : undefined) {
+                                  @case ("bar") {
+                                    <span [class]="theme.meter"><span [class]="theme.meterFill" [ngStyle]="{ width: cellBar(cell) + '%' }"></span></span>
+                                  }
+                                  @case ("ring") {
+                                    <span [class]="theme.ring">{{ cellBar(cell) }}</span>
+                                  }
+                                  @case ("spark") {
+                                    <svg [class]="theme.sparkInline" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
+                                      <polyline [attr.points]="cellSpark(cell)" fill="none" stroke="currentColor" stroke-width="1.5"></polyline>
+                                    </svg>
+                                  }
+                                  @case ("index") {
+                                    {{ entry.number }}
+                                  }
+                                  @default {
+                                    {{ cellText(cell) }}
+                                  }
+                                }
+                              </td>
                             }
                           }
-                        </td>
+                        </tr>
+                        @if (tableDetailOpen(entry.index) && detailNodes(node(), entry.index).length > 0) {
+                          <tr [attr.data-detail-for]="entry.index">
+                            <td [class]="theme.tableDetailCell" [attr.colSpan]="n().columns.length">
+                              <div [class]="theme.tableDetailBody" data-testid="genui-table-detail">
+                                @for (child of detailNodes(node(), entry.index); track $index) {
+                                  <ngx-decaf-harness-gen-ui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
+                                }
+                              </div>
+                            </td>
+                          </tr>
+                        }
                       }
-                    </tr>
+                    }
                   }
                 </tbody>
                 @if (n().total) {

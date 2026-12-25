@@ -133,6 +133,7 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} tableWrapProse - Scrollable table wrapper allowing wrapped cells.
  * @property {string} tableToolbar - Table export button row.
  * @property {string} table - Table base typography.
+ * @property {string} tableRow - Body row hover background, shared with its cells.
  * @property {string} tableCellBase - Shared table cell borders, padding and hover background.
  * @property {string} tableCellLeft - Left-aligned table cell.
  * @property {string} tableCellNum - Right-aligned tabular numeric cell.
@@ -143,6 +144,20 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} tableHeaderCellNum - Right-aligned table header cell of a numeric column.
  * @property {string} tableFootCell - Left-aligned table footer cell.
  * @property {string} tableFootCellNum - Right-aligned table footer cell of a numeric column.
+ * @property {string} tableSortButton - Full-width header sort button inside a column header.
+ * @property {string} tableSortStart - Left alignment of a header sort button of a text column.
+ * @property {string} tableSortEnd - Right alignment of a header sort button of a numeric column.
+ * @property {string} tableSortMark - Active sort arrow (`▲` / `▼`) of a header sort button.
+ * @property {string} tableSortIdle - Idle sort marker of a header sort button.
+ * @property {string} tableGroupCell - Group header cell spanning every column.
+ * @property {string} tableGroupToggle - Group header button holding chevron, label and child count.
+ * @property {string} tableGroupChevron - Chevron of a group header button.
+ * @property {string} tableGroupCount - Child count badge of a group header.
+ * @property {string} tableGroupChild - Child row of a group; indents its first cell.
+ * @property {string} tableDetailCell - Detail row cell spanning every column.
+ * @property {string} tableDetailBody - Column of the detail nodes inside a detail row.
+ * @property {string} tableDetailToggle - First-column button that opens and closes a row detail.
+ * @property {string} tableDetailChevron - Chevron of a detail button; rotates when the detail is open.
  * @property {string} meter - Inline meter track.
  * @property {string} meterFill - Inline meter fill.
  * @property {string} ring - Inline ring value.
@@ -277,6 +292,7 @@ export interface IGenuiNodeTheme {
   readonly tableWrapProse: string;
   readonly tableToolbar: string;
   readonly table: string;
+  readonly tableRow: string;
   readonly tableCellBase: string;
   readonly tableCellLeft: string;
   readonly tableCellNum: string;
@@ -287,6 +303,20 @@ export interface IGenuiNodeTheme {
   readonly tableHeaderCellNum: string;
   readonly tableFootCell: string;
   readonly tableFootCellNum: string;
+  readonly tableSortButton: string;
+  readonly tableSortStart: string;
+  readonly tableSortEnd: string;
+  readonly tableSortMark: string;
+  readonly tableSortIdle: string;
+  readonly tableGroupCell: string;
+  readonly tableGroupToggle: string;
+  readonly tableGroupChevron: string;
+  readonly tableGroupCount: string;
+  readonly tableGroupChild: string;
+  readonly tableDetailCell: string;
+  readonly tableDetailBody: string;
+  readonly tableDetailToggle: string;
+  readonly tableDetailChevron: string;
   readonly meter: string;
   readonly meterFill: string;
   readonly ring: string;
@@ -477,6 +507,7 @@ export const genuiNodeTheme = {
   tableWrapProse: 'overflow-x-auto [&_td]:whitespace-normal',
   tableToolbar: 'mb-1 flex gap-1.5',
   table: 'w-full border-collapse text-sm',
+  tableRow: 'hover:bg-gray-50 dark:hover:bg-white/5',
   tableCellBase: TABLE_CELL_BASE,
   tableCellLeft: `${TABLE_CELL_BASE} text-left`,
   tableCellNum: `${TABLE_CELL_BASE} text-right tabular-nums`,
@@ -487,6 +518,27 @@ export const genuiNodeTheme = {
   tableHeaderCellNum: `${TABLE_CELL_BASE} text-right`,
   tableFootCell: `${TABLE_CELL_BASE} text-left font-semibold`,
   tableFootCellNum: `${TABLE_CELL_BASE} text-right font-semibold`,
+  tableSortButton:
+    'flex w-full cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 font-[inherit] text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400',
+  tableSortStart: 'justify-start',
+  tableSortEnd: 'justify-end',
+  tableSortMark: 'text-xs leading-none',
+  tableSortIdle: 'h-2.5 w-2 shrink-0 text-gray-400 dark:text-gray-500',
+  tableGroupCell:
+    'border-b border-gray-200 bg-gray-50 px-2 py-1 text-left font-semibold dark:border-gray-700 dark:bg-white/[0.04]',
+  tableGroupToggle:
+    'inline-flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 text-left font-[inherit] text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400',
+  tableGroupChevron: 'inline-block w-3 text-gray-500 dark:text-gray-400',
+  tableGroupCount:
+    'rounded-full bg-gray-200 px-1.5 text-xs font-normal text-gray-600 dark:bg-white/10 dark:text-gray-300',
+  tableGroupChild: '[&>td:first-child]:pl-4',
+  tableDetailCell:
+    'border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-white/[0.04]',
+  tableDetailBody: 'flex flex-col gap-2',
+  tableDetailToggle:
+    'inline-flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 text-left font-[inherit] text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400',
+  tableDetailChevron:
+    'inline-block w-3 text-gray-500 transition-transform data-[open=true]:rotate-90 dark:text-gray-400',
   meter:
     'inline-block h-[0.4rem] w-16 overflow-hidden rounded-full bg-gray-200 align-middle dark:bg-gray-700',
   meterFill: 'block h-full bg-secondary-light-500 dark:bg-secondary-light-400',

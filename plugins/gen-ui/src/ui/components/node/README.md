@@ -60,6 +60,9 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 `choiceItemClass`, `buttonClass`, `nodeButtonClass`, `segmentedOptionClass`, `segmentedActive`,
 `compareClass`); presentation (`initials`, `sparkPoints`, `sparkArea`, `chartData`,
 `tableRows`, `tableColumnNum`, `tableCellClass`, `cellText`,
+`tableSortState`, `tableAriaSort`, `tableSortMark`, `tableSortButtonClass`, `toggleTableSort`,
+`tableSections`, `toggleTableGroup`, `tableGroupLabel`, `detailNodes`, `tableDetailOpen`,
+`toggleTableDetail`, `tableDetailLabel`,
 `cellBar`, `cellSpark`, `tableTotal`, `copy`, `tableMarkdown`, `tableCsv`, `answerOption`,
 `gradeQuiz`, `answeredCount`, `canSubmit`, `submit`, `resetPaper`, `stepState`, `stringify`,
 `blockCellText`, `blockCellSub`, `blockCellTone`, `blockCellColor`,
@@ -73,7 +76,29 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 - **Depth:** child nodes render at `depth + 1`; nothing renders past `GENUI_LIMITS.maxDepth`.
 - **Tables:** rows are capped at `GENUI_LIMITS.maxTableRows`. Table body rows and cells carry
   `hover:bg-gray-50 dark:hover:bg-white/5` (from `TABLE_CELL_BASE` and the body `<tr>`), so a
-  hovered row paints a token background in both palettes.
+  hovered row paints a token background in both palettes. An empty cell (`null`, `""` or missing)
+  stays an empty cell in its own column; the guard keeps `null` cells as empty strings so the cells
+  after them never shift.
+- **Table sort:** every header cell holds a real `<button type="button">`; a click cycles
+  ascending, descending, then none, and the `<th>` carries `aria-sort` (`ascending`, `descending` or
+  `none`) for the active sort, with `▲` / `▼` on the sorted header and an idle marker otherwise.
+  Numbers compare by value (`1,234`, `1.2k`, `3M`, `2b`, `3.5万`, `2亿`, `0.3%`, money and computed
+  cells; money goes through `numericCell` / `moneyCell`, one reader), text compares through the
+  component locale (`locale` input, else the GenUI service locale), and empty cells always sort
+  last in both directions. Numbers come before text; equal values keep their order.
+- **Table `sortField`:** names a column (the `select`/`input` field value, else its preset) sorted
+  ascending when no header was clicked; a click on a header wins over it, and clearing the click
+  cycle returns to the `sortField` column.
+- **Table `details`:** `details[i]` belongs to the original row `i`, not to its place after a filter
+  or a sort. A row with detail shows a first-column `<button type="button">` with `aria-expanded`
+  and an accessible label (`Show` / `Hide details for {label}`); an open detail renders its nodes
+  in a full-width row under it. Rows with `null` or empty details get no toggle. Sort, folds and
+  open details survive rows streaming into the same table.
+- **Table `group`:** with `types[0] === "group"`, a row whose first cell is filled and whose other
+  cells are empty is a group heading over the rows after it; rows before the first heading keep a
+  standalone section. The heading spans every column, is a `<button type="button">` with
+  `aria-expanded` (fold/unfold), its label, a chevron and the child count. A sort sorts the rows
+  inside each group; group heading rows stay in place and are left out of the total.
 - **Table column alignment (`tableColumnNum`):** header, values and total share one rule. A declared
   `num` or `delta` type is numeric (right-aligned); any other declared type (`text`, `badge`, `bar`,
   `ring`, `spark`, `index`, `group`) is left-aligned. A column with no declared type is numeric when it
@@ -83,14 +108,17 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
   never cell by cell and never from the visible rows alone; every cell of a numeric column, including
   an empty one, aligns right.
 - **Table `index` column:** an `index` typed cell shows the row number (`1`, `2`, `3`), counted over the
-  rows as shown, so a filtered table renumbers its visible rows from 1.
+  rows as shown, so a filtered, sorted or folded table renumbers its visible rows from 1.
 - **Table total (`tableTotal`):** money cells (`R$ 1.000`, `$1,000.50`, `1.000,50 €`) are summed and
   the total keeps the column's currency symbol, prefix/suffix spacing, thousands/decimal separators
   and fraction digits. A column with text, a percentage, mixed currencies or formats, or any cell it
   cannot read has an empty total, never 0; plain numbers and computed cells sum as before, empty
-  cells are ignored. A single `.` or `,` followed by exactly three digits is read as a thousands
-  separator (`1.000` = 1000); otherwise a single separator is decimal. Plain strings without a
-  currency symbol keep `numericCell`'s rules (comma stripped, dot decimal).
+  cells are ignored. A single `.` or `,` followed by exactly three digits is a thousands separator
+  (`1.000` = 1000) unless the whole part is zero or has a leading zero (`$0.125` = 0.125); otherwise
+  a single separator is decimal. A cell without separators has an open format: the column takes the
+  format of the cells that have separators and guesses it only when none has. A total that rounds to
+  zero carries no minus sign. Plain strings without a currency symbol keep `numericCell`'s rules
+  (comma stripped, dot decimal).
 - **Sanitizers:** links go through `safeHref`, media through `safeMediaSrc`; rejected values render
   the localized failure line.
 - **Submit:** the persisted payload excludes secret (`inputType: "password"`) field ids; a grouped
@@ -106,6 +134,10 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 - **Filter:** `filter` of a chart, a table or a list names a field of the block; a control with a preset filters from the start. Only what has its text stays: a category, a
   row (`filterColumn` for one column) or an entry. The total and the copy of a table follow it; tables and lists say how
   many are left in a `role="status"` line.
+- **Copy:** the Markdown and CSV buttons copy the rows as displayed: filtered, sorted, group headings
+  included, folded group children left out; an `index` column copies the row number shown on screen.
+  The upstream table copies its original rows (unfiltered, unsorted); this port copies what the
+  reader sees.
 - **Icons:** the `icon` node goes to `ngx-decaf-harness-gen-ui-icon`; `button.icon` and `badge.icon` are a text or an
   emoji drawn before the label and hidden from assistive technology.
 - **Unknown type:** renders the localized `block.fallback` message carrying the type.

@@ -13,9 +13,10 @@ import { getStoryMeta } from '@harness/stories/story-meta';
  * nodes, the library primitives (every callout tone through `ngx-decaf-alert`, every badge tone
  * through `ngx-decaf-badge`, and a `tabs` node through `ngx-decaf-tab`), an unmet `enableWhen`
  * rendering the localized gate line with `aria-disabled`, an unknown type rendering the localized
- * fallback with the type in the message, and the closing `Dark mode` story — it enters in dark and
- * carries the in-canvas theme toggle. Every story shares a fresh `GenuiBlockState`, so no
- * interaction state leaks between canvases.
+ * fallback with the type in the message, the table numbers, header sort, `sortField`, row details
+ * and groups, and the closing `Dark mode` story — it enters in dark and carries the in-canvas theme
+ * toggle. Every story shares a fresh `GenuiBlockState`, so no interaction state leaks between
+ * canvases.
  */
 const TEXT_NODE: GenuiNode = { type: 'text', content: 'GenUI renders this text node.' } as GenuiNode;
 
@@ -93,6 +94,86 @@ const TABLE_NODE = {
   ],
 } as unknown as GenuiNode;
 
+const TABLE_SORT_NODE = {
+  type: 'table',
+  title: 'Orders by quantity',
+  columns: ['Item', 'Qty'],
+  rows: [
+    ['Alpha', '1.2k'],
+    ['Beta', '950'],
+    ['Gamma', '1,100'],
+    ['Delta', '3,000'],
+  ],
+  total: true,
+  export: true,
+} as unknown as GenuiNode;
+
+const TABLE_SORT_FIELD_SELECT: GenuiNode = {
+  type: 'select',
+  label: 'Sort by',
+  id: 'sort',
+  options: ['Amount', 'Name'],
+  selected: 0,
+} as unknown as GenuiNode;
+
+const TABLE_SORT_FIELD_NODE = {
+  type: 'col',
+  gap: 12,
+  items: [
+    TABLE_SORT_FIELD_SELECT,
+    {
+      type: 'table',
+      title: 'Sales by customer',
+      columns: ['Name', 'Amount'],
+      rows: [
+        ['Beta', '30'],
+        ['Alpha', '10'],
+        ['Gamma', '20'],
+      ],
+      sortField: 'sort',
+    },
+  ],
+} as unknown as GenuiNode;
+
+const TABLE_DETAILS_NODE = {
+  type: 'table',
+  title: 'Services',
+  columns: ['Service', 'Duration'],
+  rows: [
+    ['Alpha', '30'],
+    ['Beta', '10'],
+    ['Gamma', '20'],
+  ],
+  details: [
+    [{ type: 'text', content: 'Details for Alpha' }],
+    [{ type: 'keyvalue', pairs: [{ key: 'Region', value: 'EU' }] }],
+    [{ type: 'progress', value: 60, label: 'Healthy' }],
+  ],
+} as unknown as GenuiNode;
+
+const TABLE_GROUPS_NODE = {
+  type: 'table',
+  title: 'Rows by group',
+  columns: ['Group', 'Amount'],
+  types: ['group', 'num'],
+  rows: [
+    ['Drop', ''],
+    ['Drop-b', '30'],
+    ['Drop-a', '10'],
+    ['Keep', ''],
+    ['Keep-b', '20'],
+    ['Keep-a', '40'],
+  ],
+  total: true,
+} as unknown as GenuiNode;
+
+/** Block state that knows the controls of a story so a `sortField` preset sorts from the start. */
+function tableState(node: GenuiNode): GenuiBlockState {
+  const state = new GenuiBlockState();
+  state.configure({ items: [node] }, { sessionId: 'story', blockId: 'table', specId: 'table' }, new Set());
+  return state;
+}
+
 const meta: Meta<DcfHarnessGenUiNodeComponent> = {
   title: 'Libraries/Gen UI/Node',
   component: DcfHarnessGenUiNodeComponent,
@@ -160,6 +241,86 @@ export const Table: Story = {
   name: 'Table numbers',
   args: {
     node: TABLE_NODE,
+  },
+};
+
+export const TableSort: Story = {
+  name: 'Table header sort',
+  args: {
+    node: TABLE_SORT_NODE,
+  },
+  play: async ({ canvasElement }) => {
+    const header = (column: number): HTMLButtonElement =>
+      canvasElement.querySelectorAll('thead th')[column]!.querySelector('button')!;
+    const names = (): string[] =>
+      [...canvasElement.querySelectorAll('tbody tr[data-row]')].map((row) => row.children[0]!.textContent!.trim());
+    await waitFor(() => expect(names()).toEqual(['Alpha', 'Beta', 'Gamma', 'Delta']));
+    await userEvent.click(header(1));
+    await waitFor(() => expect(names()).toEqual(['Beta', 'Gamma', 'Alpha', 'Delta']));
+    expect(canvasElement.querySelectorAll('thead th')[1]!.getAttribute('aria-sort')).toBe('ascending');
+    await userEvent.click(header(1));
+    await waitFor(() => expect(names()).toEqual(['Delta', 'Alpha', 'Gamma', 'Beta']));
+    expect(canvasElement.querySelectorAll('thead th')[1]!.getAttribute('aria-sort')).toBe('descending');
+    await userEvent.click(header(1));
+    await waitFor(() => expect(names()).toEqual(['Alpha', 'Beta', 'Gamma', 'Delta']));
+    expect(canvasElement.querySelectorAll('thead th')[1]!.getAttribute('aria-sort')).toBe('none');
+    await userEvent.click(header(1));
+    await waitFor(() => expect(names()).toEqual(['Beta', 'Gamma', 'Alpha', 'Delta']));
+  },
+};
+
+export const TableSortField: Story = {
+  name: 'Table sort field',
+  args: {
+    node: TABLE_SORT_FIELD_NODE,
+    state: tableState(TABLE_SORT_FIELD_SELECT),
+  },
+  play: async ({ canvasElement }) => {
+    const names = (): string[] =>
+      [...canvasElement.querySelectorAll('tbody tr[data-row]')].map((row) => row.children[0]!.textContent!.trim());
+    await waitFor(() => expect(names()).toEqual(['Alpha', 'Gamma', 'Beta']));
+    expect(canvasElement.querySelectorAll('thead th')[1]!.getAttribute('aria-sort')).toBe('ascending');
+    await userEvent.click(canvasElement.querySelectorAll('thead th')[0]!.querySelector('button')!);
+    await waitFor(() => expect(names()).toEqual(['Alpha', 'Beta', 'Gamma']));
+    expect(canvasElement.querySelectorAll('thead th')[0]!.getAttribute('aria-sort')).toBe('ascending');
+  },
+};
+
+export const TableDetails: Story = {
+  name: 'Table row details',
+  args: {
+    node: TABLE_DETAILS_NODE,
+  },
+  play: async ({ canvasElement }) => {
+    const toggle = (): HTMLButtonElement =>
+      [...canvasElement.querySelectorAll<HTMLButtonElement>('tbody tr[data-row] button[aria-expanded]')].find(
+        (button) => button.closest('tr')!.textContent!.includes('Alpha')
+      )!;
+    await waitFor(() => expect(toggle().getAttribute('aria-expanded')).toBe('false'));
+    await userEvent.click(toggle());
+    await waitFor(() => expect(canvasElement.querySelector('[data-testid="genui-table-detail"]')?.textContent).toContain('Details for Alpha'));
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  },
+};
+
+export const TableGroups: Story = {
+  name: 'Table groups',
+  args: {
+    node: TABLE_GROUPS_NODE,
+  },
+  play: async ({ canvasElement }) => {
+    const groups = (): HTMLButtonElement[] => [...canvasElement.querySelectorAll<HTMLButtonElement>('tbody tr[data-group-header] button')];
+    const children = (): string[] =>
+      [...canvasElement.querySelectorAll('tbody tr[data-group-child]')].map((row) => row.children[0]!.textContent!.trim());
+    await waitFor(() => expect(children()).toEqual(['Drop-b', 'Drop-a', 'Keep-b', 'Keep-a']));
+    expect(groups()[0]!.getAttribute('aria-expanded')).toBe('true');
+    await userEvent.click(groups()[0]!);
+    await waitFor(() => expect(children()).toEqual(['Keep-b', 'Keep-a']));
+    expect(groups()[0]!.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(canvasElement.querySelectorAll('thead th')[1]!.querySelector('button')!);
+    await waitFor(() => expect(children()).toEqual(['Keep-b', 'Keep-a']));
+    await userEvent.click(groups()[0]!);
+    await waitFor(() => expect(children()).toEqual(['Drop-a', 'Drop-b', 'Keep-b', 'Keep-a']));
   },
 };
 
