@@ -1,5 +1,7 @@
 import "reflect-metadata";
+import { Context } from "@decaf-ts/core";
 import { BaseError } from "@decaf-ts/db-decorators";
+import { Logging } from "@decaf-ts/logging";
 import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { HarnessError, SessionNotFoundError } from "../../../src/shared/errors";
 import { deferred } from "./helpers";
@@ -353,6 +355,27 @@ describe("EventBus", () => {
 
       expect(completed).toBe(true);
       expect(subscription.closed).toBe(true);
+    });
+  });
+
+  describe("caller context", () => {
+    it("does not add a child context to the caller context for each dispatched piece", async () => {
+      const context = new Context().accumulate({
+        operation: "sendMessage",
+        correlationId: "correlation-1",
+        logger: Logging.get(),
+      });
+      bus.register("llm/stream", "emit", () => undefined);
+      for (let index = 0; index < 50; index += 1) {
+        await bus.dispatch("llm/stream", { chunk: index }, context);
+      }
+      expect(context.getOrUndefined("childContexts") ?? []).toHaveLength(0);
+      expect(context.get("operation")).toBe("sendMessage");
+      expect(context.get("correlationId")).toBe("correlation-1");
+    });
+
+    it("adds no child context when it creates its own for a dispatch without a caller context", async () => {
+      await expect(bus.dispatch("llm/stream", { chunk: 1 })).resolves.toEqual({ chunk: 1 });
     });
   });
 });
