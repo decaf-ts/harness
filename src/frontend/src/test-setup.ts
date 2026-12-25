@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach } from 'vitest';
+import { setActivePlugins } from '../../ui/harness/right-panel/harness-right-panel/plugin-activity';
 
 const IONIC_OVERLAY_SELECTOR =
   ':is(body, ion-app) > :is(ion-alert, ion-action-sheet, ion-loading, ion-modal, ion-picker-legacy, ion-popover, ion-select-popover, ion-toast)';
@@ -33,6 +34,8 @@ beforeEach(() => {
   // Vitest skips the remaining `afterEach` hooks when one throws, the reset of the TestBed included. Without this,
   // one failed test makes the next ones fail too, in its file and in the first of the next file of the worker.
   TestBed.resetTestingModule();
+  // Reading `GET /plugins` stores the active ones in the module: a screen that asks for it turns off the plugins of later specs.
+  setActivePlugins(null);
   resetThemeState();
   blurActiveElement();
 });
