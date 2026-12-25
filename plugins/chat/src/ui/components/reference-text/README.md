@@ -29,10 +29,11 @@ Public members: `tokens` (computed `ReferenceToken[]`), `elementClass` (computed
 string), `asReference(token)` (narrows a token to its chip shape), `canPreview(token)` (true when
 the chip renders as an interactive skill button) and `openSkill(name)` (asks the opener to show
 the preview). Parser helpers live beside the component in `reference-tokens.ts` and are exported
-by the entry: `scanReferenceTokens` (the one scanner shared with the composer draft mention
-layer), `parseReferenceTokens`, `hasReferenceTokens`, `referenceBasename` and the
-`ReferenceTokenKind`, `ReferenceToken`, `ReferenceTextToken`, `ReferenceChipToken` and
-`ReferenceTokenRange` types.
+by the entry: `scanReferenceTokens` (the sent-message scanner), `scanReferenceLexemes` (the raw
+word-boundary lexemes shared with the composer draft mention layer), `stripMentionPunctuation`,
+`parseReferenceTokens`, `hasReferenceTokens`, `referenceBasename` and the `ReferenceTokenKind`,
+`ReferenceToken`, `ReferenceTextToken`, `ReferenceChipToken`, `ReferenceTokenRange`,
+`ReferenceLexeme` and `ReferenceToken` types.
 
 ## Behavior contracts
 
@@ -41,10 +42,12 @@ layer), `parseReferenceTokens`, `hasReferenceTokens`, `referenceBasename` and th
 - `@path` yields a `file` chip with `value` without the `@`, `label` set to the basename and `raw`
   kept as the original spelling; a trailing slash marks a `folder` chip; a leading `/name` marks
   a `skill` chip.
-- Trailing punctuation is stripped from a `@mention` before it becomes a chip; the punctuation
-  stays in the following text run. The parser is untouched, so a skill token keeps its case and
-  any trailing dot (`/Review`, `/skill.`); the exact token value is looked up in the catalog, so
-  those stay plain labels unless a catalog skill has that exact name.
+- Trailing punctuation is stripped from an unquoted `@mention` before it becomes a chip; the
+  punctuation stays in the following text run. A quoted `@"..."` token keeps its exact path and
+  punctuation (so a picked name ending in `)`, `]`, `}` or `!` displays exactly). The parser is
+  untouched, so a skill token keeps its case and any trailing dot (`/Review`, `/skill.`); the
+  exact token value is looked up in the catalog, so those stay plain labels unless a catalog
+  skill has that exact name.
 - Empty text yields no tokens. Text without references renders as a single run.
 - Every chip carries `data-reference-kind` (`file`, `folder` or `skill`) and renders the kind icon
   through `DcfHarnessChatIconComponent` (`file` glyph, `sparkles` for a skill). The raw spelling is

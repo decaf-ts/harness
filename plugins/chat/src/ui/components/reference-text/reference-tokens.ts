@@ -52,6 +52,103 @@ const TRAILING_PUNCTUATION = /[.,;:!?)\]}]+$/u;
 const REFERENCE_PATTERN = /(^|\s)(@(?:"[^"\n]*"?|[^\s@]+)|\/[A-Za-z][\w./-]*)/gu;
 
 /**
+ * @description Remove trailing sentence punctuation from an unquoted mention path
+ * @summary Shared by draft resolution and sent-message display so `@README.md.` and
+ * `@a.ts,` resolve without the final punctuation, while a name that really ends in
+ * punctuation is tried first.
+ * @param {string} value - Unquoted mention path without the leading `@`.
+ * @returns {string} The path without trailing sentence punctuation.
+ * @function stripMentionPunctuation
+ * @memberOf module:for-angular.agent
+ */
+export function stripMentionPunctuation(value: string): string {
+  return value.replace(TRAILING_PUNCTUATION, '');
+}
+
+/**
+ * @description One lexically scanned reference token with its source offsets
+ * @summary Keeps the exact raw spelling and whether a `@` token was quoted. Unquoted
+ * `@` tokens keep trailing punctuation in {@link value}; consumers try the exact name
+ * first and fall back to {@link stripMentionPunctuation}.
+ * @interface ReferenceLexeme
+ * @memberOf module:for-angular.agent
+ */
+export interface ReferenceLexeme {
+  /** Reference category. */
+  readonly reference: ReferenceTokenKind;
+  /** Exact source spelling, including the leading `@` or `/`. */
+  readonly raw: string;
+  /** Decoded path for `@` tokens (quotes removed, trailing punctuation kept) or skill name. */
+  readonly value: string;
+  /** Whether a `@` token was written quoted as `@"..."`. */
+  readonly quoted: boolean;
+  /** Inclusive start offset in the source text. */
+  readonly start: number;
+  /** Exclusive end offset in the source text. */
+  readonly end: number;
+}
+
+/**
+ * @description Scan raw reference lexemes at word boundaries in source order
+ * @summary A reference starts at the text start or after whitespace. Quoted `@` tokens
+ * need a closing quote, or an open quote ending with `/` while drilling into a folder.
+ * Unquoted `@` tokens keep trailing punctuation so resolution can prefer the exact name.
+ * @param {string} text The message or draft text.
+ * @returns {ReferenceLexeme[]} Lexemes in source order.
+ * @function scanReferenceLexemes
+ * @memberOf module:for-angular.agent
+ */
+export function scanReferenceLexemes(text: string): ReferenceLexeme[] {
+  const lexemes: ReferenceLexeme[] = [];
+  if (!text) return lexemes;
+  let match: RegExpExecArray | null;
+  REFERENCE_PATTERN.lastIndex = 0;
+  while ((match = REFERENCE_PATTERN.exec(text)) !== null) {
+    const lead = match[1] ?? '';
+    const candidate = match[2] ?? '';
+    const start = match.index + lead.length;
+    const end = start + candidate.length;
+    if (candidate.startsWith('@"')) {
+      const closed = candidate.length > 3 && candidate.endsWith('"');
+      if (!closed && !candidate.endsWith('/')) continue;
+      const inner = candidate.slice(2, closed ? -1 : undefined);
+      if (inner === '') continue;
+      lexemes.push({
+        reference: inner.endsWith('/') ? 'folder' : 'file',
+        raw: candidate,
+        value: inner,
+        quoted: true,
+        start,
+        end,
+      });
+      continue;
+    }
+    if (candidate.startsWith('@')) {
+      const path = candidate.slice(1);
+      if (path === '') continue;
+      lexemes.push({
+        reference: path.endsWith('/') ? 'folder' : 'file',
+        raw: candidate,
+        value: path,
+        quoted: false,
+        start,
+        end,
+      });
+      continue;
+    }
+    lexemes.push({
+      reference: 'skill',
+      raw: candidate,
+      value: candidate.slice(1),
+      quoted: false,
+      start,
+      end,
+    });
+  }
+  return lexemes;
+}
+
+/**
  * @description One recognized reference token with its source offsets
  * @summary Extends {@link ReferenceChipToken} with the half-open offsets in the source text.
  * @interface ReferenceTokenRange
@@ -78,10 +175,12 @@ export function referenceBasename(path: string): string {
 
 /**
  * @description Scan reference tokens in source order with their offsets
- * @summary The single scanner shared by draft and sent-message surfaces. Recognizes `@relative/path`
- * file/folder mentions and `/skill` references only at a word boundary, so `a@b.com` and mid-path
- * slashes stay plain text. Trailing punctuation is stripped from `@` mentions and stays outside the
- * token range; folder tokens keep their trailing slash in `raw` and drop it from `value`.
+ * @summary The single scanner shared by sent-message rendering (and the legacy draft path).
+ * Recognizes `@relative/path` file/folder mentions and `/skill` references only at a word
+ * boundary, so `a@b.com` and mid-path slashes stay plain text. Trailing punctuation is stripped
+ * from unquoted `@` mentions and stays outside the token range; quoted `@"..."` tokens keep
+ * their exact path and punctuation. Folder tokens keep their trailing slash in `raw` and drop
+ * it from `value`.
  * @param {string} text The message or draft text.
  * @returns {ReferenceTokenRange[]} Reference tokens in source order.
  * @function scanReferenceTokens
@@ -96,62 +195,52 @@ export function referenceBasename(path: string): string {
  */
 export function scanReferenceTokens(text: string): ReferenceTokenRange[] {
   const tokens: ReferenceTokenRange[] = [];
-  if (!text) return tokens;
-  let match: RegExpExecArray | null;
-  REFERENCE_PATTERN.lastIndex = 0;
-  while ((match = REFERENCE_PATTERN.exec(text)) !== null) {
-    const lead = match[1] ?? '';
-    const rawCandidate = match[2] ?? '';
-    const start = match.index + lead.length;
-    let raw = rawCandidate;
-    if (raw.startsWith('@"')) {
-      const closed = raw.length > 3 && raw.endsWith('"');
-      if (!closed && !raw.endsWith('/')) continue;
-      const path = raw.slice(2, closed ? -1 : undefined);
-      if (path === '') continue;
-      const folder = path.endsWith('/');
-      const value = folder ? path.slice(0, -1) : path;
-      tokens.push({
-        kind: 'reference',
-        reference: folder ? 'folder' : 'file',
-        value,
-        label: referenceBasename(value),
-        raw,
-        start,
-        end: start + raw.length,
-      });
-      continue;
-    }
-    if (raw.startsWith('@')) {
-      const trailing = TRAILING_PUNCTUATION.exec(raw);
-      if (trailing) raw = raw.slice(0, raw.length - trailing[0].length);
-    }
-    if (raw === '' || raw === '@' || raw === '/') continue;
-    if (raw.startsWith('@')) {
-      const path = raw.slice(1);
-      const folder = path.endsWith('/');
-      const value = folder ? path.slice(0, -1) : path;
-      tokens.push({
-        kind: 'reference',
-        reference: folder ? 'folder' : 'file',
-        value,
-        label: referenceBasename(value),
-        raw,
-        start,
-        end: start + raw.length,
-      });
-    } else {
-      const name = raw.slice(1);
+  for (const lexeme of scanReferenceLexemes(text)) {
+    if (lexeme.reference === 'skill') {
       tokens.push({
         kind: 'reference',
         reference: 'skill',
-        value: name,
-        label: raw,
-        raw,
-        start,
-        end: start + raw.length,
+        value: lexeme.value,
+        label: lexeme.raw,
+        raw: lexeme.raw,
+        start: lexeme.start,
+        end: lexeme.end,
       });
+      continue;
     }
+    if (lexeme.quoted) {
+      const folder = lexeme.value.endsWith('/');
+      const value = folder ? lexeme.value.slice(0, -1) : lexeme.value;
+      tokens.push({
+        kind: 'reference',
+        reference: folder ? 'folder' : 'file',
+        value,
+        label: referenceBasename(value),
+        raw: lexeme.raw,
+        start: lexeme.start,
+        end: lexeme.end,
+      });
+      continue;
+    }
+    let path = lexeme.value;
+    const stripped = stripMentionPunctuation(path);
+    if (stripped !== path) {
+      if (stripped === '') continue;
+      path = stripped;
+    }
+    if (path === '') continue;
+    const folder = path.endsWith('/');
+    const value = folder ? path.slice(0, -1) : path;
+    const raw = `@${path}`;
+    tokens.push({
+      kind: 'reference',
+      reference: folder ? 'folder' : 'file',
+      value,
+      label: referenceBasename(value),
+      raw,
+      start: lexeme.start,
+      end: lexeme.start + raw.length,
+    });
   }
   return tokens;
 }

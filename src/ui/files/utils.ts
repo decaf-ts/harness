@@ -34,29 +34,50 @@ export const INDEX_TTL_MS = 30_000;
  */
 export const PASTED_MENTION_MARKER = '\u2060';
 
-const MENTION_PATTERN = /@(?:"[^"\n]*"?|[^\s@]+)/g;
+const MENTION_PATTERN = /(^|\s)(@(?:"[^"\n]*"?|[^\s@]+))/g;
+const TRAILING_PUNCTUATION = /[.,;:!?)\]}]+$/u;
+
+/** One lexically scanned mention token at a word boundary. */
+interface MentionLexeme {
+  readonly value: string;
+  readonly quoted: boolean;
+  readonly raw: string;
+  readonly start: number;
+  readonly end: number;
+}
 
 /**
- * Path named by one matched mention token, or `null` when the spelling is not a complete mention.
- * Quoted tokens keep spaces and an `@`; an unclosed quote is accepted only as a folder drill with
- * a trailing slash.
+ * Scan `@` mention lexemes at a start or whitespace boundary. A quoted spelling needs a
+ * closing quote, or an open quote ending with `/` while drilling into a folder. Unquoted
+ * tokens keep trailing punctuation so `draftMentions` can prefer the exact name first.
  */
-function mentionPath(raw: string): string | null {
-  let value = raw;
-  if (value.startsWith('"')) {
-    const closed = value.length > 2 && value.endsWith('"');
-    if (!closed && !value.endsWith('/')) return null;
-    value = value.slice(1, closed ? -1 : undefined);
+function scanMentionLexemes(text: string): MentionLexeme[] {
+  const out: MentionLexeme[] = [];
+  for (const match of text.matchAll(MENTION_PATTERN)) {
+    const lead = match[1] ?? '';
+    const raw = match[2] ?? '';
+    const start = (match.index as number) + lead.length;
+    const body = raw.slice(1);
+    if (isProtectedMentionToken(body)) continue;
+    if (body.startsWith('"')) {
+      const closed = body.length > 2 && body.endsWith('"');
+      if (!closed && !body.endsWith('/')) continue;
+      const value = body.slice(1, closed ? -1 : undefined);
+      if (value === '') continue;
+      out.push({ value, quoted: true, raw, start, end: start + raw.length });
+      continue;
+    }
+    if (body === '') continue;
+    out.push({ value: body, quoted: false, raw, start, end: start + raw.length });
   }
-  if (value === '') return null;
-  return value.endsWith('/') ? value.slice(0, -1) : value;
+  return out;
 }
 
 /**
  * @description Spell one workspace-relative path as an `@path` mention
- * @summary Paths with whitespace or `@` are quoted as `@"..."`; a folder keeps its trailing
- * slash inside the quote. Folder drilling uses {@link mentionDrillToken} instead, which leaves
- * the quote open until a candidate is picked.
+ * @summary Paths with whitespace, `@`, or trailing sentence punctuation are quoted as `@"..."`;
+ * a folder keeps its trailing slash inside the quote. Folder drilling uses
+ * {@link mentionDrillToken} instead, which leaves the quote open until a candidate is picked.
  * @param {string} relative - workspace-relative path.
  * @param {"file" | "dir"} [kind="file"] - whether the path is a folder.
  * @returns {string} the mention spelling, without a trailing space.
@@ -72,7 +93,7 @@ function mentionPath(raw: string): string | null {
 export function mentionToken(relative: string, kind: 'file' | 'dir' = 'file'): string {
   const path = relative.replace(/\/+$/, '');
   const target = kind === 'dir' ? `${path}/` : path;
-  return /[\s@]/u.test(target) ? `@"${target}"` : `@${target}`;
+  return /[\s@]/u.test(target) || TRAILING_PUNCTUATION.test(target) ? `@"${target}"` : `@${target}`;
 }
 
 /**
@@ -226,8 +247,10 @@ export function activeAtQuery(text: string, caret: number = text.length): AtFile
 
 /**
  * @description Extract deduplicated `@path` tokens from text
- * @summary Skips pasted tokens, strips one trailing `/`, and keeps the first
- * occurrence of each relative path.
+ * @summary Requires a start or whitespace before the `@`, skips pasted tokens, strips one
+ * trailing `/`, and keeps the first occurrence of each relative path. Trailing sentence
+ * punctuation stays on unquoted tokens; {@link draftMentions} resolves the exact name
+ * first and retries without the punctuation.
  * @param {string} text - text to scan.
  * @returns {string[]} deduplicated relative paths without the `@`.
  * @function scanMentions
@@ -243,11 +266,9 @@ export function activeAtQuery(text: string, caret: number = text.length): AtFile
 export function scanMentions(text: string): readonly string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const match of text.matchAll(MENTION_PATTERN)) {
-    const raw = match[0].slice(1);
-    if (isProtectedMentionToken(raw)) continue;
-    const relative = mentionPath(raw);
-    if (relative === null || seen.has(relative)) continue;
+  for (const lexeme of scanMentionLexemes(text)) {
+    const relative = lexeme.value.endsWith('/') ? lexeme.value.slice(0, -1) : lexeme.value;
+    if (relative === '' || seen.has(relative)) continue;
     seen.add(relative);
     out.push(relative);
   }
@@ -257,8 +278,10 @@ export function scanMentions(text: string): readonly string[] {
 /**
  * @description List the referenced tokens present in the draft
  * @summary Keeps only `@path` tokens whose relative path is in `indexed`, so
- * the dock never shows a reference the workspace does not contain. Offsets
- * cover the whole token for removal.
+ * the dock never shows a reference the workspace does not contain. An unquoted token
+ * tries its exact spelling first (a name ending in `)`, `]`, `}` or `!`) and falls back to
+ * the spelling without trailing sentence punctuation; a quoted token stays exact. Offsets
+ * cover the resolved token for removal.
  * @param {string} draft - the current draft.
  * @param {ReadonlySet<string>} indexed - relative paths present in the index.
  * @returns {AtFileDraftMention[]} referenced tokens in draft order.
@@ -275,19 +298,21 @@ export function scanMentions(text: string): readonly string[] {
 export function draftMentions(draft: string, indexed: ReadonlySet<string>): readonly AtFileDraftMention[] {
   const seen = new Set<string>();
   const out: AtFileDraftMention[] = [];
-  for (const match of draft.matchAll(MENTION_PATTERN)) {
-    const raw = match[0].slice(1);
-    if (isProtectedMentionToken(raw)) continue;
-    const relative = mentionPath(raw);
-    if (relative === null || !indexed.has(relative) || seen.has(relative)) {
-      continue;
+  for (const lexeme of scanMentionLexemes(draft)) {
+    const candidates = [{ value: lexeme.value, end: lexeme.end }];
+    if (!lexeme.quoted) {
+      const stripped = lexeme.value.replace(TRAILING_PUNCTUATION, '');
+      if (stripped !== lexeme.value && stripped !== '') {
+        candidates.push({ value: stripped, end: lexeme.start + 1 + stripped.length });
+      }
     }
-    seen.add(relative);
-    out.push({
-      relative,
-      start: match.index as number,
-      end: (match.index as number) + match[0].length,
-    });
+    for (const candidate of candidates) {
+      const relative = candidate.value.endsWith('/') ? candidate.value.slice(0, -1) : candidate.value;
+      if (relative === '' || !indexed.has(relative) || seen.has(relative)) continue;
+      seen.add(relative);
+      out.push({ relative, start: lexeme.start, end: candidate.end });
+      break;
+    }
   }
   return out;
 }

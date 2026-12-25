@@ -96,6 +96,21 @@ describe('chat reference text parser', () => {
     ]);
   });
 
+  it('keeps a quoted name that ends in punctuation exact', () => {
+    expect(parseReferenceTokens('read @"notes(1)" now')).toEqual([
+      { kind: 'text', value: 'read ' },
+      { kind: 'reference', reference: 'file', value: 'notes(1)', label: 'notes(1)', raw: '@"notes(1)"' },
+      { kind: 'text', value: ' now' },
+    ]);
+  });
+
+  it('requires a start or whitespace before a quoted mention', () => {
+    expect(parseReferenceTokens('replace "@" with @src/index.ts')).toEqual([
+      { kind: 'text', value: 'replace "@" with ' },
+      { kind: 'reference', reference: 'file', value: 'src/index.ts', label: 'index.ts', raw: '@src/index.ts' },
+    ]);
+  });
+
   it('returns no tokens for empty text', () => {
     expect(parseReferenceTokens('')).toEqual([]);
   });

@@ -1,11 +1,18 @@
 /**
  * @module harness-chat/ui/helpers/draft-mentions
  * @description Workspace paths referenced in a composer draft, validated against the known index.
- * @summary Uses the same scanner as sent-message reference rendering ({@link scanReferenceTokens});
- * a draft token gets colour and a chip only when the path exists in the workspace index or was
- * picked from the menu. Pasted tokens carry the invisible marker and never match a known path.
+ * @summary Uses the same boundary scanner as sent-message reference rendering ({@link scanReferenceLexemes});
+ * a draft token gets colour only when the path exists in the workspace index or was picked from the menu.
+ * An unquoted token tries its exact spelling first (so a name that ends in `)`, `]`, `}` or `!` is
+ * coloured) and falls back to the spelling without trailing sentence punctuation (so `@README.md.`
+ * is coloured). Quoted `@"..."` tokens keep their exact path. Pasted tokens carry the invisible
+ * marker and never match a known path.
  */
-import { scanReferenceTokens } from "../components/reference-text/reference-tokens";
+import {
+  scanReferenceLexemes,
+  stripMentionPunctuation,
+  type ReferenceLexeme,
+} from "../components/reference-text/reference-tokens";
 
 /** One known workspace path, from the session index or a pick in the `@` menu. */
 export interface KnownDraftPath {
@@ -74,18 +81,58 @@ export function scanDraftMentions(
   known: ReadonlyMap<string, "file" | "dir">
 ): DraftMention[] {
   const out: DraftMention[] = [];
-  for (const range of scanReferenceTokens(text)) {
-    if (range.reference === "skill") continue;
-    const kind = known.get(range.value);
-    if (kind === undefined) continue;
-    if (range.reference === "folder" && kind !== "dir") continue;
+  for (const lexeme of scanReferenceLexemes(text)) {
+    if (lexeme.reference === "skill") continue;
+    for (const candidate of draftMentionCandidates(lexeme)) {
+      const kind = known.get(candidate.relative);
+      if (kind === undefined) continue;
+      if (candidate.reference === "folder" && kind !== "dir") continue;
+      out.push({
+        relative: candidate.relative,
+        kind,
+        start: candidate.start,
+        end: candidate.end,
+        raw: candidate.raw,
+      });
+      break;
+    }
+  }
+  return out;
+}
+
+/** One mention spelling candidate: the exact token first, then the punctuation-stripped fallback. */
+interface DraftMentionCandidate {
+  readonly relative: string;
+  readonly reference: "file" | "folder";
+  readonly raw: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+function draftMentionCandidates(lexeme: ReferenceLexeme): DraftMentionCandidate[] {
+  const out: DraftMentionCandidate[] = [];
+  const add = (value: string, raw: string, end: number): void => {
+    if (value === "") return;
+    const folder = value.endsWith("/");
+    const relative = folder ? value.slice(0, -1) : value;
+    if (relative === "") return;
     out.push({
-      relative: range.value,
-      kind,
-      start: range.start,
-      end: range.end,
-      raw: range.raw,
+      relative,
+      reference: folder ? "folder" : "file",
+      raw,
+      start: lexeme.start,
+      end,
     });
+  };
+  if (lexeme.quoted) {
+    add(lexeme.value, lexeme.raw, lexeme.end);
+    return out;
+  }
+  add(lexeme.value, lexeme.raw, lexeme.end);
+  const stripped = stripMentionPunctuation(lexeme.value);
+  if (stripped !== lexeme.value && stripped !== "") {
+    const raw = `@${stripped}`;
+    add(stripped, raw, lexeme.start + raw.length);
   }
   return out;
 }

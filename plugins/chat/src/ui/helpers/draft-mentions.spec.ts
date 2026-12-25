@@ -60,4 +60,41 @@ describe("draft mentions", () => {
   it("leaves a pasted mention with its marker as plain text", () => {
     expect(scanDraftMentions("@\u2060README.md", known)).toEqual([]);
   });
+
+  it('prefers a known path that ends in punctuation and falls back without trailing punctuation', () => {
+    const paths = knownPathMap([
+      { relative: 'notes(1)', kind: 'file' },
+      { relative: 'notes.md', kind: 'file' },
+      { relative: 'a.ts', kind: 'file' },
+      { relative: 'close]', kind: 'file' },
+      { relative: 'brace}', kind: 'file' },
+      { relative: 'bang!', kind: 'file' },
+    ]);
+    const text = 'see @notes(1) and @notes.md. and @a.ts, and @close] and @brace} and @bang! now';
+    const mentions = scanDraftMentions(text, paths);
+    expect(mentions.map((mention) => [mention.relative, mention.raw, text.slice(mention.start, mention.end)])).toEqual([
+      ['notes(1)', '@notes(1)', '@notes(1)'],
+      ['notes.md', '@notes.md', '@notes.md'],
+      ['a.ts', '@a.ts', '@a.ts'],
+      ['close]', '@close]', '@close]'],
+      ['brace}', '@brace}', '@brace}'],
+      ['bang!', '@bang!', '@bang!'],
+    ]);
+    expect(draftSegments(text, mentions).map((segment) => segment.text).join('')).toBe(text);
+  });
+
+  it('resolves a quoted name that ends in punctuation and closes the quote', () => {
+    const paths = knownPathMap([{ relative: 'notes(1)', kind: 'file' }]);
+    const text = 'veja @"notes(1)" agora';
+    expect(scanDraftMentions(text, paths).map((mention) => [mention.relative, mention.raw])).toEqual([
+      ['notes(1)', '@"notes(1)"'],
+    ]);
+  });
+
+  it('ignores a quoted spelling in the middle of a sentence and keeps the later mention', () => {
+    const text = 'replace "@" with @README.md';
+    expect(scanDraftMentions(text, known).map((mention) => [mention.relative, mention.raw])).toEqual([
+      ['README.md', '@README.md'],
+    ]);
+  });
 });

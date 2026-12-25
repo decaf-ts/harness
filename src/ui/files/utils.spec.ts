@@ -108,6 +108,17 @@ describe('at-file utils', () => {
       expect(draftMentions(`@${PASTED_MENTION_MARKER}a.txt @other.txt`, indexed)).toEqual([]);
     });
 
+    it('prefers a name that ends in punctuation over the stripped spelling and retries without trailing punctuation', () => {
+      const names = new Set(['notes(1)', 'notes.md', 'a.ts']);
+      const draft = 'see @notes(1) and @notes.md. and @a.ts,';
+      const mentions = draftMentions(draft, names);
+      expect(mentions.map((mention) => [mention.relative, draft.slice(mention.start, mention.end)])).toEqual([
+        ['notes(1)', '@notes(1)'],
+        ['notes.md', '@notes.md'],
+        ['a.ts', '@a.ts'],
+      ]);
+    });
+
     it('removes a token by its reported range', () => {
       const draft = 'see @a.txt and more';
       const [mention] = draftMentions(draft, indexed);
@@ -120,6 +131,14 @@ describe('at-file utils', () => {
     expect(scanMentions('@a.txt @b/ @a.txt @ spaced')).toEqual(['a.txt', 'b']);
   });
 
+  it('requires a start or whitespace before a mention and ignores an @ inside a word', () => {
+    expect(scanMentions('replace "@" with @a.ts')).toEqual(['a.ts']);
+    expect(scanMentions('mail a@b.com and @a.ts')).toEqual(['a.ts']);
+    expect(draftMentions('replace "@" with @a.ts', new Set(['a.ts'])).map((mention) => mention.relative)).toEqual([
+      'a.ts',
+    ]);
+  });
+
   it('scans and inserts quoted mentions for paths with spaces', () => {
     expect(scanMentions('see @"my docs/" and @"space file.md"')).toEqual(['my docs', 'space file.md']);
     expect(draftMentions('see @"my docs/" and @"space file.md"', new Set(['my docs', 'space file.md'])).map((m) => m.relative)).toEqual([
@@ -129,6 +148,11 @@ describe('at-file utils', () => {
     expect(mentionToken('space file.md', 'file')).toBe('@"space file.md"');
     expect(mentionToken('my docs', 'dir')).toBe('@"my docs/"');
     expect(mentionToken('src/a.ts', 'file')).toBe('@src/a.ts');
+    expect(mentionToken('notes(1)', 'file')).toBe('@"notes(1)"');
+    expect(mentionToken('close]', 'file')).toBe('@"close]"');
+    expect(mentionToken('brace}', 'file')).toBe('@"brace}"');
+    expect(mentionToken('bang!', 'file')).toBe('@"bang!"');
+    expect(mentionToken('README.md.', 'file')).toBe('@"README.md."');
     const query = activeAtQuery('hi @sr')!;
     expect(insertReference('hi @sr', query, 'my docs', 'dir')).toEqual({
       text: 'hi @"my docs/" ',

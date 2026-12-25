@@ -17,15 +17,58 @@ import {
 } from "../shared/paste";
 
 const USER_ROLE = "user";
-const MENTION_PATTERN = /@(?:"[^"\n]*"?|[^\s@]+)/g;
+const MENTION_PATTERN = /(^|\s)(@(?:"[^"\n]*"?|[^\s@]+))/g;
+const TRAILING_PUNCTUATION = /[.,;:!?)\]}]+$/u;
+
+/** One lexically scanned mention: its decoded path and whether it was written quoted. */
+interface MentionToken {
+  readonly path: string;
+  readonly quoted: boolean;
+}
+
+/**
+ * Scan raw mention tokens, keeping whether each one was quoted.
+ * A mention starts at the beginning of the text or after whitespace; a quoted
+ * spelling needs a closed quote, or an open quote that ends with `/` while the
+ * user drills into a folder. Trailing punctuation stays on unquoted tokens so
+ * resolution can try the exact name before retrying without it.
+ */
+function scanMentionTokens(
+  text: string,
+  ignorePastedMentions: boolean
+): MentionToken[] {
+  const out: MentionToken[] = [];
+  for (const match of text.matchAll(MENTION_PATTERN)) {
+    const raw = match[2].slice(1);
+    if (ignorePastedMentions && isProtectedMentionToken(raw)) continue;
+    let unmarked = ignorePastedMentions
+      ? raw
+      : stripPastedMentionMarkers(raw);
+    let quoted = false;
+    if (unmarked.startsWith('"')) {
+      quoted = true;
+      const closed = unmarked.length > 2 && unmarked.endsWith('"');
+      if (!closed && !unmarked.endsWith("/")) continue;
+      unmarked = unmarked.slice(1, closed ? -1 : undefined);
+    }
+    const relative = unmarked.endsWith("/") ? unmarked.slice(0, -1) : unmarked;
+    if (relative === "") continue;
+    out.push({ path: relative, quoted });
+  }
+  return out;
+}
 
 /**
  * @description Extract `@path` tokens from text
- * @summary Matches `@` followed by a quoted path (`@"my docs/"`) or a
- * non-empty run of non-space, non-`@` characters, unquotes quoted paths,
- * strips one trailing `/`, and deduplicates the results in first-seen order. When `ignorePastedMentions` is `true`, tokens carrying the
- * pasted-mention marker are skipped; when `false`, the marker is removed and
- * the token is kept.
+ * @summary Matches a mention that starts at the beginning of the text or after
+ * whitespace: `@` followed by a quoted path (`@"my docs/"`) or a non-empty run
+ * of non-space, non-`@` characters, unquotes quoted paths, strips one trailing
+ * `/`, and deduplicates the results in first-seen order. Trailing sentence
+ * punctuation stays on unquoted tokens; {@link expandMentions} and
+ * {@link rewriteRequestMentions} resolve the exact token first and retry it
+ * without the punctuation only when it does not resolve. When
+ * `ignorePastedMentions` is `true`, tokens carrying the pasted-mention marker
+ * are skipped; when `false`, the marker is removed and the token is kept.
  * @param {string} text - message text to scan.
  * @param {boolean} [ignorePastedMentions=true] - skip tokens that came from a paste.
  * @returns {string[]} deduplicated relative paths without the leading `@`.
@@ -45,23 +88,28 @@ export function scanMentions(
 ): readonly string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const match of text.matchAll(MENTION_PATTERN)) {
-    const raw = match[0].slice(1);
-    if (ignorePastedMentions && isProtectedMentionToken(raw)) continue;
-    let unmarked = ignorePastedMentions
-      ? raw
-      : stripPastedMentionMarkers(raw);
-    if (unmarked.startsWith('"')) {
-      const closed = unmarked.length > 2 && unmarked.endsWith('"');
-      if (!closed && !unmarked.endsWith("/")) continue;
-      unmarked = unmarked.slice(1, closed ? -1 : undefined);
-    }
-    const relative = unmarked.endsWith("/") ? unmarked.slice(0, -1) : unmarked;
-    if (relative === "" || seen.has(relative)) continue;
-    seen.add(relative);
-    out.push(relative);
+  for (const token of scanMentionTokens(text, ignorePastedMentions)) {
+    if (seen.has(token.path)) continue;
+    seen.add(token.path);
+    out.push(token.path);
   }
   return out;
+}
+
+/**
+ * Resolve one scanned token against the workspace: try the exact name first,
+ * then, for an unquoted token, retry without its trailing sentence punctuation.
+ */
+async function resolveMentionToken(
+  token: MentionToken,
+  cwd: string,
+  signal: AbortSignal
+): Promise<Mention | undefined> {
+  const direct = await resolveMention(token.path, cwd, signal);
+  if (direct !== undefined || token.quoted) return direct;
+  const stripped = token.path.replace(TRAILING_PUNCTUATION, "");
+  if (stripped === token.path || stripped === "") return undefined;
+  return resolveMention(stripped, cwd, signal);
 }
 
 /**
@@ -226,16 +274,16 @@ export async function expandMentions(
   ignorePastedMentions = true
 ): Promise<Mention[]> {
   if (cwd === undefined || !isAbsolute(cwd)) return [];
-  const tokens: string[] = [];
+  const tokens: MentionToken[] = [];
   for (const message of messages) {
     if (message.role !== USER_ROLE) continue;
-    tokens.push(...scanMentions(messageText(message), ignorePastedMentions));
+    tokens.push(...scanMentionTokens(messageText(message), ignorePastedMentions));
   }
   const injections: Mention[] = [];
   const seen = new Set<string>();
   for (const token of tokens) {
     signal.throwIfAborted();
-    const mention = await resolveMention(token, cwd, signal);
+    const mention = await resolveMentionToken(token, cwd, signal);
     if (mention === undefined || seen.has(mention.relative)) continue;
     seen.add(mention.relative);
     injections.push(mention);
@@ -379,7 +427,7 @@ export async function rewriteRequestMentions<T extends { messages: MentionMessag
   }
   const rewritten = [...next];
   const message = next[currentUser];
-  const tokens = scanMentions(
+  const tokens = scanMentionTokens(
     messageText(messages[currentUser]),
     ignorePastedMentions
   );
@@ -387,7 +435,7 @@ export async function rewriteRequestMentions<T extends { messages: MentionMessag
   const seen = new Set<string>();
   for (const token of tokens) {
     signal.throwIfAborted();
-    const mention = await resolveMention(token, cwd, signal);
+    const mention = await resolveMentionToken(token, cwd, signal);
     if (mention === undefined || seen.has(mention.relative)) continue;
     seen.add(mention.relative);
     references.push(referenceForm(mention));
