@@ -12,6 +12,7 @@ import { TerminalInteractionService } from "./services/TerminalInteractionServic
 import { TerminalApprovalService } from "./services/TerminalApprovalService";
 import { TerminalSurfaceService } from "./services/TerminalSurfaceService";
 import { TerminalController } from "./http/TerminalController";
+import { TerminalStream } from "./live/TerminalStream";
 import { TerminalSettingsController } from "./http/TerminalSettingsController";
 import { TerminalPtyService } from "./pty/TerminalPtyService";
 import { TerminalLiveService } from "./services/TerminalLiveService";
@@ -149,6 +150,10 @@ export const terminalBundle: TerminalHarnessBundle = {
     ctx.effect(() => {
       void live.dispose();
     });
+    // After the service, so it leaves first: the pages hear that the stream is gone, not that it ended.
+    if (settings.surface.enabled && ctx.registerLive) {
+      ctx.effect(ctx.registerLive(new TerminalStream()));
+    }
     if (typeof ctx.bus.register === "function") {
       ctx.effect(
         ctx.bus.register(

@@ -79,6 +79,11 @@ export interface TerminalStreamSink {
   onDrain(listener: () => void): () => void;
   /** Calls the listener when the stream ends. */
   onClose(listener: () => void): void;
+  /**
+   * Calls the listener when the page itself is gone. A sink without it is the connection of its
+   * page, so the end of the stream says both.
+   */
+  onPageGone?(listener: () => void): void;
   /** Ends the stream. */
   end?(): void;
   /** Cuts the stream of a reader that would never take what was written. */
@@ -413,6 +418,8 @@ export class TerminalLiveService extends Service {
   private registry: PtySessionService | undefined;
   private readonly terminals = new Map<string, LiveTerminalRecord>();
   private readonly clients = new Map<string, ClientConnection>();
+  /** Last connection of each page still here, also while it reads no stream. */
+  private readonly pages = new Map<string, ClientConnection>();
   private readonly starts = new Set<PendingStart>();
   /** Agent terminals the user closed, by id, with their session. */
   private readonly closedByUser = new Map<string, string | null>();
@@ -584,8 +591,8 @@ export class TerminalLiveService extends Service {
     ...args: MaybeContextualArg<any>
   ): void {
     const { log } = this.logCtx(withTerminalContext(args), this.connect);
-    const previous = this.clients.get(clientId);
-    if (previous) this.cut(previous);
+    const previous = this.pages.get(clientId);
+    if (this.clients.has(clientId)) this.cut(this.clients.get(clientId)!);
     const connection: ClientConnection = {
       clientId,
       sink,
@@ -597,8 +604,10 @@ export class TerminalLiveService extends Service {
       waiting: 0,
     };
     this.clients.set(clientId, connection);
+    this.pages.set(clientId, connection);
     connection.disposeDrain = sink.onDrain(() => this.drain(connection));
     sink.onClose(() => this.disconnect(clientId, connection));
+    sink.onPageGone?.(() => this.leave(clientId, connection));
     this.writeToClient(connection, { type: "ready", client: clientId });
     void this.sendSettingsTo(connection);
     for (const terminal of this.terminals.values()) {
@@ -662,6 +671,7 @@ export class TerminalLiveService extends Service {
     connection.unwatchStall = () => clearTimeout(timer);
   }
 
+  /** The stream of a page ended. A page still here keeps its terminals: it only does not read them now. */
   private disconnect(clientId: string, connection: ClientConnection): void {
     if (this.clients.get(clientId) !== connection) return;
     connection.closed = true;
@@ -669,6 +679,20 @@ export class TerminalLiveService extends Service {
     connection.disposeDrain?.();
     connection.pending = [];
     this.clients.delete(clientId);
+    if (!connection.sink.onPageGone) {
+      this.leave(clientId, connection);
+      return;
+    }
+    for (const terminal of this.terminals.values()) {
+      if (terminal.clients.has(clientId)) this.refreshBackpressure(terminal);
+    }
+  }
+
+  /** The page is gone: the grace of its terminals starts, unless it came back on another connection. */
+  private leave(clientId: string, connection: ClientConnection): void {
+    this.disconnect(clientId, connection);
+    if (this.pages.get(clientId) !== connection) return;
+    this.pages.delete(clientId);
     for (const terminal of this.terminals.values()) {
       if (!terminal.clients.delete(clientId)) continue;
       this.handleDetached(terminal);
@@ -1388,7 +1412,7 @@ export class TerminalLiveService extends Service {
     }
     const record = this.requireTerminal(id);
     record.clients.delete(clientId);
-    this.clients.get(clientId)?.parked.add(id);
+    this.pages.get(clientId)?.parked.add(id);
     this.dropPendingFor(clientId, id);
     this.cancelGrace(record);
     if (record.clients.size === 0 && record.state === "attached") {
@@ -2092,6 +2116,7 @@ export class TerminalLiveService extends Service {
       connection.sink.end?.();
     }
     this.clients.clear();
+    this.pages.clear();
     const registry = this.registry;
     this.registry = undefined;
     try {

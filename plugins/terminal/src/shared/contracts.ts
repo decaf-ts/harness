@@ -207,6 +207,11 @@ export interface TerminalBundleContext {
    * @returns {function(): void} disposer that unmounts the controller.
    */
   registerController?(controller: any, options?: { always?: boolean }): () => void;
+  /**
+   * @param {any} stream - live stream offered on the WebSocket of each browser tab.
+   * @returns {function(): void} disposer that ends the stream in every page.
+   */
+  registerLive?(stream: any): () => void;
 }
 
 /**

@@ -1,0 +1,164 @@
+/**
+ * @module harness/tests/unit/plugins/terminal/terminal-page-gone.test
+ * @summary "The page is here" and "the page reads this terminal" are two facts: a page dropped for
+ * reading slowly keeps its shells while its connection is open.
+ */
+import "reflect-metadata";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  TerminalLiveService,
+  type TerminalStreamSink,
+} from "../../../../plugins/terminal/src/backend/services/TerminalLiveService";
+import { NodePtyBackend } from "../../../../plugins/terminal/src/backend/pty/NodePtyBackend";
+import type { TerminalStreamEvent } from "../../../../plugins/terminal/src/shared/live";
+import { bootTerminalUnit, resetTerminalServices } from "./support";
+
+const GRACE = 60;
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The socket of one page: it may end after the streams on it did. */
+class Page {
+  readonly gone: Array<() => void> = [];
+  end(...streams: Stream[]): void {
+    for (const stream of streams) stream.destroy();
+    for (const listener of this.gone) listener();
+  }
+}
+
+class Stream implements TerminalStreamSink {
+  readonly events: TerminalStreamEvent[] = [];
+  private readonly closes: Array<() => void> = [];
+  onPageGone?: (listener: () => void) => void;
+  constructor(page?: Page) {
+    if (page) this.onPageGone = (listener) => void page.gone.push(listener);
+  }
+  send(event: TerminalStreamEvent): boolean {
+    this.events.push(event);
+    return true;
+  }
+  onDrain(): () => void {
+    return () => undefined;
+  }
+  onClose(listener: () => void): void {
+    this.closes.push(listener);
+  }
+  destroy(): void {
+    for (const listener of this.closes.splice(0)) listener();
+  }
+}
+
+describe("terminals of a page that is still here", () => {
+  let root: string;
+  let live: TerminalLiveService;
+  let killed: boolean[];
+
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), "terminal-page-"));
+    await bootTerminalUnit("terminal-page-unit");
+  });
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  beforeEach(() => {
+    resetTerminalServices();
+    killed = [];
+    const module = {
+      spawn: () => {
+        const index = killed.push(false) - 1;
+        return {
+          pid: 1000 + index,
+          onData: () => ({ dispose: () => undefined }),
+          onExit: () => ({ dispose: () => undefined }),
+          write: () => undefined,
+          resize: () => undefined,
+          kill: () => (killed[index] = true),
+          pause: () => undefined,
+          resume: () => undefined,
+        };
+      },
+    };
+    live = new TerminalLiveService();
+    live.configure({
+      backend: new NodePtyBackend({ loader: async () => ({ ok: true, module: module as any }) }),
+      workspaceRoot: root,
+      graceMs: GRACE,
+    });
+  });
+  afterEach(async () => {
+    await live.dispose().catch(() => undefined);
+    resetTerminalServices();
+  });
+
+  it("keeps the process of a page that is still here, and starts the grace when its socket ends", async () => {
+    const page = new Page();
+    const stream = new Stream(page);
+    live.connect("a", stream);
+    await live.attach("a", { id: "one", sessionId: "s" });
+    stream.destroy();
+    await delay(GRACE * 3);
+    expect(killed).toEqual([false]);
+
+    const back = new Stream(page);
+    live.connect("a", back);
+    expect(back.events.map(({ type }) => type)).toContain("list");
+    page.end(back);
+    await delay(GRACE / 3);
+    expect(killed).toEqual([false]);
+    await delay(GRACE * 3);
+    expect(killed).toEqual([true]);
+  });
+
+  it("a page that comes back within the grace keeps its process", async () => {
+    const first = new Page();
+    const stream = new Stream(first);
+    live.connect("a", stream);
+    await live.attach("a", { id: "one", sessionId: "s" });
+    first.end(stream);
+    await delay(GRACE / 3);
+    live.connect("a", new Stream(new Page()));
+    await live.attach("a", { id: "one", sessionId: "s" });
+    await delay(GRACE * 3);
+    expect(killed).toEqual([false]);
+  });
+
+  it("ignores the end of an older socket of the same page", async () => {
+    const [half, current] = [new Page(), new Page()];
+    const old = new Stream(half);
+    live.connect("a", old);
+    await live.attach("a", { id: "one", sessionId: "s" });
+    const second = new Stream(current);
+    live.connect("a", second);
+    second.destroy();
+    half.end();
+    await delay(GRACE * 3);
+    expect(killed).toEqual([false]);
+    current.end();
+    await delay(GRACE * 3);
+    expect(killed).toEqual([true]);
+  });
+
+  it("ends a parked draft of a page dropped before its socket ended", async () => {
+    const page = new Page();
+    const stream = new Stream(page);
+    live.connect("a", stream);
+    await live.attach("a", { id: "draft" });
+    stream.destroy();
+    live.park("a", "draft");
+    await delay(GRACE * 3);
+    expect(killed).toEqual([false]);
+    page.end();
+    await delay(GRACE * 3);
+    expect(killed).toEqual([true]);
+  });
+
+  it("starts the grace at the end of the stream when the sink has no page signal", async () => {
+    const stream = new Stream();
+    live.connect("a", stream);
+    await live.attach("a", { id: "one", sessionId: "s" });
+    stream.destroy();
+    await delay(GRACE * 3);
+    expect(killed).toEqual([true]);
+  });
+});
