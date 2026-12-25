@@ -69,6 +69,9 @@ export abstract class LiveStream<P = void, D = unknown> {
   /** Name the screen asks for, for example `terminal`. */
   abstract readonly name: string;
 
+  /** What the server catalogue says of the stream; shown in the plugin's generated list. */
+  readonly description?: string;
+
   /** Checks what the page sent; throws a 4xx error to refuse. */
   abstract params(raw: unknown): P | Promise<P>;
 

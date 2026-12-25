@@ -149,6 +149,8 @@ export interface LiveLinkLike<D = unknown> {
 /** A stream the server offers by name; same shape as `LiveStream` of the plugin sdk. */
 export interface LiveStreamLike {
   readonly name: string;
+  /** What the server catalogue says of the stream; shown in the plugin's generated list. */
+  readonly description?: string;
   params(raw: unknown): unknown;
   connect(
     params: any,

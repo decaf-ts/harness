@@ -1148,6 +1148,9 @@ export function createPluginContext(
               surface: "live-stream",
               id: stream.name,
               label: stream.name,
+              ...(text(stream.description)
+                ? { description: text(stream.description) as string }
+                : {}),
               type: "live-stream",
             });
             return dispose;

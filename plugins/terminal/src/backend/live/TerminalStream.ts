@@ -12,6 +12,7 @@ import type { TerminalLiveService } from "../services/TerminalLiveService";
  */
 export class TerminalStream extends LiveStream<{ client: string }, TerminalStreamEvent> {
   readonly name = "terminal";
+  override readonly description = "Live terminals of a page and their output lists.";
 
   params(raw: unknown): { client: string } {
     return { client: requiredText(raw, "client") };
