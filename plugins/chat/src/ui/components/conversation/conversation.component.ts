@@ -254,9 +254,9 @@ export class DcfHarnessChatConversationComponent
       const grown = last?.role === 'assistant' && this.assistantGrew(last, previousLast);
       if (grown) {
         if (this.scrolledUp()) this.unread.set(true);
-        else if (autoscroll) this.pendingScroll ??= 'follow';
+        else if (autoscroll) this.pendingScroll = 'follow';
       } else if (!this.scrolledUp() && running && autoscroll) {
-        this.pendingScroll ??= 'follow';
+        this.pendingScroll = 'follow';
       }
     }
     this.previousIds = new Set(messages.map((message) => message.id));
