@@ -156,12 +156,34 @@ describe("computeCost (unit)", () => {
 
   it("normalizes a served tier to its price row", () => {
     expect(priceTierOf(undefined)).toBeUndefined();
-    for (const standard of ["default", "standard", "standard_only", "auto", "unspecified"]) {
+    for (const standard of [
+      "default",
+      "standard",
+      "standard_only",
+      "auto",
+      "unspecified",
+      "flex",
+      "batch",
+      "scale",
+      "some-new-tier",
+    ]) {
       expect(priceTierOf(standard)).toBeUndefined();
     }
     expect(priceTierOf("priority")).toBe("fast");
     expect(priceTierOf("FAST")).toBe("fast");
-    expect(priceTierOf("flex")).toBe("flex");
+  });
+
+  it("prices cached tokens for the OpenAI base rows", () => {
+    const cached = (provider: string, model: string, tier?: string) =>
+      BUILTIN_MODEL_PRICING[priceKey(provider, model, tier)]?.cacheReadPerMillion;
+    expect(cached("openai", "gpt-5")).toBe(0.125);
+    expect(cached("openai", "gpt-5-mini")).toBe(0.025);
+    expect(
+      computeCost(
+        { inputTokens: 600_000, outputTokens: 500_000, cacheReadTokens: 400_000 },
+        BUILTIN_MODEL_PRICING[priceKey("openai", "gpt-5")]
+      ).totalCost
+    ).toBeCloseTo(0.75 + 5 + 0.05, 12);
   });
 
   it("has a price for every DeepSeek catalog model", () => {

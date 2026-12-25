@@ -142,7 +142,7 @@ export const chatModelSelectorTheme = {
   panelChevron:
     'inline-block size-3.5 shrink-0 bg-[var(--dcf-harness-fg-muted)] [mask-image:url(/assets/harness/icons/chevron-right.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
   panelToggleSwitch:
-    'ml-auto inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-0.5 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30',
+    'ml-auto inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-0.5 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/30 disabled:cursor-not-allowed disabled:opacity-50',
   panelToggleOn: 'justify-end bg-[var(--dcf-harness-color-primary)]',
   panelToggleOff: 'justify-start bg-[var(--dcf-harness-interactive-active)]',
   panelToggleKnob:

@@ -229,8 +229,9 @@ export class CostService extends Service {
    * @description Price and store one model call as a cost row
    * @summary Uses `input.pricing` when supplied, otherwise the registered price
    * for the provider/model and the served service tier (`#fast` for fast or
-   * priority). A non-standard tier with no registered row has no price: costs
-   * stay zero and `priceKnown` is `false`, never the standard rate. The row is appended (evicting the oldest rows past `maxRows`) and
+   * priority). A fast or priority tier with no registered fast row has no price:
+   * costs stay zero and `priceKnown` is `false`, never the standard rate. Every
+   * other served tier uses the model's base price. The row is appended (evicting the oldest rows past `maxRows`) and
    * saved, and a {@link COST_ROW_EVENT_TYPE} event is dispatched, both without
    * waiting; their failures are captured, not thrown.
    * @param {LlmCostRowInput} input - the call's provider, model, usage, and

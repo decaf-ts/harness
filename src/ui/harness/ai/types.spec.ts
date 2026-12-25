@@ -145,7 +145,7 @@ describe('summarizeCostRows', () => {
     ];
 
     expect(summarizeCostRows(rows)).toEqual([
-      { currency: 'USD', totalCost: 3, inputTokens: 0, outputTokens: 0, calls: 1 },
+      { currency: 'USD', totalCost: 3, inputTokens: 0, outputTokens: 0, calls: 1, hasUnknownPrice: false },
     ]);
   });
 
@@ -161,7 +161,7 @@ describe('summarizeCostRows', () => {
     ];
 
     expect(summarizeCostRows(rows)).toEqual([
-      { currency: 'USD', totalCost: 0, inputTokens: 0, outputTokens: 0, calls: 1 },
+      { currency: 'USD', totalCost: 0, inputTokens: 0, outputTokens: 0, calls: 1, hasUnknownPrice: false },
     ]);
   });
 
@@ -194,14 +194,45 @@ describe('summarizeCostRows', () => {
     ];
 
     expect(summarizeCostRows(rows)).toEqual([
-      { currency: 'EUR', totalCost: 2, inputTokens: 10, outputTokens: 20, calls: 1 },
+      { currency: 'EUR', totalCost: 2, inputTokens: 10, outputTokens: 20, calls: 1, hasUnknownPrice: false },
       {
         currency: 'USD',
         totalCost: 2,
         inputTokens: 130,
         outputTokens: 240,
         calls: 2,
+        hasUnknownPrice: false,
       },
+    ]);
+  });
+
+  it('marks a currency total when any row has an unknown price, but not for a known zero', () => {
+    const rows = [
+      row({ provider: 'mock', model: 'mock-model', totalCost: 0 }),
+      row({ provider: 'openai', model: 'gpt-5', totalCost: 0, priceKnown: false }),
+      row({ provider: 'openai', model: 'gpt-5', totalCost: 0, currency: 'EUR', priceKnown: false }),
+    ];
+
+    expect(summarizeCostRows(rows)).toEqual([
+      {
+        currency: 'EUR',
+        totalCost: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        calls: 1,
+        hasUnknownPrice: true,
+      },
+      {
+        currency: 'USD',
+        totalCost: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        calls: 2,
+        hasUnknownPrice: true,
+      },
+    ]);
+    expect(summarizeCostRows([row({ provider: 'mock', model: 'mock-model', totalCost: 0 })])).toEqual([
+      { currency: 'USD', totalCost: 0, inputTokens: 0, outputTokens: 0, calls: 1, hasUnknownPrice: false },
     ]);
   });
 
@@ -227,8 +258,8 @@ describe('summarizeCostRows', () => {
     ] as unknown as readonly HarnessCostRow[];
 
     expect(summarizeCostRows(rows)).toEqual([
-      { currency: 'EUR', totalCost: 4, inputTokens: 1, outputTokens: 2, calls: 1 },
-      { currency: 'USD', totalCost: 0, inputTokens: 0, outputTokens: 0, calls: 1 },
+      { currency: 'EUR', totalCost: 4, inputTokens: 1, outputTokens: 2, calls: 1, hasUnknownPrice: false },
+      { currency: 'USD', totalCost: 0, inputTokens: 0, outputTokens: 0, calls: 1, hasUnknownPrice: false },
     ]);
   });
 });

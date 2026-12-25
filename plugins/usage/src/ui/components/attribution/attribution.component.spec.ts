@@ -348,6 +348,55 @@ describe('DcfHarnessUsageAttributionComponent', () => {
     expect(cells.at(-1)).toBe(texts.priceUnknown);
   });
 
+  it('marks every aggregate that holds an unknown price and keeps a known zero plain', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-03T12:00:00.000Z') });
+    const unknown = costRow({
+      id: 'unpriced',
+      provider: 'openai',
+      model: 'gpt-5',
+      totalCost: 0,
+      priceKnown: false,
+      createdAt: '2026-01-03T04:00:00.000Z',
+    });
+    const fixture = mount({ rows: [unknown] });
+    const tile = (id: string): string => flat(byTestId(fixture, `usage-cost-${id}`));
+    expect(tile('total-USD')).toContain(texts.priceUnknown);
+    expect(tile('total-USD')).not.toContain(money(0, 'USD'));
+    expect(tile('avg')).toContain(texts.priceUnknown);
+    expect(tile('avg')).not.toContain(money(0, 'USD'));
+    expect(tile('today')).toContain(texts.priceUnknown);
+    expect(tile('mtd')).toContain(texts.priceUnknown);
+    expect(tile('projected')).toContain(texts.priceUnknown);
+    expect(tile('project-project-1')).toContain(texts.priceUnknown);
+    expect(tile('model-gpt-5')).toContain(texts.priceUnknown);
+    expect(tile('drill-project-project-1')).toContain(texts.priceUnknown);
+
+    fixture.componentRef.setInput('rows', [
+      costRow({ id: 'free', provider: 'mock', model: 'mock-model', totalCost: 0, createdAt: '2026-01-03T04:00:00.000Z' }),
+    ]);
+    fixture.detectChanges();
+    expect(tile('total-USD')).toContain(money(0, 'USD'));
+    expect(tile('total-USD')).not.toContain(texts.priceUnknown);
+    expect(tile('avg')).toContain(money(0, 'USD'));
+    expect(tile('avg')).not.toContain(texts.priceUnknown);
+  });
+
+  it('marks a mixed attribution group and keeps its known cost visible', () => {
+    const fixture = mount({
+      rows: [
+        costRow({ id: 'known', provider: 'openai', model: 'gpt-5', totalCost: 1 }),
+        costRow({ id: 'unknown', provider: 'openai', model: 'gpt-5', totalCost: 0, priceKnown: false }),
+      ],
+    });
+    const cells = Array.from(
+      byTestId(fixture, 'usage-cost-row-project-1-openai-gpt-5')!.querySelectorAll('td')
+    ).map(flat);
+    expect(cells.at(-2)).toContain(money(1, 'USD'));
+    expect(cells.at(-2)).toContain(texts.priceUnknown);
+    expect(cells.at(-1)).toContain(texts.priceUnknown);
+    expect(flat(byTestId(fixture, 'usage-cost-project-project-1'))).toContain(texts.priceUnknown);
+  });
+
   it('renders the budget meter and hard-stop threshold', () => {
     const fixture = mount({ rows: ROWS, budget: BUDGET });
 

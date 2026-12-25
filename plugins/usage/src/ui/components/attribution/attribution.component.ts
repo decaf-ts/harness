@@ -30,7 +30,15 @@ import {
   type LineChartConfig,
 } from "@decaf-ts/for-angular/charts";
 import { summarizeCostRows, type HarnessCostRow } from "@harness/ui";
-import { attributionOf, breakdownOf, drilldownOf, projectedSpend, spendWithin, tokenTotals } from "../../helpers/attribution";
+import {
+  attributionOf,
+  breakdownOf,
+  drilldownOf,
+  projectedSpend,
+  spendHasUnknownPrice,
+  spendWithin,
+  tokenTotals,
+} from "../../helpers/attribution";
 import type { BreakdownRow } from "../../helpers/attribution";
 import { spendCharts, type SpendScope } from "../../helpers/charts";
 import { downloadUsage } from "../../helpers/export";
@@ -139,11 +147,15 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   protected readonly today = computed(() => spendWithin(this.rows(), "day"));
   protected readonly month = computed(() => spendWithin(this.rows(), "month"));
   protected readonly projected = computed(() => projectedSpend(this.month()));
+  protected readonly todayUnknown = computed(() => spendHasUnknownPrice(this.rows(), "day"));
+  protected readonly monthUnknown = computed(() => spendHasUnknownPrice(this.rows(), "month"));
   /** Average cost of a call, in the first currency. */
   protected readonly average = computed(() => {
     const [first] = this.totals();
     return first ? formatMoney(first.totalCost / first.calls, first.currency) : "—";
   });
+  protected readonly averageUnknown = computed(() => this.totals()[0]?.hasUnknownPrice === true);
+  protected readonly averageHasCost = computed(() => (this.totals()[0]?.totalCost ?? 0) > 0);
 
   protected readonly attribution = computed(() => attributionOf(this.rows()));
   protected readonly projects = computed(() => breakdownOf(this.rows(), "projectId"));

@@ -450,6 +450,33 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
       fixture.detectChanges();
       expect(element(fixture).querySelector('[data-slot="fast-mode-row"]')).toBeNull();
     });
+
+    it('disables the switch and ties its hint to it when the selector is disabled', () => {
+      const fast = { id: 'fast-model', name: 'Fast model', provider: 'P', providerId: 'p', supportsFast: true };
+      const fixture = mount({ variant: 'panel', models: [fast], model: fast.id, fastMode: false });
+      open(fixture);
+      const hint = element(fixture).querySelector<HTMLElement>('[data-slot="fast-mode-hint"]')!;
+      const toggle = element(fixture).querySelector<HTMLButtonElement>('[data-action="fast-mode"]')!;
+      expect(hint.id).not.toBe('');
+      expect(toggle.getAttribute('aria-describedby')).toBe(hint.id);
+      expect(document.getElementById(toggle.getAttribute('aria-describedby')!)).toBe(hint);
+
+      const emitted: boolean[] = [];
+      fixture.componentInstance.fastModeChange.subscribe((value) => emitted.push(value));
+      fixture.componentRef.setInput('disabled', true);
+      fixture.detectChanges();
+      expect(toggle.disabled).toBe(true);
+      toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+      expect(emitted).toEqual([]);
+
+      fixture.componentRef.setInput('disabled', false);
+      fixture.detectChanges();
+      expect(toggle.disabled).toBe(false);
+      toggle.click();
+      fixture.detectChanges();
+      expect(emitted).toEqual([true]);
+    });
   });
 
   it('asks for the model of a provider chosen in the tray, told apart by id', () => {

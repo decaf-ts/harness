@@ -32,7 +32,16 @@
           <ngx-decaf-card [ngClass]="slots.card" size="small" className="h-full">
             <div [ngClass]="slots.total">
               <p [ngClass]="slots.currency" data-slot="total-currency">{{ total.currency }}</p>
-              <p [ngClass]="slots.value" data-slot="total-value">{{ money(total.totalCost, total.currency) }}</p>
+              <p [ngClass]="slots.value" data-slot="total-value">
+                @if (total.hasUnknownPrice) {
+                  @if (total.totalCost > 0) {
+                    {{ money(total.totalCost, total.currency) }} ·
+                  }
+                  {{ "harness.ai.usage.priceUnknown" | translate }}
+                } @else {
+                  {{ money(total.totalCost, total.currency) }}
+                }
+              </p>
               <dl [ngClass]="slots.stats" data-slot="total-stats">
                 <div [ngClass]="slots.stat">
                   <dt [ngClass]="slots.term">{{ "harness.ai.usage.calls" | translate }}</dt>

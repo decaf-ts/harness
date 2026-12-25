@@ -276,7 +276,7 @@
           <div [class]="resolvedTheme().panelSettingRow" data-slot="fast-mode-row">
             <span [class]="resolvedTheme().panelSettingText">
               <span [class]="resolvedTheme().panelSettingLabel">{{ 'harness.workspace.composer.fastMode' | translate }}</span>
-              <span [class]="resolvedTheme().panelSettingHint" data-slot="fast-mode-hint">
+              <span [class]="resolvedTheme().panelSettingHint" [attr.id]="fastModeHintId()" data-slot="fast-mode-hint">
                 {{ 'harness.workspace.composer.fastModeHint' | translate }}
               </span>
             </span>
@@ -285,6 +285,8 @@
               role="switch"
               [attr.aria-checked]="fastMode() ? 'true' : 'false'"
               [attr.aria-label]="'harness.workspace.composer.fastMode' | translate"
+              [attr.aria-describedby]="fastModeHintId()"
+              [disabled]="disabled()"
               [class]="resolvedTheme().panelToggleSwitch + ' ' + (fastMode() ? resolvedTheme().panelToggleOn : resolvedTheme().panelToggleOff)"
               data-action="fast-mode"
               (click)="handleFastToggle($event)"

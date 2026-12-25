@@ -58,6 +58,7 @@ import type {
   WorkspaceSummary,
 } from './workspace-api';
 import { clearQueue, loadQueue, saveQueue } from './workspace-queue-state';
+import { clearFastMode, loadFastMode, moveFastMode, saveFastMode } from './workspace-fast-state';
 import type { WorkspaceQueuedMessage } from './workspace-queue-state';
 import {
   WORKSPACE_DRAFT_STORAGE_PREFIX,
@@ -443,8 +444,8 @@ export class WorkspaceService {
   /** `false` when no OS sandbox confines the commands of the server. */
   readonly sandboxEnforced = signal(true);
   /**
-   * Whether Fast mode is on for the open conversation; in memory only, so a reload
-   * starts on standard again, and valid only while the selected model supports it.
+   * Whether Fast mode is on for the open conversation; kept per conversation in sessionStorage so
+   * it survives a page reload, and valid only while the selected model supports it.
    */
   readonly fastMode = signal(false);
   /** Per-session auto-compact setting mirrored to the session's stored settings. */
@@ -656,7 +657,7 @@ export class WorkspaceService {
       });
     });
     try {
-      const token = this.tokenStorage()?.getItem(APPROVAL_TOKEN_KEY);
+      const token = this.sessionStorageOrNull()?.getItem(APPROVAL_TOKEN_KEY);
       if (token) (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'] = token;
     } catch {
       // Storage unavailable (private mode, sandbox): no saved approval token for this tab.
@@ -727,6 +728,21 @@ export class WorkspaceService {
       : [];
     this.restoredQueue = restored;
     this.queued.set(restored);
+    if (sessionId) this.syncFastChoiceFromQueue(sessionId, restored);
+  }
+
+  /**
+   * Gives the open conversation the Fast mode of its first waiting message, so the switch and the
+   * message agree after a reload; a waiting message keeps the choice it was written with.
+   */
+  private syncFastChoiceFromQueue(
+    sessionId: string,
+    queue: readonly WorkspaceQueuedMessage[]
+  ): void {
+    const waiting = queue.find((entry) => entry.modelSelection !== undefined);
+    if (!waiting) return;
+    this.rememberFastChoice(sessionId, waiting.modelSelection?.fastMode === true);
+    if (sessionId === this.conversationId()) this.applyFastChoice(this.selectedModel());
   }
 
   /**
@@ -1011,7 +1027,7 @@ export class WorkspaceService {
     }
   }
 
-  private tokenStorage(): Storage | null {
+  private sessionStorageOrNull(): Storage | null {
     try {
       return (globalThis as { sessionStorage?: Storage }).sessionStorage ?? null;
     } catch {
@@ -1037,7 +1053,7 @@ export class WorkspaceService {
     const secret = this.approvalSecret();
     const waiting = this.waiting;
     if (secret === 'token') {
-      this.tokenStorage()?.setItem(APPROVAL_TOKEN_KEY, value);
+      this.sessionStorageOrNull()?.setItem(APPROVAL_TOKEN_KEY, value);
       (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'] = value;
     }
     this.stopWaiting();
@@ -1348,8 +1364,45 @@ export class WorkspaceService {
   /** Applies the open conversation's remembered Fast mode choice, gated by the selected model. */
   private applyFastChoice(model: AgentChatModel | null): void {
     const conversation = this.conversationId();
-    const chosen = conversation ? this.fastPicks.get(conversation) === true : false;
+    const chosen = conversation ? this.storedFastChoice(conversation) : false;
     this.fastMode.set(chosen && model?.supportsFast === true);
+  }
+
+  /** Reads the Fast choice of one conversation from sessionStorage, falling back to memory when storage is unavailable. */
+  private storedFastChoice(conversation: string): boolean {
+    const storage = this.sessionStorageOrNull();
+    if (storage) {
+      const stored = loadFastMode(storage, conversation);
+      if (stored) this.fastPicks.set(conversation, true);
+      else this.fastPicks.delete(conversation);
+      return stored;
+    }
+    return this.fastPicks.get(conversation) === true;
+  }
+
+  /** Saves the Fast choice of one conversation to memory and sessionStorage. */
+  private rememberFastChoice(conversation: string, enabled: boolean): void {
+    if (!conversation) return;
+    if (enabled) this.fastPicks.set(conversation, true);
+    else this.fastPicks.delete(conversation);
+    saveFastMode(this.sessionStorageOrNull(), conversation, enabled);
+  }
+
+  /** Drops the stored Fast choice of a conversation that left. */
+  private forgetFastChoice(conversation: string): void {
+    if (!conversation) return;
+    this.fastPicks.delete(conversation);
+    clearFastMode(this.sessionStorageOrNull(), conversation);
+  }
+
+  /** Moves the Fast choice of a draft to the conversation that adopted it. */
+  private moveFastChoice(from: string, to: string): void {
+    if (!from || !to || from === to) return;
+    const chosen = this.storedFastChoice(from);
+    moveFastMode(this.sessionStorageOrNull(), from, to);
+    this.fastPicks.delete(from);
+    if (chosen) this.fastPicks.set(to, true);
+    else this.fastPicks.delete(to);
   }
 
   /** Mirrors what the server remembers when a message is sent, so a new conversation has it at once. */
@@ -1385,10 +1438,7 @@ export class WorkspaceService {
   selectFastMode(enabled: boolean): void {
     const choice = enabled && this.selectedModel()?.supportsFast === true;
     const conversation = this.conversationId();
-    if (conversation) {
-      if (choice) this.fastPicks.set(conversation, true);
-      else this.fastPicks.delete(conversation);
-    }
+    if (conversation) this.rememberFastChoice(conversation, choice);
     this.fastMode.set(choice);
   }
 
@@ -1558,6 +1608,7 @@ export class WorkspaceService {
     if (clearConversationDraft) this.forgetConversationDraft(sessionId);
     this.takeChips(sessionId);
     clearQueue(this.queueStorage(), sessionId);
+    this.forgetFastChoice(sessionId);
     if (this.queuedSessionId === sessionId) this.clearQueueState(false);
     this.openTabs.update((tabs) =>
       tabs.filter((tab) => tab.sessionId !== sessionId)
@@ -2361,7 +2412,9 @@ export class WorkspaceService {
       const sessionId = this.chat.sessionId;
       if (sessionId) {
         const workspaceId = this.activeWorkspaceId() ?? '';
+        const previous = this.conversationId();
         this.migrateDraftScope(workspaceId, '', workspaceId, sessionId);
+        this.moveFastChoice(previous ?? '', sessionId);
         this.activeSessionId.set(sessionId);
         this.endDraft(sessionId);
         this.queuedSessionId = sessionId;

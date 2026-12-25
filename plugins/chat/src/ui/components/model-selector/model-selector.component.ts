@@ -214,6 +214,8 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
   );
   /** Whether the effective model supports Fast mode; the row shows only for these models. */
   readonly showFast = computed(() => this.effectiveFastModel()?.supportsFast === true);
+  /** Id of the Fast mode hint, linked to the switch for assistive technology. */
+  readonly fastModeHintId = computed(() => `${this.uid()}-fast-mode-hint`);
   /** Effort label shown in the trigger and the Effort row, when the model has efforts. */
   readonly panelEffortLabel = computed<string | null>(() => this.currentEffort()?.name ?? null);
   /** Accessible name of the labelled trigger: model and effort. */

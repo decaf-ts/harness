@@ -29,6 +29,8 @@ export interface AttributionRow {
   cost: number;
   /** `false` when none of the group's calls had a known price. */
   priceKnown: boolean;
+  /** Whether any call of the group has no known price; `cost` then holds only the known calls. */
+  hasUnknownPrice: boolean;
 }
 
 /** Cost of one project or one model. */
@@ -37,6 +39,8 @@ export interface BreakdownRow {
   readonly label: string;
   readonly currency: string;
   cost: number;
+  /** Whether any call of the group has no known price; `cost` then holds only the known calls. */
+  hasUnknownPrice: boolean;
 }
 
 /** One level of the project, task and agent tree. */
@@ -46,6 +50,8 @@ export interface DrillNode {
   readonly currency: string;
   readonly calls: number;
   readonly cost: number;
+  /** Whether any call of the node has no known price; `cost` then holds only the known calls. */
+  readonly hasUnknownPrice: boolean;
   readonly children: readonly DrillNode[];
 }
 
@@ -80,11 +86,29 @@ export function tokenTotals(rows: readonly HarnessCostRow[]): TokenTotals {
  * @function spendWithin
  */
 export function spendWithin(rows: readonly HarnessCostRow[], scope: "day" | "month", now: Date = new Date()): number {
-  return rows.reduce((total, row) => {
-    const date = new Date(row.createdAt);
-    const inMonth = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
-    return inMonth && (scope === "month" || date.getDate() === now.getDate()) ? total + (row.totalCost ?? 0) : total;
-  }, 0);
+  return rows.reduce((total, row) => (inSpendScope(row, scope, now) ? total + (row.totalCost ?? 0) : total), 0);
+}
+
+function inSpendScope(row: HarnessCostRow, scope: "day" | "month", now: Date): boolean {
+  const date = new Date(row.createdAt);
+  const inMonth = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+  return inMonth && (scope === "month" || date.getDate() === now.getDate());
+}
+
+/**
+ * @description Whether a day or month total holds a call with an unknown price
+ * @param {readonly HarnessCostRow[]} rows - the calls.
+ * @param {"day"|"month"} scope - today or this month.
+ * @param {Date} [now] - today.
+ * @return {boolean} true when any call in that period has `priceKnown === false`.
+ * @function spendHasUnknownPrice
+ */
+export function spendHasUnknownPrice(
+  rows: readonly HarnessCostRow[],
+  scope: "day" | "month",
+  now: Date = new Date()
+): boolean {
+  return rows.some((row) => inSpendScope(row, scope, now) && row.priceKnown === false);
 }
 
 /**
@@ -120,12 +144,14 @@ export function attributionOf(rows: readonly HarnessCostRow[]): AttributionRow[]
       outputTokens: 0,
       cost: 0,
       priceKnown: false,
+      hasUnknownPrice: false,
     };
     entry.calls += 1;
     entry.inputTokens += row.inputTokens ?? 0;
     entry.outputTokens += row.outputTokens ?? 0;
     entry.cost += row.totalCost ?? 0;
     if (row.priceKnown !== false) entry.priceKnown = true;
+    if (row.priceKnown === false) entry.hasUnknownPrice = true;
     groups.set(id, entry);
   }
   return [...groups.values()].sort(byCost);
@@ -143,8 +169,9 @@ export function breakdownOf(rows: readonly HarnessCostRow[], field: "projectId" 
   for (const row of rows) {
     const label = row[field] || NONE;
     const key = slug(label);
-    const entry = groups.get(key) ?? { key, label, cost: 0, currency: row.currency };
+    const entry = groups.get(key) ?? { key, label, cost: 0, currency: row.currency, hasUnknownPrice: false };
     entry.cost += row.totalCost ?? 0;
+    if (row.priceKnown === false) entry.hasUnknownPrice = true;
     groups.set(key, entry);
   }
   return [...groups.values()].sort(byCost).slice(0, 5);
@@ -179,6 +206,7 @@ export function drilldownOf(rows: readonly HarnessCostRow[], level = 0, prefix =
       currency: calls[0].currency,
       calls: calls.length,
       cost: calls.reduce((total, row) => total + (row.totalCost ?? 0), 0),
+      hasUnknownPrice: calls.some((row) => row.priceKnown === false),
       children: drilldownOf(calls, level + 1, `${key}-`),
     }))
     .sort(byCost);

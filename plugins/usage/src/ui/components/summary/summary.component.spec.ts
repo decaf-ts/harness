@@ -215,6 +215,35 @@ describe('DcfHarnessUsageSummaryComponent', () => {
     const fixture = mount({ rows: [unpriced] });
     const cells = Array.from(root(fixture).querySelectorAll('tbody tr td')).map(flat);
     expect(cells.at(-1)).toBe(texts.priceUnknown);
+    const total = flat(root(fixture).querySelector('[data-slot="total-value"]'));
+    expect(total).toContain(texts.priceUnknown);
+    expect(total).not.toBe(expectedCost(0, 'USD'));
+  });
+
+  it('keeps a known zero total as a plain amount and marks a mixed total as incomplete', () => {
+    const free: HarnessCostRow = {
+      provider: 'mock',
+      model: 'mock-model',
+      inputTokens: 10,
+      outputTokens: 20,
+      totalCost: 0,
+      currency: 'USD',
+      priceKnown: true,
+      createdAt: '2026-01-05T05:06:07.000Z',
+    };
+    const fixture = mount({ rows: [free] });
+    const totalOf = (): string => flat(root(fixture).querySelector('[data-slot="total-value"]'));
+    expect(totalOf()).toBe(expectedCost(0, 'USD'));
+    expect(totalOf()).not.toContain(texts.priceUnknown);
+
+    fixture.componentRef.setInput('rows', [
+      free,
+      { ...free, id: 'known-cost', totalCost: 5 },
+      { ...free, id: 'unknown', priceKnown: false },
+    ]);
+    fixture.detectChanges();
+    expect(totalOf()).toContain(expectedCost(5, 'USD'));
+    expect(totalOf()).toContain(texts.priceUnknown);
   });
 
   it('lets the caller change a slot and keeps the others', () => {

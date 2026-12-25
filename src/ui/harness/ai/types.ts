@@ -147,6 +147,8 @@ export interface HarnessCostTotals {
   inputTokens: number;
   outputTokens: number;
   calls: number;
+  /** Whether at least one call in the total has an unknown price; `totalCost` then holds only the known rows. */
+  hasUnknownPrice: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -367,7 +369,9 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
  * @summary Skips null/non-object rows and sums cost, input tokens, output
  * tokens, and call count for each remaining row's currency (treating non-finite
  * numbers as zero, upper-casing the currency, and falling back to `USD` when it
- * is missing or not a non-empty string), returning totals sorted by currency.
+ * is missing or not a non-empty string), and marks a currency total when any of
+ * its rows has an unknown price (`priceKnown === false`), returning totals
+ * sorted by currency.
  * @param {Array<HarnessCostRow>} rows - the cost rows to aggregate.
  * @returns {Array<HarnessCostTotals>} one totals entry per currency.
  * @function summarizeCostRows
@@ -385,11 +389,13 @@ export function summarizeCostRows(rows: readonly HarnessCostRow[]): HarnessCostT
       inputTokens: 0,
       outputTokens: 0,
       calls: 0,
+      hasUnknownPrice: false,
     };
     entry.totalCost += readNumber(row, 'totalCost') ?? 0;
     entry.inputTokens += readNumber(row, 'inputTokens') ?? 0;
     entry.outputTokens += readNumber(row, 'outputTokens') ?? 0;
     entry.calls += 1;
+    if (row.priceKnown === false) entry.hasUnknownPrice = true;
     totals.set(currency, entry);
   }
   return [...totals.values()].sort((left, right) => left.currency.localeCompare(right.currency));

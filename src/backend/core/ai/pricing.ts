@@ -107,30 +107,20 @@ export function priceKey(provider: string, model: string, tier?: string): string
   return tier ? `${provider}::${model}#${tier}` : `${provider}::${model}`;
 }
 
-/** Served tier names that mean standard pricing, or no tier at all. */
-const STANDARD_TIERS = new Set([
-  "default",
-  "standard",
-  "standard_only",
-  "auto",
-  "unspecified",
-]);
-
 /**
  * @description Normalize a served service tier to its price-tier name
- * @summary Standard and unspecified tiers return `undefined` (the base price
- * applies). `fast` and `priority` share the `fast` price row; any other served
- * tier keeps its own lower-case name, so a caller with no row for it prices the
- * call as unknown instead of charging the standard rate.
+ * @summary Only the fast tiers (`fast` and `priority`) use a tier price row,
+ * named `fast`, and a fast call without that row has no price. Every other
+ * served tier (standard names, `flex`, `batch`, `scale`, unknown names) uses
+ * the model's base price as before tier pricing existed.
  * @param {string} [serviceTier] - the tier the provider reported serving the call.
- * @return {string | undefined} the price tier, or `undefined` for standard pricing.
+ * @return {string | undefined} `fast` for fast or priority, otherwise `undefined` for the base price.
  * @function priceTierOf
  * @category AI
  */
 export function priceTierOf(serviceTier?: string): string | undefined {
   const tier = typeof serviceTier === "string" ? serviceTier.trim().toLowerCase() : "";
-  if (!tier || STANDARD_TIERS.has(tier)) return undefined;
-  return tier === "priority" || tier === "fast" ? "fast" : tier;
+  return tier === "priority" || tier === "fast" ? "fast" : undefined;
 }
 
 export const BUILTIN_MODEL_PRICING: Record<string, LlmTokenPrice> = {
@@ -163,9 +153,12 @@ export const BUILTIN_MODEL_PRICING: Record<string, LlmTokenPrice> = {
   [priceKey("openai", "gpt-5-mini")]: {
     inputPerMillion: 0.25,
     outputPerMillion: 2,
+    cacheReadPerMillion: 0.025,
     currency: "USD",
   },
-  // Fast mode costs twice the standard rate for the same context length.
+  // Fast mode costs twice the standard rate for the same context length. The
+  // current provider fast-pricing page does not list cached-input rates for
+  // these models, so the fast rows leave that rate unset.
   [priceKey("openai", "gpt-5-mini", "fast")]: {
     inputPerMillion: 0.5,
     outputPerMillion: 4,
@@ -174,6 +167,7 @@ export const BUILTIN_MODEL_PRICING: Record<string, LlmTokenPrice> = {
   [priceKey("openai", "gpt-5")]: {
     inputPerMillion: 1.25,
     outputPerMillion: 10,
+    cacheReadPerMillion: 0.125,
     currency: "USD",
   },
   [priceKey("openai", "gpt-5", "fast")]: {

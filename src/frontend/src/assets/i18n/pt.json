@@ -1532,6 +1532,9 @@
       }
     },
     "workspaces": {
+      "session": {
+        "priceUnknown": "Preço desconhecido"
+      },
       "resources": "Recursos do workspace",
       "projects": {
         "title": "Projetos atribuídos",

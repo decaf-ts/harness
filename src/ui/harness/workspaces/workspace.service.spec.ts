@@ -18,6 +18,7 @@ import { DcfHarnessComposerInsertService } from './composer-insert.service';
 import { WorkspaceService } from './workspace.service';
 import { onRightPanelSessionEnd } from '../right-panel/harness-right-panel/right-panel.registry';
 import { workspaceQueueStorageKey } from './workspace-queue-state';
+import { loadFastMode, workspaceFastModeStorageKey } from './workspace-fast-state';
 import {
   WORKSPACE_DRAFT_ATTACHMENTS_PREFIX,
   loadStoredDraft,
@@ -1398,6 +1399,39 @@ describe('WorkspaceService fork and rewind', () => {
     expect(service.fastMode()).toBe(true);
   });
 
+  it('does not turn Fast mode on for a model without fast support', () => {
+    const plain = { id: 'plain', name: 'plain', providerId: 'p' };
+    service.models.set([plain]);
+    service.sessions.set([{ ...row('source', 'A'), provider: 'p', model: 'plain' } as never]);
+    service.activeSessionId.set('source');
+    TestBed.tick();
+    expect(service.selectedModel()?.id).toBe('plain');
+    service.selectFastMode(true);
+    expect(service.fastMode()).toBe(false);
+    expect(service.modelSelection()).toEqual({ provider: 'p', model: 'plain' });
+    expect(sessionStorage.getItem(workspaceFastModeStorageKey('source'))).toBeNull();
+  });
+
+  it('keeps the Fast choice a waiting message was written with when the switch changes later', async () => {
+    const fast = { id: 'fast', name: 'fast', providerId: 'p', supportsFast: true };
+    service.models.set([fast]);
+    service.sessions.set([{ ...row('source', 'A'), provider: 'p', model: 'fast' } as never]);
+    service.activeSessionId.set('source');
+    TestBed.tick();
+    service.selectFastMode(true);
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE) as unknown as {
+      running: ReturnType<typeof signal<boolean>>;
+      send: ReturnType<typeof vi.fn>;
+    };
+    chat.running.set(true);
+    chat.send = vi.fn(async () => undefined);
+    await service.sendMessage('waiting');
+    expect(service.queued()[0].modelSelection).toEqual({ provider: 'p', model: 'fast', fastMode: true });
+    service.selectFastMode(false);
+    expect(service.fastMode()).toBe(false);
+    expect(service.queued()[0].modelSelection).toEqual({ provider: 'p', model: 'fast', fastMode: true });
+  });
+
   it('goes to the first model of the provider when the picked one is turned off', async () => {
     const other = { id: 'o', label: 'O', models: ['o1'] };
     const own = { id: 'p', label: 'P', models: ['y', 'x'] };
@@ -1773,12 +1807,74 @@ describe('WorkspaceService unsent drafts across reloads', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
     toastError = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('keeps Fast mode per conversation across a reload and never for another conversation', () => {
+    const fast = { id: 'fast', name: 'fast', providerId: 'p', supportsFast: true };
+    const plain = { id: 'plain', name: 'plain', providerId: 'p' };
+    const sessions = [
+      { ...row('source', 'A'), provider: 'p', model: 'fast' },
+      { ...row('child', 'B'), provider: 'p', model: 'fast' },
+    ];
+    build('ws-1', 'source');
+    service.models.set([fast, plain]);
+    service.sessions.set(sessions as never);
+    TestBed.tick();
+    expect(service.selectedModel()?.id).toBe('fast');
+    service.selectFastMode(true);
+    expect(service.fastMode()).toBe(true);
+    expect(loadFastMode(sessionStorage, 'source')).toBe(true);
+
+    build('ws-1', 'source');
+    service.models.set([fast, plain]);
+    service.sessions.set(sessions as never);
+    TestBed.tick();
+    expect(service.fastMode()).toBe(true);
+
+    service.activeSessionId.set('child');
+    TestBed.tick();
+    expect(service.fastMode()).toBe(false);
+    service.activeSessionId.set('source');
+    TestBed.tick();
+    expect(service.fastMode()).toBe(true);
+  });
+
+  it('restores the Fast switch to the choice of a waiting message after a reload', async () => {
+    const fast = { id: 'fast', name: 'fast', providerId: 'p', supportsFast: true };
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([
+        {
+          id: 'queued:1',
+          text: 'waiting',
+          attachments: [],
+          modelSelection: { provider: 'p', model: 'fast', fastMode: true },
+        },
+      ])
+    );
+    build('ws-1', null);
+    service.models.set([fast]);
+    service.sessions.set([{ ...row('source', 'Conversation'), provider: 'p', model: 'fast' } as never]);
+    await service.openSession('source', 'Conversation', 'ws-1');
+    TestBed.tick();
+    expect(service.fastMode()).toBe(true);
+    await vi.waitFor(
+      () =>
+        expect(engine.send).toHaveBeenCalledWith('waiting', [], [], {
+          provider: 'p',
+          model: 'fast',
+          fastMode: true,
+        }),
+      { timeout: 2000 }
+    );
   });
 
   it('stores the text after a short pause and restores it on a fresh page', async () => {

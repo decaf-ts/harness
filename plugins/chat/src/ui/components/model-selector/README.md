@@ -68,6 +68,7 @@ the Effort row, the conditional Fast mode row and the Auto-compact segmented row
 `providerMark(providerId, baseUrl)` is the public resolver method (provider id plus base URL
 host; `mock` none, `deepseek` mark, host table, else `cloud-code`). The Fast mode row shows iff
 the selected model (else the default, else the first model) has `supportsFast === true`, with the
-price hint `harness.workspace.composer.fastModeHint` under its label. For a model without
-`supportsFast` the row is absent from the DOM, leaves no gap or divider, and `fastModeChange`
-never emits.
+price hint `harness.workspace.composer.fastModeHint` under its label, linked to the switch
+through `aria-describedby`. When `disabled` is true the switch is a native disabled button, so it
+cannot be focused into an activation that does nothing. For a model without `supportsFast` the row
+is absent from the DOM, leaves no gap or divider, and `fastModeChange` never emits.

@@ -258,6 +258,30 @@ describe('HarnessWorkspaceSessionPage', () => {
     expect(harnessRoot(fixture).querySelector('ngx-decaf-run-graph-mini')).not.toBeNull();
   });
 
+  it('shows an unknown price instead of a zero session total', () => {
+    api.aiCostRows.mockReturnValue(
+      of([
+        {
+          id: 'cost-unknown',
+          provider: 'openai',
+          model: 'gpt-5',
+          inputTokens: 10,
+          outputTokens: 20,
+          totalCost: 0,
+          currency: 'USD',
+          priceKnown: false,
+          createdAt: 1_700_000_000_000,
+        },
+      ])
+    );
+    const fixture = mount();
+    (byTestId(fixture, 'workspace-session-tab-usage') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const cost = byTestId(fixture, 'workspace-session-cost');
+    expect(normalizeText(cost?.textContent)).toContain('harness.workspaces.session.priceUnknown');
+    expect(normalizeText(cost?.textContent)).not.toContain('0.00');
+  });
+
   it('applies session and tab ARIA state to the inner library controls', async () => {
     const fixture = mount();
 

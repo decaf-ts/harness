@@ -293,7 +293,16 @@
                       {{ 'harness.workspaces.session.sessionTotal' | translate }}
                       <span [class]="theme.costMeta">{{ total.calls }} · {{ total.currency }}</span>
                     </span>
-                    <strong>{{ total.totalCost.toFixed(2) }}</strong>
+                    <strong>
+                      @if (total.hasUnknownPrice) {
+                        @if (total.totalCost > 0) {
+                          {{ total.totalCost.toFixed(2) }} ·
+                        }
+                        {{ 'harness.workspaces.session.priceUnknown' | translate }}
+                      } @else {
+                        {{ total.totalCost.toFixed(2) }}
+                      }
+                    </strong>
                   </div>
                 }
                 <div [class]="theme.bars">

@@ -65,8 +65,8 @@ describe('usageJson', () => {
     expect(Number.isNaN(Date.parse(parsed.exportedAt))).toBe(false);
     expect(parsed.rows).toEqual(JSON.parse(JSON.stringify(rows)));
     expect(parsed.totals).toEqual([
-      { currency: 'EUR', totalCost: 1.25, inputTokens: 5, outputTokens: 20, calls: 1 },
-      { currency: 'USD', totalCost: 0.5, inputTokens: 10, outputTokens: 20, calls: 1 },
+      { currency: 'EUR', totalCost: 1.25, inputTokens: 5, outputTokens: 20, calls: 1, hasUnknownPrice: false },
+      { currency: 'USD', totalCost: 0.5, inputTokens: 10, outputTokens: 20, calls: 1, hasUnknownPrice: false },
     ]);
   });
 });

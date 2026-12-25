@@ -52,7 +52,16 @@
       <ngx-decaf-card size="small" className="h-full" [attr.data-testid]="'usage-cost-total-' + total.currency">
         <div>
           <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.total" | translate }} · {{ total.currency }}</p>
-          <p [ngClass]="slots.tileValue">{{ money(total.totalCost, total.currency) }}</p>
+          <p [ngClass]="slots.tileValue">
+            @if (total.hasUnknownPrice) {
+              @if (total.totalCost > 0) {
+                {{ money(total.totalCost, total.currency) }} ·
+              }
+              {{ "harness.ai.usage.priceUnknown" | translate }}
+            } @else {
+              {{ money(total.totalCost, total.currency) }}
+            }
+          </p>
           <p [ngClass]="slots.tileNote">
             {{ count(total.calls) }} {{ "harness.ai.usage.calls" | translate }} ·
             {{ count(total.inputTokens + total.outputTokens) }} {{ "harness.ai.usage.tokensShort" | translate }}
@@ -73,21 +82,48 @@
     <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-avg">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.costPerCall" | translate }}</p>
-        <p [ngClass]="slots.tileValue">{{ average() }}</p>
+        <p [ngClass]="slots.tileValue">
+          @if (averageUnknown()) {
+            @if (averageHasCost()) {
+              {{ average() }} ·
+            }
+            {{ "harness.ai.usage.priceUnknown" | translate }}
+          } @else {
+            {{ average() }}
+          }
+        </p>
         <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.perCall" | translate }}</p>
       </div>
     </ngx-decaf-card>
     <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-today">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.today" | translate }}</p>
-        <p [ngClass]="slots.tileValue">{{ money(today(), currency()) }}</p>
+        <p [ngClass]="slots.tileValue">
+          @if (todayUnknown()) {
+            @if (today() > 0) {
+              {{ money(today(), currency()) }} ·
+            }
+            {{ "harness.ai.usage.priceUnknown" | translate }}
+          } @else {
+            {{ money(today(), currency()) }}
+          }
+        </p>
         <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.todayHint" | translate }}</p>
       </div>
     </ngx-decaf-card>
     <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-mtd">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.monthToDate" | translate }}</p>
-        <p [ngClass]="slots.tileValue">{{ money(month(), currency()) }}</p>
+        <p [ngClass]="slots.tileValue">
+          @if (monthUnknown()) {
+            @if (month() > 0) {
+              {{ money(month(), currency()) }} ·
+            }
+            {{ "harness.ai.usage.priceUnknown" | translate }}
+          } @else {
+            {{ money(month(), currency()) }}
+          }
+        </p>
         <p [ngClass]="slots.tileNote">
           @if (budget(); as plan) {
             {{ "harness.ai.usage.budgetUsed" | translate }} {{ percent(plan.spent, plan.limit) }}% ·
@@ -108,7 +144,16 @@
     <ngx-decaf-card size="small" className="h-full" data-testid="usage-cost-projected">
       <div>
         <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.projected" | translate }}</p>
-        <p [ngClass]="slots.tileValue">{{ money(projected(), currency()) }}</p>
+        <p [ngClass]="slots.tileValue">
+          @if (monthUnknown()) {
+            @if (projected() > 0) {
+              {{ money(projected(), currency()) }} ·
+            }
+            {{ "harness.ai.usage.priceUnknown" | translate }}
+          } @else {
+            {{ money(projected(), currency()) }}
+          }
+        </p>
         <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.projectedHint" | translate }}</p>
       </div>
     </ngx-decaf-card>
@@ -336,20 +381,13 @@
                   <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.calls) }}</td>
                   <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.inputTokens) }}</td>
                   <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.outputTokens) }}</td>
-                  <td [ngClass]="[slots.cell, slots.numeric]">
-                    @if (!row.priceKnown) {
-                      {{ "harness.ai.usage.priceUnknown" | translate }}
-                    } @else {
-                      {{ money(row.cost, row.currency) }}
-                    }
-                  </td>
-                  <td [ngClass]="[slots.cell, slots.numeric]">
-                    @if (!row.priceKnown) {
-                      {{ "harness.ai.usage.priceUnknown" | translate }}
-                    } @else {
-                      {{ money(row.cost / row.calls, row.currency) }}
-                    }
-                  </td>
+                  @if (row.hasUnknownPrice) {
+                    <td [ngClass]="[slots.cell, slots.numeric]">{{ row.priceKnown ? money(row.cost, row.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</td>
+                    <td [ngClass]="[slots.cell, slots.numeric]">{{ row.priceKnown ? money(row.cost / row.calls, row.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</td>
+                  } @else {
+                    <td [ngClass]="[slots.cell, slots.numeric]">{{ money(row.cost, row.currency) }}</td>
+                    <td [ngClass]="[slots.cell, slots.numeric]">{{ money(row.cost / row.calls, row.currency) }}</td>
+                  }
                 </tr>
               }
             </tbody>
@@ -402,7 +440,11 @@
         <div [ngClass]="slots.breakdownRow" [attr.data-testid]="'usage-cost-' + id + '-' + row.key">
           <span [ngClass]="slots.breakdownLabel" [title]="row.label">{{ row.label }}</span>
           <ngx-decaf-progress [value]="share(row, rows)" [ariaLabel]="row.label" />
-          <span [ngClass]="slots.amount">{{ money(row.cost, row.currency) }}</span>
+          @if (row.hasUnknownPrice) {
+            <span [ngClass]="slots.amount">{{ row.cost > 0 ? money(row.cost, row.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</span>
+          } @else {
+            <span [ngClass]="slots.amount">{{ money(row.cost, row.currency) }}</span>
+          }
         </div>
       }
     </div>
@@ -412,5 +454,9 @@
 <ng-template #node let-node>
   <span [ngClass]="slots.branchName">{{ node.label }}</span>
   <span [ngClass]="slots.muted">{{ count(node.calls) }} {{ "harness.ai.usage.calls" | translate }}</span>
-  <span [ngClass]="slots.amount">{{ money(node.cost, node.currency) }}</span>
+  @if (node.hasUnknownPrice) {
+    <span [ngClass]="slots.amount">{{ node.cost > 0 ? money(node.cost, node.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</span>
+  } @else {
+    <span [ngClass]="slots.amount">{{ money(node.cost, node.currency) }}</span>
+  }
 </ng-template>
