@@ -137,6 +137,15 @@ export interface AgentTurnOptions {
    */
   reasoningEffort?: LlmReasoningRequest["effort"];
   /**
+   * @description Ask for the fast service tier on the turn's requests
+   * @summary Explicit per-turn choice from the person's message; off when absent.
+   * The loop re-gates it for every provider/model selection and never persists
+   * it, so sub-agents, goal rounds and scheduled turns (which do not pass it)
+   * stay on the standard tier.
+   * @type {boolean}
+   */
+  fastMode?: boolean;
+  /**
    * @description Maximum number of LLM steps for this turn
    * @type {number}
    */
@@ -346,6 +355,7 @@ function addUsage(target: LlmUsage, usage: LlmUsage): void {
     (target.cacheWriteTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
   target.reasoningTokens =
     (target.reasoningTokens ?? 0) + (usage.reasoningTokens ?? 0);
+  if (usage.serviceTier !== undefined) target.serviceTier = usage.serviceTier;
 }
 
 function messageContent(message: LlmMessage): string {
@@ -953,6 +963,7 @@ export class AgentLoopService extends Service {
           ...(options.reasoningEffort
             ? { reasoning: { effort: options.reasoningEffort } }
             : {}),
+          ...(options.fastMode === true ? { fastMode: true } : {}),
           ...(credentialScope ? { credentialScope } : {}),
         };
         const preStep = await this.bus.dispatch<StepPrePayload>(
@@ -1489,6 +1500,28 @@ export class AgentLoopService extends Service {
     return this.llm;
   }
 
+  /**
+   * The request for one provider/model selection: the fast choice is kept only
+   * while that selection's provider descriptor advertises the model as fast-capable.
+   */
+  private requestForSelection(
+    request: LlmRequest,
+    selection: LlmSelection,
+    llm: LlmServiceLike
+  ): LlmRequest {
+    const { fastMode, ...rest } = request;
+    const fast =
+      fastMode === true &&
+      (llm instanceof LlmSelector
+        ? llm.supportsFast(selection.provider, selection.model)
+        : true);
+    return {
+      ...rest,
+      model: selection.model,
+      ...(fast ? { fastMode: true } : {}),
+    };
+  }
+
   private async streamWithFallback(
     request: LlmRequest,
     onChunk: LlmChunkHandler,
@@ -1511,9 +1544,10 @@ export class AgentLoopService extends Service {
         }
         client = this.mock;
       }
-      await recordHeader(primary, request);
+      const scoped = this.requestForSelection(request, primary, llm);
+      await recordHeader(primary, scoped);
       return {
-        response: await client.stream(request, onChunk, ...args),
+        response: await client.stream(scoped, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1528,9 +1562,10 @@ export class AgentLoopService extends Service {
         : llm;
     const routing = this.routing;
     if (!routing) {
-      await recordHeader(primary, request);
+      const scoped = this.requestForSelection(request, primary, llm);
+      await recordHeader(primary, scoped);
       return {
-        response: await direct.stream(request, onChunk, ...args),
+        response: await direct.stream(scoped, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1538,14 +1573,15 @@ export class AgentLoopService extends Service {
     try {
       chain = routing.chain("primary", { agentId }, primary);
     } catch {
-      await recordHeader(primary, request);
+      const scoped = this.requestForSelection(request, primary, llm);
+      await recordHeader(primary, scoped);
       return {
-        response: await direct.stream(request, onChunk, ...args),
+        response: await direct.stream(scoped, onChunk, ...args),
         selection: primary,
       };
     }
     if (chain.length <= 1) {
-      const scoped: LlmRequest = { ...request, model: primary.model };
+      const scoped = this.requestForSelection(request, primary, llm);
       await recordHeader(primary, scoped);
       return {
         response: await direct.stream(scoped, onChunk, ...args),
@@ -1582,7 +1618,7 @@ export class AgentLoopService extends Service {
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
     ...args: MaybeContextualArg<any>
   ): Promise<LlmResponse> {
-    const scoped: LlmRequest = { ...request, model: selection.model };
+    const scoped = this.requestForSelection(request, selection, llm);
     if (llm instanceof LlmSelector) {
       const active =
         llm.ready &&

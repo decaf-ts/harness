@@ -92,6 +92,7 @@ describe("the composer's model reaches the turn", () => {
       kind: "llm-provider",
       id: "deepseek",
       models: ["deepseek-flash", "deepseek-v4-pro"],
+      fastModels: ["deepseek-v4-pro"],
       defaultModel: "deepseek-flash",
       baseUrl: secondUrl,
       service: SecondService,
@@ -159,6 +160,23 @@ describe("the composer's model reaches the turn", () => {
       expect(answer.status).toBe(400);
     }
     expect(seen).toHaveLength(0);
+  });
+
+  it("sends the fast tier only for a fast-capable model and never stays on for later turns", async () => {
+    const id = await newSession();
+    for (const fastMode of ["yes", 1, {}]) {
+      expect((await send(id, { provider: "deepseek", model: "deepseek-v4-pro", fastMode })).status).toBe(400);
+    }
+    expect(seen).toHaveLength(0);
+
+    await send(id, { provider: "deepseek", model: "deepseek-v4-pro", fastMode: true });
+    expect((await turnRequests(1))[0].body.service_tier).toBe("priority");
+
+    await send(id, { provider: "deepseek", model: "deepseek-flash", fastMode: true });
+    expect((await turnRequests(2))[1].body).not.toHaveProperty("service_tier");
+
+    await send(id, { provider: "deepseek", model: "deepseek-v4-pro" });
+    expect((await turnRequests(3))[2].body).not.toHaveProperty("service_tier");
   });
 
   it("sends the chosen effort to the provider and keeps it with the session", async () => {

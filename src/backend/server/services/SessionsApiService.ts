@@ -738,6 +738,7 @@ export class SessionsApiService extends Service {
           provider?: string;
           model?: string;
           reasoningEffort?: string;
+          fastMode?: boolean;
         },
     ...args: MaybeContextualArg<any>
   ): Promise<EnqueuedMessage> {
@@ -809,7 +810,11 @@ export class SessionsApiService extends Service {
       this.runTurn(
         sessionId,
         message,
-        { ...selection, ...(reasoningEffort ? { reasoningEffort } : {}) },
+        {
+          ...selection,
+          ...(reasoningEffort ? { reasoningEffort } : {}),
+          ...(typed?.fastMode === true ? { fastMode: true } : {}),
+        },
         controller,
         log,
         ctx
@@ -1140,7 +1145,7 @@ export class SessionsApiService extends Service {
    * is recorded on the session and logged instead of escaping the queue.
    * @param {string} sessionId - the session running the turn.
    * @param {string} content - the user input.
-   * @param {Object} selection - the resolved `{provider, model, reasoningEffort?}` selection.
+   * @param {Object} selection - the resolved `{provider, model, reasoningEffort?, fastMode?}` selection.
    * @param {AbortController} controller - the turn's controller.
    * @param {object} log - the scoped logger.
    * @param {unknown} ctx - the request context, when present.
@@ -1151,7 +1156,12 @@ export class SessionsApiService extends Service {
   private async runTurn(
     sessionId: string,
     message: { id: string; content: string },
-    selection: { provider: string; model: string; reasoningEffort?: string },
+    selection: {
+      provider: string;
+      model: string;
+      reasoningEffort?: string;
+      fastMode?: boolean;
+    },
     controller: AbortController,
     log: { error: (message: string, error: unknown) => void },
     ctx: unknown
@@ -1185,6 +1195,7 @@ export class SessionsApiService extends Service {
           ...(selection.reasoningEffort
             ? { reasoningEffort: selection.reasoningEffort as never }
             : {}),
+          ...(selection.fastMode === true ? { fastMode: true } : {}),
           signal: controller.signal,
         },
         ...(ctx ? [ctx as any] : [])

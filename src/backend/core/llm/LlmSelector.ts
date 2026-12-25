@@ -780,6 +780,21 @@ export class LlmSelector extends ClientBasedService<
   }
 
   /**
+   * @description Whether one model of a provider advertises a fast service tier
+   * @summary Source of truth for the server-side gate: a fast request is sent
+   * only when the provider's descriptor lists this model in `fastModels`. An
+   * unknown provider or model answers `false`.
+   * @param {string} providerId - the provider id.
+   * @param {string} model - the model id.
+   * @return {boolean} true when the model may use the fast tier.
+   * @method
+   */
+  supportsFast(providerId: string, model: string): boolean {
+    const entry = this.entryOf(providerId);
+    return !!entry?.fastModels?.includes(model);
+  }
+
+  /**
    * @description List the models available for all providers or one provider
    * @summary Refreshes the built-in `custom` catalogue from configuration
    * before reading the registered model lists.

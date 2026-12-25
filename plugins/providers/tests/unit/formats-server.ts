@@ -78,6 +78,8 @@ interface Turn {
   call?: string[];
   /** The answer stopped at the output token limit (Anthropic and Responses). */
   cut?: boolean;
+  /** The service tier the provider reports having served the request. */
+  serviceTier?: string;
 }
 
 function anthropic(turn: Turn): string[] {
@@ -91,7 +93,13 @@ function anthropic(turn: Turn): string[] {
         model: "claude-test",
         content: [],
         stop_reason: null,
-        usage: { input_tokens: 10, cache_read_input_tokens: 4, cache_creation_input_tokens: 2, output_tokens: 1 },
+        usage: {
+          input_tokens: 10,
+          cache_read_input_tokens: 4,
+          cache_creation_input_tokens: 2,
+          output_tokens: 1,
+          ...(turn.serviceTier ? { service_tier: turn.serviceTier } : {}),
+        },
       },
     }),
   ];
@@ -119,7 +127,7 @@ function anthropic(turn: Turn): string[] {
     event({
       type: "message_delta",
       delta: { stop_reason: turn.cut ? "max_tokens" : turn.call ? "tool_use" : "end_turn", stop_sequence: null },
-      usage: { output_tokens: 7 },
+      usage: { output_tokens: 7, ...(turn.serviceTier ? { service_tier: turn.serviceTier } : {}) },
     }),
     event({ type: "message_stop" })
   );
@@ -188,6 +196,7 @@ function responses(turn: Turn): string[] {
       type: turn.cut ? "response.incomplete" : "response.completed",
       response: {
         incomplete_details: turn.cut ? { reason: "max_output_tokens" } : null,
+        ...(turn.serviceTier ? { service_tier: turn.serviceTier } : {}),
         usage: {
           input_tokens: 16,
           input_tokens_details: { cached_tokens: 4 },
@@ -220,6 +229,7 @@ function gemini(turn: Turn): string[] {
         candidatesTokenCount: 4,
         thoughtsTokenCount: 3,
         totalTokenCount: 23,
+        ...(turn.serviceTier ? { serviceTier: turn.serviceTier } : {}),
       },
     })
   );
@@ -233,6 +243,10 @@ const BUILDERS: Record<Format, (turn: Turn) => string[]> = {
 };
 
 export const answerText = (format: Format, text: string): string[] => BUILDERS[format]({ text });
+
+/** A text answer whose provider reports having served `serviceTier`. */
+export const answerWithTier = (format: Format, text: string, serviceTier: string): string[] =>
+  BUILDERS[format]({ text, serviceTier });
 
 export const answerCall = (format: Format, summaries?: string[]): string[] =>
   BUILDERS[format]({ reasoning: "thinking it over", summaries, call: ['{"word":', '"hi"}'] });

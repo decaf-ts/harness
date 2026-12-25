@@ -61,7 +61,8 @@ export type LlmFinishReason =
  * part of the prompt neither read from nor written to the cache. `totalTokens`,
  * `cacheReadTokens`, `cacheWriteTokens`, and `reasoningTokens` are optional
  * because not every provider reports every bucket; the stream parser preserves
- * the last numeric value it observed for each.
+ * the last numeric value it observed for each. `serviceTier`, when present, is
+ * the tier the provider reported serving the call.
  * @interface LlmUsage
  * @category Llm
  */
@@ -72,6 +73,15 @@ export interface LlmUsage {
   cacheReadTokens?: number;
   cacheWriteTokens?: number;
   reasoningTokens?: number;
+  /**
+   * @description Service tier the provider reported serving the request
+   * @summary Set from the provider's response, never from the request. A
+   * provider may report a different tier than the one asked for (for example
+   * `default` after a fast request it did not honour). Absent when the
+   * provider reports none.
+   * @type {string}
+   */
+  serviceTier?: string;
 }
 
 /**
@@ -172,6 +182,15 @@ export interface LlmRequest {
   logprobs?: boolean;
   topLogprobs?: number;
   includeReasoningContent?: boolean;
+  /**
+   * @description Ask for the provider's fast service tier
+   * @summary Set by the agent loop only when the turn requested Fast mode and
+   * the provider/model advertises it; each client maps it to its own wire field.
+   * Omitted for standard routing, so a provider never receives the field unless
+   * Fast mode was chosen for a capable model.
+   * @type {boolean}
+   */
+  fastMode?: boolean;
   fim?: LlmFimRequest;
   /**
    * @description Harness-internal session-routing metadata
@@ -748,7 +767,8 @@ function serializeMessage(
  * else as `reasoning_effort`. A provider without such levels sends `reasoning_effort` only
  * when it is in {@link REASONING_EFFORTS}. `"off"` is never sent as `reasoning_effort`.
  * `max_tokens` is the model's declared maximum, or the caller's value when it is smaller or
- * the model declares none. `extra` is spread last and can override any generated field.
+ * the model declares none. `service_tier: "priority"` is added only when
+ * `request.fastMode` is true. `extra` is spread last and can override any generated field.
  * Undefined fields are dropped from the returned object.
  * @param {LlmServiceConfig} config - the resolved provider configuration.
  * @param {LlmRequest} request - the caller request.
@@ -834,6 +854,7 @@ export function buildOpenAiRequestBody(
     prefix: request.prefix === true ? true : undefined,
     reasoning_effort:
       takes && !parameters && effort !== "off" ? effort : undefined,
+    service_tier: request.fastMode === true ? "priority" : undefined,
     ...(parameters ?? {}),
     ...(request.extra ?? {}),
   });
@@ -931,6 +952,9 @@ function updateUsage(state: OpenAiStreamState, raw: unknown): void {
   state.usage.reasoningTokens =
     toNumber(usage.completion_tokens_details?.reasoning_tokens) ??
     state.usage.reasoningTokens;
+  if (typeof usage.service_tier === "string" && usage.service_tier.length > 0) {
+    state.usage.serviceTier = usage.service_tier;
+  }
 }
 
 function parseLogprobs(state: OpenAiStreamState, raw: unknown): LlmStreamChunk[] {
@@ -1001,6 +1025,9 @@ export function parseOpenAiFrame(
     throw new LlmServiceError(`LLM provider error: ${detail}`);
   }
   if (typeof payload.model === "string") state.model = payload.model;
+  if (typeof payload.service_tier === "string" && payload.service_tier.length > 0) {
+    state.usage.serviceTier = payload.service_tier;
+  }
   if (payload.provider_replay !== undefined) state.replay = payload.provider_replay;
   updateUsage(state, payload.usage);
 
@@ -1520,6 +1547,7 @@ export class MockLlmClient implements LlmClient {
     yield JSON.stringify({
       id: "mock",
       model,
+      ...(usage.serviceTier ? { service_tier: usage.serviceTier } : {}),
       choices: [],
       usage: {
         // The wire counts the cached tokens inside the prompt; the scripted usage does not.
@@ -1923,7 +1951,9 @@ export abstract class BaseLlmService extends ClientBasedService<
    * emitted. Usage and finish information are accumulated into the returned
    * response. When the request carries a `credentialScope` and the provider was
    * configured with a credential reference, the key is resolved for that scope
-   * for this call only; no secret is logged. An already-aborted signal fails
+   * for this call only; no secret is logged. A fast-tier request that the provider
+   * serves on another tier completes on the served tier (reported in
+   * `usage.serviceTier`) and logs a warning. An already-aborted signal fails
    * before any request is made.
    * @param {LlmRequest} request - the completion request.
    * @param {LlmChunkHandler} onChunk - awaited once per chunk, in order.
@@ -2004,6 +2034,15 @@ export abstract class BaseLlmService extends ClientBasedService<
     }
 
     const response = responseFromStream(state);
+    if (
+      request.fastMode === true &&
+      response.usage.serviceTier &&
+      !["fast", "priority"].includes(response.usage.serviceTier.toLowerCase())
+    ) {
+      log.warn(
+        `Fast mode was requested from "${this.config.provider}", but the provider served tier "${response.usage.serviceTier}"`
+      );
+    }
     log.info(`Completed ${this.config.provider} completion`, {
       finishReason: response.finishReason,
       outputTokens: response.usage.outputTokens,

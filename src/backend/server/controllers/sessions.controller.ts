@@ -542,10 +542,11 @@ export class SessionsController {
    * @description Enqueue a user message
    * @param {string} id - the session id.
    * @param {Object} body - the user input (`content`, `message`, or `input`), optional attachment
-   * metadata, and optional `provider`, `model` and `reasoningEffort` of the turn.
+   * metadata, and optional `provider`, `model`, `reasoningEffort` and `fastMode` of the turn.
    * @return {Promise<EnqueuedMessage>} the enqueue receipt.
-   * @throws {HarnessError} `400` for a missing input, a non-string choice, an unknown or
-   * unconfigured provider, an unknown model or effort, or no configured provider at all.
+   * @throws {HarnessError} `400` for a missing input, a non-string choice, a non-boolean
+   * `fastMode`, an unknown or unconfigured provider, an unknown model or effort, or no
+   * configured provider at all.
    * @method
    * @memberOf SessionsController
    */
@@ -561,6 +562,7 @@ export class SessionsController {
       provider?: string;
       model?: string;
       reasoningEffort?: string;
+      fastMode?: boolean;
     } = {}
   ): Promise<EnqueuedMessage> {
     const content = body?.content ?? body?.message ?? body?.input;
@@ -580,6 +582,13 @@ export class SessionsController {
         );
       }
     }
+    if (body.fastMode !== undefined && typeof body.fastMode !== "boolean") {
+      throw new HarnessError(
+        `A message "fastMode" must be a boolean`,
+        "ValidationError",
+        400
+      );
+    }
     return this.sessions.sendMessage(
       id,
       {
@@ -590,6 +599,7 @@ export class SessionsController {
         ...(body.reasoningEffort
           ? { reasoningEffort: body.reasoningEffort }
           : {}),
+        ...(body.fastMode === true ? { fastMode: true } : {}),
       },
       this.context
     );

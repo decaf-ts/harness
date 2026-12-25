@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import {
   PROVIDER_TEST_ALLOWLIST_ENV,
   PROVIDER_TEST_TIMEOUT_MS,
+  detectFastModels,
   providerModelsEndpoint,
   providerTestAllowlist,
   testProviderConnection,
@@ -92,6 +93,23 @@ describe("connection-test base URL and endpoint derivation", () => {
 
   it("exposes the documented 8 second timeout default", () => {
     expect(PROVIDER_TEST_TIMEOUT_MS).toBe(8_000);
+  });
+});
+
+describe("fast-tier model detection", () => {
+  it("reads service_tiers ids priority and fast, legacy speed tiers and supportsFastMode", () => {
+    expect(
+      detectFastModels({
+        data: [
+          { id: "priority-id", service_tiers: [{ id: "priority" }] },
+          { id: "fast-id", service_tiers: [{ id: "fast" }] },
+          { id: "named", service_tiers: [{ name: "Fast" }] },
+          { id: "legacy", additional_speed_tiers: ["fast"] },
+          { id: "claude", supportsFastMode: true },
+          { id: "plain", service_tiers: [{ id: "default" }] },
+        ],
+      })
+    ).toEqual(["priority-id", "fast-id", "named", "legacy", "claude"]);
   });
 });
 

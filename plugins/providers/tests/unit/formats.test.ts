@@ -22,7 +22,7 @@ import {
   testProviderModel,
 } from "../../src/backend/services/connection-test";
 import { providerApiBase } from "../../src/shared/address";
-import { answerCall, answerCut, answerHalf, answerText, answerThinking, FormatServer, type Format } from "./formats-server";
+import { answerCall, answerCut, answerHalf, answerText, answerThinking, answerWithTier, FormatServer, type Format } from "./formats-server";
 
 const MARKER = "MARKER-FROM-THE-ENVIRONMENT";
 const ENVIRONMENT = [
@@ -35,13 +35,21 @@ const ENVIRONMENT = [
 ];
 const KEY = "key-of-the-row";
 
-const FORMATS: Array<{ format: Format; model: string; typed: string[]; path: string; header: [string, string] }> = [
+const FORMATS: Array<{
+  format: Format;
+  model: string;
+  typed: string[];
+  path: string;
+  header: [string, string];
+  fast: Record<string, string>;
+}> = [
   {
     format: "openai-responses",
     model: "gpt-test",
     typed: ["/v1"],
     path: "/v1/responses",
     header: ["authorization", `Bearer ${KEY}`],
+    fast: { service_tier: "priority" },
   },
   {
     format: "anthropic-messages",
@@ -49,6 +57,7 @@ const FORMATS: Array<{ format: Format; model: string; typed: string[]; path: str
     typed: ["/api/anthropic", "/api/anthropic/v1"],
     path: "/api/anthropic/v1/messages",
     header: ["x-api-key", KEY],
+    fast: { speed: "fast" },
   },
   {
     format: "google-generative-ai",
@@ -56,6 +65,7 @@ const FORMATS: Array<{ format: Format; model: string; typed: string[]; path: str
     typed: ["/v1beta"],
     path: "/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
     header: ["x-goog-api-key", KEY],
+    fast: { serviceTier: "priority" },
   },
 ];
 
@@ -80,7 +90,7 @@ afterAll(() =>
   )
 );
 
-describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
+describe.each(FORMATS)("$format", ({ format, model, typed, path, header, fast }) => {
   const alias = `formats-${randomUUID()}`;
   const server = new FormatServer(format);
   let sessions: SessionLogService;
@@ -143,6 +153,7 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
         kind: "llm-provider",
         id: "row",
         models: [model, `${model}-other`],
+        fastModels: [model],
         baseUrl: `${server.url}${typed[0]}`,
         service: Keyed,
       })
@@ -232,6 +243,37 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
     const after = await ask(compacted);
     expect(after).not.toContain("SIGNED-THINKING");
     expect(after).toContain('"type":"tool_use"');
+  });
+
+  it("sends the fast tier in the field of its format only for a fast-capable model", async () => {
+    const field = Object.keys(fast)[0];
+    server.replies.push({ frames: answerWithTier(format, "fast ok", "priority") });
+    const { sessionId } = await sessions.createSession({ model });
+    await new AgentLoopService().runTurn(sessionId, "hello", {
+      model: { provider: "row", model },
+      fastMode: true,
+    });
+    expect(server.requests[0].body).toMatchObject(fast);
+    if (format === "anthropic-messages") {
+      expect(String(server.requests[0].headers["anthropic-beta"])).toContain("fast-mode-2026-02-01");
+    }
+    const assistant = (await sessions.history(sessionId)).find((entry) => entry.type === "assistant/message");
+    expect(assistant?.payload.usage).toMatchObject({ serviceTier: "priority" });
+
+    server.reset();
+    server.replies.push({ frames: answerText(format, "ok") });
+    await new AgentLoopService().runTurn(sessionId, "other", {
+      model: { provider: "row", model: `${model}-other` },
+      fastMode: true,
+    });
+    expect(server.requests[0].body).not.toHaveProperty(field);
+
+    server.reset();
+    server.replies.push({ frames: answerText(format, "ok") });
+    await new AgentLoopService().runTurn(sessionId, "standard", {
+      model: { provider: "row", model },
+    });
+    expect(server.requests[0].body).not.toHaveProperty(field);
   });
 
   it("sends a level as the option of the format, or as the body fields the model maps it to", async () => {

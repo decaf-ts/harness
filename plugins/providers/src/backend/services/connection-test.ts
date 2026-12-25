@@ -198,9 +198,9 @@ function countModels(payload: unknown): number | undefined {
 
 /**
  * @description Extract the fast-tier model ids from a `/models` catalogue listing
- * @summary A model id is listed when its entry has a `service_tiers` item with id `priority` or
- * a name equal to `fast` (case-insensitive), or an `additional_speed_tiers` array containing
- * `fast`. Vendor names are never consulted.
+ * @summary A model id is listed when its entry has a `service_tiers` item with id `priority`
+ * or `fast` (or a name equal to `fast`, case-insensitive), an `additional_speed_tiers` array
+ * containing `fast`, or `supportsFastMode: true`. Vendor names are never consulted.
  * @param {unknown} payload - the parsed `/models` response body.
  * @return {string[]} matching model ids in listing order.
  * @function detectFastModels
@@ -221,17 +221,21 @@ export function detectFastModels(payload: unknown): string[] {
     if (!id || seen.has(id)) continue;
     const tiers = Array.isArray(record.service_tiers) ? record.service_tiers : [];
     const tierFast = tiers.some((tier) => {
+      if (typeof tier === "string") {
+        const value = tier.trim().toLowerCase();
+        return value === "priority" || value === "fast";
+      }
       if (!tier || typeof tier !== "object") return false;
       const item = tier as Record<string, unknown>;
       const tierId = typeof item.id === "string" ? item.id.toLowerCase() : "";
       const tierName = typeof item.name === "string" ? item.name.trim().toLowerCase() : "";
-      return tierId === "priority" || tierName === "fast";
+      return tierId === "priority" || tierId === "fast" || tierName === "fast";
     });
     const speeds = Array.isArray(record.additional_speed_tiers) ? record.additional_speed_tiers : [];
     const speedFast = speeds.some(
       (value) => typeof value === "string" && value.trim().toLowerCase() === "fast"
     );
-    if (tierFast || speedFast) {
+    if (tierFast || speedFast || record.supportsFastMode === true) {
       seen.add(id);
       found.push(id);
     }

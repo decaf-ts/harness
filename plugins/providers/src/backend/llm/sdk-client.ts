@@ -131,6 +131,52 @@ function reasoningOf(
   };
 }
 
+/**
+ * The fast service tier of a request, by the name each protocol uses: the
+ * Responses body `service_tier`, the Anthropic Messages `speed` option (the
+ * SDK adds the `fast-mode-2026-02-01` beta header), and the Gemini
+ * `serviceTier` body field. Nothing is sent unless `request.fastMode` is true.
+ */
+function fastOf(
+  protocol: SdkProtocol,
+  request: LlmRequest
+): { options: Partial<LanguageModelV4CallOptions>; body?: Record<string, unknown> } {
+  if (request.fastMode !== true) return { options: {} };
+  if (protocol === "openai-responses") {
+    return { options: {}, body: { service_tier: "priority" } };
+  }
+  if (protocol === "anthropic-messages") {
+    return { options: { providerOptions: { anthropic: { speed: "fast" } } } };
+  }
+  return { options: { providerOptions: { google: { serviceTier: "priority" } } } };
+}
+
+/** Merge two provider-option maps, merging one level inside each namespace. */
+function mergeProviderOptions(
+  first: LanguageModelV4CallOptions["providerOptions"],
+  second: LanguageModelV4CallOptions["providerOptions"]
+): LanguageModelV4CallOptions["providerOptions"] {
+  if (!first) return second;
+  if (!second) return first;
+  const out: Record<string, unknown> = { ...first };
+  for (const [namespace, value] of Object.entries(second)) {
+    const built = out[namespace];
+    out[namespace] = isObject(built) && isObject(value) ? { ...built, ...value } : value;
+  }
+  return out as LanguageModelV4CallOptions["providerOptions"];
+}
+
+/** The service tier the provider reported on its finish metadata, if any. */
+function servedTier(metadata: unknown): string | undefined {
+  if (!isObject(metadata)) return undefined;
+  for (const value of Object.values(metadata)) {
+    if (isObject(value) && typeof value["serviceTier"] === "string" && value["serviceTier"].length > 0) {
+      return value["serviceTier"];
+    }
+  }
+  return undefined;
+}
+
 /** The wire names of the finish reasons the service reads. */
 const FINISH: Record<string, string> = {
   stop: "stop",
@@ -236,6 +282,12 @@ export class SdkClient implements LlmClient {
     const model = request.model ?? this.config.model;
     const route = { providerId: provider, format: this.protocol, model };
     const reasoning = reasoningOf(this.protocol, this.config, request, model);
+    const fast = fastOf(this.protocol, request);
+    const requestBody = { ...(reasoning.body ?? {}), ...(fast.body ?? {}) };
+    const providerOptions = mergeProviderOptions(
+      reasoning.options.providerOptions,
+      fast.options.providerOptions
+    );
     const budgetThinking =
       (reasoning.body?.["thinking"] as { type?: unknown } | undefined)?.type === "enabled" ||
       (!!reasoning.options.reasoning && BUDGET_THINKING.test(model));
@@ -260,12 +312,13 @@ export class SdkClient implements LlmClient {
       const languageModel = await FACTORIES[this.protocol](model, {
         baseURL: providerApiBase(this.protocol, this.config.baseUrl),
         apiKey,
-        fetch: this.send(reasoning.body),
+        fetch: this.send(Object.keys(requestBody).length ? requestBody : undefined),
       });
       const { stream } = await languageModel.doStream({
         prompt,
         ...toolOptions(request),
         ...reasoning.options,
+        ...(providerOptions ? { providerOptions } : {}),
         ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
         ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
         ...(request.topP !== undefined ? { topP: request.topP } : {}),
@@ -389,9 +442,11 @@ export class SdkClient implements LlmClient {
           if (raw === undefined && (unified === "interrupted" || unified === "other")) break;
           finished = true;
           if (part.finishReason.unified !== "length") yield* whole;
+          const tier = servedTier(part.providerMetadata);
           yield JSON.stringify({
             choices: [{ delta: {}, finish_reason: FINISH[part.finishReason.unified] ?? "error" }],
             usage: usageFrame(part.usage),
+            ...(tier ? { service_tier: tier } : {}),
           });
           break;
         }
