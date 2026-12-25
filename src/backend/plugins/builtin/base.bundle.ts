@@ -744,6 +744,11 @@ export const baseBundle: HarnessBundle = {
             parameters: definition.parameters,
           })),
           knownNames: definitions.map((definition) => definition.name),
+          aliases: Object.fromEntries(
+            definitions.flatMap((definition) =>
+              (definition.aliases ?? []).map((alias) => [alias, definition.name])
+            )
+          ),
         };
       }, ctx.context)
     );

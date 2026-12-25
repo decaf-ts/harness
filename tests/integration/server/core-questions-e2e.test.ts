@@ -122,6 +122,15 @@ describe("harness server integration: core questions and plan review, terminal p
         "core interaction list route stays mounted"
       );
 
+      const aliasOffer = await Service.get<any>("harness-prompts").assemble({
+        toolNames: ["ask_user_question"],
+      });
+      report.assertToBe(
+        true,
+        aliasOffer.tools.some((tool: { name?: string }) => tool.name === "ask_user"),
+        "toolNames keeps a tool listed under its hidden alias"
+      );
+
       const sessionId = await createSession("core question e2e");
       const llm = Service.get<MockLlmService>("harness-llm-mock");
       llm.enqueue({

@@ -214,6 +214,23 @@ describe("SystemPromptService", () => {
     ]);
   });
 
+  it("keeps a tool when toolNames names its hidden alias", async () => {
+    track(
+      prompts.tools(() => ({
+        schemas: [
+          { name: "ask_user", description: "Ask", parameters: { type: "object" } },
+          { name: "other", description: "Other", parameters: { type: "object" } },
+        ],
+        knownNames: ["ask_user", "other"],
+        aliases: { ask_user_question: "ask_user" },
+      }))
+    );
+    const narrowed = await prompts.assemble({
+      toolNames: ["ask_user_question"],
+    });
+    expect(narrowed.tools.map((tool) => tool.name)).toEqual(["ask_user"]);
+  });
+
   it("orders tools with the rest marker", async () => {
     track(
       prompts.tools(() => ({

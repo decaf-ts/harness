@@ -172,7 +172,16 @@ export class WorkflowReadonlyService extends Service {
    * @category Plugins
    */
   isWriteTool(name: string): boolean {
-    return this.writeTools().has(name);
+    return this.writeTools().has(this.canonicalName(name));
+  }
+
+  /** Resolve a configured or called name through registered tool aliases. */
+  private canonicalName(name: string): string {
+    try {
+      return this.tools?.get(name)?.name ?? name;
+    } catch {
+      return name;
+    }
   }
 
   private writeTools(): Set<string> {
@@ -184,14 +193,18 @@ export class WorkflowReadonlyService extends Service {
             .map((name) => name.trim())
             .filter(Boolean)
         : [];
-    return new Set([...DEFAULT_READONLY_WRITE_TOOLS, ...extra]);
+    return new Set(
+      [...DEFAULT_READONLY_WRITE_TOOLS, ...extra].map((name) =>
+        this.canonicalName(name)
+      )
+    );
   }
 
   private guard(payload: PreExecutePayload): PreExecutePayload | undefined {
     const sessionId = payload.sessionId;
     if (!sessionId || !this.sessions.has(sessionId)) return undefined;
     const name = payload.call?.name ?? payload.tool?.name ?? "";
-    if (!this.writeTools().has(name) && !name.startsWith("pstack_")) {
+    if (!this.isWriteTool(name) && !name.startsWith("pstack_")) {
       return undefined;
     }
     return {

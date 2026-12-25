@@ -114,7 +114,7 @@ Configuration is read with `Environment.accumulate` under `WORKFLOW__...`:
 | `WORKFLOW__POTETO__CHECKPOINT__TRIGGER_TURNS` | `10` | Turns after which the first checkpoint fires without pressure. |
 | `WORKFLOW__POTETO__CHECKPOINT__REPEAT_TURNS` | `10` | Turns between reminders after the first checkpoint. |
 | `WORKFLOW__READONLY__ENABLED` | `true` | Install the read-only tool guard. |
-| `WORKFLOW__READONLY__WRITE_TOOLS` | empty | Extra write-capable tool names, comma-separated. |
+| `WORKFLOW__READONLY__WRITE_TOOLS` | empty | Extra write-capable tool names (or hidden aliases), comma-separated. |
 | `WORKFLOW__SURFACE__ENABLED` | `true` | Mount `/workflow`. |
 
 ## HTTP contract

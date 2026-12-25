@@ -1004,4 +1004,53 @@ describe("hooks bridge integration", () => {
       3
     );
   });
+
+  it("C39 a hook matcher on a tool alias matches the canonical call and the other way round", async () => {
+    const dir = dirFor("c39");
+    const oldHook = writeHookScript(
+      dir,
+      "old-alias-hook.js",
+      "process.stderr.write('old alias matched'); process.exitCode = 2;"
+    );
+    const canonicalHook = writeHookScript(
+      dir,
+      "canonical-hook.js",
+      "process.stderr.write('canonical matched'); process.exitCode = 2;"
+    );
+    const args = { questions: [{ question: "Proceed?" }] };
+
+    const oldConfig = writeConfigFile(dir, "hooks-old.json", {
+      PreToolUse: [
+        { matcher: "ask_user_question", hooks: [{ type: "command", command: oldHook.command }] },
+      ],
+    });
+    await configureHooks(server, hookConfig([{ path: oldConfig }]));
+    const canonicalCall = await runTurn(baseUrl, "ask canonical", [
+      toolCallTurn("c39-canonical", "ask_user", args),
+      stopTurn(),
+    ]);
+    const canonicalResult = canonicalCall.events.find(
+      (event) => event.type === "tool/result"
+    );
+    expect(canonicalResult?.payload.result.isError).toBe(true);
+    expect(canonicalResult?.payload.result.error.message).toContain("old alias matched");
+    expect(canonicalCall.events.some((event) => event.type === "interaction/question")).toBe(false);
+
+    const canonicalConfig = writeConfigFile(dir, "hooks-canonical.json", {
+      PreToolUse: [
+        { matcher: "ask_user", hooks: [{ type: "command", command: canonicalHook.command }] },
+      ],
+    });
+    await configureHooks(server, hookConfig([{ path: canonicalConfig }]));
+    const aliasCall = await runTurn(baseUrl, "ask alias", [
+      toolCallTurn("c39-alias", "ask_user_question", args),
+      stopTurn(),
+    ]);
+    const aliasResult = aliasCall.events.find(
+      (event) => event.type === "tool/result"
+    );
+    expect(aliasResult?.payload.result.isError).toBe(true);
+    expect(aliasResult?.payload.result.error.message).toContain("canonical matched");
+    expect(aliasCall.events.some((event) => event.type === "interaction/question")).toBe(false);
+  });
 });

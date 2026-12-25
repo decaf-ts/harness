@@ -40,6 +40,7 @@ import {
 } from "../../shared/index.js";
 import { substituteCommand } from "../../shared/protocol/substitute.js";
 import {
+  hookTargetNames,
   resolveHookToolTargets,
   type HookToolTarget,
 } from "../../shared/protocol/tool-names.js";
@@ -978,17 +979,20 @@ export class HookBridgeService extends Service {
       ? this.states.get(sessionId)?.openTurnId
       : undefined;
     const { loaded } = await this.loadFor(sessionId, directory);
+    const toolAliases = Array.isArray(payload?.tool?.aliases)
+      ? payload.tool.aliases.filter(
+          (alias: unknown): alias is string => typeof alias === "string"
+        )
+      : [];
     const targets: HookToolTarget[] = resolveHookToolTargets(
       harnessName,
       (payload?.call?.args ?? {}) as Record<string, unknown>,
-      directory
+      directory,
+      toolAliases
     );
     const outputs: HookOutput[] = [];
     for (const target of targets) {
-      const queries =
-        target.claudeName === target.harnessName
-          ? [target.harnessName]
-          : [target.harnessName, target.claudeName];
+      const queries = hookTargetNames(target);
       const { outputs: targetOutputs } = await this.runHooksFor({
         point: "PreToolUse",
         sessionId,
@@ -1059,18 +1063,21 @@ export class HookBridgeService extends Service {
       ? this.states.get(sessionId)?.openTurnId
       : undefined;
     const { loaded } = await this.loadFor(sessionId, directory);
+    const toolAliases = Array.isArray(payload?.tool?.aliases)
+      ? payload.tool.aliases.filter(
+          (alias: unknown): alias is string => typeof alias === "string"
+        )
+      : [];
     const targets = resolveHookToolTargets(
       harnessName,
       (payload?.call?.args ?? {}) as Record<string, unknown>,
-      directory
+      directory,
+      toolAliases
     );
     const toolResponse = flattenResponse(payload?.result?.content);
     const outputs: HookOutput[] = [];
     for (const target of targets) {
-      const queries =
-        target.claudeName === target.harnessName
-          ? [target.harnessName]
-          : [target.harnessName, target.claudeName];
+      const queries = hookTargetNames(target);
       const { outputs: targetOutputs } = await this.runHooksFor({
         point: "PostToolUse",
         sessionId,

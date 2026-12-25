@@ -136,6 +136,8 @@ export interface ToolSchemaProviderResult {
   schemas: LlmToolDefinition[];
   /** Optional names considered known for tool ordering. */
   knownNames?: string[];
+  /** Hidden alias to canonical tool name map, so `toolNames` filters keep aliased tools. */
+  aliases?: Record<string, string>;
 }
 
 /**
@@ -178,7 +180,7 @@ export interface PromptAssemblyContext {
   sessionId?: string;
   /** Agent identifier available to providers. */
   agentId?: string;
-  /** When present, only tools with these names survive filtering. */
+  /** When present, only tools with these names (provider aliases resolved) survive filtering. */
   toolNames?: string[];
   /** Optional abort signal available to providers. */
   signal?: AbortSignal;
@@ -766,6 +768,7 @@ export class SystemPromptService extends Service {
 
     const collected: LlmToolDefinition[] = [];
     const knownNames = new Set<string>();
+    const aliases = new Map<string, string>();
     for (const provider of this.toolProviders) {
       const result = provider(context);
       const schemas = (result?.schemas ?? []).map((schema) => ({
@@ -776,9 +779,14 @@ export class SystemPromptService extends Service {
       for (const name of result?.knownNames ?? schemas.map((s) => s.name)) {
         knownNames.add(name);
       }
+      for (const [alias, canonical] of Object.entries(result?.aliases ?? {})) {
+        aliases.set(alias, canonical);
+      }
     }
     const requested = context.toolNames
-      ? new Set(context.toolNames)
+      ? new Set(
+          context.toolNames.map((name) => aliases.get(name) ?? name)
+        )
       : undefined;
     const admitted = collected.filter(
       (tool) =>

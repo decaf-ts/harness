@@ -512,6 +512,8 @@ export class ToolRegistry extends Service {
   ): Promise<ToolResult> {
     const started = Date.now();
     const tool = this.tools.get(call.name) ?? this.aliases.get(call.name);
+    // Guards, hooks and observers see the canonical name of a hidden alias.
+    if (tool && call.name !== tool.name) call = { ...call, name: tool.name };
     let result: ToolResult;
     let granted: ToolExecutionContext["sandboxGrant"];
     let writeGrant: ToolExecutionContext["writeGrant"];

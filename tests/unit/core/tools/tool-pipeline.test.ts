@@ -594,4 +594,84 @@ describe("ToolRegistry pipeline, guards and batching", () => {
       });
     }
   );
+
+  void itReportsOnFailure(
+    "STEP 14 - an aliased call reaches guards under the canonical name and keeps one result",
+    async () => {
+      const report = newReport();
+      class AliasedProbeTool extends ProbeTool {
+        override readonly aliases = ["probe_alias"];
+      }
+      const tool = new AliasedProbeTool("probe_canonical", async () => ({
+        content: "ran",
+      }));
+      track(registry.register(tool));
+      const seen: Array<{ pre?: string; post?: string; supplied?: string }> = [];
+      track(
+        bus.register<ToolPipelineContext>(
+          TOOL_PRE_EXECUTE_EVENT,
+          "bail",
+          (payload) => {
+            const entry: { pre?: string; post?: string; supplied?: string } = {
+              pre: payload.call.name,
+              supplied: payload.tool?.name,
+            };
+            seen.push(entry);
+            if (payload.call.name === "probe_canonical") {
+              return {
+                ...payload,
+                decision: {
+                  kind: "deny",
+                  reason: "read-only guard",
+                  code: "READONLY_MODE",
+                },
+              };
+            }
+            return payload;
+          }
+        )
+      );
+      track(
+        bus.register<ToolPostExecutionContext>(
+          TOOL_POST_EXECUTE_EVENT,
+          "serial",
+          (payload) => {
+            const found = seen.find((entry) => entry.post === undefined);
+            if (found) found.post = payload.call.name;
+            return payload;
+          }
+        )
+      );
+
+      const [canonical, alias] = await registry.execute(sessionId, [
+        toolCall("call-canonical", "probe_canonical"),
+        toolCall("call-alias", "probe_alias"),
+      ]);
+
+      report.assertToBe(true, canonical.isError, "canonical denied");
+      report.assertToBe(true, alias.isError, "alias denied");
+      report.assertToBe("READONLY_MODE", alias.error?.code, "alias denial code");
+      report.assertToBe("probe_canonical", alias.name, "result canonical name");
+      report.assertToEqual(
+        ["probe_canonical", "probe_canonical"],
+        seen.map((entry) => entry.pre),
+        "guards see canonical call names"
+      );
+      report.assertToEqual(
+        ["probe_canonical", "probe_canonical"],
+        seen.map((entry) => entry.post),
+        "post-execute sees canonical call names"
+      );
+      report.assertToBe(0, tool.calls, "body never runs");
+
+      const history = await sessions.history(sessionId);
+      report.assertToBe(
+        "probe_canonical",
+        (history[1].payload as any).call.name,
+        "persisted call uses the canonical name"
+      );
+
+      await submitReport(reporter, report, { status: 200, data: { seen } });
+    }
+  );
 });

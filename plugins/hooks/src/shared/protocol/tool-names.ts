@@ -137,6 +137,8 @@ export interface HookToolTarget {
   readonly harnessName: string;
   /** The Claude tool name reported as `tool_name`. */
   readonly claudeName: string;
+  /** Hidden aliases that also identify the tool in hook matchers. */
+  readonly aliases?: readonly string[];
   /** Arguments with `command` or `file_path` derived. */
   readonly toolInput: Record<string, unknown>;
 }
@@ -182,6 +184,7 @@ function stringArg(args: Record<string, unknown>, key: string): string | undefin
  * @param {string} harnessName - harness tool name.
  * @param {Record<string, unknown>} [args] - call arguments.
  * @param {string} workspaceRoot - absolute workspace root for relative paths.
+ * @param {readonly string[]} [aliases] - hidden names that also match the tool.
  * @return {HookToolTarget[]} one target per hook run.
  * @function resolveHookToolTargets
  * @category Hooks
@@ -189,28 +192,41 @@ function stringArg(args: Record<string, unknown>, key: string): string | undefin
 export function resolveHookToolTargets(
   harnessName: string,
   args: Record<string, unknown> = {},
-  workspaceRoot = ""
+  workspaceRoot = "",
+  aliases: readonly string[] = []
 ): HookToolTarget[] {
   const claudeName = claudeToolName(harnessName, args);
+  const uniqueAliases = [
+    ...new Set(
+      aliases.filter(
+        (alias): alias is string =>
+          typeof alias === "string" &&
+          alias.length > 0 &&
+          alias !== harnessName
+      )
+    ),
+  ];
+  const withAliases = (target: HookToolTarget): HookToolTarget =>
+    uniqueAliases.length > 0 ? { ...target, aliases: uniqueAliases } : target;
   if (harnessName === "apply_patch") {
     const input = stringArg(args, "input") ?? "";
     const paths = patchTargetPaths(input);
     if (paths.length === 0) {
       return [
-        {
+        withAliases({
           harnessName,
           claudeName,
           toolInput: { ...args },
-        },
+        }),
       ];
     }
     return paths.map((path) => {
       const filePath = absolutePath(workspaceRoot, path);
-      return {
+      return withAliases({
         harnessName,
         claudeName,
         toolInput: { ...args, file_path: filePath },
-      };
+      });
     });
   }
   const toolInput: Record<string, unknown> = { ...args };
@@ -239,7 +255,7 @@ export function resolveHookToolTargets(
       toolInput["file_path"] = absolutePath(workspaceRoot, path);
     }
   }
-  return [{ harnessName, claudeName, toolInput }];
+  return [withAliases({ harnessName, claudeName, toolInput })];
 }
 
 /**
@@ -253,14 +269,28 @@ export function resolveHookToolTargets(
  * @function evaluateTargetMatcher
  * @category Hooks
  */
+/**
+ * @description Names a hook matcher may test for one target
+ * @summary The harness name, the Claude name when different, and every
+ * hidden alias of the tool, each once.
+ * @param {HookToolTarget} target - resolved hook target.
+ * @return {string[]} candidate names for matcher evaluation.
+ * @function hookTargetNames
+ * @category Hooks
+ */
+export function hookTargetNames(target: HookToolTarget): string[] {
+  const names = [target.harnessName];
+  if (target.claudeName !== target.harnessName) names.push(target.claudeName);
+  for (const alias of target.aliases ?? []) {
+    if (!names.includes(alias)) names.push(alias);
+  }
+  return names;
+}
+
 export function evaluateTargetMatcher(
   matcher: string | undefined,
   target: HookToolTarget,
   dialect: HookDialect
 ): MatcherEvaluation {
-  const names =
-    target.claudeName === target.harnessName
-      ? [target.harnessName]
-      : [target.harnessName, target.claudeName];
-  return evaluateMatcherForNames(matcher, names, dialect);
+  return evaluateMatcherForNames(matcher, hookTargetNames(target), dialect);
 }

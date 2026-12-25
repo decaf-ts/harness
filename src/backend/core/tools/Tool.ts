@@ -22,6 +22,8 @@ export interface ToolDefinition {
   name: string;
   description: string;
   parameters: JsonSchema;
+  /** Hidden names that resolve to this tool; omitted when the tool has none. */
+  aliases?: readonly string[];
   requiresApproval?: boolean;
   requiresApprovalFor?: (
     args: Record<string, any>,
@@ -177,7 +179,9 @@ export abstract class Tool {
    * @description Other names that resolve to this tool
    * @summary An alias accepts a call under an older or external name without
    * listing the tool again to the model. The canonical name is the only one in
-   * {@link ToolDefinition} and in the registry listing.
+   * {@link ToolDefinition} and in the registry listing; the registry rewrites a
+   * call that arrives under an alias to the canonical name before the pre-execute
+   * guards run.
    */
   readonly aliases: readonly string[] = [];
 
@@ -211,6 +215,7 @@ export abstract class Tool {
       name: this.name,
       description: this.description,
       parameters: this.parameters,
+      ...(this.aliases.length > 0 ? { aliases: [...this.aliases] } : {}),
       requiresApproval: this.requiresApproval,
       ...(this.requiresApprovalFor
         ? { requiresApprovalFor: this.requiresApprovalFor }

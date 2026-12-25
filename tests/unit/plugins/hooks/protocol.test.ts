@@ -364,4 +364,17 @@ describe("hooks shared protocol", () => {
       evaluateTargetMatcher("Edit|Write", patchTargets[0], "claude-code").matched
     ).toBe(true);
   });
+
+  it("C39 a hook matcher matches hidden tool aliases in both directions", () => {
+    const canonical = resolveHookToolTargets(
+      "ask_user",
+      { questions: [{ question: "Which?" }] },
+      "/work/space",
+      ["ask_user_question"]
+    )[0];
+    expect(canonical.aliases).toEqual(["ask_user_question"]);
+    expect(evaluateTargetMatcher("ask_user_question", canonical, "claude-code").matched).toBe(true);
+    expect(evaluateTargetMatcher("ask_user", canonical, "claude-code").matched).toBe(true);
+    expect(evaluateTargetMatcher("ask_user|ask_user_question", canonical, "codex").matched).toBe(true);
+  });
 });
