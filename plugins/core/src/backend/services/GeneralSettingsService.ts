@@ -5,6 +5,7 @@
 import "reflect-metadata";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
+import { GENERAL_SETTINGS_TABLE } from "../../shared/constants/tables.js";
 import { GeneralSettings } from "../../shared/models/GeneralSettings.js";
 import {
   DEFAULT_GENERAL_SETTINGS,
@@ -23,6 +24,26 @@ interface HostSettings {
   get(...args: unknown[]): Promise<{ values?: Record<string, unknown> }>;
 }
 
+/** The disk cache of the filesystem adapter: reread what another server saved. */
+interface FilesystemTableStore {
+  getTablePath(tableName: string): string;
+  hydrateTable(tableName: string): Promise<void>;
+}
+
+function filesystemStore(
+  service: ModelService<GeneralSettings>
+): FilesystemTableStore | undefined {
+  const adapter = (
+    service as unknown as { repo?: { adapter?: unknown } }
+  ).repo?.adapter;
+  if (!adapter || typeof adapter !== "object") return undefined;
+  const store = adapter as Partial<FilesystemTableStore>;
+  return typeof store.getTablePath === "function" &&
+    typeof store.hydrateTable === "function"
+    ? (store as FilesystemTableStore)
+    : undefined;
+}
+
 /**
  * @description Keep the general settings, one row
  * @summary While no row exists, the `preferences` and `branding` groups an earlier version kept in
@@ -36,18 +57,7 @@ export class GeneralSettingsService extends Service {
   private persistence?: ModelService<GeneralSettings>;
   private writes: Promise<unknown> = Promise.resolve();
   private applyFilter?: CommandEnvFilterApplier;
-  private stopObserving?: () => void;
-  private readonly filterObserver = {
-    refresh: async (..._args: any[]): Promise<void> => {
-      if (!this.applyFilter) return;
-      try {
-        const row = await this.row();
-        this.applyFilter(generalSettingsValues(row ?? undefined).commandEnvFilter);
-      } catch {
-        // The row may be gone or unreadable; keep the current filter until a read works.
-      }
-    },
-  };
+  private appliedFilterKey?: string;
 
   constructor() {
     super();
@@ -62,7 +72,7 @@ export class GeneralSettingsService extends Service {
     await this.logCtx(args, "get", true);
     const row = (await this.row(...args)) ?? (await this.exclusive(() => this.ensure(...args)));
     const values = generalSettingsValues(row);
-    this.applyFilter?.(values.commandEnvFilter);
+    this.applyFilterValues(values.commandEnvFilter);
     return values;
   }
 
@@ -70,8 +80,9 @@ export class GeneralSettingsService extends Service {
    * @description Connect the builder filter and apply the stored list now
    * @summary A missing row, or a row stored before the field existed, applies
    * {@link DEFAULT_GENERAL_SETTINGS}'s `commandEnvFilter`; an empty saved list
-   * stays empty. Every later save, read, or change of the row from another
-   * server applies its new list on the next command.
+   * stays empty. A later save, a settings read, or the refresh before a command
+   * applies the row's current list; no repository observer is registered, so a
+   * settings change from another server can never take this server down.
    * @param {CommandEnvFilterApplier} apply - callback that sets the builder filter.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<void>} resolves once the stored filter is applied.
@@ -84,20 +95,41 @@ export class GeneralSettingsService extends Service {
     this.detachCommandEnvironmentFilter();
     const row = await this.row(...args);
     this.applyFilter = apply;
-    this.stopObserving = this.repo().observe(this.filterObserver);
-    const filter = generalSettingsValues(row ?? undefined).commandEnvFilter;
-    this.warnHiddenPath(filter);
-    apply(filter);
+    this.applyFilterValues(generalSettingsValues(row ?? undefined).commandEnvFilter);
   }
 
   /**
-   * @description Stop following row changes for the builder filter
+   * @description Reread the stored filter and apply it to the next command
+   * @summary Reads the row from disk when the filesystem adapter is in use, so
+   * a filter saved by another server reaches this one without a watcher or an
+   * observer. A missing row means the default list.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves once the stored filter is applied.
+   */
+  async refreshCommandEnvironmentFilter(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!this.applyFilter) return;
+    const row = await this.row(...args);
+    this.applyFilterValues(generalSettingsValues(row ?? undefined).commandEnvFilter);
+  }
+
+  /**
+   * @description Stop applying row changes for the builder filter
    * @return {void}
    */
   detachCommandEnvironmentFilter(): void {
-    this.stopObserving?.();
-    this.stopObserving = undefined;
     this.applyFilter = undefined;
+    this.appliedFilterKey = undefined;
+  }
+
+  private applyFilterValues(filter: readonly string[]): void {
+    if (!this.applyFilter) return;
+    this.applyFilter(filter);
+    const key = filter.join("\n");
+    if (key === this.appliedFilterKey) return;
+    this.appliedFilterKey = key;
+    this.warnHiddenPath(filter);
   }
 
   private warnHiddenPath(filter: readonly string[]): void {
@@ -120,9 +152,7 @@ export class GeneralSettingsService extends Service {
       const current = await this.ensure(...args);
       const saved = await this.write({ ...generalSettingsValues(current), ...fields }, !!current, ...args);
       const values = generalSettingsValues(saved);
-      this.applyFilter?.(values.commandEnvFilter);
-      const warning = commandEnvFilterWarning(values.commandEnvFilter);
-      if (warning) log.warn(warning);
+      this.applyFilterValues(values.commandEnvFilter);
       log.info("Saved general settings", { fields: Object.keys(fields) });
       return values;
     });
@@ -178,11 +208,22 @@ export class GeneralSettingsService extends Service {
   }
 
   private async row(...args: MaybeContextualArg<any>): Promise<GeneralSettings | undefined> {
+    await this.reloadRowFromDisk();
     try {
       return await this.repo().read(DEFAULT_GENERAL_SETTINGS.id, ...args);
     } catch (error: unknown) {
       if (error instanceof NotFoundError) return undefined;
       throw error;
+    }
+  }
+
+  private async reloadRowFromDisk(): Promise<void> {
+    const store = filesystemStore(this.repo());
+    if (!store) return;
+    try {
+      await store.hydrateTable(GENERAL_SETTINGS_TABLE);
+    } catch {
+      // Keep the cached row; the next read or command start tries again.
     }
   }
 

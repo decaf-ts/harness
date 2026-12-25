@@ -234,16 +234,22 @@ describe("GeneralSettingsService", () => {
     });
   });
 
-  test("reads and row changes apply the stored filter, not only this process's save", async () => {
+  test("the row is applied on read and on command-start refresh, without an observer", async () => {
+    const observe = vi.spyOn(ModelService.prototype as any, "observe");
     const applied: Array<readonly string[] | undefined> = [];
     await service.attachCommandEnvironmentFilter((filter) => applied.push([...(filter ?? [])]));
+    expect(observe).not.toHaveBeenCalled();
     expect(applied.at(-1)).toEqual([...DEFAULT_COMMAND_ENV_FILTER]);
 
     const repo = ModelService.forModel(GeneralSettings);
     await repo.create(
       new GeneralSettings({ id: "general", commandEnvFilter: ["CUSTOM"], updatedAt: 1 })
     );
-    await vi.waitFor(() => expect(applied.at(-1)).toEqual(["CUSTOM"]));
+    // A row change from another server or process is applied when read or before a command.
+    await service.refreshCommandEnvironmentFilter();
+    expect(applied.at(-1)).toEqual(["CUSTOM"]);
+    expect((await service.get()).commandEnvFilter).toEqual(["CUSTOM"]);
+    expect(applied.at(-1)).toEqual(["CUSTOM"]);
 
     service.detachCommandEnvironmentFilter();
     await repo.update(
@@ -255,6 +261,7 @@ describe("GeneralSettingsService", () => {
     service = new GeneralSettingsService();
     await service.attachCommandEnvironmentFilter(applyRead);
     expect(applied.at(-1)).toEqual(["TOKEN"]);
+    observe.mockRestore();
   });
 
 });

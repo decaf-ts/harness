@@ -18,8 +18,11 @@ export const DEFAULT_COMMAND_ENV_FILTER: readonly string[] = [
 
 export { isInternalEnvironmentName } from "../../../shared/environment";
 
-/** The filter the builder uses right now; the settings service updates it on every save. */
+/** The filter the builder uses right now; the settings service updates it on every save or refresh. */
 let configuredFilter: readonly string[] = DEFAULT_COMMAND_ENV_FILTER;
+
+/** Reads and applies the stored filter before a command; registered by the core plugin. */
+let refreshFilter: (() => Promise<void>) | undefined;
 
 /**
  * @description Read the filter the builder uses right now
@@ -45,6 +48,41 @@ export function configureCommandEnvironmentFilter(
   filter: readonly string[] | undefined
 ): void {
   configuredFilter = filter === undefined ? DEFAULT_COMMAND_ENV_FILTER : [...filter];
+}
+
+/**
+ * @description Register the source that rereads the stored filter before a command
+ * @summary Called by the core plugin when it owns the settings row; `undefined`
+ * clears it. The source applies its value through
+ * {@link configureCommandEnvironmentFilter}. Only one source is registered.
+ * @param {function(): Promise<void>} [refresh] - rereads and applies the stored filter.
+ * @return {void}
+ * @function configureCommandEnvironmentFilterRefresh
+ * @category Tools
+ */
+export function configureCommandEnvironmentFilterRefresh(
+  refresh?: () => Promise<void>
+): void {
+  refreshFilter = refresh;
+}
+
+/**
+ * @description Reread the stored filter through the registered source
+ * @summary Called when a command starts (one cheap read per tool batch and
+ * job start), so a filter saved by another server reaches the next command
+ * without an observer. A read failure keeps the current filter; commands are
+ * never taken down by the settings row.
+ * @return {Promise<void>} resolves once the refresh ran.
+ * @function refreshCommandEnvironmentFilter
+ * @category Tools
+ */
+export async function refreshCommandEnvironmentFilter(): Promise<void> {
+  if (!refreshFilter) return;
+  try {
+    await refreshFilter();
+  } catch {
+    // Keep the last filter known; settings unavailability does not stop a command.
+  }
 }
 
 /**
@@ -237,19 +275,28 @@ export interface CommandEnvironment {
   readonly environmentWithoutInternalNames: typeof environmentWithoutInternalNames;
   /** For a runner that spreads what it receives over `process.env`: {@link isolatedEnvironment}. */
   readonly isolatedEnvironment: typeof isolatedEnvironment;
+  /** Rereads the stored filter before a command: {@link refreshCommandEnvironmentFilter}. */
+  readonly refreshFilter: typeof refreshCommandEnvironmentFilter;
   /** Applies the editable filter to the next commands: {@link configureCommandEnvironmentFilter}. */
   readonly configureFilter: typeof configureCommandEnvironmentFilter;
+  /** Connects the stored-filter source: {@link configureCommandEnvironmentFilterRefresh}. */
+  readonly configureFilterRefresh: typeof configureCommandEnvironmentFilterRefresh;
 }
 
 /**
  * @description The {@link CommandEnvironment} a plugin receives
- * @summary Every plugin gets the environment builders; only the core plugin,
- * which owns the settings row, gets `configureFilter`.
+ * @summary Every plugin gets the environment builders and `refreshFilter`;
+ * only the core plugin, which owns the settings row, gets `configureFilter`
+ * and `configureFilterRefresh`.
  * @interface PluginCommandEnvironment
  * @category Tools
  */
-export type PluginCommandEnvironment = Omit<CommandEnvironment, "configureFilter"> & {
+export type PluginCommandEnvironment = Omit<
+  CommandEnvironment,
+  "configureFilter" | "configureFilterRefresh"
+> & {
   readonly configureFilter?: typeof configureCommandEnvironmentFilter;
+  readonly configureFilterRefresh?: typeof configureCommandEnvironmentFilterRefresh;
 };
 
 /**
@@ -261,5 +308,7 @@ export const commandEnvironment: CommandEnvironment = Object.freeze({
   childEnvironment,
   environmentWithoutInternalNames,
   isolatedEnvironment,
+  refreshFilter: refreshCommandEnvironmentFilter,
   configureFilter: configureCommandEnvironmentFilter,
+  configureFilterRefresh: configureCommandEnvironmentFilterRefresh,
 });

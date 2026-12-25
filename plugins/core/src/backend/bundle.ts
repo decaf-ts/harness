@@ -19,6 +19,7 @@ interface CoreBundleContext {
   readonly context: any;
   readonly commandEnvironment?: {
     readonly configureFilter?: (filter: readonly string[] | undefined) => void;
+    readonly configureFilterRefresh?: (refresh?: () => Promise<void>) => void;
   };
   registerModel(model: unknown): () => void;
   registerController(controller: unknown): () => void;
@@ -37,10 +38,17 @@ export const coreBundle = defineBundle({
     ctx.effect(ctx.registerModel(GeneralSettings));
     ctx.effect(ctx.registerController(GeneralSettingsController));
     const configure = ctx.commandEnvironment?.configureFilter;
+    const configureRefresh = ctx.commandEnvironment?.configureFilterRefresh;
     if (typeof configure === "function") {
       const settings = Service.get<GeneralSettingsService>("harness-general-settings");
       await settings.attachCommandEnvironmentFilter(configure, ctx.context);
+      if (typeof configureRefresh === "function") {
+        configureRefresh(() =>
+          settings.refreshCommandEnvironmentFilter(ctx.context)
+        );
+      }
       ctx.effect(() => {
+        if (typeof configureRefresh === "function") configureRefresh(undefined);
         settings.detachCommandEnvironmentFilter();
         configure(undefined);
       });

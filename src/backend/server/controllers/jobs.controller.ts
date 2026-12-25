@@ -2,7 +2,10 @@ import "reflect-metadata";
 import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { Service } from "@decaf-ts/for-nest";
 import { HarnessError } from "../../../shared/errors";
-import { childEnvironment } from "../../core/tools/childEnvironment";
+import {
+  childEnvironment,
+  refreshCommandEnvironmentFilter,
+} from "../../core/tools/childEnvironment";
 import {
   HarnessJobService,
   type JobOutputReadLike,
@@ -33,6 +36,7 @@ export class JobsController {
     if (!Array.isArray(body.argv) || body.argv.length === 0) {
       throw new HarnessError("jobs create requires a non-empty argv array");
     }
+    await refreshCommandEnvironmentFilter();
     return this.jobs.createCommandJob(
       {
         argv: body.argv,

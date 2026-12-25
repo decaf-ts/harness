@@ -6,9 +6,11 @@ import {
   commandEnvironment,
   commandEnvironmentFilter,
   configureCommandEnvironmentFilter,
+  configureCommandEnvironmentFilterRefresh,
   environmentWithoutInternalNames,
   isInternalEnvironmentName,
   isolatedEnvironment,
+  refreshCommandEnvironmentFilter,
 } from "../../../../src/backend/core/tools/childEnvironment";
 
 describe("the one child process environment", () => {
@@ -34,6 +36,7 @@ describe("the one child process environment", () => {
 
   afterEach(() => {
     configureCommandEnvironmentFilter(undefined);
+    configureCommandEnvironmentFilterRefresh(undefined);
   });
 
   it("starts from the default filter KEY, PASSWORD, SECRET and TOKEN", () => {
@@ -276,6 +279,24 @@ describe("the one child process environment", () => {
   it("exposes the filter configuration through the plugin command environment door", () => {
     commandEnvironment.configureFilter(["FAKE"]);
     expect(childEnvironment({}, { source })).not.toHaveProperty("FAKE_API_KEY");
+    expect(commandEnvironmentFilter()).toEqual(["FAKE"]);
+  });
+
+  it("refreshes the configured filter from the registered host source before a command", async () => {
+    let calls = 0;
+    commandEnvironment.configureFilterRefresh(async () => {
+      calls += 1;
+      commandEnvironment.configureFilter(["FAKE"]);
+    });
+    await refreshCommandEnvironmentFilter();
+    expect(calls).toBe(1);
+    expect(commandEnvironmentFilter()).toEqual(["FAKE"]);
+    expect(childEnvironment({}, { source })).not.toHaveProperty("FAKE_API_KEY");
+
+    commandEnvironment.configureFilterRefresh(async () => {
+      throw new Error("settings unavailable");
+    });
+    await expect(refreshCommandEnvironmentFilter()).resolves.toBeUndefined();
     expect(commandEnvironmentFilter()).toEqual(["FAKE"]);
   });
 

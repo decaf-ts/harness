@@ -3,7 +3,7 @@ import { Service, service } from "@decaf-ts/core";
 import { HarnessError } from "../../../../shared/errors";
 import { sessionSecrets } from "../../interaction/SessionSecretService";
 import type { SecretScrubber } from "../../interaction/secretScrubber";
-import { isolatedEnvironment } from "../childEnvironment";
+import { isolatedEnvironment, refreshCommandEnvironmentFilter } from "../childEnvironment";
 
 export type JobStatusLike =
   | "running"
@@ -258,6 +258,7 @@ export class HarnessJobService extends Service {
     const { registry, createCommandSpec } = await this.resolved();
     const owner = input.owner ?? caller;
     if (owner === undefined) {
+      await refreshCommandEnvironmentFilter();
       const spec = createCommandSpec({
         ...input,
         owner,
@@ -268,6 +269,7 @@ export class HarnessJobService extends Service {
     const secrets = sessionSecrets();
     const stdout = await secrets.scrubber(owner);
     const stderr = await secrets.scrubber(owner);
+    await refreshCommandEnvironmentFilter();
     const spec = createCommandSpec({
       ...input,
       owner,

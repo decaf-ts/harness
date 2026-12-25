@@ -29,6 +29,7 @@ import type {
   ToolErrorInfo,
   ToolResult,
 } from "./Tool";
+import { refreshCommandEnvironmentFilter } from "./childEnvironment";
 
 /**
  * @description Environment shape consumed by the tool registry and built-ins
@@ -466,6 +467,8 @@ export class ToolRegistry extends Service {
     }
     this.ensureGuard();
     if (batch.length === 0) return [];
+    // One cheap reread per batch: a filter saved by another server reaches the commands.
+    await refreshCommandEnvironmentFilter();
 
     const requested =
       limits.maxConcurrent ?? this.config.maxConcurrent ?? 1;
