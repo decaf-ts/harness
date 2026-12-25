@@ -10,7 +10,7 @@
                 [unstyled]="true"
                 [class]="theme.workspaceTriggerHost"
                 [className]="theme.workspaceTrigger"
-                [ariaLabel]="'harness.sessionsList.actions.switchWorkspace.aria' | translate"
+                [ariaLabel]="('harness.sessionsList.actions.switchWorkspace.aria' | translate) + ': ' + workspace.title"
                 [ariaExpanded]="workspaceMenuOpen()"
                 [ariaHasPopup]="'menu'"
                 [ariaControls]="'workspace-composer-workspace-menu'"

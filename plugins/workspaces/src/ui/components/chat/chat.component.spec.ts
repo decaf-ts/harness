@@ -1665,6 +1665,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       fixture.detectChanges();
       expect(root().querySelector('[data-testid="workspace-composer-row"]')).not.toBeNull();
       expect(root().querySelector('[data-testid="workspace-composer-workspace-trigger"]')?.textContent).toContain('one');
+      expect(root().querySelector('[data-testid="workspace-composer-workspace-trigger"] button')?.getAttribute('aria-label')).toContain('one');
       expect(root().querySelector('[data-testid="test-branch-seat"]')?.textContent?.trim()).toBe('ws-1');
       expect(root().querySelector('[data-testid="test-worktree-seat"]')).not.toBeNull();
       expect(root().querySelector('[data-testid="workspace-footer"]')).toBeNull();
