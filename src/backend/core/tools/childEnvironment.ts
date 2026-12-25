@@ -44,16 +44,24 @@ export interface ChildEnvironmentOptions {
   source?: NodeJS.ProcessEnv;
   /** Names allowed through; defaults to {@link DEFAULT_SHELL_ENV_ALLOWLIST}. */
   allowlist?: readonly string[];
+  /**
+   * Platform whose name rules apply: names are compared case-insensitively
+   * only on `win32`, and exactly elsewhere; defaults to `process.platform`.
+   */
+  platform?: NodeJS.Platform;
 }
 
 function applyOverrides(
   result: NodeJS.ProcessEnv,
-  overrides: NodeJS.ProcessEnv
+  overrides: NodeJS.ProcessEnv,
+  foldCase: boolean
 ): void {
   for (const [key, value] of Object.entries(overrides)) {
-    const upper = key.toUpperCase();
-    for (const existing of Object.keys(result)) {
-      if (existing !== key && existing.toUpperCase() === upper) delete result[existing];
+    if (foldCase) {
+      const upper = key.toUpperCase();
+      for (const existing of Object.keys(result)) {
+        if (existing !== key && existing.toUpperCase() === upper) delete result[existing];
+      }
     }
     if (value === undefined) delete result[key];
     else result[key] = value;
@@ -63,16 +71,18 @@ function applyOverrides(
 /**
  * @description Environment of a child process the harness starts
  * @summary Copies from the source environment only the names of the allowlist
- * (matched case-insensitively) and then applies the explicit entries of the
- * caller, which replace an entry of the same name on any platform. An explicit
- * `undefined` removes an entry. This is the one place that builds the
- * environment of every command the model, a session or a workspace can start:
- * `shell`, `bash_persistent`, `pty`, `job_create`, `POST /jobs` and the
- * packaged job runner.
+ * and then applies the explicit entries of the caller. Names are compared
+ * case-insensitively on Windows and exactly on every other platform, as each
+ * platform does. An explicit entry replaces the entry of the same name; an
+ * explicit `undefined` removes that entry (on Windows, also another case of
+ * it), so the returned map never carries an `undefined` value. This is the one
+ * place that builds the environment of every command the model, a session or a
+ * workspace can start: `shell`, `bash_persistent`, `pty`, `job_create`,
+ * `POST /jobs`, the packaged job runner and an agent terminal.
  * @param {NodeJS.ProcessEnv} [overrides={}] - explicit entries of the caller,
  * such as the secret answers of the session.
- * @param {ChildEnvironmentOptions} [options={}] - source environment and
- * allowlist.
+ * @param {ChildEnvironmentOptions} [options={}] - source environment,
+ * allowlist and name-comparison platform.
  * @returns {NodeJS.ProcessEnv} the allowed runtime essentials plus the
  * explicit entries.
  * @function childEnvironment
@@ -84,13 +94,17 @@ export function childEnvironment(
 ): NodeJS.ProcessEnv {
   const source = options.source ?? process.env;
   const allowlist = options.allowlist ?? DEFAULT_SHELL_ENV_ALLOWLIST;
-  const allowed = new Set(allowlist.map((key) => key.toUpperCase()));
+  const foldCase = (options.platform ?? process.platform) === "win32";
+  const allowed = foldCase
+    ? new Set(allowlist.map((key) => key.toUpperCase()))
+    : new Set(allowlist);
   const result: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(source)) {
     if (value === undefined) continue;
-    if (allowed.has(key.toUpperCase())) result[key] = value;
+    const keep = foldCase ? allowed.has(key.toUpperCase()) : allowed.has(key);
+    if (keep) result[key] = value;
   }
-  applyOverrides(result, overrides);
+  applyOverrides(result, overrides, foldCase);
   return result;
 }
 
@@ -99,14 +113,23 @@ export function childEnvironment(
  * environment of the server
  * @summary `@decaf-ts/integrations` `createCommandSpec` starts the process with
  * `{ ...process.env, ...env }`. Every name of the source environment the
- * caller did not give is named with `undefined` so `spawn` leaves it out; a
- * caller that gives no environment gets {@link childEnvironment} (the
- * allowlist), never the whole environment. Names are matched
- * case-insensitively, as Windows does.
+ * caller did not give is therefore named with `undefined` in the returned map
+ * (names are compared exactly, or case-insensitively on Windows); a caller
+ * that gives no environment gets {@link childEnvironment} (the allowlist),
+ * never the whole environment. Node's `spawn`, and so the packaged job runner,
+ * drops a name whose value is `undefined` and the job does not see it. The
+ * packaged PTY (`PtySessionService` of `@decaf-ts/integrations`) starts from
+ * its own allowlist of `process.env` and spreads the map over it, so a source
+ * name that is missing from the map (not named `undefined`) is added back from
+ * the server environment; a name present as `undefined` is dropped by its
+ * `spawn`. `node-pty` turns every entry into `KEY=value` text, so an
+ * `undefined` value reaches that child as the text `"undefined"`; never hand
+ * this map to a PTY (agent terminals use {@link childEnvironment}, whose result
+ * holds no `undefined`).
  * @param {NodeJS.ProcessEnv} [overrides] - the whole environment of the command;
  * omitted means the allowlist of {@link childEnvironment}.
- * @param {ChildEnvironmentOptions} [options={}] - source environment and
- * allowlist.
+ * @param {ChildEnvironmentOptions} [options={}] - source environment,
+ * allowlist and name-comparison platform.
  * @returns {NodeJS.ProcessEnv} the isolated environment handed to the runner.
  * @function isolatedEnvironment
  * @category Tools
@@ -116,9 +139,10 @@ export function isolatedEnvironment(
   options: ChildEnvironmentOptions = {}
 ): NodeJS.ProcessEnv {
   const source = options.source ?? process.env;
+  const foldCase = (options.platform ?? process.platform) === "win32";
   const given = overrides ?? childEnvironment(undefined, options);
   const result: NodeJS.ProcessEnv = {};
   for (const key of Object.keys(source)) result[key] = undefined;
-  applyOverrides(result, given);
+  applyOverrides(result, given, foldCase);
   return result;
 }
