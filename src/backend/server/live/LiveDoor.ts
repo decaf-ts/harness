@@ -58,11 +58,19 @@ export class LiveDoor {
     } as ServerOptions);
   }
 
-  /** Listens to the upgrades of a server. */
+  /** Listens to the upgrades of a server where Node allows filtering them. */
   attach(server: Server): void {
     // With a listener, Node sends here every request that offers an upgrade (HTTP clients offer h2c);
-    // only ours leaves the normal way. ponytail: Node before 22.21 lacks the callback and answers 404 to the others.
-    (server as { shouldUpgradeCallback?: (request: IncomingMessage) => boolean }).shouldUpgradeCallback = isLive;
+    // only ours leaves the normal way. Node versions without `shouldUpgradeCallback` would answer
+    // every such request with 404, so there the door stays off and REST is served as before.
+    const carrier = server as Server & { shouldUpgradeCallback?: (request: IncomingMessage) => boolean };
+    if (typeof carrier.shouldUpgradeCallback !== "function") {
+      log.warn(
+        "The live channel is off: this Node's HTTP server has no shouldUpgradeCallback, so attaching it would answer every upgrade (h2c) with 404"
+      );
+      return;
+    }
+    carrier.shouldUpgradeCallback = isLive;
     server.on("upgrade", (request, socket, head) => this.enter(request, socket, head));
   }
 

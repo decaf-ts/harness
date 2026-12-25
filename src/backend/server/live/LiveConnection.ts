@@ -19,6 +19,14 @@ import {
 /** Answers without a stream that may wait for a page that only asks and never reads. */
 const MAX_WAITING_ANSWERS = 1024;
 
+/** Longest stream name repeated in a refusal or a log line. */
+const MAX_NAME_SHOWN = 64;
+
+/** The name as it may be quoted back: a refusal must not carry the 64 KiB the page asked for. */
+function shownName(name: string): string {
+  return name.length > MAX_NAME_SHOWN ? `${name.slice(0, MAX_NAME_SHOWN)}…` : name;
+}
+
 /** What {@link LiveConnection} needs from the door. */
 export interface LiveConnectionOptions {
   readonly socket: WebSocket;
@@ -216,6 +224,12 @@ export class LiveConnection {
   private pumping = false;
   private missed = 0;
   private written = 0;
+  /** Bytes written since the page's last sign of life (a frame or a pong). */
+  private bytesSinceLife = 0;
+  /** Writes handed to the socket whose callback did not run yet. */
+  private pendingWrites = 0;
+  /** Last time a write started or finished. */
+  private wroteAt = 0;
 
   constructor(private readonly options: LiveConnectionOptions) {
     const { socket, limits, live } = options;
@@ -230,7 +244,7 @@ export class LiveConnection {
       }
     });
     socket.on("message", (data, isBinary) => this.receive(data, isBinary));
-    socket.on("pong", () => (this.missed = 0));
+    socket.on("pong", () => this.life());
     // A frame over the limit ends here; `ws` closes the socket itself.
     socket.on("error", (error) => options.log.debug(`Live socket failed: ${(error as { code?: string }).code ?? "error"}`));
     socket.on("close", () => this.finish());
@@ -243,9 +257,14 @@ export class LiveConnection {
     this.socket.close(code, reason);
   }
 
-  /** One heartbeat: a page that gave no sign of life since the last pings is gone. */
+  /**
+   * One heartbeat: a page that gave no sign of life since the last pings is gone, unless bytes
+   * are still leaving the socket for it. A frame ahead of the ping holds its pong back until the
+   * whole frame arrived, so a socket with a large frame still on its way gets {@link LiveLimits.sendingGraceMs}
+   * since its last write; once that passes it is let go, so a dead page is always ended in bounded time.
+   */
   beat(): void {
-    if (this.missed >= this.limits.missedPings) {
+    if (this.missed >= this.limits.missedPings && !this.sending()) {
       this.finish();
       this.socket.terminate();
       return;
@@ -291,7 +310,7 @@ export class LiveConnection {
 
   private receive(data: RawData, isBinary: boolean): void {
     if (this.ended) return;
-    this.missed = 0;
+    this.life();
     // The text may carry the token: a frame that cannot be read is never quoted.
     const frame = isBinary ? undefined : parseLiveClientFrame(String(data));
     if (!frame || (frame.t === "hello") === this.greeted) {
@@ -341,13 +360,13 @@ export class LiveConnection {
       stream.opened();
     } catch (error) {
       const failure = failureOf(error);
-      this.options.log.debug(`Live stream "${name}" refused: ${failure.name} ${failure.code}`);
+      this.options.log.debug(`Live stream "${shownName(name)}" refused: ${failure.name} ${failure.code}`);
       stream.fail(error);
     }
   }
 
   private unknown(name: string): NotFoundError {
-    return new NotFoundError(`There is no live stream "${name}"`);
+    return new NotFoundError(`There is no live stream "${shownName(name)}"`);
   }
 
   private answer(frame: LiveServerFrame): void {
@@ -381,14 +400,32 @@ export class LiveConnection {
 
   private write(text: string): void {
     let waited = false;
+    this.bytesSinceLife += Buffer.byteLength(text);
+    this.pendingWrites += 1;
+    this.wroteAt = Date.now();
     this.socket.send(text, (error) => {
+      this.pendingWrites -= 1;
       if (error) return;
+      this.wroteAt = Date.now();
       // A write that had to wait and finished shows that the page reads.
       if (waited) this.missed = 0;
       this.written += 1;
       this.pump();
     });
     waited = this.socket.bufferedAmount > 0;
+  }
+
+  /** The page said something: it is alive and owes no answer about bytes already sent. */
+  private life(): void {
+    this.missed = 0;
+    this.bytesSinceLife = 0;
+  }
+
+  /** Whether writes since the page's last sign of life are still on their way to it, within the grace. */
+  private sending(): boolean {
+    const streaming =
+      this.pendingWrites > 0 || this.bytesSinceLife >= this.limits.sendingBytes;
+    return streaming && Date.now() - this.wroteAt < this.limits.sendingGraceMs;
   }
 
   private finish(): void {
