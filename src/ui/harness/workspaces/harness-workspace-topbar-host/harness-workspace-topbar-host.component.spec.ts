@@ -36,6 +36,7 @@ describe('HarnessWorkspaceTopbarHostComponent', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     delete (globalThis as Record<string, unknown>)['HARNESS_API_TOKEN'];
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -60,7 +61,7 @@ describe('HarnessWorkspaceTopbarHostComponent', () => {
       }
       throw new Error(`unexpected fetch ${url}`);
     });
-    Object.defineProperty(globalThis, 'fetch', { value: fetchMock, configurable: true, writable: true });
+    vi.stubGlobal('fetch', fetchMock);
 
     const workspaceId = signal<string | null>('ws-1');
     const activeWorkspace = computed(() =>
