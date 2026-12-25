@@ -352,7 +352,7 @@
         "send": "Enviar",
         "stop": "Parar",
         "creatingWorktree": "Criando worktree…",
-        "conversationChanged": "A conversa mudou enquanto o worktree era criado. Nada foi enviado.",
+        "conversationChanged": "A conversa mudou antes de a mensagem sair. Nada foi enviado.",
         "queued": "Mensagem na fila",
         "manageProviders": "Gerenciar provedores",
         "addFavourite": "Adicionar aos favoritos",

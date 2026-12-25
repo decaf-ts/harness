@@ -160,6 +160,12 @@ const APPROVAL_TOKEN_KEY = 'dcf-harness-approval-token';
 /** Origin of a pending interaction: the core service or the terminal plugin. */
 type InteractionSource = 'core' | 'terminal';
 
+/** First message being prepared; `move` is there while its conversation goes to the worktree. */
+interface FirstMessage {
+  readonly conversation: string;
+  move?: { readonly from: string; readonly to: string; readonly draft: boolean };
+}
+
 /** A refused decision, and how to send it again with what was typed. */
 interface WaitingApproval {
   sessionId: string;
@@ -301,8 +307,12 @@ export class WorkspaceService {
   private isolationSeq = 0;
   private isolationLoadedFor: string | null = null;
   private isolationLoad: Promise<void> | null = null;
-  /** Whether a send is already on its way before the chat counts itself as running. */
-  private sendInFlight = false;
+  /** Conversations without a message, so that coming back to one still offers its worktree choice. */
+  private readonly unstarted = new Set<string>();
+  /** First message being prepared, or `null`; leaving its conversation ends it. */
+  private firstMessage: FirstMessage | null = null;
+  /** Sends on their way before the chat counts itself as running, by conversation. */
+  private readonly sends = new Map<string, object>();
   // FUTURE SPLIT -> WorkspaceTabsService: open tabs of the topbar
   /** Open session tabs. */
   readonly openTabs = signal<WorkspaceTab[]>([]);
@@ -991,9 +1001,8 @@ export class WorkspaceService {
     if (model) this.selectModel(model);
   }
 
-  private conversationId(): string | null {
-    return this.activeSessionId() ?? this.draftSessionId();
-  }
+  /** Id of the open conversation, sent or not, or `null` while none is open. */
+  readonly conversationId = computed(() => this.activeSessionId() ?? this.draftSessionId());
 
   /** Records what the composer shows as the pick of the open conversation. */
   private keepPick(): void {
@@ -1251,7 +1260,8 @@ export class WorkspaceService {
     interrupt = false
   ): Promise<void> {
     const { kind } = this.current();
-    const busy = this.sendInFlight || this.chat.running() || kind === 'loading' || kind === 'following';
+    const key = this.sendKey();
+    const busy = this.sends.has(key) || this.chat.running() || kind === 'loading' || kind === 'following';
     // Behind what already waits, so the order is kept.
     if (busy || this.queued().length > 0) {
       const entry: WorkspaceQueuedMessage = {
@@ -1272,7 +1282,8 @@ export class WorkspaceService {
     if (this.newSessionIsolating()) {
       throw new Error(this.translate.instant('harness.workspace.composer.creatingWorktree'));
     }
-    this.sendInFlight = true;
+    const send = {};
+    this.sends.set(key, send);
     try {
       const fresh = this.freshConversation();
       if (fresh !== null) {
@@ -1282,40 +1293,37 @@ export class WorkspaceService {
             this.newSessionIsolationError() ?? this.translate.instant('harness.git.selector.error.worktreeUnavailable')
           );
         }
-        if (firstMessage === "changed") {
-          throw new Error(this.translate.instant('harness.workspace.composer.conversationChanged'));
-        }
+        if (firstMessage === "changed") throw this.conversationChanged();
       }
       const workspaceId = this.activeWorkspaceId();
       const expected = fresh ?? this.conversationId();
       const conversation = await this.adoptSession();
+      const left = (): boolean =>
+        this.activeWorkspaceId() !== workspaceId ||
+        (this.activeSessionId() ?? this.chat.sessionId ?? null) !== conversation ||
+        (expected !== null && conversation !== expected);
+      if (left()) throw this.conversationChanged();
       if (conversation && this.untouched.delete(conversation) && this.newSessionMode) {
         this.selectApprovalMode(this.newSessionMode);
       }
-      if (
-        fresh !== null &&
-        (this.activeWorkspaceId() !== workspaceId ||
-          conversation !== expected ||
-          this.conversationId() !== expected)
-      ) {
-        throw new Error(this.translate.instant('harness.workspace.composer.conversationChanged'));
-      }
       // Only a pending write delays the message.
       if (this.permissionWrite) await this.permissionWrite;
-      if (
-        fresh !== null &&
-        (this.activeWorkspaceId() !== workspaceId ||
-          this.activeSessionId() !== conversation ||
-          this.conversationId() !== expected)
-      ) {
-        throw new Error(this.translate.instant('harness.workspace.composer.conversationChanged'));
-      }
+      if (left()) throw this.conversationChanged();
       const selection = this.modelSelection();
       this.rememberModel(selection);
       await this.chat.send(message, attachments, [], selection);
     } finally {
-      this.sendInFlight = false;
+      if (this.sends.get(key) === send) this.sends.delete(key);
     }
+  }
+
+  /** Conversation a send belongs to, also before it has a session. */
+  private sendKey(): string {
+    return this.conversationId() ?? this.chat.sessionId ?? '';
+  }
+
+  private conversationChanged(): Error {
+    return new Error(this.translate.instant('harness.workspace.composer.conversationChanged'));
   }
 
   /**
@@ -1330,44 +1338,78 @@ export class WorkspaceService {
     const fresh = conversationId;
     const workspaceId = this.activeWorkspaceId();
     if (!workspaceId) return "ready";
+    const attempt: FirstMessage = { conversation: fresh };
+    this.firstMessage = attempt;
     this.newSessionIsolating.set(true);
     this.newSessionIsolationError.set(null);
+    const open = (): boolean => this.firstMessage === attempt && this.freshConversation() === fresh;
+    const ready = (): "ready" => {
+      this.endFirstMessage(attempt);
+      this.clearFreshConversation(fresh);
+      return "ready";
+    };
     let provider: NewSessionIsolationProvider | null = null;
     let created: string | null = null;
     try {
       await this.ensureNewSessionIsolation(workspaceId, fresh);
-      if (this.activeWorkspaceId() !== workspaceId || this.freshConversation() !== fresh) {
-        return "changed";
-      }
-      if (!this.newSessionIsolationAvailable() || !this.newSessionIsolate()) {
-        this.clearFreshConversation(fresh);
-        return "ready";
-      }
+      if (!open() || this.activeWorkspaceId() !== workspaceId) return "changed";
+      if (!this.newSessionIsolationAvailable() || !this.newSessionIsolate()) return ready();
       provider = currentNewSessionIsolation();
-      if (!provider) {
-        this.clearFreshConversation(fresh);
-        return "ready";
-      }
+      if (!provider) return ready();
       created = await provider.isolate(workspaceId);
-      if (this.activeWorkspaceId() !== workspaceId || this.freshConversation() !== fresh) {
+      if (
+        !open() ||
+        this.activeWorkspaceId() !== workspaceId ||
+        !(await this.moveNewConversationToWorkspace(workspaceId, created, attempt))
+      ) {
+        this.undoMove(attempt);
         await this.discardIsolation(provider, created);
         return "changed";
       }
-      const moved = await this.moveNewConversationToWorkspace(workspaceId, created, fresh);
-      if (!moved) {
-        await this.discardIsolation(provider, created);
-        return "changed";
-      }
-      this.clearFreshConversation(fresh);
-      created = null;
-      return "ready";
+      return ready();
     } catch (error) {
+      if (open()) {
+        // Back before the discard: nobody stays in a workspace that is being removed.
+        const from = attempt.move?.from;
+        this.undoMove(attempt);
+        if (from) {
+          this.activeWorkspaceId.set(from);
+          this.composerInsert.draftScope.set(from);
+        }
+      }
       if (created && provider) await this.discardIsolation(provider, created);
+      if (!open()) return "changed";
       this.newSessionIsolationError.set(errorMessageOf(error));
       return "failed";
     } finally {
-      this.newSessionIsolating.set(false);
+      this.endFirstMessage(attempt);
     }
+  }
+
+  /** Frees the composer when this first message is the one being prepared. */
+  private endFirstMessage(attempt: FirstMessage): void {
+    if (this.firstMessage !== attempt) return;
+    this.firstMessage = null;
+    this.newSessionIsolating.set(false);
+  }
+
+  /** Gives up the first message being prepared because its conversation was left; it is never sent. */
+  private abandonFirstMessage(): void {
+    const attempt = this.firstMessage;
+    if (!attempt) return;
+    this.endFirstMessage(attempt);
+    this.sends.delete(attempt.conversation);
+    this.undoMove(attempt);
+  }
+
+  /** Gives the draft of a worktree move back to the workspace it came from. */
+  private undoMove(attempt: FirstMessage): void {
+    const move = attempt.move;
+    attempt.move = undefined;
+    if (!move?.draft) return;
+    this.drafts.delete(move.to);
+    this.drafts.set(move.from, attempt.conversation);
+    this.composerInsert.nameDraft(move.from, attempt.conversation);
   }
 
   /** Removes a worktree that isolate created when the conversation moved on, best effort. */
@@ -1399,23 +1441,25 @@ export class WorkspaceService {
 
   /** Marks a new conversation whose session has not started yet and resets its isolation state. */
   private markFreshConversation(conversationId: string): void {
-    this.isolationSeq += 1;
-    this.isolationLoadedFor = null;
-    this.isolationLoad = null;
-    this.freshConversation.set(conversationId);
-    this.newSessionIsolationAvailable.set(false);
-    this.newSessionIsolate.set(false);
-    this.newSessionIsolationError.set(null);
+    this.unstarted.add(conversationId);
+    this.showFreshConversation(conversationId);
   }
 
   /** Ends the new-conversation state of one conversation and drops its isolation state. */
   private clearFreshConversation(conversationId: string): void {
     if (this.freshConversation() !== conversationId) return;
     this.isolationChoices.delete(conversationId);
+    this.unstarted.delete(conversationId);
+    this.showFreshConversation(null);
+  }
+
+  /** Resets the isolation state for the conversation on screen, `null` for one that has started. */
+  private showFreshConversation(conversationId: string | null): void {
+    this.abandonFirstMessage();
     this.isolationSeq += 1;
     this.isolationLoadedFor = null;
     this.isolationLoad = null;
-    this.freshConversation.set(null);
+    this.freshConversation.set(conversationId);
     this.newSessionIsolationAvailable.set(false);
     this.newSessionIsolate.set(false);
     this.newSessionIsolationError.set(null);
@@ -1489,24 +1533,27 @@ export class WorkspaceService {
   private async moveNewConversationToWorkspace(
     previousWorkspaceId: string,
     workspaceId: string,
-    conversationId: string
+    attempt: FirstMessage
   ): Promise<boolean> {
+    const conversationId = attempt.conversation;
+    const open = (): boolean =>
+      this.firstMessage === attempt && this.freshConversation() === conversationId;
     this.keepPick();
     await this.loadWorkspaces();
-    if (
-      this.activeWorkspaceId() !== previousWorkspaceId ||
-      this.freshConversation() !== conversationId
-    ) {
-      return false;
-    }
+    if (!open() || this.activeWorkspaceId() !== previousWorkspaceId) return false;
+    // A conversation with a tab of its own is not the draft of the workspace, which stays there.
+    const draft = this.activeSessionId() === null;
+    attempt.move = { from: previousWorkspaceId, to: workspaceId, draft };
     this.activeWorkspaceId.set(workspaceId);
-    if (this.activeSessionId() === null) this.draftSessionId.set(conversationId);
-    this.drafts.delete(previousWorkspaceId);
-    this.drafts.set(workspaceId, conversationId);
-    this.composerInsert.nameDraft(workspaceId, conversationId);
+    if (draft) {
+      this.draftSessionId.set(conversationId);
+      this.drafts.delete(previousWorkspaceId);
+      this.drafts.set(workspaceId, conversationId);
+      this.composerInsert.nameDraft(workspaceId, conversationId);
+    }
     this.composerInsert.draftScope.set(workspaceId);
     await this.navigateToRoute(workspaceId, this.activeSessionId());
-    const moved = this.activeWorkspaceId() === workspaceId && this.freshConversation() === conversationId;
+    const moved = open() && this.activeWorkspaceId() === workspaceId;
     if (moved) this.composerInsert.requestFocus();
     return moved;
   }
@@ -1515,7 +1562,8 @@ export class WorkspaceService {
    * @description Adopt the chat's session id as the active session
    * @summary A first send or command dispatch in a new conversation sets the
    * active session id, opens its tab and mirrors `?sessionId=` in the route so
-   * a reload reopens the conversation. No-op when a session is already active.
+   * a reload reopens the conversation. An active session is kept as it is. Either way the
+   * conversation has started, so a later message stays in its workspace.
    * @return {Promise<string | null>} the active session id, or `null` when none exists.
    */
   async adoptSession(): Promise<string | null> {
@@ -1635,7 +1683,7 @@ export class WorkspaceService {
   /** Starts the next queued message once the chat is idle, updating the stored queue. */
   private flushQueued(): void {
     const { kind } = this.current();
-    if (this.sendInFlight || this.chat.running() || kind === 'loading' || kind === 'following') return;
+    if (this.sends.has(this.sendKey()) || this.chat.running() || kind === 'loading' || kind === 'following') return;
     const current = this.queued();
     const [next, ...rest] = current;
     if (!next) return;
@@ -1659,17 +1707,12 @@ export class WorkspaceService {
     if (current && resolvedWorkspace && resolvedWorkspace !== current) {
       if (!(await mayLeaveRightPanelWorkspace())) return;
     }
-    if (resolvedWorkspace) this.activeWorkspaceId.set(resolvedWorkspace);
     const changed = this.activeSessionId() !== sessionId;
+    if (resolvedWorkspace) this.activeWorkspaceId.set(resolvedWorkspace);
     this.activeSessionId.set(sessionId);
     this.draftSessionId.set(null);
-    this.isolationSeq += 1;
-    this.isolationLoadedFor = null;
-    this.isolationLoad = null;
-    this.freshConversation.set(null);
-    this.newSessionIsolationAvailable.set(false);
-    this.newSessionIsolate.set(false);
-    this.newSessionIsolationError.set(null);
+    const fresh = this.unstarted.has(sessionId) ? sessionId : null;
+    if (this.freshConversation() !== fresh) this.showFreshConversation(fresh);
     this.addTab({ sessionId, title: resolvedTitle });
     if (changed) {
       this.chat.reset();
@@ -1938,6 +1981,7 @@ export class WorkspaceService {
    * first message is sent under the id the panel already works with. Nothing is saved.
    */
   private startDraft(workspaceId: string): void {
+    this.abandonFirstMessage();
     const sessionId = this.drafts.get(workspaceId) ?? freshSessionId();
     if (!this.drafts.has(workspaceId)) this.untouched.add(sessionId);
     this.drafts.set(workspaceId, sessionId);
@@ -2033,6 +2077,7 @@ export class WorkspaceService {
       void getNgxToast().error(
         this.translate.instant('harness.workspace.route.unknownWorkspace', { id: workspaceId })
       );
+      this.abandonFirstMessage();
       this.activeWorkspaceId.set(null);
       this.activeSessionId.set(null);
       this.chat.reset();
@@ -2072,10 +2117,15 @@ export class WorkspaceService {
   private async navigateToRoute(workspaceId: string | null, sessionId: string | null): Promise<void> {
     if (!workspaceId) return;
     const current = this.routeSelection();
-    if (current.workspaceId === workspaceId && current.sessionId === sessionId) return;
+    const here = current.workspaceId === workspaceId && current.sessionId === sessionId;
+    // A navigation still running would leave this address when it ends: go over it.
+    if (here && !this.router.currentNavigation()) return;
     const queryParams: Record<string, string> = {};
     if (sessionId) queryParams['sessionId'] = sessionId;
-    await this.router.navigate(['/workspace', workspaceId], { queryParams });
+    await this.router.navigate(['/workspace', workspaceId], {
+      queryParams,
+      ...(here ? { onSameUrlNavigation: 'reload' as const } : {}),
+    });
   }
 
   // FUTURE SPLIT -> WorkspaceSessionsService: durable transcript loading into the chat

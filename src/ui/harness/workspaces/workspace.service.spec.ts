@@ -721,7 +721,7 @@ describe('WorkspaceService fork and rewind', () => {
       discard: vi.fn(),
       ...over,
     });
-
+    const privateDrafts = () => (service as unknown as { drafts: Map<string, string> }).drafts;
     it('keeps a new conversation in its workspace when a slash command comes first', async () => {
       const provider = provided();
       const { sent, dispose } = setup(provider);
@@ -733,6 +733,198 @@ describe('WorkspaceService fork and rewind', () => {
         await service.sendMessage('plain');
         expect(provider.isolate).not.toHaveBeenCalled();
         expect(sent).toEqual([['plain', 'ws-1', id]]);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('frees the composer when the conversation is left while git never answers, and sends in the other one', async () => {
+      const info = deferred<{ available: boolean; defaultEnabled: boolean }>();
+      const inspect = vi.fn(() => info.promise);
+      const { sent, dispose } = setup(provided({ inspect }));
+      try {
+        await service.newSession();
+        TestBed.tick();
+        const fresh = service.activeSessionId()!;
+        const first = service.sendMessage('first').catch((error: Error) => error.message);
+        expect(service.newSessionIsolating()).toBe(true);
+        await service.openSession('child', 'Child', 'ws-1');
+        expect(service.newSessionIsolating()).toBe(false);
+        await vi.waitFor(async () => {
+          await service.sendMessage('for child');
+          expect(sent[0]).toEqual(['for child', 'ws-1', 'child']);
+        });
+        expect(service.queued()).toEqual([]);
+
+        // Back in the first one, the send that was given up is not sent when git answers late.
+        api.history.mockResolvedValue([]);
+        await service.openSession(fresh, '', 'ws-1');
+        expect(service.newSessionIsolating()).toBe(false);
+        inspect.mockResolvedValue({ available: true, defaultEnabled: false });
+        TestBed.tick();
+        await ready();
+        await service.sendMessage('again');
+        expect(service.queued()).toEqual([]);
+        expect(sent.at(-1)).toEqual(['again', 'ws-1', fresh]);
+        const count = sent.length;
+        info.resolve({ available: true, defaultEnabled: false });
+        await expect(first).resolves.toBe('harness.workspace.composer.conversationChanged');
+        expect(sent).toHaveLength(count);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('does not show the failure of a worktree in the conversation opened meanwhile', async () => {
+      let refuse!: (reason: Error) => void;
+      const { dispose } = setup(provided({ isolate: vi.fn(() => new Promise((_, reject) => (refuse = reject))) }));
+      try {
+        await service.newSession();
+        TestBed.tick();
+        await ready();
+        const first = service.sendMessage('first').catch((error: Error) => error.message);
+        await vi.waitFor(() => expect(refuse).toBeTypeOf('function'));
+        await service.selectWorkspace('ws-3');
+        refuse(new Error('no disk space'));
+        await expect(first).resolves.toBe('harness.workspace.composer.conversationChanged');
+        expect(service.newSessionIsolationError()).toBeNull();
+      } finally {
+        dispose();
+      }
+    });
+
+    it('gives a message held by a mode write only to its own conversation', async () => {
+      const { sent, dispose } = setup(provided({ inspect: vi.fn(async () => ({ available: false, defaultEnabled: false })) }));
+      try {
+        const write = deferred<{ mode: string; enforced: boolean }>();
+        api.selectSessionPermission.mockReturnValue(write.promise);
+        service.selectApprovalMode('agent');
+        const held = service.sendMessage('for source').catch((error: Error) => error.message);
+        await new Promise((resolve) => setTimeout(resolve));
+        const opening = service.openSession('child', 'Child', 'ws-1');
+        expect(service.activeSessionId()).toBe('child');
+        write.resolve({ mode: 'agent', enforced: true });
+        await expect(held).resolves.toBe('harness.workspace.composer.conversationChanged');
+        await opening;
+        expect(sent).toEqual([]);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('goes back to the workspace and its draft before a move that failed is discarded', async () => {
+      const active: (string | null)[] = [];
+      const provider = provided({ discard: vi.fn(() => void active.push(service.activeWorkspaceId())) });
+      const { sent, dispose } = setup(provider);
+      try {
+        await service.selectWorkspace('ws-3');
+        TestBed.tick();
+        await ready();
+        const draft = service.draftSessionId();
+        const insert = TestBed.inject(DcfHarnessComposerInsertService);
+        navigate.mockRejectedValueOnce(new Error('no route'));
+        await expect(service.sendMessage('first')).rejects.toThrow('no route');
+        expect(provider.discard).toHaveBeenCalledWith('ws-2');
+        expect(active).toEqual(['ws-3']);
+        expect(service.activeWorkspaceId()).toBe('ws-3');
+        expect(service.draftSessionId()).toBe(draft);
+        expect(insert.draftScope()).toBe('ws-3');
+        expect(privateDrafts().get('ws-3')).toBe(draft);
+        expect(privateDrafts().has('ws-2')).toBe(false);
+        expect(service.newSessionIsolationError()).toBe('no route');
+        expect(sent).toEqual([]);
+      } finally {
+        dispose();
+      }
+    });
+
+    it.each(['ws-1', 'ws-3'])('finds the draft again when %s is opened while the worktree page opens', async (next) => {
+      const provider = provided();
+      const { sent, dispose } = setup(provider);
+      try {
+        await service.selectWorkspace('ws-3');
+        TestBed.tick();
+        await ready();
+        const draft = service.draftSessionId();
+        const route = deferred<boolean>();
+        navigate.mockReturnValueOnce(route.promise);
+        const first = service.sendMessage('written').catch((error: Error) => error.message);
+        await vi.waitFor(() => expect(service.activeWorkspaceId()).toBe('ws-2'));
+        await service.selectWorkspace(next);
+        route.resolve(true);
+        await expect(first).resolves.toBe('harness.workspace.composer.conversationChanged');
+        await service.selectWorkspace('ws-3');
+        expect(service.draftSessionId()).toBe(draft);
+        expect(provider.discard).toHaveBeenCalledWith('ws-2');
+        expect(sent).toEqual([]);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('leaves the draft of the workspace alone when a conversation with a tab moves to a worktree', async () => {
+      const { dispose } = setup(provided());
+      try {
+        await service.selectWorkspace('ws-3');
+        const draft = service.draftSessionId();
+        await service.newSession();
+        TestBed.tick();
+        await ready();
+        await service.sendMessage('first');
+        const started = service.activeSessionId();
+        await service.selectWorkspace('ws-3');
+        expect(service.draftSessionId()).toBe(draft);
+        await service.selectWorkspace('ws-2');
+        expect(service.draftSessionId()).not.toBe(started);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('keeps the hand-made choice of a new conversation when the user comes back to its tab', async () => {
+      const provider = provided({ inspect: vi.fn(async () => ({ available: true, defaultEnabled: false })) });
+      const { sent, dispose } = setup(provider);
+      try {
+        await service.newSession();
+        TestBed.tick();
+        await ready();
+        service.setNewSessionIsolate(true);
+        const id = service.activeSessionId()!;
+        await service.openSession('source', 'Conversation', 'ws-1');
+        expect(service.newSessionIsolationAvailable()).toBe(false);
+        api.history.mockResolvedValue([]);
+        await service.openSession(id, '', 'ws-1');
+        TestBed.tick();
+        await ready();
+        expect(service.newSessionIsolate()).toBe(true);
+        await vi.waitFor(() => expect(service.transcriptLoading()).toBe(false));
+        await service.sendMessage('first');
+        expect(sent).toEqual([['first', 'ws-2', id]]);
+
+        // Once it has started, coming back offers no choice any more.
+        await service.openSession('source', 'Conversation', 'ws-1');
+        await service.openSession(id, '', 'ws-2');
+        TestBed.tick();
+        expect(service.newSessionIsolationAvailable()).toBe(false);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('goes over a navigation still running when the user returns to the address on screen', async () => {
+      const { dispose } = setup(provided());
+      const router = TestBed.inject(Router);
+      try {
+        service.activeWorkspaceId.set('ws-2');
+        vi.spyOn(service as unknown as { routeSelection(): unknown }, 'routeSelection').mockReturnValue({ workspaceId: 'ws-3', sessionId: null });
+        const running = vi.fn(() => null as unknown);
+        Object.defineProperty(router, 'currentNavigation', { value: running, configurable: true });
+        await service.selectWorkspace('ws-3');
+        expect(navigate).not.toHaveBeenCalled();
+        service.activeWorkspaceId.set('ws-2');
+        running.mockReturnValue({ id: 2 });
+        await service.selectWorkspace('ws-3');
+        expect(navigate).toHaveBeenCalledWith(['/workspace', 'ws-3'], { queryParams: {}, onSameUrlNavigation: 'reload' });
       } finally {
         dispose();
       }
