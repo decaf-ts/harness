@@ -7,7 +7,7 @@ import {
   Service,
   type ModelService as ModelServiceType,
 } from "@decaf-ts/core";
-import { FilesystemAdapter } from "@decaf-ts/core/fs";
+import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persistence/HarnessFilesystemAdapter";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import "../../../../src/backend/core/workflow/WorkflowService";
@@ -82,7 +82,7 @@ export async function bootWorkflowUnit(options: {
   const alias = options.alias ?? `harness-workflow-cas-${randomUUID()}`;
   const adapter =
     options.adapter === "fs"
-      ? new FilesystemAdapter(
+      ? new HarnessFilesystemAdapter(
           { user: "harness", rootDir: options.root, watch: false },
           alias
         )

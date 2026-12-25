@@ -104,7 +104,7 @@ function versionConflict(
  * a match. This keeps the whole harness change outside `@decaf-ts/core`:
  * - The **filesystem** adapter is detected by its `recordPath`/`writeRecord`
  *   members; the record is re-read **from disk** (not the debounced in-process
- *   cache) under the adapter's cross-process `FilesystemMultiLock`, so two OS
+ *   cache) under the cross-process table lock of the adapter, so two OS
  *   processes sharing one persistence root cannot both win — the loser reads the
  *   winner's committed version and receives a {@link ConflictError} (409).
  * - The **RAM** adapter is detected by its in-process table `client`/`lock`; the

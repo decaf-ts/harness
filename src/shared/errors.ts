@@ -30,9 +30,10 @@ export class HarnessError extends InternalError {
 
 /**
  * @description Error (503) raised when a persistence table lock stays held past the wait limit
- * @summary A live harness server of the same persistence data root held the
- * table lock without releasing it within the fixed wait window; the write fails
- * instead of hanging forever.
+ * @summary The same lock file stayed for the whole wait window and its owner is
+ * not proven dead (a stuck server, another host or container, or a file that
+ * names no owner). The write fails instead of hanging forever; the message names
+ * the file and says when it is safe to delete it by hand.
  * @class PersistenceLockTimeoutError
  * @category Errors
  * @example

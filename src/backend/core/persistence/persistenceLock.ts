@@ -1,24 +1,25 @@
-import { randomUUID } from "node:crypto";
-import { open, readdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { link, lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { performance } from "node:perf_hooks";
+import { setTimeout as delay } from "node:timers/promises";
 import { Logging } from "@decaf-ts/logging";
 import { Lock, MultiLock } from "@decaf-ts/transactional-decorators";
 import { PersistenceLockTimeoutError } from "../../../shared/errors";
 import {
-  otherServerPeers,
-  registerServerPresence,
-  unregisterServerPresence,
-  type ServerPeers,
-} from "./serverPresence";
+  newLockOwner,
+  ownerState,
+  parseLockOwner,
+  type LockOwner,
+} from "./lockOwner";
 
 const log = Logging.for("HarnessPersistenceLock");
 
 /**
- * Maximum time a writer waits for a table lock held by another live server
+ * Time one and the same lock file may block the writers of a table
  * @summary One adapter write holds the lock for milliseconds. Five seconds
- * without the file being released means the holder is stuck; failing with a
- * clear error keeps the request from hanging forever. Fixed on purpose: a
- * setting would let a deployment hide a stuck server.
+ * with the same holder means it is stuck; failing with a clear error keeps the
+ * request from hanging forever. Fixed on purpose: a setting would let a
+ * deployment hide a stuck server.
  * @const PERSISTENCE_LOCK_WAIT_MS
  * @category Persistence
  */
@@ -26,177 +27,192 @@ export const PERSISTENCE_LOCK_WAIT_MS = 5_000;
 
 const LOCK_RETRY_MS = 25;
 
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** A lock file as found: `id` tells one lock from the next at the same path. */
+interface FoundLock {
+  id: string;
+  owner?: LockOwner;
+}
+
+/** Read a lock file; `undefined` only when there is none. */
+async function readLock(path: string): Promise<FoundLock | undefined> {
+  try {
+    const { ino, mtimeNs } = await lstat(path, { bigint: true });
+    const owner = parseLockOwner(await readFile(path, "utf8").catch(() => ""));
+    return { id: owner?.token ?? `${ino}:${mtimeNs}`, owner };
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
 
 /**
- * @description Per-table filesystem lock that can reclaim locks of dead servers
- * @summary Mirrors the library lock file protocol (`O_EXCL` create, unlink on
- * release) but decides whether an existing lock is a leftover from the live
- * server records of the same data root. A lock is removed only when no other
- * live server of the root exists; another host or an unverifiable record keeps
- * it in place. Waiting past {@link PERSISTENCE_LOCK_WAIT_MS} raises
- * {@link PersistenceLockTimeoutError}.
+ * Create a lock file with its owner inside, in one step: the record is written
+ * beside it and hard linked into place, which fails when the lock exists.
+ */
+async function createLock(path: string, owner: LockOwner): Promise<boolean> {
+  const temp = `${path}.${owner.token}.tmp`;
+  try {
+    await writeFile(temp, JSON.stringify(owner), { flag: "wx" });
+    await link(temp, path);
+    return true;
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    // A network file system can create the link and still answer EEXIST.
+    return (await readLock(path))?.owner?.token === owner.token;
+  } finally {
+    await rm(temp, { force: true });
+  }
+}
+
+/** Remove a lock file, only while it still carries the given token. */
+async function removeOwnLock(path: string, token: string): Promise<void> {
+  try {
+    const found = await readLock(path);
+    if (found?.owner?.token === token) await rm(path, { force: true });
+    else log.warn(`Persistence lock "${path}" was no longer ours at release`);
+  } catch (error: unknown) {
+    log.warn(`Could not release persistence lock "${path}": ${String(error)}`);
+  }
+}
+
+/**
+ * Remove a lock whose owner is proven dead. The removal runs under an exclusive
+ * claim, and the owner is read and judged again under it, so a lock that another
+ * waiter took meanwhile is never removed. The claim is a lock file with an owner
+ * too: one left by a dead process is removed by this same rule.
+ */
+async function removeDeadLock(path: string): Promise<boolean> {
+  const isDead = async (owner?: LockOwner): Promise<boolean> =>
+    !!owner && (await ownerState(owner)) === "dead";
+  if (!(await isDead((await readLock(path))?.owner))) return false;
+  const claim = `${path}.claim`;
+  const claimant = await newLockOwner();
+  if (!(await createLock(claim, claimant))) {
+    await removeDeadLock(claim);
+    return false;
+  }
+  try {
+    const current = (await readLock(path))?.owner;
+    if (!(await isDead(current))) return false;
+    await rm(path, { force: true });
+    log.info(`Removed persistence lock "${path}" of a dead server`, {
+      pid: current?.pid,
+    });
+    return true;
+  } finally {
+    await removeOwnLock(claim, claimant.token);
+  }
+}
+
+/**
+ * @description Lock of one table, across the processes of a data root
+ * @summary Writers of this process queue in memory, without a limit. The first
+ * of them takes the lock file, which carries its owner (see {@link LockOwner}).
+ * A lock is removed only when its owner is proven dead; in any doubt it stays.
+ * The time limit of a writer counts from its arrival, or from the moment this
+ * process first saw that lock file when that is later: the writers queued behind
+ * a stuck file do not wait one after the other, and the time spent behind healthy
+ * writers of this process does not count.
  * @class PersistenceTableLock
  * @category Persistence
  */
 class PersistenceTableLock extends Lock {
-  private held = false;
+  private token?: string;
+  private blocked?: { by: string; since: number };
 
   constructor(
     private readonly path: string,
-    private readonly name: string,
-    private readonly owner: HarnessPersistenceLock
+    private readonly name: string
   ) {
     super();
   }
 
   /**
-   * @description Queue behind in-process writers and take the cross-process lock file
+   * @description Queue behind the writers of this process and take the lock file
    * @param {...any} args - contextual arguments forwarded to the local queue.
-   * @return {Promise<void>} resolves once the lock file is created.
-   * @throws {PersistenceLockTimeoutError} when a live peer keeps the lock past the wait limit.
+   * @return {Promise<void>} resolves once the lock file is ours.
+   * @throws {PersistenceLockTimeoutError} when the same lock file stays past the limit.
    */
   override async acquire(...args: any[]): Promise<void> {
+    const arrived = performance.now();
     await super.acquire(...args);
     try {
-      await this.takeLock();
-    } catch (error) {
+      this.token = await this.takeLock(arrived);
+    } catch (error: unknown) {
       super.release();
       throw error;
     }
   }
 
   /**
-   * @description Remove the lock file and hand the local queue to the next writer
+   * @description Remove the lock file, when still ours, and call the next writer
    * @param {...any} args - contextual arguments forwarded to the local queue.
    * @return {void}
    */
   override release(...args: any[]): void {
-    void this.releaseLockFile().finally(() => super.release(...args));
+    const token = this.token;
+    this.token = undefined;
+    void (token ? removeOwnLock(this.path, token) : Promise.resolve()).finally(
+      () => super.release(...args)
+    );
   }
 
-  private async takeLock(): Promise<void> {
-    const deadline = Date.now() + PERSISTENCE_LOCK_WAIT_MS;
-    let warnedForeign = false;
+  private async takeLock(arrived: number): Promise<string> {
+    await mkdir(dirname(this.path), { recursive: true });
+    let aliveId: string | undefined;
     for (;;) {
-      await this.owner.ensurePresent();
-      try {
-        const handle = await open(this.path, "wx");
-        await handle.close();
-        this.held = true;
-        return;
-      } catch (error: unknown) {
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code !== "EEXIST") throw error;
+      const found = await readLock(this.path);
+      if (!found) {
+        const owner = await newLockOwner();
+        if (!(await createLock(this.path, owner))) continue;
+        this.blocked = undefined;
+        return owner.token;
       }
-      const peers = await this.owner.peers();
-      if (peers.live.length === 0 && peers.foreign.length === 0) {
-        // No other live server of this data root exists, so no one can be
-        // holding the lock: the file is a leftover of a stopped server.
-        await rm(this.path, { force: true });
-        continue;
+      const state = found.owner
+        ? await ownerState(found.owner, found.id === aliveId)
+        : "unknown";
+      if (state === "alive") aliveId = found.id;
+      if (state === "dead" && (await removeDeadLock(this.path))) continue;
+      // A holder that dies gives its lock a new limit: it is about to go.
+      const by = `${found.id} ${state}`;
+      if (this.blocked?.by !== by) {
+        this.blocked = { by, since: performance.now() };
       }
-      if (peers.foreign.length && !warnedForeign) {
-        warnedForeign = true;
-        log.warn(
-          `Keeping persistence lock "${this.path}" in doubt: another server of this data root is on another host or cannot be verified`,
-          {
-            peers: peers.foreign.map((peer) => ({
-              pid: peer.pid,
-              host: peer.host,
-            })),
-          }
-        );
-      }
-      if (Date.now() >= deadline) {
-        log.warn(
-          `Persistence lock "${this.path}" was not released within ${PERSISTENCE_LOCK_WAIT_MS}ms`,
-          {
-            peers: [...peers.live, ...peers.foreign].map((peer) => ({
-              pid: peer.pid,
-              host: peer.host,
-            })),
-          }
-        );
-        throw new PersistenceLockTimeoutError(
-          `Timed out after ${PERSISTENCE_LOCK_WAIT_MS}ms waiting for persistence lock "${this.name}" at ${this.path}: another live harness server uses this data root and has not released it`
-        );
+      const since = Math.max(this.blocked.since, arrived);
+      if (performance.now() - since >= PERSISTENCE_LOCK_WAIT_MS) {
+        throw this.timeout(found.owner, state);
       }
       await delay(LOCK_RETRY_MS);
     }
   }
 
-  private async releaseLockFile(): Promise<void> {
-    if (!this.held) return;
-    this.held = false;
-    await rm(this.path, { force: true }).catch(() => undefined);
+  private timeout(
+    owner: LockOwner | undefined,
+    state: string
+  ): PersistenceLockTimeoutError {
+    const holder = !owner
+      ? "it does not say which server owns it"
+      : `it belongs to process ${owner.pid} on host "${owner.host}" (${state})`;
+    const message =
+      `The persistence lock of "${this.name}" was not released: ${this.path}; ${holder}. ` +
+      "Delete this file, and the one with the same name and .claim if there is one, " +
+      "only when no harness server uses this data folder, on this or any other machine or container";
+    log.warn(message);
+    return new PersistenceLockTimeoutError(message);
   }
 }
 
 /**
- * @description Cross-process lock set of one persistence data root with a live-server registry
- * @summary Replaces the library `FilesystemMultiLock` for harness adapters. Each
- * instance registers its process (pid, process start time, host) in the data
- * root's lock directory, sweeps leftover locks owned by no live server at boot,
- * and lets a waiting writer reclaim a lock once the server that held it died.
+ * @description Table locks of one persistence data root, shared by its servers
+ * @summary Replaces the library `FilesystemMultiLock`, whose lock files name no
+ * owner and are waited for without a limit. Same folder and file names, so a
+ * server with the library lock and one with this lock still exclude each other.
  * @class HarnessPersistenceLock
  * @category Persistence
  */
 export class HarnessPersistenceLock extends MultiLock {
-  private readonly token = randomUUID();
-  private present?: Promise<void>;
-  private stopped = false;
-
   constructor(private readonly lockDir: string) {
     super();
-  }
-
-  /**
-   * @description Register this server in the data root and remove leftover locks of dead servers
-   * @summary Leftover locks are removed only when no other live server of the
-   * root is registered and no server of another host (or an unverifiable
-   * record) exists; otherwise they stay, with a warning.
-   * @return {Promise<void>} resolves once the server is registered and the sweep ran.
-   */
-  async start(): Promise<void> {
-    this.stopped = false;
-    await this.ensurePresent();
-    await this.removeLeftoverLocks();
-  }
-
-  /**
-   * @description Remove this server's live record
-   * @return {Promise<void>} resolves once the record is gone.
-   */
-  async stop(): Promise<void> {
-    this.stopped = true;
-    this.present = undefined;
-    await unregisterServerPresence(this.lockDir, this.token);
-  }
-
-  /**
-   * @description Ensure this server is visible to other processes of the data root
-   * @return {Promise<void>} resolves once the presence record is written.
-   */
-  async ensurePresent(): Promise<void> {
-    if (this.stopped) return;
-    if (!this.present) {
-      this.present = registerServerPresence(this.lockDir, this.token).catch(
-        (error) => {
-          this.present = undefined;
-          throw error;
-        }
-      );
-    }
-    await this.present;
-  }
-
-  /**
-   * @description Other server records found for this data root
-   * @return {Promise<ServerPeers>} live and foreign peers.
-   */
-  async peers(): Promise<ServerPeers> {
-    return otherServerPeers(this.lockDir, this.token);
   }
 
   /**
@@ -205,45 +221,9 @@ export class HarnessPersistenceLock extends MultiLock {
    * @return {Promise<Lock>} the table lock.
    */
   protected override async lockFor(name: string): Promise<Lock> {
-    await this.lock.acquire();
-    try {
-      if (!this.locks[name]) {
-        this.locks[name] = new PersistenceTableLock(
-          join(this.lockDir, `${encodeURIComponent(name)}.lock`),
-          name,
-          this
-        );
-      }
-      return this.locks[name];
-    } finally {
-      this.lock.release();
-    }
-  }
-
-  private async removeLeftoverLocks(): Promise<void> {
-    const peers = await this.peers();
-    if (peers.foreign.length) {
-      log.warn(
-        `Keeping leftover locks in "${this.lockDir}" in doubt: another server of this data root is on another host or cannot be verified`,
-        {
-          peers: peers.foreign.map((peer) => ({
-            pid: peer.pid,
-            host: peer.host,
-          })),
-        }
-      );
-      return;
-    }
-    if (peers.live.length) return;
-    const names = await readdir(this.lockDir).catch(() => [] as string[]);
-    for (const name of names) {
-      if (!name.endsWith(".lock")) continue;
-      await rm(join(this.lockDir, name), { force: true }).catch(
-        () => undefined
-      );
-      log.info(
-        `Removed leftover persistence lock "${name}" in "${this.lockDir}": no live server of this data root remains`
-      );
-    }
+    return (this.locks[name] ??= new PersistenceTableLock(
+      join(this.lockDir, `${encodeURIComponent(name)}.lock`),
+      name
+    ));
   }
 }
