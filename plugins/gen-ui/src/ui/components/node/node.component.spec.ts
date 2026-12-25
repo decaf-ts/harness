@@ -843,6 +843,17 @@ describe('DcfHarnessGenUiNodeComponent table view', () => {
     expect(headers[1]!.getAttribute('aria-sort')).toBe('none');
   });
 
+  it('sorts numbers written with spaces or full-width commas by value', () => {
+    const fixture = mountNode({
+      type: 'table',
+      columns: ['Item', 'Qty'],
+      rows: [['A', '10 000'], ['B', '2 000'], ['C', '900'], ['D', '1，200'], ['E', '1 000 maçãs']],
+    } as unknown as GenuiNode);
+
+    click(fixture, headerButton(fixture, 1));
+    expect(rowNames(fixture)).toEqual(['C', 'D', 'B', 'A', 'E']);
+  });
+
   it('sorts text by the locale and keeps empty cells last both ways', () => {
     const fixture = mountNode({
       type: 'table',

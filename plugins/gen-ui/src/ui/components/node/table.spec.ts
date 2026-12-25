@@ -39,7 +39,27 @@ describe('table cell sorting', () => {
     expect(parseSortableNumber('R$ 0,125', state)).toBe(0.125);
     expect(parseSortableNumber('R$ 1.000', state)).toBe(1000);
     expect(parseSortableNumber('1.000,50 €', state)).toBe(1000.5);
+    expect(parseSortableNumber('10 000', state)).toBe(10000);
+    expect(parseSortableNumber('1 234', state)).toBe(1234);
+    expect(parseSortableNumber('1\u00a0234', state)).toBe(1234);
+    expect(parseSortableNumber('1\u202f234', state)).toBe(1234);
+    expect(parseSortableNumber('1\u2009234', state)).toBe(1234);
+    expect(parseSortableNumber('1，234', state)).toBe(1234);
+    expect(parseSortableNumber('1，234.5', state)).toBe(1234.5);
+    expect(parseSortableNumber('10 000 €', state)).toBe(10000);
+    expect(parseSortableNumber('R$ 1 000,50', state)).toBe(1000.5);
+    expect(parseSortableNumber('12.5 %', state)).toBe(12.5);
+    expect(parseSortableNumber('1.2 k', state)).toBe(1200);
     expect(parseSortableNumber({ $computed: 'total' }, state)).toBe(5);
+  });
+
+  it('keeps real text with a space out of the numbers', () => {
+    const state = stateWith();
+
+    expect(parseSortableNumber('10 000 maçãs', state)).toBeNaN();
+    expect(parseSortableNumber('2026-12-25', state)).toBeNaN();
+    expect(parseSortableNumber('R$ 10 total', state)).toBeNaN();
+    expect(parseSortableNumber('1 000,50 € ao mês', state)).toBeNaN();
   });
 
   it('returns NaN for text, blank cells and missing values', () => {
@@ -74,6 +94,8 @@ describe('table cell sorting', () => {
     expect(order(['R$ 1.000', 'R$ 200', '$20'])).toEqual(['$20', 'R$ 200', 'R$ 1.000']);
     expect(order(['$0.250', '$0.125'])).toEqual(['$0.125', '$0.250']);
     expect(order(['€1,000.50', '€200'])).toEqual(['€200', '€1,000.50']);
+    expect(order(['10 000', '2 000', '900'])).toEqual(['900', '2 000', '10 000']);
+    expect(order(['1，200', '900', '10，000'])).toEqual(['900', '1，200', '10，000']);
   });
 
   it('keeps numbers before text, compares text by the locale, and puts empty cells last both ways', () => {

@@ -49,9 +49,11 @@ export type TableCellState = Pick<GenuiBlockState, 'numericCell' | 'resolveCell'
 
 /**
  * @description Read a table cell as a sortable number
- * @summary Plain numbers, `1,234`, `1.2k`/`3M`/`2b`, `3.5万`/`2亿`, `0.3%` and money cells are
- * read by value; money goes through {@link GenuiBlockState.numericCell} so the table and its total
- * share one reader. Text, empty cells and missing values return `NaN`.
+ * @summary Plain numbers, `1,234`, `1 234` (spaces, no-break spaces and full-width commas are
+ * stripped before the reader; an ASCII comma stays, so money keeps its decimal comma), `1.2k`/`3M`/`2b`,
+ * `3.5万`/`2亿`, `0.3%` and money cells are read by value; money goes through
+ * {@link GenuiBlockState.numericCell} so the table and its total share one reader. Text, empty
+ * cells and missing values return `NaN`.
  * @param {unknown} cell The cell value.
  * @param {TableCellState} state The block state cell readers.
  * @return {number} The numeric value, or `NaN`.
@@ -76,7 +78,7 @@ export function parseSortableNumber(cell: unknown, state: Pick<TableCellState, '
       text = text.slice(0, -1).trim();
     }
   }
-  const value = state.numericCell(text);
+  const value = state.numericCell(text.replace(/[，\s]/g, ''));
   return value === undefined ? Number.NaN : value * multiplier;
 }
 

@@ -82,10 +82,12 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 - **Table sort:** every header cell holds a real `<button type="button">`; a click cycles
   ascending, descending, then none, and the `<th>` carries `aria-sort` (`ascending`, `descending` or
   `none`) for the active sort, with `▲` / `▼` on the sorted header and an idle marker otherwise.
-  Numbers compare by value (`1,234`, `1.2k`, `3M`, `2b`, `3.5万`, `2亿`, `0.3%`, money and computed
-  cells; money goes through `numericCell` / `moneyCell`, one reader), text compares through the
-  component locale (`locale` input, else the GenUI service locale), and empty cells always sort
-  last in both directions. Numbers come before text; equal values keep their order.
+  Numbers compare by value (`1,234`, `1 234` (spaces, no-break spaces and full-width commas are
+  stripped before the reader; an ASCII comma stays so money keeps its decimal comma), `1.2k`, `3M`,
+  `2b`, `3.5万`, `2亿`, `0.3%`, money and computed cells; money goes through `numericCell` /
+  `moneyCell`, one reader), text compares through the component locale (`locale` input, else the
+  GenUI service locale), and empty cells always sort last in both directions. Numbers come before
+  text; equal values keep their order.
 - **Table `sortField`:** names a column (the `select`/`input` field value, else its preset) sorted
   ascending when no header was clicked; a click on a header wins over it, and clearing the click
   cycle returns to the `sortField` column.
