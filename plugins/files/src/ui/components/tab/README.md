@@ -42,8 +42,8 @@ carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
 | Member | Kind | Contract |
 | --- | --- | --- |
 | `workspaceId` | input, default `null` | Registered workspace whose files are shown. A change aborts requests, closes the stream, clears the tree/search/file view and lists the root of the new workspace; `null` renders the pick-a-workspace line without requests. |
-| `workspacePath` | input, default `""` | Absolute workspace root shown in the header (`title` holds the full path), used to build the absolute path for `Copy path`, and the search-preferences storage key. |
-| `defaultEditor` | input, default `null` | Discovered default editor id; `Open in <app>` prefers it when discovered and otherwise falls back to the discovered file manager. |
+| `workspacePath` | input, default `""` | Absolute workspace root; the root row shows its folder name with the full path in its `title`, `Copy path` builds the absolute path from it, and it keys the search preferences. |
+| `defaultEditor` | input, default `null` | Discovered default editor id kept for the right-panel host binding; the row menu lists every discovered application, the default editor included. |
 | `focusRequest` | input, default `null` | A new value (number or string) opens the search bar and focuses the field after the render, including on mount. |
 | `fileSelected` | output | Emits the activated `WorkspaceFilesListEntry` when a file opens. |
 
@@ -76,8 +76,10 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
   `FS_NOT_FOUND`, `FS_PATH_ESCAPE`, `FS_NOT_DIRECTORY`, or any other error);
   a failed re-list keeps drawing its previous entries. Nested levels indent by
   22 px, rows use `5px 10px` padding, a 6 px icon-label gap and an ellipsis
-  label, and the current file carries `aria-current="true"` and the active
-  fill.
+  label with the full name in the row `title`, the `@` chat action stays
+  visible, and the tree and search results scroll vertically only (long or
+  deep names never scroll sideways). The current file carries
+  `aria-current="true"` and the active fill.
 - **Search:** the trimmed query calls `search` with enabled exclusion rules,
   `hidden` and `gitignore`; a new query or preference change aborts the prior
   request; results render as a pruned fully expanded tree with `<mark>`
@@ -137,9 +139,9 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
 
 Static testids only; no dynamic testid or generated id:
 
-- `workspace-files` (root), `workspace-files-header`, `workspace-files-path`,
+- `workspace-files` (root), `workspace-files-header`,
   `workspace-files-reload`, `workspace-files-search-toggle`,
-  `workspace-files-opener`, `workspace-files-search`,
+  `workspace-files-search`,
   `workspace-files-search-settings-toggle`, `workspace-files-search-settings`,
   `workspace-files-settings-close`, `workspace-files-rule-input`,
   `workspace-files-rule-add`, `workspace-files-rule-error`,
@@ -190,8 +192,11 @@ panel-title keys stay `harness.workspace.rightPanel.files.*`.
 - **Late answers:** every request is tied to its workspace and abort signal; an
   answer of an earlier workspace, query or listing draws nothing.
 - **`ngx-decaf-button` aria inputs:** `ariaExpanded`/`ariaPressed` land on the
-  inner button; `data-path`, `data-testid` and `aria-current` intentionally sit
-  on the host to identify the row.
+  inner button; `data-path`, `data-testid`, `title` and `aria-current`
+  intentionally sit on the host to identify the row. The host also carries
+  `theme.rowHost` (`flex min-w-0 flex-1 overflow-hidden`): without a
+  shrinkable host the button keeps its long label width and the tree gains a
+  horizontal scrollbar.
 - **jsdom has no layout and no `ResizeObserver`:** stub `ResizeObserver` in
   specs and leave geometry to the live walk. In the app the host must fill the
   right-panel tabpanel (`:host { width: 100%; height: 100%; min-height: 0 }`),

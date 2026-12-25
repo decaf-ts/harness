@@ -1414,6 +1414,45 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     fixture.destroy();
   });
 
+  it("C63 tree rows carry their full name and never scroll sideways", async () => {
+    const longName =
+      "a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts";
+    entriesFixture(transport, {
+      ".": [dir("deep"), entry(longName)],
+      deep: [dir("inner", "deep/inner")],
+      "deep/inner": [entry(longName, "file", `deep/inner/${longName}`)],
+    });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
+    await flush(fixture);
+    rowButton(fixture, "deep")?.click();
+    await flush(fixture);
+    rowButton(fixture, "deep/inner")?.click();
+    await flush(fixture);
+    expect(rowHost(fixture, longName)?.getAttribute("title")).toBe(longName);
+    expect(rowHost(fixture, `deep/inner/${longName}`)?.getAttribute("title")).toBe(longName);
+    expect(byTestId(fixture, "workspace-files-list")?.className).toContain("overflow-x-hidden");
+    expect(byTestId(fixture, "workspace-files-list")?.className).toContain("min-w-0");
+    transport.search.mockResolvedValue({
+      query: "long",
+      matches: [{ path: longName, type: "file" }],
+      count: 1,
+      truncated: false,
+      incomplete: false,
+    });
+    const input = rootOf(fixture).querySelector<HTMLInputElement>(
+      '[data-testid="workspace-files-search"] input'
+    )!;
+    input.value = "long";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, "workspace-files-search-results")).not.toBeNull();
+    });
+    expect(rowHost(fixture, longName)?.getAttribute("title")).toBe(longName);
+    expect(byTestId(fixture, "workspace-files-search-results")?.className).toContain("overflow-x-hidden");
+    fixture.destroy();
+  });
+
   it("C26 menus drop the applications when open-with is disabled", async () => {
     transport.apps.mockRejectedValue(new WorkspaceFilesRequestError("off", 404));
     const fixture = await openMount();

@@ -50,6 +50,7 @@ export interface IHarnessWorkspaceFilesTabTheme {
   readonly copied: string;
   readonly chatButton: string;
   readonly rowWrap: string;
+  readonly rowHost: string;
   readonly menuDanger: string;
   readonly fileActions: string;
   readonly pagedBar: string;
@@ -118,14 +119,14 @@ export const harnessWorkspaceFilesTabTheme = {
     'inline-flex cursor-pointer items-center justify-center self-start rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-1 text-[length:calc(var(--dcf-font-size)*12.16/14)] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:border-[var(--dcf-harness-color-border)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
   body: 'relative flex min-h-0 flex-1 overflow-hidden',
   treePane:
-    'flex min-h-0 flex-col border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] dark:border-[var(--dcf-harness-color-border)] dark:bg-[var(--dcf-harness-bg)]',
+    'flex min-h-0 min-w-0 flex-col border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] dark:border-[var(--dcf-harness-color-border)] dark:bg-[var(--dcf-harness-bg)]',
   treePaneAlone: 'relative min-w-0 flex-1',
   treePaneSide: 'relative order-last flex-none border-l',
   treePaneCover: 'absolute inset-0 z-20',
   treeToolbar: 'flex shrink-0 items-center justify-end gap-1 px-2 py-1',
   state:
     'm-0 px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
-  searchResults: 'flex min-h-0 flex-1 flex-col overflow-auto',
+  searchResults: 'flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto',
   resultsLine:
     'm-0 px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*12.48/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
   stateError:
@@ -135,16 +136,17 @@ export const harnessWorkspaceFilesTabTheme = {
   searchEmpty: 'flex flex-col gap-1',
   filterHint:
     'm-0 flex items-center gap-1 px-[10px] py-[5px] text-[length:calc(var(--dcf-font-size)*12.16/14)] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
-  treeList: 'm-0 flex min-h-0 flex-1 list-none flex-col gap-[1px] overflow-auto p-0',
-  treeSublist: 'm-0 list-none p-0',
+  treeList: 'm-0 flex min-h-0 min-w-0 flex-1 list-none flex-col gap-[1px] overflow-x-hidden overflow-y-auto p-0',
+  treeSublist: 'm-0 min-w-0 list-none p-0',
   sortMenuHost: 'absolute right-2 top-10 z-30',
   invisible: 'invisible',
   srOnly: 'sr-only',
-  rootRow: 'group flex h-7 min-w-0 shrink-0 items-center gap-1.5 pr-2 pl-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100',
+  rootRow: 'group flex h-7 w-full min-w-0 shrink-0 items-center gap-1.5 pr-2 pl-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100',
   chevron: 'inline-flex w-3 shrink-0 items-center justify-center',
   chevronOpen: 'rotate-90',
   alertText: 'min-w-0 flex-1',
   rowWrap: 'group flex min-w-0 items-center hover:bg-[var(--dcf-harness-interactive-hover)]',
+  rowHost: 'flex min-w-0 flex-1 overflow-hidden [&>div]:flex [&>div]:min-w-0 [&>div]:w-full',
   nameRow: 'flex min-h-7 flex-wrap items-center gap-1 pr-2 pl-[calc(var(--dcf-files-level,0)*22px+6px)]',
   nameField:
     'min-w-0 flex-1 rounded border border-[var(--dcf-harness-alias-border-focus)] bg-[var(--dcf-harness-bg)] px-1 py-0.5 text-sm text-gray-900 dark:text-gray-100',
@@ -161,7 +163,7 @@ export const harnessWorkspaceFilesTabTheme = {
   appButton:
     'flex min-h-7 min-w-0 flex-1 cursor-pointer items-center truncate rounded border-0 bg-transparent px-2 text-left text-sm text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] dark:text-[var(--dcf-harness-fg)]',
   linkMark: 'ml-auto shrink-0 text-gray-500 dark:text-gray-400',
-  treeItem: 'm-0 p-0',
+  treeItem: 'm-0 min-w-0 p-0',
   row: 'text-sm flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent pr-2 pl-[calc(var(--dcf-files-level,0)*22px+6px)] text-left font-[inherit] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
   rowActive:
     'bg-[var(--dcf-harness-interactive-active)] dark:bg-[var(--dcf-harness-interactive-active)]',

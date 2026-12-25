@@ -2,6 +2,7 @@ import { HarnessWorkspaceFilesTab } from './tab.component';
 
 import stories, {
   DarkMode,
+  DeepNames,
   Default,
   DirectoryNavigation,
   Empty,
@@ -24,6 +25,7 @@ describe('harness-workspace-files-tab.stories — Storybook contract', () => {
     expect(Loading).toBeDefined();
     expect(ErrorStory).toBeDefined();
     expect(Empty).toBeDefined();
+    expect(DeepNames).toBeDefined();
     expect(DarkMode).toBeDefined();
   });
 

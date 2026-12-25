@@ -8,8 +8,9 @@ import { directoryResult } from '../../../../../../src/ui/harness/testing/harnes
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
 import { createHarnessStoryApi } from '@harness/stories/harness-story-data';
-import type { HarnessUiApi } from '@harness/ui';
+import type { HarnessUiApi, WorkspaceDirectoryEntry } from '@harness/ui';
 import { WORKSPACE_FILES_TRANSPORT } from '../../transport/workspace.transport';
+import { WORKSPACE_FILES_CHAT } from '../../transport/chat';
 import { WORKSPACE_FILES_EXTRAS } from '../../transport/extras.transport';
 import { WorkspaceFilesRequestError } from '../../../shared/workspace-files';
 
@@ -22,7 +23,17 @@ import { WorkspaceFilesRequestError } from '../../../shared/workspace-files';
  */
 
 /** Providers of the files tab transport and extras, backed by the story fixtures. */
-function workspaceProviders(overrides: Partial<HarnessUiApi> = {}) {
+function workspaceProviders(
+  overrides: Partial<HarnessUiApi> = {},
+  apps: readonly { id: string; name: string; kind: string; icon: null }[] = [],
+  search?: (workspaceId: string, query: { query: string }) => Promise<{
+    query: string;
+    matches: { path: string; type: 'file' | 'directory' }[];
+    count: number;
+    truncated: boolean;
+    incomplete: boolean;
+  }>
+) {
   const api = createHarnessStoryApi(overrides);
   const list = async (workspaceId: string, path: string) => {
     const result = await firstValueFrom(api.workspaceFiles(workspaceId, { path }));
@@ -43,17 +54,19 @@ function workspaceProviders(overrides: Partial<HarnessUiApi> = {}) {
         }
         signal?.addEventListener('abort', () => resolve(), { once: true });
       }),
-    apps: async () => ({ apps: [] }),
+    apps: async () => ({ apps }),
     settings: async () => ({ pinnedApps: [] }),
     blob: async () => new Blob(),
     download: async () => new Blob(),
-    search: async (_workspaceId: string, query: { query: string }) => ({
-      query: query.query,
-      matches: [],
-      count: 0,
-      truncated: false,
-      incomplete: false,
-    }),
+    search:
+      search ??
+      (async (_workspaceId: string, query: { query: string }) => ({
+        query: query.query,
+        matches: [],
+        count: 0,
+        truncated: false,
+        incomplete: false,
+      })),
     reveal: async (_workspaceId: string, path: string) => ({ opened: true, path, action: 'reveal' }),
     launch: async (_workspaceId: string, appId: string) => ({ opened: true, appId }),
     openDefault: async (_workspaceId: string, path: string) => ({ opened: true, path, action: 'open' }),
@@ -196,6 +209,62 @@ export const Empty: Story = {
   decorators: [
     applicationConfig({
       providers: workspaceProviders({ workspaceFiles: () => of(directoryResult({ path: '.', entries: [] })) }),
+    }),
+  ],
+};
+
+const DEEP_DEPTH = 9;
+const DEEP_TREE: Record<string, WorkspaceDirectoryEntry[]> = (() => {
+  const tree: Record<string, WorkspaceDirectoryEntry[]> = {};
+  let parent = '.';
+  for (let level = 1; level <= DEEP_DEPTH; level += 1) {
+    const name = `deep-folder-level-${level}`;
+    const path = parent === '.' ? name : `${parent}/${name}`;
+    tree[parent] = [{ name, path, type: 'directory' }];
+    parent = path;
+  }
+  tree[parent] = [
+    {
+      name: 'a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts',
+      path: `${parent}/a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts`,
+      type: 'file',
+    },
+  ];
+  const root: WorkspaceDirectoryEntry[] = [
+    { name: 'a-very-long-folder-name-that-never-fits-inside-the-narrow-tree-panel', path: 'a-very-long-folder-name-that-never-fits-inside-the-narrow-tree-panel', type: 'directory' },
+    { name: 'a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts', path: 'a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts', type: 'file' },
+  ];
+  return { ...tree, '.': root };
+})();
+
+/** Deep folders and long names, with open-with applications for the root menu. */
+export const DeepNames: Story = {
+  name: 'Deep names',
+  decorators: [
+    applicationConfig({
+      providers: [
+        ...workspaceProviders(
+        {
+          workspaceFiles: (_workspaceId: string, query: { path?: string } = {}) =>
+            of(directoryResult({ path: query.path ?? '.', depth: 1, entries: DEEP_TREE[query.path ?? '.'] ?? [], truncated: false })),
+        },
+        [
+          { id: 'code', name: 'Visual Studio Code', kind: 'editor', icon: null },
+          { id: 'files', name: 'Files', kind: 'file-manager', icon: null },
+        ],
+        async (_workspaceId, query) => {
+          const longName = 'a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts';
+          return {
+            query: query.query,
+            matches: longName.includes(query.query.trim()) ? [{ path: longName, type: 'file' as const }] : [],
+            count: longName.includes(query.query.trim()) ? 1 : 0,
+            truncated: false,
+            incomplete: false,
+          };
+        }
+        ),
+        { provide: WORKSPACE_FILES_CHAT, useValue: { addReference: () => undefined } },
+      ],
     }),
   ],
 };
