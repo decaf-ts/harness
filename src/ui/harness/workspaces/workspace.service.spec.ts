@@ -1756,9 +1756,14 @@ describe('WorkspaceService unsent drafts across reloads', () => {
       ],
     });
     service = TestBed.inject(WorkspaceService);
+    service.workspaces.set([
+      { workspaceId: 'ws-1', title: 'Workspace one' },
+      { workspaceId: 'ws-2', title: 'Workspace two' },
+    ] as never);
     service.activeWorkspaceId.set(workspaceId);
     if (sessionId) service.activeSessionId.set(sessionId);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     return service;
   };
 
@@ -2082,6 +2087,63 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expect(read('ws-1', 'source')).toBeNull();
     expect(localStorage.getItem(`${WORKSPACE_DRAFT_ATTACHMENTS_PREFIX}ws-1:source`)).toBeNull();
     expect(read('ws-2', 'source')).toContain('draft of other workspace');
+  });
+
+  it('ignores a workspace no longer in the list so its draft key cannot come back', async () => {
+    build('ws-1', 'source');
+    saveDraft(localStorage, 'ws-1', 'source', 'orphan of a removed workspace');
+    service.workspaces.set([{ workspaceId: 'ws-2', title: 'Workspace two' }] as never);
+
+    service.noteComposerDraft({ text: 'typed after removal', attachments: [] });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(read('ws-1', 'source')).toBeNull();
+  });
+
+  it('leaves the page at once with a removed notice when another tab removes the open workspace', async () => {
+    build('ws-1', 'source');
+    service.openTabs.set([{ sessionId: 'source', title: 'Source' }]);
+    service.noteComposerDraft({ text: 'draft in removed workspace', attachments: [] });
+    await waitForDraft('ws-1', 'source', 'draft in removed workspace');
+    engine.running.set(true);
+    await service.sendMessage('queued in removed workspace');
+    expect(localStorage.getItem(workspaceQueueStorageKey('source'))).not.toBeNull();
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+
+    notify({ type: 'workspace-removed', workspaceId: 'ws-1' });
+
+    await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalledWith('/home'));
+    expect(toastError).toHaveBeenCalledWith('harness.workspace.route.removedWorkspace');
+    expect(service.activeWorkspaceId()).toBeNull();
+    expect(service.activeSessionId()).toBeNull();
+    expect(service.workspaces().some((workspace) => workspace.workspaceId === 'ws-1')).toBe(false);
+    expect(read('ws-1', 'source')).toBeNull();
+    expect(localStorage.getItem(workspaceQueueStorageKey('source'))).toBeNull();
+    expect(service.queued()).toEqual([]);
+    expect(engine.reset).toHaveBeenCalled();
+
+    service.noteComposerDraft({ text: 'typed after removal', attachments: [] });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(read('ws-1', 'source')).toBeNull();
+  });
+
+  it('keeps the open workspace and draft when another tab removes a different workspace', () => {
+    build('ws-1', 'source');
+    service.noteComposerDraft({ text: 'safe draft', attachments: [] });
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+
+    notify({ type: 'workspace-removed', workspaceId: 'ws-2' });
+
+    expect(service.activeWorkspaceId()).toBe('ws-1');
+    expect(service.workspaces().some((workspace) => workspace.workspaceId === 'ws-2')).toBe(false);
+    expect(toastError).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(read('ws-1', 'source')).toContain('safe draft');
   });
 
   it('keeps the composer working when browser storage is full, off or broken', async () => {

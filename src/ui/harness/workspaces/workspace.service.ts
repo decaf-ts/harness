@@ -546,7 +546,7 @@ export class WorkspaceService {
     const notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
     const stopNotices = notices?.onNotice((notice) => {
       if (notice.type === 'session-removed') this.forgetArchivedSession(notice.sessionId);
-      if (notice.type === 'workspace-removed') this.forgetWorkspaceDrafts(notice.workspaceId);
+      if (notice.type === 'workspace-removed') this.handleWorkspaceRemoved(notice.workspaceId);
       if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
     });
     // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
@@ -1371,27 +1371,56 @@ export class WorkspaceService {
    */
   forgetArchivedSession(sessionId: string): void {
     if (!sessionId) return;
+    this.forgetSessionScreen(sessionId);
+    if (this.activeSessionId() !== sessionId) return;
+    const workspaceId = this.activeWorkspaceId();
+    this.leaveOpenConversation(false);
+    if (workspaceId) {
+      this.startDraft(workspaceId);
+      void this.navigateToRoute(workspaceId, null);
+    }
+  }
+
+  /**
+   * @description Drops a workspace another tab removed
+   * @summary Forgets every draft and open screen state of the workspace through the same
+   * session cleanup as an archived conversation. When it is the workspace on screen, the
+   * page leaves at once through the same reset as an unknown workspace address, with a notice
+   * saying the workspace was removed; lists and route state do not keep the deleted workspace.
+   * @param {string} workspaceId - the removed workspace.
+   * @return {void}
+   */
+  private handleWorkspaceRemoved(workspaceId: string): void {
+    if (!workspaceId) return;
+    const onScreen =
+      this.activeWorkspaceId() === workspaceId || this.routeWorkspaceId() === workspaceId;
+    const sessionIds = new Set<string>();
+    for (const session of this.sessions()) {
+      if (session.workspaceId === workspaceId) sessionIds.add(session.sessionId);
+    }
+    const active = this.activeSessionId();
+    if (active && this.activeWorkspaceId() === workspaceId) sessionIds.add(active);
+    for (const sessionId of sessionIds) this.forgetSessionScreen(sessionId, false);
+    this.forgetWorkspaceDrafts(workspaceId);
+    if (onScreen) {
+      void this.redirectUnavailableWorkspace(
+        workspaceId,
+        'harness.workspace.route.removedWorkspace'
+      );
+    }
+  }
+
+  /** Forgets the right panel, drafts, queue and topbar tab of a conversation that left. */
+  private forgetSessionScreen(sessionId: string, clearConversationDraft = true): void {
     forgetRightPanelSession(sessionId);
     this.composerDrafts.delete(sessionId);
-    this.forgetConversationDraft(sessionId);
+    if (clearConversationDraft) this.forgetConversationDraft(sessionId);
     this.takeChips(sessionId);
     clearQueue(this.queueStorage(), sessionId);
     if (this.queuedSessionId === sessionId) this.clearQueueState(false);
     this.openTabs.update((tabs) =>
       tabs.filter((tab) => tab.sessionId !== sessionId)
     );
-    if (this.activeSessionId() !== sessionId) return;
-    const workspaceId = this.activeWorkspaceId();
-    this.abandonFirstMessage();
-    this.activeSessionId.set(null);
-    this.chat.reset();
-    this.clearQueueState(false);
-    this.contextReading.set(null);
-    this.turnEvents.set([]);
-    if (workspaceId) {
-      this.startDraft(workspaceId);
-      void this.navigateToRoute(workspaceId, null);
-    }
   }
 
   /**
@@ -1491,6 +1520,10 @@ export class WorkspaceService {
    */
   noteComposerDraft(draft: WorkspaceComposerDraft): void {
     const { workspaceId, storedConversation } = this.composerDraftScope();
+    if (!workspaceId || !this.workspaceListed(workspaceId)) {
+      if (workspaceId) this.forgetStoredDraft(workspaceId, storedConversation);
+      return;
+    }
     this.recordDraftText(workspaceId, storedConversation, draft.text, draft.command);
   }
 
@@ -1650,6 +1683,12 @@ export class WorkspaceService {
     }
     for (const key of [...this.draftBaselines.keys()]) {
       if (key.startsWith(prefix)) this.draftBaselines.delete(key);
+    }
+    const draft = this.drafts.get(workspaceId);
+    if (draft) {
+      this.drafts.delete(workspaceId);
+      this.untouched.delete(draft);
+      this.homes.delete(draft);
     }
     clearWorkspaceDrafts(this.draftStorage(), workspaceId);
     this.workspaces.update((list) => list.filter((workspace) => workspace.workspaceId !== workspaceId));
@@ -2701,22 +2740,43 @@ export class WorkspaceService {
   }
 
   private async redirectUnknownWorkspace(workspaceId: string): Promise<void> {
+    await this.redirectUnavailableWorkspace(
+      workspaceId,
+      'harness.workspace.route.unknownWorkspace'
+    );
+  }
+
+  /** Leaves a workspace that is no longer usable and returns to the home screen. */
+  private async redirectUnavailableWorkspace(
+    workspaceId: string,
+    messageKey: string
+  ): Promise<void> {
     if (this.redirectingUnknown) return;
     this.redirectingUnknown = true;
     try {
-      void getNgxToast().error(
-        this.translate.instant('harness.workspace.route.unknownWorkspace', { id: workspaceId })
-      );
-      this.abandonFirstMessage();
+      void getNgxToast().error(this.translate.instant(messageKey, { id: workspaceId }));
+      this.leaveOpenConversation(true);
       this.activeWorkspaceId.set(null);
-      this.activeSessionId.set(null);
-      this.chat.reset();
-      this.clearQueueState(true);
-      this.turnEvents.set([]);
       await this.router.navigateByUrl('/home');
     } finally {
       this.redirectingUnknown = false;
     }
+  }
+
+  /** Forgets the open conversation state; callers clear the rest of the screen they leave. */
+  private leaveOpenConversation(clearStoredQueue: boolean): void {
+    this.abandonFirstMessage();
+    this.activeSessionId.set(null);
+    this.draftSessionId.set(null);
+    this.chat.reset();
+    this.clearQueueState(clearStoredQueue);
+    this.contextReading.set(null);
+    this.turnEvents.set([]);
+  }
+
+  /** Whether the workspace list still contains the workspace. */
+  private workspaceListed(workspaceId: string): boolean {
+    return this.workspaces().some((workspace) => workspace.workspaceId === workspaceId);
   }
 
   private syncFromRoute(): void {

@@ -325,7 +325,8 @@
         "enableToUseAria": "Enable to use {entry}. Opens the {entry} settings."
       },
       "route": {
-        "unknownWorkspace": "Workspace “{id}” was not found. Choose a workspace from the list."
+        "unknownWorkspace": "Workspace “{id}” was not found. Choose a workspace from the list.",
+        "removedWorkspace": "Workspace “{id}” was removed. Choose a workspace from the list."
       },
       "composer": {
         "reference": {
