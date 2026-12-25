@@ -13,13 +13,13 @@ import { DcfHarnessChatConversationComponent } from './conversation.component';
 import { chatConversationTheme } from './theme';
 import { hasUtility } from '../../../../../../src/ui/harness/testing/app-css';
 
-const urlApi = URL as unknown as {
-  createObjectURL?: (blob: Blob) => string;
-  revokeObjectURL?: (url: string) => void;
-};
+const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
 
-const originalCreateObjectURL = urlApi.createObjectURL;
-const originalRevokeObjectURL = urlApi.revokeObjectURL;
+/** Replaces one static of `URL` without depending on its current descriptor being writable. */
+function stubUrl(name: 'createObjectURL' | 'revokeObjectURL', value: unknown): void {
+  Object.defineProperty(URL, name, { configurable: true, writable: true, value });
+}
 
 interface ResizeObserverRecord {
   callback: ResizeObserverCallback;
@@ -222,8 +222,10 @@ describe('DcfHarnessChatConversationComponent', () => {
   });
 
   afterEach(() => {
-    urlApi.createObjectURL = originalCreateObjectURL;
-    urlApi.revokeObjectURL = originalRevokeObjectURL;
+    if (originalCreateObjectURL) Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+    else Reflect.deleteProperty(URL, 'createObjectURL');
+    if (originalRevokeObjectURL) Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+    else Reflect.deleteProperty(URL, 'revokeObjectURL');
     if (originalResizeObserver) {
       (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver = originalResizeObserver;
     } else {
@@ -378,8 +380,8 @@ describe('DcfHarnessChatConversationComponent', () => {
   it('creates and revokes an object URL when the browser supports it', () => {
     const createObjectURL = vi.fn(() => 'blob:mock');
     const revokeObjectURL = vi.fn();
-    urlApi.createObjectURL = createObjectURL;
-    urlApi.revokeObjectURL = revokeObjectURL;
+    stubUrl('createObjectURL', createObjectURL);
+    stubUrl('revokeObjectURL', revokeObjectURL);
     const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
     const fixture = mount();

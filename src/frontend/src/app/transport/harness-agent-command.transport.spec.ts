@@ -100,6 +100,10 @@ describe('HarnessAgentCommandTransport', () => {
     transport = TestBed.inject(HarnessAgentCommandTransport);
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('C41 a new conversation lists commands and creates the session on dispatch', async () => {
     api.listSessionCommands.mockRejectedValueOnce(new HarnessError('Unknown session', 'HarnessHttpError', 404));
     const rows = await transport.list('fresh-session');

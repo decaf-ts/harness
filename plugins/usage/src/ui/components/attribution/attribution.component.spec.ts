@@ -221,7 +221,7 @@ describe('DcfHarnessUsageAttributionComponent', () => {
 
     // The files hold what is on screen.
     const files: [string, Blob][] = [];
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => (files.push(['', blob]), 'blob:x'), revokeObjectURL: () => undefined }));
+    vi.stubGlobal('URL', { ...URL, createObjectURL: (blob: Blob) => (files.push(['', blob]), 'blob:x'), revokeObjectURL: () => undefined });
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       files.at(-1)![0] = this.download;
     });
