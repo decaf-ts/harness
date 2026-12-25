@@ -168,6 +168,8 @@ describe("InteractionService restart lifecycle", () => {
     const repo = (interactions as any).repo();
     const row = await repo.read(created.id);
     row.waiter = await ownerOf(child.pid!, "other-live-server-token");
+    // Its own limit passed: still the live server ends it, never this one.
+    row.expiresAt = Date.now() - 1;
     await repo.update(row);
     (interactions as any).pending.clear();
 
