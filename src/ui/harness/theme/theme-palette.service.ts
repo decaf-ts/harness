@@ -81,6 +81,8 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
   const mark = (color: string): string => legible(color, surfaces, 3);
   const text = (color: string): string => legible(color, surfaces, 4.5);
   const code = (color: string): string => legible(color, [p.element], 4.5);
+  const brandPrimary = legible(p.purple, focusSurfaces, 3);
+  const brandShade = legible(brandPrimary, [p.panel, p.bg, p.element], 4.5);
   const danger = mark(p.red);
   const success = mark(p.green);
   const tertiary = text(p.accent);
@@ -99,7 +101,8 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
     // The harness brand colours (the decaf primary/secondary/tertiary are other
     // colours): the purple leads the focus outlines and the context ring, the
     // brand blue and the readable blue follow it.
-    [legible(p.purple, focusSurfaces, 3), "color-brand-primary"],
+    [brandPrimary, "color-brand-primary"],
+    [brandShade, "color-brand-primary-shade"],
     [legible(p.accent, focusSurfaces, 3), "color-brand-secondary"],
     [tertiary, "color-brand-tertiary"],
     [mix(tertiary, 78, dark ? "#ffffff" : p.text), "color-text-markdown-link-hover"],

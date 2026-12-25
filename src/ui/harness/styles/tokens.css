@@ -58,6 +58,13 @@
   /* Brand colours, harness only: every theme replaces the three from its own
      palette; the decaf primary, secondary and tertiary are other colours. */
   --dcf-harness-color-brand-primary: #9c67d2;
+  /* Readable @ mention link: one step darker than brand-primary, same hue, >=4.5 on the
+     composer and sent-message surfaces. Follows brand-primary when a theme replaces it. */
+  --dcf-harness-color-brand-primary-shade: color-mix(
+    in oklch,
+    var(--dcf-harness-color-brand-primary) 89%,
+    black
+  );
   --dcf-harness-color-brand-secondary: #338ad3;
   --dcf-harness-color-brand-tertiary: #2f6da4;
   /* Read by plugins/providers (another session's files) until it renames. */
@@ -262,6 +269,11 @@
     in oklch,
     oklch(0.97 0.002 250) 2%,
     transparent
+  );
+  --dcf-harness-color-brand-primary-shade: color-mix(
+    in oklch,
+    var(--dcf-harness-color-brand-primary) 84%,
+    white
   );
   --dcf-harness-color-brand-logo: var(--dcf-harness-color-brand-secondary);
   --dcf-harness-color-brand-tertiary: #66a4de;

@@ -3,7 +3,7 @@
  * @summary Draft mention scanning, deduplication and segment splitting.
  */
 import { describe, expect, it } from "vitest";
-import { draftSegments, knownPathMap, scanDraftMentions, uniqueDraftMentions } from "./draft-mentions";
+import { draftSegments, knownPathMap, scanDraftMentions } from "./draft-mentions";
 
 const known = knownPathMap([
   { relative: "README.md", kind: "file" },
@@ -21,12 +21,6 @@ describe("draft mentions", () => {
 
   it("ignores a file token written with a folder trailing slash", () => {
     expect(scanDraftMentions("@README.md/", known)).toEqual([]);
-  });
-
-  it("keeps every occurrence for removal while the chip list deduplicates", () => {
-    const mentions = scanDraftMentions("@README.md and @README.md again", known);
-    expect(mentions).toHaveLength(2);
-    expect(uniqueDraftMentions(mentions).map((mention) => mention.relative)).toEqual(["README.md"]);
   });
 
   it("splits the text into plain runs and known mention tokens", () => {

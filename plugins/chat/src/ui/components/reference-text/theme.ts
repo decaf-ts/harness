@@ -48,13 +48,13 @@ export interface IChatReferenceTextTheme {
 export const chatReferenceTextTheme = {
   root: 'dcf-chat-reference-text whitespace-pre-wrap break-words',
   run: 'whitespace-pre-wrap',
-  chip: 'inline-flex items-center gap-1 mx-0.5 max-w-80 overflow-hidden rounded-md border bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 font-mono text-xs text-[var(--dcf-harness-fg)]',
+  chip: 'inline-flex items-center gap-1 mx-0.5 max-w-80 overflow-hidden rounded-md border bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 font-mono text-xs',
   chipAction:
     'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   label: 'overflow-hidden text-ellipsis whitespace-nowrap',
   chips: {
-    file: 'border-[var(--dcf-harness-color-success)]',
-    folder: 'border-dashed border-[var(--dcf-harness-color-border)]',
+    file: 'border-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-brand-primary-shade)]',
+    folder: 'border-dashed border-[var(--dcf-harness-color-border)] text-[var(--dcf-harness-color-brand-primary-shade)]',
     skill:
       'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]',
   },

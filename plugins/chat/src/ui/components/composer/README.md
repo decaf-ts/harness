@@ -109,8 +109,8 @@ inserts the chosen command).
 
 `DcfHarnessChatComposerComponent` draws a `textarea`-aligned layer behind the input with the
 same text, typography and wrapping so known workspace `@path` mentions render as coloured links
-(`--dcf-harness-color-brand-primary` mixed toward `--dcf-harness-fg` for AA contrast) without
-leaving the native textarea. The layer is `aria-hidden` and `pointer-events-none`; the textarea
+with `--dcf-harness-color-brand-primary-shade` (the derived AA shade of `--dcf-harness-color-brand-primary`,
+the same token used by sent-message references) without leaving the native textarea. The layer is `aria-hidden` and `pointer-events-none`; the textarea
 keeps its name, value and native caret/selection, with transparent text (visible caret and
 selection colour) while the layer shows the glyphs. While an IME composition runs the layer hides
 and the textarea uses native text. The layer follows the textarea's inner width (scrollbar
@@ -121,13 +121,11 @@ included) and scroll offset, and auto-grow resizes it with the textarea.
 | `knownPaths` | `readonly KnownDraftPath[]` | `[]` | Workspace-relative paths (`{ relative, kind }`) that count as known; only `@path` tokens resolving to one get colour and click handling, including quoted `@"my docs/"` spellings. Unknown hand-typed paths stay plain text. |
 | `mentionOpen` | `output<string>` | — | Emits the relative path when a single click lands on a highlighted file mention (double-click keeps native word selection). |
 
-`removeMention(relative)` removes every occurrence of a known mention from the draft. Both
-`acceptAtFileReference` and `removeMention` record an undo step: Ctrl/Cmd+Z restores the previous
-draft and selection, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes it. Native typing clears the programmatic
-history and keeps the browser's own undo. The token colour lives in `chatComposerMentionTheme`
-(`theme.ts`); `IChatComposerTheme` is unchanged.
+`acceptAtFileReference` records an undo step: Ctrl/Cmd+Z restores the previous draft and selection,
+Ctrl/Cmd+Shift+Z or Ctrl+Y redoes it. Native typing clears the programmatic history and keeps the
+browser's own undo. Mentions make no chip; editing the text removes them like any word. The link
+colour lives in `chatComposerMentionTheme` (`theme.ts`); `IChatComposerTheme` is unchanged.
 
 Alignment limits: the layer reuses `resolvedTheme().input`, so a theme override that changes font
-metrics must keep them on that slot; very old browsers without `color-mix()` fall back to the
-foreground colour. Layout is verified against wrap, long paths, scroll, auto-grow, 390 px and two
+metrics must keep them on that slot; `color-mix()` in the token definition needs a modern browser. Layout is verified against wrap, long paths, scroll, auto-grow, 390 px and two
 palette themes in the composer spec and the Storybook story.

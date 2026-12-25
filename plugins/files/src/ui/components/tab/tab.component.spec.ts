@@ -1509,13 +1509,16 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     byTestId(fixture, "workspace-files-root")
       ?.querySelector<HTMLButtonElement>('[data-testid="workspace-files-row-chat"] button')
       ?.click();
-    expect((chatReceiver.addReference as Mock).mock.calls).toEqual([["a.ts"], ["src/"], ["./"]]);
-    expect(chat("my file.ts").disabled).toBe(true);
+    chat("my file.ts").click();
+    expect((chatReceiver.addReference as Mock).mock.calls).toEqual([["a.ts"], ["src/"], ["./"], ["my file.ts"]]);
+    expect(chat("my file.ts").disabled).toBe(false);
 
     const addQuote = vi.fn();
     chatReceiver.addQuote = addQuote;
     chat("src").click();
-    expect(addQuote).toHaveBeenCalledWith({ kind: "folder", path: "src", text: "@src/" });
+    chat("my file.ts").click();
+    expect(addQuote).toHaveBeenNthCalledWith(1, { kind: "folder", path: "src", text: "@src/" });
+    expect(addQuote).toHaveBeenNthCalledWith(2, { kind: "file", path: "my file.ts", text: '@"my file.ts"' });
     fixture.destroy();
   });
 

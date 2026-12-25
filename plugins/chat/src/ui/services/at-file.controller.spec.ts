@@ -124,7 +124,7 @@ describe('DcfHarnessChatAtFileController', () => {
     expect(chat.textarea().value).toBe('@src/');
   });
 
-  it('shows one chip per known path, removes every occurrence with its X and opens a file', async () => {
+  it('colours known mentions without chips and opens a file on a click', async () => {
     chat.host.loadFileIndex.mockResolvedValue({
       files: [
         { relative: 'README.md', kind: 'file', name: 'README.md' },
@@ -139,24 +139,69 @@ describe('DcfHarnessChatAtFileController', () => {
     await chat.flush();
     await chat.flush();
     const chips = () => Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-chips"] ngx-decaf-harness-chat-reference-chip'));
-    expect(chips().map((chip) => chip.querySelector('[data-testid="composer-reference-chip"]')?.textContent?.trim())).toEqual([
-      'README.md',
-      'src/wiki',
-    ]);
+    expect(chips()).toEqual([]);
     const layerTokens = Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-mention-layer"] [data-mention-path]'));
     expect(layerTokens.map((token) => token.dataset['mentionPath'])).toEqual(['README.md', 'README.md', 'src/wiki']);
 
-    chips()[0]!.querySelector<HTMLButtonElement>('[data-testid="composer-reference-chip"] button')!.click();
+    const token = layerTokens[0]!;
+    const rect = { left: 0, top: 0, right: 80, bottom: 20, width: 80, height: 20, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    token.getClientRects = () => [rect] as unknown as DOMRectList;
+    const textarea = chat.textarea();
+    textarea.setSelectionRange(0, 0);
+    textarea.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 10, detail: 1, button: 0 }));
     await chat.flush();
     expect(openFile).toHaveBeenCalledWith('README.md');
 
-    chips()[0]!.querySelector<HTMLButtonElement>('[data-testid="composer-reference-remove"] button')!.click();
+    chat.type('Explica e depois @src/wiki/ e @missing.ts ');
     await chat.flush();
-    expect(chat.textarea().value).toBe('Explica  e  e @src/wiki/ e @missing.ts ');
-    expect(chips().map((chip) => chip.querySelector('[data-testid="composer-reference-chip"]')?.textContent?.trim())).toEqual([
-      'src/wiki',
-    ]);
+    expect(
+      Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-mention-layer"] [data-mention-path]')).map(
+        (item) => item.dataset['mentionPath']
+      )
+    ).toEqual(['src/wiki']);
     dispose();
+  });
+
+  it('keeps an attachment chip separate from a mention in the text', async () => {
+    chat.host.loadFileIndex.mockResolvedValue({
+      files: [{ relative: 'README.md', kind: 'file', name: 'README.md' }],
+      truncated: false,
+    });
+    const insert = chat.fixture.debugElement.injector.get(DcfHarnessComposerInsertService);
+    const removed = vi.fn();
+    const reference = {
+      label: 'README.md',
+      fullLabel: 'README.md',
+      text: '@README.md',
+      rows: [],
+      removeRow: () => undefined,
+      remove: removed,
+    };
+    chat.type('Explica @README.md e mais texto ');
+    await chat.flush();
+    await chat.flush();
+    insert.writeReference('', reference);
+    await chat.flush();
+    const chip = () => chat.root().querySelector<HTMLElement>('[data-testid="composer-chips"] ngx-decaf-harness-chat-reference-chip');
+    const mention = () =>
+      Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-mention-layer"] [data-mention-path]'));
+    expect(chip()).not.toBeNull();
+    expect(mention().map((token) => token.dataset['mentionPath'])).toEqual(['README.md']);
+
+    chip()!.querySelector<HTMLButtonElement>('[data-testid="composer-reference-remove"] button')!.click();
+    await chat.flush();
+    expect(chip()).toBeNull();
+    expect(removed).toHaveBeenCalledTimes(1);
+    expect(chat.textarea().value).toBe('Explica @README.md e mais texto ');
+    expect(mention()).toHaveLength(1);
+
+    insert.writeReference('', { ...reference, remove: undefined });
+    await chat.flush();
+    chat.type('Explica e mais texto ');
+    await chat.flush();
+    expect(chip()).not.toBeNull();
+    expect(mention()).toEqual([]);
+    expect(chat.textarea().value).toBe('Explica e mais texto ');
   });
 
   it('loads the index for a restored draft that already has an @path and keeps unknown tokens plain', async () => {
@@ -166,8 +211,7 @@ describe('DcfHarnessChatAtFileController', () => {
     expect(chat.host.loadFileIndex).toHaveBeenCalled();
     const tokens = Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-mention-layer"] [data-mention-path]'));
     expect(tokens.map((token) => token.dataset['mentionPath'])).toEqual(['a.ts']);
-    const chips = Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-chips"] ngx-decaf-harness-chat-reference-chip'));
-    expect(chips).toHaveLength(1);
+    expect(chat.root().querySelector('[data-testid="composer-chips"] ngx-decaf-harness-chat-reference-chip')).toBeNull();
   });
 
   it('widths the picker to the chat column and exposes the active option to the textarea', async () => {
@@ -211,11 +255,8 @@ describe('DcfHarnessChatAtFileController', () => {
       expect(chat.textarea().value).toBe('@"my docs/" @"space file.md" ');
     });
     await chat.flush();
-    const chips = () => Array.from(chat.root().querySelectorAll('[data-testid="composer-chips"] ngx-decaf-harness-chat-reference-chip'));
-    expect(chips().map((chip) => chip.querySelector('[data-testid="composer-reference-chip"]')?.textContent?.trim())).toEqual([
-      'my docs',
-      'space file.md',
-    ]);
+    const tokens = Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-mention-layer"] [data-mention-path]'));
+    expect(tokens.map((token) => token.dataset['mentionPath'])).toEqual(['my docs', 'space file.md']);
 
     chat.destroy();
     let resolveIndex: (value: { files: never[]; truncated: boolean }) => void = () => undefined;

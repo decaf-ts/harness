@@ -165,6 +165,19 @@ describe("files plugin @mention grammar and confinement", () => {
     );
   });
 
+  it("injects one reference when a mention also arrives as an attached chip block", async () => {
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user("review @notes.md\n\n@notes.md")] },
+      root,
+      signal,
+      true
+    );
+
+    expect(textOf(rewritten.messages[0]).match(/<workspace-reference[^>]*>/gu)).toEqual([
+      '<workspace-reference path="notes.md" kind="file" />',
+    ]);
+  });
+
   it("keeps missing paths as plain prose", async () => {
     const rewritten = await rewriteRequestMentions(
       { messages: [user("look at @missing.txt")] },

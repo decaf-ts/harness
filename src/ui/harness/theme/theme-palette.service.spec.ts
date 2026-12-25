@@ -159,6 +159,11 @@ describe("ThemePaletteService", () => {
         contrast(tokens["--dcf-harness-color-brand-tertiary"], surface),
         `brand-tertiary on ${surface}`
       ).toBeGreaterThanOrEqual(4.5);
+    for (const surface of [palette.panel, palette.bg, palette.element])
+      expect(
+        contrast(tokens["--dcf-harness-color-brand-primary-shade"], surface),
+        `brand-primary-shade on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
   });
 
   it("keeps the default theme's brand colours legible, read from tokens.css", () => {
@@ -218,6 +223,104 @@ describe("ThemePaletteService", () => {
       for (const surface of surfaces.slice(0, 2))
         expect(contrast(either(block, "color-brand-tertiary"), surface), `brand-tertiary ${light ? "light" : "dark"}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+
+  it("derives the mention-link shade from brand-primary with 4.5:1 on the draft and sent surfaces", () => {
+    const css = readFileSync(resolve(process.cwd(), "../ui/harness/styles/tokens.css"), "utf8");
+    const darkAt = css.indexOf("\n.dcf-palette-dark");
+    const lightBlock = css.slice(0, darkAt);
+    const darkBlock = css.slice(darkAt);
+    const token = (block: string, name: string): string =>
+      new RegExp(`\\n  --dcf-harness-${name}:\\s*([\\s\\S]*?);`).exec(block)?.[1]?.replace(/\s+/g, " ").trim() ?? "";
+    const toLin = (c: number): number => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const toSrgb = (c: number): number => {
+      const cl = Math.min(1, Math.max(0, c));
+      return Math.round((cl <= 0.0031308 ? 12.92 * cl : 1.055 * cl ** (1 / 2.4) - 0.055) * 255);
+    };
+    const rgb = (value: string): [number, number, number] => {
+      if (value.startsWith("#"))
+        return [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16)) as [number, number, number];
+      const ok = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)/.exec(value)!;
+      let l = parseFloat(ok[1]);
+      if (ok[2] === "%") l /= 100;
+      const h = (parseFloat(ok[4]) * Math.PI) / 180;
+      const a = parseFloat(ok[3]) * Math.cos(h);
+      const b = parseFloat(ok[3]) * Math.sin(h);
+      const l_ = l + 0.3963377774 * a + 0.2158037573 * b;
+      const m_ = l - 0.1055613458 * a - 0.0638541728 * b;
+      const s_ = l - 0.0894841775 * a - 1.291485548 * b;
+      return [
+        toSrgb(4.0767416621 * l_ ** 3 - 3.3077115913 * m_ ** 3 + 0.2309699292 * s_ ** 3),
+        toSrgb(-1.2684380046 * l_ ** 3 + 2.6097574011 * m_ ** 3 - 0.3413193965 * s_ ** 3),
+        toSrgb(-0.0041960863 * l_ ** 3 - 0.7034186147 * m_ ** 3 + 1.707614701 * s_ ** 3),
+      ];
+    };
+    const oklch = (c: [number, number, number]): [number, number, number] => {
+      const [r, g, b] = c.map(toLin);
+      const l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
+      const m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
+      const s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
+      const l_ = Math.cbrt(l), m_ = Math.cbrt(m), s_ = Math.cbrt(s);
+      const L = 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_;
+      const a = 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_;
+      const bb = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_;
+      return [L, Math.hypot(a, bb), (Math.atan2(bb, a) * 180) / Math.PI];
+    };
+    const fromOklch = (L: number, C: number, h: number): [number, number, number] => {
+      const hr = (h * Math.PI) / 180;
+      const a = C * Math.cos(hr), b = C * Math.sin(hr);
+      const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+      const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+      const s_ = L - 0.0894841775 * a - 1.291485548 * b;
+      return [
+        toSrgb(4.0767416621 * l_ ** 3 - 3.3077115913 * m_ ** 3 + 0.2309699292 * s_ ** 3),
+        toSrgb(-1.2684380046 * l_ ** 3 + 2.6097574011 * m_ ** 3 - 0.3413193965 * s_ ** 3),
+        toSrgb(-0.0041960863 * l_ ** 3 - 0.7034186147 * m_ ** 3 + 1.707614701 * s_ ** 3),
+      ];
+    };
+    const luminanceOf = (c: [number, number, number]): number => {
+      const [r, g, b] = c.map(toLin);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: [number, number, number], b: [number, number, number]): number => {
+      const [low, high] = [luminanceOf(a), luminanceOf(b)].sort((x, y) => x - y);
+      return (high + 0.05) / (low + 0.05);
+    };
+    const shadeOf = (block: string): [number, number, number] => {
+      const value = token(block, "color-brand-primary-shade");
+      expect(value).toContain("var(--dcf-harness-color-brand-primary)");
+      const mix = /^color-mix\(\s*in oklch,\s*var\(--dcf-harness-color-brand-primary\)\s+([\d.]+)%,?\s*(black|white)\s*\)$/.exec(value);
+      expect(mix, value).not.toBeNull();
+      const pct = Number(mix![1]) / 100;
+      const brand = token(block, "color-brand-primary") || token(lightBlock, "color-brand-primary");
+      const [L, C, h] = oklch(rgb(brand));
+      if (mix![2] === "black") return fromOklch(L * pct, C * pct, h);
+      return fromOklch(L * pct + (1 - pct), C * pct, h);
+    };
+    const cases = [
+      {
+        name: "light",
+        shade: shadeOf(lightBlock),
+        surfaces: [token(lightBlock, "color-bg-elevated"), token(lightBlock, "bg-2")],
+      },
+      {
+        name: "dark",
+        shade: shadeOf(darkBlock),
+        surfaces: [
+          token(darkBlock, "color-bg-secondary") || token(lightBlock, "color-bg-secondary"),
+          token(darkBlock, "bg-2"),
+        ],
+      },
+    ];
+    for (const item of cases)
+      for (const surface of item.surfaces) {
+        const measured = ratio(item.shade, rgb(surface));
+        expect(measured, `${item.name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
   });
 
   it("leaves no old brand name in the sources", () => {

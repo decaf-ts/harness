@@ -729,7 +729,7 @@ describe('DcfHarnessChatComposerComponent', () => {
         ['README.md', '@README.md'],
         ['src/wiki', '@src/wiki/'],
       ]);
-      expect(tokens[0]!.className).toContain('color-mix');
+      expect(tokens[0]!.className).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
       expect(textareaOf(fixture).className).toContain('text-transparent!');
     });
 
@@ -771,24 +771,6 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(opened).toEqual([]);
     });
 
-    it('removes every occurrence of a mention from the X and supports undo and redo', async () => {
-      const fixture = mount({ value: 'a @README.md b @README.md c', knownPaths: known });
-      const changes: string[] = [];
-      fixture.componentInstance.valueChange.subscribe((value) => changes.push(value));
-
-      fixture.componentInstance.removeMention('README.md');
-      expect(fixture.componentInstance.draft()).toBe('a  b  c');
-      await flush();
-      fixture.detectChanges();
-      const undo = keydown(fixture, { key: 'z', ctrlKey: true });
-      expect(undo.defaultPrevented).toBe(true);
-      expect(fixture.componentInstance.draft()).toBe('a @README.md b @README.md c');
-      const redo = keydown(fixture, { key: 'z', ctrlKey: true, shiftKey: true });
-      expect(redo.defaultPrevented).toBe(true);
-      expect(fixture.componentInstance.draft()).toBe('a  b  c');
-      expect(changes).toEqual(['a  b  c', 'a @README.md b @README.md c', 'a  b  c']);
-    });
-
     it('accepts a picked reference and undoes the pick with Ctrl+Z', async () => {
       const fixture = mount({ atFileEnabled: true, knownPaths: known });
       typeInto(fixture, 'look @READ');
@@ -801,7 +783,7 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(fixture.componentInstance.draft()).toBe('look @READ');
     });
 
-    it('accepts and removes a quoted path with spaces', async () => {
+    it('accepts a quoted path with spaces', async () => {
       const fixture = mount({
         atFileEnabled: true,
         knownPaths: [{ relative: 'my docs', kind: 'dir' as const }],
@@ -813,8 +795,6 @@ describe('DcfHarnessChatComposerComponent', () => {
       expect(fixture.componentInstance.draft()).toBe('look @"my docs/" ');
       const token = element(fixture).querySelector<HTMLElement>('[data-testid="composer-mention-layer"] [data-mention-path="my docs"]');
       expect(token?.textContent).toBe('@"my docs/"');
-      fixture.componentInstance.removeMention('my docs');
-      expect(fixture.componentInstance.draft()).toBe('look  ');
     });
 
     it('keeps the layer aligned with the textarea scroll', () => {

@@ -216,20 +216,27 @@ the signals, so the readers update without a reload.
 
 ## Workspace `@path` mentions
 
-Known workspace `@path` tokens in the composer draft are coloured in the highlight layer of
-`ngx-decaf-harness-chat-composer` and listed as `ngx-decaf-harness-chat-reference-chip` pills in
-the same `chatComposerTop` chip row as the Files tab chips and attachments
-(`data-testid="composer-chips"`). Only paths present in the loaded index or picked from the `@`
-menu count; an `@unknown` typed by hand stays plain text. Duplicate mentions of one path show one
-chip, and its X removes every occurrence from the draft. Clicking a file mention (in the layer or
-on its chip) opens it in the Files tab through the file opener registered on
-`DcfHarnessComposerInsertService`; folder mentions are not file tabs. A draft restored through the
-controlled `value` (reload or conversation switch) gets its colours and chips back once the
-session index loads: `DcfHarnessChatAtFileController` loads the index when the draft has an `@`
-token. The chip adds nothing to the sent message; the text keeps `@path`. Picking and removing
-record undo steps in the composer. Paths with whitespace or `@` are written in the quoted form (`@"my docs/"`, `@"space file.md"`) by the menu, the Files tab Add to chat action, the draft parser and the server mention expansion; paths with a quote or a control character are left out of the `@` menu (`canMentionPath`). The picker
-host spans the chat column (`w-full max-w-[var(--dcf-chat-width,768px)]`) so Browse stays
-reachable at 390 px.
+Known workspace `@path` tokens in the composer draft are coloured links in the highlight layer of
+`ngx-decaf-harness-chat-composer`; they make no chip. Editing the text removes them like any word.
+Clicking a file mention still opens it in the Files tab through the file opener registered on
+`DcfHarnessComposerInsertService`; folder mentions are not file tabs. The sent text is unchanged
+(`@path`) and the sent message renders the same mentions with `--dcf-harness-color-brand-primary-shade`.
+Only paths present in the loaded index or picked from the `@` menu count; an `@unknown` typed by
+hand stays plain text. A draft restored through the controlled `value` (reload or conversation
+switch) gets its colours back once the session index loads:
+`DcfHarnessChatAtFileController` loads the index when the draft has an `@` token. Paths with
+whitespace or `@` are written in the quoted form (`@"my docs/"`, `@"space file.md"`) by the menu,
+the Files tab Add to chat action, the draft parser and the server mention expansion; paths with a
+quote or a control character are left out of the `@` menu (`canMentionPath`). The picker host spans
+the chat column (`w-full max-w-[var(--dcf-chat-width,768px)]`) so Browse stays reachable at 390 px.
+
+Chips in the composer row are only attachments: files and images of the + button, paste and drop,
+Files tab Add to chat and quotes (`ComposerReference`). A chip's X removes only that attachment and
+never changes the text; the text never creates, removes or renames a chip. The same file can be
+attached and mentioned at once — both exist and each is removed on its own. On send the attached
+block travels with the message and the server deduplicates repeated `@path` tokens into one
+`<workspace-reference>` marker, so the content is sent once (a mention only adds the existence
+marker, never file content; + attachment content is added once by `AttachmentService`).
 
 ## Slash-command plane
 

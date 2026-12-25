@@ -49,7 +49,7 @@ layer), `parseReferenceTokens`, `hasReferenceTokens`, `referenceBasename` and th
 - Every chip carries `data-reference-kind` (`file`, `folder` or `skill`) and renders the kind icon
   through `DcfHarnessChatIconComponent` (`file` glyph, `sparkles` for a skill). The raw spelling is
   exposed as `title` and `aria-label`.
-- File and folder chips stay non-interactive labels. A skill chip renders through the library
+- File and folder chips stay non-interactive labels and use the derived `--dcf-harness-color-brand-primary-shade` text token (AA on the user message surface). A skill chip renders through the library
   `ngx-decaf-button` (`unstyled`, native `<button>` inside) with the raw token as its accessible
   name and host `title`, plus `data-interactive="true"` and `theme.chipAction`, when the catalog
   (read through the optional `AGENT_SKILL_TRANSPORT` token) lists that exact name with a non-empty

@@ -320,7 +320,6 @@
         [class.hidden]="
           !slash.claim() &&
           references().length === 0 &&
-          atFile.mentions().length === 0 &&
           attachments().length === 0
         "
         data-testid="composer-chips"
@@ -343,16 +342,6 @@
             (openEvent)="chip.reference.open?.()"
             (removeRowEvent)="chip.reference.removeRow($event)"
             (removeEvent)="handleRemoveReference(chip.writer)"
-          />
-        }
-        @for (mention of atFile.mentions(); track mention.relative) {
-          <ngx-decaf-harness-chat-reference-chip
-            [label]="mention.relative"
-            [fullLabel]="mention.relative"
-            [rows]="[]"
-            [icon]="mention.kind === 'dir' ? 'folder' : 'file'"
-            (openEvent)="atFile.openMention(mention.relative)"
-            (removeEvent)="atFile.removeMention(mention.relative)"
           />
         }
         @if (attachments().length > 0) {

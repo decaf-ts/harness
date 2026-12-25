@@ -91,22 +91,6 @@ export function scanDraftMentions(
 }
 
 /**
- * @description Collapse duplicate draft mentions to one entry per workspace path
- * @summary The first spelling of each path is kept, in draft order.
- * @param {readonly DraftMention[]} mentions - Mentions in source order.
- * @returns {DraftMention[]} One mention per relative path.
- * @function uniqueDraftMentions
- */
-export function uniqueDraftMentions(mentions: readonly DraftMention[]): DraftMention[] {
-  const seen = new Set<string>();
-  return mentions.filter((mention) => {
-    if (seen.has(mention.relative)) return false;
-    seen.add(mention.relative);
-    return true;
-  });
-}
-
-/**
  * @description Split a draft into plain runs and highlighted mention tokens
  * @param {string} text - Draft text.
  * @param {readonly DraftMention[]} mentions - Known mentions in source order.

@@ -356,26 +356,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   /** Remove one referenced `@path` token (`[start, end)`) from the draft. */
   removeAtFileToken(start: number, end: number): void {
     if (this.disabled()) return;
-    this.recordUndo();
     this.writeDraft(this.draft().slice(0, start) + this.draft().slice(end), start);
-  }
-
-  /**
-   * Remove every occurrence of one known `@path` mention from the draft.
-   * @param {string} relative - Workspace-relative path whose tokens are removed.
-   * @returns {void}
-   */
-  removeMention(relative: string): void {
-    if (this.disabled()) return;
-    const matches = this.mentions().filter((mention) => mention.relative === relative);
-    if (matches.length === 0) return;
-    this.recordUndo();
-    const caret = matches[0].start;
-    let next = this.draft();
-    for (const match of [...matches].reverse()) {
-      next = next.slice(0, match.start) + next.slice(match.end);
-    }
-    this.writeDraft(next, Math.min(caret, next.length));
   }
 
   /** The current selection of the input and the draft it belongs to. */

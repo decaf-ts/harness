@@ -19,9 +19,6 @@ import { errorMessageOf } from "../helpers/error-message";
 import {
   canMentionPath,
   knownPathMap,
-  scanDraftMentions,
-  uniqueDraftMentions,
-  type DraftMention,
   type KnownDraftPath,
 } from "../helpers/draft-mentions";
 import { DcfHarnessComposerInsertService } from "@harness/ui";
@@ -103,10 +100,6 @@ export class DcfHarnessChatAtFileController {
     return Array.from(entries, ([relative, kind]) => ({ relative, kind }));
   });
   private readonly knownMap = computed(() => knownPathMap(this.knownEntries()));
-  /** Known `@path` mentions of the draft, one per relative path, in draft order. */
-  readonly mentions = computed<readonly DraftMention[]>(() =>
-    uniqueDraftMentions(scanDraftMentions(this.draft(), this.knownMap()))
-  );
   private loadedIndexKey: string | null = null;
   private pendingIndexKey: string | null = null;
   private indexPromise: Promise<void> | null = null;
@@ -164,12 +157,6 @@ export class DcfHarnessChatAtFileController {
     this.composer()?.insertAtCursor(replacement);
     textarea.setSelectionRange(nextCaret, nextCaret);
   }
-  /** Removes every draft occurrence of one known mention and returns focus to the composer. */
-  removeMention(relative: string): void {
-    this.composer()?.removeMention(relative);
-    this.composer()?.focus();
-  }
-
   /** Opens one file mention in the Files tab; folders are not file tabs. */
   openMention(relative: string): void {
     if (this.knownMap().get(relative) !== "file") return;

@@ -57,6 +57,7 @@ import {
   filePreviewKind,
   harnessErrorMessage,
 } from "@harness/ui";
+import { mentionToken } from "@harness/files";
 import type { HarnessFilePreviewKind } from "@harness/ui";
 import {
   addRule,
@@ -2441,7 +2442,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     this.alertMessage.set(null);
   }
 
-  /** Whether the row's chat button can name the path (no whitespace, no `@`). */
+  /** Whether the row's chat button can name the path (quoted when it has spaces or `@`). */
   protected canMention(entry: WorkspaceFilesListEntry): boolean {
     return canMentionPath(entry.path);
   }
@@ -2464,7 +2465,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
       chat.addQuote({
         kind: folder ? "folder" : "file",
         path: entry.path,
-        text: `@${path}`,
+        text: mentionToken(path, folder ? "dir" : "file"),
       });
     } else {
       chat.addReference(path);

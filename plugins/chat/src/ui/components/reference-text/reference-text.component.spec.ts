@@ -146,6 +146,9 @@ describe('DcfHarnessChatReferenceTextComponent', () => {
     expect(rendered.map((chip) => chip.querySelector('[data-slot="label"]')?.textContent?.trim())).toEqual(
       ['README.md', 'agent', '/summarize']
     );
+    expect(rendered[0].className).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
+    expect(rendered[1].className).toContain('text-[var(--dcf-harness-color-brand-primary-shade)]');
+    expect(rendered[2].className).toContain('text-[var(--dcf-harness-fg)]');
   });
 
   it('renders the kind icon through DcfHarnessChatIconComponent', () => {
