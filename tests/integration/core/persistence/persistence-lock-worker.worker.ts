@@ -160,6 +160,35 @@ describe("persistence lock worker", () => {
               await respond(id, { ok: true, overlaps });
               break;
             }
+            // Leaves no free block on the disk of the data root.
+            case "fillDisk": {
+              const full = await writeFile(
+                join(root, "filler"),
+                Buffer.alloc(command.bytes)
+              ).then(
+                () => undefined,
+                (error: NodeJS.ErrnoException) => error.code
+              );
+              await respond(id, { ok: true, full });
+              break;
+            }
+            case "deleteRun": {
+              await Repository.forModel(WorkflowRun, alias).delete(
+                command.runId
+              );
+              const file = adapter.recordPath(
+                Model.tableName(WorkflowRun),
+                command.runId
+              );
+              await respond(id, {
+                ok: true,
+                left: await readFile(file).then(
+                  () => true,
+                  () => false
+                ),
+              });
+              break;
+            }
             case "createRun": {
               const run = await Repository.forModel(WorkflowRun, alias).create(
                 new WorkflowRun({

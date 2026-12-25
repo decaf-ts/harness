@@ -101,7 +101,9 @@ describe("integration: the owner written in a persistence lock", () => {
       malformed: record({ pid: "1" as unknown as number }),
       group: record({ pid: 0 }),
       host: record({ pid: deadPid, host: "another-host" }),
-      boot: record({ pid: deadPid, bootId: "another-boot" }),
+      boot: record({ pid: deadPid, bootId: "another-boot", machine: "other" }),
+      noBoot: record({ pid: deadPid, bootId: "" }),
+      noNamespace: record({ pid: deadPid, pidNamespace: "" }),
       namespace: record({ pid: deadPid, pidNamespace: "pid:[1]" }),
       noStart: record({ pid: live.pid, startedAt: "" }),
       claimed: record({ pid: deadPid }),
@@ -152,10 +154,13 @@ describe("integration: the owner written in a persistence lock", () => {
     expect(readFileSync(file("t"), "utf8")).toBe(theirs);
   });
 
-  test("a lock another waiter takes just before the removal is kept", async () => {
+  test.each([
+    ["of another waiter", () => record({ token: "the-faster-waiter" })],
+    ["that names no owner", () => ""],
+  ])("a lock %s that appears just before the removal is kept", async (_, content) => {
     const { lock, file } = locks();
     writeFileSync(file("t"), record({ pid: deadPid }));
-    const theirs = record({ token: "the-faster-waiter" });
+    const theirs = content();
     const kill = process.kill.bind(process);
     let probes = 0;
     const probe = vi.spyOn(process, "kill").mockImplementation((pid, signal) => {

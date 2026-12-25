@@ -26,10 +26,27 @@ const WORKER_TEST = resolve(
 );
 const VITEST_BIN = join(HARNESS_ROOT, "node_modules", "vitest", "vitest.mjs");
 const EVENTS = "harness_session_events";
+const DISK_BYTES = 1024 * 1024;
+/** Runs a command with a small disk of its own mounted at `$DISK`. */
+const OWN_DISK = [
+  "unshare",
+  "-Urm",
+  "--kill-child",
+  "-f",
+  "sh",
+  "-c",
+  `mount -t tmpfs -o size=${DISK_BYTES} tmpfs "$DISK" && exec "$@"`,
+  "sh",
+];
 /** Runs a command in its own pid namespace, as a container would. */
 const UNSHARE = ["-Urpf", "--mount-proc", "--kill-child"];
 const CAN_UNSHARE =
   spawnSync("unshare", [...UNSHARE, "true"], { stdio: "ignore" }).status === 0;
+const CAN_MOUNT =
+  spawnSync(OWN_DISK[0], [...OWN_DISK.slice(1), "true"], {
+    stdio: "ignore",
+    env: { ...process.env, DISK: "/mnt" },
+  }).status === 0;
 
 interface WorkerHandle {
   child: ChildProcess;
@@ -51,7 +68,8 @@ function tempDir(prefix: string): string {
 function startWorker(
   root: string,
   alias: string,
-  ownPidNamespace = false
+  prefix: string[] = [],
+  dataRoot = root
 ): WorkerHandle {
   const workerId = randomUUID();
   const commandsDir = join(root, "worker-commands");
@@ -59,7 +77,8 @@ function startWorker(
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     NODE_OPTIONS: "",
-    PERSISTENCE_ROOT: root,
+    PERSISTENCE_ROOT: dataRoot,
+    DISK: dataRoot,
     PERSISTENCE_ALIAS: alias,
     WORKER_COMMANDS_DIR: commandsDir,
     WORKER_ID: workerId,
@@ -67,7 +86,7 @@ function startWorker(
   delete env.VITEST_WORKER_ID;
   delete env.VITEST_POOL_ID;
   const command = [
-    ...(ownPidNamespace ? ["unshare", ...UNSHARE] : []),
+    ...prefix,
     process.execPath,
     ...[VITEST_BIN, "run", "--config", WORKER_CONFIG, WORKER_TEST],
   ];
@@ -492,6 +511,33 @@ describe("integration: persistence lock of a data root used by real server proce
     expect(Math.max(...replies.map((reply) => reply.tokens))).toBe(2 * count);
   });
 
+  // Skipped where the system lets no user mount a disk of its own (`unshare`).
+  test.skipIf(!CAN_MOUNT)(
+    "on a full disk a delete goes on and frees space, and a write fails with the cause",
+    async () => {
+      const root = tempDir("harness-persistence-lock-");
+      const disk = tempDir("harness-persistence-disk-");
+      const alias = `lock-full-${randomUUID()}`;
+      const runId = randomUUID();
+      const server = startWorker(root, alias, OWN_DISK, disk);
+      await server.ready;
+      expect((await server.call({ cmd: "createRun", runId })).ok).toBe(true);
+      const filled = await server.call({ cmd: "fillDisk", bytes: DISK_BYTES });
+      expect(filled.full).toBe("ENOSPC");
+
+      const refused = await server.call({ cmd: "createRun", runId: randomUUID() });
+      expect(refused.name).toBe("PersistenceLockError");
+      expect(refused.error).toContain("harness_workflow_runs.lock");
+      expect(refused.error).toContain("ENOSPC");
+
+      const deleted = await server.call({ cmd: "deleteRun", runId });
+      expect(deleted).toMatchObject({ ok: true, left: false });
+      // the space it freed is enough for a lock with its owner
+      const again = await server.call({ cmd: "holdLock" });
+      expect(again).toMatchObject({ ok: true });
+    }
+  );
+
   // Skipped where the system lets no user create a pid namespace (`unshare`).
   test.skipIf(!CAN_UNSHARE)(
     "a server in another pid namespace is never judged by its process id",
@@ -499,7 +545,7 @@ describe("integration: persistence lock of a data root used by real server proce
       const root = tempDir("harness-persistence-lock-");
       const alias = `lock-namespace-${randomUUID()}`;
       const { file, lock } = lockOf(root, alias);
-      const container = startWorker(root, alias, true);
+      const container = startWorker(root, alias, ["unshare", ...UNSHARE]);
       await container.ready;
       await container.call({ cmd: "holdLock" });
       const held = readFileSync(file, "utf8");
