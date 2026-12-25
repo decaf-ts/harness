@@ -210,7 +210,7 @@ describe("harness server integration: workspace files changes stream", () => {
 
     const streams: LocalStream[] = [];
     try {
-      for (let index = 0; index < 8; index += 1) {
+      for (let index = 0; index < 64; index += 1) {
         const opened = await openStream(
           changesUrl(capWorkspaceId, "?dir=src"),
           TOKEN
@@ -218,10 +218,10 @@ describe("harness server integration: workspace files changes stream", () => {
         expect(opened.response.status).toBe(200);
         streams.push(opened);
       }
-      const ninth = await request(changesUrl(capWorkspaceId, "?dir=src"), {
+      const sixtyFifth = await request(changesUrl(capWorkspaceId, "?dir=src"), {
         headers: bearer,
       });
-      expect(ninth.status).toBe(429);
+      expect(sixtyFifth.status).toBe(429);
     } finally {
       for (const opened of streams) await opened.close();
       // Let the server observe the disconnects and release the shared watchers.
