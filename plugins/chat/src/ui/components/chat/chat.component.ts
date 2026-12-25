@@ -6,7 +6,7 @@
  * the secret form, the attachments, the queue, the turn rail and the column width. Everything that belongs
  * to the page comes from the {@link HarnessChatHost} of the `host` input, and every action goes back to it.
  * The page adds its own parts in `[chatComposerEnd]` (end of the composer) and `[chatFooter]` (below it).
- * The layout follows the dsh chat region: the root is a width query container with the transcript column
+ * In the layout the root is a width query container with the transcript column
  * centred at `768px` and the composer card and footer at the same width. A handle on each side of the
  * column resizes all of them (`640px` up to the region minus the rail gutters); the width is remembered
  * in this browser.
