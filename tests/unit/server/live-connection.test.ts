@@ -40,6 +40,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe("one connection, many streams", () => {
   let live: LiveService;
   let socket: SlowSocket;
+  let connection: LiveConnection;
   const links = new Map<string, LiveLinkLike>();
 
   beforeEach(async () => {
@@ -47,7 +48,7 @@ describe("one connection, many streams", () => {
     links.clear();
     socket = new SlowSocket();
     socket.held = false;
-    new LiveConnection({
+    connection = new LiveConnection({
       socket: socket as never,
       live,
       accepts: () => true,
@@ -205,6 +206,19 @@ describe("one connection, many streams", () => {
     expect(calls).toEqual(["stream"]);
     socket.emit("close");
     expect(calls).toEqual(["stream", "page", "page of notices"]);
+  });
+
+  it("a write that waited and finished counts as a sign of life", () => {
+    links.get("terminal")!.send("x".repeat(LIVE_LIMITS.socketBytes));
+    connection.beat();
+    connection.beat();
+    socket.leave();
+    connection.beat();
+    connection.beat();
+    expect(socket.terminate).not.toHaveBeenCalled();
+    connection.beat();
+    expect(socket.terminate).toHaveBeenCalledTimes(1);
+    expect(socket.ping).toHaveBeenCalledTimes(4);
   });
 
   it("a stalled stream is told once, and only when nothing leaves", async () => {
