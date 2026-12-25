@@ -52,6 +52,10 @@ describe("moved at-file components", () => {
     }
   });
 
+  it("keeps the composer out of the entry the chat plugin imports, which would close an import cycle", () => {
+    expect(read(`${FILES_DIR}/index.ts`)).not.toMatch(/^export .*at-file-composer/m);
+  });
+
   it("C6 at-file composer binds the chat plugin composer outputs and keeps its public outputs", () => {
     const template = read(
       `${FILES_DIR}/components/at-file-composer/at-file-composer.component.html`

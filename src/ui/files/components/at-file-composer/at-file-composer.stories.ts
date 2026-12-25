@@ -12,7 +12,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { fn } from 'storybook/test';
-import { AtFileComposerComponent, AtFileSettingsComponent } from '@harness/files';
+import { AtFileSettingsComponent } from '@harness/files';
+import { AtFileComposerComponent } from './at-file-composer.component';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate, enterDarkMode } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';

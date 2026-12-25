@@ -1,4 +1,4 @@
-import { AtFileComposerComponent } from '@harness/files';
+import { AtFileComposerComponent } from './at-file-composer.component';
 
 import stories, {
   BackendUnavailable,

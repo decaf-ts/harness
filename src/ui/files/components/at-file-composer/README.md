@@ -15,10 +15,11 @@ and protects `@` tokens in pasted text. Every visual class comes from
 
 ## Consumer API
 
-Lives in `src/ui/files` (imported through `@harness/files`).
+Lives in `src/ui/files`, imported by its path: `@harness/files` does not export it, because the chat plugin imports that
+entry and this component imports the chat plugin.
 
 ```ts
-import { AtFileComposerComponent } from '@harness/files';
+import { AtFileComposerComponent } from 'src/ui/files/components/at-file-composer/at-file-composer.component';
 ```
 
 ```html
