@@ -112,9 +112,18 @@ function normalizeAutoCompact(value: unknown): WorkspaceAutoCompact {
   return value === '200k' || value === '1m' ? value : 'auto';
 }
 
+/** The browser localStorage, or `null` when the browser refuses access to it (private mode, sandbox). */
+function localStorageOrNull(): Storage | null {
+  try {
+    return (globalThis as { localStorage?: Storage }).localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Reads the stored model favourites; invalid payloads start empty. */
 function loadFavorites(): AgentChatModelFavorite[] {
-  const store = (globalThis as { localStorage?: Storage }).localStorage;
+  const store = localStorageOrNull();
   if (!store) return [];
   try {
     const raw = store.getItem(MODEL_FAVORITES_STORAGE_KEY);
@@ -137,7 +146,7 @@ function loadFavorites(): AgentChatModelFavorite[] {
 
 /** Persists the model favourites, ignoring storage failures. */
 function saveFavorites(favorites: AgentChatModelFavorite[]): void {
-  const store = (globalThis as { localStorage?: Storage }).localStorage;
+  const store = localStorageOrNull();
   if (!store) return;
   try {
     store.setItem(MODEL_FAVORITES_STORAGE_KEY, JSON.stringify(favorites));
@@ -616,8 +625,12 @@ export class WorkspaceService {
         this.scheduleApprovalRefresh();
       });
     });
-    const token = this.tokenStorage()?.getItem(APPROVAL_TOKEN_KEY);
-    if (token) (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'] = token;
+    try {
+      const token = this.tokenStorage()?.getItem(APPROVAL_TOKEN_KEY);
+      if (token) (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'] = token;
+    } catch {
+      // Storage unavailable (private mode, sandbox): no saved approval token for this tab.
+    }
     destroyRef.onDestroy(() => {
       this.closeGenuiStream();
       this.clearApprovalTimer();
@@ -628,12 +641,12 @@ export class WorkspaceService {
 
   /** Returns the browser localStorage when available. */
   private queueStorage(): Storage | null {
-    return (globalThis as { localStorage?: Storage }).localStorage ?? null;
+    return localStorageOrNull();
   }
 
   /** Returns the browser localStorage for drafts when available. */
   private draftStorage(): WorkspaceDraftStorage | null {
-    return (globalThis as { localStorage?: Storage }).localStorage ?? null;
+    return localStorageOrNull();
   }
 
   /** Flushes the pending drafts when the page is hidden and records the attachments an unload loses. */
@@ -843,7 +856,11 @@ export class WorkspaceService {
   }
 
   private tokenStorage(): Storage | null {
-    return (globalThis as { sessionStorage?: Storage }).sessionStorage ?? null;
+    try {
+      return (globalThis as { sessionStorage?: Storage }).sessionStorage ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** The conversation the composer writes to, sent or not. */
