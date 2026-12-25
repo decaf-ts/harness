@@ -381,7 +381,8 @@ export class SessionLogService extends Service {
    * @summary Persists the merged row with merge-on-update disabled so a
    * cleared context or settings value is durably removed instead of being
    * merged back from the stored row. The in-memory session cache is refreshed
-   * on success.
+   * on success. The row is read and written inside the queue of the session, so two
+   * changes at the same time never undo each other.
    * @param {string} sessionId - the session to update.
    * @param {UpdateSessionInput} patch - the fields to replace.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -400,6 +401,19 @@ export class SessionLogService extends Service {
     );
     await this.ensureReady();
     this.assertSessionId(sessionId);
+    const updated = await this.enqueue(sessionId, () =>
+      this.writeSession(sessionId, patch, ...args)
+    );
+    log.debug(`Updated harness session "${sessionId}"`);
+    return updated;
+  }
+
+  /** Reads the row, joins the patch and stores it; only for a task of the session queue. */
+  private async writeSession(
+    sessionId: string,
+    patch: UpdateSessionInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
     const current = await this.requireSession(sessionId, ...args);
     if (!patch || typeof patch !== "object") {
       throw new HarnessError("A session update request is required");
@@ -443,7 +457,6 @@ export class SessionLogService extends Service {
             : {}),
         })
       );
-      log.debug(`Updated harness session "${sessionId}"`);
       return updated as Session;
     } catch (error: unknown) {
       throw asHarnessError(
@@ -513,6 +526,9 @@ export class SessionLogService extends Service {
         try {
           const created = await this.createEvent(candidate, ...args);
           this.lastSeq.set(sessionId, seq);
+          if (type === SESSION_TITLE_EVENT) {
+            await this.copyTitle(sessionId, payload.title, log, ...args);
+          }
           return created;
         } catch (error) {
           if (error instanceof ConflictError && attempt < MAX_SEQ_ATTEMPTS) {
@@ -534,27 +550,6 @@ export class SessionLogService extends Service {
       );
     }
     log.info(`Appended session event "${event.id}"`);
-    // The stored session row carries the latest folded title, so a read through
-    // the row route (and a fork copying its source) sees the rename. The event
-    // itself stays the durable source of truth.
-    if (
-      type === SESSION_TITLE_EVENT &&
-      typeof payload.title === "string" &&
-      payload.title.length > 0
-    ) {
-      try {
-        const row = await this.getSession(sessionId, ...args);
-        if (row.title !== payload.title) {
-          await this.updateSession(sessionId, { title: payload.title }, ...args);
-        }
-      } catch (error) {
-        log.warn(
-          `Could not sync the session row title for "${sessionId}": ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        );
-      }
-    }
     // What leaves this service never carries the signed reasoning of a provider.
     const published = withoutProviderReplay(event);
     if (this.dataService?.hasRegistrations()) {
@@ -570,6 +565,32 @@ export class SessionLogService extends Service {
     }
     await this.bus.dispatch(SESSION_EVENT_CHANNEL, published, ...args);
     return published;
+  }
+
+  /**
+   * Copies the title of an event onto the stored session row, so a read through the row route (and
+   * a fork copying its source) sees the rename. The event stays the durable source of truth. Only
+   * for a task of the session queue, where the copies keep the order of the log.
+   */
+  private async copyTitle(
+    sessionId: string,
+    title: unknown,
+    log: { warn: (message: string) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (typeof title !== "string" || title.length === 0) return;
+    try {
+      const row = await this.requireSession(sessionId, ...args);
+      if (row.title !== title) {
+        await this.writeSession(sessionId, { title }, ...args);
+      }
+    } catch (error) {
+      log.warn(
+        `Could not sync the session row title for "${sessionId}": ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
   }
 
   /**
@@ -1114,6 +1135,19 @@ export class SessionLogService extends Service {
       );
     }
     await this.ensureReady();
+    const updated = await this.enqueue(sessionId, () =>
+      this.writeStatus(sessionId, status, ...args)
+    );
+    log.info(`Session "${sessionId}" status set to "${status}"`);
+    return updated;
+  }
+
+  /** Reads the row and stores it with the status; only for a task of the session queue. */
+  private async writeStatus(
+    sessionId: string,
+    status: SessionStatus,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
     const session = await this.requireSession(sessionId, ...args);
     if (session.status === status) return session;
     const updated = new Session({
@@ -1129,7 +1163,6 @@ export class SessionLogService extends Service {
       } else if (session.status === "archived") {
         this.notifySessionChange(this.changeOf(persisted, { type: "restored" }));
       }
-      log.info(`Session "${sessionId}" status set to "${status}"`);
       return persisted;
     } catch (error) {
       throw asHarnessError(
