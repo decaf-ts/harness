@@ -182,4 +182,55 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
       });
     }
   );
+
+  void itReportsOnFailure(
+    "STEP 2 - an old terminal/question row with no live waiter is read and settled through the API",
+    async () => {
+      const report = newReport();
+      const created = await postJson<Record<string, any>>(
+        `${baseUrl}/sessions`,
+        { title: "old terminal question" }
+      );
+      report.assertToBe(201, created.status, "session created");
+      const sessionId = created.body.sessionId as string;
+
+      const interactions = await libService<{
+        create(input: Record<string, unknown>): Promise<Record<string, any>>;
+        pending?: Map<string, unknown>;
+      }>("harness-terminal-interactions");
+      const row = await interactions.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Old stored question?" }] },
+      });
+      // Simulate a row persisted before this server process opened it.
+      interactions.pending?.clear();
+
+      const read = await request<Record<string, any>>(
+        `${baseUrl}/terminal/interactions/${row.id}`
+      );
+      report.assertToBe(200, read.status, "old row readable by id");
+      report.assertToBe("question", read.body.kind, "old row kind");
+      report.assertToBe("pending", read.body.status, "old row pending");
+      report.assertToBe(sessionId, read.body.sessionId, "old row session");
+
+      const answered = await postJson<Record<string, any>>(
+        `${baseUrl}/terminal/interactions/${row.id}/answer`,
+        { answer: { answers: [{ selected: [], custom: "old answer" }] } }
+      );
+      report.assertToBe(201, answered.status, "old row answer status");
+      report.assertToBe("answered", answered.body.status, "old row settled");
+
+      const settled = await request<Record<string, any>>(
+        `${baseUrl}/terminal/interactions/${row.id}`
+      );
+      report.assertToBe(200, settled.status, "settled old row readable");
+      report.assertToBe("answered", settled.body.status, "settled old row status");
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { row, answered: answered.body, settled: settled.body },
+      });
+    }
+  );
 });

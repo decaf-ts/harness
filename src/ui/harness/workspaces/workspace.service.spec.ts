@@ -341,6 +341,13 @@ describe('WorkspaceService fork and rewind', () => {
       await expect(service.answerQuestion('core-q1', answer)).rejects.toThrow('offline');
       await vi.waitFor(() => expect(service.pendingQuestion()).toBeNull());
     });
+
+    it('stays when the core source fails to poll', async () => {
+      api.pendingInteractions.mockClear().mockRejectedValue({ code: 500 });
+      await vi.waitFor(() => expect(api.pendingInteractions).toHaveBeenCalled(), { timeout: 4000 });
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(service.pendingQuestion()?.id).toBe('core-q1');
+    });
   });
 
   it('opens a fork in its own tab and switches to it', async () => {

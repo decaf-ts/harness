@@ -224,4 +224,27 @@ describe("rows stored before the fields were required", () => {
     expect((await terminalRow()).approvalTimeoutMs).toBe(80);
     await ModelService.forModel(TerminalSettings).delete("terminal");
   });
+
+  test("a terminal row that still holds the removed question fields loads and saves", async () => {
+    const terminalRow = () => ModelService.forModel(TerminalSettings).read("terminal");
+    const old = new TerminalSettings({ approvalTimeoutMs: 120 });
+    Object.assign(old as any, {
+      questionsEnabled: true,
+      questionTimeoutMs: 300000,
+    });
+    await seed(old);
+    const service = new TerminalSettingsService();
+    const loaded = await service.get();
+    expect(loaded).toMatchObject({
+      approvalTimeoutMs: 120,
+      fontFamily: "",
+      fontSize: 12,
+    });
+    expect("questionTimeoutMs" in (loaded as any)).toBe(false);
+    expect("questionsEnabled" in (loaded as any)).toBe(false);
+    const saved = await service.update({ fontSize: 14 });
+    expect(saved.fontSize).toBe(14);
+    expect(await terminalRow()).toMatchObject({ approvalTimeoutMs: 120, fontSize: 14 });
+    await ModelService.forModel(TerminalSettings).delete("terminal");
+  });
 });
