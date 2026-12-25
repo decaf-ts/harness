@@ -94,6 +94,26 @@ export interface TokenMeterRequestHeader {
 export interface ProjectSessionOptions {
   sessionId: string;
   model?: string;
+  /** Turn known to run now: a turn that starts after it does not replace it. */
+  liveTurnId?: string;
+}
+
+/**
+ * @description The turn an event belongs to
+ * @summary Read from `turnId`, or from a `stepId` (`<turnId>:<step>`). A user message and a tool result name
+ * neither.
+ * @param {Pick<SessionEvent, "payload">} event - durable session event.
+ * @return {string | undefined} the turn id, or `undefined` when the event does not tell.
+ * @function eventTurnId
+ * @category Session
+ */
+export function eventTurnId(
+  event: Pick<SessionEvent, "payload">
+): string | undefined {
+  const { turnId, stepId } = (event.payload ?? {}) as Record<string, unknown>;
+  if (typeof turnId === "string" && turnId.length > 0) return turnId;
+  const cut = typeof stepId === "string" ? stepId.lastIndexOf(":") : -1;
+  return cut > 0 ? (stepId as string).slice(0, cut) : undefined;
 }
 
 interface UsageSample {
@@ -1056,11 +1076,12 @@ function turnEndError(payload: Record<string, any>): SessionTurnError | undefine
  * @summary One pure fold shared by the live chat and a reopened session. Each
  * `turn/start` opens a turn; `turn/end` maps `done` to `completed`, `cancelled`
  * to `stopped` and `failed`/`error` to `failed`. A later `turn/start` that
- * replaces an unclosed turn marks it `failed` with no error; an unclosed tail
- * stays `live`. Entries are appended in log order; a `request/header` appends
+ * replaces an unclosed turn marks it `failed` with no error, until an event that
+ * names the replaced turn shows that both overlap; `options.liveTurnId` is never
+ * replaced. An unclosed tail stays `live`. Entries are appended in log order; a `request/header` appends
  * a `request` entry carrying the header and bounded request snapshot.
  * @param {readonly SessionEvent[]} events - durable log or normalized live events.
- * @param {ProjectSessionOptions} options - session identity.
+ * @param {ProjectSessionOptions} options - session identity, and the turn known to run.
  * @return {SessionTurnProjection[]} the projected turns in start order.
  * @function projectSessionTurns
  * @category Session
@@ -1069,13 +1090,14 @@ export function projectSessionTurns(
   events: readonly SessionEvent[],
   options: ProjectSessionOptions
 ): SessionTurnProjection[] {
-  void options;
   const ordered = [...events].sort((left, right) => left.seq - right.seq);
   const turns: MutableTurn[] = [];
-  let current: MutableTurn | undefined;
+  const byId = new Map<string, MutableTurn>();
+  let latest: MutableTurn | undefined;
 
   const closeReplaced = (endedAt: number): void => {
-    if (!current || current.closed) return;
+    const current = latest;
+    if (!current || current.closed || current.turnId === options.liveTurnId) return;
     current.status = "failed";
     current.endedAt = endedAt;
     current.durationMs = Math.max(1000, endedAt - current.startedAt);
@@ -1119,17 +1141,23 @@ export function projectSessionTurns(
         toolEntries: new Map<string, TurnPanelEntry>(),
       };
       turns.push(turn);
-      current = turn;
+      byId.set(turn.turnId, turn);
+      latest = turn;
       continue;
     }
 
-    if (!current) continue;
-    if (
-      typeof payload["turnId"] === "string" &&
-      payload["turnId"].length > 0 &&
-      payload["turnId"] !== current.turnId
-    ) {
-      continue;
+    if (!latest) continue;
+    const named = eventTurnId(event);
+    const owner = named === undefined ? undefined : byId.get(named);
+    // An event of a turn that is not in the log belongs to none.
+    if (!owner && typeof payload["turnId"] === "string" && payload["turnId"].length > 0) continue;
+    const current: MutableTurn = owner ?? latest;
+    if (current !== latest && current.closed && current.status === "failed" && !current.error) {
+      // Replaced, and still writing: the two turns overlap.
+      current.closed = false;
+      current.status = "live";
+      current.endedAt = undefined;
+      current.durationMs = undefined;
     }
 
     switch (event.type) {
@@ -1289,7 +1317,11 @@ export function projectSessionTurns(
             : isError && content.length > 0
               ? content
               : undefined;
-        const entry = callId ? current.toolEntries.get(callId) : undefined;
+        // A result names no turn: its call does, in the latest one or in one that overlaps it.
+        const entry = callId
+          ? (current.toolEntries.get(callId) ??
+            turns.find((turn) => !turn.closed && turn.toolEntries.has(callId))?.toolEntries.get(callId))
+          : undefined;
         if (entry) {
           const data = (entry.data ?? {}) as Record<string, unknown>;
           entry.data = {
