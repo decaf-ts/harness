@@ -763,9 +763,11 @@ The agent's questions live in the core: `ask_user` and the plan review of
 `GET /interactions` and the `session/event` stream (frames whose `type` starts
 with `interaction/`), and answered or cancelled through
 `POST /interactions/:id/{answer,cancel}`. No plugin switch turns them off. A
-question keeps a five-minute limit (the former terminal setting) and its end is
+question has no time limit unless its caller sets one, and its end is
 visible in the tool result (`The question timed out and was closed.`) and in the
-durable `interaction/cancelled` event, so it never disappears silently. The
+durable `interaction/cancelled` event, so it never disappears silently. Where
+nobody can answer (`harness run`, the SDK, ACP) it fails at once and the agent goes
+on with what it assumes. The
 terminal plugin keeps pending `TerminalInteraction` rows for guarded-tool
 approvals raised by the guard's `ask` mode over `GET /terminal/interactions` and
 `POST /terminal/interactions/:id/{answer,cancel}`; legacy `terminal/question` and

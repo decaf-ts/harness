@@ -172,26 +172,36 @@ values only.
 
 ## Interaction invariants
 
-- A pending interaction row records its owning waiter (pid, process start time,
-  host, service token) and lives only while that waiter is alive. `dispose`
-  settles the rows of this server as `cancelled` with reason `server stopped`
-  before the session log closes; boot settles rows whose waiter process is gone
-  or is an older instance of this process, and never settles a row whose waiter
-  is alive in another live process (unknown or cross-host identities are left
-  untouched). A pending row with no live local waiter in `submit` or `cancel`
-  fails closed with `409` before any secret is captured; core approval rows get
-  the same treatment.
-- Questions and plan reviews have no default wait limit (`questionTimeoutMs`
-  and `approvalTimeoutMs` default to `0`): they wait for an answer, a cancel or
-  the end of the turn/server. An explicit `timeoutMs` still closes the wait.
-  Cancellation carries a structured end reason (`cancelled`, `timed_out`,
-  `stopped`, `aborted`), never a message search: `ask_user` reports
+- A pending row records the server that waits for it (`waiter`), with the owner
+  identity of the persistence locks (`persistence/lockOwner.ts`) and the token of
+  this run of the service. Never judge it another way.
+- `listPending` gives only the rows this server waits for, so an answer always
+  wakes somebody and a row that cannot be answered never hides one that can. It
+  first reads from disk what other servers stored (names, then only the rows not
+  yet known as settled) and settles the rows that are over: waiter proven dead
+  (`stopped`), or limit passed (`timed_out`). A row alive in another server is
+  left to it, also past its limit. A row nobody can judge (no waiter record,
+  another host, boot or pid namespace) stays stored and unlisted until its limit.
+- `submit` and `cancel` of a row without a waiter here fail with `409` before any
+  secret is captured. The first one to claim a row ends it; when the waiter left
+  during `capture`, the answer is refused and `release` drops its variables.
+- `stop` ends every open row as `stopped` and refuses new ones. `HarnessServer.close()`
+  calls it first, so no plugin waits for a person while it unloads.
+- `askQuestions` needs a surface that can answer (`attachSurface`), or it fails at
+  once with `QuestionUnavailableError`: `ask_user` returns `NO_PROVIDER` and tells
+  the agent to go on and say what it assumed; `exit_plan_mode` returns
+  `PLAN_REVIEW_UNAVAILABLE` and plan mode stays on. The bootstrap attaches it: a web
+  profile from the start, any other from `listen()`, never with `listens: false`
+  (CLI commands, SDK, ACP). An open page is not needed.
+- Questions and plan reviews have no default wait limit (`questionTimeoutMs` is
+  `0`); an approval waits 5 minutes (`approvalTimeoutMs`). An explicit `timeoutMs`
+  closes the wait. Cancellation carries a structured end reason (`cancelled`,
+  `timed_out`, `stopped`, `aborted`), never a message search: `ask_user` reports
   `ASK_CANCELLED`/`ASK_TIMED_OUT`/`ASK_STOPPED` and `exit_plan_mode` reports
   `PLAN_REVIEW_INTERRUPTED` with its own timeout or stopped text.
 - A live sub-agent (`origin` `subagent`, `agentic` or `workflow`) cannot ask the
   user: the question tool returns `DELEGATED_CALLER` telling it to include the
   question in its result to the parent. Child approvals are unchanged.
-- `listPending` filters `status = pending` in the storage query.
 
 ## Tool pipeline invariants
 
