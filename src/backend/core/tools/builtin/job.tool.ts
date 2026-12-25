@@ -209,7 +209,7 @@ const KILL_PARAMETERS: JsonSchema = {
  * @summary Validates the argv array against the configured executable
  * allowlist, resolves the working directory against `context.workspaceRoot`
  * (falling back to the configured root) with `realpath` containment, builds
- * the environment with `childEnvironment()` (the shell allowlist, then the
+ * the environment with `childEnvironment()` (the editable filter, then the
  * secret answers of the session), and starts a background
  * command job owned by the calling session. Returns immediately with the job
  * id; the process keeps running after the tool call.

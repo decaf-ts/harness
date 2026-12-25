@@ -1,10 +1,15 @@
 /**
- * Every command the model, a session or a workspace can start gets the shell allowlist, then only
- * what the caller gives on purpose: the server's provider key and `DATABASE_URL` never reach
- * `shell`, `bash_persistent`, `pty`, `job_create`, `POST /jobs`, a job without an environment or
- * an agent terminal (`terminal_create`), while `PATH`, `HOME` and the secret answers of the session
- * do. A variable set on the server while a job starts and another-case name do not reach a job
- * either. Real processes, the real packaged runner and, when available, the real Bubblewrap runner.
+ * Every command the model, a session or a workspace can start gets every server variable except
+ * the names matching the editable filter and the internal names of the harness, then only what the
+ * caller gives on purpose: `SSH_AUTH_SOCK`, `HTTPS_PROXY`, `DOCKER_HOST`, `KUBECONFIG`, `NVM_DIR`,
+ * `PATH`, `HOME` and the secret answers of the session reach `shell`, `bash_persistent`, `pty`,
+ * `job_create`, `POST /jobs`, a job without an environment and the packaged job runner, while
+ * `FAKE_API_KEY`, `FAKE_TOKEN`, `HARNESS__X` and `PLUGINS__*` do not. With the list empty
+ * `FAKE_API_KEY` passes and `HARNESS__X` still does not. The terminal tabs of the right panel, the
+ * user's and the agent's (`terminal_create`), receive everything except the internal names. A
+ * variable set on the server while a job starts and another-case name do not reach a job either.
+ * The Programmatic tool calling and Creator (`cordis`) presets use the same builder. Real
+ * processes, the real packaged runner and, when available, the real Bubblewrap runner.
  */
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
@@ -17,9 +22,19 @@ import { TerminalLiveService } from "../../../../plugins/terminal/src/backend/se
 import { createTerminalTools } from "../../../../plugins/terminal/src/backend/tools/terminal.tools";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { SessionSecretService } from "../../../../src/backend/core/interaction/SessionSecretService";
+import {
+  CORDIS_PRESET_ID,
+  PTC_PRESET_ID,
+  WEB_PRESETS,
+} from "../../../../src/backend/core/preset/builtins";
+import { composeAgentPreset } from "../../../../src/backend/core/preset/compose";
+import { PresetRegistry } from "../../../../src/backend/core/preset/PresetRegistry";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { SandboxPolicyService } from "../../../../src/backend/core/tools/SandboxPolicy";
-import { childEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
+import {
+  childEnvironment,
+  configureCommandEnvironmentFilter,
+} from "../../../../src/backend/core/tools/childEnvironment";
 import { PersistentBashTool } from "../../../../src/backend/core/tools/builtin/bash.tool";
 import { HarnessJobService } from "../../../../src/backend/core/tools/builtin/job.service";
 import { JobCreateTool, JobOutputTool } from "../../../../src/backend/core/tools/builtin/job.tool";
@@ -31,30 +46,52 @@ import { JobsController } from "../../../../src/backend/server/controllers/jobs.
 import { resetInjectableInstance } from "../../../unit/plugins/terminal/support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-const SERVER_KEY = "FAKE_PROVIDER_API_KEY";
-const SERVER_DB = "DATABASE_URL";
+const FAKE_KEY = "FAKE_API_KEY";
+const FAKE_TOKEN = "FAKE_TOKEN";
 const SECRET = "fake-session-secret-7788";
 const SECRET_NAME = "HARNESS_SECRET_1";
 const OTHER_CASE = "harness_secret_1";
-const LATE_SERVER_KEY = "FAKE_LATE_SERVER_KEY";
-const LEAK_NAMES = ["STRIPE_KEY", "GITHUB_PAT", "AWS_ACCESS_KEY_ID", "DB_PASS"];
+const LATE_INTERNAL = "HARNESS__LATE_VALUE";
+const PASSING = {
+  SSH_AUTH_SOCK: "/tmp/fake-ssh-agent.sock",
+  HTTPS_PROXY: "http://proxy.test:3128",
+  DOCKER_HOST: "unix:///run/user/fake/docker.sock",
+  KUBECONFIG: "/home/fake/.kube/config",
+  NVM_DIR: "/home/fake/.nvm",
+} as const;
+const INTERNAL = {
+  HARNESS__X: "fake-harness-internal",
+  PLUGINS__ENABLED__0: "@decaf-ts/harness-core",
+} as const;
 
 /** Prints the variables a command received as one JSON line. */
-const SHOW = `console.log(JSON.stringify({key:process.env.${SERVER_KEY}??null,db:process.env.${SERVER_DB}??null,path:Boolean(process.env.PATH),home:Boolean(process.env.HOME),secret:process.env.${SECRET_NAME}??null,lower:process.env.${OTHER_CASE}??null}))`;
+const SHOW = `console.log(JSON.stringify({ssh:process.env.SSH_AUTH_SOCK??null,proxy:process.env.HTTPS_PROXY??null,docker:process.env.DOCKER_HOST??null,kube:process.env.KUBECONFIG??null,nvm:process.env.NVM_DIR??null,key:process.env.${FAKE_KEY}??null,token:process.env.${FAKE_TOKEN}??null,internal:process.env.HARNESS__X??null,plugins:process.env.PLUGINS__ENABLED__0??null,path:Boolean(process.env.PATH),home:Boolean(process.env.HOME),secret:process.env.${SECRET_NAME}??null,lower:process.env.${OTHER_CASE}??null}))`;
 
 const SHOW_SHELL = `node -e '${SHOW}'`;
 
-const SHOW_AGENT = `console.log(JSON.stringify({key:process.env.${SERVER_KEY}??null,db:process.env.${SERVER_DB}??null,path:Boolean(process.env.PATH),home:Boolean(process.env.HOME),secret:process.env.${SECRET_NAME}??null,lower:process.env.${OTHER_CASE}??null,stripe:process.env.STRIPE_KEY??null,pat:process.env.GITHUB_PAT??null,aws:process.env.AWS_ACCESS_KEY_ID??null,dbpass:process.env.DB_PASS??null,term:process.env.TERM??null,colorterm:process.env.COLORTERM??null}))`;
+const SHOW_AGENT = `${SHOW.replace(
+  "}))",
+  ",term:process.env.TERM??null,colorterm:process.env.COLORTERM??null}))"
+)}`;
 
 interface Seen {
+  ssh: string | null;
+  proxy: string | null;
+  docker: string | null;
+  kube: string | null;
+  nvm: string | null;
   key: string | null;
-  db: string | null;
+  token: string | null;
+  internal: string | null;
+  plugins: string | null;
   path: boolean;
   home: boolean;
   secret: string | null;
   lower: string | null;
+  term?: string | null;
+  colorterm?: string | null;
 }
 
 function findJson(text: string): Seen | undefined {
@@ -64,7 +101,7 @@ function findJson(text: string): Seen | undefined {
     if (start === -1 || end <= start) continue;
     try {
       const parsed = JSON.parse(line.slice(start, end + 1)) as Seen;
-      if (parsed && typeof parsed === "object" && "key" in parsed) return parsed;
+      if (parsed && typeof parsed === "object" && "ssh" in parsed) return parsed;
     } catch {
       // A half-written line; try the next one or read again.
     }
@@ -110,6 +147,44 @@ function createJobService(): HarnessJobService {
   return service;
 }
 
+/** What the filter let through: every allowed name, nothing sensitive, no internal name. */
+function filtered(secret: string | null = null): Seen {
+  return {
+    ssh: PASSING.SSH_AUTH_SOCK,
+    proxy: PASSING.HTTPS_PROXY,
+    docker: PASSING.DOCKER_HOST,
+    kube: PASSING.KUBECONFIG,
+    nvm: PASSING.NVM_DIR,
+    key: null,
+    token: null,
+    internal: null,
+    plugins: null,
+    path: true,
+    home: true,
+    secret,
+    lower: null,
+  };
+}
+
+/** With the list empty everything passes except the internal names. */
+function unfiltered(secret: string | null = null): Seen {
+  return {
+    ssh: PASSING.SSH_AUTH_SOCK,
+    proxy: PASSING.HTTPS_PROXY,
+    docker: PASSING.DOCKER_HOST,
+    kube: PASSING.KUBECONFIG,
+    nvm: PASSING.NVM_DIR,
+    key: "fake-api-key-1",
+    token: "fake-token-1",
+    internal: null,
+    plugins: null,
+    path: true,
+    home: true,
+    secret,
+    lower: null,
+  };
+}
+
 describe.skipIf(process.platform === "win32")("child process environment", () => {
   let root: string;
   let sessions: SessionLogService;
@@ -121,16 +196,22 @@ describe.skipIf(process.platform === "win32")("child process environment", () =>
   const saved = new Map<string, string | undefined>();
 
   beforeEach(async () => {
-    for (const name of [SERVER_KEY, SERVER_DB, OTHER_CASE, LATE_SERVER_KEY, ...LEAK_NAMES]) {
+    for (const name of [
+      FAKE_KEY,
+      FAKE_TOKEN,
+      OTHER_CASE,
+      LATE_INTERNAL,
+      ...Object.keys(PASSING),
+      ...Object.keys(INTERNAL),
+    ]) {
       saved.set(name, process.env[name]);
       delete process.env[name];
     }
-    process.env[SERVER_KEY] = "fake-server-key-1";
-    process.env[SERVER_DB] = "postgres://user:fake-db-password@db/app";
-    process.env.STRIPE_KEY = "fake-stripe-key-1";
-    process.env.GITHUB_PAT = "fake-github-pat-1";
-    process.env.AWS_ACCESS_KEY_ID = "fake-aws-key-id-1";
-    process.env.DB_PASS = "fake-db-pass-1";
+    process.env[FAKE_KEY] = "fake-api-key-1";
+    process.env[FAKE_TOKEN] = "fake-token-1";
+    for (const [name, value] of Object.entries(PASSING)) process.env[name] = value;
+    for (const [name, value] of Object.entries(INTERNAL)) process.env[name] = value;
+    configureCommandEnvironmentFilter(undefined);
     root = await mkdtemp(join(tmpdir(), "harness-child-env-"));
     new EventBus();
     sessions = new SessionLogService();
@@ -148,6 +229,7 @@ describe.skipIf(process.platform === "win32")("child process environment", () =>
   });
 
   afterEach(async () => {
+    configureCommandEnvironmentFilter(undefined);
     await jobs.dispose();
     await pty.dispose();
     secrets.forget();
@@ -173,53 +255,134 @@ describe.skipIf(process.platform === "win32")("child process environment", () =>
     return (await output.execute({ job_id: id, wait: true, timeout_ms: 10_000 }, context)).content;
   }
 
-  const clean = {
-    key: null,
-    db: null,
-    path: true,
-    home: true,
-    secret: null,
-    lower: null,
-  };
-
-  it("shell sees no server key or DATABASE_URL, and keeps PATH and HOME", async () => {
+  async function runShell(show = SHOW): Promise<Seen> {
     const tool = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"] });
-    const output = await tool.execute({ argv: ["node", "-e", SHOW] }, context);
-    expect(parseSeen(output.content)).toEqual(clean);
-  });
+    const output = await tool.execute({ argv: ["node", "-e", show] }, context);
+    return parseSeen(output.content);
+  }
 
-  it("bash_persistent sees no server key or DATABASE_URL, and keeps PATH and HOME", async () => {
+  async function runBash(show = SHOW_SHELL): Promise<Seen> {
     const tool = new PersistentBashTool(pty, { workspaceRoot: root });
-    const output = await tool.execute({ command: SHOW_SHELL }, context);
-    expect(parseSeen(output.content)).toEqual(clean);
-  });
+    const output = await tool.execute({ command: show }, context);
+    return parseSeen(output.content);
+  }
 
-  it("pty sees no server key or DATABASE_URL, and keeps PATH, HOME and the session secret", async () => {
-    await answer();
+  async function runPty(show = SHOW): Promise<Seen> {
     const tool = new PtyTool(pty, { workspaceRoot: root });
-    const opened = await tool.execute(
-      { action: "open", argv: ["node", "-e", SHOW] },
-      context
-    );
+    const opened = await tool.execute({ action: "open", argv: ["node", "-e", show] }, context);
     const id = String(opened.meta?.sessionId ?? "");
     expect(id.length).toBeGreaterThan(0);
     try {
-      const seen = await waitSeen(
+      return await waitSeen(
         async () =>
-          (
-            await tool.execute(
-              { action: "read", session_id: id, count: 50 },
-              context
-            )
-          ).content
+          (await tool.execute({ action: "read", session_id: id, count: 50 }, context)).content
       );
-      expect(seen).toEqual({ ...clean, secret: "***" });
     } finally {
       await tool.execute({ action: "close", session_id: id }, context);
     }
+  }
+
+  async function runPostJob(show = SHOW): Promise<Seen> {
+    const controller = new JobsController(jobs);
+    const created = await controller.create({
+      argv: ["node", "-e", show],
+      cwd: root,
+      sessionId,
+    });
+    await jobs.wait(created.id, 10_000, sessionId);
+    const read = await jobs.output(created.id, sessionId);
+    return parseSeen(read.chunks.map((chunk) => chunk.text).join(""));
+  }
+
+  async function runDirectJob(show = SHOW): Promise<Seen> {
+    const created = await jobs.createCommandJob({
+      argv: ["node", "-e", show],
+      cwd: root,
+    });
+    await jobs.wait(created.id, 10_000);
+    const read = await jobs.output(created.id);
+    return parseSeen(read.chunks.map((chunk) => chunk.text).join(""));
+  }
+
+  it("shell receives the server variables that pass the filter and hides the filtered and internal ones", async () => {
+    expect(await runShell()).toEqual(filtered());
   });
 
-  it("terminal_create sees no server key or DATABASE_URL, and keeps PATH, HOME, TERM and COLORTERM", async (test) => {
+  it("bash_persistent receives the server variables that pass the filter and hides the filtered and internal ones", async () => {
+    expect(await runBash()).toEqual(filtered());
+  });
+
+  it("pty receives the server variables that pass the filter, hides the filtered and internal ones, and keeps the session secret", async () => {
+    await answer();
+    expect(await runPty()).toEqual(filtered("***"));
+  });
+
+  it("job_create receives the server variables that pass the filter and hides the filtered and internal ones", async () => {
+    expect(parseSeen(await runJobCreate())).toEqual(filtered());
+  });
+
+  it("a variable set on the server while the job starts does not reach the job", async () => {
+    const original = SessionSecretService.prototype.scrubber;
+    const spy = vi
+      .spyOn(SessionSecretService.prototype, "scrubber")
+      .mockImplementation(async function (
+        this: SessionSecretService,
+        id: string,
+        ...args: any[]
+      ) {
+        process.env[LATE_INTERNAL] = "fake-late-internal-value";
+        return original.call(this, id, ...args);
+      });
+    try {
+      const show = `console.log(JSON.stringify({ssh:process.env.SSH_AUTH_SOCK??null,late:process.env.${LATE_INTERNAL}??null,path:Boolean(process.env.PATH)}))`;
+      const text = await runJobCreate(show);
+      const line = text.split("\n").find((current) => current.includes(`"late":`));
+      expect(line).toBeDefined();
+      expect(parseSeen(text)).toMatchObject({ ssh: PASSING.SSH_AUTH_SOCK, path: true });
+      expect((JSON.parse(line?.trim() ?? "{}") as { late?: unknown }).late).toBeNull();
+    } finally {
+      spy.mockRestore();
+      delete process.env[LATE_INTERNAL];
+    }
+  });
+
+  it("another-case name of the session secret stays on the server on POSIX", async () => {
+    process.env[OTHER_CASE] = "fake-lower-case-value";
+    await answer();
+    const seen = parseSeen(await runJobCreate());
+    expect(seen.secret).toBe("***");
+    expect(seen.lower).toBeNull();
+    expect(seen.key).toBeNull();
+    expect(seen.path).toBe(true);
+  });
+
+  it("POST /jobs receives the server variables that pass the filter and hides the filtered and internal ones", async () => {
+    expect(await runPostJob()).toEqual(filtered());
+  });
+
+  it("a job without an environment gets the filtered server environment", async () => {
+    expect(await runDirectJob()).toEqual(filtered());
+  });
+
+  it("a secret answer of the session reaches shell, bash_persistent and job_create", async () => {
+    await answer();
+    expect(await runShell()).toEqual(filtered("***"));
+    expect(await runBash()).toEqual(filtered("***"));
+    expect(parseSeen(await runJobCreate())).toEqual(filtered("***"));
+  });
+
+  it("with the list empty every server variable passes except the internal names on every command path", async () => {
+    configureCommandEnvironmentFilter([]);
+    expect(await runShell()).toEqual(unfiltered());
+    expect(await runBash()).toEqual(unfiltered());
+    expect(await runPty()).toEqual(unfiltered());
+    expect(parseSeen(await runJobCreate())).toEqual(unfiltered());
+    expect(await runPostJob()).toEqual(unfiltered());
+    expect(await runDirectJob()).toEqual(unfiltered());
+  });
+
+  it("terminal_create receives the whole environment minus the internal names, and keeps TERM and COLORTERM", async (test) => {
+    await answer();
     const live = new TerminalLiveService();
     live.configure({ workspaceRoot: root, childEnvironment });
     if (!(await live.status()).available) {
@@ -239,94 +402,31 @@ describe.skipIf(process.platform === "win32")("child process environment", () =>
       const uuid = String(created?.meta?.uuid ?? "");
       expect(uuid.length).toBeGreaterThan(0);
       const seen = await waitSeen(async () => live.agentRead(sessionId, uuid).text);
-      expect(seen).toEqual({
-        ...clean,
-        stripe: null,
-        pat: null,
-        aws: null,
-        dbpass: null,
+      // A login shell (`-l`) may let the user's own profile set a variable again.
+      const { nvm: _nvm, ...expected } = unfiltered("***");
+      expect(seen).toMatchObject({
+        ...expected,
         term: "xterm-256color",
         colorterm: "truecolor",
       });
+      expect(seen.nvm).toBeTruthy();
       await close?.execute({ uuid }, context);
     } finally {
       await live.dispose();
     }
   });
 
-  it("job_create sees no server key or DATABASE_URL, and keeps PATH and HOME", async () => {
-    expect(parseSeen(await runJobCreate())).toEqual(clean);
-  });
-
-  it("a variable set on the server while the job starts does not reach the job", async () => {
-    const original = SessionSecretService.prototype.scrubber;
-    const spy = vi
-      .spyOn(SessionSecretService.prototype, "scrubber")
-      .mockImplementation(async function (
-        this: SessionSecretService,
-        id: string,
-        ...args: any[]
-      ) {
-        process.env[LATE_SERVER_KEY] = "fake-late-server-value";
-        return original.call(this, id, ...args);
-      });
-    try {
-      const show = `console.log(JSON.stringify({key:process.env.${SERVER_KEY}??null,late:process.env.${LATE_SERVER_KEY}??null,path:Boolean(process.env.PATH)}))`;
-      const text = await runJobCreate(show);
-      const line = text.split("\n").find((current) => current.includes(`"late":`));
-      expect(line).toBeDefined();
-      expect(parseSeen(text)).toMatchObject({ key: null, path: true });
-      expect((JSON.parse(line?.trim() ?? "{}") as { late?: unknown }).late).toBeNull();
-    } finally {
-      spy.mockRestore();
-      delete process.env[LATE_SERVER_KEY];
+  it("the Programmatic tool calling and Creator presets use the same filter", async () => {
+    const registry = new PresetRegistry();
+    registry.initialize({ presets: [...WEB_PRESETS] });
+    for (const preset of [PTC_PRESET_ID, CORDIS_PRESET_ID]) {
+      const composition = composeAgentPreset(registry.resolve(preset));
+      expect(composition.toolNames, preset).toContain("shell");
+      expect(await runShell(), preset).toEqual(filtered());
+      configureCommandEnvironmentFilter([]);
+      expect(await runShell(), preset).toEqual(unfiltered());
+      configureCommandEnvironmentFilter(undefined);
     }
-  });
-
-  it("another-case name of the session secret stays on the server on POSIX", async () => {
-    process.env[OTHER_CASE] = "fake-lower-case-value";
-    await answer();
-    const seen = parseSeen(await runJobCreate());
-    expect(seen.secret).toBe("***");
-    expect(seen.key).toBeNull();
-    expect(seen.db).toBeNull();
-    expect(seen.path).toBe(true);
-    expect(seen.lower).toBeNull();
-  });
-
-  it("POST /jobs sees no server key or DATABASE_URL, and keeps PATH and HOME", async () => {
-    const controller = new JobsController(jobs);
-    const created = await controller.create({
-      argv: ["node", "-e", SHOW],
-      cwd: root,
-      sessionId,
-    });
-    await jobs.wait(created.id, 10_000, sessionId);
-    const read = await jobs.output(created.id, sessionId);
-    const text = read.chunks.map((chunk) => chunk.text).join("");
-    expect(parseSeen(text)).toEqual(clean);
-  });
-
-  it("a job without an environment gets the allowlist", async () => {
-    const created = await jobs.createCommandJob({
-      argv: ["node", "-e", SHOW],
-      cwd: root,
-    });
-    await jobs.wait(created.id, 10_000);
-    const read = await jobs.output(created.id);
-    const text = read.chunks.map((chunk) => chunk.text).join("");
-    expect(parseSeen(text)).toEqual(clean);
-  });
-
-  it("a secret answer of the session reaches shell, bash_persistent and job_create", async () => {
-    await answer();
-    const shell = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"] });
-    const shellOutput = await shell.execute({ argv: ["node", "-e", SHOW] }, context);
-    expect(parseSeen(shellOutput.content).secret).toBe("***");
-    const bash = new PersistentBashTool(pty, { workspaceRoot: root });
-    const bashOutput = await bash.execute({ command: SHOW_SHELL }, context);
-    expect(parseSeen(bashOutput.content).secret).toBe("***");
-    expect(parseSeen(await runJobCreate()).secret).toBe("***");
   });
 
   describe("under the sandbox runner", () => {
@@ -365,10 +465,10 @@ describe.skipIf(process.platform === "win32")("child process environment", () =>
       const runner = sandbox;
       const shell = new ShellTool({ workspaceRoot: root, allowedCommands: ["node"], sandbox: runner });
       const shellOutput = await shell.execute({ argv: ["node", "-e", SHOW] }, context);
-      expect(parseSeen(shellOutput.content)).toEqual(clean);
+      expect(parseSeen(shellOutput.content)).toEqual(filtered());
       const bash = new PersistentBashTool(pty, { workspaceRoot: root, sandbox: runner });
       const bashOutput = await bash.execute({ command: SHOW_SHELL }, context);
-      expect(parseSeen(bashOutput.content)).toEqual(clean);
+      expect(parseSeen(bashOutput.content)).toEqual(filtered());
       const jobTool = new JobCreateTool(jobs, {
         workspaceRoot: root,
         allowedCommands: ["node"],
@@ -382,7 +482,7 @@ describe.skipIf(process.platform === "win32")("child process environment", () =>
           context
         )
       ).content;
-      expect(parseSeen(jobText)).toEqual(clean);
+      expect(parseSeen(jobText)).toEqual(filtered());
     });
   });
 });

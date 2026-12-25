@@ -9,7 +9,7 @@ import {
   type ToolOutput,
 } from "../Tool";
 import { isPathInside } from "./fs.tool";
-import { childEnvironment } from "../childEnvironment";
+import { childEnvironment, isolatedEnvironment } from "../childEnvironment";
 import {
   assertSandboxEnforced,
   resolveConfiguredSandbox,
@@ -337,7 +337,7 @@ export class PtyTool extends Tool {
     const session = await this.pty.spawn(owner, {
       ...(spawnArgv ? { argv: spawnArgv } : {}),
       cwd,
-      env: childEnvironment(sessionSecrets().environment(context.sessionId)),
+      env: isolatedEnvironment(childEnvironment(sessionSecrets().environment(context.sessionId))),
       ...(typeof args.name === "string" && args.name.length > 0
         ? { name: args.name }
         : {}),

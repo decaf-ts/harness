@@ -11,7 +11,7 @@ import {
   type ToolOutput,
 } from "../Tool";
 import { isPathInside } from "./fs.tool";
-import { childEnvironment } from "../childEnvironment";
+import { childEnvironment, isolatedEnvironment } from "../childEnvironment";
 import {
   assertSandboxEnforced,
   resolveConfiguredSandbox,
@@ -578,14 +578,16 @@ export class PersistentBashTool extends Tool {
       cwd,
       env: this.shell.environmentFor(
         owner,
-        childEnvironment({
-          TERM: "dumb",
-          PAGER: "cat",
-          GIT_PAGER: "cat",
-          NO_COLOR: "1",
-          BASH_SILENCE_DEPRECATION_WARNING: "1",
-          ...secrets,
-        })
+        isolatedEnvironment(
+          childEnvironment({
+            TERM: "dumb",
+            PAGER: "cat",
+            GIT_PAGER: "cat",
+            NO_COLOR: "1",
+            BASH_SILENCE_DEPRECATION_WARNING: "1",
+            ...secrets,
+          })
+        )
       ),
       ...(context.signal ? { signal: context.signal } : {}),
     });

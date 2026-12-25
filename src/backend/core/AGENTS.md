@@ -37,7 +37,7 @@ loaded lazily. No front-end file imports core. Pure contracts live in
 | `tools/SandboxPolicy.ts` | `SandboxPolicyService` and the logical sandbox policy contract: modes `read-only`, `workspace-write`, `danger-full-access`; provider registration (`SandboxProviderLike`, `LOGICAL_ONLY_SANDBOX_PROVIDER`), confinement options, verdicts, and `sandbox/policy` / `sandbox/mode` session-event types. `enforcement` (`full\|partial\|none`) is reported honestly; logical-only providers do not provide OS isolation. |
 | `tools/sandboxWrite.ts` | `assertSandboxWrite`/`assertSandboxMkdir`: the one sandbox decision of every core tool that changes files (`fs_write`, `fs_edit`, `str_replace`, `apply_patch`, a `cwd` a command tool would create, `harness_plugins` install/remove/update), taken before anything is written. A path is followed link by link, also to a place that does not exist yet; a loop is refused. When a link takes the one file of `fs_write`, `fs_edit` or `str_replace` out of the workspace, `judgeLinkedWrite` gives the real place, `PermissionPresetService.authorize` asks for it and the tool writes exactly there with `ToolExecutionContext.writeGrant`. Every write goes to the path that was checked (`FileSystemService.exactly`); `apply_patch` refuses. That data, and the places of `forbiddenPlaces` (`workspace/paths.ts`), are refused without a question; after the answer `authorize` runs again, for a parent that became narrower. Every path in a question or denial goes through `shownPath`. Command tools (`shell`, `bash_persistent`, `pty`, `job_create`) are confined by `SandboxPolicyService.confine`. The data of the server (`protectedRoots`, the harness home, and `persistenceRoot`, both set by the base bundle; the folder of the session stays writable in the home; a CLI with full access is held only by `persistenceRoot`) is not writable in a confined mode, by these tools or by a sandboxed command. |
 | `tools/escalation.ts` | One call in a wider sandbox mode: the `sandbox_permissions`/`justification` arguments of `shell` and `job_create`, their judgement (`judgeEscalation`) and the grant check (`grantedMode`). `PermissionPresetService.authorize` asks, `ToolRegistry` stamps `ToolExecutionContext.sandboxGrant` only after that prompt is approved. Persistent shells and terminals never widen. |
-| `tools/childEnvironment.ts` | The one environment builder of every command the model, a session or a workspace can start. `childEnvironment(overrides, options)` copies only the names of the allowlist (`DEFAULT_SHELL_ENV_ALLOWLIST`, compared case-insensitively only on Windows and exactly elsewhere) from the source environment and then applies the caller's explicit entries (the secret answers of the session, for example); an explicit `undefined` removes that entry, so the result never carries `undefined`. `isolatedEnvironment(overrides, options)` is for a runner that spreads what it receives over `process.env` (the packaged job runner): every source name the caller did not give is named `undefined`, and a caller that gives no environment gets the allowlist. Node's `spawn`, and so the packaged job runner, drops a name whose value is `undefined`; the packaged PTY (`PtySessionService` of `@decaf-ts/integrations`) spreads the map over its own allowlist of `process.env`, so an allowlisted source name missing from the map is added back (a name present as `undefined` is dropped by its `spawn`); `node-pty` turns an `undefined` value into the text `"undefined"`, so PTYs use `childEnvironment()`, never `isolatedEnvironment()`. Plugins receive the two builders as `BundleContext.commandEnvironment` (capability `services`). |
+| `tools/childEnvironment.ts` | The one environment builder of every command the model, a session or a workspace can start. `childEnvironment(overrides, options)` copies every source name except the internal names of the harness (`HARNESS_*`, `*__*` configuration groups, `ENCRYPTION_KEY`) and the names matching the editable filter (a piece of the name, ignoring case; default `KEY`, `PASSWORD`, `SECRET`, `TOKEN`; an empty list hides none), then applies the caller's explicit entries (the secret answers of the session, for example); an explicit `undefined` removes that entry, so the result never carries `undefined`. An explicit `allowlist` restricts the source names to that list. `configureCommandEnvironmentFilter(filter)` replaces the filter for the next command, without a restart; the core plugin settings service (`GeneralSettings.commandEnvFilter`) calls it through `BundleContext.commandEnvironment.configureFilter`. `isolatedEnvironment(overrides, options)` is for a runner that spreads what it receives over `process.env` (the packaged job runner and the packaged PTY): every source name the caller did not give is named `undefined`, and a caller that gives no environment gets the filtered environment. Node's `spawn`, and so the packaged job runner, drops a name whose value is `undefined`; the packaged PTY (`PtySessionService` of `@decaf-ts/integrations`) spreads the map over its own allowlist of `process.env`, so every name must reach it through the map (`isolatedEnvironment(childEnvironment(...))`), otherwise an allowlisted source name missing from the map is added back; `node-pty` turns an `undefined` value into the text `"undefined"`, so `node-pty` PTYs use `childEnvironment()`, never `isolatedEnvironment()`. Plugins receive the two builders and the filter configuration as `BundleContext.commandEnvironment` (capability `services`). |
 | `tools/builtin/` | `fs_read`/`fs_write` (workspace-rooted path guard), `shell` (argv allowlist, no shell expansion, per-session cwd, environment from `childEnvironment()`), `todo_write`/`todo_read`, `web_fetch` (host allowlist), and the `skill` tool wiring. `registerBuiltinTools(registry, config)` installs the non-skill set. |
 | `skills/SkillRegistryService.ts` | Decaf service `harness-skills`. Reversible provider registration, merged `snapshot()`/`catalog()` with `complete` and per-skill `invocation` policy, `load(name)`/`loadUnexcluded(name)`, and `save(name, content, layer)` self-update writes over the five ranked layers (`project` 100, `project-agents` 200, `custom` 300, `user` 400, `user-agents` 500); `excludedSkills` hides a name from catalog, load and `/name`, and `configure(preferences)` pushes live skills settings to providers. |
 | `skills/SkillFsProvider.ts` | Filesystem provider over the five ranked roots (`.harness/skills` workspace then `.git` project root, `.agents/skills`, custom roots, `~/.decaf-harness/skills`, `~/.agents/skills`); parses `SKILL.md` frontmatter including `disable-model-invocation` and `user-invocable`, skips files over 256 KiB, escaping symlinks and non-kebab names with one warning, reports `complete: false` for unreadable roots, writes to any writable layer, and watches roots with `fs.watch` to invalidate the catalog. A not-yet-existing root is covered by a watcher on its nearest existing ancestor, promoted to a recursive root watcher once the root appears; `configure(preferences)` applies custom roots and watching live; `observeMutation(path)` lets the tool pipeline invalidate the catalog after a tool-actor `fs_write`/`fs_edit`. |
@@ -245,20 +245,30 @@ values only.
   arguments outside the root, and parent-directory escapes.
 - Every command the model, a session or a workspace can start (`shell`,
   `bash_persistent`, `pty`, `job_create`, `POST /jobs`, a job started without an
-  environment, and an agent terminal from `terminal_create`; a user terminal
-  keeps its own filter) builds its environment with `childEnvironment()`:
-  the shell allowlist (`DEFAULT_SHELL_ENV_ALLOWLIST`, runtime essentials such
-  as `PATH` and `HOME`), then the explicit entries of the caller (the secret
-  answers of the session). Configured secrets never reach command output, the
-  session log, or SSE frames. `ShellToolConfig.envAllowlist` replaces the
-  default list for `shell`. The packaged job runner spreads what it receives
-  over `process.env`, so `HarnessJobService.createCommandJob` passes
-  `isolatedEnvironment(input.env)` built after its awaits, right before the
-  start: every server name the caller did not give is `undefined` (which
-  `spawn` and the job runner drop, even a name set on the server meanwhile),
-  and a caller with no environment gets the allowlist, never the whole server
-  environment. Names are compared case-insensitively only on Windows, so
-  another-case name of a secret stays withheld on POSIX.
+  environment, and any command a plugin starts through `ctx.commandEnvironment`)
+  builds its environment with `childEnvironment()`: every server variable except
+  the internal names (`HARNESS_*`, `*__*` configuration groups,
+  `ENCRYPTION_KEY`) and the names matching the editable filter
+  (`DEFAULT_COMMAND_ENV_FILTER`, `KEY`, `PASSWORD`, `SECRET`, `TOKEN` by
+  default, edited in Settings > General as `GeneralSettings.commandEnvFilter`;
+  an empty list hides none), then the explicit entries of the caller (the
+  secret answers of the session survive the filter). The filter holds in every
+  preset because every mode starts commands through this one builder.
+  `ShellToolConfig.envAllowlist` still restricts `shell` to an explicit list.
+  The packaged job runner and the packaged PTY (`bash_persistent`, `pty`) spread
+  what they receive over `process.env`, so they get
+  `isolatedEnvironment(childEnvironment(...))`, built after the awaits of
+  `HarnessJobService.createCommandJob` right before the start: every server name
+  the caller did not give is `undefined` (which `spawn` drops, even a name set
+  on the server meanwhile), and a caller with no environment gets the filtered
+  environment. Names are compared case-insensitively only on Windows for
+  overrides and an explicit allowlist; the filter ignores case everywhere, so
+  another-case name of a secret stays withheld on POSIX. Terminal tabs of the
+  right panel, the user's and the agent's (`terminal_create`), receive every
+  server variable minus the internal names, as the reference does, and keep
+  `-l`; `node-pty` PTYs use `childEnvironment()` with the empty filter. Configured
+  secrets never reach command output, the session log, or SSE frames by
+  accident; explicit session secret answers are scrubbed from output.
 
 ## Skills invariants
 

@@ -24,15 +24,15 @@ import {
   withEscalationHint,
 } from "../escalation";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
-import { childEnvironment, DEFAULT_SHELL_ENV_ALLOWLIST } from "../childEnvironment";
+import { childEnvironment } from "../childEnvironment";
 
 /**
  * @description Configuration for {@link ShellTool}
  * @summary `workspaceRoot` bounds the working directory. `allowedCommands` is
  * the executable allowlist, `timeoutMs` the maximum run time in milliseconds,
  * `maxOutputBytes` the per-stream capture limit in bytes, and `envAllowlist`
- * the environment variables forwarded to the subprocess (runtime essentials
- * only by default).
+ * an optional explicit list of source names allowed into the subprocess, on
+ * top of the environment filter.
  * @interface ShellToolConfig
  * @category Tools
  */
@@ -322,8 +322,11 @@ function runProcess(
  * @summary Spawns `argv[0]` directly (`shell: false`, stdin ignored) after
  * requiring a bare executable name on the allowlist. Arguments may not contain
  * NUL bytes, and absolute paths or `..` segments are rejected. The subprocess
- * receives only the `envAllowlist` variables (runtime essentials by default),
- * so configured secrets in the parent environment never reach command output.
+ * receives every server variable that does not match the editable environment
+ * filter and is not internal to the harness, or only the `envAllowlist` names
+ * when the caller gives one; the secret answers of the session survive the
+ * filter so configured secrets in the parent environment never reach command
+ * output by accident.
  * The working directory defaults to the session directory, is created if
  * missing, and must stay inside the workspace after `realpath`. Non-zero exit
  * codes are reported in the content, not thrown. The tool requires guard
@@ -360,7 +363,9 @@ export class ShellTool extends Tool {
    */
   override readonly requiresApproval = true;
 
-  private readonly config: Required<Omit<ShellToolConfig, "sandbox">>;
+  private readonly config: Omit<Required<ShellToolConfig>, "sandbox" | "envAllowlist"> & {
+    envAllowlist?: string[];
+  };
   private readonly sandbox: SandboxPolicyResolver | undefined;
 
   /**
@@ -378,7 +383,7 @@ export class ShellTool extends Tool {
       timeoutMs: config.timeoutMs ?? DEFAULT_SHELL_CONFIG.timeoutMs,
       maxOutputBytes:
         config.maxOutputBytes ?? DEFAULT_SHELL_CONFIG.maxOutputBytes,
-      envAllowlist: config.envAllowlist ?? DEFAULT_SHELL_ENV_ALLOWLIST,
+      envAllowlist: config.envAllowlist,
     };
     this.sandbox = config.sandbox;
   }
@@ -455,7 +460,9 @@ export class ShellTool extends Tool {
       timeoutMs,
       this.config.maxOutputBytes,
       childEnvironment(sessionSecrets().environment(context.sessionId), {
-        allowlist: this.config.envAllowlist,
+        ...(this.config.envAllowlist === undefined
+          ? {}
+          : { allowlist: this.config.envAllowlist }),
       }),
       {
         stdout: await sessionSecrets().scrubber(context.sessionId),

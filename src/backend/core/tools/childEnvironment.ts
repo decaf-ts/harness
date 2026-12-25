@@ -1,48 +1,86 @@
 /**
- * @description Default environment variables inherited by child processes
- * @summary Only runtime essentials are forwarded. Every other variable in the
- * harness process environment, including configured secrets such as
- * `HARNESS__LLM__API_KEY`, is withheld so command output cannot leak it into
- * the session log or SSE frames. Callers that need more may pass an
- * `envAllowlist` to the shell or explicit entries to
- * {@link childEnvironment}.
- * @const DEFAULT_SHELL_ENV_ALLOWLIST
+ * @description Default pieces of environment variable names hidden from commands
+ * @summary A server variable whose name contains one of these pieces, ignoring
+ * case, is not copied into the environment of a child process. The user can
+ * edit the list in Settings > General; an empty list hides nothing except the
+ * internal names of the harness.
+ * @const DEFAULT_COMMAND_ENV_FILTER
  * @category Tools
  */
-export const DEFAULT_SHELL_ENV_ALLOWLIST = [
-  "PATH",
-  "HOME",
-  "USER",
-  "LOGNAME",
-  "SHELL",
-  "TMPDIR",
-  "TMP",
-  "TEMP",
-  "LANG",
-  "LANGUAGE",
-  "LC_ALL",
-  "LC_CTYPE",
-  "LC_MESSAGES",
-  "TZ",
-  "TERM",
-  "SystemRoot",
-  "WINDIR",
-  "COMSPEC",
-  "PATHEXT",
-  "APPDATA",
-  "LOCALAPPDATA",
-  "USERPROFILE",
+export const DEFAULT_COMMAND_ENV_FILTER: readonly string[] = [
+  "KEY",
+  "PASSWORD",
+  "SECRET",
+  "TOKEN",
 ];
 
+/** Double-underscore group prefix of the accumulated harness environment. */
+const INTERNAL_GROUP_NAME = /^[A-Z0-9]+__/;
+
 /**
- * @description Inputs that select the source environment and the allowlist
+ * @description Whether an environment variable name is internal to the harness
+ * @summary True for the accumulated configuration groups (`HARNESS__*`,
+ * `PLUGINS__*`, `PERSISTENCE__*`, `TERMINAL__*`, and any other
+ * `PREFIX__NAME` group), every name that starts with `HARNESS_`, and the
+ * `ENCRYPTION_KEY` names. These names stay hidden from commands and terminals
+ * always, outside the editable filter.
+ * @param {string} name - environment variable name.
+ * @return {boolean} `true` when the name is internal to the harness.
+ * @function isInternalEnvironmentName
+ * @category Tools
+ */
+export function isInternalEnvironmentName(name: string): boolean {
+  const upper = name.toUpperCase();
+  return (
+    INTERNAL_GROUP_NAME.test(upper) ||
+    upper.startsWith("HARNESS_") ||
+    upper === "ENCRYPTION_KEY"
+  );
+}
+
+/** The filter the builder uses right now; the settings service updates it on every save. */
+let configuredFilter: readonly string[] = DEFAULT_COMMAND_ENV_FILTER;
+
+/**
+ * @description Read the filter the builder uses right now
+ * @return {readonly string[]} the active pieces of names; an empty list filters nothing.
+ * @function commandEnvironmentFilter
+ * @category Tools
+ */
+export function commandEnvironmentFilter(): readonly string[] {
+  return configuredFilter;
+}
+
+/**
+ * @description Set the filter the builder uses for the next command
+ * @summary `undefined` restores {@link DEFAULT_COMMAND_ENV_FILTER}; an empty
+ * list stays empty and filters nothing. A saved change takes effect on the next
+ * call, without a restart.
+ * @param {readonly string[] | undefined} filter - pieces of names to hide, or `undefined`.
+ * @return {void}
+ * @function configureCommandEnvironmentFilter
+ * @category Tools
+ */
+export function configureCommandEnvironmentFilter(
+  filter: readonly string[] | undefined
+): void {
+  configuredFilter = filter === undefined ? DEFAULT_COMMAND_ENV_FILTER : [...filter];
+}
+
+/**
+ * @description Inputs that select the source environment and the filter
  * @interface ChildEnvironmentOptions
  * @category Tools
  */
 export interface ChildEnvironmentOptions {
-  /** Environment the allowed values are copied from; defaults to `process.env`. */
+  /** Environment the values are copied from; defaults to `process.env`. */
   source?: NodeJS.ProcessEnv;
-  /** Names allowed through; defaults to {@link DEFAULT_SHELL_ENV_ALLOWLIST}. */
+  /** Pieces of names hidden from the copy; defaults to the configured filter. */
+  filter?: readonly string[];
+  /**
+   * Explicit names allowed from the source; when given, only these names are
+   * copied (and names matching the filter or internal to the harness stay out).
+   */
   allowlist?: readonly string[];
   /**
    * Platform whose name rules apply: names are compared case-insensitively
@@ -70,20 +108,25 @@ function applyOverrides(
 
 /**
  * @description Environment of a child process the harness starts
- * @summary Copies from the source environment only the names of the allowlist
- * and then applies the explicit entries of the caller. Names are compared
- * case-insensitively on Windows and exactly on every other platform, as each
- * platform does. An explicit entry replaces the entry of the same name; an
- * explicit `undefined` removes that entry (on Windows, also another case of
- * it), so the returned map never carries an `undefined` value. This is the one
- * place that builds the environment of every command the model, a session or a
- * workspace can start: `shell`, `bash_persistent`, `pty`, `job_create`,
- * `POST /jobs`, the packaged job runner and an agent terminal.
+ * @summary Copies every name of the source environment except the internal
+ * names of the harness and the names matching the filter (a piece of the name,
+ * ignoring case), then applies the explicit entries of the caller. An explicit
+ * `allowlist` restricts the source names to that list. Names are compared
+ * case-insensitively on Windows and exactly on every other platform for the
+ * allowlist and the overrides; the filter always ignores case. An explicit
+ * entry replaces the entry of the same name and survives the filter (the secret
+ * answers of the session, for example); an explicit `undefined` removes that
+ * entry (on Windows, also another case of it), so the returned map never
+ * carries an `undefined` value. This is the one place that builds the
+ * environment of every command the model, a session or a workspace can start:
+ * `shell`, `bash_persistent`, `pty`, `job_create`, `POST /jobs`, the packaged
+ * job runner and an agent terminal. It holds in every preset because every
+ * mode starts commands through this one builder.
  * @param {NodeJS.ProcessEnv} [overrides={}] - explicit entries of the caller,
  * such as the secret answers of the session.
- * @param {ChildEnvironmentOptions} [options={}] - source environment,
- * allowlist and name-comparison platform.
- * @returns {NodeJS.ProcessEnv} the allowed runtime essentials plus the
+ * @param {ChildEnvironmentOptions} [options={}] - source environment, filter,
+ * explicit allowlist and name-comparison platform.
+ * @returns {NodeJS.ProcessEnv} the filtered server environment plus the
  * explicit entries.
  * @function childEnvironment
  * @category Tools
@@ -93,16 +136,28 @@ export function childEnvironment(
   options: ChildEnvironmentOptions = {}
 ): NodeJS.ProcessEnv {
   const source = options.source ?? process.env;
-  const allowlist = options.allowlist ?? DEFAULT_SHELL_ENV_ALLOWLIST;
   const foldCase = (options.platform ?? process.platform) === "win32";
-  const allowed = foldCase
-    ? new Set(allowlist.map((key) => key.toUpperCase()))
-    : new Set(allowlist);
+  const filter = (options.filter ?? commandEnvironmentFilter())
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0);
+  const allowlist = options.allowlist
+    ? new Set(
+        foldCase
+          ? options.allowlist.map((key) => key.toUpperCase())
+          : options.allowlist
+      )
+    : undefined;
   const result: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(source)) {
     if (value === undefined) continue;
-    const keep = foldCase ? allowed.has(key.toUpperCase()) : allowed.has(key);
-    if (keep) result[key] = value;
+    if (isInternalEnvironmentName(key)) continue;
+    const lower = key.toLowerCase();
+    if (filter.some((entry) => lower.includes(entry))) continue;
+    if (allowlist) {
+      const keep = foldCase ? allowlist.has(key.toUpperCase()) : allowlist.has(key);
+      if (!keep) continue;
+    }
+    result[key] = value;
   }
   applyOverrides(result, overrides, foldCase);
   return result;
@@ -115,21 +170,22 @@ export function childEnvironment(
  * `{ ...process.env, ...env }`. Every name of the source environment the
  * caller did not give is therefore named with `undefined` in the returned map
  * (names are compared exactly, or case-insensitively on Windows); a caller
- * that gives no environment gets {@link childEnvironment} (the allowlist),
+ * that gives no environment gets {@link childEnvironment} (the filter),
  * never the whole environment. Node's `spawn`, and so the packaged job runner,
  * drops a name whose value is `undefined` and the job does not see it. The
  * packaged PTY (`PtySessionService` of `@decaf-ts/integrations`) starts from
  * its own allowlist of `process.env` and spreads the map over it, so a source
  * name that is missing from the map (not named `undefined`) is added back from
  * the server environment; a name present as `undefined` is dropped by its
- * `spawn`. `node-pty` turns every entry into `KEY=value` text, so an
- * `undefined` value reaches that child as the text `"undefined"`; never hand
- * this map to a PTY (agent terminals use {@link childEnvironment}, whose result
- * holds no `undefined`).
+ * `spawn`. Every name must therefore reach it through the map, as
+ * `isolatedEnvironment(childEnvironment(...))` does. `node-pty` turns every
+ * entry into `KEY=value` text, so an `undefined` value reaches that child as
+ * the text `"undefined"`; never hand this map to a PTY (agent terminals use
+ * {@link childEnvironment}, whose result holds no `undefined`).
  * @param {NodeJS.ProcessEnv} [overrides] - the whole environment of the command;
- * omitted means the allowlist of {@link childEnvironment}.
- * @param {ChildEnvironmentOptions} [options={}] - source environment,
- * allowlist and name-comparison platform.
+ * omitted means the filtered environment of {@link childEnvironment}.
+ * @param {ChildEnvironmentOptions} [options={}] - source environment, filter,
+ * explicit allowlist and name-comparison platform.
  * @returns {NodeJS.ProcessEnv} the isolated environment handed to the runner.
  * @function isolatedEnvironment
  * @category Tools
@@ -150,8 +206,8 @@ export function isolatedEnvironment(
 /**
  * @description The builders a plugin receives to start a command
  * @summary Given as `BundleContext.commandEnvironment`: a built plugin cannot
- * import core by value, and a second copy of the allowlist would drift from
- * this one. It carries the two builders and nothing else.
+ * import core by value, and a second copy of the filter would drift from this
+ * one. It carries the two builders, the filter configuration and nothing else.
  * @interface CommandEnvironment
  * @category Tools
  */
@@ -160,6 +216,8 @@ export interface CommandEnvironment {
   readonly childEnvironment: typeof childEnvironment;
   /** For a runner that spreads what it receives over `process.env`: {@link isolatedEnvironment}. */
   readonly isolatedEnvironment: typeof isolatedEnvironment;
+  /** Applies the editable filter to the next commands: {@link configureCommandEnvironmentFilter}. */
+  readonly configureFilter: typeof configureCommandEnvironmentFilter;
 }
 
 /**
@@ -170,4 +228,5 @@ export interface CommandEnvironment {
 export const commandEnvironment: CommandEnvironment = Object.freeze({
   childEnvironment,
   isolatedEnvironment,
+  configureFilter: configureCommandEnvironmentFilter,
 });

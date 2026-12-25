@@ -488,10 +488,10 @@ describe("one place builds the environment of every command", () => {
     }
   });
 
-  it("the builder is the only definition of the allowlist", () => {
-    const copies = files.filter((sf) => /DEFAULT_SHELL_ENV_ALLOWLIST\s*=/.test(sf.text));
+  it("the builder is the only definition of the default filter", () => {
+    const copies = files.filter((sf) => /DEFAULT_COMMAND_ENV_FILTER\s*=/.test(sf.text));
     expect(copies.map((sf) => sf.fileName)).toEqual([]);
-    expect(readFileSync(join(ROOT, BUILDER_FILE), "utf8")).toContain("DEFAULT_SHELL_ENV_ALLOWLIST =");
+    expect(readFileSync(join(ROOT, BUILDER_FILE), "utf8")).toMatch(/export const DEFAULT_COMMAND_ENV_FILTER\s*:/);
   });
 });
 

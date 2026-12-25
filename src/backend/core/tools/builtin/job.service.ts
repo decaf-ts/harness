@@ -243,9 +243,10 @@ export class HarnessJobService extends Service {
    * @summary The packaged runner spreads what it receives over `process.env`,
    * so the environment is built by {@link isolatedEnvironment}: every server
    * name the caller did not give is set to `undefined`, and a caller that
-   * gives no environment gets the shell allowlist instead of the whole server
-   * environment. The map is built after every `await` of this method, right
-   * before the start, so a server variable set meanwhile is still withheld.
+   * gives no environment gets the filtered server environment instead of the
+   * whole server environment. The map is built after every `await` of this
+   * method, right before the start, so a server variable set meanwhile is still
+   * withheld.
    * @param {CommandJobInputLike} input - argv, cwd, label and optional environment.
    * @param {string} [caller] - owner session id when the input names none.
    * @returns {Promise<JobViewLike>} the registered job.
