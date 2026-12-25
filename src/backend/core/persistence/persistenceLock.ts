@@ -52,6 +52,8 @@ export const PERSISTENCE_LOCK_WAIT_MS = 5_000;
 export const PERSISTENCE_LOCK_BUSY_MS = 60_000;
 
 const LOCK_RETRY_MS = 25;
+/** Attempts to release our own lock when a read or a delete fails for a moment. */
+const RELEASE_ATTEMPTS = 10;
 
 /** Answers of a file system that has no hard links. */
 const NO_HARD_LINKS = ["EPERM", "ENOTSUP", "ENOSYS", "EOPNOTSUPP"];
@@ -82,13 +84,22 @@ export function withDeleteLock<T>(work: () => Promise<T>): Promise<T> {
 interface FoundLock {
   id: string;
   owner?: LockOwner;
+  /** The file exists but its record could not be read; it proves nothing about the owner. */
+  unreadable?: true;
 }
 
 /** Read a lock file; `undefined` only when there is none. */
 async function readLock(path: string): Promise<FoundLock | undefined> {
   try {
     const { ino, mtimeNs } = await lstat(path, { bigint: true });
-    const owner = parseLockOwner(await readFile(path, "utf8").catch(() => ""));
+    let text: string;
+    try {
+      text = await readFile(path, "utf8");
+    } catch (error: unknown) {
+      if (errorCode(error) === "ENOENT") return undefined;
+      return { id: `${ino}:${mtimeNs}`, unreadable: true };
+    }
+    const owner = parseLockOwner(text);
     return { id: owner?.token ?? `${ino}:${mtimeNs}`, owner };
   } catch (error: unknown) {
     if (errorCode(error) === "ENOENT") return undefined;
@@ -120,7 +131,7 @@ async function createLock(
       return found?.id === owner.token ? found.id : undefined;
     }
     if (NO_HARD_LINKS.includes(code) || DISK_FULL.includes(code)) {
-      return createInPlace(path, record);
+      return createInPlace(path, record, owner.token);
     }
     throw error;
   } finally {
@@ -135,15 +146,18 @@ async function createLock(
  */
 async function createInPlace(
   path: string,
-  record: string
+  record: string,
+  token: string
 ): Promise<string | undefined> {
   const file = await open(path, "wx").catch((error: unknown) => {
     if (errorCode(error) === "EEXIST") return undefined;
     throw error;
   });
   if (!file) return undefined;
+  let written = false;
   try {
     await file.writeFile(record);
+    written = true;
   } catch (error: unknown) {
     if (!DISK_FULL.includes(errorCode(error)) || !deleting.getStore()) {
       // Ours for sure: nobody else removes an incomplete lock.
@@ -153,17 +167,42 @@ async function createInPlace(
   } finally {
     await file.close();
   }
-  return (await readLock(path))?.id;
+  // The complete record already names the owner: a read that fails right after
+  // the write cannot give the lock another id. A delete lock cut short on a full
+  // disk is released by inode and time instead.
+  return written ? token : (await readLock(path))?.id;
 }
 
-/** Remove a lock file, only while it is still the one with the given id. */
+/**
+ * Remove a lock file, only while it is still the one with the given id. A read
+ * or delete that fails for a moment is retried; only a read that succeeded can
+ * prove the lock belongs to someone else.
+ */
 async function removeOwnLock(path: string, id: string): Promise<void> {
-  try {
-    if ((await readLock(path))?.id === id) await rm(path, { force: true });
-    else log.warn(`Persistence lock "${path}" was no longer ours at release`);
-  } catch (error: unknown) {
-    log.warn(`Could not release persistence lock "${path}": ${String(error)}`);
+  let lastError: unknown;
+  for (let attempt = 0; attempt < RELEASE_ATTEMPTS; attempt++) {
+    if (attempt) await delay(LOCK_RETRY_MS);
+    try {
+      const found = await readLock(path);
+      if (!found) {
+        log.warn(`Persistence lock "${path}" was no longer ours at release`);
+        return;
+      }
+      if (found.unreadable) {
+        lastError = "the lock file could not be read";
+        continue;
+      }
+      if (found.id !== id) {
+        log.warn(`Persistence lock "${path}" was no longer ours at release`);
+        return;
+      }
+      await rm(path, { force: true });
+      return;
+    } catch (error: unknown) {
+      lastError = error;
+    }
   }
+  log.warn(`Could not release persistence lock "${path}": ${String(lastError)}`);
 }
 
 /** What can be proven about the owner of a lock file, a reboot included. */

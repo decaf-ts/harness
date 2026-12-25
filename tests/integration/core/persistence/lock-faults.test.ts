@@ -35,7 +35,7 @@ const faults = vi.hoisted(() => ({
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof FsPromises>();
   const wrapped: Record<string, unknown> = { ...real };
-  for (const name of ["link", "open", "readFile", "readlink", "statfs", "writeFile"]) {
+  for (const name of ["link", "open", "readFile", "readlink", "rm", "statfs", "writeFile"]) {
     const call = (real as Record<string, any>)[name];
     wrapped[name] = (...args: unknown[]) =>
       faults.fs[name] ? faults.fs[name](call, ...args) : call(...args);
@@ -209,6 +209,53 @@ describe("integration: a persistence lock on systems and disks this machine is n
     lock.release("t");
   });
 
+  test("a release whose read fails once still removes its own lock", async () => {
+    const { lock } = await startProcess();
+    await lock.acquire("t");
+    let failed = false;
+    faults.fs.readFile = (real, path, ...rest) => {
+      if (path === file && !failed) {
+        failed = true;
+        return Promise.reject(failure("EMFILE"));
+      }
+      return real(path, ...rest);
+    };
+    lock.release("t");
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+    expect(failed).toBe(true);
+  });
+
+  test("a release whose delete fails once still removes its own lock", async () => {
+    const { lock } = await startProcess();
+    await lock.acquire("t");
+    let failed = false;
+    faults.fs.rm = (real, path, ...rest) => {
+      if (path === file && !failed) {
+        failed = true;
+        return Promise.reject(failure("EBUSY"));
+      }
+      return real(path, ...rest);
+    };
+    lock.release("t");
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+    expect(failed).toBe(true);
+  });
+
+  test("a lock written in place keeps its token when a read right after it fails", async () => {
+    faults.fs.link = () => Promise.reject(failure("EPERM"));
+    let acquiring = true;
+    faults.fs.readFile = (real, path, ...rest) => {
+      if (path === file && acquiring) return Promise.reject(failure("EMFILE"));
+      return real(path, ...rest);
+    };
+    const { lock } = await startProcess();
+    await lock.acquire("t");
+    acquiring = false;
+    expect(JSON.parse(readFileSync(file, "utf8")).pid).toBe(process.pid);
+    lock.release("t");
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+  });
+
   test("a link that was made and still answers EEXIST is ours", async () => {
     faults.fs.link = async (real, ...paths) => {
       await real(...paths);
@@ -330,11 +377,14 @@ describe("integration: a persistence lock on systems and disks this machine is n
   describe.runIf(PLATFORM === "linux")("after a reboot", () => {
     /** A process of this machine outside any container, on an ext4 disk. */
     async function rebooted(
-      changes: { machine?: string; namespace?: string; type?: number } = {}
+      changes: { machine?: string; namespace?: string; type?: number; hereBootId?: string } = {}
     ) {
       faults.fs.readFile = answer({
         "/etc/machine-id":
           "machine" in changes ? changes.machine : `${MACHINE}\n`,
+        ...("hereBootId" in changes
+          ? { "/proc/sys/kernel/random/boot_id": changes.hereBootId }
+          : {}),
       });
       faults.fs.readlink = answer({
         "/proc/self/ns/pid": changes.namespace ?? INITIAL,
@@ -367,6 +417,12 @@ describe("integration: a persistence lock on systems and disks this machine is n
       const { me } = await rebooted();
       expect(me.machine).toMatch(/^[0-9a-f]{64}$/);
       expect(JSON.stringify(me)).not.toContain(MACHINE);
+    });
+
+    test("a machine without a boot id of its own accepts no earlier boot", async () => {
+      const { endedBeforeReboot, before } = await rebooted({ hereBootId: "" });
+      expect(before.bootId).not.toBe("");
+      expect(await endedBeforeReboot(before, directory)).toBe(false);
     });
 
     test("any doubt about the owner keeps its lock", async () => {

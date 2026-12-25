@@ -206,6 +206,47 @@ describe("integration: the owner written in a persistence lock", () => {
     await vi.waitFor(() => expect(existsSync(file("t"))).toBe(false));
   });
 
+  test("the wait behind other servers starts again after an acquisition", async () => {
+    const { lock, file } = locks();
+    const theirs = record({ host: "another-host" });
+    writeFileSync(file("t"), theirs);
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const advance = setInterval(() => {
+      now += 250;
+      try {
+        if (readFileSync(file("t"), "utf8").includes('"another-host"')) {
+          writeFileSync(file("t"), record({ host: "another-host", token: `theirs-${now}` }));
+        }
+      } catch {
+        // the lock is ours or being handed over
+      }
+    }, 5);
+    let second: "pending" | "ok" | "failed" = "pending";
+    try {
+      const first = lock.acquire("t");
+      void lock.acquire("t").then(
+        () => (second = "ok"),
+        () => (second = "failed")
+      );
+      await vi.waitFor(() => expect(now).toBeGreaterThanOrEqual(40000));
+      rmSync(file("t"));
+      await first;
+      // another server takes the lock while the next writer of this process waits
+      writeFileSync(file("t"), theirs);
+      lock.release("t");
+      await vi.waitFor(() => expect(now).toBeGreaterThanOrEqual(60000));
+      await delay(150);
+      expect(second).toBe("pending");
+      rmSync(file("t"));
+      await vi.waitFor(() => expect(second).toBe("ok"));
+    } finally {
+      clearInterval(advance);
+      clock.mockRestore();
+    }
+    lock.release("t");
+  });
+
   test("a process that ended and waits to be reaped is dead", async (context) => {
     if (process.platform !== "linux") return context.skip("reads /proc");
     // The shell starts a child and becomes a program that never reaps it.
