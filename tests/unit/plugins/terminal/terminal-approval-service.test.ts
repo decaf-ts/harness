@@ -148,10 +148,12 @@ describe("TerminalApprovalService (fail-closed approval paths)", () => {
         signal: controller.signal,
       })
     );
-    await waitFor(async () => interactions.pendingFor(session.sessionId), (rows) => rows.length === 1);
+    const [row] = await waitFor(async () => interactions.pendingFor(session.sessionId), (rows) => rows.length === 1);
     await nextTick();
     controller.abort();
     expect(await pending).toBeInstanceOf(ApprovalUnavailableError);
+    // Not by its limit.
+    expect((await interactions.read(row.id)).reason).toContain("aborted");
     expect(await interactions.pendingFor(session.sessionId)).toEqual([]);
   });
 

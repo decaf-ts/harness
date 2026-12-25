@@ -252,6 +252,8 @@ describe("approval broker and tool guard", () => {
       );
     }
     const tool = new ProbeApprovalTool();
+    // Without a need of its own, only the listener asks.
+    if (who === "a listener asks") (tool as { requiresApproval: boolean }).requiresApproval = false;
     register(tool);
     const live: string[] = [];
     const watch = bus.observable<any>(SESSION_LIVE_CHANNEL).subscribe((change) => live.push(change.sessionId));
