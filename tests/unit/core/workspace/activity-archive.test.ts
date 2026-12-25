@@ -1,7 +1,11 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import {
+  EventBus,
+  SESSION_CHANGE_CHANNEL,
+  type SessionChange,
+} from "../../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   DEFAULT_WORKSPACE_INDEX_CONCURRENCY,
@@ -208,6 +212,8 @@ describe("WorkspaceRegistry activity descriptors and archive semantics", () => {
       const waitingEntry = waiting?.activity?.activeSessions?.[0];
       report.assertToBe(session, waitingEntry?.sessionId, "provider-reported session");
       report.assertToBe("waiting", waitingEntry?.state, "non-turn activity is waiting");
+      report.assertToBe(false, waitingEntry?.running, "background work is not a running turn");
+      report.assertToBe(false, waitingEntry?.waiting, "nobody has to answer background work");
       report.assertToEqual(
         ["job"],
         (waitingEntry?.activity ?? []).map((entry) => entry.kind),
@@ -447,6 +453,35 @@ describe("WorkspaceRegistry activity descriptors and archive semantics", () => {
         status: 200,
         data: { restored },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 8 - unarchiving also restores a row that was archived on the session itself, and tells it once",
+    async () => {
+      const report = newReport();
+      const workspaceId = await newWorkspace("Row");
+      const inRow = (await sessions.createSession({ title: "in the row" })).sessionId;
+      const inSet = (await sessions.createSession({ title: "only in the set" })).sessionId;
+      for (const session of [inRow, inSet]) {
+        await registry.attachSession(workspaceId, session);
+        await registry.archiveSession(session);
+      }
+      await sessions.updateSessionStatus(inRow, "archived");
+
+      const told: string[] = [];
+      const watched = bus.observable<SessionChange>(SESSION_CHANGE_CHANNEL).subscribe((change) => {
+        if (change.type === "restored") told.push(change.sessionId);
+      });
+      await registry.unarchiveSession(inRow);
+      await registry.unarchiveSession(inSet);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      watched.unsubscribe();
+
+      report.assertToBe("active", (await sessions.getSession(inRow)).status, "the row is active again");
+      report.assertToBe("active", (await sessions.getSession(inSet)).status, "the other row stays active");
+      report.assertToEqual([inRow, inSet], told, "each return to the list is told once");
+      await submitReport(reporter, report, { status: 200, data: { told } });
     }
   );
 });

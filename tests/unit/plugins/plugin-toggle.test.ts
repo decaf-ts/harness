@@ -3,6 +3,11 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BundleContext } from "../../../src/backend/plugins/types";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import {
+  ContributionRegistry,
+  PLUGIN_CATALOG_CHANNEL,
+} from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
 import {
   installReporter,
@@ -208,6 +213,43 @@ describe("harness plugin loader: allowlist snapshots and persisted enable/disabl
         status: 200,
         data: { persisted },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "each toggle announces the catalogue once the status is committed, also for a plugin with no contribution",
+    async () => {
+      const report = newReport();
+      await writePlugin(join(installRoot, "quiet-plugin"), "quiet-plugin");
+      const bus = new EventBus();
+      const loader = new PluginLoaderService();
+      loader.initialize(
+        {
+          roots: [installRoot],
+          installRoot,
+          enabled: [],
+          disabled: [],
+          contributions: new ContributionRegistry(bus),
+        },
+        factory
+      );
+      const read = async () => (await loader.status()).find(({ name }) => name === "quiet-plugin")?.enabled;
+      await read();
+
+      const seen: Array<Promise<boolean | undefined>> = [];
+      const subscription = bus.observable(PLUGIN_CATALOG_CHANNEL).subscribe(() => seen.push(read()));
+      const announced = async (): Promise<boolean | undefined> => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const last = await seen.at(-1);
+        seen.length = 0;
+        return last;
+      };
+      await loader.enable("quiet-plugin");
+      report.assertToBe(true, await announced(), "who reads after the last change of the enable sees it on");
+      await loader.disable("quiet-plugin");
+      report.assertToBe(false, await announced(), "who reads after the last change of the disable sees it off");
+      subscription.unsubscribe();
+      await submitReport(reporter, report, { status: 200, data: {} });
     }
   );
 
