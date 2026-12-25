@@ -1,5 +1,8 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { InteractionCancelledError } from "../interaction/errors";
+import {
+  InteractionCancelledError,
+  InteractionDelegatedError,
+} from "../interaction/errors";
 import type { InteractionService } from "../interaction/InteractionService";
 import type { InteractionQuestion } from "../interaction/types";
 import {
@@ -124,12 +127,29 @@ export class ExitPlanModeTool extends Tool {
         ...ctxArgs
       );
     } catch (error: unknown) {
+      if (error instanceof InteractionDelegatedError) {
+        return {
+          content: error.message,
+          isError: true,
+          error: {
+            name: "UserQuestionError",
+            code: "DELEGATED_CALLER",
+            message: error.message,
+          },
+        };
+      }
       if (error instanceof InteractionCancelledError) {
         if (context.signal?.aborted) throw error;
-        if (/timed out/i.test(error.message)) {
+        if (error.reason === "timed_out") {
           return planFailure(
             "PLAN_REVIEW_INTERRUPTED",
             "The plan review timed out; plan mode remains active. Present the plan again."
+          );
+        }
+        if (error.reason === "stopped") {
+          return planFailure(
+            "PLAN_REVIEW_INTERRUPTED",
+            "The server stopped before the plan review was answered; plan mode remains active. Present the plan again."
           );
         }
         return {

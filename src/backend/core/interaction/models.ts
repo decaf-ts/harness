@@ -8,10 +8,12 @@ import {
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import type {
+  InteractionEndReason,
   InteractionKind,
   InteractionPayload,
   InteractionSnapshot,
   InteractionStatus,
+  InteractionWaiter,
 } from "./types";
 
 @table("harness_interactions")
@@ -59,6 +61,14 @@ export class Interaction extends Model {
 
   @prop()
   expiresAt?: number;
+
+  /** Structured reason of a cancellation; omitted on answered and approved rows. */
+  @prop()
+  endReason?: InteractionEndReason;
+
+  /** Live waiter that owns a pending row; omitted on settled rows. */
+  @prop()
+  waiter?: InteractionWaiter;
 }
 
 @table("harness_permission_selections")

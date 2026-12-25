@@ -5,6 +5,7 @@ import { sessionSecrets } from "./SessionSecretService";
 import { PermissionPresetService } from "./PermissionPresetService";
 import {
   InteractionCancelledError,
+  InteractionDelegatedError,
   InteractionValidationError,
 } from "./errors";
 import type { InteractionQuestion } from "./types";
@@ -86,16 +87,44 @@ export class AskUserQuestionTool extends Tool {
         meta: { answers: result.answers },
       };
     } catch (error: unknown) {
-      if (error instanceof InteractionCancelledError) {
-        const timedOut = /timed out/i.test(error.message);
+      if (error instanceof InteractionDelegatedError) {
         return {
-          content: timedOut
-            ? "The question timed out and was closed."
-            : "The user cancelled the question.",
+          content: error.message,
           isError: true,
           error: {
             name: "UserQuestionError",
-            code: "ASK_CANCELLED",
+            code: "DELEGATED_CALLER",
+            message: error.message,
+          },
+        };
+      }
+      if (error instanceof InteractionCancelledError) {
+        const ended =
+          error.reason === "timed_out"
+            ? {
+                content: "The question timed out and was closed.",
+                code: "ASK_TIMED_OUT",
+              }
+            : error.reason === "stopped"
+              ? {
+                  content: "The server stopped before the question was answered.",
+                  code: "ASK_STOPPED",
+                }
+              : error.reason === "aborted"
+                ? {
+                    content: "The question was cancelled.",
+                    code: "ASK_CANCELLED",
+                  }
+                : {
+                    content: "The user cancelled the question.",
+                    code: "ASK_CANCELLED",
+                  };
+        return {
+          content: ended.content,
+          isError: true,
+          error: {
+            name: "UserQuestionError",
+            code: ended.code,
             message: error.message,
           },
         };

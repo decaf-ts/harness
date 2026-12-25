@@ -170,9 +170,38 @@ values only.
   number is never reused in a session. A value of fewer than 4 characters is not kept, and a secret question
   has no options.
 
+## Interaction invariants
+
+- A pending interaction row records its owning waiter (pid, process start time,
+  host, service token) and lives only while that waiter is alive. `dispose`
+  settles the rows of this server as `cancelled` with reason `server stopped`
+  before the session log closes; boot settles rows whose waiter process is gone
+  or is an older instance of this process, and never settles a row whose waiter
+  is alive in another live process (unknown or cross-host identities are left
+  untouched). A pending row with no live local waiter in `submit` or `cancel`
+  fails closed with `409` before any secret is captured; core approval rows get
+  the same treatment.
+- Questions and plan reviews have no default wait limit (`questionTimeoutMs`
+  and `approvalTimeoutMs` default to `0`): they wait for an answer, a cancel or
+  the end of the turn/server. An explicit `timeoutMs` still closes the wait.
+  Cancellation carries a structured end reason (`cancelled`, `timed_out`,
+  `stopped`, `aborted`), never a message search: `ask_user` reports
+  `ASK_CANCELLED`/`ASK_TIMED_OUT`/`ASK_STOPPED` and `exit_plan_mode` reports
+  `PLAN_REVIEW_INTERRUPTED` with its own timeout or stopped text.
+- A live sub-agent (`origin` `subagent`, `agentic` or `workflow`) cannot ask the
+  user: the question tool returns `DELEGATED_CALLER` telling it to include the
+  question in its result to the parent. Child approvals are unchanged.
+- `listPending` filters `status = pending` in the storage query.
+
 ## Tool pipeline invariants
 
-- `tools/pre-execute` is a `bail` channel; the guard listener is the first
+- A call that arrives under a hidden tool alias is rewritten to the canonical
+  tool name before `tools/pre-execute`, so every guard, hook and observer sees
+  the canonical name; the definition carries `aliases` so hook matchers written
+  for the old name keep matching. `toolNames` in prompt assembly resolves
+  aliases through the provider alias map, and the workflow read-only deny list
+  resolves configured aliases through the registry. `tools/pre-execute` is a
+  `bail` channel; the guard listener is the first
   registration and decides only tools whose definition sets
   `requiresApproval`. `auto` allows, `never` denies (`APPROVAL_REJECTED`), `ask`
   delegates to the configured approval handler and fails closed

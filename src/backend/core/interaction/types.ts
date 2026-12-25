@@ -25,6 +25,36 @@ export const INTERACTION_STATUSES = [
 export type InteractionStatus = (typeof INTERACTION_STATUSES)[number];
 
 /**
+ * Why a pending interaction ended as cancelled.
+ */
+export const INTERACTION_END_REASONS = [
+  "cancelled",
+  "timed_out",
+  "stopped",
+  "aborted",
+] as const;
+/**
+ * One reason a cancelled interaction ended, kept apart from its human-readable reason.
+ */
+export type InteractionEndReason = (typeof INTERACTION_END_REASONS)[number];
+
+/**
+ * Identity of the live waiter that owns one pending interaction.
+ * @summary Recorded when the row is opened so a later server can tell a row
+ * left by a crash from a row another live process is still waiting on.
+ */
+export interface InteractionWaiter {
+  /** Process id of the owning server. */
+  pid: number;
+  /** Process start time tag, when it could be read. */
+  startedAt?: string;
+  /** Host name of the owning server. */
+  host: string;
+  /** Unique token of the owning InteractionService instance. */
+  token: string;
+}
+
+/**
  * Approval policies accepted by the permission layer.
  */
 export const APPROVAL_POLICIES = ["ask", "never"] as const;

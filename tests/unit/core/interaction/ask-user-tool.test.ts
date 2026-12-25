@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { AskUserQuestionTool } from "../../../../src/backend/core/interaction/tools";
-import { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
+import { DEFAULT_INTERACTION_CONFIG, InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { waitFor } from "../tools/support";
@@ -161,7 +161,7 @@ describe("AskUserQuestionTool (core interaction service)", () => {
     expect(output.isError).toBe(true);
     expect(output.error).toMatchObject({
       name: "UserQuestionError",
-      code: "ASK_CANCELLED",
+      code: "ASK_TIMED_OUT",
     });
     expect(output.content).toContain("timed out");
     expect(output.content).not.toBe("The user cancelled the question.");
@@ -171,6 +171,89 @@ describe("AskUserQuestionTool (core interaction service)", () => {
     expect(cancelled?.payload).toMatchObject({
       interaction: { status: "cancelled", reason: "interaction timed out" },
     });
+  });
+
+  it("returns ASK_STOPPED and its own text when the server stops while waiting", async () => {
+    const pending = tool.execute(
+      { questions: [{ question: "Wait forever?" }] },
+      execution(sessionId)
+    );
+    await waitFor(
+      () => interactions.listPending(sessionId),
+      (rows) => rows.length === 1
+    );
+    await interactions.dispose();
+    const output = await pending;
+    expect(output.isError).toBe(true);
+    expect(output.error).toMatchObject({
+      name: "UserQuestionError",
+      code: "ASK_STOPPED",
+    });
+    expect(output.content).toContain("server stopped");
+    expect(output.content).not.toContain("user cancelled");
+    const [row] = await context.sessions
+      .history(sessionId)
+      .then((events) =>
+        events.filter((event) => event.type === "interaction/cancelled")
+      );
+    expect(row?.payload).toMatchObject({
+      interaction: { status: "cancelled", reason: "server stopped" },
+    });
+  });
+
+  it("has no default wait limit, while an explicit caller limit still expires", async () => {
+    expect(DEFAULT_INTERACTION_CONFIG.questionTimeoutMs).toBe(0);
+    expect(DEFAULT_INTERACTION_CONFIG.approvalTimeoutMs).toBe(0);
+    const fresh = new InteractionService();
+    await fresh.initialize({
+      adapter: "ram",
+      alias: `harness-ask-user-default-${randomUUID()}`,
+      questionTimeoutMs: 0,
+      approvalTimeoutMs: 0,
+    });
+    try {
+      const row = await fresh.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "No limit?" }] },
+      });
+      expect(row.expiresAt).toBeUndefined();
+      const explicit = await fresh.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Limited?" }] },
+        timeoutMs: 40,
+      });
+      expect(explicit.expiresAt).toBeDefined();
+      await expect(
+        fresh.wait(explicit.id, { timeoutMs: 40 })
+      ).resolves.toMatchObject({
+        status: "cancelled",
+        reason: "interaction timed out",
+      });
+    } finally {
+      await fresh.dispose();
+    }
+  });
+
+  it("refuses a live sub-agent with DELEGATED_CALLER and creates no row", async () => {
+    for (const origin of ["subagent", "agentic", "workflow"]) {
+      const child = await context.sessions.createSession({
+        title: `child ${origin}`,
+        origin,
+      });
+      const output = await tool.execute(
+        { questions: [{ question: "Ask the user?" }] },
+        execution(child.sessionId)
+      );
+      expect(output.isError).toBe(true);
+      expect(output.error).toMatchObject({
+        name: "UserQuestionError",
+        code: "DELEGATED_CALLER",
+      });
+      expect(output.content).toContain("parent");
+      expect(await interactions.listPending(child.sessionId)).toEqual([]);
+    }
   });
 
   it("cancels the pending row and returns ASK_CANCELLED when the turn aborts", async () => {

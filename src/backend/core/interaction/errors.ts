@@ -1,4 +1,5 @@
 import { HarnessError } from "../../../shared/errors";
+import type { InteractionEndReason } from "./types";
 
 export class InteractionError extends HarnessError {
   constructor(
@@ -29,8 +30,36 @@ export class InteractionConflictError extends InteractionError {
 }
 
 export class InteractionCancelledError extends InteractionError {
-  constructor(message: string | Error | unknown) {
+  /**
+   * @description Structured reason the interaction ended, for callers that must
+   * not search the human-readable message.
+   */
+  readonly reason: InteractionEndReason;
+
+  /**
+   * @description Create a cancelled-interaction failure
+   * @param {string | Error | unknown} message - the human-readable reason.
+   * @param {InteractionEndReason} [reason="cancelled"] - the structured end reason.
+   */
+  constructor(
+    message: string | Error | unknown,
+    reason: InteractionEndReason = "cancelled"
+  ) {
     super(message, "InteractionCancelledError", 409);
+    this.reason = reason;
+  }
+}
+
+/**
+ * @description Failure (409) raised when a sub-agent tries to ask the user
+ * @summary Human questions belong to the root conversation; a live sub-agent
+ * must report the unresolved question in its final result to its parent.
+ * @class InteractionDelegatedError
+ * @category Interaction
+ */
+export class InteractionDelegatedError extends InteractionError {
+  constructor(message: string | Error | unknown) {
+    super(message, "UserQuestionError", 409);
   }
 }
 

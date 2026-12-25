@@ -1,6 +1,9 @@
 import "reflect-metadata";
 import { rehydrateAdapterDates } from "../persistence/dateHydration";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { hostname } from "node:os";
 import {
   Adapter,
   Condition,
@@ -20,13 +23,14 @@ import {
   interactionEventType,
 } from "../events/interaction-events";
 import { SessionSecretService } from "./SessionSecretService";
-import { asHarnessError } from "../../../shared/errors";
+import { asHarnessError, SessionNotFoundError } from "../../../shared/errors";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { ToolApprovalRequest } from "../tools/pipeline";
 import {
   ApprovalUnavailableError,
   InteractionCancelledError,
   InteractionConflictError,
+  InteractionDelegatedError,
   InteractionError,
   InteractionNotFoundError,
   InteractionValidationError,
@@ -41,6 +45,7 @@ import {
   type ApprovalRequestInput,
   type InteractionAuthorization,
   type InteractionCreateInput,
+  type InteractionEndReason,
   type InteractionKind,
   type InteractionQuestion,
   type InteractionQuestionResult,
@@ -48,6 +53,7 @@ import {
   type InteractionStatus,
   type InteractionSubmission,
   type InteractionWaitOptions,
+  type InteractionWaiter,
 } from "./types";
 import {
   normalizeQuestions,
@@ -70,9 +76,49 @@ export const DEFAULT_INTERACTION_CONFIG: Required<InteractionServiceConfig> = {
   root: "./harness/.harness/data",
   alias: "harness-interactions",
   watch: false,
-  questionTimeoutMs: 300_000,
-  approvalTimeoutMs: 300_000,
+  // No default wait limit: a question waits for an answer, a cancel or the end
+  // of the server/turn. A caller may still pass an explicit timeoutMs.
+  questionTimeoutMs: 0,
+  approvalTimeoutMs: 0,
 };
+
+const PROCESS_HOST = hostname();
+const PROCESS_STARTED_AT = processStartTime(process.pid);
+/** Session origins owned by a live parent agent; such children never ask the user. */
+const DELEGATED_SESSION_ORIGINS = new Set(["subagent", "agentic", "workflow"]);
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error: unknown) {
+    return (error as NodeJS.ErrnoException)?.code === "EPERM";
+  }
+}
+
+/** Stable process start time tag, used to reject a recycled pid. */
+function processStartTime(pid: number): string | undefined {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    const close = stat.lastIndexOf(")");
+    if (close >= 0) {
+      const fields = stat.slice(close + 2).trim().split(/\s+/);
+      if (fields[19]) return `proc:${fields[19]}`;
+    }
+  } catch {
+    // Not Linux or the process is gone; try the portable reader below.
+  }
+  try {
+    const out = execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (out) return `ps:${out}`;
+  } catch {
+    // The process does not exist or `ps` is unavailable.
+  }
+  return undefined;
+}
 
 class AdapterBoundModelService<
   M extends Model<boolean>
@@ -118,6 +164,8 @@ export class InteractionService extends Service {
   private readonly pending = new Map<string, PendingInteraction>();
   /** Interactions with an answer on its way to the store. */
   private readonly submitting = new Set<string>();
+  /** Unique identity of this service instance, written on rows it owns. */
+  private readonly instanceToken = randomUUID();
 
   constructor() {
     super();
@@ -138,6 +186,7 @@ export class InteractionService extends Service {
       alias: this.config.alias ?? DEFAULT_INTERACTION_CONFIG.alias,
     });
     await this.ensureReady();
+    await this.settleAbandonedRows(...args);
   }
 
   get adapterAlias(): string | undefined {
@@ -163,6 +212,12 @@ export class InteractionService extends Service {
     const payload = this.normalizePayload(input.kind, input.payload);
     const now = Date.now();
     const timeoutMs = this.resolveTimeout(input.kind, input.timeoutMs);
+    const waiter: InteractionWaiter = {
+      pid: process.pid,
+      ...(PROCESS_STARTED_AT ? { startedAt: PROCESS_STARTED_AT } : {}),
+      host: PROCESS_HOST,
+      token: this.instanceToken,
+    };
     const row = new Interaction({
       id: input.id ?? randomUUID(),
       sessionId: input.sessionId,
@@ -172,6 +227,7 @@ export class InteractionService extends Service {
       reason: input.reason,
       createdAt: now,
       updatedAt: now,
+      waiter,
       ...(timeoutMs > 0 ? { expiresAt: now + timeoutMs } : {}),
     });
     const created = await this.repo().create(row, ...args);
@@ -226,26 +282,52 @@ export class InteractionService extends Service {
     }
     if (options.signal) {
       if (options.signal.aborted) {
-        await this.cancel(id, "request aborted", ...args).catch(() => undefined);
+        await this.cancelInternal(id, "request aborted", "aborted", ...args).catch(
+          () => undefined
+        );
         throw new InteractionCancelledError(
-          `Harness interaction "${id}" was aborted`
+          `Harness interaction "${id}" was aborted`,
+          "aborted"
         );
       }
       entry.signal = options.signal;
       entry.abortListener = () => {
-        void this.cancel(id, "request aborted", ...args).catch(() => undefined);
+        void this.cancelInternal(id, "request aborted", "aborted", ...args).catch(
+          () => undefined
+        );
       };
       options.signal.addEventListener("abort", entry.abortListener, {
         once: true,
       });
     }
-    const timeoutMs = this.resolveTimeout(entry.row.kind, options.timeoutMs);
+    const timeoutMs =
+      options.timeoutMs !== undefined
+        ? this.resolveTimeout(entry.row.kind, options.timeoutMs)
+        : entry.row.expiresAt !== undefined
+          ? Math.max(0, entry.row.expiresAt - Date.now())
+          : this.resolveTimeout(entry.row.kind);
     if (timeoutMs > 0) {
       entry.timer = setTimeout(() => {
-        void this.cancel(id, "interaction timed out", ...args).catch(
-          () => undefined
-        );
+        void this.cancelInternal(
+          id,
+          "interaction timed out",
+          "timed_out",
+          ...args
+        ).catch(() => undefined);
       }, timeoutMs);
+      entry.timer.unref?.();
+    } else if (
+      entry.row.expiresAt !== undefined &&
+      entry.row.expiresAt <= Date.now()
+    ) {
+      entry.timer = setTimeout(() => {
+        void this.cancelInternal(
+          id,
+          "interaction timed out",
+          "timed_out",
+          ...args
+        ).catch(() => undefined);
+      }, 0);
       entry.timer.unref?.();
     }
     log.debug(`Waiting for harness interaction "${id}"`, { timeoutMs });
@@ -293,6 +375,11 @@ export class InteractionService extends Service {
     if (row.status !== "pending") {
       throw new InteractionConflictError(
         `Harness interaction "${id}" is already ${row.status}`
+      );
+    }
+    if (!this.hasLiveWaiter(id)) {
+      throw new InteractionConflictError(
+        `Harness interaction "${id}" has no live waiter`
       );
     }
     const answer = submission?.answer ?? {};
@@ -368,11 +455,34 @@ export class InteractionService extends Service {
     if (row.status !== "pending") {
       return toInteractionSnapshot(row);
     }
+    if (!this.hasLiveWaiter(id)) {
+      throw new InteractionConflictError(
+        `Harness interaction "${id}" has no live waiter`
+      );
+    }
+    const snapshot = await this.cancelRow(
+      row,
+      reason,
+      "cancelled",
+      authorization,
+      ...args
+    );
+    log.info(`Cancelled harness ${row.kind} interaction "${id}"`, { reason });
+    return snapshot;
+  }
+
+  private async cancelRow(
+    row: Interaction,
+    reason: string,
+    endReason: InteractionEndReason,
+    authorization?: InteractionAuthorization,
+    ...args: MaybeContextualArg<any>
+  ): Promise<InteractionSnapshot> {
     if (row.kind === "approval" && authorization) {
       const actor = authorization.actor.trim();
       if (!actor) {
         throw new InteractionValidationError(
-          `Approval interaction "${id}" requires a verified actor`
+          `Approval interaction "${row.id}" requires a verified actor`
         );
       }
       row.actor = actor;
@@ -380,13 +490,29 @@ export class InteractionService extends Service {
     }
     row.status = "cancelled";
     row.reason = reason;
+    row.endReason = endReason;
     row.answer = { cancelled: true };
     row.updatedAt = Date.now();
     const updated = await this.repo().update(row, ...args);
     await this.record(updated, ...args);
     this.settle(updated);
-    log.info(`Cancelled harness ${row.kind} interaction "${id}"`, { reason });
     return toInteractionSnapshot(updated);
+  }
+
+  private async cancelInternal(
+    id: string,
+    reason: string,
+    endReason: InteractionEndReason,
+    ...args: MaybeContextualArg<any>
+  ): Promise<InteractionSnapshot> {
+    const row = await this.read(id, ...args);
+    if (row.status !== "pending") return toInteractionSnapshot(row);
+    return this.cancelRow(row, reason, endReason, undefined, ...args);
+  }
+
+  private hasLiveWaiter(id: string): boolean {
+    const entry = this.pending.get(id);
+    return !!entry && !entry.settled;
   }
 
   async listPending(
@@ -397,14 +523,8 @@ export class InteractionService extends Service {
       this.listPending
     );
     await this.ensureReady();
-    const query = this.repo().select();
-    const rows = (await (sessionId
-      ? query
-          .where(Condition.attr<Interaction>("sessionId").eq(sessionId))
-          .execute(...args)
-      : query.execute(...args))) as Interaction[];
+    const rows = await this.pendingRows(sessionId, ...args);
     const pending = rows
-      .filter((row) => row.status === "pending")
       .sort((left, right) => left.createdAt - right.createdAt)
       .map((row) => toInteractionSnapshot(row));
     log.debug(`Reporting ${pending.length} pending harness interaction(s)`);
@@ -420,6 +540,7 @@ export class InteractionService extends Service {
     const { log } = (await this.logCtx(args, "askQuestions", true)).for(
       this.askQuestions
     );
+    await this.assertQuestionsAllowed(sessionId, ...args);
     const normalized = normalizeQuestions(questions);
     const interaction = await this.create(
       {
@@ -434,7 +555,8 @@ export class InteractionService extends Service {
       const settled = await this.wait(interaction.id, options, ...args);
       if (settled.status === "cancelled") {
         throw new InteractionCancelledError(
-          `Harness question interaction "${interaction.id}" ended: ${settled.reason ?? "cancelled"}`
+          `Harness question interaction "${interaction.id}" ended: ${settled.reason ?? "cancelled"}`,
+          settled.endReason ?? "cancelled"
         );
       }
       const answers = Array.isArray(settled.answer?.answers)
@@ -540,16 +662,129 @@ export class InteractionService extends Service {
   }
 
   async dispose(): Promise<void> {
+    const { log } = (await this.logCtx([], "dispose", true)).for(this.dispose);
     for (const entry of [...this.pending.values()]) {
-      this.cleanup(entry);
-      entry.reject(
-        new InteractionCancelledError(
-          `Harness interaction "${entry.row.id}" was disposed`
-        )
-      );
+      if (entry.settled) {
+        this.cleanup(entry);
+        continue;
+      }
+      try {
+        const row = await this.read(entry.row.id);
+        if (row.status === "pending") {
+          await this.cancelRow(row, "server stopped", "stopped");
+        }
+      } catch (error: unknown) {
+        log.warn(
+          `Failed to settle harness interaction "${entry.row.id}" on dispose`,
+          {
+            error: error instanceof Error ? error.message : String(error),
+          }
+        );
+      }
+      if (this.pending.has(entry.row.id)) {
+        this.cleanup(entry);
+        entry.reject(
+          new InteractionCancelledError(
+            `Harness interaction "${entry.row.id}" stopped because the server stopped`,
+            "stopped"
+          )
+        );
+      }
     }
     this.pending.clear();
     this.releasePersistence();
+  }
+
+  private async assertQuestionsAllowed(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    let session;
+    try {
+      session = await this.sessions.getSession(sessionId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof SessionNotFoundError) return;
+      throw error;
+    }
+    if (
+      session?.origin &&
+      DELEGATED_SESSION_ORIGINS.has(session.origin)
+    ) {
+      throw new InteractionDelegatedError(
+        "human interaction is unavailable while the calling agent is owned by another live agent; include the unresolved question or decision in the child agent's final result for its parent"
+      );
+    }
+  }
+
+  private async pendingRows(
+    sessionId?: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<Interaction[]> {
+    const status = Condition.attr<Interaction>("status").eq("pending");
+    const condition = sessionId
+      ? Condition.attr<Interaction>("sessionId").eq(sessionId).and(status)
+      : status;
+    return (await this.repo()
+      .select()
+      .where(condition)
+      .execute(...args)) as Interaction[];
+  }
+
+  private async settleAbandonedRows(
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    const { log } = (await this.logCtx(args, "initialize", true)).for(
+      this.settleAbandonedRows
+    );
+    let rows: Interaction[];
+    try {
+      rows = await this.pendingRows(undefined, ...args);
+    } catch (error: unknown) {
+      log.warn("Could not read pending interactions at boot", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return;
+    }
+    for (const row of rows) {
+      const state = this.waiterState(row);
+      if (state !== "dead") {
+        log.debug(
+          `Leaving pending harness ${row.kind} interaction "${row.id}" for its waiter`,
+          { state }
+        );
+        continue;
+      }
+      try {
+        await this.cancelRow(row, "server stopped", "stopped", undefined, ...args);
+        log.info(
+          `Settled abandoned harness ${row.kind} interaction "${row.id}"`
+        );
+      } catch (error: unknown) {
+        log.warn(
+          `Failed to settle abandoned harness interaction "${row.id}"`,
+          {
+            error: error instanceof Error ? error.message : String(error),
+          }
+        );
+      }
+    }
+  }
+
+  private waiterState(row: Interaction): "live" | "dead" | "unknown" {
+    const waiter = row.waiter;
+    // A row written before waiters were recorded cannot prove its process is
+    // gone; leave it pending rather than cancel a possible live waiter.
+    if (!waiter) return "unknown";
+    if (waiter.host && waiter.host !== PROCESS_HOST) return "unknown";
+    if (waiter.pid === process.pid) {
+      return waiter.token === this.instanceToken ? "live" : "dead";
+    }
+    if (!isProcessAlive(waiter.pid)) return "dead";
+    const started = processStartTime(waiter.pid);
+    if (waiter.startedAt && started) {
+      return waiter.startedAt === started ? "live" : "dead";
+    }
+    return "unknown";
   }
 
   private normalizePayload(
