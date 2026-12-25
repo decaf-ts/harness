@@ -86,6 +86,7 @@ export const officeBundle: OfficeHarnessBundle = {
           maxProcessOutputBytes: config.sandbox.maxProcessOutputBytes,
           requireConfinement: config.sandbox.requireConfinement,
           sandboxMode: "workspace-write",
+          env: ctx.commandEnvironment?.isolatedEnvironment() as NodeJS.ProcessEnv,
         })
       : disabledRunner();
 
