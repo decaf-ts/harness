@@ -97,6 +97,25 @@ export class GenuiDisabledError extends GenuiError {
 }
 
 /**
+ * @description Raised when an engine download fails, with its reason code
+ * @summary Lets the job report `integrity`, `network`, `too-large`, `timeout` or `failed`.
+ * @param {string} reason - short failure code.
+ * @param {string} message - description for logs.
+ * @class GenuiEngineFailure
+ * @extends GenuiError
+ * @category Plugins
+ * @memberOf module:harness-genui
+ */
+export class GenuiEngineFailure extends GenuiError {
+  constructor(
+    readonly reason: "integrity" | "network" | "too-large" | "timeout" | "failed",
+    message: string
+  ) {
+    super(message, "GenuiEngineFailure", 500);
+  }
+}
+
+/**
  * @description Guard carrier for a failed GenUI validation
  * @summary Typed alias kept so callers can distinguish a guard verdict from a
  * transport failure without matching message text.

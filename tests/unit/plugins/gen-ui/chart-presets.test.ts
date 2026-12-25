@@ -58,7 +58,7 @@ function sources(dir: string): string[] {
 describe("the ECharts engine", () => {
   it("GU32: no source, plugin manifest or copied asset names it", () => {
     const files = [...sources("src"), ...sources("plugins")];
-    expect(files).toContain("plugins/gen-ui/scripts/build-assets.mjs");
+    expect(files).toContain("plugins/gen-ui/src/shared/engines.ts");
     expect(files.filter((file) => NAMES_ENGINE.test(read(file)))).toEqual([]);
   });
 

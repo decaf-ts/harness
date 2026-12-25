@@ -349,6 +349,8 @@ export class DcfHarnessGenUiMapComponent implements IDecafComponent, OnDestroy {
     this.destroyMap();
     const override = this.engineUrl().trim();
     try {
+      // The control stylesheet travels with the installed engine.
+      void this.assets.style?.("maplibre.css").catch(() => undefined);
       const library = (await this.assets.load(
         "maplibre",
         override.length === 0 ? undefined : override

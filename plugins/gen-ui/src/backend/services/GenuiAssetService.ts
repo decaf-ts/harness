@@ -10,6 +10,7 @@ import {
 } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { GenuiNotFoundError, GenuiValidationError } from "../../shared/errors";
+import type { GenuiEngineService } from "./GenuiEngineService";
 
 function withGenuiContext(args: any[]): any[] {
   const list = [...args];
@@ -75,16 +76,16 @@ export interface GenuiAsset {
   body: Buffer;
   /** Quoted strong validator. */
   etag: string;
-  /** Explicit JavaScript content type. */
-  contentType: "text/javascript; charset=utf-8";
+  /** Explicit content type: JavaScript for scripts, CSS for the map stylesheet. */
+  contentType: "text/javascript; charset=utf-8" | "text/css; charset=utf-8";
 }
 
 /**
  * @description Serves the renderer's lazy engine bundles
- * @summary Registered as `harness-genui-assets`. The directory is configured by
- * the bundle from `GENUI__ASSETS__DIRECTORY`, resolved against the installed
- * plugin package. Only flat `.js` names pass the audited regex; the controller
- * adds `X-Content-Type-Options: nosniff` on every response (audit A-2).
+ * @summary Registered as `harness-genui-assets`. Installed engine files come from
+ * {@link GenuiEngineService}, verified against the install marker; the directory configured
+ * from `GENUI__ASSETS__DIRECTORY` stays a fallback for flat `.js` names. The controller adds
+ * `X-Content-Type-Options: nosniff` on every response (audit A-2).
  * @class GenuiAssetService
  * @extends Service
  * @category Plugins
@@ -93,9 +94,19 @@ export interface GenuiAsset {
 @service("harness-genui-assets")
 export class GenuiAssetService extends Service {
   private directory?: string;
+  private engines?: GenuiEngineService;
 
   constructor() {
     super();
+  }
+
+  /**
+   * @description Use the installed engines as the served files
+   * @param {GenuiEngineService} engines - the engine installer.
+   * @return {void}
+   */
+  useEngines(engines: GenuiEngineService): void {
+    this.engines = engines;
   }
 
   /**
@@ -142,6 +153,24 @@ export class GenuiAssetService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<GenuiAsset> {
     const { log: ctxLog } = (await this.logCtx(args, "read", true)).for(this.read);
+    const engine = typeof file === "string" ? this.engines?.keeps(file) : undefined;
+    if (engine !== undefined) {
+      try {
+        const body = await this.engines!.file(engine, file);
+        return {
+          body,
+          etag: genuiAssetEtag(body),
+          contentType: file.endsWith(".css")
+            ? "text/css; charset=utf-8"
+            : "text/javascript; charset=utf-8",
+        };
+      } catch (error: unknown) {
+        ctxLog.debug(
+          `Installed genui asset "${file}" is not servable: ${error instanceof Error ? error.message : String(error)}`
+        );
+        throw new GenuiNotFoundError(`Unknown genui asset "${file}"`);
+      }
+    }
     if (typeof file !== "string" || !GENUI_ASSET_FILE_RE.test(file)) {
       throw new GenuiValidationError("The requested GenUI asset is not allowed");
     }

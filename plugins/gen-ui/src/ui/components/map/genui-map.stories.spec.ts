@@ -26,20 +26,20 @@ describe('genui-map.stories — Storybook contract', () => {
     expect(typeof metaArgs.state.fields).toBe('function');
   });
 
-  it('points the live stories at the external engine and style URLs', () => {
+  it('points the live stories at the installed engine and its style URL', () => {
     const metaArgs: any = stories.args ?? {};
-    expect(metaArgs.engineUrl).toBe('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js');
+    expect(metaArgs.engineUrl).toBe('/genui/assets/maplibre.js');
     expect(metaArgs.styleUrl).toBe('https://demotiles.maplibre.org/style.json');
     expect(typeof (Default as any).play).toBe('function');
   });
 
-  it('keeps the schematic fallback story free of external URLs', () => {
+  it('keeps the schematic fallback story free of engine and style URLs', () => {
     expect(argsOf(SchematicFallback).engineUrl).toBe('');
     expect(argsOf(SchematicFallback).styleUrl).toBe('');
     expect(typeof (SchematicFallback as any).play).toBe('function');
-    // Importing the module must not request MapLibre's stylesheet: only the live
-    // stories load it, so the fallback issues zero external requests.
-    expect(document.getElementById('genui-maplibre-css')).toBeNull();
+    // Importing the module must not request MapLibre's stylesheet: the component does when it
+    // mounts the live map, so the fallback issues zero extra requests.
+    expect(document.getElementById('genui-engine-style-maplibre.css')).toBeNull();
   });
 
   it('wires the per-story state and empty node', () => {

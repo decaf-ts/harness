@@ -122,6 +122,31 @@ export class GenuiAssetLoaderService {
     return promise;
   }
 
+  /**
+   * @description Inject the stylesheet of an engine served from the asset route
+   * @summary Injects the link once; resolves when it loads or fails, so a missing engine never
+   * blocks the map. The stylesheet comes with the installed engine, never from a CDN.
+   * @param {string} file - flat stylesheet name, for example `maplibre.css`.
+   * @returns {Promise<void>} resolves once the link settled or was already present.
+   */
+  style(file: string): Promise<void> {
+    if (typeof document === "undefined") return Promise.resolve();
+    const id = `genui-engine-style-${file}`;
+    if (document.getElementById(id) !== null) return Promise.resolve();
+    const revision = this.config.assetRevision;
+    return new Promise<void>((resolve) => {
+      const link = document.createElement("link");
+      link.id = id;
+      link.rel = "stylesheet";
+      link.href = `${this.config.assetBaseUrl}/${file}${
+        revision === undefined ? "" : `?rev=${encodeURIComponent(revision)}`
+      }`;
+      link.onload = () => resolve();
+      link.onerror = () => resolve();
+      document.head.appendChild(link);
+    });
+  }
+
   private injectScript(descriptor: EngineDescriptor, url?: string): Promise<void> {
     if (typeof document === 'undefined') {
       return Promise.reject(new Error('GenUI engines require a browser document'));

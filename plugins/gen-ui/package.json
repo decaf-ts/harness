@@ -70,7 +70,6 @@
   "files": [
     "lib",
     "skills",
-    "dist",
     "THIRD_PARTY_NOTICES.md"
   ],
   "decaf": {
@@ -102,8 +101,8 @@
     "release": "tag-release",
     "on-first-run": "npx update-scripts --boot",
     "clean": "rm -rf lib dist",
-    "build": "build-scripts --dev --buildMode build && node scripts/build-assets.mjs",
-    "build:prod": "build-scripts --prod --buildMode build && node scripts/build-assets.mjs",
+    "build": "build-scripts --dev --buildMode build",
+    "build:prod": "build-scripts --prod --buildMode build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:all",
     "test:unit": "vitest run --root ../.. plugins/gen-ui/tests/unit --passWithNoTests",

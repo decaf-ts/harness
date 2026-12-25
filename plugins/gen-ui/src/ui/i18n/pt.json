@@ -39,6 +39,55 @@
         "full": "Completa",
         "minimal": "Mínima",
         "off": "Desligada"
+      },
+      "engines": {
+        "title": "Mecanismos de renderização",
+        "description": "Mermaid, Three.js e MapLibre são baixados quando o plugin é ligado. Sem rede, o código do diagrama, o mapa esquemático e o aviso da cena continuam.",
+        "needsPlugin": "Os mecanismos precisam do plugin Gen UI. Ligue-o acima para instalá-los.",
+        "loadFailed": "Não foi possível ler os mecanismos: {reason}",
+        "actionFailed": "A ação falhou: {reason}",
+        "size": "Tamanho",
+        "host": "Servidor",
+        "licence": "Licença",
+        "state": {
+          "absent": "Não instalado",
+          "installing": "Instalando",
+          "installed": "Instalado",
+          "damaged": "Danificado",
+          "failed": "Falhou"
+        },
+        "step": {
+          "downloading": "baixando",
+          "verifying": "verificando",
+          "installing": "instalando"
+        },
+        "action": {
+          "install": "Instalar",
+          "reinstall": "Instalar de novo",
+          "cancel": "Cancelar",
+          "remove": "Remover"
+        },
+        "failure": {
+          "integrity": "O arquivo não bateu com a integridade fixada. Nada foi mantido.",
+          "network": "O servidor não pôde ser alcançado. Nada foi mantido.",
+          "timeout": "A instalação demorou demais. Nada foi mantido.",
+          "failed": "A instalação falhou. Nada foi mantido.",
+          "toolarge": "O mecanismo passa do limite de tamanho. Nada foi mantido."
+        },
+        "item": {
+          "mermaid": {
+            "name": "Mermaid",
+            "description": "Desenha diagramas Mermaid nas respostas."
+          },
+          "three": {
+            "name": "Three.js",
+            "description": "Desenha cenas 3D nas respostas."
+          },
+          "maplibre": {
+            "name": "MapLibre",
+            "description": "Desenha mapas ao vivo, com a folha de estilo dos controles."
+          }
+        }
       }
     }
   }

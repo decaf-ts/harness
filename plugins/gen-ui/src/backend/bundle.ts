@@ -20,12 +20,15 @@ import {
 import { GenuiAssetService } from "./services/GenuiAssetService";
 import { GenuiActionService } from "./services/GenuiActionService";
 import { GenuiFenceFeedbackService } from "./services/GenuiFenceFeedbackService";
+import { GenuiEngineService } from "./services/GenuiEngineService";
+import { GenuiEnginesController } from "./http/GenuiEnginesController";
 import { GenuiSkillProvider } from "./skill/GenuiSkillProvider";
 import { GENUI_VALIDATE_TOOL_LEGACY_NAME, RenderUiTool, ValidateGenuiTool } from "./tools/genui.tools";
 
 void GenuiAssetService;
 void GenuiActionService;
 void GenuiFenceFeedbackService;
+void GenuiEngineService;
 void GenuiSettingsService;
 // The service validates and merges every write: no generated route. Applied here, as `shared/` cannot import for-nest.
 expose("never")(GenuiSettings);
@@ -67,6 +70,11 @@ export const genuiBundle: GenuiHarnessBundle = {
       "harness-genui-fence-feedback"
     );
     const assets = Service.get<GenuiAssetService>("harness-genui-assets");
+    const engines = Service.get<GenuiEngineService>("harness-genui-engines");
+    engines.configure();
+    assets.useEngines(engines);
+    ctx.effect(() => engines.dispose());
+    if (ctx.registerController) ctx.effect(ctx.registerController(GenuiEnginesController));
     ctx.effect(ctx.registerModel(GenuiSettings));
 
     const provider = new GenuiSkillProvider(ctx.plugin.directory);
@@ -168,6 +176,13 @@ export const genuiBundle: GenuiHarnessBundle = {
           : undefined,
         ctx.context
       );
+      if (settings.assets) {
+        void engines.installMissing(ctx.context).catch((error: unknown) => {
+          log.warn("Could not install the GenUI engines", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
+      }
     };
 
     const first = await store.get(ctx.context);

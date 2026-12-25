@@ -148,9 +148,9 @@ stylesheet keeps only the `:host` geometry and the dark palette mixin. Stable da
   `:host-context(.dcf-palette-dark)` compiled mixin react to it.
 - **No `ChangeDetectionStrategy` is added** (program policy); the component relies on
   signal reads in the template.
-- **The MapLibre stylesheet is the consumer's call.** The engine script renders the map
-  without it; a consumer that wants MapLibre's control styling loads `maplibre-gl.css`
-  itself (the story does).
+- **The MapLibre stylesheet comes with the engine.** The live map requests `maplibre.css`
+  from the same asset route as the engine script (installed with it, never a CDN); a
+  missing stylesheet never blocks the map or the schematic fallback.
 
 ## Spec
 

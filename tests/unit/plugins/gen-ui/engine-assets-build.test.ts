@@ -1,18 +1,12 @@
 /**
  * @module tests/unit/plugins/gen-ui/engine-assets-build.test
- * @description Guards the GenUI lazy engine bundle build step.
- * @summary BUG-22-12-2026-29: `GenuiEnvironment.genui.assets.directory` defaults to
- * `dist/assets` inside the plugin package and the client requests flat route files
- * (`GET /genui/assets/mermaid.js`), but the plugin build never created that folder, so
- * every engine answered 404. The build must copy the engines that are installed in this
- * repository into `dist/assets` under the loader's route file names, and the packed
- * package must include `dist`.
+ * @description Guards the GenUI lazy engines: the fixed list is pinned and nothing ships in the package.
+ * @summary TICKET-25-12-2026-05: a user who turns Gen UI on receives the engines (Mermaid, Three.js,
+ * MapLibre) for that installation; they are no longer copied into the plugin package by the build.
  */
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { GenuiEnvironment } from "../../../../plugins/gen-ui/src/shared/config";
+import { GENUI_ENGINES } from "../../../../plugins/gen-ui/src/shared/engines";
 import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
@@ -31,59 +25,30 @@ function loaderFiles(): string[] {
   return Array.from(LOADER.matchAll(/file:\s*'([^']+)'/g), (match) => match[1]);
 }
 
-function installed(path: string): string | undefined {
-  const abs = join(ROOT, "node_modules", path);
-  return existsSync(abs) ? abs : undefined;
-}
-
 describe("genui engine asset build", () => {
-  it("publishes dist and copies the engine assets in every build script", () => {
-    expect(pkg.files).toContain("dist");
-    expect(GenuiEnvironment.genui.assets.directory).toBe("dist/assets");
+  it("ships no engine assets in the plugin package", () => {
+    expect(pkg.files).not.toContain("dist");
+    expect(existsSync(join(PLUGIN, "scripts/build-assets.mjs"))).toBe(false);
     for (const script of ["build", "build:prod"]) {
-      expect(pkg.scripts[script]).toMatch(/\bnode scripts\/build-assets\.mjs/);
+      expect(pkg.scripts[script]).not.toContain("build-assets");
     }
   });
 
-  it("copies installed engines under the loader's route names and skips missing ones", () => {
-    const out = mkdtempSync(join(tmpdir(), "genui-assets-"));
-    try {
-      execFileSync(process.execPath, [join(PLUGIN, "scripts/build-assets.mjs"), out], {
-        cwd: PLUGIN,
-        encoding: "utf8",
-      });
-      const files = readdirSync(out).sort();
-      const routes = loaderFiles();
-      expect(routes).toEqual(
-        expect.arrayContaining(["mermaid.js", "three.js", "maplibre.js"])
-      );
-      for (const file of files) {
-        expect(routes).toContain(file);
-      }
-
-      // every engine installed here is copied byte for byte
-      for (const [file, path] of [
-        ["mermaid.js", "mermaid/dist/mermaid.min.js"],
-        ["three.js", "three/build/three.min.js"],
-        ["maplibre.js", "maplibre-gl/dist/maplibre-gl.js"],
-      ] as const) {
-        const engine = installed(path);
-        if (engine) expect(readFileSync(join(out, file)).equals(readFileSync(engine))).toBe(true);
-      }
-
-      // An engine package that is not installed must produce no file, so the loader
-      // keeps its clear "Failed to load GenUI asset '<file>'" error for it.
-      for (const [engine, pkgName] of [
-        ["mermaid", "mermaid"],
-        ["three", "three"],
-        ["maplibre", "maplibre-gl"],
-      ] as const) {
-        if (!installed(join(pkgName, "package.json"))) {
-          expect(files).not.toContain(`${engine}.js`);
+  it("pins every engine by https URL, SHA-512 and its kept files", () => {
+    expect(GENUI_ENGINES.map((engine) => engine.id).sort()).toEqual(["maplibre", "mermaid", "three"]);
+    for (const engine of GENUI_ENGINES) {
+      expect(engine.packages.length).toBeGreaterThan(0);
+      for (const archive of engine.packages) {
+        expect(archive.url.startsWith("https://")).toBe(true);
+        expect(archive.integrity).toMatch(/^sha512-[A-Za-z0-9+/]+=*$/);
+        expect(archive.files.length).toBeGreaterThan(0);
+        for (const file of archive.files) {
+          expect(file.name).not.toContain("/");
+          expect(file.path).not.toContain("..");
         }
       }
-    } finally {
-      rmSync(out, { recursive: true, force: true });
     }
+    const served = GENUI_ENGINES.flatMap((engine) => engine.packages.flatMap((archive) => archive.files.map((file) => file.name)));
+    expect(served).toEqual(expect.arrayContaining([...loaderFiles(), "maplibre.css"]));
   });
 });

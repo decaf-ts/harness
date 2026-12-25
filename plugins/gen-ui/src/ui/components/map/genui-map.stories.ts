@@ -8,36 +8,18 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 /**
  * @module stories/gen-ui/genui-map
  * @description Storybook stories for `DcfHarnessGenUiMapComponent` (`ngx-decaf-harness-gen-ui-map`).
- * @summary Covers the live MapLibre map (public CDN engine build plus the public
+ * @summary Covers the live MapLibre map (the installed engine from the asset route plus the public
  * MapLibre demo style), selecting a location through the marker pins and the list
  * (both write the `GenuiBlockState` field), a pre-selected location, the localized
  * empty state when there are no locations, the schematic fallback with no engine
  * URL, and the closing `Dark mode` story — it enters in dark and carries the
  * in-canvas theme toggle.
  *
- * This module is the repository's ONLY external-URL story exception (owner
- * decision 2026-12-16): the map cannot show real tiles without an external engine
- * build and style. Every other story keeps the `src/assets` rule. The URLs are
- * pinned CDN builds, never user input: the engine is a script global and the style
- * is passed to MapLibre as a URL.
+ * The engine script and its control stylesheet come from the Gen UI asset route (installed with
+ * the plugin); the style URL is passed to MapLibre as a URL.
  */
-const MAPLIBRE_ENGINE = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
-const MAPLIBRE_CSS = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
+const MAPLIBRE_ENGINE = '/genui/assets/maplibre.js';
 const MAPLIBRE_STYLE = 'https://demotiles.maplibre.org/style.json';
-
-/**
- * Load MapLibre's control stylesheet once, only where a browser document exists.
- * Called from the live stories only: the schematic fallback must issue no
- * external request, module scope included.
- */
-function loadMapLibreCss(): void {
-  if (typeof document === 'undefined' || document.getElementById('genui-maplibre-css') !== null) return;
-  const link = document.createElement('link');
-  link.id = 'genui-maplibre-css';
-  link.rel = 'stylesheet';
-  link.href = MAPLIBRE_CSS;
-  document.head.appendChild(link);
-}
 
 const map: GenuiNode = {
   type: 'map',
@@ -90,7 +72,6 @@ type Story = StoryObj<DcfHarnessGenUiMapComponent>;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    loadMapLibreCss();
     await waitFor(
       () => expect(canvasElement.querySelectorAll('[data-genui-map-pin]')).toHaveLength(3),
       { timeout: 20000 }
@@ -140,7 +121,6 @@ export const DarkMode: Story = {
     },
   ],
   render: (args) => {
-    loadMapLibreCss();
     return {
       ...darkModeTemplate(
         '<ngx-decaf-harness-gen-ui-map [node]="node" [state]="state" [engineUrl]="engineUrl" [styleUrl]="styleUrl"></ngx-decaf-harness-gen-ui-map>',

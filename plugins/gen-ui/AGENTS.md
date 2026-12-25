@@ -28,10 +28,11 @@ allowlist.
   loads at start, no component), `public-api.ts` (`/ui`), one folder per
   component in `components/`, the pure and state helpers in `helpers/` and the
   injectables in `services/`.
-- `scripts/build-assets.mjs` — build step that copies the installed lazy engine
-  packages into `dist/assets` under the route names the client loader requests
-  (`mermaid.js`, `three.js`, `maplibre.js`); uninstalled engines
-  are skipped. `dist` is part of the published `files`.
+- `src/shared/engines.ts` — the fixed list of lazy rendering engines (Mermaid, Three.js,
+  MapLibre with its control stylesheet), pinned by version, archive URL and SHA-512.
+  `GenuiEngineService` installs them into `<harness home>/externals/genui` when the
+  plugin is turned on, verifies them on every serve and exposes the `/genui/engines`
+  routes; `GenuiAssetService` serves the installed files. No engine ships in the package.
 - Root-level `index.ts` and `bundle.ts` are the package entries; code imports the
   `shared/` and `backend/` roots directly.
 

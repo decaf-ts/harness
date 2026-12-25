@@ -15,6 +15,7 @@ import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { WEBHOOK_SECTION } from "@decaf-ts/harness-webhook/ui";
 import { ProvidersClient, providersApiOf } from "@decaf-ts/harness-providers/ui/shell";
 import { FILES_SECTION } from "@decaf-ts/harness-files/ui";
+import { DcfHarnessGenuiEnginesComponent } from "@decaf-ts/harness-genui/ui";
 import { GENERAL_SECTION, type GeneralSettingsGroup } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessWorkspacesApprovalPinComponent } from "@decaf-ts/harness-workspaces/ui";
 import { WORKSPACE_SECTION } from "@decaf-ts/harness-workspaces/ui";
@@ -199,6 +200,9 @@ function publishedEntries(sections: readonly HarnessSettingsSection[]): PluginSe
         load: (api) => plugin.loadSettings(apiTarget(api)),
         save: async (api, values) => void (await plugin.saveSettings(apiTarget(api), values)),
         autosave: true,
+        ...(pluginId === "genui"
+          ? { below: DcfHarnessGenuiEnginesComponent, belowHeading: "settings.genui.engines.title" }
+          : {}),
       }),
     ];
   });

@@ -39,6 +39,55 @@
         "full": "Full",
         "minimal": "Minimal",
         "off": "Off"
+      },
+      "engines": {
+        "title": "Rendering engines",
+        "description": "Mermaid, Three.js and MapLibre are downloaded when the plugin is turned on. Offline, the diagram source, the schematic map and the scene notice stay.",
+        "needsPlugin": "The engines need the Gen UI plugin. Enable it above to install them.",
+        "loadFailed": "Could not read the engines: {reason}",
+        "actionFailed": "Action failed: {reason}",
+        "size": "Size",
+        "host": "Host",
+        "licence": "Licence",
+        "state": {
+          "absent": "Not installed",
+          "installing": "Installing",
+          "installed": "Installed",
+          "damaged": "Damaged",
+          "failed": "Failed"
+        },
+        "step": {
+          "downloading": "downloading",
+          "verifying": "verifying",
+          "installing": "installing"
+        },
+        "action": {
+          "install": "Install",
+          "reinstall": "Install again",
+          "cancel": "Cancel",
+          "remove": "Remove"
+        },
+        "failure": {
+          "integrity": "The archive did not match its pinned integrity. Nothing was kept.",
+          "network": "The host could not be reached. Nothing was kept.",
+          "timeout": "The install took too long. Nothing was kept.",
+          "failed": "The install failed. Nothing was kept.",
+          "toolarge": "The engine is over the size limit. Nothing was kept."
+        },
+        "item": {
+          "mermaid": {
+            "name": "Mermaid",
+            "description": "Draws Mermaid diagrams in replies."
+          },
+          "three": {
+            "name": "Three.js",
+            "description": "Draws 3D scenes in replies."
+          },
+          "maplibre": {
+            "name": "MapLibre",
+            "description": "Draws live maps, with its control stylesheet."
+          }
+        }
       }
     }
   }
