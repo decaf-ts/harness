@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import "reflect-metadata";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ModelService } from "@decaf-ts/core";
 import { claudeEnvironment } from "../../../src/cli/backend/claude/environment";
 import { signInCommand } from "../../../src/cli/backend/claude/status";
+import { CliProfile, cliProfileKey } from "../../../src/cli/shared/models/CliProfile";
 import { CliSession, cliSessionKey } from "../../../src/cli/shared/models/CliSession";
 import { openBench, type CliBench } from "./support";
 import { FAKE_LOGIN, type FakeClaude } from "../../../../../tests/integration/server/fixtures/fake-claude";
@@ -129,6 +130,44 @@ describe("the profiles of a CLI", () => {
     signIn(same, FAKE_LOGIN.email);
     await makeDefault(same);
     await expect(profiles().use("claude", "two")).rejects.toMatchObject({ code: 409 });
+  });
+
+  it("C46 refuses a repeated login only while the earlier profile is still signed in", async () => {
+    const first = await create("First");
+    const second = await create("Second");
+    signIn(first, "work@example.test");
+    signIn(second, "work@example.test");
+    const listed = await profiles().list("claude");
+    expect(listed.find(({ id }) => id === first)?.signedIn).toBe(true);
+    rmSync(join(folder(first), "fake-login.json"));
+
+    await makeDefault(second);
+    const use = await profiles().use("claude", "one");
+    expect(use.profile).toBe(second);
+    use.release();
+  });
+
+  it("C37 orders profiles by creation, also when the base36 stamp grows", async () => {
+    const repo = ModelService.forModel<CliProfile, ModelService<CliProfile>>(CliProfile);
+    for (const [profile, name, updatedAt] of [
+      ["pz123456", "First", 1],
+      ["p100123456", "Second", 2],
+    ] as const) {
+      await repo.create(
+        new CliProfile({
+          id: cliProfileKey("claude", profile),
+          cli: "claude",
+          profile,
+          name,
+          updatedAt,
+        })
+      );
+    }
+    expect((await profiles().list("claude")).map(({ id }) => id)).toEqual([
+      "terminal",
+      "pz123456",
+      "p100123456",
+    ]);
   });
 
   it("C47 a conversation keeps its profile", async () => {

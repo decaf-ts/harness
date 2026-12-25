@@ -14,6 +14,7 @@ import {
   FAKE_LOGIN,
   FAKE_USAGE,
   isRunning,
+  type FakeClaude,
 } from "../../../../../tests/integration/server/fixtures/fake-claude";
 import { expireLogin } from "./fake-query";
 import { fakePermissions, openBench, type CliBench } from "./support";
@@ -61,6 +62,7 @@ const second = (sessionId = "s-1", model = "opus"): LlmRequest => ({
 
 describe("a conversation kept open", () => {
   let bench: CliBench | undefined;
+  let fake: FakeClaude;
   let cwd: string;
   let started: Started[];
   /** The next answers, in order; then {@link answers}. */
@@ -98,7 +100,7 @@ describe("a conversation kept open", () => {
 
   const open = async (settings: Record<string, unknown> = {}) => {
     bench = await openBench([{ label: "Claude Code", driver: new ClaudeDriver(sdk) }]);
-    bench.install();
+    fake = bench.install();
     cwd = join(realpathSync(bench.root), "workspace");
     mkdirSync(cwd, { recursive: true });
     await bench.service.save("claude", () => ({ on: true, ...settings }));
@@ -427,6 +429,18 @@ describe("a conversation kept open", () => {
     expect(said(await send(second()))).toEqual(["rebuilt"]);
     expect(started.at(-1)!.options).not.toHaveProperty("resume");
     expect((await stored()).nativeId).toBe("n-2");
+  });
+
+  it("starts a new process after the login changes to another account", async () => {
+    const service = await open();
+    await send(first());
+    expect(started).toHaveLength(1);
+    fake.set({ login: { ...FAKE_LOGIN, email: "other@example.test" } });
+    await send(second());
+    expect(started).toHaveLength(2);
+    expect(started[1].options.resume).toBe("n-1");
+    expect(running()).toEqual([started[1]]);
+    expect(service.processes.size).toBe(1);
   });
 
   it("asks the quota through the process of a conversation", async () => {

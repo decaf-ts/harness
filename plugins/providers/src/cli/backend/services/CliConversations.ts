@@ -212,6 +212,8 @@ export class CliConversations {
               signature: JSON.stringify([
                 config.command,
                 use.profile,
+                use.account,
+                use.organization,
                 config.folder,
                 config.token,
                 config.variables,

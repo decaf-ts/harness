@@ -32,6 +32,10 @@ const FIELDS = ["name", "isDefault", "token"];
 export interface CliProfileUse {
   /** Id of the profile. */
   profile: string;
+  /** Account the profile is signed in to now, when the CLI tells it. */
+  account?: string;
+  /** Organization of the current login, when the CLI tells it. */
+  organization?: string;
   /**
    * The session of the CLI to resume. Absent for a new conversation and for one whose profile was
    * removed: the CLI then needs the earlier conversation.
@@ -70,6 +74,17 @@ function profileIds(rows: CliProfile[]): string[] {
 /** The name of a profile; `terminal` needs no row to have one. */
 function nameOf(rows: CliProfile[], profile: string): string {
   return rows.find((row) => row.profile === profile)?.name ?? profile;
+}
+
+/**
+ * Creation order of generated profile ids: the base36 stamp grows in length, so the shorter id is
+ * older, and equal lengths sort by code point.
+ */
+function byCreation(one: CliProfile, other: CliProfile): number {
+  if (one.profile.length !== other.profile.length) {
+    return one.profile.length - other.profile.length;
+  }
+  return one.profile < other.profile ? -1 : one.profile > other.profile ? 1 : 0;
 }
 
 /** Same account and organization. A login token tells neither, so it repeats no other. */
@@ -395,18 +410,23 @@ export class CliProfiles {
       return { rows, profile, release, ...(kept ? { session: kept } : {}) };
     });
     try {
-      await this.requireUsable(cli, label, chosen.profile, rows, ...args);
+      const status = await this.requireUsable(cli, label, chosen.profile, rows, ...args);
+      return {
+        ...chosen,
+        ...(status.account ? { account: status.account } : {}),
+        ...(status.organization ? { organization: status.organization } : {}),
+      };
     } catch (error: unknown) {
       chosen.release();
       throw error;
     }
-    return chosen;
   }
 
   /**
-   * Refuses a signed-out profile and a repeated one. The chosen profile is asked now; of the
-   * earlier ones the last known login is enough, so that a message does not ask every profile.
-   * ponytail: one state question for each message; keep it for a while if it shows in the time.
+   * Refuses a signed-out profile and a repeated one. The chosen profile and the earlier ones are
+   * asked now, so a sign-out after the last stored row is seen.
+   * ponytail: one state question per profile for each message; keep a short cache if it shows in
+   * the time.
    */
   private async requireUsable(
     cli: string,
@@ -414,7 +434,7 @@ export class CliProfiles {
     profile: string,
     rows: CliProfile[],
     ...args: any[]
-  ): Promise<void> {
+  ): Promise<CliStatus> {
     const named = `${label}: the profile "${nameOf(rows, profile)}"`;
     const status = await this.host.status(cli, profile, ...args);
     if (status.signedIn === false) {
@@ -422,27 +442,24 @@ export class CliProfiles {
     }
     const ids = profileIds(rows);
     for (const id of ids.slice(0, ids.indexOf(profile))) {
-      const row = rows.find((entry) => entry.profile === id);
-      const earlier =
-        row?.signedIn === undefined ? await this.host.status(cli, id, ...args) : row;
+      const earlier = await this.host.status(cli, id, ...args);
       if (earlier.signedIn && sameLogin(earlier, status)) {
         throw new ProviderConflictError(
           `${named} has the same login as "${nameOf(rows, id)}" and is not used`
         );
       }
     }
+    return status;
   }
 
   private async view(cli: string, profile: string, ...args: any[]): Promise<CliProfileView> {
     return (await this.list(cli, ...args)).find(({ id }) => id === profile)!;
   }
 
-  /** The rows of a CLI, in the order of their ids. */
+  /** The rows of a CLI, in creation order. */
   private async rows(cli: string, ...args: any[]): Promise<CliProfile[]> {
     const rows = (await this.repo().select().execute(...args)) as CliProfile[];
-    return rows
-      .filter((row) => row.cli === cli)
-      .sort((one, other) => one.profile.localeCompare(other.profile));
+    return rows.filter((row) => row.cli === cli).sort(byCreation);
   }
 
   private async session(
