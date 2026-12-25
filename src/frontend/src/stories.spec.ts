@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { moduleMetadata, setProjectAnnotations } from '@storybook/angular-vite';
 import { composeStories, composeStory } from 'storybook/preview-api';
 import { configure } from 'storybook/test';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { storyDecorators } from '../../../.storybook/setup';
 import * as s0 from '../../../plugins/chat/src/ui/components/plan-table/harness-plan-table.stories';
 import * as s1 from '../../../plugins/core/src/ui/components/slot-outlet/slot-outlet.stories';
@@ -181,7 +181,13 @@ class NoopResizeObserver {
     // no-op
   }
 }
-(globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= NoopResizeObserver;
+vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+// What the stories leave would change the specs that run after in this worker: a component that finds a
+// ResizeObserver acts as in a browser, and the live map adds its style sheet to the page.
+afterAll(() => {
+  vi.unstubAllGlobals();
+  document.getElementById('genui-maplibre-css')?.remove();
+});
 /**
  * Declares `meta.component` for the story. The renderer finds it by the decorator annotations, which only a
  * JIT build (Storybook) keeps; the AOT build of the specs does not.
