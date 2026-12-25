@@ -203,6 +203,20 @@ describe("files plugin @mention grammar and confinement", () => {
     ]);
   });
 
+  it("resolves a quoted pick whose name ends in punctuation", async () => {
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user('see @"notes(1)" and @"close]" now')] },
+      root,
+      signal,
+      true
+    );
+
+    expect(textOf(rewritten.messages[0]).match(/<workspace-reference[^>]*>/gu)).toEqual([
+      '<workspace-reference path="notes(1)" kind="file" />',
+      '<workspace-reference path="close]" kind="file" />',
+    ]);
+  });
+
   it("requires a start or whitespace before a quoted mention and ignores an @ inside a word", async () => {
     expect(scanMentions('replace "@" with @notes.md')).toEqual(["notes.md"]);
     expect(scanMentions("mail a@b.com and @notes.md")).toEqual(["notes.md"]);

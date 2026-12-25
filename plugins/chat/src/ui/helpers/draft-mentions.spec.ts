@@ -70,11 +70,12 @@ describe("draft mentions", () => {
       { relative: 'brace}', kind: 'file' },
       { relative: 'bang!', kind: 'file' },
     ]);
-    const text = 'see @notes(1) and @notes.md. and @a.ts, and @close] and @brace} and @bang! now';
+    const text = 'see @notes(1) and @notes.md. and @a.ts, and @a.ts? and @close] and @brace} and @bang! now';
     const mentions = scanDraftMentions(text, paths);
     expect(mentions.map((mention) => [mention.relative, mention.raw, text.slice(mention.start, mention.end)])).toEqual([
       ['notes(1)', '@notes(1)', '@notes(1)'],
       ['notes.md', '@notes.md', '@notes.md'],
+      ['a.ts', '@a.ts', '@a.ts'],
       ['a.ts', '@a.ts', '@a.ts'],
       ['close]', '@close]', '@close]'],
       ['brace}', '@brace}', '@brace}'],
