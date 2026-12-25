@@ -195,7 +195,9 @@ export class EventBus extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<C> {
     const { log } = (
-      await this.logCtx(args, "dispatch", !hasHarnessContext(args))
+      await (hasHarnessContext(args)
+        ? this.logCtx(args, "dispatch", false)
+        : this.logCtx(args, "dispatch", true))
     ).for(this.dispatch);
     const channel = this.channels.get(event);
     this.publish(event, payload);
