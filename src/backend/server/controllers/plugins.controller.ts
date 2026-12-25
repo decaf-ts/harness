@@ -191,7 +191,10 @@ export class PluginsController {
 
   /**
    * @description Enable a plugin's bundles
-   * @param {string} id - the plugin package name.
+   * @summary Accepts the plugin package name or its manifest id; the enabled
+   * state is saved under the package name. An unknown plugin answers `404`; an
+   * id shared by two packages answers `409` without enabling either.
+   * @param {string} id - the plugin package name or manifest id.
    * @return {Promise<PluginStatus>} the updated status.
    * @method
    * @memberOf PluginsController
@@ -203,7 +206,11 @@ export class PluginsController {
 
   /**
    * @description Disable a plugin's bundles
-   * @param {string} id - the plugin package name.
+   * @summary Accepts the plugin package name or its manifest id; the disabled
+   * state is saved under the package name and a locked plugin is refused by
+   * either. An unknown plugin answers `404`; an id shared by two packages
+   * answers `409` without disabling either.
+   * @param {string} id - the plugin package name or manifest id.
    * @return {Promise<PluginStatus>} the updated status.
    * @method
    * @memberOf PluginsController

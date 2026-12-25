@@ -2712,7 +2712,8 @@ export class PluginLoaderService extends Service {
     name: string,
     ...args: MaybeContextualArg<any>
   ): Promise<PluginStatus> {
-    return this.activateWithHandle(name, undefined, args);
+    const resolved = await this.resolveEntry(name, ...args);
+    return this.activateWithHandle(resolved.plugin.name, undefined, args);
   }
 
   private async activateWithHandle(
@@ -3039,7 +3040,8 @@ export class PluginLoaderService extends Service {
     name: string,
     ...args: MaybeContextualArg<any>
   ): Promise<PluginStatus> {
-    return this.disableWithHandle(name, undefined, args);
+    const resolved = await this.resolveEntry(name, ...args);
+    return this.disableWithHandle(resolved.plugin.name, undefined, args);
   }
 
   private async disableWithHandle(
@@ -3415,9 +3417,17 @@ export class PluginLoaderService extends Service {
     if (!key) return undefined;
     const direct = this.installed.get(key);
     if (direct) return direct;
-    return [...this.installed.values()].find(
+    const matches = [...this.installed.values()].filter(
       (entry) => entry.plugin.manifest.id === key
     );
+    if (matches.length > 1) {
+      const packages = matches.map((entry) => entry.plugin.name).sort();
+      throw new PluginLoadError(
+        `Plugin id "${key}" matches more than one installed package (${packages.join(", ")}); use the package name`,
+        { code: 409, details: { id: key, packages } }
+      );
+    }
+    return matches[0];
   }
 
   private overrideKeyForEntry(entry: LoadedPlugin): string | undefined {
@@ -3513,8 +3523,11 @@ export class PluginLoaderService extends Service {
    * disable, or persistence failures restore the previous allowlist/overlay
    * state before rethrowing. Internal shutdown, remove, and update paths keep
    * using {@link disable} directly and therefore never persist.
-   * A locked plugin cannot be turned off (409).
-   * @param {string} name - the plugin package name.
+   * A locked plugin cannot be turned off (409), by package name or manifest id.
+   * The package name or the manifest id is resolved through {@link findEntry}
+   * and every list, lock and persistence hook uses the resolved package name;
+   * an unknown plugin throws 404 and an id shared by two packages throws 409.
+   * @param {string} name - the plugin package name or manifest id.
    * @param {boolean} enabled - the desired state.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<PluginStatus>} the updated status.
@@ -3525,10 +3538,12 @@ export class PluginLoaderService extends Service {
     enabled: boolean,
     ...args: MaybeContextualArg<any>
   ): Promise<PluginStatus> {
-    const plugin = name.trim();
-    if (!plugin) {
-      throw new PluginLoadError("A plugin name is required");
+    const requested = typeof name === "string" ? name.trim() : "";
+    if (!requested) {
+      throw new PluginLoadError("A plugin name is required", { code: 400 });
     }
+    const resolved = await this.resolveEntry(requested, ...args);
+    const plugin = resolved.plugin.name;
     if (!enabled) this.assertNotLocked(plugin);
     return this.withLifecycleLock(plugin, async (lock) => {
       if (enabled && this.isHardDisabled(plugin)) {
@@ -3966,6 +3981,7 @@ export class PluginLoaderService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<PluginStatus> {
     const { log } = (await this.logCtx(args, "remove", true)).for(this.remove);
+    name = (await this.resolveEntry(name, ...args)).plugin.name;
     this.assertNotLocked(name);
     return this.withLifecycleLock(name, async (lock) => {
       const entry = await this.entry(name, ...args);
@@ -4057,6 +4073,7 @@ export class PluginLoaderService extends Service {
     ...args: MaybeContextualArg<any>[]
   ): Promise<PluginStatus> {
     const { log } = (await this.logCtx(args, "update", true)).for(this.update);
+    name = (await this.resolveEntry(name, ...args)).plugin.name;
     return this.withLifecycleLock(name, async (lock) => {
       const entry = await this.entry(name, ...args);
       let snapshot: UpdateSnapshot;
@@ -4175,6 +4192,7 @@ export class PluginLoaderService extends Service {
   ): Promise<PluginStatus> {
     const { log } = (await this.logCtx(args, "reload", true)).for(this.reload);
     this.assertInitialized();
+    name = (await this.resolveEntry(name, ...args)).plugin.name;
     return this.withLifecycleLock(name, async (lock) => {
       const entry = await this.entry(name, ...args);
       if (!entry.enabled) {
@@ -5162,16 +5180,7 @@ export class PluginLoaderService extends Service {
     name: string,
     ...args: MaybeContextualArg<any>
   ): Promise<LoadedPlugin> {
-    if (!this.installed.has(name)) {
-      await this.discover(...args);
-    }
-    const entry = this.installed.get(name);
-    if (!entry) {
-      throw new PluginLoadError(
-        `No installed harness plugin named "${name}"`
-      );
-    }
-    return entry;
+    return this.resolveEntry(name, ...args);
   }
 
   private async ensureResolved(
