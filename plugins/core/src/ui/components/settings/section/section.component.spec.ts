@@ -13,6 +13,9 @@ class ProbeFieldComponent {
   readonly name = input("");
 }
 
+/** Used by name only: the list keeps it registered. */
+const REGISTERED = [ProbeFieldComponent];
+
 @Component({
   imports: [DcfHarnessSettingsSectionComponent],
   template: `<ngx-decaf-harness-settings-section [children]="fields" [parentForm]="form" [gate]="gate()" />`,
@@ -38,6 +41,7 @@ it("draws a line only between the rows that show", () => {
       .map((row) => lined.has(row));
   };
   expect(section.className).toContain("[&_[data-testid=settings-item]]:border-b-0");
+  expect(REGISTERED).toHaveLength(1);
   expect(rows()).toEqual([false, true, true]);
 
   fixture.componentInstance.form.setValue({ on: false });
