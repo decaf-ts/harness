@@ -18,6 +18,14 @@
       "clear": "Limpar meta"
     }
   },
+  "message": {
+    "trigger": {
+      "goal": "Continuando meta",
+      "schedule": "Tarefa automatizada",
+      "request": "Execução solicitada",
+      "explanation": "Esta notificação iniciou esta resposta."
+    }
+  },
   "rewind": {
     "action": "Reverter esta mensagem",
     "actionDescription": "Cria uma bifurcação da conversa antes desta mensagem e arquiva a sessão de origem",

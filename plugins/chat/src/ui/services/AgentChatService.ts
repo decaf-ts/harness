@@ -504,6 +504,7 @@ export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentCh
       ...(metadata.inputId !== undefined ? { inputId: metadata.inputId } : {}),
       ...(metadata.cancelled ? { cancelled: true } : {}),
       ...(metadata.interrupted ? { interrupted: true } : {}),
+      ...(metadata.trigger ? { trigger: metadata.trigger } : {}),
       role,
       content: role === 'error' ? (errorPart?.data.message ?? '') : text,
       attachments: metadata.attachments ?? [],

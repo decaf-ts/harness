@@ -71,6 +71,7 @@ import type {
   AgentChatCommandPart,
   AgentChatMessageView,
   AgentChatModel,
+  AgentChatAttachmentRejection,
   AgentChatStagedAttachment,
   AgentChatVisibilityMode,
 } from "@decaf-ts/harness-chat/shared";
@@ -79,6 +80,7 @@ import { DcfHarnessChatAtFilePickerComponent } from "../at-file-picker/at-file-p
 import {
   ShellResizeHandleComponent,
   DcfHarnessComposerInsertService,
+  HarnessInnerAriaDirective,
   turnTelemetryByMessage,
   HarnessPreferencesService,
 } from "@harness/ui";
@@ -124,6 +126,8 @@ const CHAT_MIN_WIDTH = 640;
 const CHAT_WIDTH_GUTTERS = 96;
 /** Narrowest region with handles: the default column, the 32px of the handle frame and 16px a side. */
 const CHAT_HANDLES_MIN_REGION = 832;
+/** Server attachment size limit; larger files are refused in the composer. */
+const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 /** Reads the remembered column width; absent, corrupt or blocked storage gives `null`. */
 function loadWidth(): number | null {
@@ -169,6 +173,7 @@ function loadWidth(): number | null {
     DcfTranslatePipe,
     DcfHarnessChatAtFilePickerComponent,
     ShellResizeHandleComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./chat.component.html",
   styleUrl: "./chat.component.scss",
@@ -330,7 +335,9 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     for (let index = 0; index < messages.length; index += 1) {
       const message = messages[index];
       if (message.role !== "user") continue;
-      const title = normalizeNavigationText(messageTextOf(message));
+      const title = message.trigger
+        ? normalizeNavigationText(this.translateText(this.triggerTitleKey(message.trigger.kind)))
+        : normalizeNavigationText(messageTextOf(message));
       const previews: string[] = [];
       for (let next = index + 1; next < messages.length; next += 1) {
         const candidate = messages[next];
@@ -396,6 +403,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   private settleTimer?: ReturnType<typeof setTimeout>;
   /** Rows on the screen: the messages, with one failure row for each failed turn. */
   protected readonly rows = computed(() => withFailedTurns(this.messages(), this.host().turns(), this.running()));
+  /** Open state of each turn-trigger notice, keyed by the message id. */
+  protected readonly openTriggers = signal<Record<string, boolean>>({});
   /** Ids of the assistant messages that a later user message follows, so there is something to roll back. */
   protected readonly rollbackTargets = computed<Set<string>>(() => {
     const messages = this.messages();
@@ -446,6 +455,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   protected readonly draft = signal("");
   /** Files staged with the left attach button, sent with the next message. */
   protected readonly attachments = signal<AgentChatStagedAttachment[]>([]);
+  /** Maximum file size accepted by the composer before the server refuses it. */
+  protected readonly maxAttachmentBytes = MAX_ATTACHMENT_BYTES;
   private attachmentSequence = 0;
   /** Models offered by the provider catalogue. */
   protected readonly models = computed(() => this.host().models());
@@ -661,6 +672,45 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   protected commandPartOf(message: AgentChatMessageView): AgentChatCommandPart | null {
     return chatCommandPartOf(message);
   }
+  /** Translation key of a turn-trigger notice title. */
+  protected triggerTitleKey(kind: string): string {
+    if (kind === "goal") return "message.trigger.goal";
+    if (kind === "schedule") return "message.trigger.schedule";
+    return "message.trigger.request";
+  }
+  /** Glyph of a turn-trigger notice by its recorded producer. */
+  protected triggerIcon(kind: string): string {
+    if (kind === "goal") return "target";
+    if (kind === "schedule") return "clock";
+    return "info";
+  }
+  /** DOM id of the expandable body of one turn-trigger notice. */
+  protected triggerBodyId(message: AgentChatMessageView): string {
+    return `turn-trigger-${message.id.replace(/[^A-Za-z0-9_-]+/g, "-")}`;
+  }
+  /** Whether one turn-trigger notice is expanded. */
+  protected isTriggerOpen(id: string): boolean {
+    return this.openTriggers()[id] === true;
+  }
+  /** Expands or collapses one turn-trigger notice. */
+  protected toggleTrigger(id: string): void {
+    this.openTriggers.update((current) => ({
+      ...current,
+      [id]: !current[id],
+    }));
+  }
+  /** Whether a failure row has a human opener that Retry can send again. */
+  protected canRetryFailedTurn(failure: AgentChatMessageView): boolean {
+    return Boolean(
+      failure.inputId &&
+        this.messages().some(
+          (message) =>
+            message.role === "user" &&
+            !message.trigger &&
+            message.id === failure.inputId
+        )
+    );
+  }
   /** Result text shown on a command transcript row. */
   protected commandResultText(part: AgentChatCommandPart): string {
     return chatCommandResultText(part, (key, params) => this.translateText(key, params));
@@ -675,6 +725,18 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
       file,
     }));
     this.attachments.update((current) => [...current, ...staged]);
+  }
+  /** Tells the user why a selected file was refused. */
+  protected handleRejectedAttachments(rejections: AgentChatAttachmentRejection[]): void {
+    if (!rejections.length) return;
+    const size = rejections.some((entry) => entry.reason === "size");
+    this.showCommandError(
+      this.translateText(
+        size
+          ? "component.agent.attachment_input.invalid_size"
+          : "component.agent.attachment_input.invalid_type"
+      )
+    );
   }
   /** Drops one staged attachment and returns focus to the composer. */
   protected handleRemoveAttachment(id: string): void {
@@ -717,7 +779,9 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
    * @returns Nothing.
    */
   protected retryFailedTurn(failure: AgentChatMessageView): void {
-    const users = this.messages().filter((message) => message.role === "user");
+    const users = this.messages().filter(
+      (message) => message.role === "user" && !message.trigger
+    );
     const opener = users.find((message) => message.id === failure.inputId);
     if (!opener) return;
     const sent =

@@ -247,6 +247,12 @@ export interface AgentChatModelSelection {
 /** Conversation visibility shared with the visibility selector. */
 export type AgentChatVisibility = 'private' | 'shared';
 
+/** Durable producer of a recorded non-human message shown as a turn trigger. */
+export interface AgentChatMessageTrigger {
+  /** Recorded source kind (`goal`, `schedule`, or another producer). */
+  readonly kind: string;
+}
+
 /** Knowledge-base entry the composer can attach to outgoing messages. */
 export interface AgentChatKnowledgeSource {
   /** Backend identifier passed through as `knowledgeBaseIds` on the run inputs. */
@@ -288,6 +294,8 @@ export interface AgentChatMessageView {
   actions?: string[];
   /** Structured nested parts (text, attachment, tool, reasoning, code) rendered inside the message. */
   parts?: AgentChatMessagePart[];
+  /** Recorded non-human producer; present when the message is a turn-trigger notice. */
+  trigger?: AgentChatMessageTrigger;
   /** While `true` the message text is still streaming in. */
   streaming?: boolean;
   /** User feedback recorded for the message. */
@@ -547,6 +555,8 @@ export interface AgentChatUIMessageMetadata {
   vote?: AgentChatVote | null;
   /** ISO timestamp of the last inline edit, when the message was edited. */
   editedAt?: string;
+  /** Recorded non-human producer; present when the message is a turn-trigger notice. */
+  trigger?: AgentChatMessageTrigger;
 }
 
 /**

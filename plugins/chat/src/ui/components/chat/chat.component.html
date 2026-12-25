@@ -35,7 +35,7 @@
                 <span [class]="theme.errorTitle">{{ 'harness.workspace.chat.error.title' | translate }}</span>
               </div>
               <pre [class]="theme.errorMessage" data-slot="error-message" tabindex="0">{{ errorText(message.content) }}</pre>
-              @if (message.inputId) {
+              @if (message.inputId && canRetryFailedTurn(message)) {
                 <ngx-decaf-button
                   type="button"
                   [unstyled]="true"
@@ -75,6 +75,48 @@
                   >{{ resultText }}</p>
                 }
               </div>
+            }
+          } @else if (message.trigger) {
+            <div
+              [class]="theme.trigger"
+              data-testid="workspace-turn-trigger"
+              [attr.data-trigger-kind]="message.trigger.kind"
+              [attr.data-nav-id]="message.id"
+            >
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.triggerHeader"
+                [ariaExpanded]="isTriggerOpen(message.id)"
+                [ariaControls]="triggerBodyId(message)"
+                (clickEvent)="toggleTrigger(message.id)"
+              >
+                <span [class]="theme.triggerIcon" aria-hidden="true">
+                  <ngx-decaf-harness-chat-icon [name]="triggerIcon(message.trigger.kind)" [size]="14" />
+                </span>
+                <span [class]="theme.triggerTitle" data-slot="trigger-title">
+                  {{ triggerTitleKey(message.trigger.kind) | translate }}
+                </span>
+                @if (timestampOf(message.createdAt); as stamp) {
+                  <time [class]="theme.triggerTime" [attr.datetime]="message.createdAt">{{ stamp }}</time>
+                }
+                <ngx-decaf-harness-chat-icon
+                  name="chevron-down"
+                  [size]="12"
+                  [className]="theme.triggerChevron + (isTriggerOpen(message.id) ? ' ' + theme.triggerChevronOpen : '')"
+                />
+              </ngx-decaf-button>
+              @if (isTriggerOpen(message.id)) {
+                <div [id]="triggerBodyId(message)" [class]="theme.triggerBody" data-slot="trigger-body">
+                  <p [class]="theme.triggerExplanation">
+                    {{ 'message.trigger.explanation' | translate }}
+                  </p>
+                  <pre [class]="theme.triggerContent" tabindex="0" data-slot="trigger-content">{{ message.content }}</pre>
+                </div>
+              }
+            </div>
+            @if (turnByMessage().get(message.id); as turn) {
+              <ngx-decaf-harness-chat-telemetry variant="turn" [turn]="turn" />
             }
           } @else {
           <div [class]="message.role === 'user' ? theme.userTurn : theme.assistantTurn" [attr.data-role]="message.role" [attr.data-nav-id]="message.role === 'user' ? message.id : null">
@@ -389,8 +431,10 @@
             [iconSize]="14"
             [showHint]="false"
             [disabled]="running()"
+            [maxSize]="maxAttachmentBytes"
             [globalPaste]="host().isOpen()"
             (filesSelected)="handleFilesSelected($event)"
+            (rejected)="handleRejectedAttachments($event)"
           />
         </div>
         @if (contextReading(); as reading) {

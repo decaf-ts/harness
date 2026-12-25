@@ -192,6 +192,60 @@ describe('DcfHarnessChatComponent with any host', () => {
     expect(chat.host.clearGoal).toHaveBeenCalledTimes(1);
   });
 
+  it('shows goal and schedule messages as collapsible trigger notices, not user text', async () => {
+    const events = [
+      { id: 's:1', sessionId: 's', seq: 1, type: 'turn/start', ts: 1, payload: { turnId: 't1', inputId: 'goal-round-goal-1-1' } },
+      { id: 's:2', sessionId: 's', seq: 2, type: 'user/message', ts: 2, payload: {
+        id: 'goal-round-goal-1-1',
+        role: 'user',
+        content: '<goal_round>\nObjective: visible only when expanded\n</goal_round>',
+        source: { kind: 'goal', goalId: 'goal-1', revision: 1, round: 1 },
+      } },
+      { id: 's:3', sessionId: 's', seq: 3, type: 'assistant/message', ts: 3, payload: {
+        message: { id: 'a1', role: 'assistant', content: [{ type: 'text', text: 'Round done.' }] },
+      } },
+      { id: 's:4', sessionId: 's', seq: 4, type: 'turn/end', ts: 4, payload: { turnId: 't1', status: 'done' } },
+      { id: 's:5', sessionId: 's', seq: 5, type: 'turn/start', ts: 5, payload: { turnId: 't2', inputId: 'schedule-message-s-1-100' } },
+      { id: 's:6', sessionId: 's', seq: 6, type: 'user/message', ts: 6, payload: {
+        id: 'schedule-message-s-1-100',
+        role: 'user',
+        content: '<scheduled_task>\nTitle: "Daily"\n</scheduled_task>',
+        source: { kind: 'schedule', scheduleId: 's-1', occurrenceAt: 100 },
+      } },
+      { id: 's:7', sessionId: 's', seq: 7, type: 'assistant/message', ts: 7, payload: {
+        message: { id: 'a2', role: 'assistant', content: [{ type: 'text', text: 'Scheduled done.' }] },
+      } },
+      { id: 's:8', sessionId: 's', seq: 8, type: 'turn/end', ts: 8, payload: { turnId: 't2', status: 'done' } },
+      { id: 's:9', sessionId: 's', seq: 9, type: 'user/message', ts: 9, payload: {
+        id: 'u-1', role: 'user', content: 'Human message', source: { kind: 'user' },
+      } },
+    ];
+    chat.sdkMessages.set(sessionTranscript(events as any).messages as any);
+    await chat.flush();
+    const triggers = [...root().querySelectorAll<HTMLElement>('[data-testid="workspace-turn-trigger"]')];
+    expect(triggers).toHaveLength(2);
+    expect(triggers[0].textContent).toContain('Continuing goal');
+    expect(triggers[1].textContent).toContain('Automation task');
+    expect(root().textContent).not.toContain('visible only when expanded');
+    expect(root().textContent).not.toContain('<scheduled_task>');
+    expect(root().textContent).toContain('Human message');
+    expect(root().querySelectorAll('ngx-decaf-harness-chat-message')).toHaveLength(3);
+
+    const button = triggers[0].querySelector<HTMLButtonElement>('button')!;
+    const controls = button.getAttribute('aria-controls')!;
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(controls).toBeTruthy();
+    expect(root().querySelector(`[id="${controls}"]`)).toBeNull();
+    button.click();
+    await chat.flush();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    const body = root().querySelector<HTMLElement>(`[id="${controls}"]`);
+    expect(body).not.toBeNull();
+    expect(body!.textContent).toContain('This notification triggered this response.');
+    expect(body!.textContent).toContain('visible only when expanded');
+    expect(triggers[1].querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('draws a queued mention as the same coloured link and opens its file', async () => {
     const insert = TestBed.inject(DcfHarnessComposerInsertService);
     const open = vi.fn();

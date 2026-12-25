@@ -45,6 +45,17 @@ function commandTranscriptMessage(
   };
 }
 
+/** Recorded non-human producer of a user message, shown as a turn-trigger notice. */
+function transcriptTriggerOf(
+  payload: Record<string, any>
+): { kind: string } | undefined {
+  const source = payload?.["source"];
+  if (!source || typeof source !== "object" || Array.isArray(source)) return undefined;
+  const kind = (source as Record<string, unknown>)["kind"];
+  if (typeof kind !== "string" || kind.length === 0 || kind === "user") return undefined;
+  return { kind };
+}
+
 /** One attachment chip rebuilt from a durable publication of the log. */
 interface TranscriptAttachment {
   id: string;
@@ -108,6 +119,9 @@ function transcriptErrorMessage(payload: Record<string, any>): string {
  * when the message was stopped before its turn began. Durable `image` and `file`
  * attachment blocks — or the attachment projections old payloads kept — become
  * `metadata.attachments`, so a reopened message shows the same attachments.
+ * A user message with a non-user durable `source.kind` (goal round, schedule)
+ * keeps its role and content and carries `metadata.trigger` so the chat draws
+ * it as a turn-trigger notice instead of a user bubble.
  * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
  * @param {HarnessSessionEvent} [live] - the `turn/start` of the turn known to run.
  * @return {{messages: ChatMessages, pending: boolean}} the transcript.
@@ -247,6 +261,7 @@ export function sessionTranscript(
         role === "user" && typeof payload["id"] === "string" && payload["id"].length > 0
           ? payload["id"]
           : event.id;
+      const trigger = role === "user" ? transcriptTriggerOf(payload) : undefined;
       // Logs from before `inputId`: the first user message of the turn opened it.
       const present = open.at(-1);
       if (role === "user" && present) present.inputId ||= messageId;
@@ -261,6 +276,7 @@ export function sessionTranscript(
             : {}),
           // A message stopped while it waited has no turn in the log that says so.
           ...(role === "user" && payload["stopped"] === true ? { cancelled: true } : {}),
+          ...(trigger ? { trigger } : {}),
           ...(attachments.length ? { attachments } : {}),
         },
       });

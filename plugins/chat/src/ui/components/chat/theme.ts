@@ -53,6 +53,16 @@ export interface IHarnessWorkspaceChatTheme {
   readonly commandStatus: string;
   readonly commandText: string;
   readonly commandError: string;
+  readonly trigger: string;
+  readonly triggerHeader: string;
+  readonly triggerIcon: string;
+  readonly triggerTitle: string;
+  readonly triggerTime: string;
+  readonly triggerChevron: string;
+  readonly triggerChevronOpen: string;
+  readonly triggerBody: string;
+  readonly triggerExplanation: string;
+  readonly triggerContent: string;
   readonly empty: string;
   readonly composer: string;
   readonly composerSettled: string;
@@ -119,6 +129,23 @@ export const harnessWorkspaceChatTheme = {
     'm-0 whitespace-pre-wrap break-words text-xs leading-[1.55] text-[var(--dcf-harness-fg)]',
   commandError:
     'm-0 whitespace-pre-wrap break-words text-xs leading-[1.55] text-[var(--dcf-harness-color-text-danger)]',
+  trigger:
+    'flex w-full min-w-0 flex-col rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] motion-reduce:transition-none',
+  triggerHeader:
+    'flex w-full min-w-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[var(--dcf-harness-fg-muted)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
+  triggerIcon: 'inline-flex shrink-0 items-center',
+  triggerTitle:
+    'min-w-0 flex-1 break-words text-sm leading-[calc(var(--dcf-font-size)*20/14)]',
+  triggerTime:
+    'ml-auto shrink-0 text-[length:calc(var(--dcf-font-size)*11/14)] tabular-nums text-[var(--dcf-harness-fg-muted)]',
+  triggerChevron:
+    'inline-flex size-3 shrink-0 items-center justify-center transition-transform duration-150 motion-reduce:transition-none',
+  triggerChevronOpen: 'rotate-180',
+  triggerBody: 'flex min-w-0 flex-col gap-2 px-3 pb-3 sm:pl-10',
+  triggerExplanation:
+    'm-0 text-xs leading-[calc(var(--dcf-font-size)*16/14)] text-[var(--dcf-harness-fg-muted)]',
+  triggerContent:
+    'm-0 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--dcf-harness-bg-1)] p-2 font-mono text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
   composer: '@container flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
   composerSettled: 'animate-[dcf-chat-composer-settle_180ms_ease-out_both] motion-reduce:animate-none',

@@ -17,6 +17,14 @@ compare-and-set goal routes with the shown goal's id and revision, update the si
 re-read the goal after a rejection. The strip itself is the chat plugin's
 `ngx-decaf-harness-chat-goal-bar`; the Workspace page only supplies the signals and verbs.
 
+## Turn triggers
+
+Goal rounds and scheduled deliveries arrive as non-human `user/message` sources. `WorkspaceService`
+projects them through `sessionTranscript` live and on reload; the chat plugin draws them as
+collapsible turn-trigger notices (`Continuing goal`, `Automation task`) instead of user bubbles. The
+recorded message and model transcript stay unchanged, so export, fork and rewind keep working from
+the same durable events.
+
 ## New conversation row
 
 Before the first message, the chat is empty and the page projects one row into

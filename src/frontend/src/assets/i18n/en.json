@@ -18,6 +18,14 @@
       "clear": "Clear goal"
     }
   },
+  "message": {
+    "trigger": {
+      "goal": "Continuing goal",
+      "schedule": "Automation task",
+      "request": "Execution requested",
+      "explanation": "This notification triggered this response."
+    }
+  },
   "rewind": {
     "action": "Retract this message",
     "actionDescription": "Forks the conversation before this message and archives the source session",

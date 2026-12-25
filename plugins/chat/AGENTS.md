@@ -12,6 +12,7 @@
   supplies its goal signal and verbs through `HarnessChatHost` (`goal`, `editGoal`, `pauseGoal`, `resumeGoal`,
   `clearGoal`).
 - Markdown is drawn by the reader of the core plugin (`ngx-decaf-harness-markdown`); the message gives it the code block of the chat.
+- Non-human `user/message` sources (`goal`, `schedule`) render as collapsible turn-trigger notices in the chat; the durable message and its model-facing content stay unchanged (live and reload).
 - `src/ui/services/`: `AgentChatService`, the transports' adapters, the `/` and `@` controllers
   (`slash.controller.ts`, `at-file.controller.ts`) and the one of the agent's question (`question.controller.ts`). `src/ui/tokens/`: the `AGENT_*` tokens.
 - `src/ui/theme/line.ts`: the line, the card and the text block of the skill and tool rows.

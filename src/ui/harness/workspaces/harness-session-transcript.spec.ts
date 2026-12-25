@@ -116,4 +116,38 @@ describe("session transcript interrupted answer", () => {
       { id: "att-old", attachmentId: "att-old", name: "old.txt", mime: "text/plain", size: 3 },
     ]);
   });
+
+  it("marks goal and schedule messages as turn triggers and keeps their model content", () => {
+    const goal = event(1, "user/message", {
+      id: "goal-round-goal-1-1",
+      role: "user",
+      content: "<goal_round>\nObjective: ship it\n</goal_round>",
+      source: { kind: "goal", goalId: "goal-1", revision: 1, round: 1 },
+    });
+    const schedule = event(2, "user/message", {
+      id: "schedule-message-s-1-100",
+      role: "user",
+      content: "<scheduled_task>\nTitle: \"Daily\"\n</scheduled_task>",
+      source: { kind: "schedule", scheduleId: "s-1", occurrenceAt: 100 },
+    });
+    const human = event(3, "user/message", {
+      id: "u-1",
+      role: "user",
+      content: "human input",
+      source: { kind: "user" },
+    });
+    const plain = event(4, "user/message", { id: "u-2", role: "user", content: "plain input" });
+    const { messages } = sessionTranscript([goal, schedule, human, plain]);
+    const rows = messages as unknown as Array<Record<string, any>>;
+    expect(rows[0]?.["role"]).toBe("user");
+    expect(rows[0]?.["metadata"]["trigger"]).toEqual({ kind: "goal" });
+    expect(rows[0]?.["parts"]).toEqual([
+      { type: "text", text: "<goal_round>\nObjective: ship it\n</goal_round>", state: "done" },
+    ]);
+    expect(rows[1]?.["metadata"]["trigger"]).toEqual({ kind: "schedule" });
+    expect(rows[2]?.["metadata"]["trigger"]).toBeUndefined();
+    expect(rows[3]?.["metadata"]["trigger"]).toBeUndefined();
+    expect((sessionTranscript([goal]).messages as unknown as Array<Record<string, any>>)[0]?.["metadata"]["trigger"])
+      .toEqual({ kind: "goal" });
+  });
 });
