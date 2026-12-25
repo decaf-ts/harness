@@ -1,6 +1,8 @@
 import "reflect-metadata";
 import { Context } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
+import { restrictBundleContext } from "../../../../src/backend/plugins/capabilities";
+import type { BundleContext } from "../../../../src/backend/plugins/types";
 import { describe, expect, it, vi } from "vitest";
 import {
   HookBridgeService,
@@ -42,5 +44,16 @@ describe("HookBridgeService session event type registration", () => {
       expect.objectContaining({ type: "hook/result" })
     );
     await dispose();
+  });
+
+  it("is exposed to a bundled context under the events capability", () => {
+    const registry = { register: vi.fn(() => () => undefined) };
+    const context = { sessionEventTypes: registry } as unknown as BundleContext;
+    const allowed = restrictBundleContext(context, new Set(["events"]));
+    expect(allowed.sessionEventTypes).toBe(registry);
+    const denied = restrictBundleContext(context, new Set(["tools"]));
+    expect(() => denied.sessionEventTypes?.register({ type: "x" })).toThrow(
+      /PluginCapabilityError|not available|requires one of the declared/
+    );
   });
 });

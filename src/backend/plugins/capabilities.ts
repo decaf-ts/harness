@@ -67,6 +67,7 @@ const KEY_CAPABILITIES: Readonly<
   Record<string, readonly PluginCapability[]>
 > = {
   bus: ["events"],
+  sessionEventTypes: ["events"],
   tools: ["tools"],
   prompts: ["tools"],
   skills: ["skills"],
