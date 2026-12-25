@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +21,34 @@ const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-hooks-sandbox-ws-"));
 const outsideDir = mkdtempSync(join(tmpdir(), "harness-hooks-sandbox-out-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-hooks-sandbox-home-"));
 const SANDBOX_BWRAP_PLUGIN = "@decaf-ts/harness-sandbox-bwrap";
+
+const BWRAP_PROBE_ARGS = [
+  "--ro-bind",
+  "/",
+  "/",
+  "--dev",
+  "/dev",
+  "--unshare-pid",
+  "--proc",
+  "/proc",
+  "--die-with-parent",
+  "--",
+  "true",
+];
+
+function hasUsableBwrap(): boolean {
+  try {
+    const probe = spawnSync("bwrap", BWRAP_PROBE_ARGS, {
+      stdio: "ignore",
+      timeout: 5_000,
+    });
+    return probe.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+const itWhenBwrap = hasUsableBwrap() ? it : it.skip;
 
 const ENV_KEYS = [
   "HARNESS__HOME",
@@ -62,7 +91,7 @@ describe("hooks sandbox integration", () => {
     rmSync(harnessHome, { recursive: true, force: true });
   });
 
-  it("C30 hooks run inside the bwrap sandbox", async () => {
+  itWhenBwrap("C30 hooks run inside the bwrap sandbox", async () => {
     const dir = join(workspaceRoot, "c30");
     mkdirSync(dir, { recursive: true });
     const hookInside = join(dir, "c30-hook-inside.txt");

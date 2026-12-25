@@ -8,7 +8,11 @@ import {
   type SessionEvent,
 } from "../../shared/session/models";
 import { SessionLogService } from "../session/SessionLogService";
-import { computeCost, priceKey } from "../ai/pricing";
+import {
+  BUILTIN_MODEL_PRICING,
+  computeCost,
+  priceKey,
+} from "../ai/pricing";
 import type {
   LlmCostRowInput,
   LlmModelProviderDescriptor,
@@ -221,7 +225,10 @@ export class CostService extends Service {
     if (!input.usage || typeof input.usage !== "object") {
       throw new HarnessError("A cost row requires usage data");
     }
-    const price = input.pricing ?? this.priceFor(input.provider, input.model);
+    const price =
+      input.pricing ??
+      this.priceFor(input.provider, input.model) ??
+      BUILTIN_MODEL_PRICING[priceKey(input.provider, input.model)];
     const computed = price
       ? computeCost(input.usage, price)
       : {

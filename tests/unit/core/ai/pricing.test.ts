@@ -2,10 +2,12 @@ import "reflect-metadata";
 import { ValidationError } from "@decaf-ts/db-decorators";
 import type { LlmUsage } from "../../../../src/core/llm/LlmService";
 import {
+  BUILTIN_MODEL_PRICING,
   computeCost,
   priceKey,
 } from "../../../../src/core/ai/pricing";
 import type { LlmTokenPrice } from "../../../../src/core/ai/models";
+import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
 
 const fullPrice: LlmTokenPrice = {
   inputPerMillion: 1,
@@ -147,5 +149,61 @@ describe("computeCost (unit)", () => {
       "deepseek::deepseek-chat"
     );
     expect(priceKey("a::b", "c")).toBe("a::b::c");
+  });
+});
+
+describe("BUILTIN_MODEL_PRICING (unit)", () => {
+  it.each(LLM_MODEL_CATALOG.map((model) => [model.id]))(
+    "prices current DeepSeek catalog model %s with non-zero USD rates",
+    (id) => {
+      const price = BUILTIN_MODEL_PRICING[priceKey("deepseek", id)];
+
+      expect(price).toBeDefined();
+      expect(price.currency).toBe("USD");
+      expect(price.inputPerMillion).toBeGreaterThan(0);
+      expect(price.outputPerMillion).toBeGreaterThan(0);
+    }
+  );
+
+  it("keeps the current DeepSeek catalog rates verbatim", () => {
+    expect(
+      BUILTIN_MODEL_PRICING[priceKey("deepseek", "deepseek-flash")]
+    ).toEqual({
+      inputPerMillion: 0.27,
+      outputPerMillion: 1.1,
+      cacheReadPerMillion: 0.07,
+      currency: "USD",
+    });
+    expect(
+      BUILTIN_MODEL_PRICING[priceKey("deepseek", "deepseek-v4-pro")]
+    ).toEqual({
+      inputPerMillion: 0.55,
+      outputPerMillion: 2.19,
+      cacheReadPerMillion: 0.14,
+      currency: "USD",
+    });
+  });
+
+  it.each([
+    [
+      "deepseek-chat",
+      {
+        inputPerMillion: 0.27,
+        outputPerMillion: 1.1,
+        cacheReadPerMillion: 0.07,
+        currency: "USD",
+      },
+    ],
+    [
+      "deepseek-reasoner",
+      {
+        inputPerMillion: 0.55,
+        outputPerMillion: 2.19,
+        cacheReadPerMillion: 0.14,
+        currency: "USD",
+      },
+    ],
+  ])("keeps the legacy compatibility key %s priced", (id, expected) => {
+    expect(BUILTIN_MODEL_PRICING[priceKey("deepseek", id)]).toEqual(expected);
   });
 });

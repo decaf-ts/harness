@@ -116,18 +116,29 @@ liveDescribe(
         enabledPlugins: [],
       });
       baseUrl = serverUrl(server);
-      const selector = Service.get<{ stream: (...args: any[]) => any }>(
-        "harness-llm"
-      );
-      // Counting spy: calls the real provider stream unchanged.
-      streamSpy = jest.spyOn(selector, "stream");
+      // `Service.get("harness-llm")` returns the core seam delegating proxy,
+      // whose get trap binds every accessed method; spying on that proxy yields
+      // a bound wrapper Jest no longer recognizes as a mock. Spy on the
+      // resolved provider service's real stream method instead.
+      const selector = Service.get<{
+        providerService: { stream: (...args: any[]) => any };
+      }>("harness-llm");
+      streamSpy = jest.spyOn(selector.providerService, "stream");
     });
 
     afterAll(async () => {
-      streamSpy?.mockRestore();
-      await server?.close();
-      if (workspaceRoot) rmSync(workspaceRoot, { recursive: true, force: true });
-      if (harnessHome) rmSync(harnessHome, { recursive: true, force: true });
+      try {
+        streamSpy?.mockRestore();
+      } finally {
+        try {
+          await server?.close();
+        } finally {
+          if (workspaceRoot)
+            rmSync(workspaceRoot, { recursive: true, force: true });
+          if (harnessHome)
+            rmSync(harnessHome, { recursive: true, force: true });
+        }
+      }
     });
 
     it("executes one real llm block end-to-end, streams chunks and a succeeded terminal, with one call", async () => {

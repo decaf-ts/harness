@@ -105,6 +105,19 @@ export function priceKey(provider: string, model: string): string {
 }
 
 export const BUILTIN_MODEL_PRICING: Record<string, LlmTokenPrice> = {
+  [priceKey("deepseek", "deepseek-flash")]: {
+    inputPerMillion: 0.27,
+    outputPerMillion: 1.1,
+    cacheReadPerMillion: 0.07,
+    currency: "USD",
+  },
+  [priceKey("deepseek", "deepseek-v4-pro")]: {
+    inputPerMillion: 0.55,
+    outputPerMillion: 2.19,
+    cacheReadPerMillion: 0.14,
+    currency: "USD",
+  },
+  // Retired DeepSeek ids stay priced for historical rows and legacy fixtures.
   [priceKey("deepseek", "deepseek-chat")]: {
     inputPerMillion: 0.27,
     outputPerMillion: 1.1,

@@ -11,8 +11,9 @@ read `src/plugins/AGENTS.md` and `PARITY.md` §4.3.
 A harness plugin is an npm package whose `package.json` declares a
 `decaf.plugin` manifest. The package exports a module (the `entry`) that
 the loader scans for decorator contributions, plugin definitions, and bundle
-objects. The loader activates only packages that are allowlisted, and every
-registration a plugin makes is reversible.
+objects. The loader activates only packages in the effective allowlist (which includes
+the default-enabled `gen-ui` and `open-with` plugins unless disabled), and
+every registration a plugin makes is reversible.
 
 Version 2 is the standard manifest:
 
@@ -44,14 +45,15 @@ Version 2 is the standard manifest:
 | `config` | no | JSON-schema-style config declaration (bounded JSON: depth/node/key/array/string limits); runtime values arrive as `ctx.config` and update via `updateConfig`/`onConfigChange`. |
 | `bundles` | v1 | Legacy list of imperative bundle entrypoints. Supported as an escape hatch. |
 
-The 27 shipped packages under `plugins/*` are working v2 examples. They split
+The 30 shipped packages under `plugins/*` are working v2 examples. They split
 into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
-`memory`, `modlens`), the merged `creator` skill plugin, the backend-only
-`office` tools plugin, extension surfaces (`audit`, `inbox`, `projects`,
-`workspaces`, `cost`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
-`extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
-session plugins (`browser`, `providers`, `rewind`, `session-auto-resume`,
-`sandbox-bwrap`), and the `dummy` acceptance demo. All use `apiVersion: 2`; most
+`memory`, `modlens`), event integration (`hooks`, `webhook`), the merged
+`creator` skill plugin, the backend-only `office` tools plugin, extension
+surfaces (`audit`, `inbox`, `projects`, `workspaces`, `cost`, `runners`,
+`studio-agents`, `studio-workflows`, `evals`, `extensions-marketplace`, `board`,
+`board-github`, `board-jira`, `open-with`), AI-plane and session plugins
+(`browser`, `providers`, `rewind`, `session-auto-resume`, `sandbox-bwrap`), and
+the `dummy` acceptance demo. All use `apiVersion: 2`; most
 point at `entry: "./lib/esm/index.js"`, while `browser`, `creator`, and `dummy`
 build to `entry: "./dist/index.js"`. For what each package adds and how to
 enable it, see the [plugin catalog](./plugin-catalog.md).
@@ -70,8 +72,11 @@ are resolved:
 
 Activation is still allowlist-only in every mode with disabled-wins
 precedence: the effective boot allowlist is
-`(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`,
-folded before `activateAll()`. Add the package name to `PLUGINS__ENABLED__<n>`
+`(plugins.enabled ∪ patch.plugins.enable ∪ defaults) − plugins.disabled − patch.plugins.disable`,
+folded before `activateAll()`. The defaults are `DEFAULT_ENABLED_PLUGINS`
+(`@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`), merged with
+`PLUGINS__ENABLED__<n>` and CLI flags unless a caller passes an explicit
+`enabledPlugins` boot option (which replaces env + defaults). Add the package name to `PLUGINS__ENABLED__<n>`
 (or the patch overlay's `plugins.enable`), and remember both `plugins.disabled`
 and the patch overlay's `plugins.disable` win. `npm run mmpm`
 boots every built plugin from source with a clean data directory, which is the
@@ -91,7 +96,7 @@ depends only on the standalone plugin API packages
 (`@decaf-ts/ui-decorators/plugin` and `@decaf-ts/integrations/plugins`), never
 on the harness runtime.
 
-`@decaf-ts/harness-plugin-sdk@0.3.0` at `harness/harness-plugin-sdk` is a thin
+`@decaf-ts/harness-plugin-sdk@0.5.0` at `harness/harness-plugin-sdk` is a thin
 harness adapter: it re-exports `@decaf-ts/integrations/plugins/sdk` and adds the
 harness-specific pieces below. It still never depends on the harness runtime,
 so plugin packages can be type-checked and tested without booting the server.

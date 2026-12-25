@@ -12,12 +12,12 @@ export const Environment = LoggedEnvironment.accumulate({
   app: 'Decaf Harness',
   env: 'harness',
   api: {
-    host: '127.0.0.1:3480',
+    host: '127.0.0.1:3080',
     protocol: 'http',
     baseUrl: '',
   },
   client: {
-    apiToken: '',
+    apiToken: 'Almeirim_13!',
     pluginUiBase: '',
     pluginAssetBase: '',
     pluginStylesheetOrigins: '',

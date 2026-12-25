@@ -55,7 +55,7 @@ const fiveNodeDocument = {
       label: "Draft",
       prompt: "Summarise {{input}}",
       provider: "deepseek",
-      model: "deepseek-chat",
+      model: "deepseek-flash",
     },
     {
       id: "human",
@@ -114,7 +114,7 @@ describe("M4 REST gate journey over /agents and /workflows", () => {
       name: "M4 Reviewer",
       persona: "Review the draft.",
       provider: "deepseek",
-      model: "deepseek-chat",
+      model: "deepseek-flash",
       tools: [],
     });
     expect(agentCreate.status).toBe(201);

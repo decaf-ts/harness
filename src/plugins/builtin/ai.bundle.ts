@@ -10,6 +10,8 @@ import {
   priceKey,
 } from "../../core/ai/pricing";
 import type { LlmSelector } from "../../core/llm/LlmSelector";
+import { LLM_MODEL_CATALOG } from "../../shared/llm/models";
+import { HarnessError } from "../../shared/errors";
 import type { BundleContext, HarnessBundle } from "../types";
 
 function costCollectionEnabled(): boolean {
@@ -24,10 +26,28 @@ function costCollectionEnabled(): boolean {
   );
 }
 
+function assertCatalogPricing(
+  providers: LlmModelProviderDescriptor[]
+): void {
+  const deepseek = providers.find((provider) => provider.id === "deepseek");
+  if (!deepseek) return;
+  const catalogIds = new Set(LLM_MODEL_CATALOG.map((model) => model.id));
+  const missing = deepseek.models
+    .filter((entry) => catalogIds.has(entry.model) && !entry.pricing)
+    .map((entry) => entry.model);
+  if (missing.length > 0) {
+    throw new HarnessError(
+      `Built-in pricing is missing for DeepSeek catalog model(s): ${missing.join(", ")}`,
+      "ConfigurationError",
+      500
+    );
+  }
+}
+
 function providerDescriptors(ctx: BundleContext): LlmModelProviderDescriptor[] {
   const llm = ctx.llm as LlmSelector | undefined;
   if (!llm || typeof llm.providers !== "function") return [];
-  return llm.providers().map((provider) => ({
+  const descriptors = llm.providers().map((provider) => ({
     id: provider.id,
     ...(provider.label ? { label: provider.label } : {}),
     ...(provider.defaultModel ? { defaultModel: provider.defaultModel } : {}),
@@ -40,6 +60,8 @@ function providerDescriptors(ctx: BundleContext): LlmModelProviderDescriptor[] {
       };
     }),
   }));
+  assertCatalogPricing(descriptors);
+  return descriptors;
 }
 
 export const aiBundle: HarnessBundle = {

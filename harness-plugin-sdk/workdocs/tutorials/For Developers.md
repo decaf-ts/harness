@@ -1,3 +1,11 @@
+> **Scope note.** This file is the decaf-ts workspace scaffold guide carried
+> from the ts-template. `@decaf-ts/harness-plugin-sdk` has its own scripts,
+> layout, and commands: use root `README.md`, `workdocs/plugin-development.md`,
+> and `../../workdocs/5-HowToUse.md` as the authoritative source. Template-only
+> tooling referenced here (for example `sync-codex`, the `repo:*` Codex
+> workflows, and the generic repository-structure tree) is not defined by this
+> package unless root `package.json` lists it.
+
 ## **_Initial Setup_**
 
 #### if you use GitHub

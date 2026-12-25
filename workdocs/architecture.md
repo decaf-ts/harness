@@ -29,7 +29,7 @@ source dependency points at it.
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, capability locator, append-only session log and state/projection folds, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, plugin/profile/patch composition, and the `PluginHttpRegistry` gateway (live plugin controllers, runtime routes, and generated model routes). |
 | Client | `src/frontend`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program) over shared UI libraries in `src/ui` (`@harness/slots`, `@harness/ui`, `@harness/agent`, `@harness/gen-ui`): root shell regions, `@uislot` page models, workspace page (tabs, sidebar, chat/composer, tabbed right panel), settings page, `AgentChatTransport` implementation, and plugin contribution plumbing. |
-| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader with `source`/`npm`/`auto` resolution, the contribution catalog, built-in profile bundles, the 27 first-party packages under `plugins/*` (see the [plugin catalog](./plugin-catalog.md)), and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
+| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader with `source`/`npm`/`auto` resolution, the contribution catalog, built-in profile bundles, the 30 first-party packages under `plugins/*` (see the [plugin catalog](./plugin-catalog.md)), and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#e8f1fb','primaryTextColor':'#17324d','primaryBorderColor':'#8bb8e8','lineColor':'#5b7f9e','secondaryColor':'#f6eefb','tertiaryColor':'#eaf7ef'}}}%%
@@ -516,13 +516,13 @@ A harness plugin is an npm package whose `package.json` carries
 | `config` | Optional bounded JSON config schema; values arrive as `ctx.config` and update at runtime via `harness_plugins update_config` or `POST /plugins/:id/config` (`onConfigChange`). |
 | `bundles` (v1) | Legacy imperative entrypoint list. Still supported as the escape hatch; each module is imported directly and decorator metadata is not scanned. |
 
-The six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`,
-`memory`, `modlens`) use `apiVersion: 2` and `entry: "./lib/esm/index.js"`. The
-standalone `office` plugin (`@decaf-ts/harness-office`, id `office`) uses the
-same manifest shape and entry; it is backend-only (three model-facing Office
-tools plus services), absent-safe, and built with
-`npm --prefix plugins/office run build` rather than the parity
-`build:plugins` script. The merged `@decaf-ts/harness-creator` skill plugin uses
+The 30 first-party plugins under `plugins/*` use the same v2 manifest shape; the
+six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`,
+`memory`, `modlens`) point at `entry: "./lib/esm/index.js"`. The standalone
+`office` plugin (`@decaf-ts/harness-office`, id `office`) is backend-only (three
+model-facing Office tools plus services), absent-safe, and built (like the rest)
+by `npm run build:plugins`; it can also be built alone with
+`npm --prefix plugins/office run build`. The merged `@decaf-ts/harness-creator` skill plugin uses
 the same manifest shape with `entry: "./dist/index.js"` and contributes bundled
 skill providers plus a theme. It packs the five first-party `skills/creator`
 trees, `theme`, and the gated encrypted `content/decaf` payload; the dev-only
@@ -733,7 +733,7 @@ parallel runtime.
   are logged through the contextual logger, never `console.*`.
 - **SDK isolation.** The generic authoring SDK is
   `@decaf-ts/integrations/plugins/sdk`; the scaffolder is
-  `@decaf-ts/integrations/plugins/cli`. `@decaf-ts/harness-plugin-sdk@0.3.0` at
+  `@decaf-ts/integrations/plugins/cli`. `@decaf-ts/harness-plugin-sdk@0.5.0` at
   `harness/harness-plugin-sdk` is a thin adapter that re-exports the generic SDK
   and adds the canonical `./skills` `BundledSkillProvider` /
   `createBundledSkillProvider` (moved out of `@decaf-ts/integrations` in

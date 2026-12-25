@@ -12,8 +12,11 @@ For how the loader finds and activates these packages, read
 [Plugin loading modes](./plugin-loading-modes.md). The short version:
 
 - Every package declares a `decaf.plugin` v2 manifest and activates only when
-  its package name is in `PLUGINS__ENABLED__<n>` (with `plugins.disabled`
-  winning over the allowlist).
+  its package name is in the effective allowlist: `PLUGINS__ENABLED__<n>` plus
+  the default-enabled `@decaf-ts/harness-genui` and
+  `@decaf-ts/harness-open-with` (an explicit `enabledPlugins` boot option
+  replaces env and defaults). `plugins.disabled` wins over every enable
+  source.
 - `PLUGINS__MODE=source` (the default through `auto`) imports the built package
   from `plugins/<name>` in place; `PLUGINS__MODE=npm` imports npm-installed
   modules instead.
@@ -23,10 +26,11 @@ For how the loader finds and activates these packages, read
 - Enabling a plugin grants it full process trust. `harness_plugins` gates
   install, enable, and removal behind approval.
 
-## Capability ports
+## Capability ports and event integration
 
-These six packages port the audited capability surface of the upstream
-DeepSeek harness and are the heaviest plugins in the tree.
+These eight packages cover the six audited capability ports of the upstream
+DeepSeek harness plus Claude Code/Codex hooks and GitHub webhook ingress; they
+are the heaviest plugins in the tree.
 
 | Package | What it adds |
 |:--|:--|
@@ -44,7 +48,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 | Package | What it adds |
 |:--|:--|
 | `plugins/creator` | Creator mode: the five first-party creator skills (`harness-ui-contrib`, `harness-provider`, `harness-theme`, `harness-plugin-publish`, `creator-mode`), the creator theme, and an optional gated decaf-ts skill subset. Loading-mode independent: the plugin activates in `source`, `npm`, and `auto`; local `source` proposals are confined to the configured source roots. |
-| `plugins/office` | Sandboxed Office document tools: `office_render`, `office_convert`, and `office_recalculate` for Word, Excel, PowerPoint, and OpenDocument files. Absent-safe and built outside `build:plugins`. |
+| `plugins/office` | Sandboxed Office document tools: `office_render`, `office_convert`, and `office_recalculate` for Word, Excel, PowerPoint, and OpenDocument files. Absent-safe; included in `build:plugins` and also buildable alone with `npm --prefix plugins/office run build`. |
 
 ## Extension surfaces
 
@@ -55,6 +59,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 | `plugins/extensions-marketplace` | The Extensions page and read-only catalog controller listing installable first-party plugins with their live installed/enabled state. Not a public registry browser. |
 | `plugins/projects` | Project creation, review, and workspace association, plus the Projects section in settings. |
 | `plugins/workspaces` | Browsing and switching project workspaces, plus the workspace file tree in the session inspector. |
+| `plugins/open-with` | Default-enabled host integration: machine application discovery (file managers, terminals, editors), `GET /open-with/apps`, `GET /open-with/apps/:id/icon`, `POST /open-with/launch` and `POST /open-with/launch-path` (loopback-only, workspace-confined), the Workspace open-with split button, and the **Default editor** setting. |
 | `plugins/cost` | The Usage & Cost page and widgets that break token usage and spend down by model and by agent. |
 | `plugins/runners` | The Runners page and descriptors for seeing and selecting how agent turns are executed. |
 | `plugins/studio-agents` | The Studio agent library, agent editor tab, orchestrator-to-child hierarchy builder, and live team-run page. |
