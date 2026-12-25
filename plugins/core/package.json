@@ -78,7 +78,11 @@
     "@decaf-ts/harness": "^0.5.0",
     "@decaf-ts/integrations": "^1.8.0",
     "@nestjs/common": "^12.5.1",
-    "@ngx-translate/core": "^17.0.0"
+    "@ngx-translate/core": "^17.0.0",
+    "@types/mdast": "^4.0.4",
+    "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-gfm": "^3.1.0",
+    "micromark-extension-gfm": "^3.0.0"
   },
   "peerDependenciesMeta": {
     "@angular/common": {
@@ -106,6 +110,18 @@
       "optional": true
     },
     "@ngx-translate/core": {
+      "optional": true
+    },
+    "@types/mdast": {
+      "optional": true
+    },
+    "mdast-util-from-markdown": {
+      "optional": true
+    },
+    "mdast-util-gfm": {
+      "optional": true
+    },
+    "micromark-extension-gfm": {
       "optional": true
     }
   },
