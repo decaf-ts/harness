@@ -53,7 +53,7 @@ describe('usageCsv', () => {
   it('quotes commas, quotes and new lines, and empties missing values', () => {
     const text = usageCsv([row({ id: 'a,b', projectId: 'say "hi"', taskId: 'line1\nline2' })]);
     expect(text.startsWith(`${HEADER}\r\n"a,b",2026-01-02T03:04:05.000Z,"say ""hi""","line1\nline2",`)).toBe(true);
-    expect(usageCsv([row({ id: '=a,b' })])).toContain(`"\'=a,b"`);
+    expect(usageCsv([row({ id: '=a,b' })])).toContain(`"'=a,b"`);
     expect(text).toContain(',openai,gpt-4o,');
   });
 });
