@@ -981,6 +981,19 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       registerPlanModeTools(tools, { planMode, interactions }, ctx.context)
     );
 
+    const archivedSession = async (sessionId: string): Promise<boolean> => {
+      try {
+        const registry = Service.get<WorkspaceRegistry>(
+          "harness-workspace-registry"
+        );
+        await registry.list();
+        const snapshot = await registry.baseline();
+        return snapshot.archivedSessionIds.includes(sessionId);
+      } catch {
+        return false;
+      }
+    };
+
     const goals = Service.get<GoalService>("harness-goals");
     ctx.effect(
       goals.initialize(
@@ -1001,6 +1014,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
           agents: ctx.agents,
           sessions: ctx.sessions,
           bus: ctx.bus,
+          isArchived: archivedSession,
         },
         ctx.context
       )
@@ -1020,6 +1034,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
         {
           sessions: ctx.sessions,
           agents: ctx.agents,
+          isArchived: archivedSession,
           widerThan: async (target, creator) =>
             permissionPresets.widens(
               creator,
