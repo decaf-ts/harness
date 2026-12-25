@@ -5,12 +5,18 @@ import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { Tool, type ToolExecutionContext, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
-import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
+import { AgentLoopService, type LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import type {
+  LlmChunkHandler,
+  LlmRequest,
+  LlmResponse,
+} from "../../../../src/backend/core/llm/LlmService";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { GoalService } from "../../../../src/backend/core/goal/GoalService";
 import { GoalRoundDriverService } from "../../../../src/backend/core/goal/GoalRoundDriverService";
 import { registerGoalTools } from "../../../../src/backend/core/goal/tools";
+import { WORKSPACE_SESSION_ARCHIVED_CHANNEL } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import { waitFor } from "../../../unit/core/tools/support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -95,9 +101,71 @@ describe("integration: goal rounds start by themselves and run to rest", () => {
     for (const response of responses) mock.enqueue(response as any);
   };
 
-  const armDriver = (): void => {
+  const armDriver = (extra: { isArchived?: (sessionId: string) => boolean | Promise<boolean> } = {}): void => {
     driver = new GoalRoundDriverService();
-    track(driver.initialize({ goals, agents: loop, sessions, bus }));
+    track(
+      driver.initialize({
+        goals,
+        agents: loop,
+        sessions,
+        bus,
+        ...(extra.isArchived ? { isArchived: extra.isArchived } : {}),
+      })
+    );
+  };
+
+  const gatedLlm = (text: string) => {
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const running = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const requests: LlmRequest[] = [];
+    const llm: LlmServiceLike = {
+      modelName: "mock-model",
+      async stream(
+        request: LlmRequest,
+        _onChunk: LlmChunkHandler
+      ): Promise<LlmResponse> {
+        requests.push(request);
+        started();
+        await gate;
+        return {
+          message: {
+            id: `assistant-${randomUUID()}`,
+            role: "assistant",
+            content: text,
+          },
+          usage: { inputTokens: 1, outputTokens: 1 },
+          finishReason: "stop",
+          logprobs: [],
+        };
+      },
+    };
+    return { llm, release, started: running, requests };
+  };
+
+  const failingLlm = () => {
+    let fail!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((_resolve, reject) => {
+      fail = () => reject(new Error("provider down"));
+    });
+    const running = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const llm: LlmServiceLike = {
+      modelName: "mock-model",
+      async stream(): Promise<LlmResponse> {
+        started();
+        await gate;
+        throw new Error("provider down");
+      },
+    };
+    return { llm, fail, started: running };
   };
 
   beforeEach(async () => {
@@ -342,5 +410,294 @@ describe("integration: goal rounds start by themselves and run to rest", () => {
     expect(inputs[0]).toBe(`goal-round-${goal.id}-1`);
     expect(inputs[1]).toBe("human-mid-goal");
     expect(inputs[2]).toBe(`goal-round-${goal.id}-2`);
+  });
+
+  it("disarms the goal when a round ends on max-tokens, not max-steps", async () => {
+    await bootMock([
+      { text: "token limited", finishReason: "length" },
+      { text: "must not run", finishReason: "stop" },
+    ]);
+    const goal = await goals.create(sessionId, {
+      objective: "token limit disarms",
+      maxGoalRounds: 5,
+    });
+    const after = await waitFor(
+      () => goals.get(sessionId),
+      (view) => view?.activation === "disarmed",
+      5000
+    );
+    expect(after).toMatchObject({
+      id: goal.id,
+      phase: "active",
+      activation: "disarmed",
+      roundsStarted: 1,
+    });
+    expect(mock.pendingResponses).toBe(1);
+    expect(roundsOf(await sessions.history(sessionId))).toHaveLength(1);
+  });
+
+  it("continues to the next round after a round ends at the step limit", async () => {
+    loop.configure({ maxSteps: 2 });
+    await bootMock([
+      {
+        toolCalls: [{ id: "call-get-1", name: "get_goal", arguments: "{}" }],
+        finishReason: "tool-calls",
+      },
+      {
+        toolCalls: [{ id: "call-get-2", name: "get_goal", arguments: "{}" }],
+        finishReason: "tool-calls",
+      },
+      { text: "round two done", finishReason: "stop" },
+    ]);
+    const goal = await goals.create(sessionId, {
+      objective: "step limit continues",
+      maxGoalRounds: 2,
+    });
+    const blocked = await waitFor(
+      () => goals.get(sessionId),
+      (view) => view?.phase === "blocked",
+      8000
+    );
+    expect(blocked).toMatchObject({
+      id: goal.id,
+      phase: "blocked",
+      roundsStarted: 2,
+      blockedReason: { code: "round-limit" },
+    });
+    const events = await sessions.history(sessionId);
+    expect(roundsOf(events).map((entry) => entry.round)).toEqual([1, 2]);
+    expect(
+      events
+        .filter((event) => event.type === "turn/end")
+        .map((event) => (event.payload as Record<string, any>).finishReason)
+    ).toContain("max-steps");
+  });
+
+  it("rejects a round whose goal paused during pre-step without storing its message", async () => {
+    await bootMock([{ text: "must not run", finishReason: "stop" }]);
+    let paused = false;
+    const undo = bus.register(
+      "agent/pre-step",
+      "waterfall",
+      async (payload: Record<string, any>, next: () => Promise<any>) => {
+        if (!paused && payload.sessionId === sessionId && payload.step === 0) {
+          paused = true;
+          const current = await goals.getFresh(sessionId);
+          if (current?.phase === "active") {
+            await goals.pause(sessionId, {
+              id: current.id,
+              revision: current.revision,
+            });
+          }
+        }
+        return next();
+      }
+    );
+    track(undo);
+    await goals.create(sessionId, {
+      objective: "pause before commit",
+      maxGoalRounds: 3,
+    });
+    await waitFor(
+      () => goals.getFresh(sessionId),
+      (view) => view?.phase === "paused",
+      5000
+    );
+    await waitFor(
+      async () =>
+        (await sessions.history(sessionId)).filter(
+          (event) => event.type === "turn/end"
+        ).length,
+      (count) => count >= 1,
+      5000
+    );
+    expect(roundsOf(await sessions.history(sessionId))).toEqual([]);
+    expect(mock.pendingResponses).toBe(1);
+  });
+
+  it("pauses the goal when the session is archived", async () => {
+    await bootMock([
+      {
+        toolCalls: [{ id: "call-hold-archive", name: "hold", arguments: "{}" }],
+        finishReason: "tool-calls",
+      },
+      { text: "must not run", finishReason: "stop" },
+    ]);
+    const goal = await goals.create(sessionId, {
+      objective: "archive pauses",
+      maxGoalRounds: 5,
+    });
+    await waitFor(() => hold.held.has(sessionId), Boolean, 5000);
+    await bus.dispatch(WORKSPACE_SESSION_ARCHIVED_CHANNEL, { sessionId });
+    const paused = await waitFor(
+      () => goals.getFresh(sessionId),
+      (view) => view?.phase === "paused",
+      5000
+    );
+    expect(paused).toMatchObject({
+      id: goal.id,
+      phase: "paused",
+      activation: "disarmed",
+      roundsStarted: 1,
+    });
+    await waitFor(
+      async () =>
+        (await sessions.history(sessionId)).filter(
+          (event) => event.type === "turn/end"
+        ).length,
+      (count) => count >= 1,
+      5000
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(roundsOf(await sessions.history(sessionId))).toHaveLength(1);
+    expect(mock.pendingResponses).toBe(1);
+  });
+
+  it("does not start a round for an archived session", async () => {
+    let archived = false;
+    await bootMock([{ text: "must not run", finishReason: "stop" }]);
+    armDriver({ isArchived: async () => archived });
+    archived = true;
+    await goals.create(sessionId, {
+      objective: "archived never runs",
+      maxGoalRounds: 3,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const after = await goals.getFresh(sessionId);
+    expect(after).toMatchObject({
+      phase: "active",
+      activation: "armed",
+      roundsStarted: 0,
+    });
+    expect(mock.pendingResponses).toBe(1);
+  });
+
+  it("disarms the goal when a human turn is cancelled by its signal", async () => {
+    await bootMock([
+      {
+        toolCalls: [
+          { id: "call-hold-human", name: "hold", arguments: "{}" },
+        ],
+        finishReason: "tool-calls",
+      },
+    ]);
+    const human = loop.runTurn(sessionId, {
+      id: "human-cancel",
+      content: "human work",
+    });
+    await waitFor(() => hold.held.has(sessionId), Boolean, 5000);
+    const goal = await goals.create(sessionId, {
+      objective: "cancel disarms",
+      maxGoalRounds: 5,
+    });
+    sessions.cancelRunningTurns(sessionId, "test signal");
+    await human.catch(() => undefined);
+    const after = await waitFor(
+      () => goals.get(sessionId),
+      (view) => view?.activation === "disarmed",
+      5000
+    );
+    expect(after).toMatchObject({
+      id: goal.id,
+      phase: "active",
+      activation: "disarmed",
+      roundsStarted: 0,
+    });
+    expect(roundsOf(await sessions.history(sessionId))).toEqual([]);
+  });
+
+  it("pauses the goal when its own round is cancelled directly", async () => {
+    await bootMock([
+      {
+        toolCalls: [{ id: "call-hold-cancel", name: "hold", arguments: "{}" }],
+        finishReason: "tool-calls",
+      },
+      { text: "must not run", finishReason: "stop" },
+    ]);
+    const goal = await goals.create(sessionId, {
+      objective: "own cancel pauses",
+      maxGoalRounds: 5,
+    });
+    await waitFor(() => hold.held.has(sessionId), Boolean, 5000);
+    sessions.cancelRunningTurns(sessionId, "test stop");
+    const paused = await waitFor(
+      () => goals.getFresh(sessionId),
+      (view) => view?.phase === "paused",
+      5000
+    );
+    expect(paused).toMatchObject({
+      id: goal.id,
+      phase: "paused",
+      activation: "disarmed",
+      roundsStarted: 1,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(roundsOf(await sessions.history(sessionId))).toHaveLength(1);
+  });
+
+  it("does not queue a goal round ahead of human work while a turn is running", async () => {
+    const first = gatedLlm("first answer");
+    const human = loop.runTurn(
+      sessionId,
+      { id: "human-first", content: "first" },
+      { llm: first.llm, model: "mock-model" }
+    );
+    await first.started;
+    mock.enqueue({ text: "second human answer", finishReason: "stop" });
+    mock.enqueue({ text: "goal round answer", finishReason: "stop" });
+    const goal = await goals.create(sessionId, {
+      objective: "do not overtake human work",
+      maxGoalRounds: 1,
+    });
+    const second = loop.runTurn(sessionId, {
+      id: "human-second",
+      content: "second",
+    });
+    first.release();
+    await Promise.all([human, second]);
+    const blocked = await waitFor(
+      () => goals.getFresh(sessionId),
+      (view) => view?.phase === "blocked",
+      8000
+    );
+    expect(blocked).toMatchObject({
+      id: goal.id,
+      phase: "blocked",
+      roundsStarted: 1,
+      blockedReason: { code: "round-limit" },
+    });
+    const inputs = (await sessions.history(sessionId))
+      .filter((event) => event.type === "turn/start")
+      .map((event) => String(event.payload?.inputId));
+    expect(inputs.slice(0, 2)).toEqual(["human-first", "human-second"]);
+    expect(inputs[2]).toMatch(/^goal-round-/);
+  });
+
+  it("disarms the goal when a human turn ends in error", async () => {
+    const failing = failingLlm();
+    const human = loop.runTurn(
+      sessionId,
+      { id: "human-error", content: "fail" },
+      { llm: failing.llm, model: "mock-model" }
+    );
+    await failing.started;
+    const goal = await goals.create(sessionId, {
+      objective: "human error disarms",
+      maxGoalRounds: 5,
+    });
+    failing.fail();
+    await human.catch(() => undefined);
+    const after = await waitFor(
+      () => goals.get(sessionId),
+      (view) => view?.activation === "disarmed",
+      5000
+    );
+    expect(after).toMatchObject({
+      id: goal.id,
+      phase: "active",
+      activation: "disarmed",
+      roundsStarted: 0,
+    });
+    expect(roundsOf(await sessions.history(sessionId))).toEqual([]);
   });
 });

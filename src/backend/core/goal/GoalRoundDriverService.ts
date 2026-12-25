@@ -12,6 +12,7 @@ import {
 } from "../events/EventBus";
 import { SESSION_LIVE_CHANNEL } from "../session/liveState";
 import type { SessionLogService } from "../session/SessionLogService";
+import { WORKSPACE_SESSION_ARCHIVED_CHANNEL } from "../workspace/WorkspaceRegistry";
 import type { GoalService } from "./GoalService";
 import {
   GOAL_CHANGED_EVENT,
@@ -28,6 +29,8 @@ export interface GoalRoundDriverDependencies {
     Partial<Pick<SessionLogService, "isClosing">>;
   /** Event bus whose goal changes and turn events wake the driver. */
   bus?: EventBus;
+  /** Whether the Workspace registry lists a session as archived. */
+  isArchived?: (sessionId: string) => boolean | Promise<boolean>;
 }
 
 export interface GoalRoundRunOptions {
@@ -58,6 +61,7 @@ interface DriverState {
     revision: number;
     round: number;
     messageId: string;
+    turnId?: string;
   };
 }
 
@@ -71,7 +75,10 @@ interface DriverState {
  * a `round-limit` reason), a round ends on max tokens (disarmed), a round
  * fails (disarmed, active kept), or a human turn is running (the next round
  * waits for idle). A cancelled round pauses the goal unless the goal revision
- * moved (an edit continues the new revision).
+ * moved (an edit continues the new revision). A round ending on `max-steps`
+ * continues to the next round. A cancelled or failed turn that is not the
+ * driver's own disarms the goal, and archiving the session pauses an active
+ * goal and blocks further rounds.
  *
  * {@link run} stays available for an explicit pull loop over the same
  * per-session queue.
@@ -88,6 +95,7 @@ export class GoalRoundDriverService extends Service {
   private agentsRef?: AgentLoopService;
   private sessionsRef?: GoalRoundDriverDependencies["sessions"];
   private busRef?: EventBus;
+  private isArchivedRef?: (sessionId: string) => boolean | Promise<boolean>;
   private readonly drivers = new Map<string, DriverState>();
   private readonly queues = new Map<string, Promise<void>>();
   private readonly disposers: Array<() => void> = [];
@@ -109,6 +117,7 @@ export class GoalRoundDriverService extends Service {
     if (deps.agents) this.agentsRef = deps.agents;
     if (deps.sessions) this.sessionsRef = deps.sessions;
     if (deps.bus) this.busRef = deps.bus;
+    if (deps.isArchived) this.isArchivedRef = deps.isArchived;
     this.auto = Boolean(
       this.goalsRef && this.agentsRef && this.sessionsRef && this.busRef
     );
@@ -121,10 +130,16 @@ export class GoalRoundDriverService extends Service {
           (payload) => this.onGoalChanged(payload),
           ...args
         ),
-        bus.register<{ type?: string; sessionId?: string }>(
+        bus.register<{ type?: string; sessionId?: string; payload?: Record<string, any> }>(
           SESSION_EVENT_CHANNEL,
           "emit",
           (event) => {
+            if (
+              event?.type === "turn/start" ||
+              event?.type === "turn/end"
+            ) {
+              this.onSessionEvent(event);
+            }
             if (event?.type === "turn/end" && event.sessionId) {
               this.requestDrive(event.sessionId);
             }
@@ -136,6 +151,14 @@ export class GoalRoundDriverService extends Service {
           "emit",
           (change) => {
             if (change?.sessionId) this.requestDrive(change.sessionId);
+          },
+          ...args
+        ),
+        bus.register<{ sessionId?: string }>(
+          WORKSPACE_SESSION_ARCHIVED_CHANNEL,
+          "parallel",
+          (payload) => {
+            if (payload?.sessionId) this.onSessionArchived(payload.sessionId);
           },
           ...args
         )
@@ -150,6 +173,7 @@ export class GoalRoundDriverService extends Service {
       this.agentsRef = undefined;
       this.sessionsRef = undefined;
       this.busRef = undefined;
+      this.isArchivedRef = undefined;
       this.auto = false;
     };
   }
@@ -182,6 +206,7 @@ export class GoalRoundDriverService extends Service {
       let rounds = 0;
       while (maxRounds === undefined || rounds < maxRounds) {
         if (this.stopping) break;
+        if (await this.archived(sessionId)) break;
         const next = await goals.nextRound(sessionId, ...args);
         if (next === undefined) break;
         const outcome = await this.runRound(
@@ -231,6 +256,65 @@ export class GoalRoundDriverService extends Service {
     this.requestDrive(sessionId);
   }
 
+  /**
+   * Correlate the driver's own round with its turn and disarm on a foreign
+   * cancelled, failed or max-tokens turn, as the reference does.
+   */
+  private onSessionEvent(event: {
+    type?: string;
+    sessionId?: string;
+    payload?: Record<string, any>;
+  }): void {
+    const sessionId = event.sessionId;
+    if (!sessionId) return;
+    const round = this.drivers.get(sessionId)?.activeRound;
+    if (event.type === "turn/start") {
+      if (
+        round &&
+        event.payload?.["inputId"] === round.messageId &&
+        typeof event.payload?.["turnId"] === "string"
+      ) {
+        round.turnId = event.payload["turnId"];
+      }
+      return;
+    }
+    if (event.type !== "turn/end") return;
+    const own = Boolean(
+      round?.turnId && event.payload?.["turnId"] === round.turnId
+    );
+    if (own) return;
+    const status = event.payload?.["status"];
+    const reason = event.payload?.["finishReason"];
+    if (
+      status === "cancelled" ||
+      status === "failed" ||
+      reason === "aborted" ||
+      reason === "error" ||
+      reason === "max-tokens"
+    ) {
+      void this.goalsService()
+        .disarm(sessionId)
+        .catch(() => undefined);
+    }
+  }
+
+  /** Archiving pauses an active goal and stops any further round from starting. */
+  private onSessionArchived(sessionId: string): void {
+    void (async () => {
+      try {
+        const goal = await this.goalsService().getFresh(sessionId);
+        if (goal?.phase !== "active") return;
+        await this.goalsService().pause(sessionId, {
+          id: goal.id,
+          revision: goal.revision,
+        });
+      } catch {
+        // The goal may already be paused, cleared or corrupt.
+      }
+    })();
+    this.requestDrive(sessionId);
+  }
+
   /** Queue one automatic drive pass for the session, coalescing repeated triggers. */
   private requestDrive(sessionId: string): void {
     if (!this.auto || this.stopping || this.sessionsRef?.isClosing?.()) return;
@@ -263,6 +347,7 @@ export class GoalRoundDriverService extends Service {
   private async drive(sessionId: string): Promise<void> {
     const goals = this.goalsService();
     while (!this.stopping) {
+      if (await this.archived(sessionId)) return;
       if (this.turnRunning(sessionId)) return;
       const goal = await goals.get(sessionId);
       if (
@@ -317,7 +402,8 @@ export class GoalRoundDriverService extends Service {
         {
           ...turnOptions,
           inputGuard: async () => {
-            const current = await goals.get(sessionId, ...args);
+            if (await this.archived(sessionId)) return false;
+            const current = await goals.getFresh(sessionId, ...args);
             return (
               current !== undefined &&
               current.phase === "active" &&
@@ -403,6 +489,14 @@ export class GoalRoundDriverService extends Service {
   private turnRunning(sessionId: string): boolean {
     try {
       return this.sessionsRef?.isTurnRunning(sessionId) ?? false;
+    } catch {
+      return false;
+    }
+  }
+
+  private async archived(sessionId: string): Promise<boolean> {
+    try {
+      return Boolean(await this.isArchivedRef?.(sessionId));
     } catch {
       return false;
     }
