@@ -117,13 +117,14 @@ describe('AgentChatFakeTransport', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     fetchSpy = vi.fn();
-    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    vi.stubGlobal('fetch', fetchSpy);
     xhrOpenSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
     xhrSendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 

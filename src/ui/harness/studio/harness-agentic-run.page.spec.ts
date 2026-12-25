@@ -54,7 +54,7 @@ describe('HarnessAgenticRunPage', () => {
   const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
 
   beforeEach(() => {
-    (globalThis as Record<string, unknown>)['fetch'] = fetchMock;
+    vi.stubGlobal('fetch', fetchMock);
     api = createFakeHarnessApi();
     api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Orchestrator' })]));
 
@@ -72,7 +72,7 @@ describe('HarnessAgenticRunPage', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     fetchMock.mockClear();
-    delete (globalThis as Record<string, unknown>)['fetch'];
+    vi.unstubAllGlobals();
   });
 
   function mount(inputs: Record<string, unknown> = {}): ComponentFixture<HarnessAgenticRunPage> {

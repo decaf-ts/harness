@@ -81,7 +81,7 @@ function installApi(options: ApiOptions = {}) {
     }
     throw new Error(`unexpected fetch ${url}`);
   });
-  Object.defineProperty(globalThis, 'fetch', { value: fetchMock, configurable: true, writable: true });
+  vi.stubGlobal('fetch', fetchMock);
   return { fetchMock, calls, launchBodies };
 }
 
@@ -143,6 +143,7 @@ describe('OpenWithButtonComponent split button', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 

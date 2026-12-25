@@ -34,11 +34,7 @@ function installFetch(
       return handler(url, init);
     }
   );
-  Object.defineProperty(globalThis, "fetch", {
-    value: fetchMock,
-    configurable: true,
-    writable: true,
-  });
+  vi.stubGlobal("fetch", fetchMock);
   return calls;
 }
 
@@ -84,6 +80,7 @@ const SOURCES_RESPONSE = {
 
 describe("HooksSettingsClient", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
