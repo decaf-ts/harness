@@ -20,7 +20,7 @@
 
 - `src/shared/` is the only path of this plugin that `src/ui` may import (`@decaf-ts/harness-chat/shared`). No
   `node:*`, Nest or Angular import.
-- `src/backend/`: an empty bundle. The plugin has no table, route, tool or setting.
+- `src/backend/`: the bundle only declares the skill source panel for the server catalogue. The plugin has no table, route, tool or setting.
 - `src/ui/` never imports a `backend` folder nor `src/frontend`.
 - The chat never names the workspace service, its API or the router: what it needs comes from the host.
 - The plugin is locked on: never make anything depend on it being off.
