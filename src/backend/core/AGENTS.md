@@ -215,6 +215,18 @@ values only.
   user: the question tool returns `DELEGATED_CALLER` telling it to include the
   question in its result to the parent. Child approvals are unchanged.
 
+## Stop invariants
+
+- `AgentLoopService.runTurn` registers every turn with the session log (`beginTurn`), whoever starts it, with
+  the id of its input. A caller never registers its own turn. So a stop, a rewind and an archive with
+  `stopActivity` reach a goal, a schedule, a webhook, a recovery and a sub-agent too.
+- `SessionsApiService.cancelTurn` stops the turn it names, or every running one. It then stops the running
+  sub-agents of the session (`cancelDelegatedTurns`: origins `DELEGATED_SESSION_ORIGINS`, at any depth) and pauses
+  its goal. A stop of a sub-agent stops only it and what it started. Background jobs go on.
+- The answer of `cancelTurn` says that the stop was given, not that the turn ended: its `turn/end` says that.
+- What waits for a person inside a turn gets the signal of the turn and ends with it. A new approval handler
+  listens to `ToolApprovalRequest.signal`; a call whose turn was stopped never runs, also when it was just approved.
+
 ## Tool pipeline invariants
 
 - A call that arrives under a hidden tool alias is rewritten to the canonical

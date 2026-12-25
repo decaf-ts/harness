@@ -93,8 +93,9 @@ export class GoalRoundDriverService extends Service {
     while (maxRounds === undefined || rounds < maxRounds) {
       const next = await goals.nextRound(sessionId, ...args);
       if (next === undefined) break;
+      let turn: Awaited<ReturnType<AgentLoopService["runTurn"]>>;
       try {
-        await agents.runTurn(
+        turn = await agents.runTurn(
           sessionId,
           {
             content: next.message.content,
@@ -109,6 +110,8 @@ export class GoalRoundDriverService extends Service {
         throw error;
       }
       rounds += 1;
+      // Stopped by the user: the goal waits for a resume.
+      if (turn.cancelled) break;
       const after = await goals.get(sessionId, ...args);
       if (
         after === undefined ||

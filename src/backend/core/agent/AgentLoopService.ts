@@ -602,9 +602,6 @@ export class AgentLoopService extends Service {
     options: AgentTurnOptions = {},
     ...args: MaybeContextualArg<any>
   ): Promise<AgentTurnResult> {
-    const { log } = (await this.logCtx(args, "runTurn", true)).for(
-      this.runTurn
-    );
     if (!sessionId) {
       throw new HarnessError("Agent turn requires a session id");
     }
@@ -622,7 +619,39 @@ export class AgentLoopService extends Service {
         steps: 0,
       };
     }
+    // Whoever starts it, the turn can be stopped from its session, by the id of its input.
+    const inputId =
+      (typeof input === "string" ? undefined : input.message?.id ?? input.id) ??
+      `user-${randomUUID()}`;
+    const controller = new AbortController();
+    const stop = (): void => controller.abort(options.signal?.reason);
+    options.signal?.addEventListener("abort", stop, { once: true });
+    const release = this.sessions.beginTurn(sessionId, controller, inputId);
+    try {
+      return await this.runRegisteredTurn(
+        sessionId,
+        typeof input === "string"
+          ? { content: input, id: inputId }
+          : { ...input, id: inputId },
+        { ...options, signal: controller.signal },
+        ...args
+      );
+    } finally {
+      options.signal?.removeEventListener("abort", stop);
+      release();
+    }
+  }
 
+  /** Runs a turn that its session knows and can stop. */
+  private async runRegisteredTurn(
+    sessionId: string,
+    input: { content: string; id?: string; message?: LlmMessage },
+    options: AgentTurnOptions,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentTurnResult> {
+    const { log } = (await this.logCtx(args, "runTurn", true)).for(
+      this.runTurn
+    );
     const session = await this.ensureSession(sessionId, options, ...args);
     // Without an override the turn runs where the session does: a resumed or
     // delegated turn must not move to the booted provider.

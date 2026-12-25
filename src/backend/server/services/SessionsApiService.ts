@@ -17,6 +17,7 @@ import {
   SessionGraphInvolvementService,
   type SessionGraphSignal,
 } from "../../core/session/graphInvolvement";
+import type { GoalService } from "../../core/goal/GoalService";
 import type { ProjectService } from "../../core/project/ProjectService";
 import type { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
 import {
@@ -1023,10 +1024,11 @@ export class SessionsApiService extends Service {
   /**
    * @description Cancel a turn of the session
    * @summary Validates that the session exists and normalizes the abort reason.
-   * With a `messageId`, only the turn of that message is cancelled: aborted when
+   * With a `messageId`, only the turn of that message is cancelled, whoever started it: aborted when
    * running, dropped before it starts when still queued; an unknown, finished or
    * foreign id cancels nothing. Without one, every running turn of the session
-   * is aborted and queued turns are kept. The agent loop owns the durable
+   * is aborted and queued turns are kept; when none runs, the next queued one is dropped.
+   * Stopping a running turn also stops the sub-agents the session started and pauses its goal. The agent loop owns the durable
    * `step/end` and `turn/end` events that follow an abort, so this method never
    * appends them and never awaits turn settlement.
    * @param {string} sessionId - the session whose turn to cancel.
@@ -1055,16 +1057,28 @@ export class SessionsApiService extends Service {
         ? reason.trim()
         : "cancelled by client";
     await this.sessions.getSession(sessionId, ...args);
-    let cancelled = false;
-    if (messageId) {
-      const turn = this.turns.get(messageId);
-      if (turn?.sessionId === sessionId && !turn.controller.signal.aborted) {
-        turn.controller.abort(normalizedReason);
-        cancelled = true;
-      }
-    } else {
-      cancelled =
-        this.sessions.cancelRunningTurns(sessionId, normalizedReason) > 0;
+    const stopped =
+      this.sessions.cancelRunningTurns(sessionId, normalizedReason, messageId) > 0;
+    const accepted = messageId
+      ? this.turns.get(messageId)
+      : stopped
+        ? undefined
+        : [...this.turns.values()].find(
+            (turn) =>
+              turn.sessionId === sessionId && !turn.controller.signal.aborted
+          );
+    let cancelled = stopped;
+    if (accepted?.sessionId === sessionId && !accepted.controller.signal.aborted) {
+      accepted.controller.abort(normalizedReason);
+      cancelled = true;
+    }
+    if (stopped) {
+      void this.pauseGoal(sessionId, log, ...args);
+      await this.sessions
+        .cancelDelegatedTurns(sessionId, normalizedReason, ...args)
+        .catch((error: unknown) =>
+          log.warn(`Could not stop every sub-agent of "${sessionId}"`, error)
+        );
     }
     log.info(`Cancel requested for session "${sessionId}"`, {
       cancelled,
@@ -1072,6 +1086,26 @@ export class SessionsApiService extends Service {
       messageId,
     });
     return { sessionId, cancelled };
+  }
+
+  /** Pauses the goal of a stopped session: it goes on only when the user resumes it. Best effort. */
+  private async pauseGoal(
+    sessionId: string,
+    log: { warn: (message: string, error?: any) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      const goals = Service.get<GoalService>("harness-goals");
+      const goal = await goals.get(sessionId, ...args);
+      if (goal?.phase !== "active") return;
+      await goals.pause(
+        sessionId,
+        { id: goal.id, revision: goal.revision },
+        ...args
+      );
+    } catch (error: unknown) {
+      log.warn(`The goal of session "${sessionId}" was not paused`, error);
+    }
   }
 
   /**
@@ -1100,10 +1134,8 @@ export class SessionsApiService extends Service {
 
   /**
    * @description Run one queued agent turn with a cancellable signal
-   * @summary Skips a turn cancelled while queued. Otherwise registers its
-   * `AbortController` with the session log so a rewind can abort the source's
-   * running work, passes its `signal` to the agent loop, and releases the
-   * controller when the turn settles. A failure
+   * @summary Skips a turn cancelled while queued. Otherwise passes the `signal` of its
+   * `AbortController` to the agent loop, which registers the turn with the session log. A failure
    * is recorded on the session and logged instead of escaping the queue.
    * @param {string} sessionId - the session running the turn.
    * @param {string} content - the user input.
@@ -1127,9 +1159,6 @@ export class SessionsApiService extends Service {
       this.turns.delete(message.id);
       return;
     }
-    // Register the turn's abort controller so a rewind can stop the source's
-    // running work. Cancellation is idempotent and rids the registry on settle.
-    const release = this.sessions.beginTurn(sessionId, controller);
     try {
       await this.agents.runTurn(
         sessionId,
@@ -1152,7 +1181,6 @@ export class SessionsApiService extends Service {
       this.failures.set(sessionId, failure.message);
       log.error(`Agent turn failed for session "${sessionId}"`, failure);
     } finally {
-      release();
       this.turns.delete(message.id);
     }
   }

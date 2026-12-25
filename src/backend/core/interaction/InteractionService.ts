@@ -30,7 +30,7 @@ import {
 import { SessionSecretService } from "./SessionSecretService";
 import { asHarnessError, SessionNotFoundError } from "../../../shared/errors";
 import type { SessionLogService } from "../session/SessionLogService";
-import type { SessionEvent } from "../../../shared/session/models";
+import { DELEGATED_SESSION_ORIGINS, type SessionEvent } from "../../../shared/session/models";
 import { notifySessionLive } from "../session/liveState";
 import type { ToolApprovalRequest } from "../tools/pipeline";
 import {
@@ -98,9 +98,6 @@ const INTERACTION_EVENT_RETRY_WINDOW_MS = 5_000;
 const INTERACTION_EVENT_RETRY_DELAY_MS = 100;
 /** Longest wait for the end of a row that was never shown to reach a store that does not answer. */
 const INTERACTION_CLOSE_GRACE_MS = 500;
-
-/** Session origins owned by a live parent agent; such children never ask the user. */
-const DELEGATED_SESSION_ORIGINS = new Set(["subagent", "agentic", "workflow"]);
 
 class AdapterBoundModelService<
   M extends Model<boolean>
@@ -758,6 +755,7 @@ export class InteractionService extends Service {
         toolDescription: request.tool.description,
         arguments: request.call?.args ?? {},
         reason: `tool "${request.tool.name}" requires approval`,
+        signal: request.signal,
       },
       ...args
     );

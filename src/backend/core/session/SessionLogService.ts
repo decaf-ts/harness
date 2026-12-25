@@ -29,6 +29,7 @@ import {
 import { SESSION_TITLE_EVENT } from "./titles";
 import { notifySessionLive } from "./liveState";
 import {
+  DELEGATED_SESSION_ORIGINS,
   deriveMessageFromEvent,
   SESSION_STATUSES,
   Session,
@@ -223,7 +224,10 @@ export class SessionLogService extends Service {
    */
   private readonly lastSeq = new Map<string, number>();
   private readonly queues = new Map<string, Promise<void>>();
-  private readonly turnControllers = new Map<string, Set<AbortController>>();
+  private readonly turnControllers = new Map<
+    string,
+    Map<AbortController, string | undefined>
+  >();
   private dataService?: SessionDataService;
 
   constructor() {
@@ -1176,23 +1180,29 @@ export class SessionLogService extends Service {
 
   /**
    * @description Register an in-flight turn's abort controller
-   * @summary Lets a rewind abort the source's running turn. The returned
+   * @summary The agent loop registers every turn, whoever started it, so a stop or a
+   * rewind reaches it. The returned
    * disposer unregisters the controller when the turn settles; calling it more
    * than once is a no-op.
    * @param {string} sessionId - the session running the turn.
    * @param {AbortController} controller - the turn's controller.
+   * @param {string} [inputId] - id of the message that opened the turn, to stop it by name.
    * @return {function(): void} an idempotent release callback.
    * @method
    * @memberOf SessionLogService
    */
-  beginTurn(sessionId: string, controller: AbortController): () => void {
+  beginTurn(
+    sessionId: string,
+    controller: AbortController,
+    inputId?: string
+  ): () => void {
     this.assertSessionId(sessionId);
     let controllers = this.turnControllers.get(sessionId);
     if (!controllers) {
-      controllers = new Set<AbortController>();
+      controllers = new Map<AbortController, string | undefined>();
       this.turnControllers.set(sessionId, controllers);
     }
-    controllers.add(controller);
+    controllers.set(controller, inputId);
     if (controllers.size === 1) notifySessionLive(this.bus, sessionId);
     let released = false;
     return () => {
@@ -1213,16 +1223,24 @@ export class SessionLogService extends Service {
    * failure is ignored, so calling this twice or on a settled turn is a no-op.
    * @param {string} sessionId - the session whose turns to abort.
    * @param {unknown} [reason] - the `AbortController.abort` reason.
+   * @param {string} [inputId] - only the turn this message opened.
    * @return {number} the number of controllers aborted by this call.
    * @method
    * @memberOf SessionLogService
    */
-  cancelRunningTurns(sessionId: string, reason?: unknown): number {
+  cancelRunningTurns(
+    sessionId: string,
+    reason?: unknown,
+    inputId?: string
+  ): number {
     this.assertSessionId(sessionId);
     const controllers = this.turnControllers.get(sessionId);
     if (!controllers || controllers.size === 0) return 0;
-    const pending = [...controllers];
-    this.turnControllers.delete(sessionId);
+    const pending = [...controllers]
+      .filter(([, input]) => inputId === undefined || input === inputId)
+      .map(([controller]) => controller);
+    for (const controller of pending) controllers.delete(controller);
+    if (controllers.size === 0) this.turnControllers.delete(sessionId);
     let aborted = 0;
     for (const controller of pending) {
       if (controller.signal.aborted) continue;
@@ -1231,6 +1249,45 @@ export class SessionLogService extends Service {
         aborted += 1;
       } catch {
         // Aborting is best-effort; an already-settled turn is a no-op.
+      }
+    }
+    // The release of these turns finds nothing to drop, so it tells nobody.
+    if (pending.length > 0) notifySessionLive(this.bus, sessionId);
+    return aborted;
+  }
+
+  /**
+   * @description Abort the running turns that the agents of a session started
+   * @summary Its sub-agents, and the ones these started. A fork, a rewind and the conversation of a
+   * schedule go on: they are conversations of their own.
+   * @param {string} sessionId - the session that was stopped.
+   * @param {unknown} [reason] - the `AbortController.abort` reason.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<number>} the number of turns aborted by this call.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async cancelDelegatedTurns(
+    sessionId: string,
+    reason?: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<number> {
+    let aborted = 0;
+    for (const running of [...this.turnControllers.keys()]) {
+      if (running === sessionId) continue;
+      let child = await this.readExistingSession(running, ...args);
+      while (
+        child?.parentSessionId &&
+        child.parentSessionId !== sessionId &&
+        DELEGATED_SESSION_ORIGINS.has(child.origin ?? "")
+      ) {
+        child = await this.readExistingSession(child.parentSessionId, ...args);
+      }
+      if (
+        child?.parentSessionId === sessionId &&
+        DELEGATED_SESSION_ORIGINS.has(child.origin ?? "")
+      ) {
+        aborted += this.cancelRunningTurns(running, reason);
       }
     }
     return aborted;

@@ -91,6 +91,19 @@ export function withoutProviderReplay<T>(value: T): T {
 export const SESSION_STATUSES = ["active", "archived"] as const;
 
 /**
+ * @description Origins of a session whose turns another agent started and waits for
+ * @summary Such a session never asks the user, and a stop of its parent stops it. A fork, a rewind and the
+ * conversation of a schedule are on their own.
+ * @const DELEGATED_SESSION_ORIGINS
+ * @category Session
+ */
+export const DELEGATED_SESSION_ORIGINS: ReadonlySet<string> = new Set([
+  "subagent",
+  "agentic",
+  "workflow",
+]);
+
+/**
  * @description Lifecycle state of a harness session
  * @typedef SessionStatus
  * @category Session
