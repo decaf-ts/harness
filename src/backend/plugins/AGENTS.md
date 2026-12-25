@@ -116,6 +116,7 @@ collector:
 | `plugin` | — | `InstalledPlugin` identity (name, version, directory, manifest) |
 | `enableSse()` | — | optional: mount the SSE bridge for plugins that stream live frames |
 | `registerController(c, options?)` | — | optional: mount a plugin Nest controller live through the `PluginHttpRegistry` gateway; disabling unmounts it (`404`); `{ always: true }` keeps it reachable while the plugin is disabled for explicitly trusted plugins (used by the bundle's `registerAlways` hook for settings routes) |
+| `registerLive(stream)` | — | optional (capability `controllers`): offer a live stream on the one WebSocket of each browser tab. The stream extends `LiveStream` of `@decaf-ts/harness-plugin-sdk/backend`; a plugin never opens a connection of its own. Disabling answers `error` 404 to the pages that hold it |
 | `registerModel(M, options?)` | — | register a persisted model with the active adapter flavour; the gateway mounts its generated REST routes live at any point in the plugin lifecycle (disable/enable/update are live, no `@routePrefix` needed); `{ always: true }` keeps a settings model reachable while disabled for explicitly trusted plugins |
 | `config` | — | current validated plugin configuration object (read-only view) |
 | `onConfigChange(listener)` | — | subscribe to runtime config updates (`updateConfig` / `POST /plugins/:id/config`); returns a disposer |
@@ -338,7 +339,7 @@ through the per-plugin seam for every non-catalog registration:
   (`SkillRegistryService.registerProvider`), prompt
   sections/contexts/variables (`SystemPromptService`), event handlers
   (`EventBus.register`), services (`registerService`), controllers
-  (`registerController`), routes (`registerRoute`), and models
+  (`registerController`), routes (`registerRoute`), live streams (`registerLive`), and models
   (`registerModel`) become `PluginSurfaceEntry` records on the shared
   `ContributionRegistry` via `registerSurface(entry, { pluginId })`;
 - panels/pages/flows/themes/locales/generators and open kinds (commands,

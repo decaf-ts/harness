@@ -13,6 +13,7 @@ loaded lazily. No front-end file imports core. Pure contracts live in
 | `events/EventBus.ts` | Decaf service `harness-event-bus`. Cordis-compatible `emit`, `parallel`, `serial`, `waterfall`, `bail` dispatch; reversible `register(...)` disposers; `observable(event)` live stream; `clear()` test/shutdown unwind. |
 | `registry/HarnessRegistry.ts` | Decaf service `harness-registry`. Locates capabilities `tools`, `llm`, `sessions`, `skills`, `prompts`, `agents`, `services`, `events` via explicit reversible registrations, provider stacks, or the service-key convention; owns replaceable core seams; publishes `registry/capability-registered` and seam-change notifications, and exposes a `describe()`/inspection snapshot. |
 | `registry/ReplaceableService.ts` | `ReplaceableService<T>` (reversible `replace`/`restore` proxy enforcing allowed seams) plus `REPLACEABLE_SEAM_KEYS` (`tools`, `prompts`, `llm`, `sessions`, `agents`), `PROTECTED_SEAM_KEYS` (guard/approval/secrets/credentials/evaluator/loader/config/audit/policy/creator-policy and aliases), `assertReplaceableSeamKey`, and `CoreSeamCapabilityError`. Protected seams can never be replaced by a plugin (D1). |
+| `live/LiveService.ts` | Decaf service `harness-live`. The live streams the server offers, by name, with structural types of `src/shared/live.ts`: the base class is `LiveStream` of `harness-plugin-sdk`, which core may not import. A name belongs to one class; who holds an open stream hears its removal. |
 | `externals/` | `ExternalInstallerService` (`harness-external-installer`, given to plugins as `ctx.installer`): fixed plans registered in code and started by id, never a command. Downloads are `https` only, hashed, built in a sibling folder, marked `INSTALLED.json` and renamed into `<harness home>/externals`; system packages run through `pkexec` with an argument list, one at a time. |
 | `gpu/` | `GpuDriverService` (`harness-gpu-driver`, given to plugins as `ctx.gpu`, capability `services`): the one place that detects the graphics card (`nvidia-smi`, then `lspci`, with a scrubbed environment) and orders CUDA/Vulkan. A consumer (`attach`) declares its packs as download plans whose `verify` is its load check, and where its switch is kept; the service installs them through `externals/`, falls back to the next driver and then the processor, and offers the plans of a missing system library as `<consumer>.libs.<name>`. It holds no consumer name. |
 | `session/models.ts` | Decorated `Session` (`harness_sessions`) and `SessionEvent` (`harness_session_events`), the open `SessionEventTypeRegistry` (`sessionEventTypes`), and the `LlmMessage` projection helpers. |
@@ -61,6 +62,7 @@ conventions.
 | Skill catalog publisher | `harness-skill-catalog` |
 | Prompts | `harness-prompts` |
 | Agents | `harness-agents` |
+| Live streams | `harness-live` |
 
 Services are decorated with core `@service("<key>")`; dependencies are injected
 with `@service("<key>")` properties. `@injectable`/`@inject` are for non-service

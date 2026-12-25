@@ -108,6 +108,7 @@ const KEY_CAPABILITIES: Readonly<
   enableSse: ["controllers"],
   registerController: ["controllers"],
   registerRoute: ["controllers"],
+  registerLive: ["controllers"],
 };
 
 const SAFE_CONTEXT_KEYS = new Set([

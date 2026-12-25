@@ -11,6 +11,7 @@
 export * from "./errors";
 export * from "./constants";
 export * from "./commands";
+export * from "./live";
 export * from "./notices";
 export * from "./session/models";
 export type * from "./session/lastUsed";

@@ -12,6 +12,7 @@ import type {
 } from "@decaf-ts/ui-decorators/plugin";
 import type { AgentLoopService } from "../core/agent/AgentLoopService";
 import type { EventBus } from "../core/events/EventBus";
+import type { LiveStreamLike } from "../../shared/live";
 import type { LlmProviderContribution } from "../../shared/llm/decorators";
 import type { ExternalInstaller } from "../core/externals/types";
 import type { GpuDrivers } from "../core/gpu/types";
@@ -70,6 +71,12 @@ export interface HarnessServerSurface {
       next: (error?: unknown) => void
     ) => void | Promise<void>;
   }): () => void;
+  /**
+   * Offers a live stream on the WebSocket every browser tab has. The stream
+   * extends `LiveStream` of `@decaf-ts/harness-plugin-sdk/backend`; no plugin
+   * opens a connection of its own. Its disposer ends what the pages hold of it.
+   */
+  registerLive?(stream: LiveStreamLike): () => void;
 }
 
 /**

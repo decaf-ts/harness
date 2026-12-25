@@ -4,6 +4,7 @@ import type { ApprovalAccessService } from "./auth/approval-access";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import "../core/events/EventBus";
 import "../core/registry/HarnessRegistry";
+import "../core/live/LiveService";
 import "../core/session/SessionLogService";
 import "../core/session/graphInvolvement";
 import "../core/interaction/InteractionService";
@@ -168,6 +169,10 @@ import {
 } from "../core/agent/agent-default-model";
 import { SseBridgeService } from "./events/sse";
 import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
+import { LiveDoor } from "./live/LiveDoor";
+import { NoticesStream } from "./live/streams";
+import type { LiveService } from "../core/live/LiveService";
+import type { LiveStreamLike } from "../../shared/live";
 import { HarnessExceptionFilter } from "./exception-filter";
 import {
   HARNESS_SERVER_MODELS,
@@ -744,6 +749,61 @@ function isJsonContentType(value: string): boolean {
 }
 
 /**
+ * @description Who may call the server, by the Host and the Origin of a request
+ * @summary Two rules, asked by {@link createHostGuard} for the REST routes and by
+ * `LiveDoor` for an upgrade, which passes by no middleware. A loopback `Host`
+ * is accepted only from a loopback peer; any other must be the configured host
+ * or the server's own address, on the port of the socket. An `Origin` must be
+ * listed or be the server itself; a request without one is no browser page.
+ * @param {string} configuredHost - the bound host.
+ * @param {string[]} [corsOrigins] - normalized allowed origins.
+ * @return {Object} the `host` and `origin` rules.
+ * @function createSourceRules
+ * @category Server
+ */
+export function createSourceRules(
+  configuredHost: string,
+  corsOrigins: readonly string[] = []
+): {
+  host: (req: IncomingMessage) => boolean;
+  origin: (req: IncomingMessage) => boolean;
+} {
+  const configured = configuredHost.trim().toLowerCase();
+  const allowConfigured = configured.length > 0 && !isWildcardBind(configured);
+  const allowlist = new Set<string>();
+  for (const entry of corsOrigins) {
+    const normalized = normalizeOrigin(entry);
+    if (normalized) allowlist.add(normalized);
+  }
+  return {
+    host: (req) => {
+      const raw = req.headers.host;
+      const parsed = typeof raw === "string" ? parseHostHeader(raw) : undefined;
+      if (!parsed) return false;
+      const localPort = req.socket.localPort;
+      const portMatches =
+        parsed.port !== undefined
+          ? Number(parsed.port) === localPort
+          : localPort === 80;
+      const localAddress = bareHostname(req.socket.localAddress ?? "").toLowerCase();
+      const hostAllowed = isLoopbackHostname(parsed.hostname)
+        ? isLoopbackAddress(req.socket.remoteAddress)
+        : (allowConfigured && parsed.hostname === configured) ||
+          (localAddress.length > 0 && parsed.hostname === localAddress);
+      return portMatches && hostAllowed;
+    },
+    origin: (req) => {
+      const origin = req.headers.origin;
+      return (
+        typeof origin !== "string" ||
+        origin.length === 0 ||
+        originAllowed(origin, req.headers.host ?? "", configured, allowConfigured, allowlist)
+      );
+    },
+  };
+}
+
+/**
  * @description Host/Origin/content-type mediation for REST requests
  * @summary Rejects a request whose `Host` header does not match the port the
  * socket is listening on. A loopback `Host` (`localhost`, `127.0.0.1`, `::1`)
@@ -763,48 +823,15 @@ export function createHostGuard(
   configuredHost: string,
   corsOrigins: readonly string[] = []
 ): (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => void {
-  const configured = configuredHost.trim().toLowerCase();
-  const allowConfigured = configured.length > 0 && !isWildcardBind(configured);
-  const allowlist = new Set<string>();
-  for (const entry of corsOrigins) {
-    const normalized = normalizeOrigin(entry);
-    if (normalized) allowlist.add(normalized);
-  }
+  const allowed = createSourceRules(configuredHost, corsOrigins);
   return (req, res, next) => {
-    const raw = req.headers.host;
-    if (typeof raw !== "string" || raw.length === 0) {
-      forbidden(res, "Forbidden Host header");
-      return;
-    }
-    const parsed = parseHostHeader(raw);
-    const localPort = req.socket.localPort;
-    if (!parsed) {
-      forbidden(res, "Forbidden Host header");
-      return;
-    }
-    const portMatches =
-      parsed.port !== undefined
-        ? Number(parsed.port) === localPort
-        : localPort === 80;
-    const remoteAddress = req.socket.remoteAddress;
-    const localAddress = bareHostname(req.socket.localAddress ?? "").toLowerCase();
-    const loopbackHostname = isLoopbackHostname(parsed.hostname);
-    const hostAllowed = loopbackHostname
-      ? isLoopbackAddress(remoteAddress)
-      : (allowConfigured && parsed.hostname === configured) ||
-        (localAddress.length > 0 && parsed.hostname === localAddress);
-    if (!portMatches || !hostAllowed) {
+    if (!allowed.host(req)) {
       forbidden(res, "Forbidden Host header");
       return;
     }
     const method = (req.method ?? "").toUpperCase();
     if (WRITE_METHODS.has(method)) {
-      const origin = req.headers.origin;
-      if (
-        typeof origin === "string" &&
-        origin.length > 0 &&
-        !originAllowed(origin, raw, configured, allowConfigured, allowlist)
-      ) {
+      if (!allowed.origin(req)) {
         forbidden(res, "Forbidden Origin header");
         return;
       }
@@ -1056,6 +1083,26 @@ export function createStreamAuthGuard(
 }
 
 /**
+ * @description The token rule of the REST routes and of the live channel
+ * @summary A configured token must match; without one only a server bound to
+ * this computer accepts.
+ * @param {string} configuredHost - the bound host.
+ * @param {string} configuredToken - the configured bearer token.
+ * @return {function} whether a presented token is accepted.
+ * @function createTokenRule
+ * @category Server
+ */
+export function createTokenRule(
+  configuredHost: string,
+  configuredToken: string
+): (provided: string | undefined) => boolean {
+  const token = configuredToken.trim();
+  const required =
+    token.length > 0 || !isLoopbackHostname(configuredHost.trim().toLowerCase());
+  return (provided) => !required || tokensMatch(provided ?? "", token);
+}
+
+/**
  * @description Auth guard for harness REST routes
  * @summary Complements {@link createStreamAuthGuard}. When an auth token is
  * configured it is required on every REST request; when no token is configured
@@ -1079,9 +1126,8 @@ export function createRestAuthGuard(
   configuredHost: string,
   configuredToken: string
 ): (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => void {
-  const host = configuredHost.trim().toLowerCase();
   const token = configuredToken.trim();
-  const required = token.length > 0 || !isLoopbackHostname(host);
+  const accepts = createTokenRule(configuredHost, configuredToken);
   return (req, res, next) => {
     if (
       isStreamPath(req.url) ||
@@ -1094,11 +1140,7 @@ export function createRestAuthGuard(
       next();
       return;
     }
-    if (!required) {
-      next();
-      return;
-    }
-    if (!token || !tokensMatch(bearerToken(req) ?? "", token)) {
+    if (!accepts(bearerToken(req))) {
       unauthorized(
         res,
         token
@@ -1765,6 +1807,7 @@ export async function bootstrapHarnessServer(
   const agentsBase = Service.get<AgentLoopService>("harness-agents");
   const llmBase = Service.get<LlmSelector>("harness-llm");
   const sse = Service.get<SseBridgeService>("harness-sse");
+  const live = Service.get<LiveService>("harness-live");
   const settings = Service.get<SettingsService>("harness-settings");
   const storedSettings = await settings.get(context);
   let skillPreferences: SkillPreferences;
@@ -1943,6 +1986,7 @@ export async function bootstrapHarnessServer(
       },
       registerRoute: (route: any) =>
         pluginHttp.registerRoute(plugin.name, route),
+      registerLive: (stream: LiveStreamLike) => live.register(stream, context),
       registerCommand: (registration: any) =>
         loader.commands.register(registration, {
           pluginId: plugin.manifest.id ?? plugin.name,
@@ -1959,6 +2003,7 @@ export async function bootstrapHarnessServer(
       "registerLlmProvider",
       "registerController",
       "registerRoute",
+      "registerLive",
       "registerCommand",
       "plugin",
       "context",
@@ -2400,6 +2445,16 @@ export async function bootstrapHarnessServer(
   // routes, while disabled plugin routes still answer 404 and enabled runtime
   // routes resolve without a restart.
   app.use(pluginHttp.middleware);
+  unwinders.push(live.register(new NoticesStream(sse), context));
+  const sources = createSourceRules(host, corsOrigins);
+  const door = new LiveDoor({
+    live,
+    hostAllowed: sources.host,
+    originAllowed: sources.origin,
+    tokenAllowed: createTokenRule(host, authToken),
+    args: [context],
+  });
+  door.attach(app.getHttpServer());
   // No `enableShutdownHooks()`: its signal handler kills the process as soon as
   // Nest closed, cutting the plugin unwinds of `close()`. The hosts that boot a
   // server handle the signals and call `close()`.
@@ -2431,6 +2486,9 @@ export async function bootstrapHarnessServer(
     },
     async close(): Promise<void> {
       streams.drain();
+      // Before the plugins stop: a page that lost its socket opens its streams
+      // again, one that was told its stream is gone does not.
+      door.close();
       // First: a plugin that waits for its turns must not wait for a person.
       await interactions.stop();
       stopPluginWatcher?.();
