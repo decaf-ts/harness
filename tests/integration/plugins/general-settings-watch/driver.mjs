@@ -6,7 +6,6 @@
  * `PERSISTENCE__WATCH=true`.
  */
 import "reflect-metadata";
-import { join } from "node:path";
 import process from "node:process";
 import readline from "node:readline";
 import { bootstrapHarnessServer } from "../../../../lib/esm/backend/server/bootstrap.js";
