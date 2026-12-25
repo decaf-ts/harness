@@ -8,9 +8,11 @@ import { TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isPluginActive, setActivePlugins } from "@harness/ui";
 import { HARNESS_UI_API_BASE } from "@harness/ui";
+import { HarnessError } from "@decaf-ts/harness/shared";
 import {
   DcfHarnessNoticesService,
   NOTICE_DEBOUNCE_MS,
+  NOTICE_DEBOUNCE_MAX_MS,
   NOTICE_HIDE_DELAY_MS,
   NOTICE_RECONNECT_MIN_MS,
   applyPluginStatuses,
@@ -269,9 +271,115 @@ describe("DcfHarnessNoticesService", () => {
     visibility.set("visible");
     await vi.advanceTimersByTimeAsync(0);
     expect(harness.signals).toHaveLength(2);
-    expect(connected).toHaveBeenCalledTimes(1);
+    // once on the first connection and once when the stream opened again
+    expect(connected).toHaveBeenCalledTimes(2);
     expect(countOf(harness, "/plugins")).toBe(statusReads + 1);
     expect(countOf(harness, "/plugins/ui-contributions")).toBe(sectionReads + 1);
+  });
+
+  it("resyncs only once the stream is really open, including the first connection", async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const baseFetch = harness.fetch.getMockImplementation()!;
+    harness.fetch.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      if (String(input).includes("/notices/stream")) {
+        await gate;
+      }
+      return (baseFetch as (input: unknown, init?: RequestInit) => Promise<Response>)(input, init);
+    });
+    const service = configure(visibility.doc);
+    const connected = vi.fn();
+    service.onConnected(connected);
+    service.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(connected).not.toHaveBeenCalled();
+    release?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(connected).toHaveBeenCalledTimes(1);
+  });
+
+  it("delivers notices within the maximum wait even when more keep arriving", async () => {
+    const service = configure(visibility.doc);
+    service.start();
+    await vi.advanceTimersByTimeAsync(0);
+    const seen: string[] = [];
+    service.onNotice((notice) => seen.push(notice.type));
+    for (let index = 0; index < 6; index += 1) {
+      harness.push({ type: "session-title", sessionId: `s${index}` });
+      await vi.advanceTimersByTimeAsync(200);
+    }
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.length).toBeLessThanOrEqual(6);
+    await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MAX_MS);
+    expect(seen).toHaveLength(6);
+  });
+
+  it("does not let a status read that started before a toggle undo it", async () => {
+    const service = configure(visibility.doc);
+    await vi.advanceTimersByTimeAsync(0);
+    await service.ready;
+    let releaseRead: ((response: Response) => void) | undefined;
+    const baseFetch = harness.fetch.getMockImplementation()!;
+    harness.fetch.mockImplementation((input: unknown, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/plugins") && (init?.method ?? "GET") === "GET" && releaseRead === undefined) {
+        return new Promise<Response>((resolve) => {
+          releaseRead = resolve;
+        });
+      }
+      return (baseFetch as (input: unknown, init?: RequestInit) => Promise<Response>)(input, init);
+    });
+    const staleRead = service.pluginStatuses();
+    await vi.advanceTimersByTimeAsync(0);
+    statuses = [status("git", false), status("browser", false)];
+    await service.setPluginEnabled("@decaf-ts/harness-git", false);
+    expect(service.statuses().find((row) => row.id === "git")?.enabled).toBe(false);
+    releaseRead?.(
+      new Response(JSON.stringify([status("git", true), status("browser", false)]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    );
+    await staleRead;
+    expect(service.statuses().find((row) => row.id === "git")?.enabled).toBe(false);
+    expect(isPluginActive("git")).toBe(false);
+  });
+
+  it("reads once more when a plugins notice answers the same statuses during a slow turn-off", async () => {
+    const service = configure(visibility.doc);
+    service.start();
+    await vi.advanceTimersByTimeAsync(0);
+    const before = countOf(harness, "/plugins");
+    harness.push({ type: "plugins" });
+    await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS);
+    expect(countOf(harness, "/plugins")).toBe(before + 1);
+    // Still on in the server answer, as during unwinding; the reread sees the committed off state.
+    statuses = [status("git", false), status("browser", false)];
+    await vi.advanceTimersByTimeAsync(NOTICE_DEBOUNCE_MS);
+    expect(countOf(harness, "/plugins")).toBe(before + 2);
+    expect(service.statuses().find((row) => row.id === "git")?.enabled).toBe(false);
+    expect(isPluginActive("git")).toBe(false);
+  });
+
+  it("surfaces the server reason of a refused toggle", async () => {
+    const baseFetch = harness.fetch.getMockImplementation()!;
+    harness.fetch.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      if (String(input).includes("/plugins/") && (init?.method ?? "GET") === "POST") {
+        return new Response(JSON.stringify({ message: "Plugin git cannot be turned off here" }), {
+          status: 409,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return (baseFetch as (input: unknown, init?: RequestInit) => Promise<Response>)(input, init);
+    });
+    const service = configure(visibility.doc);
+    await vi.advanceTimersByTimeAsync(0);
+    const error = await service.setPluginEnabled("git", false).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HarnessError);
+    expect((error as HarnessError).message).toContain("Plugin git cannot be turned off here");
+    expect((error as HarnessError).code).toBe(409);
   });
 
   it("reconnects a dropped stream with backoff and reads once", async () => {
@@ -288,7 +396,8 @@ describe("DcfHarnessNoticesService", () => {
     const statusReads = countOf(harness, "/plugins");
     await vi.advanceTimersByTimeAsync(1);
     expect(harness.signals).toHaveLength(2);
-    expect(connected).toHaveBeenCalledTimes(1);
+    // once on the first connection and once when the stream came back
+    expect(connected).toHaveBeenCalledTimes(2);
     expect(countOf(harness, "/plugins")).toBe(statusReads + 1);
 
     // A stream that opened resets its backoff: the next drop waits the minimum again.
