@@ -1375,7 +1375,14 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     const missing = `missing-${randomUUID()}`;
     const tab = openTab(baseUrl, transport);
     const state = captureOf(tab, missing, { after: -1 });
-    await expect(state.handle.ready).rejects.toMatchObject({ code: 404 });
+    const refusal = await Promise.race([
+      state.handle.ready.then(
+        () => "resolved",
+        (error: unknown) => error
+      ),
+      pause(5_000).then(() => "timeout"),
+    ]);
+    expect(refusal, "a refused stream settles").toMatchObject({ code: 404 });
     const streamsAtReject = sseStreamUrls.filter((url) => url.includes(`/sessions/${missing}/stream`)).length;
     const socketsAtReject = sockets.length;
     await pause(900);
