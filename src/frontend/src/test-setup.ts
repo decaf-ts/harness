@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach } from 'vitest';
 
 const IONIC_OVERLAY_SELECTOR =
@@ -29,6 +30,9 @@ function resetThemeState(): void {
 }
 
 beforeEach(() => {
+  // Vitest skips the remaining `afterEach` hooks when one throws, the reset of the TestBed included. Without this,
+  // one failed test makes the next ones fail too, in its file and in the first of the next file of the worker.
+  TestBed.resetTestingModule();
   resetThemeState();
   blurActiveElement();
 });
