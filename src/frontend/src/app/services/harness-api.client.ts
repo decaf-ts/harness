@@ -949,21 +949,55 @@ export function resolveHarnessApiBase(
   return environmentApiBase(api) || DEFAULT_API_BASE;
 }
 
+/** Local-storage key of the token saved by the login form. */
+const HARNESS_API_TOKEN_STORAGE_KEY = "harness.api-token";
+
 /**
  * Resolve the bearer token for authenticated harness event streams.
  *
  * Reads the `HARNESS_API_TOKEN` global (set by the embedding page or build),
- * mirroring the server's `HARNESS__AUTH__TOKEN`. The returned value is sent as
- * `Authorization: Bearer <token>` on SSE fetches; when it is unset the client
- * omits the header and relies on the server's loopback trust.
+ * mirroring the server's `HARNESS__AUTH__TOKEN`. When the global is unset, it
+ * falls back to the token saved by the login form in local storage. The
+ * returned value is sent as `Authorization: Bearer <token>` on SSE fetches;
+ * when it is unset the client omits the header and relies on the server's
+ * loopback trust.
  * @return {string | undefined} the configured token, when present.
  */
 export function resolveHarnessApiToken(): string | undefined {
   const scope = globalThis as unknown as Record<string, unknown>;
   const configured = scope["HARNESS_API_TOKEN"];
-  return typeof configured === "string" && configured.length > 0
-    ? configured
-    : undefined;
+  if (typeof configured === "string" && configured.length > 0) {
+    return configured;
+  }
+  try {
+    const stored = globalThis.localStorage?.getItem(
+      HARNESS_API_TOKEN_STORAGE_KEY,
+    );
+    return typeof stored === "string" && stored.length > 0 ? stored : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Store or clear the bearer token used by the client.
+ * @param {string | undefined} token - The token to use, or `undefined` to clear it.
+ * @return {void}
+ */
+export function setHarnessApiToken(token: string | undefined): void {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const value = token?.trim();
+  if (value) {
+    scope["HARNESS_API_TOKEN"] = value;
+  } else {
+    delete scope["HARNESS_API_TOKEN"];
+  }
+  try {
+    if (value) globalThis.localStorage?.setItem(HARNESS_API_TOKEN_STORAGE_KEY, value);
+    else globalThis.localStorage?.removeItem(HARNESS_API_TOKEN_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable (private mode or a sandboxed frame): the global still works.
+  }
 }
 
 /** Header carrying a human approval token or single-use nonce. */
