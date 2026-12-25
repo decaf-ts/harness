@@ -165,6 +165,15 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
         "passes on the input of createCommandJob, whose env is isolatedEnvironment()",
     },
   },
+  "src/backend/core/tools/builtin/shell.tool.ts": {
+    calls: {
+      'signalProcessTree: spawnSync("taskkill") env not given':
+        "taskkill on the Windows process tree of the command; it takes no environment of ours",
+    },
+    usedBy: {
+      ShellTool: ["src/backend/core/tools/builtin/index.ts"],
+    },
+  },
   "src/backend/core/tools/builtin/lsp.tool.ts": {
     calls: {
       "loadPackagedLspModule: hands on Provider":

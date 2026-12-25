@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdir, realpath } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { HarnessError } from "../../../../shared/errors";
@@ -40,6 +40,8 @@ export interface ShellToolConfig {
   workspaceRoot: string;
   allowedCommands?: string[];
   timeoutMs?: number;
+  /** SIGTERM to SIGKILL grace period in milliseconds; defaults to 3000. */
+  graceMs?: number;
   maxOutputBytes?: number;
   envAllowlist?: string[];
   /**
@@ -82,6 +84,7 @@ export const DEFAULT_SHELL_ALLOWED_COMMANDS = [
  */
 export const DEFAULT_SHELL_CONFIG = {
   timeoutMs: 30_000,
+  graceMs: 3_000,
   maxOutputBytes: 1_048_576,
 };
 
@@ -201,10 +204,35 @@ async function resolveWorkingDirectory(
   return real;
 }
 
+function signalProcessTree(
+  pid: number | undefined,
+  signal: NodeJS.Signals,
+  child: { kill: (signal?: NodeJS.Signals | number) => boolean }
+): void {
+  if (pid === undefined || pid <= 0) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    return;
+  }
+  try {
+    process.kill(-pid, signal);
+  } catch {
+    try {
+      child.kill(signal);
+    } catch {
+      // The process group may already be gone.
+    }
+  }
+}
+
 function runProcess(
   argv: string[],
   cwd: string,
   timeoutMs: number,
+  graceMs: number,
   maxOutputBytes: number,
   environment: NodeJS.ProcessEnv,
   scrubbers: { stdout: SecretScrubber; stderr: SecretScrubber },
@@ -217,6 +245,8 @@ function runProcess(
       cwd,
       env: environment,
       shell: false,
+      detached: process.platform !== "win32",
+      windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
 
@@ -227,6 +257,38 @@ function runProcess(
     let stderr = "";
     let truncated = false;
     let settled = false;
+    let termination: HarnessError | undefined;
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
+    let safetyTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearTerminationTimers = (): void => {
+      if (graceTimer) clearTimeout(graceTimer);
+      if (safetyTimer) clearTimeout(safetyTimer);
+    };
+    const settleTerminating = (error: HarnessError): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (safetyTimer) clearTimeout(safetyTimer);
+      signal?.removeEventListener("abort", onAbort);
+      rejectPromise(error);
+    };
+    const terminate = (error: HarnessError): void => {
+      if (settled || termination) return;
+      termination = error;
+      signalProcessTree(child.pid, "SIGTERM", child);
+      if (process.platform === "win32") {
+        // taskkill /T /F ends the whole tree at once.
+        safetyTimer = setTimeout(() => settleTerminating(error), graceMs + 500);
+        return;
+      }
+      // Keep escalating even when the direct child exits first: a group member
+      // that trapped SIGTERM must still receive SIGKILL after the grace period.
+      graceTimer = setTimeout(() => {
+        graceTimer = undefined;
+        signalProcessTree(child.pid, "SIGKILL", child);
+      }, graceMs);
+      safetyTimer = setTimeout(() => settleTerminating(error), graceMs + 500);
+    };
 
     const collect = (chunk: Buffer, target: "stdout" | "stderr"): void => {
       const current = target === "stdout" ? stdout : stderr;
@@ -247,46 +309,36 @@ function runProcess(
     child.stdout?.on("data", (chunk: Buffer) => collect(chunk, "stdout"));
     child.stderr?.on("data", (chunk: Buffer) => collect(chunk, "stderr"));
 
-    const kill = (): void => {
-      if (!settled) child.kill("SIGKILL");
-    };
-
     const timer = setTimeout(() => {
-      kill();
-      if (!settled) {
-        settled = true;
-        signal?.removeEventListener("abort", onAbort);
-        rejectPromise(
-          new HarnessError(
-            `shell command "${argv[0]}" timed out after ${timeoutMs}ms`,
-            "ToolTimeoutError",
-            504
-          )
-        );
-      }
+      terminate(
+        new HarnessError(
+          `shell command "${argv[0]}" timed out after ${timeoutMs}ms`,
+          "ToolTimeoutError",
+          504
+        )
+      );
     }, timeoutMs);
 
     const onAbort = (): void => {
-      kill();
-      if (!settled) {
-        settled = true;
-        clearTimeout(timer);
-        signal?.removeEventListener("abort", onAbort);
-        rejectPromise(
-          new HarnessError(
-            `shell command "${argv[0]}" was aborted`,
-            "ToolAbortedError",
-            499
-          )
-        );
-      }
+      terminate(
+        new HarnessError(
+          `shell command "${argv[0]}" was aborted`,
+          "ToolAbortedError",
+          499
+        )
+      );
     };
     signal?.addEventListener("abort", onAbort, { once: true });
 
     child.once("error", (error: Error) => {
       if (settled) return;
+      if (termination) {
+        settleTerminating(termination);
+        return;
+      }
       settled = true;
       clearTimeout(timer);
+      clearTerminationTimers();
       signal?.removeEventListener("abort", onAbort);
       if (sandboxSpawnFailure(error as NodeJS.ErrnoException, command, original)) {
         rejectPromise(
@@ -309,8 +361,13 @@ function runProcess(
 
     child.once("close", (code, closedSignal) => {
       if (settled) return;
-      settled = true;
       clearTimeout(timer);
+      clearTerminationTimers();
+      if (termination) {
+        settleTerminating(termination);
+        return;
+      }
+      settled = true;
       signal?.removeEventListener("abort", onAbort);
       resolvePromise({ stdout, stderr, code, signal: closedSignal, truncated });
     });
@@ -381,6 +438,7 @@ export class ShellTool extends Tool {
         config.allowedCommands ?? DEFAULT_SHELL_ALLOWED_COMMANDS
       ),
       timeoutMs: config.timeoutMs ?? DEFAULT_SHELL_CONFIG.timeoutMs,
+      graceMs: config.graceMs ?? DEFAULT_SHELL_CONFIG.graceMs,
       maxOutputBytes:
         config.maxOutputBytes ?? DEFAULT_SHELL_CONFIG.maxOutputBytes,
       envAllowlist: config.envAllowlist,
@@ -458,6 +516,7 @@ export class ShellTool extends Tool {
       spawnArgv,
       cwd,
       timeoutMs,
+      this.config.graceMs,
       this.config.maxOutputBytes,
       childEnvironment(sessionSecrets().environment(context.sessionId), {
         ...(this.config.envAllowlist === undefined
