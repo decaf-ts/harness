@@ -55,4 +55,65 @@ describe("session transcript interrupted answer", () => {
     const marks = (messages as unknown as Array<Record<string, any>>).map((message) => message["metadata"]["cancelled"]);
     expect(marks).toEqual([true, undefined]);
   });
+
+  it("rebuilds the attachments of a user message from its durable reference blocks", () => {
+    const { messages } = sessionTranscript([
+      event(1, "user/message", {
+        id: "u1",
+        role: "user",
+        content: [
+          { type: "text", text: "look at these" },
+          {
+            type: "image",
+            attachment: { id: "att-img", filename: "pixel.png", contentType: "image/png", size: 70, sha256: "abc" },
+          },
+          {
+            type: "file",
+            attachment: { id: "att-note", filename: "note.txt", contentType: "text/plain", size: 23, sha256: "def" },
+          },
+        ],
+      }),
+    ]);
+    const user = (messages as unknown as Array<Record<string, any>>)[0];
+    expect(user?.["metadata"]["attachments"]).toEqual([
+      { id: "att-img", attachmentId: "att-img", name: "pixel.png", mime: "image/png", size: 70 },
+      { id: "att-note", attachmentId: "att-note", name: "note.txt", mime: "text/plain", size: 23 },
+    ]);
+    expect(user?.["parts"]).toEqual([{ type: "text", text: "look at these", state: "done" }]);
+  });
+
+  it("keeps an attachment-only user message on screen after a reload", () => {
+    const { messages } = sessionTranscript([
+      event(1, "user/message", {
+        id: "u1",
+        role: "user",
+        content: [
+          {
+            type: "image",
+            attachment: { id: "att-img", filename: "pixel.png", contentType: "image/png", size: 70, sha256: "abc" },
+          },
+        ],
+      }),
+    ]);
+    const user = (messages as unknown as Array<Record<string, any>>)[0];
+    expect(user?.["id"]).toBe("u1");
+    expect(user?.["metadata"]["attachments"]).toEqual([
+      { id: "att-img", attachmentId: "att-img", name: "pixel.png", mime: "image/png", size: 70 },
+    ]);
+  });
+
+  it("shows the attachment projections old message payloads kept", () => {
+    const { messages } = sessionTranscript([
+      event(1, "user/message", {
+        id: "u1",
+        role: "user",
+        content: "old message",
+        attachments: [{ id: "att-old", filename: "old.txt", contentType: "text/plain", size: 3, sha256: "x" }],
+      }),
+    ]);
+    const user = (messages as unknown as Array<Record<string, any>>)[0];
+    expect(user?.["metadata"]["attachments"]).toEqual([
+      { id: "att-old", attachmentId: "att-old", name: "old.txt", mime: "text/plain", size: 3 },
+    ]);
+  });
 });

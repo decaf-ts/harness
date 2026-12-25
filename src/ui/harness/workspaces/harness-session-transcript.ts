@@ -45,6 +45,43 @@ function commandTranscriptMessage(
   };
 }
 
+/** One attachment chip rebuilt from a durable publication of the log. */
+interface TranscriptAttachment {
+  id: string;
+  attachmentId: string;
+  name: string;
+  mime: string;
+  size: number;
+}
+
+function transcriptAttachmentOf(value: unknown): TranscriptAttachment | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const id =
+    typeof record["id"] === "string" && record["id"].length > 0
+      ? record["id"]
+      : undefined;
+  if (!id) return null;
+  const name =
+    typeof record["filename"] === "string" && record["filename"].length > 0
+      ? record["filename"]
+      : typeof record["name"] === "string" && record["name"].length > 0
+        ? record["name"]
+        : "attachment";
+  const mime =
+    typeof record["contentType"] === "string" &&
+    record["contentType"].length > 0
+      ? record["contentType"]
+      : typeof record["mime"] === "string" && record["mime"].length > 0
+        ? record["mime"]
+        : "application/octet-stream";
+  const size =
+    typeof record["size"] === "number" && Number.isFinite(record["size"])
+      ? record["size"]
+      : 0;
+  return { id, attachmentId: id, name, mime, size };
+}
+
 /** Extracts the failure message carried by a failed `turn/end` event payload. */
 function transcriptErrorMessage(payload: Record<string, any>): string {
   const error = payload["error"];
@@ -68,7 +105,9 @@ function transcriptErrorMessage(payload: Record<string, any>): string {
  * message that opened their turn in `metadata.inputId`, empty when the log has none.
  * `pending` is `true` while a turn has no `turn/end`. User rows keep the
  * durable message `payload.id` so a turn's `inputId` matches the reopened message, and `metadata.cancelled`
- * when the message was stopped before its turn began.
+ * when the message was stopped before its turn began. Durable `image` and `file`
+ * attachment blocks — or the attachment projections old payloads kept — become
+ * `metadata.attachments`, so a reopened message shows the same attachments.
  * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
  * @param {HarnessSessionEvent} [live] - the `turn/start` of the turn known to run.
  * @return {{messages: ChatMessages, pending: boolean}} the transcript.
@@ -167,6 +206,7 @@ export function sessionTranscript(
       ? content
       : [{ type: "text", text: content }];
     const parts: Array<Record<string, any>> = [];
+    const attachments: TranscriptAttachment[] = [];
     for (const block of blocks) {
       if (
         (block["type"] === "text" || block["type"] === "reasoning") &&
@@ -191,9 +231,18 @@ export function sessionTranscript(
           turn: open.find(({ start }) => named !== undefined && eventTurnId(start) === named) ?? open.at(-1),
         });
         parts.push(part);
+      } else if (block["type"] === "image" || block["type"] === "file") {
+        const attachment = transcriptAttachmentOf(block["attachment"]);
+        if (attachment) attachments.push(attachment);
       }
     }
-    if (parts.length) {
+    if (role === "user" && attachments.length === 0 && Array.isArray(payload["attachments"])) {
+      for (const entry of payload["attachments"]) {
+        const attachment = transcriptAttachmentOf(entry);
+        if (attachment) attachments.push(attachment);
+      }
+    }
+    if (parts.length || attachments.length) {
       const messageId =
         role === "user" && typeof payload["id"] === "string" && payload["id"].length > 0
           ? payload["id"]
@@ -212,6 +261,7 @@ export function sessionTranscript(
             : {}),
           // A message stopped while it waited has no turn in the log that says so.
           ...(role === "user" && payload["stopped"] === true ? { cancelled: true } : {}),
+          ...(attachments.length ? { attachments } : {}),
         },
       });
     }
