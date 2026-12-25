@@ -168,6 +168,8 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
   readonly streaming = input<boolean>(false);
   /** Whether the message is queued and not yet rendered as final. */
   readonly pending = input<boolean>(false);
+  /** Whether the answer was cut short by a stop and kept as interrupted. */
+  readonly interrupted = input<boolean>(false);
   /** Whether the role/avatar header row is rendered; defaults to the original layout. */
   readonly showMeta = input<boolean>(true);
   /** Whether inline reasoning parts are omitted; defaults to rendering them. */

@@ -9,6 +9,7 @@
   [attr.data-role]="role()"
   [attr.data-pending]="pending() ? 'true' : null"
   [attr.data-streaming]="streaming() ? 'true' : null"
+  [attr.data-interrupted]="interrupted() ? 'true' : null"
   [attr.aria-busy]="pending() || streaming() ? 'true' : null"
 >
   @if (avatar() === "default") {
@@ -219,6 +220,11 @@
       }
       @if (streaming() && !(renderMarkdown() && role() !== 'user')) {
         <span [ngClass]="t.caret" data-slot="caret" aria-hidden="true"></span>
+      }
+      @if (interrupted()) {
+        <span [ngClass]="t.interrupted" data-slot="interrupted">
+          {{ "component.agent.message.interrupted" | translate }}
+        </span>
       }
     </div>
 

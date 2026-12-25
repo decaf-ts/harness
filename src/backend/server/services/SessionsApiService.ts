@@ -1156,6 +1156,21 @@ export class SessionsApiService extends Service {
     ctx: unknown
   ): Promise<void> {
     if (controller.signal.aborted) {
+      try {
+        await this.sessions.append(
+          sessionId,
+          "user/message",
+          { id: message.id, role: "user", content: message.content },
+          ...(ctx ? [ctx as any] : [])
+        );
+      } catch (error: unknown) {
+        this.failures.set(sessionId, asHarnessError(
+          error,
+          `Stopped message could not be stored for session "${sessionId}"`,
+          "SessionAppendError"
+        ).message);
+        log.error(`Stopped message could not be stored for session "${sessionId}"`, error);
+      }
       this.turns.delete(message.id);
       return;
     }

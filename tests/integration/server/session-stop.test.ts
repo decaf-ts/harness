@@ -131,7 +131,7 @@ describe("Stop of a session", () => {
     expect(await stop(id, "second")).toBe(true);
   });
 
-  it("drops an accepted message that has not begun, when nothing runs", async () => {
+  it("keeps an accepted message that has not begun in the log, once, when nothing runs", async () => {
     const id = await open();
     let go!: () => void;
     const gate = new Promise<void>((resolve) => (go = resolve));
@@ -141,7 +141,74 @@ describe("Stop of a session", () => {
     expect(await stop(id)).toBe(true);
     go();
     await api.whenIdle(id);
-    expect(await sessions().history(id)).toEqual([]);
+    const history = await sessions().history(id);
+    expect(history.map((event) => event.type)).toEqual(["user/message"]);
+    expect(history[0]!.payload).toMatchObject({ id: sent.body.messageId, role: "user", content: "never" });
+  });
+
+  it("stores the message once when stopped during the pre-step hook, and sends no request", async () => {
+    const id = await open();
+    let entered!: () => void;
+    const inside = new Promise<void>((resolve) => (entered = resolve));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const detach = (Service.get("harness-event-bus") as EventBus).register(
+      "agent/pre-step",
+      "waterfall",
+      async (payload: any) => {
+        entered();
+        await gate;
+        return payload;
+      }
+    );
+    try {
+      const sent = await postJson<Record<string, any>>(`${baseUrl}/sessions/${id}/messages`, { content: "stopped in pre-step" });
+      expect(sent.status).toBe(201);
+      await inside;
+      expect(await stop(id)).toBe(true);
+      release();
+      await api.whenIdle(id);
+      await waitFor(() => last(id), (status) => status === "cancelled", 10000);
+      const history = await sessions().history(id);
+      expect(history.filter((event) => event.type === "user/message").map((event) => event.payload)).toEqual([
+        { id: sent.body.messageId, role: "user", content: "stopped in pre-step" },
+      ]);
+      expect(history.filter((event) => event.type === "system/message")).toEqual([]);
+      expect(history.filter((event) => event.type === "request/header")).toEqual([]);
+      expect(history.filter((event) => event.type === "assistant/message")).toEqual([]);
+    } finally {
+      detach();
+    }
+  });
+
+  it("keeps every waiting message when the running turn is stopped, storing each once", async () => {
+    const id = await open();
+    callsHold();
+    const first = (await postJson<Record<string, any>>(`${baseUrl}/sessions/${id}/messages`, { content: "first" })).body.messageId as string;
+    await holding(id);
+    llm.enqueue({ text: "second answer", finishReason: "stop" });
+    llm.enqueue({ text: "third answer", finishReason: "stop" });
+    const second = (await postJson<Record<string, any>>(`${baseUrl}/sessions/${id}/messages`, { content: "second" })).body.messageId as string;
+    const third = (await postJson<Record<string, any>>(`${baseUrl}/sessions/${id}/messages`, { content: "third" })).body.messageId as string;
+    expect(await stop(id, first)).toBe(true);
+    await waitFor(async () => {
+      const history = await sessions().history(id);
+      return history.filter((event) => event.type === "turn/end").length;
+    }, (count) => count === 3, 10000);
+    await api.whenIdle(id);
+    const history = await sessions().history(id);
+    const userIds = history
+      .filter((event) => event.type === "user/message")
+      .map((event) => String(event.payload?.id));
+    expect(userIds).toEqual([first, second, third]);
+    expect(history.filter((event) => event.type === "assistant/message")).toHaveLength(3);
+    const replies = history
+      .filter((event) => event.type === "assistant/message")
+      .map((event) => JSON.stringify(event.payload?.message?.content ?? ""));
+    expect(replies.some((content) => content.includes("second answer"))).toBe(true);
+    expect(replies.some((content) => content.includes("third answer"))).toBe(true);
+    expect(history.filter((event) => event.type === "turn/start").map((event) => event.payload?.inputId)).toEqual([first, second, third]);
+    expect(history.filter((event) => event.type === "turn/end").map((event) => event.payload?.status)).toEqual(["cancelled", "done", "done"]);
   });
 
   it("pauses the goal of the session, and no other round begins", async () => {
@@ -159,7 +226,7 @@ describe("Stop of a session", () => {
     expect((await sessions().history(id)).filter((event) => event.type === "turn/start")).toHaveLength(1);
   });
 
-  it("keeps the goal when only a waiting message is dropped", async () => {
+  it("keeps the goal when only a waiting message is stopped, and stores that message", async () => {
     const id = await open();
     await goals().create(id, { objective: "ship it", maxGoalRounds: 5 });
     await run(id);
@@ -174,6 +241,11 @@ describe("Stop of a session", () => {
     go();
     await stop(id);
     await waitFor(async () => sent.body.messageId && !sessions().isTurnRunning(id), Boolean, 10000);
+    await waitFor(
+      async () => (await sessions().history(id)).filter((event) => event.type === "user/message" && event.payload?.id === waiting).length,
+      (count) => count === 1,
+      10000
+    );
   });
 
   it("stops one sub-agent alone, and the conversation with all it started", async () => {

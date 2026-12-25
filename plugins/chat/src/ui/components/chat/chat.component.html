@@ -89,6 +89,7 @@
               [actions]="message.actions ?? []"
               [streaming]="isStreamingMessage(message)"
               [pending]="message.pending ?? false"
+              [interrupted]="message.interrupted ?? false"
               [avatar]="'none'"
               [showMeta]="false"
               [hideReasoning]="true"

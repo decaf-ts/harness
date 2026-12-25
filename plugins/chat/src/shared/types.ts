@@ -266,6 +266,8 @@ export interface AgentChatMessageView {
   inputId?: string;
   /** Whether the user stopped the turn this message opened. */
   cancelled?: boolean;
+  /** Whether the answer was cut short by a stop and kept as interrupted. */
+  interrupted?: boolean;
   /** Which transcript column the message renders in. */
   role: AgentChatRole;
   /** Displayed text content. */
@@ -527,6 +529,8 @@ export interface AgentChatUIMessageMetadata {
   inputId?: string;
   /** Whether the user stopped the turn this message opened. */
   cancelled?: boolean;
+  /** Whether the answer was cut short by a stop and kept as interrupted. */
+  interrupted?: boolean;
   /** Conversation session id. */
   sessionId?: string;
   /** Knowledge-base ids the user selected for the message. */

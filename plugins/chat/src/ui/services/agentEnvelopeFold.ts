@@ -196,6 +196,7 @@ function foldNodeOutput(
     runId: envelope.runId,
     ...(parts.length ? { parts } : {}),
     ...(streaming ? { streaming: true } : {}),
+    ...(payload?.['interrupted'] === true ? { interrupted: true } : {}),
     ...(actions.length ? { actions } : {}),
   };
   const replaceIndex =

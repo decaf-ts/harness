@@ -23,7 +23,7 @@ import type {
   AgentChatSideChannelHandlers,
   AgentChatUIMessage,
 } from '../../shared/types';
-import { AgentChatService } from './AgentChatService';
+import { AgentChatService, agentChatMessagesFromUI } from './AgentChatService';
 import { AgentChatEnvelopeChunkProducer } from './agentEnvelopeChunks';
 
 const RUN_ID = 'run-1';
@@ -942,5 +942,20 @@ describe('AgentChatService', () => {
       stub.runs[1].close();
       await flush();
     });
+  });
+});
+
+describe('agentChatMessagesFromUI interrupted state', () => {
+  it('projects the interrupted metadata onto the assistant view', () => {
+    const views = agentChatMessagesFromUI([
+      {
+        id: 'a1',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'half an answer' }],
+        metadata: { interrupted: true, createdAt: '2026-01-01T00:00:00.000Z' },
+      } as AgentChatUIMessage,
+    ]);
+    expect(views[0]).toMatchObject({ role: 'assistant', content: 'half an answer', interrupted: true });
+    expect(views[0]!.interrupted).toBe(true);
   });
 });

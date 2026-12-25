@@ -484,6 +484,7 @@ export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentCh
       ...(metadata.durableId ? { durableId: metadata.durableId } : {}),
       ...(metadata.inputId !== undefined ? { inputId: metadata.inputId } : {}),
       ...(metadata.cancelled ? { cancelled: true } : {}),
+      ...(metadata.interrupted ? { interrupted: true } : {}),
       role,
       content: role === 'error' ? (errorPart?.data.message ?? '') : text,
       attachments: metadata.attachments ?? [],

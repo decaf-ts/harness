@@ -212,6 +212,10 @@ describe("session turn cancel HTTP route over a RAM adapter", () => {
         (await eventsOf(sessionId))
           .filter((event) => event.type === "user/message")
           .map((event) => String(event.payload?.id));
+      const turned = async (): Promise<string[]> =>
+        (await eventsOf(sessionId))
+          .filter((event) => event.type === "turn/start")
+          .map((event) => String(event.payload?.inputId));
 
       llm.enqueue({ text: "first", finishReason: "stop", delayMs: 10000 });
       const first = await send("first tab");
@@ -229,7 +233,7 @@ describe("session turn cancel HTTP route over a RAM adapter", () => {
       const third = await send("third tab");
       report.assertToBe(true, await cancel(first), "running turn of the message");
       await waitFor(
-        async () => (await started()).length,
+        async () => (await turned()).length,
         (count) => count === 2,
         10000
       );
@@ -237,7 +241,9 @@ describe("session turn cancel HTTP route over a RAM adapter", () => {
       await api.whenIdle(sessionId);
 
       const ids = await started();
-      report.assertToBe(`${first},${third}`, ids.join(), "the dropped message never ran");
+      report.assertToBe(`${first},${queued},${third}`, ids.join(), "every message is stored once, in send order");
+      const turnInputs = await turned();
+      report.assertToBe(`${first},${third}`, turnInputs.join(), "the stopped waiting message never ran");
       const ends = (await eventsOf(sessionId)).filter(
         (event) => event.type === "turn/end"
       );

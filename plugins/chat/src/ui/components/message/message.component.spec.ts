@@ -33,6 +33,7 @@ class FakeTranslateService {
           'component.agent.message.role.system': 'system',
           'component.agent.message.role.error': 'error',
           'component.agent.message.streaming': 'Streaming…',
+          'component.agent.message.interrupted': 'Interrupted',
           'component.agent.message.toolDetails': 'Tool details',
           'component.agent.message.actions': 'Agent actions',
           'component.agent.message.tool.status.failed': 'failed',
@@ -340,6 +341,16 @@ describe('DcfHarnessChatMessageComponent', () => {
     expect(element(fixture).querySelector('[data-slot="streaming"]')?.textContent?.trim()).toBe('Streaming…');
   });
 
+  it('shows an interrupted answer with its state, also without the role header', () => {
+    const fixture = mount({ content: 'half an answer', interrupted: true, showMeta: false });
+    const article = articleOf(fixture);
+    expect(article.getAttribute('data-interrupted')).toBe('true');
+    expect(article.getAttribute('aria-busy')).toBeNull();
+    const state = element(fixture).querySelector('[data-slot="interrupted"]');
+    expect(state?.textContent?.trim()).toBe('Interrupted');
+    expect(element(fixture).textContent).toContain('half an answer');
+  });
+
   it('marks pending messages busy without a streaming caret', () => {
     const fixture = mount({ pending: true, streaming: false });
     const article = articleOf(fixture);
@@ -484,6 +495,7 @@ describe('DcfHarnessChatMessageComponent', () => {
       'actions',
       'streaming',
       'pending',
+      'interrupted',
       'avatar',
       'avatarIcon',
       'roleLabel',

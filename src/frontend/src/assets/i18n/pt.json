@@ -2139,7 +2139,8 @@
         "copy_user": "Copiar mensagem",
         "copy_assistant": "Copiar mensagem como markdown",
         "copied": "Copiado",
-        "yesterday": "Ontem"
+        "yesterday": "Ontem",
+        "interrupted": "Interrompido"
       },
       "messageActions": {
         "label": "Ações da mensagem",

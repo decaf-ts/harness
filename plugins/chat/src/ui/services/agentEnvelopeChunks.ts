@@ -210,6 +210,9 @@ export class AgentChatEnvelopeChunkProducer {
     if (durableId !== undefined) {
       chunks.push({ type: 'message-metadata', messageMetadata: { durableId } });
     }
+    if (payload?.['interrupted'] === true) {
+      chunks.push({ type: 'message-metadata', messageMetadata: { interrupted: true } });
+    }
     chunks.push(...this.structuredObjectChunks(envelope));
     return chunks;
   }

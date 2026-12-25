@@ -204,7 +204,12 @@ export function sessionTranscript(
         id: messageId,
         role,
         parts,
-        metadata: { createdAt: new Date(event.ts).toISOString() },
+        metadata: {
+          createdAt: new Date(event.ts).toISOString(),
+          ...(role === "assistant" && payload["interrupted"] === true
+            ? { interrupted: true }
+            : {}),
+        },
       });
     }
   }

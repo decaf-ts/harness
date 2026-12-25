@@ -27,6 +27,7 @@ chat surface uses for every transcript entry.
 | `timestampMode` | `always` | Meta timestamp visibility: `always`, `hover` (hover/focus reveal), or `never`. |
 | `attachments`, `parts`, `actions` | `[]` | Attachments, ordered typed parts, and action labels. |
 | `streaming`, `pending` | `false` | Busy state, streaming label and caret. |
+| `interrupted` | `false` | Answer cut short by a stop: shows the interrupted state label (`data-slot="interrupted"`, `data-interrupted="true"`). |
 | `avatar` | `default` | Shows or omits the decorative role avatar. |
 | `avatarIcon`, `roleLabel` | `null` | Overrides the icon name or translated role label. |
 | `sessionId` | `''` | GenUI action/provenance scope forwarded to every inline block. |

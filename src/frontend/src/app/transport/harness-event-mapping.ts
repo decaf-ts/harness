@@ -353,6 +353,7 @@ export class HarnessTurnFolder {
       {
         messageId: this.messageId(),
         ...(durableMessageId ? { durableMessageId } : {}),
+        ...(data["interrupted"] === true ? { interrupted: true } : {}),
         response: this.state.text,
         streaming: false,
         parts: this.parts(false, blocks),

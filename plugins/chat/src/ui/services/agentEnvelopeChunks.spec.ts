@@ -517,6 +517,14 @@ describe('AgentChatEnvelopeChunkProducer', () => {
       expect(subject.messageId).toBe(`${RUN_ID}:assistant`);
     });
 
+    it('emits the interrupted state as message metadata', () => {
+      const subject = producer();
+      const chunks = subject.push(output(1, { response: 'half', durableMessageId: 'session-1:8', interrupted: true }));
+
+      expect(chunks).toContainEqual({ type: 'message-metadata', messageMetadata: { durableId: 'session-1:8' } });
+      expect(chunks).toContainEqual({ type: 'message-metadata', messageMetadata: { interrupted: true } });
+    });
+
     it('emits action names as message metadata', () => {
       const subject = producer();
       const chunks = subject.push(

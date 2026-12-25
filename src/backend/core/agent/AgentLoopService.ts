@@ -39,6 +39,7 @@ import type {
   LlmRequest,
   LlmResponse,
   LlmServiceConfig,
+  LlmStreamChunk,
   LlmToolCall,
   LlmUsage,
 } from "../llm/LlmService";
@@ -605,24 +606,50 @@ export class AgentLoopService extends Service {
     if (!sessionId) {
       throw new HarnessError("Agent turn requires a session id");
     }
+    // Whoever starts it, the turn can be stopped from its session, by the id of its input.
+    const inputId =
+      (typeof input === "string" ? undefined : input.message?.id ?? input.id) ??
+      `user-${randomUUID()}`;
     if (options.signal?.aborted) {
       const agent =
         this.agents.get(sessionId) ??
         this.createAgent({ sessionId, model: options.model }, ...args);
+      const content = typeof input === "string" ? input : input.content;
+      if (typeof content !== "string") {
+        throw new HarnessError("Agent input content must be a string");
+      }
+      const message: LlmMessage =
+        typeof input === "string"
+          ? { id: inputId, role: "user", content }
+          : input.message ?? { id: inputId, role: "user", content };
+      const events: SessionEvent[] = [];
+      const existing = await this.sessions
+        .history(sessionId, ...args)
+        .catch(() => [] as SessionEvent[]);
+      let stored = existing.find(
+        (event) =>
+          event.type === "user/message" &&
+          (event.id === message.id || event.payload?.["id"] === message.id)
+      );
+      if (!stored) {
+        stored = await this.sessions.append(
+          sessionId,
+          "user/message",
+          message as unknown as Record<string, any>,
+          ...args
+        );
+      }
+      if (stored) events.push(stored);
       return {
         agent,
         turnId: "",
-        events: [],
+        events,
         usage: zeroUsage(),
         finishReason: "aborted",
         cancelled: true,
         steps: 0,
       };
     }
-    // Whoever starts it, the turn can be stopped from its session, by the id of its input.
-    const inputId =
-      (typeof input === "string" ? undefined : input.message?.id ?? input.id) ??
-      `user-${randomUUID()}`;
     const controller = new AbortController();
     const stop = (): void => controller.abort(options.signal?.reason);
     options.signal?.addEventListener("abort", stop, { once: true });
@@ -705,6 +732,7 @@ export class AgentLoopService extends Service {
     let steps = 0;
     let cancelled = false;
     let inputCommitted = false;
+    let requestPrepared = false;
     let turnStarted = false;
     let turnEnded = false;
     let committedSystem: string | undefined;
@@ -747,6 +775,22 @@ export class AgentLoopService extends Service {
       const event = await append(type, payload);
       await emit(type, withoutProviderReplay(payload), event.ts);
       return event;
+    };
+    let partialBlocks: Array<{ type: "text" | "reasoning"; text: string }> = [];
+    let partialUsage: LlmUsage | undefined;
+    const resetPartial = (): void => {
+      partialBlocks = [];
+      partialUsage = undefined;
+    };
+    const collectPartial = (chunk: LlmStreamChunk): void => {
+      if (chunk.type === "text-delta" || chunk.type === "reasoning-delta") {
+        const kind = chunk.type === "text-delta" ? "text" : "reasoning";
+        const last = partialBlocks.at(-1);
+        if (last?.type === kind) last.text += chunk.text;
+        else partialBlocks.push({ type: kind, text: chunk.text });
+        return;
+      }
+      if (chunk.type === "usage") partialUsage = { ...chunk.usage };
     };
 
     try {
@@ -815,8 +859,14 @@ export class AgentLoopService extends Service {
           request: preStep?.request ?? request,
         };
 
+        if (!inputCommitted) {
+          if (options.signal?.aborted) await append("user/message", entry.message);
+          else await appendAndEmit("user/message", entry.message);
+          inputCommitted = true;
+        }
         if (options.signal?.aborted) {
           cancelled = true;
+          finishReason = "aborted";
           await appendAndEmit("step/end", {
             turnId,
             step,
@@ -826,8 +876,7 @@ export class AgentLoopService extends Service {
           break;
         }
 
-        if (!inputCommitted) {
-          await appendAndEmit("user/message", entry.message);
+        if (!requestPrepared) {
           if (effective.assembly.system) {
             const systemMessage = {
               id: `system-${turnId}`,
@@ -847,7 +896,7 @@ export class AgentLoopService extends Service {
             };
             await appendAndEmit("system/message", systemPayload);
           }
-          inputCommitted = true;
+          requestPrepared = true;
           effective.request = {
             ...effective.request,
             messages: await this.sessions.deriveMessages(sessionId, ...args),
@@ -909,10 +958,12 @@ export class AgentLoopService extends Service {
           }
         };
 
+        resetPartial();
         try {
           const streamed = await this.streamWithFallback(
             request,
             async (chunk) => {
+              collectPartial(chunk);
               await emit("llm/stream", {
                 chunk,
                 turnId,
@@ -927,6 +978,7 @@ export class AgentLoopService extends Service {
             sessionId,
             agent.id,
             recordRequestHeader,
+            resetPartial,
             ...args
           );
           response = streamed.response;
@@ -935,6 +987,44 @@ export class AgentLoopService extends Service {
           if (options.signal?.aborted) {
             cancelled = true;
             finishReason = "aborted";
+            const content = partialBlocks
+              .filter((block) => block.text.trim().length > 0)
+              .map((block) => ({ ...block }));
+            if (content.length > 0) {
+              const reasoning = content
+                .filter((block) => block.type === "reasoning")
+                .map((block) => block.text)
+                .join("");
+              const interruptedMessage: LlmMessage = {
+                id: `assistant-${randomUUID()}`,
+                role: "assistant",
+                content,
+                ...(reasoning ? { reasoningContent: reasoning } : {}),
+              };
+              const attributedProvider =
+                usedSelection && usedSelection.provider !== "custom"
+                  ? usedSelection.provider
+                  : model.provider ??
+                    (selector && selector.ready ? selector.provider : undefined);
+              const attributedModel = usedSelection?.model ?? model.model;
+              await appendAndEmit("assistant/message", {
+                message: interruptedMessage,
+                interrupted: true,
+                finishReason: "aborted",
+                stepId,
+                ...(attributedProvider ? { provider: attributedProvider } : {}),
+                model: attributedModel,
+                agentId: agent.id,
+                runId,
+                sessionId,
+                ...(options.projectId ? { projectId: options.projectId } : {}),
+                ...(options.taskId ? { taskId: options.taskId } : {}),
+                ...(partialUsage ? { usage: partialUsage } : {}),
+              });
+              if (partialUsage) addUsage(usage, partialUsage);
+            } else if (partialUsage) {
+              addUsage(usage, partialUsage);
+            }
             await appendAndEmit("step/end", {
               turnId,
               step,
@@ -1272,6 +1362,7 @@ export class AgentLoopService extends Service {
     sessionId: string,
     agentId: string,
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
+    onAttempt: () => void = () => undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<{ response: LlmResponse; selection?: LlmSelection }> {
     // A mock turn is answered by mock: no routing chain, and never by the
@@ -1287,6 +1378,7 @@ export class AgentLoopService extends Service {
         client = this.mock;
       }
       await recordHeader(primary, request);
+      onAttempt();
       return {
         response: await client.stream(request, onChunk, ...args),
         selection: primary,
@@ -1304,6 +1396,7 @@ export class AgentLoopService extends Service {
     const routing = this.routing;
     if (!routing) {
       await recordHeader(primary, request);
+      onAttempt();
       return {
         response: await direct.stream(request, onChunk, ...args),
         selection: primary,
@@ -1314,6 +1407,7 @@ export class AgentLoopService extends Service {
       chain = routing.chain("primary", { agentId }, primary);
     } catch {
       await recordHeader(primary, request);
+      onAttempt();
       return {
         response: await direct.stream(request, onChunk, ...args),
         selection: primary,
@@ -1322,6 +1416,7 @@ export class AgentLoopService extends Service {
     if (chain.length <= 1) {
       const scoped: LlmRequest = { ...request, model: primary.model };
       await recordHeader(primary, scoped);
+      onAttempt();
       return {
         response: await direct.stream(scoped, onChunk, ...args),
         selection: primary,
@@ -1341,6 +1436,7 @@ export class AgentLoopService extends Service {
             llm,
             selection,
             recordHeader,
+            onAttempt,
             ...args
           ),
       },
@@ -1355,6 +1451,7 @@ export class AgentLoopService extends Service {
     llm: LlmServiceLike,
     selection: LlmSelection,
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
+    onAttempt: () => void,
     ...args: MaybeContextualArg<any>
   ): Promise<LlmResponse> {
     const scoped: LlmRequest = { ...request, model: selection.model };
@@ -1372,6 +1469,7 @@ export class AgentLoopService extends Service {
       }
     }
     await recordHeader(selection, scoped);
+    onAttempt();
     return llm.stream(scoped, onChunk, ...args);
   }
 

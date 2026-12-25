@@ -2234,7 +2234,8 @@
         "copy_user": "Copy message",
         "copy_assistant": "Copy message as markdown",
         "copied": "Copied",
-        "yesterday": "Yesterday"
+        "yesterday": "Yesterday",
+        "interrupted": "Interrupted"
       },
       "messageActions": {
         "label": "Message actions",

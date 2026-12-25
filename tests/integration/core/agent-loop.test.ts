@@ -407,7 +407,7 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
 
       const report = newReport();
       report.assertToEqual(
-        ["turn/start", "step/start", "step/end", "turn/end"],
+        ["turn/start", "step/start", "user/message", "step/end", "turn/end"],
         result.events.map((event) => event.type),
         "cancelled event sequence"
       );
@@ -420,13 +420,17 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
       report.assertToBe(0, echo.calls.length, "no tool execution");
 
       const history = await sessions.history(sessionId);
+      report.assertToEqual(
+        ["cancel me"],
+        history
+          .filter((event) => event.type === "user/message")
+          .map((event) => event.payload?.content),
+        "the stopped message is stored once"
+      );
       report.assertToBe(
         0,
-        history.filter(
-          (event) =>
-            event.type === "user/message" || event.type === "system/message"
-        ).length,
-        "no committed input events"
+        history.filter((event) => event.type === "system/message").length,
+        "no system message before a request"
       );
 
       const stepEnd = result.events.find(

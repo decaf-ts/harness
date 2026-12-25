@@ -25,6 +25,7 @@ import type { AgentChatRole, AgentChatToolPartStatus } from '../../../shared/typ
  * @property {string} role - Role label classes (uppercase tracking, muted).
  * @property {string} time - Timestamp classes (muted small text).
  * @property {string} streaming - Streaming label classes (success accent).
+ * @property {string} interrupted - Interrupted answer label classes (warning accent).
  * @property {string} content - Content stack classes.
  * @property {string} text - Text paragraph classes (preserved whitespace).
  * @property {string} textUser - Extra user-role text paragraph classes; empty keeps `text` (preserved whitespace).
@@ -75,6 +76,7 @@ export interface IChatMessageTheme {
   readonly role: string;
   readonly time: string;
   readonly streaming: string;
+  readonly interrupted: string;
   readonly content: string;
   readonly text: string;
   readonly textUser: string;
@@ -128,6 +130,7 @@ export const chatMessageTheme = {
   role: 'text-[length:calc(var(--dcf-font-size)*10.88/14)] uppercase tracking-widest text-[var(--dcf-harness-fg-muted)]',
   time: 'text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-fg-muted)]',
   streaming: 'text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-color-text-success)]',
+  interrupted: 'text-[length:calc(var(--dcf-font-size)*10.56/14)] text-[var(--dcf-harness-color-text-warning)]',
   content: 'flex min-w-0 flex-col gap-1',
   text: 'm-0 whitespace-pre-wrap break-words text-sm leading-[calc(var(--dcf-font-size)*24/14)]',
   textUser: '',
