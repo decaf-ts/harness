@@ -190,7 +190,7 @@ function draftFromSessionEvent(value: unknown): InboxDraft | undefined {
         occurredAt: typeof event.ts === "number" ? event.ts : Date.now(),
       };
     }
-    if (finishReason === "max-tokens") {
+    if (finishReason === "max-tokens" || finishReason === "max-steps") {
       return {
         kind: "turn/max-tokens",
         title: "Turn stopped at the token limit",

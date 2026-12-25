@@ -23,7 +23,7 @@ Items are retained up to a configurable cap.
   `GET /inbox/:id` (one item), `POST /inbox/read-all`,
   `POST /inbox/:id/read`, and `POST /inbox/:id/unread`.
 - **Event projection** `InboxProjectionService` — subscribes to
-  `session/event` (questions, approvals, cancelled or token-limited turns),
+  `session/event` (questions, approvals, cancelled, token-limited or step-limited turns),
   `workflow/run`, and `team/task/change`.
 
 The live `GET /plugins/:id/detail` catalogue lists the exact contribution ids

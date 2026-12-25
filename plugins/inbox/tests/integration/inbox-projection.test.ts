@@ -391,6 +391,25 @@ describe("inbox projection: session attention events", () => {
     expect(maxTokens?.category).toBe("session");
   });
 
+  it("warns about a turn cut by the step limit", async () => {
+    await bus.dispatch(SESSION_CHANNEL, {
+      type: "turn/end",
+      sessionId: "session-1",
+      ts: 2_200,
+      payload: { finishReason: "max-steps" },
+    });
+
+    const items = await inbox.list();
+    const maxSteps = items.find((item) => item.kind === "turn/max-tokens");
+
+    expect(maxSteps).toMatchObject({
+      kind: "turn/max-tokens",
+      severity: "warning",
+      category: "session",
+      sessionId: "session-1",
+    });
+  });
+
   it("ignores unrelated session events", async () => {
     await bus.dispatch(SESSION_CHANNEL, {
       type: "turn/end",

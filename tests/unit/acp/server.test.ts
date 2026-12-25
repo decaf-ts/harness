@@ -40,6 +40,7 @@ interface Notification {
 interface FakeState {
   closeCount: number;
   runTurnCalls: number;
+  finishReason: string;
   selected: Array<{ provider?: string; model?: string }>;
   cancelledTurns: Array<{ sessionId: string; reason: unknown }>;
   pausedGoals: Array<{
@@ -81,6 +82,7 @@ function fakeRuntime(): FakeRuntime {
   const state: FakeState = {
     closeCount: 0,
     runTurnCalls: 0,
+    finishReason: "stop",
     selected: [],
     cancelledTurns: [],
     pausedGoals: [],
@@ -126,7 +128,7 @@ function fakeRuntime(): FakeRuntime {
         options.onChunk?.({ type: "text-delta", text: prompt });
         return {
           turnId: "turn-1",
-          finishReason: "stop",
+          finishReason: state.finishReason,
           cancelled: false,
           response: {
             message: {
@@ -561,6 +563,37 @@ describe("ACP JSON-RPC server protocol (unit)", () => {
           ],
           fake.state.pausedGoals,
           "close pauses the active goal"
+        );
+      } finally {
+        link.close();
+      }
+      await submitReport(reporter, report, { status: 200, data: { ok: true } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 5 - a prompt cut by the step limit reports max_turn_requests",
+    async () => {
+      const report = newReport();
+      const fake = fakeRuntime();
+      fake.state.finishReason = "max-steps";
+      const link = connect(fake.runtime);
+      try {
+        await link.clientTransport.request("initialize", {
+          protocolVersion: 1,
+        });
+        const session = (await link.clientTransport.request("session/new", {
+          cwd: process.cwd(),
+          mcpServers: [],
+        })) as Record<string, any>;
+        const prompt = (await link.clientTransport.request("session/prompt", {
+          sessionId: session.sessionId,
+          prompt: [{ type: "text", text: "keep going" }],
+        })) as Record<string, any>;
+        report.assertToBe(
+          "max_turn_requests",
+          prompt.stopReason,
+          "step limit maps to the ACP max_turn_requests stop reason"
         );
       } finally {
         link.close();

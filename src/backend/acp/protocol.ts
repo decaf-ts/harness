@@ -243,6 +243,8 @@ export function toAcpStopReason(
   switch (finishReason) {
     case "max-tokens":
       return "max_tokens";
+    case "max-steps":
+      return "max_turn_requests";
     case "content-filter":
       return "refusal";
     default:
