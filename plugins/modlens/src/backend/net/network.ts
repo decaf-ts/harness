@@ -1,5 +1,6 @@
 import * as dns from "node:dns/promises";
 import { isIP } from "node:net";
+import { isBlockedAddress } from "@decaf-ts/integrations/web";
 import {
   ModlensBlockedTargetError,
   ModlensImageError,
@@ -84,9 +85,12 @@ export function isBlockedHostname(hostname: string): boolean {
 
 /**
  * @description Test whether an IP literal is private or reserved
- * @summary Handles IPv4 private/reserved ranges and IPv6 loopback, unique-local,
- * link-local, multicast, documentation and v4-mapped ranges. Unparseable values
- * are treated as private so they cannot bypass the guard.
+ * @summary Delegates to the shared egress policy (`isBlockedAddress` of
+ * `@decaf-ts/integrations/web`), which covers IPv4 private/reserved ranges,
+ * IPv6 loopback, unique-local, link-local, multicast, documentation,
+ * site-local, v4-mapped and IPv4 addresses embedded in transition formats
+ * (NAT64, IPv4-compatible, 6to4, Teredo, ISATAP). Unparseable values are
+ * treated as private so they cannot bypass the guard.
  * @param {string} ipAddress - IP literal to test.
  * @returns {boolean} `true` when the address must not be contacted.
  * @function isPrivateIpAddress
@@ -94,11 +98,7 @@ export function isBlockedHostname(hostname: string): boolean {
  * @memberOf module:harness-modlens
  */
 export function isPrivateIpAddress(ipAddress: string): boolean {
-  const normalized = ipAddress.trim().toLowerCase();
-  const family = isIP(normalized);
-  if (family === 4) return isPrivateIPv4(normalized);
-  if (family === 6) return isPrivateIPv6(normalized);
-  return true;
+  return isBlockedAddress(ipAddress);
 }
 
 /**
@@ -167,149 +167,4 @@ function stripIpv6Brackets(hostname: string): string {
     return hostname.slice(1, -1);
   }
   return hostname;
-}
-
-function isPrivateIPv4(ipAddress: string): boolean {
-  const octets = ipAddress
-    .split(".")
-    .map((part) => Number.parseInt(part, 10));
-  if (
-    octets.length !== 4 ||
-    octets.some(
-      (value) => !Number.isFinite(value) || value < 0 || value > 255
-    )
-  ) {
-    return true;
-  }
-
-  const value =
-    octets[0] * 256 ** 3 +
-    octets[1] * 256 ** 2 +
-    octets[2] * 256 +
-    octets[3];
-
-  return (
-    inRange(value, "0.0.0.0", "0.255.255.255") ||
-    inRange(value, "10.0.0.0", "10.255.255.255") ||
-    inRange(value, "100.64.0.0", "100.127.255.255") ||
-    inRange(value, "127.0.0.0", "127.255.255.255") ||
-    inRange(value, "169.254.0.0", "169.254.255.255") ||
-    inRange(value, "172.16.0.0", "172.31.255.255") ||
-    inRange(value, "192.0.0.0", "192.0.0.255") ||
-    inRange(value, "192.168.0.0", "192.168.255.255") ||
-    inRange(value, "198.18.0.0", "198.19.255.255") ||
-    inRange(value, "224.0.0.0", "255.255.255.255")
-  );
-}
-
-function inRange(value: number, start: string, end: string): boolean {
-  return value >= ipv4ToNumber(start) && value <= ipv4ToNumber(end);
-}
-
-function ipv4ToNumber(ipAddress: string): number {
-  const octets = ipAddress
-    .split(".")
-    .map((part) => Number.parseInt(part, 10));
-  return octets[0] * 256 ** 3 + octets[1] * 256 ** 2 + octets[2] * 256 + octets[3];
-}
-
-function isPrivateIPv6(ipAddress: string): boolean {
-  const groups = expandIpv6(ipAddress);
-  if (groups !== null && hasMappedV4Prefix(groups)) {
-    const mapped = [
-      groups[6] >> 8,
-      groups[6] & 0xff,
-      groups[7] >> 8,
-      groups[7] & 0xff,
-    ].join(".");
-    return isPrivateIPv4(mapped);
-  }
-
-  const normalized = ipAddress.split("%")[0];
-  const mapped = extractMappedIpv4(normalized);
-  if (mapped && isPrivateIPv4(mapped)) {
-    return true;
-  }
-
-  const value = ipv6ToBigInt(normalized);
-  if (value === null) {
-    return true;
-  }
-
-  return (
-    inIpv6Range(value, "::", 128) ||
-    inIpv6Range(value, "::1", 128) ||
-    inIpv6Range(value, "fc00::", 7) ||
-    inIpv6Range(value, "fe80::", 10) ||
-    inIpv6Range(value, "ff00::", 8) ||
-    inIpv6Range(value, "2001:db8::", 32)
-  );
-}
-
-function hasMappedV4Prefix(groups: number[]): boolean {
-  return (
-    groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff
-  );
-}
-
-function extractMappedIpv4(ipAddress: string): string | null {
-  const lower = ipAddress.toLowerCase();
-  const marker = "::ffff:";
-  if (!lower.startsWith(marker)) return null;
-  const candidate = lower.slice(marker.length);
-  return isIP(candidate) === 4 ? candidate : null;
-}
-
-function inIpv6Range(
-  value: bigint,
-  start: string,
-  prefixLength: number
-): boolean {
-  const startValue = ipv6ToBigInt(start);
-  if (startValue === null) return false;
-
-  const mask =
-    prefixLength === 0
-      ? 0n
-      : ((1n << BigInt(prefixLength)) - 1n) << BigInt(128 - prefixLength);
-  return (value & mask) === (startValue & mask);
-}
-
-function ipv6ToBigInt(ipAddress: string): bigint | null {
-  const expanded = expandIpv6(ipAddress);
-  if (!expanded) return null;
-  return expanded.reduce((acc, group) => (acc << 16n) + BigInt(group), 0n);
-}
-
-function expandIpv6(ipAddress: string): number[] | null {
-  const value = ipAddress.toLowerCase();
-  if (value.includes("::")) {
-    const [left, right] = value.split("::");
-    const leftGroups = left ? left.split(":").filter(Boolean) : [];
-    const rightGroups = right ? right.split(":").filter(Boolean) : [];
-
-    if (leftGroups.length + rightGroups.length > 8) return null;
-
-    const middle = new Array(
-      8 - leftGroups.length - rightGroups.length
-    ).fill("0");
-    return parseIpv6Groups([...leftGroups, ...middle, ...rightGroups]);
-  }
-
-  return parseIpv6Groups(value.split(":"));
-}
-
-function parseIpv6Groups(groups: string[]): number[] | null {
-  if (groups.length !== 8) return null;
-  const parsed = groups.map((group) =>
-    Number.parseInt(group || "0", 16)
-  );
-  if (
-    parsed.some(
-      (value) => !Number.isFinite(value) || value < 0 || value > 0xffff
-    )
-  ) {
-    return null;
-  }
-  return parsed;
 }
