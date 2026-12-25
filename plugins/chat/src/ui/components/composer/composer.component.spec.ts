@@ -611,6 +611,16 @@ describe('DcfHarnessChatComposerComponent', () => {
   });
 
   describe('@path integration', () => {
+    it('imports the mention helpers from the files utils, not the files entry', () => {
+      const source = readFileSync(
+        join(process.cwd(), '../../plugins/chat/src/ui/components/composer/composer.component.ts'),
+        'utf8'
+      );
+
+      expect(source).not.toMatch(/from\s+['"]@harness\/files['"]/);
+      expect(source).toMatch(/from\s+['"][^'"]*src\/ui\/files\/utils['"]/);
+    });
+
     it('does not emit @ queries unless the host enables the picker', () => {
       const fixture = mount();
       const queries: (string | null)[] = [];

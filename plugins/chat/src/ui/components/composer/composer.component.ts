@@ -35,7 +35,7 @@ import type {
   IChatComposerMentionTheme,
   IChatComposerTheme,
 } from './theme';
-import { mentionToken } from '@harness/files';
+import { mentionToken } from '../../../../../../src/ui/files/utils';
 import { draftSegments, knownPathMap, scanDraftMentions } from '../../helpers/draft-mentions';
 import type { DraftMention, DraftSegment, KnownDraftPath } from '../../helpers/draft-mentions';
 
