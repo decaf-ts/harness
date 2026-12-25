@@ -10,6 +10,10 @@
  */
 
 const fixtureId = process.env.MCP_FIXTURE_ID || "fixture";
+const envFile = process.env.MCP_FIXTURE_ENV_FILE;
+if (envFile) {
+  require("node:fs").writeFileSync(envFile, JSON.stringify(process.env));
+}
 
 const TOOL_DESCRIPTORS = [
   {

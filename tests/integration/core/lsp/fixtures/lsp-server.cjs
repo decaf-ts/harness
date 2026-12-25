@@ -12,9 +12,13 @@ const { pathToFileURL } = require("node:url");
 
 const pidFile = process.env.LSP_FIXTURE_PID_FILE;
 const exitFile = process.env.LSP_FIXTURE_EXIT_FILE;
+const envFile = process.env.LSP_FIXTURE_ENV_FILE;
 
 if (pidFile) {
   require("node:fs").writeFileSync(pidFile, String(process.pid));
+}
+if (envFile) {
+  require("node:fs").writeFileSync(envFile, JSON.stringify(process.env));
 }
 
 function record(file, value) {

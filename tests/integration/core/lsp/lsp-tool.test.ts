@@ -61,6 +61,8 @@ describe("lsp tool through the real ToolRegistry pipeline", () => {
   let workspaceRoot: string;
   let pidFile: string;
   let exitFile: string;
+  let envFile: string;
+  const savedEnv = new Map<string, string | undefined>();
   let sessions: SessionLogService;
   let registry: ToolRegistry;
   let bundle: ReturnType<typeof registerLspBundle>;
@@ -77,6 +79,15 @@ describe("lsp tool through the real ToolRegistry pipeline", () => {
     );
     pidFile = join(base, "fixture.pid");
     exitFile = join(base, "fixture.exit");
+    envFile = join(base, "fixture.env.json");
+    for (const [name, value] of [
+      ["FAKE_API_KEY", "fake-provider-key"],
+      ["DATABASE_URL", "postgres://user:fake@db/app"],
+      ["HARNESS__X", "fake-internal"],
+    ] as const) {
+      savedEnv.set(name, process.env[name]);
+      process.env[name] = value;
+    }
 
     sessions = new SessionLogService();
     await sessions.initialize({
@@ -104,6 +115,8 @@ describe("lsp tool through the real ToolRegistry pipeline", () => {
       env: {
         LSP_FIXTURE_PID_FILE: pidFile,
         LSP_FIXTURE_EXIT_FILE: exitFile,
+        LSP_FIXTURE_ENV_FILE: envFile,
+        LSP_EXPLICIT_TOKEN: "lsp-config-token",
       },
     };
 
@@ -128,6 +141,11 @@ describe("lsp tool through the real ToolRegistry pipeline", () => {
       await forceKill(pid);
     }
     if (base) await rm(base, { recursive: true, force: true });
+    for (const [name, value] of savedEnv) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    savedEnv.clear();
   });
 
   it("bundle.dispose terminates the spawned LSP process", async () => {
@@ -153,6 +171,29 @@ describe("lsp tool through the real ToolRegistry pipeline", () => {
 
     expect(await waitForPidGone(pid as number, 5_000)).toBe(true);
     expect(isAlive(pid as number)).toBe(false);
+  });
+
+  it("starts the LSP server with the filtered environment and its configured entries", async () => {
+    const [result] = await registry.execute(sessionId, [
+      {
+        id: "lsp-env",
+        name: "lsp",
+        args: {
+          operation: "goToDefinition",
+          file_path: "subject.ts",
+          line: 1,
+          character: 1,
+        },
+      },
+    ]);
+    expect(result.isError).toBe(false);
+    const seen = JSON.parse(await readFile(envFile, "utf8")) as Record<string, string>;
+    expect(seen.FAKE_API_KEY).toBeUndefined();
+    expect(seen.HARNESS__X).toBeUndefined();
+    expect(seen.DATABASE_URL).toBe("postgres://user:fake@db/app");
+    expect(seen.PATH).toBeTruthy();
+    expect(seen.HOME).toBeTruthy();
+    expect(seen.LSP_EXPLICIT_TOKEN).toBe("lsp-config-token");
   });
 
   it("returns rendered one-based locations for goToDefinition", async () => {

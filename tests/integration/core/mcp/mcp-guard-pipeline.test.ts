@@ -1,5 +1,8 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
@@ -7,6 +10,7 @@ import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   McpToolBridge,
   loadPackagedMcpModule,
+  registerMcpBundle,
   type McpManagerLike,
   type McpModuleLike,
 } from "../../../../src/backend/core/tools/McpToolBridge";
@@ -96,6 +100,55 @@ describe("MCP tool bridge across the ToolRegistry guard pipeline", () => {
     expect(events).toHaveLength(1);
     expect((events[0].payload as any).result.isError).toBe(false);
     expect((events[0].payload as any).result.content).toContain("hello");
+  });
+
+  it("starts a configured stdio MCP server with the filtered environment and its configured entries", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "harness-mcp-env-"));
+    const envFile = path.join(dir, "env.json");
+    const saved = {
+      FAKE_API_KEY: process.env.FAKE_API_KEY,
+      DATABASE_URL: process.env.DATABASE_URL,
+      HARNESS__X: process.env.HARNESS__X,
+    };
+    process.env.FAKE_API_KEY = "fake-provider-key";
+    process.env.DATABASE_URL = "postgres://user:fake@db/app";
+    process.env.HARNESS__X = "fake-internal";
+    const bundle = registerMcpBundle(registry, {
+      configs: [
+        {
+          transport: "stdio",
+          serverName: "env",
+          command: process.execPath,
+          args: [FIXTURE],
+          env: {
+            MCP_FIXTURE_ID: "env",
+            MCP_FIXTURE_ENV_FILE: envFile,
+            MCP_EXPLICIT_TOKEN: "mcp-config-token",
+          },
+          startupTimeoutMs: 15_000,
+        },
+      ],
+      loader: loadPackagedMcpModule,
+    });
+    try {
+      await bundle.ready;
+      expect(bundle.lastError()).toBeUndefined();
+      const seen = JSON.parse(await readFile(envFile, "utf8")) as Record<string, string>;
+      expect(seen.FAKE_API_KEY).toBeUndefined();
+      expect(seen.HARNESS__X).toBeUndefined();
+      expect(seen.DATABASE_URL).toBe("postgres://user:fake@db/app");
+      expect(seen.PATH).toBeTruthy();
+      expect(seen.HOME).toBeTruthy();
+      expect(seen.MCP_EXPLICIT_TOKEN).toBe("mcp-config-token");
+      expect(readFileSync(envFile, "utf8")).toContain("MCP_EXPLICIT_TOKEN");
+    } finally {
+      bundle.dispose();
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("never guard denies the MCP tool with APPROVAL_REJECTED", async () => {

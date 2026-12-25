@@ -1,4 +1,5 @@
 import { HarnessError } from "../../../shared/errors";
+import { childEnvironment, isolatedEnvironment } from "./childEnvironment";
 import {
   Tool,
   type JsonSchema,
@@ -104,6 +105,10 @@ export interface McpManagerLike {
  */
 export interface McpModuleLike {
   McpManager: new (options?: Record<string, unknown>) => McpManagerLike;
+  defaultTransportFactory?: (
+    config: McpServerConfigLike,
+    options: Record<string, unknown>
+  ) => unknown;
 }
 
 /**
@@ -144,7 +149,16 @@ export async function loadPackagedMcpModule(): Promise<McpModuleLike> {
       500
     );
   }
-  return { McpManager: Constructor as McpModuleLike["McpManager"] };
+  const factory = module.defaultTransportFactory;
+  return {
+    McpManager: Constructor as McpModuleLike["McpManager"],
+    ...(typeof factory === "function"
+      ? {
+          defaultTransportFactory:
+            factory as NonNullable<McpModuleLike["defaultTransportFactory"]>,
+        }
+      : {}),
+  };
 }
 
 /**
@@ -420,9 +434,32 @@ export function registerMcpBundle(
       options.configs ?? parseMcpServerConfigs(options.env ?? process.env);
     if (configs.length === 0) return;
     const module = await (options.loader ?? loadPackagedMcpModule)();
-    const manager = new module.McpManager(
-      options.resolver ? { resolver: options.resolver } : {}
-    );
+    const baseFactory = module.defaultTransportFactory;
+    const managerOptions: Record<string, unknown> = {
+      ...(options.resolver ? { resolver: options.resolver } : {}),
+      ...(typeof baseFactory === "function"
+        ? {
+            transportFactory: (
+              config: McpServerConfigLike,
+              transportOptions: Record<string, unknown>
+            ) => {
+              if (config?.transport !== "stdio") {
+                return baseFactory(config, transportOptions);
+              }
+              const env = isolatedEnvironment(
+                childEnvironment(
+                  ((config as Record<string, any>).env ?? {}) as NodeJS.ProcessEnv
+                )
+              );
+              return baseFactory(
+                { ...config, env: env as Record<string, string> },
+                transportOptions
+              );
+            },
+          }
+        : {}),
+    };
+    const manager = new module.McpManager(managerOptions);
     if (disposed) {
       if (typeof manager.dispose === "function") await manager.dispose();
       return;

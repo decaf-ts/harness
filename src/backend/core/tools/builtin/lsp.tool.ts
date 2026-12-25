@@ -1,4 +1,5 @@
 import { HarnessError } from "../../../../shared/errors";
+import { childEnvironment, isolatedEnvironment } from "../childEnvironment";
 import {
   Tool,
   type JsonSchema,
@@ -483,7 +484,13 @@ export function registerLspBundle(
     const releases: Array<() => void> = [];
     try {
       for (const config of configs) {
-        const provider = new module.LspStdioProvider(config);
+        const isolatedConfig = {
+          ...config,
+          env: isolatedEnvironment(
+            childEnvironment((config.env ?? {}) as NodeJS.ProcessEnv)
+          ) as Record<string, string>,
+        };
+        const provider = new module.LspStdioProvider(isolatedConfig);
         releases.push(service.registerProvider(provider));
       }
     } catch (error: unknown) {
