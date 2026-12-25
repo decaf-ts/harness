@@ -139,9 +139,10 @@ describe("the profiles of a CLI", () => {
     signIn(second, "work@example.test");
     const listed = await profiles().list("claude");
     expect(listed.find(({ id }) => id === first)?.signedIn).toBe(true);
+    // Set the default while both are still signed in, so the last stored row of the first says so.
+    await makeDefault(second);
     rmSync(join(folder(first), "fake-login.json"));
 
-    await makeDefault(second);
     const use = await profiles().use("claude", "one");
     expect(use.profile).toBe(second);
     use.release();
