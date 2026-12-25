@@ -86,6 +86,8 @@ export interface IBrowserLaunchOptions {
   readonly blockPopups?: boolean;
   /** Longest time to wait for the browser to start, in ms. */
   readonly timeoutMs?: number;
+  /** Complete environment of the browser process, when the caller has one. */
+  readonly env?: NodeJS.ProcessEnv;
 }
 
 /** Library that starts Chromium. */

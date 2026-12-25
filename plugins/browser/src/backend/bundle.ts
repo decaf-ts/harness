@@ -37,6 +37,13 @@ export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus
   readonly sessions: IBrowserSessionHistory;
   /** The installed plugin package. */
   readonly plugin: { readonly directory: string };
+  /** Host command environment builder (capability services). */
+  readonly commandEnvironment?: {
+    readonly childEnvironment: (
+      overrides?: Record<string, string | undefined>,
+      options?: Record<string, unknown>
+    ) => Record<string, string | undefined>;
+  };
   registerModel(model: unknown, options?: { always?: boolean }): () => void;
   registerController?(controller: unknown, options?: { always?: boolean }): () => void;
   effect(disposer: () => void | Promise<void>, options?: { label?: string; group?: string }): void;
@@ -112,7 +119,13 @@ export async function activateBrowser(
   const recall = Service.get<BrowserRecallService>("harness-browser-recall");
   const views = Service.get<BrowserViewRegistryService>("harness-browser-views");
   const install = Service.get<BrowserInstallService>("harness-browser-install");
-  const driver = options.driver ?? new PlaywrightDriver();
+  const driver =
+    options.driver ??
+    new PlaywrightDriver(
+      ctx.commandEnvironment
+        ? () => ctx.commandEnvironment!.childEnvironment() as NodeJS.ProcessEnv
+        : undefined
+    );
   const probe = options.probe ?? new ChromeProbe(driver);
 
   settings.configure({ dataDir: config.dataDir, ...(options.settingsStore ? { store: options.settingsStore } : {}) });
