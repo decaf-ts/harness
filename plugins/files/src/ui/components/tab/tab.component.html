@@ -154,16 +154,6 @@
         <input #filePicker type="file" multiple hidden data-testid="workspace-files-picker" (change)="handlePicked($event)" />
         <input #folderPicker type="file" webkitdirectory hidden (change)="handlePicked($event)" />
       }
-      @if (openWithAvailable() && workspaceId()) {
-        <ngx-decaf-harness-open-with-button
-          [workspaceId]="workspaceId() ?? ''"
-          [workspacePath]="workspacePath()"
-          [defaultEditor]="defaultEditor()"
-          [apiBaseUrl]="apiBaseUrl"
-          [apiToken]="apiTokenValue"
-          data-testid="workspace-files-opener"
-        />
-      }
     </div>
   </header>
   }

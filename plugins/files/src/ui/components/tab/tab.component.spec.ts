@@ -9,10 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import {
-  HARNESS_UI_API_BASE,
-  HARNESS_UI_API_TOKEN,
-} from "@harness/ui";
 import type {
   IWorkspaceFilesTransport,
   WorkspaceFilesListEntry,
@@ -289,8 +285,6 @@ function configureTestBed(
     imports: [HarnessWorkspaceFilesTab],
     providers: [
       provideRouter([]),
-      { provide: HARNESS_UI_API_BASE, useValue: "http://harness.test" },
-      { provide: HARNESS_UI_API_TOKEN, useValue: () => undefined },
       { provide: WORKSPACE_FILES_TRANSPORT, useValue: fake },
       {
         provide: WORKSPACE_FILES_EXTRAS,
@@ -815,7 +809,8 @@ describe("HarnessWorkspaceFilesTab header, reload and live refresh", () => {
     ].map((mark) => html.indexOf(mark));
     expect(order.every((index) => index > -1)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(rootOf(fixture).querySelector("ngx-decaf-harness-open-with-button")).not.toBeNull();
+    expect(rootOf(fixture).querySelector("ngx-decaf-harness-open-with-button")).toBeNull();
+    expect(byTestId(fixture, "workspace-files-opener")).toBeNull();
     fixture.destroy();
   });
 
@@ -1396,6 +1391,26 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     expect(byTestId(fixture, "workspace-files-alert")?.textContent).toContain("no opener");
     await clickIn(fixture, "workspace-files-alert-close");
     expect(byTestId(fixture, "workspace-files-alert")).toBeNull();
+    fixture.destroy();
+  });
+
+  it("C62 the root menu Open with lists and launches every application on the root", async () => {
+    const fixture = await openMount();
+    await openRootMenu(fixture);
+    await pick(fixture, "open-with");
+    expect(
+      Array.from(
+        allByTestId(fixture, "workspace-files-menu")[0].querySelectorAll<HTMLElement>(
+          '[data-testid^="workspace-files-app-"]'
+        )
+      ).map((row) => row.getAttribute("data-testid"))
+    ).toEqual(["workspace-files-app-code", "workspace-files-app-files"]);
+    await clickIn(fixture, "workspace-files-app-code");
+    expect(transport.launch).toHaveBeenCalledWith("w1", "code", ".");
+    await openRootMenu(fixture);
+    await pick(fixture, "open-with");
+    await clickIn(fixture, "workspace-files-pin-files");
+    expect(transport.saveSetting).toHaveBeenCalledWith({ field: "pinnedApps", value: ["files"] });
     fixture.destroy();
   });
 

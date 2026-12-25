@@ -6,7 +6,7 @@
  * (core list route when the plugin is off), opens a folder once it is listed,
  * remembers the folders open below a closed one, and sorts by name or type with
  * folders first. The header keeps the search field on screen with the hidden
- * entries, rules and sort controls, refresh and the open-with split button;
+ * entries, rules, sort, refresh and upload controls;
  * search covers the whole workspace with exclusions, `.gitignore` respect and
  * match highlights; reachable folders follow the change stream and are listed
  * again when the window gets the focus. With the optional tabs host, `openInPlace`
@@ -53,10 +53,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
-  HARNESS_UI_API_BASE,
-  HARNESS_UI_API_TOKEN,
   HarnessFilePreviewComponent,
-  OpenWithButtonComponent,
   filePreviewKind,
   harnessErrorMessage,
 } from "@harness/ui";
@@ -240,7 +237,6 @@ function ignoreAbort(error: unknown): string {
     DcfHarnessFileEditorComponent,
     DcfHarnessFileFrameComponent,
     HarnessFilePreviewComponent,
-    OpenWithButtonComponent,
   ],
   templateUrl: "./tab.component.html",
   styleUrl: "./tab.component.scss",
@@ -287,11 +283,6 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     readonly initial: string;
     readonly errorKey: string | null;
   } | null>(null);
-  protected readonly apiBaseUrl =
-    inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
-  protected readonly apiTokenValue = inject(HARNESS_UI_API_TOKEN, {
-    optional: true,
-  })?.();
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -309,7 +300,11 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   readonly workspaceId = input<string | null>(null);
   /** Absolute root path of the workspace; the root row carries it as its tooltip and copy path uses it. */
   readonly workspacePath = input("");
-  /** Discovered default editor id of the workspace, or `null`. */
+  /**
+   * Discovered default editor id of the workspace, or `null`. Kept for the
+   * right-panel host binding; the context menu lists every discovered
+   * application, the default editor included.
+   */
   readonly defaultEditor = input<string | null>(null);
   /** Sequence requesting the search field to open and take focus. */
   readonly focusRequest = input<number | string | null>(null);
