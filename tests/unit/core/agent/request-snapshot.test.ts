@@ -6,7 +6,7 @@ import {
   buildRequestHeaderPayload,
 } from "../../../../src/backend/core/agent/requestSnapshot";
 import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -395,4 +395,33 @@ describe("request/header snapshot builder", () => {
     expect(request.sessionId).toBe("session-raw");
     expect(payload.request.messages?.[0].content).not.toBe(content);
   });
+
+  it("does not re-serialize the whole snapshot for every truncated message", () => {
+    const count = 300;
+    const messages = Array.from({ length: count }, (_, index) => ({
+      id: `m-${index}`,
+      role: "user",
+      content: `${index}:${"a".repeat(800)}`,
+    }));
+    const request = baseRequest({ messages: messages as any });
+    const original = JSON.stringify;
+    let stringifiedChars = 0;
+    const spy = vi.spyOn(JSON, "stringify").mockImplementation(
+      (value: any, replacer?: any, space?: any) => {
+        const encoded = original(value, replacer, space);
+        if (typeof encoded === "string") stringifiedChars += encoded.length;
+        return encoded;
+      }
+    );
+    let payload: ReturnType<typeof buildRequestHeaderPayload>;
+    try {
+      payload = buildRequestHeaderPayload(inputFor(request));
+    } finally {
+      spy.mockRestore();
+    }
+    const modelChars = count * (800 + 100);
+    expect(payload.request.messages?.length).toBeGreaterThan(0);
+    expect(stringifiedChars).toBeLessThan(modelChars * 10);
+  });
+
 });
