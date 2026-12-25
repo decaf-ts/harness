@@ -75,6 +75,96 @@ export interface GenuiOpenLinkEvent {
 }
 
 /**
+ * @description Currency-formatted table cell read as a number
+ * @summary Carries the value and the format used to render a same-format total.
+ * @property {number} value Parsed amount.
+ * @property {string} currency Currency symbol found in the cell.
+ * @property {string} prefix Text before the number, including its spacing.
+ * @property {string} suffix Text after the number, including its spacing.
+ * @property {string} group Thousands separator.
+ * @property {string} decimal Decimal separator.
+ * @property {number} fractionDigits Digits written after the decimal separator.
+ * @interface GenuiMoneyCell
+ * @memberOf module:gen-ui
+ */
+export interface GenuiMoneyCell {
+  value: number;
+  currency: string;
+  prefix: string;
+  suffix: string;
+  group: string;
+  decimal: string;
+  fractionDigits: number;
+}
+
+const MONEY_SYMBOL = '(?:R\\$|US\\$|\\$|€|£|¥|₹)';
+const MONEY_TEXT = new RegExp(
+  `^(?:(?<signA>[+-])\\s*)?(?:(?<prefix>${MONEY_SYMBOL})(?<prefixSpace>\\s*))?(?:(?<signB>[+-])\\s*)?(?<digits>\\d[\\d.,]*\\d|\\d)(?<suffixSpace>\\s*)(?<suffix>${MONEY_SYMBOL})?$`,
+  'u'
+);
+
+function parseMoneyAmount(
+  raw: string,
+  currency: string
+): { value: number; group: string; decimal: string; fractionDigits: number } | undefined {
+  const dots = (raw.match(/\./g) ?? []).length;
+  const commas = (raw.match(/,/g) ?? []).length;
+  let group: string;
+  let decimal: string;
+  if (dots && commas) {
+    decimal = raw.lastIndexOf('.') > raw.lastIndexOf(',') ? '.' : ',';
+    group = decimal === '.' ? ',' : '.';
+  } else if (dots || commas) {
+    const separator = dots ? '.' : ',';
+    const count = dots || commas;
+    const trailing = raw.length - raw.lastIndexOf(separator) - 1;
+    if (count > 1 || trailing === 3) {
+      group = separator;
+      decimal = separator === '.' ? ',' : '.';
+    } else {
+      decimal = separator;
+      group = separator === '.' ? ',' : '.';
+    }
+  } else {
+    group = currency === '$' || currency === 'US$' || currency === '£' ? ',' : '.';
+    decimal = group === ',' ? '.' : ',';
+  }
+  let integer = raw;
+  let fraction = '';
+  if (raw.includes(decimal)) {
+    const index = raw.lastIndexOf(decimal);
+    integer = raw.slice(0, index);
+    fraction = raw.slice(index + 1);
+  }
+  if (fraction !== '' && !/^\d+$/.test(fraction)) return undefined;
+  const groups = integer.split(group);
+  if (groups.length > 1) {
+    if (!/^\d{1,3}$/.test(groups[0]!) || !groups.slice(1).every((part) => /^\d{3}$/.test(part))) return undefined;
+  } else if (!/^\d+$/.test(integer)) {
+    return undefined;
+  }
+  const value = Number(`${groups.join('')}${fraction ? `.${fraction}` : ''}`);
+  return Number.isFinite(value) ? { value, group, decimal, fractionDigits: fraction.length } : undefined;
+}
+
+/**
+ * @description Format a summed currency total in the format of the column's cells
+ * @param {number} total Summed amount.
+ * @param {GenuiMoneyCell} format Cell whose prefix, suffix and separators the total follows.
+ * @param {number} fractionDigits Fraction digits to show.
+ * @return {string} The formatted total.
+ * @function formatMoneyCell
+ * @memberOf module:gen-ui
+ */
+export function formatMoneyCell(total: number, format: GenuiMoneyCell, fractionDigits: number): string {
+  const absolute = Math.abs(total);
+  const written = fractionDigits > 0 ? absolute.toFixed(fractionDigits) : String(Math.round(absolute * 100) / 100);
+  const [integer = '0', fraction] = written.split('.');
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, format.group);
+  return `${total < 0 ? '-' : ''}${format.prefix}${grouped}${fraction === undefined ? '' : `${format.decimal}${fraction}`}${format.suffix}`;
+}
+
+/**
  * @description Empty context used before a real context is supplied
  * @constant
  * @type {GenuiRenderContext}
@@ -368,10 +458,43 @@ export class GenuiBlockState {
       return Number.isFinite(value) ? value : undefined;
     }
     if (typeof cell === 'string') {
+      const money = this.moneyCell(cell);
+      if (money) return money.value;
       const parsed = Number(cell.replace(/,/g, '').trim());
       return Number.isFinite(parsed) && cell.trim() !== '' ? parsed : undefined;
     }
     return undefined;
+  }
+
+  /**
+   * @description Read a currency-formatted table cell
+   * @summary Accepts a number with a common currency symbol before (`R$ 1.000`, `$1,000.50`) or
+   * after (`1.000,50 €`). With both separators the rightmost is decimal. A single separator followed
+   * by exactly three digits is a thousands separator (`1.000` = 1000); any other single separator is
+   * decimal. Plain numbers without a currency symbol are not money cells.
+   * @param {unknown} cell The cell value.
+   * @returns {GenuiMoneyCell|undefined} The parsed amount and its format, or `undefined`.
+   */
+  moneyCell(cell: unknown): GenuiMoneyCell | undefined {
+    if (typeof cell !== 'string') return undefined;
+    const match = MONEY_TEXT.exec(cell.trim());
+    const groups = match?.groups;
+    if (!groups) return undefined;
+    const { signA, signB, prefix, prefixSpace, digits, suffixSpace, suffix } = groups;
+    if ((!prefix && !suffix) || (prefix && suffix) || (signA && signB)) return undefined;
+    const currency = prefix ?? suffix!;
+    const parsed = parseMoneyAmount(digits!, currency);
+    if (!parsed) return undefined;
+    const sign = signA === '-' || signB === '-' ? -1 : 1;
+    return {
+      value: sign * parsed.value,
+      currency,
+      prefix: prefix ? `${prefix}${prefixSpace ?? ''}` : '',
+      suffix: suffix ? `${suffixSpace ?? ''}${suffix}` : '',
+      group: parsed.group,
+      decimal: parsed.decimal,
+      fractionDigits: parsed.fractionDigits,
+    };
   }
 }
 

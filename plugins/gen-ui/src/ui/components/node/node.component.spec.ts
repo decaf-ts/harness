@@ -475,7 +475,57 @@ describe('DcfHarnessGenUiNodeComponent render contract', () => {
       ['left', 'left', 'right'],
     ]);
     expect([...root.querySelectorAll('tfoot td')].map(aligned)).toEqual(['left', 'left', 'right']);
-    expect([...root.querySelectorAll('tfoot td')].slice(1).map((cell) => cell.textContent!.trim())).toEqual(['0', '30']);
+    expect([...root.querySelectorAll('tfoot td')].slice(1).map((cell) => cell.textContent!.trim())).toEqual(['', '30']);
+  });
+
+  it('numbers the rows of an index column as shown, also after a filter', () => {
+    const table = {
+      type: 'table',
+      columns: ['#', 'Name', 'Qty'],
+      types: ['index', 'text', 'num'],
+      rows: [['x', 'Ana', 1], ['x', 'Rui', 2], ['x', 'Eva', 3]],
+      filter: 'q',
+      filterColumn: 1,
+    } as unknown as GenuiNode;
+    const state = new GenuiBlockState();
+    const fixture = mountNode(table, state);
+    const index = (): string[] =>
+      [...el(fixture).querySelectorAll('tbody tr')].map((row) => row.children[0]!.textContent!.trim());
+
+    expect(index()).toEqual(['1', '2', '3']);
+    state.setField('q', 'Rui');
+    fixture.detectChanges();
+    expect(index()).toEqual(['1']);
+    state.setField('q', 'a');
+    fixture.detectChanges();
+    expect(index()).toEqual(['1', '2']);
+  });
+
+  it.each([
+    ['R$ integers', [['A', 'R$ 1.000'], ['B', 'R$ 200']], 'R$ 1.200'],
+    ['R$ decimals', [['A', 'R$ 1.000,50'], ['B', 'R$ 200']], 'R$ 1.200,50'],
+    ['US dollars', [['A', '$1,000.50'], ['B', '$200']], '$1,200.50'],
+    ['euro suffix', [['A', '1.000,50 €'], ['B', '200,25 €']], '1.200,75 €'],
+    ['plain numbers', [['A', 10], ['B', 20]], '30'],
+    ['plain numeric text', [['A', '10'], ['B', '20']], '30'],
+  ])('sums %s in the same format', (_name, rows, expected) => {
+    const table = { type: 'table', columns: ['Item', 'Amount'], rows, total: true } as unknown as GenuiNode;
+    const root = el(mountNode(table));
+    expect(root.querySelector('tfoot td:last-child')!.textContent!.trim()).toBe(expected);
+  });
+
+  it('leaves the total empty for a column that cannot be summed', () => {
+    const total = (rows: unknown[][]): string => {
+      const table = { type: 'table', columns: ['Item', 'Amount'], rows, total: true } as unknown as GenuiNode;
+      return el(mountNode(table)).querySelector('tfoot td:last-child')!.textContent!.trim();
+    };
+
+    expect(total([['A', 'R$ 10'], ['B', 'n/a']])).toBe('');
+    expect(total([['A', '10%'], ['B', '20%']])).toBe('');
+    expect(total([['A', 'R$ 10'], ['B', '$20']])).toBe('');
+    expect(total([['A', 'R$ 10'], ['B', 20]])).toBe('');
+    expect(total([['A', 10], ['B', 'N/A']])).toBe('');
+    expect(total([['A', ''], ['B', '']])).toBe('');
   });
 
   it('decides an untyped column from every row before the filter hides some', () => {

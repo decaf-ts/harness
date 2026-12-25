@@ -77,10 +77,20 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
 - **Table column alignment (`tableColumnNum`):** header, values and total share one rule. A declared
   `num` or `delta` type is numeric (right-aligned); any other declared type (`text`, `badge`, `bar`,
   `ring`, `spark`, `index`, `group`) is left-aligned. A column with no declared type is numeric when it
-  has at least one non-empty cell and every non-empty cell is numeric (`numericCell`); empty cells
-  are ignored and a column with only empty cells stays left-aligned. The decision is taken once for
-  the whole column from every row before any `filter` hides rows, never cell by cell and never from
-  the visible rows alone; every cell of a numeric column, including an empty one, aligns right.
+  has at least one non-empty cell and every non-empty cell is numeric (`numericCell`); currency cells
+  count as numeric, empty cells are ignored and a column with only empty cells stays left-aligned.
+  The decision is taken once for the whole column from every row before any `filter` hides rows,
+  never cell by cell and never from the visible rows alone; every cell of a numeric column, including
+  an empty one, aligns right.
+- **Table `index` column:** an `index` typed cell shows the row number (`1`, `2`, `3`), counted over the
+  rows as shown, so a filtered table renumbers its visible rows from 1.
+- **Table total (`tableTotal`):** money cells (`R$ 1.000`, `$1,000.50`, `1.000,50 €`) are summed and
+  the total keeps the column's currency symbol, prefix/suffix spacing, thousands/decimal separators
+  and fraction digits. A column with text, a percentage, mixed currencies or formats, or any cell it
+  cannot read has an empty total, never 0; plain numbers and computed cells sum as before, empty
+  cells are ignored. A single `.` or `,` followed by exactly three digits is read as a thousands
+  separator (`1.000` = 1000); otherwise a single separator is decimal. Plain strings without a
+  currency symbol keep `numericCell`'s rules (comma stripped, dot decimal).
 - **Sanitizers:** links go through `safeHref`, media through `safeMediaSrc`; rejected values render
   the localized failure line.
 - **Submit:** the persisted payload excludes secret (`inputType: "password"`) field ids; a grouped

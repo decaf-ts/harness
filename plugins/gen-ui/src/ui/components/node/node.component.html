@@ -273,7 +273,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (row of tableRows(node()); track $index) {
+                  @for (row of tableRows(node()); track $index; let rowIndex = $index) {
                     <tr class="hover:bg-gray-50 dark:hover:bg-white/5">
                       @for (cell of row; track $index) {
                         <td [class]="tableCellClass(node(), $index, cell)">
@@ -290,7 +290,7 @@
                               </svg>
                             }
                             @case ("index") {
-                              {{ $index + 1 }}
+                              {{ rowIndex + 1 }}
                             }
                             @default {
                               {{ cellText(cell) }}

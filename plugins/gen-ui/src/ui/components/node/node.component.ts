@@ -54,7 +54,7 @@ import { genuiNodeTheme } from './theme';
 import { GenuiI18nService } from '../../services/genui-i18n';
 import { distinctLabels, KIT_SERIES, markColors, paintRows, seriesRows } from '../../helpers/chart-view';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
-import { type GenuiBlockState } from '../../helpers/render-context';
+import { formatMoneyCell, type GenuiBlockState } from '../../helpers/render-context';
 import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
 import { type GenuiChartDatum, type GenuiComputedRef, type GenuiNode, type GenuiQuizOption, type GenuiTable } from '../../helpers/types';
 import { DcfHarnessGenUiDiagramComponent } from '../diagram/diagram.component';
@@ -1401,16 +1401,33 @@ export class DcfHarnessGenUiNodeComponent implements IDecafComponent {
 
   /**
    * @description Sum a numeric table column, rounded to two decimals
+   * @summary Money cells are summed in the format of the column (prefix/suffix, separators,
+   * fraction digits). A column with text, percentage, mixed currencies/formats or any cell that
+   * cannot be read has an empty total, never 0. Plain numbers and computed cells sum as before;
+   * empty cells are ignored.
    * @param {GenuiNode} node The table node.
    * @param {number} column Column index.
-   * @returns {string} The total as a string.
+   * @returns {string} The total as a string, or `""` when the column cannot be summed.
    */
   tableTotal(node: GenuiNode, column: number): string {
-    const rows = this.tableRows(node);
-    const sum = rows.reduce((total, row) => {
-      const value = this.state().numericCell(row[column]);
-      return total + (value ?? 0);
-    }, 0);
+    const cells = this.tableRows(node)
+      .map((row) => row[column])
+      .filter((cell) => this.cellText(cell).trim() !== '');
+    if (cells.length === 0) return '';
+    const money = cells.map((cell) => (typeof cell === 'string' ? this.state().moneyCell(cell) : undefined));
+    if (money.some((entry) => entry !== undefined)) {
+      if (money.some((entry) => entry === undefined)) return '';
+      const first = money[0]!;
+      if (money.some((entry) => entry!.currency !== first.currency || entry!.group !== first.group || entry!.decimal !== first.decimal)) return '';
+      const fractionDigits = Math.max(...money.map((entry) => entry!.fractionDigits));
+      return formatMoneyCell(money.reduce((total, entry) => total + entry!.value, 0), first, fractionDigits);
+    }
+    let sum = 0;
+    for (const cell of cells) {
+      const value = this.state().numericCell(cell);
+      if (value === undefined) return '';
+      sum += value;
+    }
     return String(Math.round(sum * 100) / 100);
   }
 

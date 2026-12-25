@@ -64,6 +64,35 @@ const PRIMITIVES_NODE: GenuiNode = {
 
 const UNKNOWN_NODE = { type: 'unknown-widget' } as unknown as GenuiNode;
 
+const TABLE_NODE = {
+  type: 'col',
+  gap: 16,
+  items: [
+    {
+      type: 'table',
+      title: 'Order list',
+      columns: ['#', 'Item', 'Price'],
+      types: ['index', 'text', 'text'],
+      rows: [
+        ['x', 'Widget', 'R$ 1.000'],
+        ['x', 'Gadget', 'R$ 200'],
+        ['x', 'Nut', 'R$ 50,50'],
+      ],
+      total: true,
+    },
+    {
+      type: 'table',
+      title: 'Shares',
+      columns: ['Item', 'Share', 'Note'],
+      rows: [
+        ['Alpha', '10%', 'ok'],
+        ['Beta', '20%', 'n/a'],
+      ],
+      total: true,
+    },
+  ],
+} as unknown as GenuiNode;
+
 const meta: Meta<DcfHarnessGenUiNodeComponent> = {
   title: 'Libraries/Gen UI/Node',
   component: DcfHarnessGenUiNodeComponent,
@@ -124,6 +153,13 @@ export const Primitives: Story = {
         'All checks are green.'
       )
     );
+  },
+};
+
+export const Table: Story = {
+  name: 'Table numbers',
+  args: {
+    node: TABLE_NODE,
   },
 };
 
