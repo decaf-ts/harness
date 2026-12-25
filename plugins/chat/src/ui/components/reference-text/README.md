@@ -8,7 +8,7 @@ link (the same `@path` spelling the message box draws, quoted `@"my docs/a.md"` 
 and `/skill` stays a skill pill, while the surrounding prose stays as plain text runs. A file link
 uses `--dcf-harness-color-brand-primary-shade` in the message font, with no box, border, padding,
 icon or monospace type; a long path breaks and wraps. A folder mention stays coloured text. A file
-mention is a native button: click and keyboard open the file in the Files tab through the file
+mention is a library button (`ngx-decaf-button`, native `<button>` inside): click and keyboard open the file in the Files tab through the file
 opener registered on `DcfHarnessComposerInsertService` (optional; no opener makes it a no-op), with
 hover underline and a visible focus ring. A skill pill whose exact name is a catalog skill with a
 source path, when the `AGENT_SKILL_TRANSPORT` and `AGENT_SKILL_PREVIEW_OPENER` tokens are provided,
@@ -58,9 +58,10 @@ the `ReferenceTokenKind`, `ReferenceToken`, `ReferenceTextToken`, `ReferenceChip
 - File and folder tokens render as the typed raw spelling in a `data-slot="link"` element
   (`data-reference-kind` `file` or `folder`, raw in `title`) with the
   `--dcf-harness-color-brand-primary-shade` colour, `wrap-anywhere` wrapping, no surface, border,
-  padding, icon or monospace font. A file token is a native `<button type="button">` with hover
-  underline and focus-visible underline/outline; click and keyboard (Enter/Space, native click
-  cancelled so it opens once) call `openFile(value)` on
+  padding, icon or monospace font. A file token renders through the library `ngx-decaf-button`
+  (`unstyled`, native `<button>` inside, `data-slot="link"` and `data-reference-kind="file"`
+  forwarded by `harnessInnerAria`) with hover underline and focus-visible underline/outline; click
+  and keyboard (Enter/Space, native click cancelled so it opens once) call `openFile(value)` on
   `DcfHarnessComposerInsertService` when an opener is registered. A folder token is a `<span>`
   and asks nothing of the opener.
 - A skill token keeps the pill (`data-slot="chip"`, `data-reference-kind="skill"`): inline icon

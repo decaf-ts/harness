@@ -35,15 +35,18 @@
         </span>
       }
     } @else if (asReference(token).reference === 'file') {
-      <button
+      <ngx-decaf-button
         type="button"
-        [class]="theme.link + ' ' + theme.linkAction"
-        data-slot="link"
-        data-reference-kind="file"
-        [attr.title]="asReference(token).raw"
-        (click)="openReference(asReference(token))"
+        [unstyled]="true"
+        [className]="theme.link + ' ' + theme.linkAction"
+        [harnessInnerAria]="{
+          'data-slot': 'link',
+          'data-reference-kind': 'file',
+          title: asReference(token).raw
+        }"
+        (clickEvent)="openReference(asReference(token))"
         (keydown)="onLinkKeydown($event, asReference(token))"
-      >{{ asReference(token).raw }}</button>
+      >{{ asReference(token).raw }}</ngx-decaf-button>
     } @else {
       <span
         [class]="theme.link"

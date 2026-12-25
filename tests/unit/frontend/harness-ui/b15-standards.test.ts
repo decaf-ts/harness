@@ -210,7 +210,7 @@ describe("batch B15 standards (agent chat message family)", () => {
     expect(reasoning).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     const reference = read("plugins/chat/src/ui/components/reference-text/theme.ts");
     expect(reference).toContain("border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]");
-    expect(reference).toContain("border-dashed border-[var(--dcf-harness-color-border)]");
+    expect(reference).toContain("text-[var(--dcf-harness-color-brand-primary-shade)]");
   });
 
   it("keeps dark primary accents on the AA-safe primary-300 step across every B15 theme", () => {

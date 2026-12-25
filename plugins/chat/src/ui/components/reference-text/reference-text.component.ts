@@ -22,7 +22,7 @@ import { chatReferenceTextTheme } from './theme';
 import type { IChatReferenceTextTheme } from './theme';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessSkillPreviewService } from '../../services/harness-skill-preview.service';
-import { DcfHarnessComposerInsertService } from '@harness/ui';
+import { DcfHarnessComposerInsertService, HarnessInnerAriaDirective } from '@harness/ui';
 import { parseReferenceTokens, type ReferenceChipToken, type ReferenceToken } from './reference-tokens';
 
 /**
@@ -30,7 +30,7 @@ import { parseReferenceTokens, type ReferenceChipToken, type ReferenceToken } fr
  * @summary Splits a user message into plain text runs and reference links. A
  * `@relative/path` or `@folder/` mention is drawn as the typed coloured link (quoted
  * `@"my docs/a.md"` keeps its quotes), in the message font and the brand-primary shade
- * token, with no pill, border or icon; a long path wraps. A file mention is a native
+ * token, with no pill, border or icon; a long path wraps. A file mention is a library
  * button that opens the file in the Files tab through the composer insert service,
  * with hover underline and a visible focus ring; Enter and Space open it once (the native
  * click is cancelled); a folder mention stays coloured text.
@@ -51,7 +51,7 @@ import { parseReferenceTokens, type ReferenceChipToken, type ReferenceToken } fr
   selector: 'ngx-decaf-harness-chat-reference-text',
   templateUrl: './reference-text.component.html',
   styleUrl: './reference-text.component.scss',
-  imports: [DcfHarnessChatIconComponent, DcfButtonComponent, NgTemplateOutlet],
+  imports: [DcfHarnessChatIconComponent, DcfButtonComponent, HarnessInnerAriaDirective, NgTemplateOutlet],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
