@@ -288,6 +288,7 @@ export {
   WORKSPACE_APPROVAL_MODES,
   WorkspaceService,
 } from "./workspaces/workspace.service";
+export type { WorkspaceComposer, WorkspaceComposerDraft } from "./workspaces/workspace.service";
 export {
   registerWorkspaceBranchEntry,
   workspaceBranchEntry,

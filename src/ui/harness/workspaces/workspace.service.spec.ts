@@ -722,6 +722,14 @@ describe('WorkspaceService fork and rewind', () => {
       ...over,
     });
     const privateDrafts = () => (service as unknown as { drafts: Map<string, string> }).drafts;
+    /** Composer holding one text and one file, as the page registers it. */
+    const composer = (text = '', files: string[] = []) => ({
+      content: { text, attachments: files.map((name, index) => ({ id: `attachment:${index + 1}`, name })) },
+      read() {
+        return this.content as never;
+      },
+    });
+
     it('keeps a new conversation in its workspace when a slash command comes first', async () => {
       const provider = provided();
       const { sent, dispose } = setup(provider);
@@ -822,6 +830,7 @@ describe('WorkspaceService fork and rewind', () => {
         await ready();
         const draft = service.draftSessionId();
         const insert = TestBed.inject(DcfHarnessComposerInsertService);
+        service.registerComposer(composer('first'));
         navigate.mockRejectedValueOnce(new Error('no route'));
         await expect(service.sendMessage('first')).rejects.toThrow('no route');
         expect(provider.discard).toHaveBeenCalledWith('ws-2');
@@ -832,6 +841,7 @@ describe('WorkspaceService fork and rewind', () => {
         expect(privateDrafts().get('ws-3')).toBe(draft);
         expect(privateDrafts().has('ws-2')).toBe(false);
         expect(service.newSessionIsolationError()).toBe('no route');
+        expect(service.takeComposerDraft()).toEqual({ text: 'first', attachments: [] });
         expect(sent).toEqual([]);
       } finally {
         dispose();
@@ -846,6 +856,7 @@ describe('WorkspaceService fork and rewind', () => {
         TestBed.tick();
         await ready();
         const draft = service.draftSessionId();
+        const unregister = service.registerComposer(composer('written', ['a.txt']));
         const route = deferred<boolean>();
         navigate.mockReturnValueOnce(route.promise);
         const first = service.sendMessage('written').catch((error: Error) => error.message);
@@ -857,6 +868,11 @@ describe('WorkspaceService fork and rewind', () => {
         expect(service.draftSessionId()).toBe(draft);
         expect(provider.discard).toHaveBeenCalledWith('ws-2');
         expect(sent).toEqual([]);
+        unregister();
+        expect(service.takeComposerDraft()).toEqual({
+          text: 'written',
+          attachments: [expect.objectContaining({ name: 'a.txt' })],
+        });
       } finally {
         dispose();
       }
@@ -906,6 +922,98 @@ describe('WorkspaceService fork and rewind', () => {
         await service.openSession(id, '', 'ws-2');
         TestBed.tick();
         expect(service.newSessionIsolationAvailable()).toBe(false);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('moves the text, the files and the chips to the workspace picked for the message', async () => {
+      const { dispose } = setup(provided());
+      try {
+        await service.selectWorkspace('ws-3');
+        TestBed.tick();
+        const insert = TestBed.inject(DcfHarnessComposerInsertService);
+        insert.draftScope.set('ws-3');
+        const remove = vi.fn();
+        const chip = { label: 'picked', text: 'block', rows: [], removeRow: vi.fn(), remove };
+        insert.writeReference('', chip, 'w');
+        const old = service.draftSessionId()!;
+        const unregister = service.registerComposer(composer('written', ['a.txt']));
+        await service.selectWorkspace('ws-1', true);
+        unregister();
+        expect(insert.readReferences(old)).toEqual([]);
+        expect(remove).toHaveBeenCalledTimes(1);
+        expect(insert.readReferences(service.draftSessionId()!)).toEqual([{ writer: 'w', reference: chip }]);
+        const moved = service.takeComposerDraft()!;
+        expect(moved.text).toBe('written');
+        expect(moved.attachments.map((file) => file.name)).toEqual(['a.txt']);
+        // A composer numbers its files from one: a moved one must not share the id of the next.
+        expect(moved.attachments[0].id).not.toBe('attachment:1');
+
+        await service.selectWorkspace('ws-3');
+        expect(service.takeComposerDraft()).toBeNull();
+      } finally {
+        dispose();
+      }
+    });
+
+    it('moves the draft also from an empty conversation that was opened again after a reload', async () => {
+      const { dispose } = setup(provided());
+      try {
+        const unregister = service.registerComposer(composer('written'));
+        await service.selectWorkspace('ws-3', true);
+        unregister();
+        expect(service.takeComposerDraft()).toEqual({ text: 'written', attachments: [] });
+      } finally {
+        dispose();
+      }
+    });
+
+    it('keeps a message that is being taken with its conversation when another workspace is picked', async () => {
+      const { sent, dispose } = setup(provided());
+      try {
+        const write = deferred<{ mode: string; enforced: boolean }>();
+        api.selectSessionPermission.mockReturnValue(write.promise);
+        service.selectApprovalMode('agent');
+        const unregister = service.registerComposer(composer('held'));
+        const held = service.sendMessage('held').catch((error: Error) => error.message);
+        await service.selectWorkspace('ws-3', true);
+        unregister();
+        write.resolve({ mode: 'agent', enforced: true });
+        await expect(held).resolves.toBe('harness.workspace.composer.conversationChanged');
+        expect(sent).toEqual([]);
+        expect(service.takeComposerDraft()).toBeNull();
+        await service.openSession('source', 'Conversation', 'ws-1');
+        expect(service.takeComposerDraft()).toEqual({ text: 'held', attachments: [] });
+      } finally {
+        dispose();
+      }
+    });
+
+    it('gives the message back to a conversation left after its worktree opened and before the message went', async () => {
+      const { sent, dispose } = setup(provided());
+      try {
+        await service.newSession();
+        TestBed.tick();
+        await ready();
+        const id = service.activeSessionId()!;
+        const write = deferred<{ mode: string; enforced: boolean }>();
+        api.selectSessionPermission.mockReturnValue(write.promise);
+        service.selectApprovalMode('agent');
+        const unregister = service.registerComposer(composer('held'));
+        const first = service.sendMessage('held').catch((error: Error) => error.message);
+        await vi.waitFor(() => expect(service.activeWorkspaceId()).toBe('ws-2'));
+        unregister();
+        await vi.waitFor(() => expect(service.newSessionIsolating()).toBe(false));
+        await new Promise((resolve) => setTimeout(resolve));
+        const opening = service.openSession('child', 'Child', 'ws-1');
+        write.resolve({ mode: 'agent', enforced: true });
+        await expect(first).resolves.toBe('harness.workspace.composer.conversationChanged');
+        await opening;
+        expect(sent).toEqual([]);
+        api.history.mockResolvedValue([]);
+        await service.openSession(id, '', 'ws-2');
+        expect(service.takeComposerDraft()).toEqual({ text: 'held', attachments: [] });
       } finally {
         dispose();
       }

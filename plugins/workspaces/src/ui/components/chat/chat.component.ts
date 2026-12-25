@@ -13,14 +13,18 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from "@angular/core";
-import { Router } from "@angular/router";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { NavigationCancel, NavigationEnd, NavigationError, Router } from "@angular/router";
 import {
   DcfButtonComponent,
   DcfDropdownComponent,
@@ -51,6 +55,7 @@ import {
   workspaceComposerMicEntry,
   workspaceComposerMicExpanded,
   workspaceWorktreeEntry,
+  type WorkspaceComposerDraft,
 } from "@harness/ui";
 import { harnessWorkspaceChatTheme } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
@@ -84,6 +89,13 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly elementRef = inject<ElementRef<HTMLElement> | null>(ElementRef, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  /** Workspace of the address this page was opened for, or `null` outside a workspace address. */
+  private readonly pageWorkspaceId = workspaceOfUrl(
+    String(this.router.currentNavigation?.()?.finalUrl ?? this.router.url)
+  );
+  private readonly chatView = viewChild(DcfHarnessChatComponent);
   private focusAfterIsolation = false;
   private focusTimer?: ReturnType<typeof setTimeout>;
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
@@ -250,7 +262,8 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       if (!request) return;
       untracked(() => this.focusComposerWhenReady(0, () => this.composerInsert.focusRequest.set(0)));
     });
-    inject(DestroyRef).onDestroy(() => {
+    this.followConversation();
+    this.destroyRef.onDestroy(() => {
       if (this.focusTimer) clearTimeout(this.focusTimer);
     });
   }
@@ -279,6 +292,76 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     void this.page.init();
   }
 
+  /**
+   * Lends the composer to the page service while this page is the one of the open workspace, and shows
+   * what waits in the conversation it changes to. The router keeps pages of other workspaces behind.
+   */
+  private followConversation(): void {
+    /** Conversation the composer shows, `undefined` before the first one. */
+    let shown: string | null | undefined;
+    effect((onCleanup) => {
+      const chat = this.chatView();
+      const conversation = this.page.conversationId?.() ?? null;
+      const open = this.isOpenPage();
+      const isolating = this.page.newSessionIsolating();
+      if (!chat) return;
+      if (!open) {
+        if (shown !== undefined) shown = "";
+        return;
+      }
+      // The page of a new worktree waits: its first message is either sent or given back.
+      if (shown === undefined && isolating) return;
+      untracked(() => {
+        const draft = this.page.takeComposerDraft();
+        // Text typed while the first conversation was still being opened belongs to it.
+        if (draft || (shown != null && shown !== conversation)) this.write(chat, draft);
+        shown = conversation;
+        onCleanup(this.page.registerComposer({ read: () => this.read(chat) }));
+      });
+    });
+    // The library empties each field when a navigation starts, and the draft would stay without its text.
+    this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError) {
+        const chat = this.chatView();
+        if (chat) this.redraw(chat);
+      }
+    });
+  }
+
+  /** Whether the workspace of this page is the open one. */
+  private isOpenPage(): boolean {
+    const open = this.page.activeWorkspaceId?.() ?? null;
+    return this.pageWorkspaceId === null || open === null || open === this.pageWorkspaceId;
+  }
+
+  /** What is written in the composer; a chosen command goes as the text it stands for. */
+  private read(chat: DcfHarnessChatComponent): WorkspaceComposerDraft {
+    const command = chat.slash.claim()?.token;
+    const text = chat.draft();
+    return { text: command ? `${command} ${text}` : text, attachments: chat.attachments() };
+  }
+
+  private write(chat: DcfHarnessChatComponent, draft: WorkspaceComposerDraft | null): void {
+    chat.slash.claim.set(null);
+    chat.attachments.set([...(draft?.attachments ?? [])]);
+    chat.draft.set(draft?.text ?? "");
+    this.redraw(chat);
+  }
+
+  /** Puts the draft back in the text area: the same value alone would not reach it. */
+  private redraw(chat: DcfHarnessChatComponent): void {
+    const text = chat.draft();
+    if (!text) return;
+    const marked = `${text} `;
+    chat.draft.set(marked);
+    afterNextRender(
+      () => {
+        if (chat.draft() === marked) chat.draft.set(text);
+      },
+      { injector: this.injector }
+    );
+  }
+
   /** Opens the providers settings page; the model panel closes before navigating. */
   protected handleManageProviders(): void {
     void this.router.navigateByUrl("/settings/providers");
@@ -291,12 +374,13 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
 
   /**
    * Switches the active workspace from the new-conversation row and closes the menu.
+   * @summary The row chooses where the message goes, so what is written goes with it.
    * @param {string} workspaceId - chosen workspace id.
    * @return {void}
    */
   protected handleSelectWorkspace(workspaceId: string): void {
     this.workspaceMenuOpen.set(false);
-    void this.page.selectWorkspace(workspaceId);
+    void this.page.selectWorkspace(workspaceId, true);
   }
 
   /**
@@ -310,6 +394,12 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   protected truncatedBranch(branch: string): string {
     return truncateBranchName(branch);
   }
+}
+
+/** Workspace id of a `/workspace/<id>` address, or `null`. */
+function workspaceOfUrl(url: string): string | null {
+  const id = /^\/workspace\/([^/?#]+)/.exec(url)?.[1];
+  return id ? decodeURIComponent(id) : null;
 }
 
 /**

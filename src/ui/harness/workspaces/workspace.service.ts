@@ -160,6 +160,17 @@ const APPROVAL_TOKEN_KEY = 'dcf-harness-approval-token';
 /** Origin of a pending interaction: the core service or the terminal plugin. */
 type InteractionSource = 'core' | 'terminal';
 
+/** What is written in the composer and not sent. */
+export interface WorkspaceComposerDraft {
+  readonly text: string;
+  readonly attachments: readonly AgentChatStagedAttachment[];
+}
+
+/** The composer on screen, as the page service reaches it. */
+export interface WorkspaceComposer {
+  read(): WorkspaceComposerDraft;
+}
+
 /** First message being prepared; `move` is there while its conversation goes to the worktree. */
 interface FirstMessage {
   readonly conversation: string;
@@ -313,6 +324,10 @@ export class WorkspaceService {
   private firstMessage: FirstMessage | null = null;
   /** Sends on their way before the chat counts itself as running, by conversation. */
   private readonly sends = new Map<string, object>();
+  /** Composer on screen, or `null`. */
+  private composer: WorkspaceComposer | null = null;
+  /** What was written and not sent in the conversations that were left. */
+  private readonly composerDrafts = new Map<string, WorkspaceComposerDraft>();
   // FUTURE SPLIT -> WorkspaceTabsService: open tabs of the topbar
   /** Open session tabs. */
   readonly openTabs = signal<WorkspaceTab[]>([]);
@@ -1206,19 +1221,94 @@ export class WorkspaceService {
     await this.openSessionInternal(sessionId, title, workspaceId, true);
   }
 
-  /** Switches the active workspace and navigates to `/workspace/<id>`. */
-  async selectWorkspace(workspaceId: string): Promise<void> {
+  /**
+   * Switches the active workspace and navigates to `/workspace/<id>`.
+   * @summary What was written and not sent stays with its conversation, unless `moveDraft`.
+   * @param {string} workspaceId - workspace to open.
+   * @param {boolean} [moveDraft] - takes the text, attachments and chips of the composer to the new
+   * conversation of the chosen workspace, and leaves the old one empty.
+   */
+  async selectWorkspace(workspaceId: string, moveDraft = false): Promise<void> {
     if (!workspaceId || workspaceId === this.activeWorkspaceId()) return;
     // Unsaved work of the panel is asked about first; cancel stays in the workspace.
     if (this.activeWorkspaceId() && !(await mayLeaveRightPanelWorkspace())) return;
+    // A message already on its way stays with the conversation that is taking it.
+    const moves = moveDraft && (this.freshConversation() !== null || !this.sends.has(this.sendKey()));
+    const kept = this.keepComposerDraft();
+    const chips = moves ? this.takeChips(this.sendKey()) : [];
     this.activeWorkspaceId.set(workspaceId);
     this.activeSessionId.set(null);
     this.chat.reset();
     this.startDraft(workspaceId);
+    if (moves) this.moveComposerDraft(kept, chips);
     this.clearQueueState(true);
     this.contextReading.set(null);
     this.turnEvents.set([]);
     await this.navigateToRoute(workspaceId, null);
+  }
+
+  /**
+   * Gives the service the composer on screen.
+   * @param {WorkspaceComposer} composer - reads what is not sent yet.
+   * @returns {() => void} Disposer that removes the composer while it is still the registered one.
+   */
+  registerComposer(composer: WorkspaceComposer): () => void {
+    this.composer = composer;
+    return () => {
+      if (this.composer === composer) this.composer = null;
+    };
+  }
+
+  /**
+   * Hands over, once, what was written in the open conversation before it was left.
+   * @returns {WorkspaceComposerDraft | null} the draft, or `null` when nothing waits.
+   */
+  takeComposerDraft(): WorkspaceComposerDraft | null {
+    const key = this.sendKey();
+    const draft = this.composerDrafts.get(key) ?? null;
+    this.composerDrafts.delete(key);
+    return draft;
+  }
+
+  /** Keeps what is written and not sent with its conversation, before another one takes the composer. */
+  private keepComposerDraft(): WorkspaceComposerDraft | null {
+    const key = this.sendKey();
+    if (!this.composer) return null;
+    const { text, attachments } = this.composer.read();
+    if (!text && !attachments.length) {
+      this.composerDrafts.delete(key);
+      return null;
+    }
+    // Each composer numbers its files from one, so a kept file takes an id no other composer gives.
+    const draft = { text, attachments: attachments.map((file) => ({ ...file, id: `kept:${freshSessionId()}` })) };
+    this.composerDrafts.set(key, draft);
+    return draft;
+  }
+
+  /** Takes the chips off a conversation; their writers forget them. */
+  private takeChips(conversation: string): ReturnType<DcfHarnessComposerInsertService['readReferences']> {
+    const chips = this.composerInsert.readReferences(conversation);
+    for (const { writer, reference } of chips) {
+      reference.remove?.();
+      this.composerInsert.writeReference(conversation, null, writer);
+    }
+    return chips;
+  }
+
+  /** Gives the open conversation without a message what was written in the one just left. */
+  private moveComposerDraft(
+    draft: WorkspaceComposerDraft | null,
+    chips: ReturnType<DcfHarnessComposerInsertService['readReferences']>
+  ): void {
+    const target = this.sendKey();
+    for (const { writer, reference } of chips) this.composerInsert.writeReference(target, reference, writer);
+    if (!draft) return;
+    for (const [key, entry] of this.composerDrafts) if (entry === draft) this.composerDrafts.delete(key);
+    const held = this.composerDrafts.get(target);
+    this.composerDrafts.set(target, {
+      text: draft.text || (held?.text ?? ''),
+      attachments: [...(held?.attachments ?? []), ...draft.attachments],
+    });
   }
 
   /**
@@ -1230,6 +1320,7 @@ export class WorkspaceService {
     const workspaceId = this.activeWorkspaceId();
     if (!workspaceId) return;
     const sessionId = freshSessionId();
+    this.keepComposerDraft();
     this.untouched.add(sessionId);
     this.activeSessionId.set(sessionId);
     this.markFreshConversation(sessionId);
@@ -1284,6 +1375,7 @@ export class WorkspaceService {
     }
     const send = {};
     this.sends.set(key, send);
+    let held: WorkspaceComposerDraft | undefined;
     try {
       const fresh = this.freshConversation();
       if (fresh !== null) {
@@ -1294,6 +1386,9 @@ export class WorkspaceService {
           );
         }
         if (firstMessage === "changed") throw this.conversationChanged();
+        // Kept for a move that fails; the page of the worktree must not show a message that is leaving.
+        held = this.composerDrafts.get(fresh);
+        this.composerDrafts.delete(fresh);
       }
       const workspaceId = this.activeWorkspaceId();
       const expected = fresh ?? this.conversationId();
@@ -1312,6 +1407,9 @@ export class WorkspaceService {
       const selection = this.modelSelection();
       this.rememberModel(selection);
       await this.chat.send(message, attachments, [], selection);
+    } catch (error) {
+      if (held) this.composerDrafts.set(key, held);
+      throw error;
     } finally {
       if (this.sends.get(key) === send) this.sends.delete(key);
     }
@@ -1544,6 +1642,7 @@ export class WorkspaceService {
     // A conversation with a tab of its own is not the draft of the workspace, which stays there.
     const draft = this.activeSessionId() === null;
     attempt.move = { from: previousWorkspaceId, to: workspaceId, draft };
+    this.keepComposerDraft();
     this.activeWorkspaceId.set(workspaceId);
     if (draft) {
       this.draftSessionId.set(conversationId);
@@ -1708,6 +1807,7 @@ export class WorkspaceService {
       if (!(await mayLeaveRightPanelWorkspace())) return;
     }
     const changed = this.activeSessionId() !== sessionId;
+    if (changed) this.keepComposerDraft();
     if (resolvedWorkspace) this.activeWorkspaceId.set(resolvedWorkspace);
     this.activeSessionId.set(sessionId);
     this.draftSessionId.set(null);
@@ -2048,6 +2148,7 @@ export class WorkspaceService {
       return;
     }
     if (this.activeWorkspaceId() !== workspaceId) {
+      this.keepComposerDraft();
       this.activeWorkspaceId.set(workspaceId);
       this.activeSessionId.set(null);
       this.chat.reset();
@@ -2061,6 +2162,7 @@ export class WorkspaceService {
         await this.openSessionInternal(sessionId, undefined, workspaceId, false);
       }
     } else if (this.activeSessionId()) {
+      this.keepComposerDraft();
       this.activeSessionId.set(null);
       this.chat.reset();
       this.startDraft(workspaceId);

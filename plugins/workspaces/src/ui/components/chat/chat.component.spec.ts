@@ -1757,6 +1757,46 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('keeps what is written with its conversation, and draws it again after a navigation empties the field', async () => {
+    api.history.mockResolvedValue([]);
+    page.activeWorkspaceId.set('ws-1');
+    await page.openSession('one', 'One', 'ws-1');
+    await flushAll();
+    typeInto('for one');
+    await page.openSession('two', 'Two', 'ws-1');
+    await flushAll();
+    expect(textarea().value).toBe('');
+    typeInto('for two');
+    const router = TestBed.inject(Router);
+    const events = router.events as unknown as { next(event: unknown): void };
+    const { NavigationError, NavigationStart } = await import('@angular/router');
+    events.next(new NavigationStart(90, '/workspace/ws-9'));
+    await flushAll();
+    expect(textarea().value).toBe('');
+    events.next(new NavigationError(90, '/workspace/ws-9', new Error('no')));
+    await flushAll();
+    await vi.waitFor(() => expect(textarea().value).toBe('for two'));
+    await page.openSession('one', 'One', 'ws-1');
+    await flushAll();
+    await vi.waitFor(() => expect(textarea().value).toBe('for one'));
+  });
+
+  it('carries a chosen command as the line it stands for', async () => {
+    typeInto('fix the tests');
+    const chat = fixture.debugElement.query(By.directive(DcfHarnessChatComponent)).componentInstance as unknown as {
+      slash: { claim: WritableSignal<unknown> };
+    };
+    chat.slash.claim.set({ name: 'goal', token: '/goal', title: 'Goal', row: { name: 'goal' } });
+    page.activeWorkspaceId.set('ws-1');
+    await page.selectWorkspace('ws-2', true);
+    fixture.destroy();
+    fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    await flushAll();
+    await vi.waitFor(() => expect(textarea().value).toBe('/goal fix the tests'));
+  });
+
   it('shows no new-conversation row while the history of a conversation is read', async () => {
     page.workspaces.set([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
     fixture.detectChanges();
@@ -1772,6 +1812,58 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     await pending;
     await flushAll();
     expect(row()).not.toBeNull();
+    page.workspaces.set([]);
+  });
+
+  it('carries the draft to the workspace picked in the row, and back, with the first page kept behind', async () => {
+    page.workspaces.set([
+      { workspaceId: 'ws-1', title: 'one', path: '/w' },
+      { workspaceId: 'ws-2', title: 'two', path: '/x' },
+    ]);
+    fixture.destroy();
+    let address = '/workspace/ws-1';
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockImplementation(() => address);
+    const build = () => {
+      fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.detectChanges();
+      return fixture;
+    };
+    const pick = async (id: string) => {
+      (root().querySelector('[data-testid="workspace-composer-workspace-trigger"] button') as HTMLElement).click();
+      fixture.detectChanges();
+      const option = root().querySelector(`[data-testid="workspace-composer-workspace-option-${id}"]`) as HTMLElement;
+      ((option.querySelector('button, a, [role="menuitem"]') as HTMLElement | null) ?? option).click();
+      await vi.waitFor(() => expect(page.activeWorkspaceId()).toBe(id));
+      await flushAll();
+    };
+    page.activeWorkspaceId.set('ws-3');
+    await page.selectWorkspace('ws-1');
+    const first = build();
+    await flushAll();
+    typeInto('two\nlines');
+    const chat = first.debugElement.query(By.directive(DcfHarnessChatComponent)).componentInstance as unknown as {
+      handleFilesSelected(files: File[]): void;
+    };
+    chat.handleFilesSelected([new File(['x'], 'notes.txt', { type: 'text/plain' })]);
+    await flushAll();
+    const chips = () => root().querySelector('[data-testid="composer-chips"]')?.textContent;
+    await pick('ws-2');
+
+    address = '/workspace/ws-2';
+    const second = build();
+    await flushAll();
+    await vi.waitFor(() => expect(textarea().value).toBe('two\nlines'));
+    expect(chips()).toContain('notes.txt');
+
+    // Picking the first one again shows the page the router kept.
+    typeInto('changed');
+    await pick('ws-1');
+    fixture = first;
+    await flushAll();
+    await vi.waitFor(() => expect(textarea().value).toBe('changed'));
+    expect(chips()).toContain('notes.txt');
+    second.destroy();
     page.workspaces.set([]);
   });
 

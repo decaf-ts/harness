@@ -13,10 +13,11 @@ Before the first message, the chat is empty and the page projects one row into
 
 - **Workspace selector** (`workspace-composer-workspace-trigger`): shows the active workspace title
   and opens a dropdown of `page.workspaces()` above the card; choosing one calls
-  `WorkspaceService.selectWorkspace`, which starts the selected workspace's empty conversation and
-  clears the text written in the previous one (the owner's build does the same; switching back does
-  not restore it). An explicit workspace switch is different from the worktree move of the first
-  send, which keeps the draft id, draft map, name draft and draft scope.
+  `WorkspaceService.selectWorkspace(id, true)`, which opens the empty conversation of that workspace
+  and moves there what was written: text, a chosen command, attachments and chips. The old
+  conversation is left empty. Any other change of conversation moves nothing: what was written and not
+  sent waits in its conversation (`takeComposerDraft`) until the browser is reloaded. The worktree move of the first send keeps the conversation itself, with
+  its id, chips and model.
 - **Branch seat** (`chat-region.footer.branch`): the git plugin's existing branch selector, moved
   from the old footer into the row; the slot keeps its original name, never copied.
 - **Worktree seat** (`chat-region.composer.worktree`): the git plugin's checkbox
@@ -31,18 +32,22 @@ Worktree choices come from the registered `NewSessionIsolationProvider`
 (`currentNewSessionIsolation`). `WorkspaceService` reads `available` and `defaultEnabled` (`autoIsolate`)
 for the active workspace, keeps the checkbox choice for that conversation only (also when the list
 is read again), and on the first message isolates through the provider before creating the session
-when the checkbox is checked. The busy flag covers the inspection and the creation, so a second send
-is refused, and every await checks that the workspace and the fresh conversation are still the same;
-when they moved on, nothing is sent, the draft stays, and any worktree the provider just created is
-discarded (only a clean one it made; never one that existed or has changes) through
-`NewSessionIsolationProvider.discard`. A slash command that adopts the session first ends the fresh
-state, so the command and later messages stay in the same folder. While isolating, the composer
-notice shows the creating status and ignores another send; a failure shows the provider's reason in
-the notice (kept across a workspace-list refresh), keeps the draft, sends nothing, and a later
-unchecked send proceeds in the current folder. Without git, or with the plugin off, no worktree
-choice is offered. A conversation change during creation throws
-`harness.workspace.composer.conversationChanged`, not the "cannot be created" copy. After the
-creation ends, focus returns to the composer text area.
+when the checkbox is checked. The busy flag covers the inspection and the creation and belongs to that
+conversation: a second send is refused there, and leaving frees the composer at once, even when git
+never answers. A first message whose conversation was left is not sent, also when the user comes back
+before git answers; what was written stays, and a worktree the provider just created is discarded (only
+a clean one it made; never one that existed or has changes) through `NewSessionIsolationProvider.discard`.
+When the page of the worktree cannot be opened, the user is back in the previous workspace, with the
+draft, before the worktree is discarded. A slash command that adopts the session first ends the fresh
+state, with or without a tab of its own, so the command and later messages stay in the same folder.
+Coming back to the tab of a conversation without a message offers the worktree again, with the choice
+made by hand. While isolating, the composer notice shows the creating status; a failure shows the
+provider's reason in the notice (kept across a workspace-list refresh), keeps the draft, sends nothing,
+and a later unchecked send proceeds in the current folder. Without git, or with the plugin off, no
+worktree choice is offered. Any message whose conversation is left before it goes, also one that waits
+for a change of the approval mode, throws `harness.workspace.composer.conversationChanged`. After the
+creation ends, focus returns to the composer text area only when it was there or nowhere: a user who
+went to type somewhere else keeps it.
 
 ## Footer
 
@@ -83,6 +88,11 @@ registered as not reading images, the chat says so below the composer and still 
 
 ## Gotchas
 
+- The router keeps the page of a workspace behind the page opened over it, so more than one of these
+  components can be alive: only the one whose address is the open workspace lends its composer to
+  `WorkspaceService`, answers a focus request and shows a kept draft.
+- The library empties every form field when a navigation starts. The component puts the draft back in
+  the text area when the navigation ends, is cancelled or fails.
 - The workspace chat reads branding through `HarnessPreferencesService` provided by the host app
   (`HARNESS_PREFERENCES_API` bound to `HarnessApiClient`).
 - Do not regress `data-testid="workspace-chat"`, `workspace-composer`, `workspace-composer-row`,

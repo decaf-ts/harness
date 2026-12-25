@@ -446,9 +446,9 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     );
   });
   /** Composer draft text. */
-  protected readonly draft = signal("");
+  readonly draft = signal("");
   /** Files staged with the left attach button, sent with the next message. */
-  protected readonly attachments = signal<AgentChatStagedAttachment[]>([]);
+  readonly attachments = signal<AgentChatStagedAttachment[]>([]);
   private attachmentSequence = 0;
   /** Models offered by the provider catalogue. */
   protected readonly models = computed(() => this.host().models());
@@ -472,7 +472,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     elementRef: this.elementRef,
   });
   /** The `/` commands of the composer. */
-  protected readonly slash: DcfHarnessChatSlashController = new DcfHarnessChatSlashController({
+  readonly slash: DcfHarnessChatSlashController = new DcfHarnessChatSlashController({
     host: () => this.host(),
     sessionId: () => this.chat.sessionId,
     draft: this.draft,
