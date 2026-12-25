@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ class Screen {}
 
 describe('DcfHarnessProvidersTabsComponent', () => {
   const cleanups: (() => void)[] = [];
+  const fixtures: ComponentFixture<DcfHarnessProvidersTabsComponent>[] = [];
   const add = (id: string, order: number, loadComponent = async () => Screen) => {
     const dispose = registerProvidersTab({ id, title: id, order, loadComponent });
     cleanups.push(dispose);
@@ -23,10 +24,15 @@ describe('DcfHarnessProvidersTabsComponent', () => {
       providers: [provideRouter([]), provideTranslateService(), { provide: PROVIDERS_TRANSPORT, useValue: { list: async () => [], getDefault: async () => undefined } }],
     });
   });
-  afterEach(() => cleanups.splice(0).forEach((clean) => clean()));
+  afterEach(() => {
+    // A renderer that draws after its test ended asks for a registry the next file may have reset.
+    fixtures.splice(0).forEach((fixture) => fixture.destroy());
+    cleanups.splice(0).forEach((clean) => clean());
+  });
 
   function mount() {
     const fixture = TestBed.createComponent(DcfHarnessProvidersTabsComponent);
+    fixtures.push(fixture);
     const root = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     const tab = (title: string) =>
