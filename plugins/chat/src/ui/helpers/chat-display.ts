@@ -3,7 +3,7 @@
  * @description Pure display projections of command rows, turn errors and approval warnings.
  */
 import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
-import type { AgentChatCommandPart, AgentChatMessageView } from "@decaf-ts/harness-chat/shared";
+import type { AgentChatCommandPart, AgentChatMessageView, AgentChatVisibilityMode } from "@decaf-ts/harness-chat/shared";
 
 /** Resolves a translation key with optional parameters. */
 type Translate = (key: string, params?: Record<string, unknown>) => string;
@@ -98,4 +98,50 @@ export function approvalEscalation(
     key: `harness.workspace.approval.escalation_${kind}`,
     justification: String(args["justification"] ?? ""),
   };
+}
+
+/**
+ * @description Whether a transcript entry has visible content to render
+ * @summary Assistant messages that carry only hidden reasoning (or no content at all)
+ * are omitted until visible text or tool parts arrive.
+ * @param {AgentChatMessageView} message - Transcript entry.
+ * @returns {boolean} `true` when the entry should render.
+ */
+export function shouldRenderMessage(message: AgentChatMessageView): boolean {
+  if (message.role !== "assistant") return true;
+  const parts = message.parts ?? [];
+  if (parts.length === 0) return (message.content ?? "").trim().length > 0;
+  return parts.some((part) =>
+    part.kind === "text"
+      ? part.text.trim().length > 0
+      : part.kind !== "reasoning"
+  );
+}
+
+/**
+ * @description Whether an assistant message is actively streaming in the current run
+ * @summary Gates the SDK message `streaming` flag on the chat `running` state so a
+ * cancelled or stopped turn clears the inline streaming caret immediately.
+ * @param {AgentChatMessageView} message - Transcript entry.
+ * @param {boolean} running - Whether a response is running.
+ * @returns {boolean} `true` while the message streams in a running chat.
+ */
+export function isStreamingMessage(message: AgentChatMessageView, running: boolean): boolean {
+  return message.role === "assistant" && (message.streaming ?? false) && running;
+}
+
+/**
+ * @description Visibility mode of the action buttons for one transcript message
+ * @summary User rows reveal on hover/focus; assistant rows stay visible at rest
+ * on every completed turn and are hidden while that message streams.
+ * @param {AgentChatMessageView} message - Transcript entry.
+ * @param {boolean} running - Whether a response is running.
+ * @returns {AgentChatVisibilityMode} `hover`, `always`, or `never`.
+ */
+export function messageActionsMode(
+  message: AgentChatMessageView,
+  running: boolean
+): AgentChatVisibilityMode {
+  if (message.role === "user") return "hover";
+  return isStreamingMessage(message, running) ? "never" : "always";
 }

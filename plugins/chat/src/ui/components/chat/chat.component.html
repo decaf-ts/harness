@@ -35,7 +35,7 @@
                 <span [class]="theme.errorTitle">{{ 'harness.workspace.chat.error.title' | translate }}</span>
               </div>
               <pre [class]="theme.errorMessage" data-slot="error-message" tabindex="0">{{ errorText(message.content) }}</pre>
-              @if (message.inputId && canRetryFailedTurn(message)) {
+              @if (message.inputId && triggers.canRetry(messages(), message)) {
                 <ngx-decaf-button
                   type="button"
                   [unstyled]="true"
@@ -87,15 +87,15 @@
                 type="button"
                 [unstyled]="true"
                 [className]="theme.triggerHeader"
-                [ariaExpanded]="isTriggerOpen(message.id)"
-                [ariaControls]="triggerBodyId(message)"
-                (clickEvent)="toggleTrigger(message.id)"
+                [ariaExpanded]="triggers.isOpen(message.id)"
+                [ariaControls]="triggers.bodyId(message)"
+                (clickEvent)="triggers.toggle(message.id)"
               >
                 <span [class]="theme.triggerIcon" aria-hidden="true">
-                  <ngx-decaf-harness-chat-icon [name]="triggerIcon(message.trigger.kind)" [size]="14" />
+                  <ngx-decaf-harness-chat-icon [name]="triggers.icon(message.trigger.kind)" [size]="14" />
                 </span>
                 <span [class]="theme.triggerTitle" data-slot="trigger-title">
-                  {{ triggerTitleKey(message.trigger.kind) | translate }}
+                  {{ triggers.titleKey(message.trigger.kind) | translate }}
                 </span>
                 @if (timestampOf(message.createdAt); as stamp) {
                   <time [class]="theme.triggerTime" [attr.datetime]="message.createdAt">{{ stamp }}</time>
@@ -103,11 +103,11 @@
                 <ngx-decaf-harness-chat-icon
                   name="chevron-down"
                   [size]="12"
-                  [className]="theme.triggerChevron + (isTriggerOpen(message.id) ? ' ' + theme.triggerChevronOpen : '')"
+                  [className]="theme.triggerChevron + (triggers.isOpen(message.id) ? ' ' + theme.triggerChevronOpen : '')"
                 />
               </ngx-decaf-button>
-              @if (isTriggerOpen(message.id)) {
-                <div [id]="triggerBodyId(message)" [class]="theme.triggerBody" data-slot="trigger-body">
+              @if (triggers.isOpen(message.id)) {
+                <div [id]="triggers.bodyId(message)" [class]="theme.triggerBody" data-slot="trigger-body">
                   <p [class]="theme.triggerExplanation">
                     {{ 'message.trigger.explanation' | translate }}
                   </p>
@@ -321,10 +321,10 @@
     }
     <ngx-decaf-harness-chat-goal-bar
       [goal]="host().goal()"
-      [onEdit]="goalEdit"
-      [onPause]="goalPause"
-      [onResume]="goalResume"
-      [onClear]="goalClear"
+      [onEdit]="host().editGoal"
+      [onPause]="host().pauseGoal"
+      [onResume]="host().resumeGoal"
+      [onClear]="host().clearGoal"
     />
     <div [class]="theme.composerStack">
       <div [class]="theme.composerStrip" data-testid="workspace-composer-strip" [class.hidden]="!conversationEmpty()">

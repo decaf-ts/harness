@@ -2520,9 +2520,11 @@ describe('WorkspaceService goal strip state', () => {
     sessionPermission: vi.fn(async () => ({ mode: 'edits', enforced: true })),
   };
   let service: WorkspaceService;
+  let connected: (() => void) | undefined;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    connected = undefined;
     api.goal.mockResolvedValue(null);
     engine.running.set(false);
     engine.error.set(null);
@@ -2531,6 +2533,16 @@ describe('WorkspaceService goal strip state', () => {
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: api },
         { provide: HARNESS_PROVIDERS_API, useValue: api },
+        {
+          provide: HARNESS_WORKSPACE_NOTICES,
+          useValue: {
+            onNotice: () => () => undefined,
+            onConnected: (listener: () => void) => {
+              connected = listener;
+              return () => undefined;
+            },
+          },
+        },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         { provide: HARNESS_CHAT_ENGINE, useValue: engine as unknown as HarnessChatEngine },
       ],
@@ -2646,5 +2658,23 @@ describe('WorkspaceService goal strip state', () => {
       data: event('s', 2, 'turn/end', {}),
     });
     await vi.waitFor(() => expect(api.goal).toHaveBeenCalledTimes(3));
+  });
+
+  it('reads the goal again when the notice stream comes back, not on the idle approval poll', async () => {
+    api.goal.mockResolvedValue(view({ revision: 2, phase: 'paused', activation: 'disarmed' }));
+    service.activeSessionId.set('s');
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.goal()?.phase).toBe('paused'));
+    const reads = api.goal.mock.calls.length;
+    const polls = api.sessionApprovals.mock.calls.length;
+
+    connected?.();
+    await vi.waitFor(() => expect(api.goal).toHaveBeenCalledTimes(reads + 1));
+
+    await vi.waitFor(
+      () => expect(api.sessionApprovals.mock.calls.length).toBeGreaterThan(polls),
+      { timeout: 3000 }
+    );
+    expect(api.goal).toHaveBeenCalledTimes(reads + 1);
   });
 });

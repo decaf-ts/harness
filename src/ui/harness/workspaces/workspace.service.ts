@@ -563,7 +563,10 @@ export class WorkspaceService {
       if (notice.type === 'session-live' && notice.running) this.turnBeganElsewhere(notice.sessionId);
     });
     // A hidden tab hears no notice: what began meanwhile is looked for when it comes back.
-    const stopConnected = notices?.onConnected(() => this.turnBeganElsewhere(this.activeSessionId()));
+    const stopConnected = notices?.onConnected(() => {
+      this.turnBeganElsewhere(this.activeSessionId());
+      void this.refreshGoal();
+    });
     this.installDraftHooks();
     destroyRef.onDestroy(() => {
       stopNotices?.();
@@ -1095,7 +1098,6 @@ export class WorkspaceService {
         void this.loadPermission(this.permissionFailed);
       }
       this.pollFollowed();
-      void this.refreshGoal();
       void this.refreshPendingApprovals().finally(() => {
         if (this.activeSessionId()) this.scheduleApprovalRefresh();
       });

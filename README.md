@@ -315,6 +315,8 @@ The CLI also exposes `serve`, `web`, `run`, `session`, `model`, `skills`,
 For embedding and tests, `startHarnessServer()` (and `bootstrapHarnessServer()`,
 which boots without listening) are importable from the built `lib` tree and accept optional overrides — `port`, `host`, `profile`, `persistence` (`adapter`, `root`, `alias`, `watch`), `pluginRoots`, `pluginSourceRoots`, `pluginDirs`, `enabledPlugins`, `disabledPlugins`, `pluginLoadingMode`, `patchPath` (`false` disables the patch overlay), `controllerExposure`, `resetData`, and `commandLine` (parsed with the harness flags, for example `--reset-data`). Environment values remain authoritative; the options only override them for that boot.
 
+An embedding program that installs no signal handler of its own must call `endCommandsOnSignal()` (exported with `startHarnessServer()` from the server entry and from `@decaf-ts/harness/sdk`) or close the server itself (`await server.close()`) when it ends; otherwise the commands started by the server stay alive after the host exits. A host with its own signal handling calls `server.close()` from its handler, which ends the commands as part of the close.
+
 Boot order, exactly as implemented in `bootstrap.ts`:
 
 1. The configured persistence adapter (`fs` or `ram`) is constructed and initialized.

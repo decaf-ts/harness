@@ -64,7 +64,6 @@ import { TerminalApprovalComponent, TerminalQuestionComponent } from "@decaf-ts/
 import type {
   TerminalApprovalDecision,
   TerminalApprovalPayload,
-  TerminalInteractionSnapshot,
 } from "@decaf-ts/for-angular/terminal";
 import { TranslateService } from "@ngx-translate/core";
 import type {
@@ -110,10 +109,14 @@ import {
   commandPartOf as chatCommandPartOf,
   commandResultText as chatCommandResultText,
   errorText as chatErrorText,
+  isStreamingMessage as chatIsStreamingMessage,
+  messageActionsMode as chatMessageActionsMode,
+  shouldRenderMessage as chatShouldRenderMessage,
 } from "../../helpers/chat-display";
 import { DcfHarnessChatAtFileController } from "../../services/at-file.controller";
 import { DcfHarnessChatQuestionController } from "../../services/question.controller";
 import { DcfHarnessChatSlashController } from "../../services/slash.controller";
+import { DcfHarnessChatTurnTriggerController } from "../../services/turn-trigger.controller";
 import { followInsertions } from "../../services/insertions";
 import { stopOnDoubleEscape } from "../../services/stop-shortcut";
 import type { HarnessChatHost } from "./host";
@@ -255,11 +258,6 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Oldest pending terminal approval interaction of the active session, or `null`. */
   protected readonly pendingApproval = computed(() => this.host().pendingApproval());
-  /** Goal strip verbs bound to the page, stable for the goal strip inputs. */
-  protected readonly goalEdit = (objective: string): Promise<unknown> => this.host().editGoal(objective);
-  protected readonly goalPause = (): Promise<unknown> => this.host().pauseGoal();
-  protected readonly goalResume = (): Promise<unknown> => this.host().resumeGoal();
-  protected readonly goalClear = (): Promise<unknown> => this.host().clearGoal();
   /** A click on Allow or Deny decides: the Confirm button of the library card is not shown. */
   protected readonly approvalCardTheme = { actions: "hidden" };
   /** Whether a decision is on its way; a second click must not answer twice. */
@@ -335,9 +333,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     for (let index = 0; index < messages.length; index += 1) {
       const message = messages[index];
       if (message.role !== "user") continue;
-      const title = message.trigger
-        ? normalizeNavigationText(this.translateText(this.triggerTitleKey(message.trigger.kind)))
-        : normalizeNavigationText(messageTextOf(message));
+      const title = normalizeNavigationText(
+        message.trigger
+          ? this.triggers.navigationTitle(message.trigger.kind, (key) => this.translateText(key))
+          : messageTextOf(message)
+      );
       const previews: string[] = [];
       for (let next = index + 1; next < messages.length; next += 1) {
         const candidate = messages[next];
@@ -403,8 +403,6 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   private settleTimer?: ReturnType<typeof setTimeout>;
   /** Rows on the screen: the messages, with one failure row for each failed turn. */
   protected readonly rows = computed(() => withFailedTurns(this.messages(), this.host().turns(), this.running()));
-  /** Open state of each turn-trigger notice, keyed by the message id. */
-  protected readonly openTriggers = signal<Record<string, boolean>>({});
   /** Ids of the assistant messages that a later user message follows, so there is something to roll back. */
   protected readonly rollbackTargets = computed<Set<string>>(() => {
     const messages = this.messages();
@@ -501,6 +499,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     composer: () => this.composer(),
     showCommandError: (text) => this.showCommandError(text),
   });
+  /** The turn-trigger notices of the conversation. */
+  protected readonly triggers = new DcfHarnessChatTurnTriggerController();
 
   ngOnInit(): void {
     void this.atFile.loadAtFileAvailability();
@@ -606,9 +606,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     );
   }
   /** Whether user text carries at least one file, folder or skill reference. */
-  protected hasReferences(text: string): boolean {
-    return hasReferenceTokens(text);
-  }
+  protected readonly hasReferences = hasReferenceTokens;
 
   /**
    * @description Routes one composer submission
@@ -669,52 +667,10 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     void getNgxToast().error(text);
   }
   /** Reads the slash-command row part of a command transcript message. */
-  protected commandPartOf(message: AgentChatMessageView): AgentChatCommandPart | null {
-    return chatCommandPartOf(message);
-  }
-  /** Translation key of a turn-trigger notice title. */
-  protected triggerTitleKey(kind: string): string {
-    if (kind === "goal") return "message.trigger.goal";
-    if (kind === "schedule") return "message.trigger.schedule";
-    return "message.trigger.request";
-  }
-  /** Glyph of a turn-trigger notice by its recorded producer. */
-  protected triggerIcon(kind: string): string {
-    if (kind === "goal") return "target";
-    if (kind === "schedule") return "clock";
-    return "info";
-  }
-  /** DOM id of the expandable body of one turn-trigger notice. */
-  protected triggerBodyId(message: AgentChatMessageView): string {
-    return `turn-trigger-${message.id.replace(/[^A-Za-z0-9_-]+/g, "-")}`;
-  }
-  /** Whether one turn-trigger notice is expanded. */
-  protected isTriggerOpen(id: string): boolean {
-    return this.openTriggers()[id] === true;
-  }
-  /** Expands or collapses one turn-trigger notice. */
-  protected toggleTrigger(id: string): void {
-    this.openTriggers.update((current) => ({
-      ...current,
-      [id]: !current[id],
-    }));
-  }
-  /** Whether a failure row has a human opener that Retry can send again. */
-  protected canRetryFailedTurn(failure: AgentChatMessageView): boolean {
-    return Boolean(
-      failure.inputId &&
-        this.messages().some(
-          (message) =>
-            message.role === "user" &&
-            !message.trigger &&
-            message.id === failure.inputId
-        )
-    );
-  }
+  protected readonly commandPartOf = chatCommandPartOf;
   /** Result text shown on a command transcript row. */
-  protected commandResultText(part: AgentChatCommandPart): string {
-    return chatCommandResultText(part, (key, params) => this.translateText(key, params));
-  }
+  protected readonly commandResultText = (part: AgentChatCommandPart): string =>
+    chatCommandResultText(part, (key, params) => this.translateText(key, params));
   /** Stages the files picked with the attach button. */
   protected handleFilesSelected(files: File[]): void {
     const staged = files.map<AgentChatStagedAttachment>((file) => ({
@@ -768,9 +724,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     await this.chat.cancel();
   }
   /** Translate a known error message key, or return the raw text unchanged. */
-  protected errorText(content: string): string {
-    return chatErrorText(content, (key, params) => this.translateText(key, params));
-  }
+  protected readonly errorText = (content: string): string =>
+    chatErrorText(content, (key, params) => this.translateText(key, params));
   /**
    * @description Retry a failed turn by sending again the message that opened it
    * @summary The last turn is dropped and sent again through {@link AgentChatService.editMessage}. An older one
@@ -779,9 +734,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
    * @returns Nothing.
    */
   protected retryFailedTurn(failure: AgentChatMessageView): void {
-    const users = this.messages().filter(
-      (message) => message.role === "user" && !message.trigger
-    );
+    const users = this.triggers.humanUsers(this.messages());
     const opener = users.find((message) => message.id === failure.inputId);
     if (!opener) return;
     const sent =
@@ -868,15 +821,9 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     return opener?.durableId ?? message.id;
   }
   /** Tool name carried by a pending approval interaction, or `null`. */
-  protected approvalToolName(interaction: TerminalInteractionSnapshot): string | null {
-    return chatApprovalToolName(interaction);
-  }
+  protected readonly approvalToolName = chatApprovalToolName;
   /** Warning of a call that asks for a wider sandbox mode, or `null` for any other approval. */
-  protected approvalEscalation(
-    interaction: TerminalInteractionSnapshot
-  ): { key: string; justification: string } | null {
-    return chatApprovalEscalation(interaction);
-  }
+  protected readonly approvalEscalation = chatApprovalEscalation;
   /**
    * @description Answer the pending approval interaction and refocus the composer on success
    * @param {TerminalApprovalDecision} decision Allow or deny; `instead` is sent as the denial reason.
@@ -905,44 +852,14 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
       card.confirm();
     }
   }
-  /**
-   * @description Visibility mode of the action buttons for one transcript message
-   * @summary User rows reveal on hover/focus; assistant rows stay visible at rest
-   * on every completed turn and are hidden while that message streams.
-   * @param {AgentChatMessageView} message Transcript entry.
-   * @returns {AgentChatVisibilityMode} `hover`, `always`, or `never`.
-   */
-  protected messageActionsMode(message: AgentChatMessageView): AgentChatVisibilityMode {
-    if (message.role === "user") return "hover";
-    return this.isStreamingMessage(message) ? "never" : "always";
-  }
-  /**
-   * @description Whether an assistant message is actively streaming in the current run
-   * @summary Gates the SDK message `streaming` flag on the chat `running` state so a
-   * cancelled or stopped turn clears the inline streaming caret immediately.
-   * @param {AgentChatMessageView} message Transcript entry.
-   * @returns {boolean} `true` while the message streams in a running chat.
-   */
-  protected isStreamingMessage(message: AgentChatMessageView): boolean {
-    return message.role === "assistant" && (message.streaming ?? false) && this.running();
-  }
-  /**
-   * @description Whether a transcript entry has visible content to render
-   * @summary Assistant messages that carry only hidden reasoning (or no content at all)
-   * are omitted until visible text or tool parts arrive.
-   * @param {AgentChatMessageView} message Transcript entry.
-   * @returns {boolean} `true` when the entry should render.
-   */
-  protected shouldRenderMessage(message: AgentChatMessageView): boolean {
-    if (message.role !== "assistant") return true;
-    const parts = message.parts ?? [];
-    if (parts.length === 0) return (message.content ?? "").trim().length > 0;
-    return parts.some((part) =>
-      part.kind === "text"
-        ? part.text.trim().length > 0
-        : part.kind !== "reasoning"
-    );
-  }
+  /** Visibility mode of the action buttons for one transcript message. */
+  protected readonly messageActionsMode = (message: AgentChatMessageView): AgentChatVisibilityMode =>
+    chatMessageActionsMode(message, this.running());
+  /** Whether an assistant message is actively streaming in the current run. */
+  protected readonly isStreamingMessage = (message: AgentChatMessageView): boolean =>
+    chatIsStreamingMessage(message, this.running());
+  /** Whether a transcript entry has visible content to render. */
+  protected readonly shouldRenderMessage = chatShouldRenderMessage;
   /**
    * @description Format one message timestamp for the conversation hover row
    * @summary Shares {@link formatMessageTimestamp} with the message component, using the
