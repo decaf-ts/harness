@@ -551,17 +551,28 @@ export const baseBundle: HarnessBundle = {
     // silently skips a missing folder, so a confined command inside the workspace
     // could create it and plant the patch file there.
     const harnessHome = resolveHarnessHome();
-    // An uncreatable home inside the workspace must stop the boot: a confined
-    // command would otherwise create it and plant the patch file there. The
-    // spelling and the real paths of both sides decide it; a folder the home
-    // cannot read is judged by its nearest resolvable parent, and a loop of
-    // links still stops the boot.
-    const insideWorkspace =
-      isPathInside(workspaceRoot, harnessHome) ||
-      isPathInside(
-        await realTarget(workspaceRoot),
-        await realTargetNearest(harnessHome)
-      );
+    // An uncreatable home inside any registered workspace root must stop the boot: a
+    // confined command would otherwise create it and plant the patch file there. The
+    // spelling and the real paths of both sides decide it; a folder the home cannot
+    // read is judged by its nearest resolvable parent, and a loop of links still stops
+    // the boot.
+    const registeredRoots = [
+      workspaceRoot,
+      ...workspaceRootsFromEnv().map((root) => {
+        const expanded = expandHomePath(root.trim());
+        return isAbsolute(expanded) ? expanded : resolve(expanded);
+      }),
+    ];
+    const realHome = await realTargetNearest(harnessHome);
+    const insideWorkspace = (
+      await Promise.all(
+        registeredRoots.map(
+          async (root) =>
+            isPathInside(root, harnessHome) ||
+            isPathInside(await realTarget(root), realHome)
+        )
+      )
+    ).some(Boolean);
     try {
       await mkdir(harnessHome, { recursive: true, mode: 0o700 });
     } catch (error) {
