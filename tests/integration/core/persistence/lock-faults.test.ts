@@ -225,6 +225,97 @@ describe("integration: a persistence lock on systems and disks this machine is n
     expect(failed).toBe(true);
   });
 
+  test("a release whose read always fails leaves the lock file", async () => {
+    const { lock } = await startProcess();
+    await lock.acquire("t");
+    faults.fs.readFile = () => Promise.reject(failure("EMFILE"));
+    lock.release("t");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(existsSync(file)).toBe(true);
+    expect(JSON.parse(readFileSync(file, "utf8")).pid).toBe(process.pid);
+  });
+
+  test("a release whose read fails nine times still removes its own lock", async () => {
+    const { lock } = await startProcess();
+    await lock.acquire("t");
+    let failed = 0;
+    faults.fs.readFile = (real, path, ...rest) => {
+      if (path === file && failed < 9) {
+        failed += 1;
+        return Promise.reject(failure("EMFILE"));
+      }
+      return real(path, ...rest);
+    };
+    lock.release("t");
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+    expect(failed).toBe(9);
+  });
+
+  test("a lock whose release could not read the file is taken again without waiting", async () => {
+    const { lock } = await startProcess();
+    await lock.acquire("t");
+    faults.fs.readFile = () => Promise.reject(failure("EMFILE"));
+    lock.release("t");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(existsSync(file)).toBe(true);
+    faults.fs = {};
+    const started = performance.now();
+    await lock.acquire("t");
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(JSON.parse(readFileSync(file, "utf8")).pid).toBe(process.pid);
+    lock.release("t");
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+  });
+
+  test("a link that answered EEXIST keeps its lock when the read right after fails", async () => {
+    faults.fs.link = async (real, ...paths) => {
+      await real(...paths);
+      throw failure("EEXIST");
+    };
+    let failed = 0;
+    faults.fs.readFile = (real, path, ...rest) => {
+      if (path === file && failed < 2) {
+        failed += 1;
+        return Promise.reject(failure("EMFILE"));
+      }
+      return real(path, ...rest);
+    };
+    const { lock } = await startProcess();
+    const started = performance.now();
+    await lock.acquire("t");
+    expect(performance.now() - started).toBeLessThan(1000);
+    lock.release("t");
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+  });
+
+  test("an in-place delete lock retries the token read after its write fails", async () => {
+    faults.fs.writeFile = () => Promise.reject(failure("ENOSPC"));
+    faults.fs.open = async (real, path, ...rest) => {
+      const handle = await real(path, ...rest);
+      const write = handle.writeFile.bind(handle);
+      handle.writeFile = async (data: unknown, ...options: unknown[]) => {
+        await write(data, ...options);
+        throw failure("ENOSPC");
+      };
+      return handle;
+    };
+    let failed = 0;
+    const readFault = (real: any, path: string, ...rest: unknown[]) => {
+      if (path === file && failed < 2) {
+        failed += 1;
+        return Promise.reject(failure("EMFILE"));
+      }
+      return real(path, ...rest);
+    };
+    faults.fs.readFile = readFault;
+    const { lock, withDeleteLock } = await startProcess();
+    await withDeleteLock(() => lock.acquire("t"));
+    expect(failed).toBeGreaterThanOrEqual(1);
+    faults.fs.readFile = (real, path, ...rest) => real(path, ...rest);
+    lock.release("t");
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+  });
+
   test("a release whose delete fails once still removes its own lock", async () => {
     const { lock } = await startProcess();
     await lock.acquire("t");

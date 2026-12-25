@@ -108,6 +108,44 @@ async function readLock(path: string): Promise<FoundLock | undefined> {
 }
 
 /**
+ * An id read again after a transient failure, for a lock file this process just
+ * created: `ours` answers only when the file is readable and carries our token,
+ * retrying while it cannot be read; `readLockId` answers the first id the file
+ * gives, retrying while the read fails or the file is not seen.
+ */
+function readOwnToken(path: string, token: string): Promise<string | undefined> {
+  let attempt = 0;
+  const next = async (): Promise<string | undefined> => {
+    if (attempt) await delay(LOCK_RETRY_MS);
+    attempt += 1;
+    try {
+      const found = await readLock(path);
+      if (found?.id === token) return found.id;
+      if (found && !found.unreadable) return undefined;
+    } catch {
+      // A moment's failure: try again while attempts remain.
+    }
+    return attempt < RELEASE_ATTEMPTS ? next() : undefined;
+  };
+  return next();
+}
+
+async function readLockId(path: string): Promise<string | undefined> {
+  let id: string | undefined;
+  for (let attempt = 0; attempt < RELEASE_ATTEMPTS; attempt++) {
+    if (attempt) await delay(LOCK_RETRY_MS);
+    try {
+      const found = await readLock(path);
+      if (found && !found.unreadable) return found.id;
+      id = found?.id ?? id;
+    } catch {
+      // A moment's failure: try again.
+    }
+  }
+  return id;
+}
+
+/**
  * Create a lock file with its owner inside and answer its id, or `undefined`
  * when the lock exists. The record is written beside it and hard linked into
  * place, so it appears in one step. Without hard links, or on a full disk, it is
@@ -126,9 +164,9 @@ async function createLock(
   } catch (error: unknown) {
     const code = errorCode(error);
     if (code === "EEXIST") {
-      // A network file system can create the link and still answer EEXIST.
-      const found = await readLock(path);
-      return found?.id === owner.token ? found.id : undefined;
+      // A network file system can create the link and still answer EEXIST; a
+      // read that fails right after must not lose our own lock.
+      return readOwnToken(path, owner.token);
     }
     if (NO_HARD_LINKS.includes(code) || DISK_FULL.includes(code)) {
       return createInPlace(path, record, owner.token);
@@ -169,16 +207,18 @@ async function createInPlace(
   }
   // The complete record already names the owner: a read that fails right after
   // the write cannot give the lock another id. A delete lock cut short on a full
-  // disk is released by inode and time instead.
-  return written ? token : (await readLock(path))?.id;
+  // disk is released by inode and time instead; its read is retried like the
+  // token read after EEXIST.
+  return written ? token : readLockId(path);
 }
 
 /**
  * Remove a lock file, only while it is still the one with the given id. A read
  * or delete that fails for a moment is retried; only a read that succeeded can
- * prove the lock belongs to someone else.
+ * prove the lock belongs to someone else. Answers `false` when the file could
+ * not be released and may still be ours.
  */
-async function removeOwnLock(path: string, id: string): Promise<void> {
+async function removeOwnLock(path: string, id: string): Promise<boolean> {
   let lastError: unknown;
   for (let attempt = 0; attempt < RELEASE_ATTEMPTS; attempt++) {
     if (attempt) await delay(LOCK_RETRY_MS);
@@ -186,7 +226,7 @@ async function removeOwnLock(path: string, id: string): Promise<void> {
       const found = await readLock(path);
       if (!found) {
         log.warn(`Persistence lock "${path}" was no longer ours at release`);
-        return;
+        return true;
       }
       if (found.unreadable) {
         lastError = "the lock file could not be read";
@@ -194,15 +234,16 @@ async function removeOwnLock(path: string, id: string): Promise<void> {
       }
       if (found.id !== id) {
         log.warn(`Persistence lock "${path}" was no longer ours at release`);
-        return;
+        return true;
       }
       await rm(path, { force: true });
-      return;
+      return true;
     } catch (error: unknown) {
       lastError = error;
     }
   }
   log.warn(`Could not release persistence lock "${path}": ${String(lastError)}`);
+  return false;
 }
 
 /** What can be proven about the owner of a lock file, a reboot included. */
@@ -261,6 +302,8 @@ async function removeDeadLock(path: string): Promise<boolean> {
  */
 class PersistenceTableLock extends Lock {
   private held?: string;
+  /** Id of a lock this process made but could not release; the next writer treats it as ours. */
+  private unreleased?: string;
   private blocked?: { by: string; since: number };
   /** Since when other servers keep this process from the lock. */
   private keptOutSince?: number;
@@ -302,9 +345,17 @@ class PersistenceTableLock extends Lock {
   override release(...args: any[]): void {
     const held = this.held;
     this.held = undefined;
-    void (held ? removeOwnLock(this.path, held) : Promise.resolve()).finally(
-      () => super.release(...args)
-    );
+    const release = held
+      ? removeOwnLock(this.path, held).then(
+          (removed) => {
+            if (!removed) this.unreleased = held;
+          },
+          () => {
+            this.unreleased = held;
+          }
+        )
+      : Promise.resolve();
+    void release.finally(() => super.release(...args));
   }
 
   private async takeLock(arrived: number): Promise<string> {
@@ -315,9 +366,18 @@ class PersistenceTableLock extends Lock {
       if (!found) {
         const id = await createLock(this.path, await newLockOwner());
         if (!id) continue;
+        this.unreleased = undefined;
         this.blocked = undefined;
         this.keptOutSince = undefined;
         return id;
+      }
+      // A lock this process made and could not release is ours still: reuse it
+      // instead of waiting on the live owner it names.
+      if (this.unreleased && found.id === this.unreleased) {
+        this.unreleased = undefined;
+        this.blocked = undefined;
+        this.keptOutSince = undefined;
+        return found.id;
       }
       const state = await lockState(
         this.path,
