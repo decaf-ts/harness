@@ -51,11 +51,12 @@ class FakeInstaller implements IChromeInstaller {
 
   async install(options: IChromeInstallOptions): Promise<void> {
     this.found = await readdir(options.directory);
-    this.runs.push(options);
     await writeFile(join(options.directory, "partial.zip"), "");
     await new Promise<void>((resolve, reject) => {
       this.settle = { resolve, reject };
       options.signal.addEventListener("abort", () => reject(new Error("stopped")), { once: true });
+      // A test that sees the run always finds its settle hooks armed.
+      this.runs.push(options);
     });
   }
   get last(): IChromeInstallOptions {
