@@ -18,6 +18,9 @@
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
 - `src/ui/components/pin/`: the PIN of the harness (`ngx-decaf-harness-pin`), for any screen that asks or
   changes one (approval PIN rows, chat box). It calls no server.
+- `src/ui/components/markdown/`: the one Markdown reader of the harness (`ngx-decaf-harness-markdown`). Any place that shows Markdown uses it; no
+  other file imports a Markdown parser. Entry `@decaf-ts/harness-core/ui/markdown`, which imports no `@harness/*`: `src/ui` takes it from there, and
+  `@decaf-ts/harness-core/ui` imports `src/ui`. Limits, links and streaming: its README.
 - `src/ui/handlers/settings.handler.ts`: `HarnessSettingsHandler`, the one behaviour of a settings screen: read, save of what changed,
   queue, time limit, refusal, notice (`notify`, the only place that knows how the user is told: a toast for a save, the alert over the page for a failure) and the stop while the plugin is off. A plugin
   writes `load` and `save`. `MainComponent` saves through it too (`section.handler.ts` of the application). The library's
@@ -42,5 +45,6 @@
 
 ## Tests
 
+`tests/unit/markdown.test.ts` of this plugin (what the reader reads, links, growing and hostile sources),
 `tests/unit/plugins/core`, `tests/integration/plugins/model-settings.test.ts` (restart and old groups),
 specs beside the components and the plugin contract, and `src/frontend/src/app/components/main/main.component.spec.ts` for the page.

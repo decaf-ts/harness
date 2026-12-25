@@ -7,6 +7,8 @@ components every plugin uses (`src/ui/components/settings`, imported from `@deca
 The slots are here too: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and the outlet
 `ngx-decaf-harness-slot-outlet`, imported from `@decaf-ts/harness-core/ui/slots`.
 
+The Markdown reader is `ngx-decaf-harness-markdown` (`plugins/core/src/ui/components/markdown`), imported from `@decaf-ts/harness-core/ui/markdown`.
+
 - `GET /general-settings` answers every field; `PUT /general-settings` saves the fields of the body and
   keeps the others. An invalid field answers 400 with a message that starts with it.
 - The values are one row, `harness_general_settings`, with no generated route. Until it exists, the

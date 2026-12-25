@@ -24,6 +24,7 @@ export type {
   GeneralSettingsStore,
   GeneralSettingsTab,
 } from "./helpers/settings-tabs";
+export * from "./components/markdown/public-api";
 export { DcfHarnessPinComponent } from "./components/pin/pin.component";
 export type { HarnessPinMode, IHarnessPinChange } from "./components/pin/pin.component";
 export type { IHarnessPinTheme } from "./components/pin/theme";

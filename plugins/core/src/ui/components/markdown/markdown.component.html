@@ -1,0 +1,108 @@
+@let t = resolvedTheme();
+@let fades = fade().pieces;
+<div [class]="elementClass()" data-slot="root" [attr.data-streaming]="streaming() ? 'true' : null">
+  <ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: drawn(), caret: streaming() }"></ng-container>
+</div>
+
+<!-- No white space around a text: it would be drawn between the words. -->
+<ng-template #valueTpl let-node>@let pieces = fades.get(node);{{pieces ? pieces.shown : node.value}}@for (piece of pieces?.fading; track piece.fade) {<span [class]="t.fade" data-slot="fade">{{piece.text}}</span>}</ng-template>
+
+<ng-template #caretTpl><span [class]="t.caret" data-slot="caret" aria-hidden="true"></span></ng-template>
+
+<!-- `caret`: the caret goes after the last text; `tight`: a paragraph has no element of its own; `item`: inside a list item. -->
+<ng-template #nodesTpl let-nodes let-caret="caret" let-tight="tight" let-item="item">
+  @for (node of nodes; track $index) {
+    @let end = caret && $last;
+    @switch (node.type) {
+      @case ('text') {<ng-container [ngTemplateOutlet]="valueTpl" [ngTemplateOutletContext]="{ $implicit: node }"></ng-container>}
+      @case ('inlineCode') {<code [class]="t.inlineCode"><ng-container [ngTemplateOutlet]="valueTpl" [ngTemplateOutletContext]="{ $implicit: node }"></ng-container></code>}
+      @case ('strong') {<strong [class]="t.strong"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container></strong>}
+      @case ('emphasis') {<em [class]="t.em"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container></em>}
+      @case ('delete') {<del [class]="t.del"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container></del>}
+      @case ('link') {<a [class]="t.link" [href]="node.url" [attr.title]="node.title || null" [attr.target]="isExternal(node.url) ? '_blank' : null" [attr.rel]="isExternal(node.url) ? 'noopener noreferrer' : null"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container></a>}
+      @case ('image') {
+        @if (imageTemplate(); as image) {
+          <ng-container [ngTemplateOutlet]="image" [ngTemplateOutletContext]="{ $implicit: node }"></ng-container>
+        } @else if (node.linked) {<ng-container>{{node.alt || node.url}}</ng-container>} @else {<a [class]="t.link" [href]="node.url" [attr.title]="node.title || null" [attr.target]="isExternal(node.url) ? '_blank' : null" [attr.rel]="isExternal(node.url) ? 'noopener noreferrer' : null">{{node.alt || node.url}}</a>}
+      }
+      @case ('break') {<br />}
+      @case ('paragraph') {
+        @if (tight) {
+          <ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container>
+          @if (end) {<ng-container [ngTemplateOutlet]="caretTpl"></ng-container>}
+        } @else {
+          <p [class]="t.paragraph" data-slot="paragraph"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container>@if (end) {<ng-container [ngTemplateOutlet]="caretTpl"></ng-container>}</p>
+        }
+      }
+      @case ('heading') {
+        @let slug = anchors() ? slugOf(node) : null;
+        @switch (levelOf(node)) {
+          @case (1) {<h1 [class]="t.heading + ' ' + t.heading1" data-slot="heading" [attr.data-level]="node.depth" [attr.data-slug]="slug"><ng-container [ngTemplateOutlet]="headingTpl" [ngTemplateOutletContext]="{ $implicit: node, end }"></ng-container></h1>}
+          @case (2) {<h2 [class]="t.heading + ' ' + t.heading2" data-slot="heading" [attr.data-level]="node.depth" [attr.data-slug]="slug"><ng-container [ngTemplateOutlet]="headingTpl" [ngTemplateOutletContext]="{ $implicit: node, end }"></ng-container></h2>}
+          @case (3) {<h3 [class]="t.heading + ' ' + t.heading3" data-slot="heading" [attr.data-level]="node.depth" [attr.data-slug]="slug"><ng-container [ngTemplateOutlet]="headingTpl" [ngTemplateOutletContext]="{ $implicit: node, end }"></ng-container></h3>}
+          @case (4) {<h4 [class]="t.heading + ' ' + t.heading4" data-slot="heading" [attr.data-level]="node.depth" [attr.data-slug]="slug"><ng-container [ngTemplateOutlet]="headingTpl" [ngTemplateOutletContext]="{ $implicit: node, end }"></ng-container></h4>}
+          @default {<h5 [class]="t.heading + ' ' + t.heading5" data-slot="heading" [attr.data-level]="node.depth" [attr.data-slug]="slug"><ng-container [ngTemplateOutlet]="headingTpl" [ngTemplateOutletContext]="{ $implicit: node, end }"></ng-container></h5>}
+        }
+      }
+      @case ('code') {
+        @if (codeTemplate(); as code) {
+          <ng-container [ngTemplateOutlet]="code" [ngTemplateOutletContext]="{ $implicit: node }"></ng-container>
+        } @else {
+          <pre [class]="t.code" data-slot="code" tabindex="0"><code [attr.data-lang]="node.lang || null">{{node.value}}</code></pre>
+        }
+      }
+      @case ('blockquote') {
+        @let one = node.children.length === 1 && node.children[0].type === 'paragraph';
+        <blockquote [class]="one ? t.quote : t.quote + ' ' + t.quoteBlocks" data-slot="quote"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children, caret: end, tight: one }"></ng-container>@if (end && node.children.length === 0) {<ng-container [ngTemplateOutlet]="caretTpl"></ng-container>}</blockquote>
+      }
+      @case ('list') {
+        @if (item) {
+          <div [class]="t.nestedList"><ng-container [ngTemplateOutlet]="listTpl" [ngTemplateOutletContext]="{ $implicit: node, end }"></ng-container></div>
+        } @else {
+          <ng-container [ngTemplateOutlet]="listTpl" [ngTemplateOutletContext]="{ $implicit: node, end }"></ng-container>
+        }
+      }
+      @case ('table') {
+        <div [class]="t.tableWrap" data-slot="table-wrap">
+          <table [class]="t.table" data-slot="table">
+            <thead>
+              <tr [class]="t.tableRow">
+                @for (cell of node.children[0].children; track $index) {
+                  <th [class]="t.tableHead" scope="col"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: cell.children }"></ng-container></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of node.children.slice(1); track $index) {
+                <tr [class]="t.tableRow">
+                  @for (cell of row.children; track $index) {
+                    <td [class]="t.tableCell"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: cell.children }"></ng-container></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('thematicBreak') {
+        <hr [class]="t.hr" data-slot="hr" />
+      }
+    }
+  }
+</ng-template>
+
+<ng-template #headingTpl let-node let-end="end"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container>@if (end) {<ng-container [ngTemplateOutlet]="caretTpl"></ng-container>}</ng-template>
+
+<ng-template #itemsTpl let-list let-end="end">
+  @for (entry of list.children; track $index) {
+    <li [class]="t.listItem" data-slot="li"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: entry.children, caret: end && $last, tight: !list.spread, item: true }"></ng-container>@if (end && $last && entry.children.length === 0) {<ng-container [ngTemplateOutlet]="caretTpl"></ng-container>}</li>
+  }
+</ng-template>
+
+<ng-template #listTpl let-list let-end="end">
+  @if (list.ordered) {
+    <ol [ngClass]="[t.list, t.listOrdered]" data-slot="ol" [attr.start]="list.start ?? 1"><ng-container [ngTemplateOutlet]="itemsTpl" [ngTemplateOutletContext]="{ $implicit: list, end }"></ng-container></ol>
+  } @else {
+    <ul [ngClass]="[t.list, t.listUnordered]" data-slot="ul"><ng-container [ngTemplateOutlet]="itemsTpl" [ngTemplateOutletContext]="{ $implicit: list, end }"></ng-container></ul>
+  }
+</ng-template>

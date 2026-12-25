@@ -71,6 +71,7 @@ import * as s61 from './app/pages/workspace/WorkspacePageModel.stories';
 import * as s62 from '../../../plugins/gen-ui/src/ui/components/file-tree/genui-file-tree.stories';
 import * as s63 from '../../../plugins/gen-ui/src/ui/components/icon/genui-icon.stories';
 import * as s64 from '../../../plugins/gen-ui/src/ui/components/popover/genui-popover.stories';
+import * as s65 from '../../../plugins/core/src/ui/components/markdown/markdown.stories';
 
 /** Every story file of the Storybook, by its path in the repository. */
 const FILES: Record<string, object> = {
@@ -139,6 +140,7 @@ const FILES: Record<string, object> = {
   'plugins/gen-ui/src/ui/components/file-tree/genui-file-tree.stories.ts': s62,
   'plugins/gen-ui/src/ui/components/icon/genui-icon.stories.ts': s63,
   'plugins/gen-ui/src/ui/components/popover/genui-popover.stories.ts': s64,
+  'plugins/core/src/ui/components/markdown/markdown.stories.ts': s65,
 };
 
 const ROOT = resolve(process.cwd(), process.cwd().endsWith('frontend') ? '../..' : '.');
