@@ -211,9 +211,14 @@ function linkError(message: string): FileSystemError {
 /**
  * `target` with every link on the way followed, also one that leads to nothing.
  * One segment at a time, because a `..` after a link leaves the folder the link
- * leads to, not the one it is written in.
+ * leads to, not the one it is written in. When `tolerateUnreadable` is set, a
+ * segment whose link cannot be read is kept as written so the caller can judge
+ * its nearest resolvable parent; a loop of links still throws.
  */
-async function followLinks(target: string): Promise<string> {
+async function followLinks(
+  target: string,
+  tolerateUnreadable = false
+): Promise<string> {
   const segments = (path: string): string[] =>
     path.split(sep === "\\" ? /[\\/]/ : sep);
   const { root } = parse(target);
@@ -233,6 +238,10 @@ async function followLinks(target: string): Promise<string> {
       link = await readlink(entry);
     } catch (error: unknown) {
       if (!NOT_A_LINK.has((error as NodeJS.ErrnoException)?.code)) {
+        if (tolerateUnreadable) {
+          current = entry;
+          continue;
+        }
         throw linkError(`"${entry}" could not be resolved`);
       }
       current = entry;
@@ -258,9 +267,32 @@ async function followLinks(target: string): Promise<string> {
  * @category Tools
  */
 export async function realTarget(target: string): Promise<string> {
+  return resolveRealTarget(target, false);
+}
+
+/**
+ * @description Where a path lands, judging its nearest parent that can be read
+ * @summary Like {@link realTarget}, but a folder on the way that cannot be read
+ * keeps its remaining segments as written instead of failing: the path is
+ * resolved up to the nearest parent that resolves. A loop of links still throws.
+ * @param {string} target - absolute path.
+ * @returns {Promise<string>} the path with every readable link followed and the
+ * unreadable part appended to its nearest resolvable parent.
+ * @throws {FileSystemError} `FS_PATH_ESCAPE` (403) for a loop of links.
+ * @function realTargetNearest
+ * @category Tools
+ */
+export async function realTargetNearest(target: string): Promise<string> {
+  return resolveRealTarget(target, true);
+}
+
+async function resolveRealTarget(
+  target: string,
+  tolerateUnreadable: boolean
+): Promise<string> {
   const whole = await realpath(target).catch(() => undefined);
   if (whole !== undefined) return whole;
-  let current = await followLinks(resolve(target));
+  let current = await followLinks(resolve(target), tolerateUnreadable);
   const missing: string[] = [];
   for (;;) {
     try {

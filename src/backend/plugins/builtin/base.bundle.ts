@@ -6,7 +6,11 @@ import { mkdir, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { registerContextLoaders } from "../../core/context/wiring";
-import { isPathInside, realTarget } from "../../core/tools/FileSystemService";
+import {
+  isPathInside,
+  realTarget,
+  realTargetNearest,
+} from "../../core/tools/FileSystemService";
 import { TokenMeterService } from "../../core/llm/TokenMeterService";
 import { BasicCompactionService } from "../../core/session/BasicCompactionService";
 import { SubagentService } from "../../core/subagent/SubagentService";
@@ -549,11 +553,15 @@ export const baseBundle: HarnessBundle = {
     const harnessHome = resolveHarnessHome();
     // An uncreatable home inside the workspace must stop the boot: a confined
     // command would otherwise create it and plant the patch file there. The
-    // spelling and the real paths of both sides decide it; a `realTarget`
-    // failure propagates and stops the boot.
+    // spelling and the real paths of both sides decide it; a folder the home
+    // cannot read is judged by its nearest resolvable parent, and a loop of
+    // links still stops the boot.
     const insideWorkspace =
       isPathInside(workspaceRoot, harnessHome) ||
-      isPathInside(await realTarget(workspaceRoot), await realTarget(harnessHome));
+      isPathInside(
+        await realTarget(workspaceRoot),
+        await realTargetNearest(harnessHome)
+      );
     try {
       await mkdir(harnessHome, { recursive: true, mode: 0o700 });
     } catch (error) {
