@@ -24,7 +24,9 @@ import {
   EventBus,
   SESSION_CHANGE_CHANNEL,
   SESSION_EVENT_CHANNEL,
+  type SessionChange,
 } from "../events/EventBus";
+import { SESSION_TITLE_EVENT } from "./titles";
 import {
   deriveMessageFromEvent,
   SESSION_STATUSES,
@@ -303,14 +305,36 @@ export class SessionLogService extends Service {
     );
     await this.ensureReady();
     const session = await this.persistSession(input, ...args);
-    await this.bus
-      .dispatch(SESSION_CHANGE_CHANNEL, {
-        type: "created",
-        sessionId: session.sessionId,
-      })
-      .catch(() => undefined);
+    this.notifySessionChange(this.changeOf(session, { type: "created" }));
     log.info(`Created harness session "${session.sessionId}"`);
     return session;
+  }
+
+  /** Build one session-change payload, copying the row scope when known. */
+  private changeOf(
+    session: Session,
+    change: Omit<SessionChange, "sessionId" | "workspaceId" | "parentSessionId" | "origin">
+  ): SessionChange {
+    return {
+      ...change,
+      sessionId: session.sessionId,
+      ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+      ...(session.parentSessionId
+        ? { parentSessionId: session.parentSessionId }
+        : {}),
+      ...(session.origin ? { origin: session.origin } : {}),
+    };
+  }
+
+  /** Publish a session-change notification without blocking the caller. */
+  private notifySessionChange(change: SessionChange): void {
+    try {
+      void this.bus
+        ?.dispatch(SESSION_CHANGE_CHANNEL, change)
+        .catch(() => undefined);
+    } catch {
+      // Event publication is best-effort; the session row is already persisted.
+    }
   }
 
   /**
@@ -411,15 +435,14 @@ export class SessionLogService extends Service {
         .update(next, ...args);
       this.knownSessions.set(updated.sessionId, updated);
       const archived = patch.status === "archived" && current.status !== "archived";
-      await this.bus
-        .dispatch(SESSION_CHANGE_CHANNEL, {
+      this.notifySessionChange(
+        this.changeOf(updated, {
           type: archived ? "removed" : "updated",
-          sessionId: updated.sessionId,
           ...(patch.title !== undefined && patch.title !== current.title
             ? { titleChanged: true }
             : {}),
         })
-        .catch(() => undefined);
+      );
       log.debug(`Updated harness session "${sessionId}"`);
       return updated as Session;
     } catch (error: unknown) {
@@ -438,7 +461,9 @@ export class SessionLogService extends Service {
    * on the `session/event` channel. Appends are serialized per session; a
    * sequence already taken by another writer is read again and skipped. After a
    * successful persist the in-memory {@link lastSeq} cache is advanced so later
-   * appends skip the tail query. When any state or projection is registered, the
+   * appends skip the tail query. A `session/title` event also copies its
+   * normalized title onto the stored session row so reading the row returns the
+   * rename. When any state or projection is registered, the
    * event is driven through {@link sessionData} before the live
    * `session/event` dispatch, so folds and projection listeners observe the event
    * before external subscribers do; a drive failure is logged and never prevents
@@ -509,6 +534,27 @@ export class SessionLogService extends Service {
       );
     }
     log.info(`Appended session event "${event.id}"`);
+    // The stored session row carries the latest folded title, so a read through
+    // the row route (and a fork copying its source) sees the rename. The event
+    // itself stays the durable source of truth.
+    if (
+      type === SESSION_TITLE_EVENT &&
+      typeof payload.title === "string" &&
+      payload.title.length > 0
+    ) {
+      try {
+        const row = await this.getSession(sessionId, ...args);
+        if (row.title !== payload.title) {
+          await this.updateSession(sessionId, { title: payload.title }, ...args);
+        }
+      } catch (error) {
+        log.warn(
+          `Could not sync the session row title for "${sessionId}": ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+    }
     // What leaves this service never carries the signed reasoning of a provider.
     const published = withoutProviderReplay(event);
     if (this.dataService?.hasRegistrations()) {
@@ -891,6 +937,7 @@ export class SessionLogService extends Service {
       input.boundarySeq,
       ...args
     );
+    this.notifySessionChange(this.changeOf(child, { type: "created" }));
 
     log.info(
       `Forked session "${sourceSessionId}" into "${childId}" at seq ${input.boundarySeq}`
@@ -1077,6 +1124,11 @@ export class SessionLogService extends Service {
     try {
       const persisted = await this.sessions!.update(updated, ...args);
       this.knownSessions.set(sessionId, persisted);
+      if (status === "archived") {
+        this.notifySessionChange(this.changeOf(persisted, { type: "removed" }));
+      } else if (session.status === "archived") {
+        this.notifySessionChange(this.changeOf(persisted, { type: "restored" }));
+      }
       log.info(`Session "${sessionId}" status set to "${status}"`);
       return persisted;
     } catch (error) {
@@ -1403,7 +1455,9 @@ export class SessionLogService extends Service {
       log.verbose(
         `Session "${sessionId}" not found; opening it on first append`
       );
-      return this.persistSession({ sessionId }, ...args);
+      const created = await this.persistSession({ sessionId }, ...args);
+      this.notifySessionChange(this.changeOf(created, { type: "created" }));
+      return created;
     }
   }
 

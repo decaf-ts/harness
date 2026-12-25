@@ -1,3 +1,4 @@
+import type { MaybeContextualArg } from "@decaf-ts/core";
 import type { EventBus } from "../events/EventBus";
 import type { SessionLogService } from "../session/SessionLogService";
 
@@ -104,6 +105,10 @@ export interface WorkspaceSessionActivity {
  * @property {string} sessionId - the session the entry describes.
  * @property {string} [title] - title resolved by the bounded index, when known.
  * @property {WorkspaceSessionActivityState} state - coarse display state.
+ * @property {boolean} [running] - whether a turn or provider activity currently runs.
+ * @property {boolean} [waiting] - whether the session waits for the person (a pending
+ * question or tool approval), independently of running.
+ * @property {number} [waitingCount] - number of pending human-input requests behind `waiting`.
  * @property {string} [agent] - agent the session belongs to, when known.
  * @property {string} [model] - model recorded for the session, when known.
  * @property {number} [updatedAt] - epoch milliseconds of the last session
@@ -116,10 +121,25 @@ export interface WorkspaceActiveSessionView {
   sessionId: string;
   title?: string;
   state: WorkspaceSessionActivityState;
+  running?: boolean;
+  waiting?: boolean;
+  waitingCount?: number;
   agent?: string;
   model?: string;
   updatedAt?: number;
   activity?: WorkspaceSessionActivity[];
+}
+
+/**
+ * @description One pending human-input request of a session
+ * @summary Returned by the registry's `waiting` dependency: pending questions,
+ * interactions and tool approvals blocked on the person.
+ * @interface WorkspaceWaitingRequest
+ * @category Workspace
+ */
+export interface WorkspaceWaitingRequest {
+  sessionId: string;
+  id?: string;
 }
 
 /**
@@ -412,7 +432,16 @@ export interface WorkspaceRegistryDependencies {
   sessions?: Pick<
     SessionLogService,
     "getSession" | "isTurnRunning" | "cancelRunningTurns"
-  >;
+  > &
+    Partial<Pick<SessionLogService, "updateSessionStatus">>;
+  /**
+   * Lists the session ids waiting for the person (pending questions and tool
+   * approvals). When omitted the registry reads the live interaction and
+   * approval services when they are registered in this process.
+   */
+  waiting?: (
+    ...args: MaybeContextualArg<any>[]
+  ) => Promise<ReadonlyArray<WorkspaceWaitingRequest>>;
 }
 
 /**

@@ -18,6 +18,8 @@ import { Model } from "@decaf-ts/decorator-validation";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { withHarnessContext } from "../context";
 import { SESSION_CHANGE_CHANNEL } from "../events/EventBus";
+import type { InteractionService } from "../interaction/InteractionService";
+import type { ApprovalBrokerService } from "../tools/ApprovalBrokerService";
 import { WorkspaceError } from "./errors";
 import { WorkspaceRecord, WorkspaceRegistryState } from "./models";
 import {
@@ -829,9 +831,34 @@ export class WorkspaceRegistry extends Service {
       );
       await this.persistSnapshot({ ...snapshot, archivedSessionIds });
       this.publish({ type: "archived", archivedSessionIds });
-      void this.deps.bus
-        ?.dispatch(SESSION_CHANGE_CHANNEL, { type: "restored", sessionId: session })
-        .catch(() => undefined);
+      let restoredInRow = false;
+      try {
+        if (typeof this.deps.sessions?.updateSessionStatus === "function") {
+          const row = await this.deps.sessions.getSession(session, ...args);
+          if (row?.status === "archived") {
+            await this.deps.sessions.updateSessionStatus(
+              session,
+              "active",
+              ...args
+            );
+            restoredInRow = true;
+          }
+        }
+      } catch (error: unknown) {
+        const { log: unarchiveLog } = this.logCtx(
+          withHarnessContext(args),
+          this.unarchiveSession
+        );
+        unarchiveLog.warn(
+          `Session "${session}" unarchived, but its row status could not be restored`,
+          error
+        );
+      }
+      if (!restoredInRow) {
+        void this.deps.bus
+          ?.dispatch(SESSION_CHANGE_CHANNEL, { type: "restored", sessionId: session })
+          .catch(() => undefined);
+      }
       log.debug(`Unarchived session "${session}"`);
       return { archivedSessionIds: [...archivedSessionIds] };
     });
@@ -1459,13 +1486,15 @@ export class WorkspaceRegistry extends Service {
 
   /**
    * @description Build the activity descriptor of one workspace
-   * @summary Skips archived sessions, reports only sessions with provider
-   * activity or a running turn, marks `running` when the turn family or a live
-   * turn is present and `waiting` otherwise, and enriches each entry from the
-   * bounded index when it has already resolved the session. The `index` field
-   * is only attached when a session store is configured and the run has
-   * indexed, pending or in-flight work; without a session store or bus the
-   * whole descriptor is `undefined`.
+   * @summary Skips archived sessions, reports sessions with provider activity,
+   * a running turn, or a pending question/approval, keeps `running` and
+   * `waiting` as separate fields (`waiting` also counts pending human-input
+   * requests and `waitingCount` says how many), marks the coarse `state`
+   * `running` when a turn family or live turn is present and `waiting`
+   * otherwise, and enriches each entry from the bounded index when it has
+   * already resolved the session. The `index` field is only attached when a
+   * session store is configured and the run has indexed, pending or in-flight
+   * work; without a session store or bus the whole descriptor is `undefined`.
    * @private
    */
   private async activityFor(
@@ -1476,19 +1505,26 @@ export class WorkspaceRegistry extends Service {
     this.ensureIndexStarted();
     const snapshot = this.requireSnapshot();
     const archived = new Set(snapshot.archivedSessionIds);
+    const waitingCounts = await this.waitingCounts(...args);
     const activeSessions: WorkspaceActiveSessionView[] = [];
     for (const sessionId of record.sessionIds) {
       if (archived.has(sessionId)) continue;
       const activity = await this.collectActivity(sessionId, ...args);
-      const running = this.isSessionTurnRunning(sessionId);
-      if (!running && activity.length === 0) continue;
+      const turnRunning = this.isSessionTurnRunning(sessionId);
+      const running =
+        turnRunning || activity.some((item) => item.kind === "turn");
+      const waitingCount = waitingCounts.get(sessionId) ?? 0;
+      const waitingForPerson = waitingCount > 0;
+      if (!running && activity.length === 0 && !waitingForPerson) continue;
+      const state = running ? "running" : "waiting";
+      const waiting = waitingForPerson || state === "waiting";
       const entry = this.indexEntries.get(sessionId);
       activeSessions.push({
         sessionId,
-        state:
-          running || activity.some((item) => item.kind === "turn")
-            ? "running"
-            : "waiting",
+        state,
+        running,
+        waiting,
+        ...(waitingCount > 0 ? { waitingCount } : {}),
         ...(entry?.title ? { title: entry.title } : {}),
         ...(entry?.model ? { model: entry.model } : {}),
         ...(entry?.updatedAt !== undefined
@@ -1517,6 +1553,56 @@ export class WorkspaceRegistry extends Service {
    * unioning their `items` by id. Returns an empty list when nothing is active.
    * @private
    */
+  /**
+   * @description Count the pending human-input requests per session
+   * @summary Reads the registry's `waiting` dependency when supplied, otherwise
+   * the live interaction service (questions and core approvals) and the tool
+   * approval broker when they are registered in this process.
+   * @param {...MaybeContextualArg} args - contextual arguments for logging.
+   * @return {Promise<Map<string, number>>} pending count by session id.
+   * @private
+   */
+  private async waitingCounts(
+    ...args: MaybeContextualArg<any>
+  ): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    const add = (sessionId: unknown): void => {
+      if (typeof sessionId !== "string" || sessionId.length === 0) return;
+      counts.set(sessionId, (counts.get(sessionId) ?? 0) + 1);
+    };
+    if (typeof this.deps.waiting === "function") {
+      try {
+        const entries = await this.deps.waiting(...args);
+        for (const entry of entries ?? []) add(entry?.sessionId);
+      } catch {
+        // A failing waiting provider must not hide the rest of the activity.
+      }
+      return counts;
+    }
+    try {
+      const interactions = Service.get<InteractionService>(
+        "harness-interactions"
+      );
+      if (typeof interactions?.listPending === "function") {
+        const pending = await interactions.listPending(undefined, ...args);
+        for (const row of pending ?? []) add(row?.sessionId);
+      }
+    } catch {
+      // The interaction service is absent or not initialized.
+    }
+    try {
+      const broker = Service.get<ApprovalBrokerService>(
+        "harness-approval-broker"
+      );
+      if (typeof broker?.pending === "function") {
+        for (const request of broker.pending() ?? []) add(request?.sessionId);
+      }
+    } catch {
+      // The approval broker is only mounted on the web surface.
+    }
+    return counts;
+  }
+
   private async collectActivity(
     sessionId: string,
     ...args: MaybeContextualArg<any>

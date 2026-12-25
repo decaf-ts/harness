@@ -284,7 +284,7 @@ describe("session title derivation and persistence", () => {
   );
 
   void itReportsOnFailure(
-    "renames with a pinned user event that survives re-folding and never mutates the session row",
+    "renames with a pinned user event that survives re-folding and updates the stored session row",
     async () => {
       const report = newReport();
       const created = await sessions.createSession({ title: "Initial title" });
@@ -336,9 +336,9 @@ describe("session title derivation and persistence", () => {
 
       const row = await sessions.getSession(created.sessionId);
       report.assertToBe(
-        "Initial title",
+        "Deployment rollback review",
         row.title,
-        "the mutable session row title is never rewritten"
+        "the stored session row carries the renamed title"
       );
 
       await submitReport(reporter, report, { status: 200, data: {} });

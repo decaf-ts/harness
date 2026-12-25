@@ -745,8 +745,8 @@ class SessionSearchIndex {
  * @summary Reads are detached clones of one consistent log snapshot. Exact
  * reads, filters, and traces work regardless of storage; the optional token
  * index accelerates ranked membership search and is always rebuildable from
- * the durable log. Titles are folded from `session/title` events so a rename
- * is visible without mutating the session row.
+ * the durable log. Titles are folded from `session/title` events so a rename is
+ * visible even if the stored session row has not caught up.
  * @class SessionQueryService
  * @category Session
  * @example

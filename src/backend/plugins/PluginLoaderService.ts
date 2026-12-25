@@ -2734,6 +2734,7 @@ export class PluginLoaderService extends Service {
       args
     );
     await this.requestReconcile();
+    this.contributions.touch();
     const current = this.installed.get(name);
     return current ? this.toStatus(current) : status;
   }
@@ -3087,6 +3088,10 @@ export class PluginLoaderService extends Service {
       return this.toStatus(entry);
     }, handle);
     await this.requestReconcile();
+    // A catalogue change already went out while the effects unwound, before
+    // `enabled` flipped; announce the committed state so a reader that got the
+    // old status reads once more and sees the plugin off.
+    this.contributions.touch();
     return result;
   }
 

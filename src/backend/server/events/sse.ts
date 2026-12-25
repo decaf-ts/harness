@@ -10,6 +10,10 @@ import {
   SESSION_EVENT_CHANNEL,
 } from "../../core/events/EventBus";
 import { INTERACTION_LIVE_CHANNEL } from "../../core/events/interaction-events";
+import {
+  APPROVAL_REQUESTED_CHANNEL,
+  APPROVAL_RESOLVED_CHANNEL,
+} from "../../core/tools/ApprovalBrokerService";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
 import type { HarnessNotice } from "../../../shared/notices";
 import {
@@ -253,7 +257,8 @@ export class SseBridgeService extends Service {
    * @summary Streams only short {@link HarnessNotice} frames (the plugin
    * catalogue changed, a session was created, removed, changed its title,
    * started or ended a turn, waits for the person) and never the data behind
-   * them. One stream per browser tab, kept open only while the tab is visible.
+   * them. Waiting covers pending questions, interactions and tool approvals.
+   * One stream per browser tab, kept open only while the tab is visible.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Observable<MessageEvent>} the notice frame stream.
    * @throws {HarnessError} 503 when the bridge is disabled.
@@ -271,6 +276,8 @@ export class SseBridgeService extends Service {
       SESSION_CHANGE_CHANNEL,
       SESSION_EVENT_CHANNEL,
       INTERACTION_LIVE_CHANNEL,
+      APPROVAL_REQUESTED_CHANNEL,
+      APPROVAL_RESOLVED_CHANNEL,
     ];
     let seq = 0;
     return merge(

@@ -33,11 +33,28 @@ export interface PluginsNotice {
 }
 
 /**
+ * @description Optional row scope carried by a session notice
+ * @summary Lets a notice reader tell that the named session belongs to another workspace or is a
+ * child session, so it does not read a row the list does not show. Absent when the producer cannot
+ * tell.
+ * @interface SessionNoticeScope
+ * @category Notices
+ */
+export interface SessionNoticeScope {
+  /** Workspace the session row belongs to, when known. */
+  readonly workspaceId?: string;
+  /** Source session when the row is a fork, rewind or child session. */
+  readonly parentSessionId?: string;
+  /** Creation origin of the row, for example `fork`, `rewind` or `subagent`. */
+  readonly origin?: string;
+}
+
+/**
  * @description Notice that a session was created (or restored from the archive)
  * @interface SessionCreatedNotice
  * @category Notices
  */
-export interface SessionCreatedNotice {
+export interface SessionCreatedNotice extends SessionNoticeScope {
   readonly type: "session-created";
   readonly sessionId: string;
 }
@@ -57,7 +74,7 @@ export interface SessionRemovedNotice {
  * @interface SessionTitleNotice
  * @category Notices
  */
-export interface SessionTitleNotice {
+export interface SessionTitleNotice extends SessionNoticeScope {
   readonly type: "session-title";
   readonly sessionId: string;
 }

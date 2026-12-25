@@ -68,7 +68,8 @@ export const SESSION_CHANGE_CHANNEL = "session/change";
 /**
  * @description Payload of one {@link SESSION_CHANGE_CHANNEL} dispatch
  * @summary `created` and `restored` put a session back in the list, `removed` takes it out, and
- * `updated` with `titleChanged` says the title moved.
+ * `updated` with `titleChanged` says the title moved. The optional scope fields let a notice
+ * reader skip reading a child session or a session of another workspace without asking the server.
  * @interface SessionChange
  * @category EventBus
  */
@@ -76,6 +77,12 @@ export interface SessionChange {
   readonly type: "created" | "updated" | "removed" | "restored";
   readonly sessionId: string;
   readonly titleChanged?: boolean;
+  /** Workspace the session row belongs to, when known. */
+  readonly workspaceId?: string;
+  /** Source session when this row is a fork, rewind or child session. */
+  readonly parentSessionId?: string;
+  /** Creation origin of the row, for example `fork`, `rewind` or `subagent`. */
+  readonly origin?: string;
 }
 
 /**
@@ -290,6 +297,24 @@ export class EventBus extends Service {
     const { log } = this.logCtx(withHarnessContext(args), this.observable);
     log.debug(`Observing event "${event}"`);
     return this.subject(event).asObservable() as Observable<C>;
+  }
+
+  /**
+   * @description Number of live observers currently subscribed to an event stream
+   * @summary Counts the subscriptions of `observable(event)`, so a caller that streams an
+   * event can prove its subscription was released when its reader leaves.
+   * @param {string} event - the event name.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {number} the live observer count.
+   * @method
+   * @memberOf EventBus
+   */
+  observerCount(event: string, ...args: MaybeContextualArg<any>): number {
+    void this.logCtx(withHarnessContext(args), this.observerCount);
+    const subject = this.subjects.get(event) as
+      | { observers?: unknown[] }
+      | undefined;
+    return Array.isArray(subject?.observers) ? subject.observers.length : 0;
   }
 
   /**

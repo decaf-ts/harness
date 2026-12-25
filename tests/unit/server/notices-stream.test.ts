@@ -11,6 +11,11 @@ import { INTERACTION_LIVE_CHANNEL } from "../../../src/backend/core/events/inter
 import { SESSION_TITLE_EVENT } from "../../../src/backend/core/session/titles";
 import { PLUGIN_CATALOG_CHANNEL } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import {
+  APPROVAL_REQUESTED_CHANNEL,
+  APPROVAL_RESOLVED_CHANNEL,
+} from "../../../src/backend/core/tools/ApprovalBrokerService";
+import {
+  approvalNotice,
   interactionNotice,
   noticeOf,
   sessionChangeNotice,
@@ -51,6 +56,57 @@ describe("noticeOf: the notice vocabulary map", () => {
       noticeOf(SESSION_CHANGE_CHANNEL, { type: "updated", sessionId: "a", titleChanged: true })
     ).toEqual({ type: "session-title", sessionId: "a" });
     expect(noticeOf(SESSION_CHANGE_CHANNEL, { type: "updated", sessionId: "a" })).toBeUndefined();
+  });
+
+  it("copies the row scope onto created and renamed notices", () => {
+    expect(
+      noticeOf(SESSION_CHANGE_CHANNEL, {
+        type: "created",
+        sessionId: "child",
+        workspaceId: "ws-1",
+        parentSessionId: "parent",
+        origin: "fork",
+      })
+    ).toEqual({
+      type: "session-created",
+      sessionId: "child",
+      workspaceId: "ws-1",
+      parentSessionId: "parent",
+      origin: "fork",
+    });
+    expect(
+      noticeOf(SESSION_CHANGE_CHANNEL, {
+        type: "updated",
+        sessionId: "child",
+        titleChanged: true,
+        workspaceId: "ws-1",
+        origin: "subagent",
+      })
+    ).toEqual({
+      type: "session-title",
+      sessionId: "child",
+      workspaceId: "ws-1",
+      origin: "subagent",
+    });
+  });
+
+  it("maps tool approvals from the broker to waiting and resolved", () => {
+    expect(
+      noticeOf(APPROVAL_REQUESTED_CHANNEL, {
+        id: "approval-1",
+        request: { id: "approval-1", sessionId: "s" },
+      })
+    ).toEqual({ type: "session-waiting", sessionId: "s", state: "waiting" });
+    expect(
+      noticeOf(APPROVAL_RESOLVED_CHANNEL, {
+        id: "approval-1",
+        request: { id: "approval-1", sessionId: "s" },
+        decision: { approved: true },
+      })
+    ).toEqual({ type: "session-waiting", sessionId: "s", state: "resolved" });
+    expect(
+      approvalNotice(APPROVAL_REQUESTED_CHANNEL, { id: "approval-2", request: {} })
+    ).toBeUndefined();
   });
 
   it("maps the turn boundaries and the title event, and nothing else", () => {
@@ -145,11 +201,35 @@ describe("SseBridgeService.noticeStream", () => {
     dispose();
   });
 
+  it("emits waiting notices for approval broker requests and decisions", async () => {
+    const { bus, bridge, dispose } = bridgeWithBus();
+    const notices: HarnessNotice[] = [];
+    const subscription = bridge.noticeStream().subscribe((frame) => notices.push(frame.data as HarnessNotice));
+    await bus.dispatch(APPROVAL_REQUESTED_CHANNEL, {
+      id: "approval-1",
+      request: { id: "approval-1", sessionId: "s" },
+    });
+    await bus.dispatch(APPROVAL_RESOLVED_CHANNEL, {
+      id: "approval-1",
+      request: { id: "approval-1", sessionId: "s" },
+    });
+    expect(notices).toEqual([
+      { type: "session-waiting", sessionId: "s", state: "waiting" },
+      { type: "session-waiting", sessionId: "s", state: "resolved" },
+    ]);
+    subscription.unsubscribe();
+    dispose();
+  });
+
   it("releases the subscription when the client leaves", async () => {
     const { bus, bridge, dispose } = bridgeWithBus();
     const notices: HarnessNotice[] = [];
     const subscription = bridge.noticeStream().subscribe((frame) => notices.push(frame.data as HarnessNotice));
+    expect(bus.observerCount(SESSION_CHANGE_CHANNEL)).toBeGreaterThan(0);
+    expect(bus.observerCount(SESSION_EVENT_CHANNEL)).toBeGreaterThan(0);
     subscription.unsubscribe();
+    expect(bus.observerCount(SESSION_CHANGE_CHANNEL)).toBe(0);
+    expect(bus.observerCount(SESSION_EVENT_CHANNEL)).toBe(0);
     await bus.dispatch(SESSION_CHANGE_CHANNEL, { type: "created", sessionId: "s" });
     expect(notices).toEqual([]);
     dispose();
