@@ -50,6 +50,8 @@ export interface ComposerInsertionPoint {
 export interface ComposerReference {
   /** Chip label, already translated. */
   readonly label: string;
+  /** Full target carried by the chip title and accessible names when the label is short. */
+  readonly fullLabel?: string;
   /** Block appended to the sent message. */
   readonly text: string;
   /** Rows listed by the chip. */

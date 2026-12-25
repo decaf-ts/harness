@@ -4,7 +4,7 @@
   [attr.data-command]="command() || null"
   data-testid="harness-command-claim-chip"
 >
-  <span [class]="theme.token" data-slot="token">{{ tokenLabel() }}</span>
+  <span [class]="theme.token" data-slot="token" [attr.title]="tokenLabel()">{{ tokenLabel() }}</span>
   @if (title()) {
     <span [class]="theme.title" data-slot="title">{{ title() }}</span>
   }

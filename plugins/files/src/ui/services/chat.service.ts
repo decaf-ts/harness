@@ -53,7 +53,7 @@ export class DcfHarnessFilesChatService implements WorkspaceFilesChat {
     this.sequence += 1;
     const record: FileQuote = { ...quote, id: `q${this.sequence.toString(36)}` };
     this.quotes.set(session, [...(this.quotes.get(session) ?? []), record]);
-    this.show(session, record);
+    this.showAll(session);
     this.keep(session);
   }
 
@@ -64,7 +64,7 @@ export class DcfHarnessFilesChatService implements WorkspaceFilesChat {
       load = Promise.resolve(this.transport.quotes?.(session)).then(
         (stored = []) => {
           this.quotes.set(session, [...stored, ...(this.quotes.get(session) ?? [])]);
-          for (const record of stored) this.show(session, record);
+          this.showAll(session);
           return true;
         },
         () => {
@@ -87,24 +87,45 @@ export class DcfHarnessFilesChatService implements WorkspaceFilesChat {
     this.saves.set(session, (this.saves.get(session) ?? Promise.resolve()).then(write).catch(() => undefined));
   }
 
-  private show(session: string, record: FileQuote): void {
+  /** Writes every chip of a session, disambiguating basenames shared by two records. */
+  private showAll(session: string): void {
+    const records = this.quotes.get(session) ?? [];
+    const counts = new Map<string, number>();
+    for (const record of records) {
+      const base = record.path.slice(record.path.lastIndexOf('/') + 1);
+      counts.set(base, (counts.get(base) ?? 0) + 1);
+    }
+    for (const record of records) {
+      const base = record.path.slice(record.path.lastIndexOf('/') + 1);
+      this.show(session, record, (counts.get(base) ?? 0) > 1);
+    }
+  }
+
+  private show(session: string, record: FileQuote, duplicate: boolean): void {
     const { path, lines, kind } = record;
-    const where = quoteWhere(path, lines);
-    const fullLabel = lines
+    const where = duplicate
+      ? quoteWhere(path, lines).replace(path.slice(path.lastIndexOf('/') + 1), path)
+      : quoteWhere(path, lines);
+    const fullWhere = lines
       ? `${path} L${lines.start}${lines.end > lines.start ? `-${lines.end}` : ''}`
       : path;
+    const fullLabel =
+      kind === 'quote'
+        ? this.translate.instant('harness.workspaces.files.quoteChip', { where: fullWhere })
+        : fullWhere;
     this.composer.writeReference(
       session,
       {
         label: kind === 'quote' ? this.translate.instant('harness.workspaces.files.quoteChip', { where }) : where,
+        fullLabel,
         text: record.text,
         rows: [],
         icon: kind === 'folder' ? 'folder' : kind === 'file' ? 'file' : 'quote',
-        data: { fullLabel },
         removeRow: () => undefined,
         open: kind === 'folder' ? undefined : () => this.openAt(record),
         remove: () => {
           this.quotes.set(session, (this.quotes.get(session) ?? []).filter((item) => item.id !== record.id));
+          this.showAll(session);
           this.keep(session);
         },
       },

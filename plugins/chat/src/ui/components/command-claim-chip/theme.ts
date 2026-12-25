@@ -13,7 +13,7 @@ export interface IHarnessCommandClaimChipTheme {
 
 export const harnessCommandClaimChipTheme = {
   root: 'inline-flex min-h-7 min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-2.5 py-0.5 text-xs text-[var(--dcf-harness-fg)]',
-  token: 'shrink-0 whitespace-nowrap font-mono text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-[var(--dcf-harness-fg)]',
+  token: 'min-w-0 truncate font-mono text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-[var(--dcf-harness-fg)]',
   title: 'min-w-0 truncate text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]',
   hint: 'min-w-0 truncate text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]',
   remove:

@@ -337,7 +337,7 @@
         @for (chip of references(); track chip.writer) {
           <ngx-decaf-harness-chat-reference-chip
             [label]="chip.reference.label"
-            [fullLabel]="$any(chip.reference.data)?.fullLabel"
+            [fullLabel]="chip.reference.fullLabel"
             [rows]="chip.reference.rows"
             [icon]="chip.reference.icon || 'pointer'"
             (openEvent)="chip.reference.open?.()"

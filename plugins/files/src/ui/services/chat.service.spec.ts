@@ -2,7 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DcfHarnessComposerInsertService, WorkspaceService, rightPanelRequest } from '@harness/ui';
 import { WORKSPACE_FILES_TRANSPORT } from '../transport/workspace.transport';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService, provideTranslateParser } from '@ngx-translate/core';
+import { I18nParser } from '@decaf-ts/for-angular';
 import { describe, expect, it, vi } from 'vitest';
 import { DcfHarnessFilesChatService } from './chat.service';
 
@@ -48,6 +49,34 @@ describe('DcfHarnessFilesChatService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
+        provideTranslateParser(I18nParser),
+        { provide: WorkspaceService, useValue: { activeSessionId: session } },
+        { provide: WORKSPACE_FILES_TRANSPORT, useValue: transport },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'harness.workspaces.files.quoteChip': 'Quote {where}' });
+    translate.use('en');
+    const chat = TestBed.inject(DcfHarnessFilesChatService);
+    const composer = TestBed.inject(DcfHarnessComposerInsertService);
+    session.set('s1');
+    TestBed.tick();
+    chat.addQuote({ kind: 'file', path: 'src/a/index.ts', text: '@src/a/index.ts' });
+    chat.addQuote({ kind: 'quote', path: 'docs/index.ts', lines: { start: 3, end: 6 }, text: 'block' });
+    const chips = composer.readReferences('s1');
+    expect(chips.map((chip) => chip.reference.fullLabel)).toEqual([
+      'src/a/index.ts',
+      'Quote docs/index.ts L3-6',
+    ]);
+    expect(chips[1].reference.label).toBe('Quote docs/index.ts L3-6');
+  });
+
+  it('shows enough folder in the label when two chips share a basename', async () => {
+    const session = signal<string | null>(null);
+    const transport = { quotes: vi.fn(async () => []), saveQuotes: vi.fn(async () => []) };
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
         { provide: WorkspaceService, useValue: { activeSessionId: session } },
         { provide: WORKSPACE_FILES_TRANSPORT, useValue: transport },
       ],
@@ -56,12 +85,13 @@ describe('DcfHarnessFilesChatService', () => {
     const composer = TestBed.inject(DcfHarnessComposerInsertService);
     session.set('s1');
     TestBed.tick();
-    chat.addQuote({ kind: 'file', path: 'src/a/index.ts', text: '@src/a/index.ts' });
-    chat.addQuote({ kind: 'quote', path: 'docs/index.ts', lines: { start: 3, end: 6 }, text: 'block' });
-    const chips = composer.readReferences('s1');
-    expect(chips.map((chip) => (chip.reference.data as { fullLabel: string }).fullLabel)).toEqual([
-      'src/a/index.ts',
-      'docs/index.ts L3-6',
+    chat.addQuote({ kind: 'file', path: 'a/index.ts', text: '@a/index.ts' });
+    chat.addQuote({ kind: 'file', path: 'b/index.ts', text: '@b/index.ts' });
+    chat.addQuote({ kind: 'file', path: 'docs/readme.md', text: '@docs/readme.md' });
+    expect(composer.readReferences('s1').map((chip) => chip.reference.label)).toEqual([
+      'a/index.ts',
+      'b/index.ts',
+      'readme.md',
     ]);
   });
 

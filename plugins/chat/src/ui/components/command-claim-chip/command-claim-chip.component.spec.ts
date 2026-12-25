@@ -67,4 +67,13 @@ describe('DcfHarnessChatCommandClaimChipComponent', () => {
     expect(title.className).toContain('min-w-0');
     expect(title.className).toContain('truncate');
   });
+
+  it('truncates a long token and keeps its full text in the title', () => {
+    const long = '/' + 'a'.repeat(63);
+    const fixture = mount({ command: 'a'.repeat(63), token: long, title: 'Long' });
+    const token = root(fixture).querySelector('[data-slot="token"]')!;
+    expect(token.className).toContain('min-w-0');
+    expect(token.className).toContain('truncate');
+    expect(token.getAttribute('title')).toBe(long);
+  });
 });
