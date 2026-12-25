@@ -61,15 +61,6 @@ function stubViewport(): void {
     removeEventListener: () => undefined,
     dispatchEvent: () => false,
   }));
-  // The Gantt observes its size when it draws, some time after it mounts, and jsdom has no ResizeObserver.
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {}
-    }
-  );
 }
 
 async function mount(Server = WorkspaceMockServer): Promise<{ appRef: ApplicationRef; stub: ReturnType<typeof stubFetch>; host: Element }> {
@@ -236,6 +227,15 @@ describe('mock application', () => {
   });
 
   it('opens the Project plan with its Gantt, task table and progress', async () => {
+    // The Gantt observes its size when it draws, some time after it mounts, and jsdom has no ResizeObserver.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      }
+    );
     ({ appRef, host } = await mount());
     await openSession(appRef, 'project-plan', 'Project plan');
     await vi.waitFor(
