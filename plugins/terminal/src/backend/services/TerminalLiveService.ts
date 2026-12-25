@@ -638,14 +638,17 @@ export class TerminalLiveService extends Service {
     }
   }
 
-  /** Ends one stream without touching its terminals: a new one took its place. */
+  /**
+   * Ends one stream without touching its terminals: a new one took its place. A page opens again a
+   * stream that was dropped, so one on the connection of the tab ends instead.
+   */
   private cut(connection: ClientConnection): void {
     connection.closed = true;
     connection.unwatchStall?.();
     connection.disposeDrain?.();
     connection.pending = [];
     this.clients.delete(connection.clientId);
-    if (connection.sink.destroy) connection.sink.destroy();
+    if (connection.sink.destroy && !connection.sink.onPageGone) connection.sink.destroy();
     else connection.sink.end?.();
   }
 

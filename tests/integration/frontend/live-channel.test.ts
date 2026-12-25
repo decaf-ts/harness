@@ -315,8 +315,7 @@ describe.skipIf(!nodePty)("terminals on the live channel, with the built server 
   it("a shell answers on the socket while the keys go by HTTP, and leaves with the plugin", async () => {
     const terminals = openTab(baseUrl).injector.get(DcfHarnessTerminalStream);
     const seen = recorder<TerminalStreamEvent>();
-    const first = terminals.open({ client: "page-1" }, seen.sink);
-    await first.ready;
+    await terminals.open({ client: "page-1" }, seen.sink).ready;
     await until(() => seen.items.some(({ type }) => type === "list"));
     expect(seen.items[0]).toEqual({ type: "ready", client: "page-1" });
     expect((await command("page-1", "attach", { id: "t1", cols: 80, rows: 24 })).status).toBeLessThan(300);
@@ -324,11 +323,14 @@ describe.skipIf(!nodePty)("terminals on the live channel, with the built server 
     await until(() => text(seen.items, "t1").includes("live-42"));
 
     // Another opening of the same page gets what the shell wrote.
-    first.close();
     const back = recorder<TerminalStreamEvent>();
     await terminals.open({ client: "page-1" }, back.sink).ready;
     await until(() => text(back.items, "t1").includes("live-42"));
     expect(back.items.some(({ type }) => type === "replay")).toBe(true);
+    // The one it replaced is told once, and the two do not take turns for ever.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect([seen.opened, seen.ended]).toEqual([[false], [undefined]]);
+    expect([back.opened, back.ended]).toEqual([[false], []]);
 
     await server.loader.disable(PLUGIN);
     await until(() => back.ended.length === 1);

@@ -45,7 +45,17 @@ class Stream implements TerminalStreamSink {
   onClose(listener: () => void): void {
     this.closes.push(listener);
   }
+  ended = 0;
+  dropped = 0;
+  end(): void {
+    this.ended += 1;
+    this.close();
+  }
   destroy(): void {
+    this.dropped += 1;
+    this.close();
+  }
+  private close(): void {
     for (const listener of this.closes.splice(0)) listener();
   }
 }
@@ -151,6 +161,19 @@ describe("terminals of a page that is still here", () => {
     page.end();
     await delay(GRACE * 3);
     expect(killed).toEqual([true]);
+  });
+
+  it("ends a replaced stream for good, so it does not come back and take the place again", async () => {
+    const page = new Page();
+    const [old, current] = [new Stream(page), new Stream(page)];
+    live.connect("a", old);
+    live.connect("a", current);
+    expect([old.ended, old.dropped]).toEqual([1, 0]);
+    // A sink of today is cut, as before: its connection may be dead.
+    const [sse, next] = [new Stream(), new Stream()];
+    live.connect("b", sse);
+    live.connect("b", next);
+    expect([sse.ended, sse.dropped]).toEqual([0, 1]);
   });
 
   it("starts the grace at the end of the stream when the sink has no page signal", async () => {
