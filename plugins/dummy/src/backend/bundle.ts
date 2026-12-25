@@ -16,11 +16,11 @@ expose("never")(DummySettings);
 expose("never")(DummyNote);
 
 interface ControllerCapableContext extends PluginContext {
-  registerController?(controller: unknown): () => void;
+  registerController?(controller: unknown, options?: { always?: boolean }): () => void;
 }
 
 interface ModelCapableContext extends PluginContext {
-  registerModel?(model: unknown): () => void;
+  registerModel?(model: unknown, options?: { always?: boolean }): () => void;
 }
 
 interface CommandCapableContext extends PluginContext {
@@ -50,7 +50,7 @@ export const dummyEchoCommand = defineCommand({
 } as Parameters<typeof defineCommand>[0]);
 
 /** Server side of the plugin: the rows with their routes, the ping route and the `dummy.echo` command. Its panels are in `src/ui/panels.ts`. */
-export const dummyBundle = defineBundle({
+const activation = defineBundle({
   name: "dummy",
   register(context: PluginContext): void {
     const ctx = context as ControllerCapableContext & ModelCapableContext & CommandCapableContext;
@@ -76,5 +76,25 @@ export const dummyBundle = defineBundle({
     }
   },
 });
+
+/**
+ * @description Dummy harness bundle with what outlives a disable
+ * @summary `registerAlways` keeps the settings model and its routes mounted so the settings page still reads and
+ * saves after the plugin is turned off at run time. `defineBundle` keeps only `register`, so it is added here.
+ * @const dummyBundle
+ * @category Plugins
+ */
+export const dummyBundle = {
+  ...activation,
+  registerAlways(context: PluginContext): void {
+    const ctx = context as unknown as ControllerCapableContext & ModelCapableContext;
+    if (typeof ctx.registerModel === "function") {
+      ctx.effect(ctx.registerModel(DummySettings, { always: true }));
+    }
+    if (typeof ctx.registerController === "function") {
+      ctx.effect(ctx.registerController(DummySettingsController, { always: true }));
+    }
+  },
+};
 
 export default dummyBundle;

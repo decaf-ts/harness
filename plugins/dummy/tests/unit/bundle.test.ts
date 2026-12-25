@@ -46,6 +46,26 @@ describe("dummy bundle", () => {
     expect(run({ args: "hi" })).toEqual({ echo: "hi", plugin: "dummy" });
   });
 
+  it("keeps the settings model and its routes registered while the plugin is off", () => {
+    const registered: Array<{ value: unknown; options?: unknown }> = [];
+    const kept: unknown[] = [];
+    const register = (value: unknown, options?: unknown) => {
+      registered.push({ value, options });
+      const dispose = () => undefined;
+      kept.push(dispose);
+      return dispose;
+    };
+    dummyBundle.registerAlways!({
+      registerModel: register,
+      registerController: register,
+      effect: (dispose: unknown) => kept.push(dispose),
+    } as never);
+    expect(registered).toEqual([
+      { value: DummySettings, options: { always: true } },
+      { value: DummySettingsController, options: { always: true } },
+    ]);
+  });
+
   it("repeats the settings panel in the manifest", () => {
     const [{ id, title, description, order }] = getPluginContributions(DummySettings, "panel") as never as Record<string, unknown>[];
     expect(manifest.decaf.plugin.settings).toEqual({ id, title, description, order });
