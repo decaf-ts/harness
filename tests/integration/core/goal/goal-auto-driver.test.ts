@@ -649,6 +649,8 @@ describe("integration: goal rounds start by themselves and run to rest", () => {
       objective: "do not overtake human work",
       maxGoalRounds: 1,
     });
+    // Give the driver time to act while the first human turn is still running.
+    await new Promise((resolve) => setTimeout(resolve, 150));
     const second = loop.runTurn(sessionId, {
       id: "human-second",
       content: "second",
