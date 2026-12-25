@@ -272,10 +272,11 @@ export class CliService extends Service {
       if (secrets.size && !this.dependencies.secrets) {
         throw new ProviderConflictError("The encrypted store is not available");
       }
+      const saved = await this.write(current, fields, ...args);
+      // The row now names these variables; a failed row write leaves no orphaned secret.
       for (const [name, value] of secrets) {
         await this.dependencies.secrets?.store(cliSecretName(cli, SETTINGS_SECRETS, name), value);
       }
-      const saved = await this.write(current, fields, ...args);
       for (const name of dropped) {
         await this.dependencies.secrets?.delete(cliSecretName(cli, SETTINGS_SECRETS, name));
       }

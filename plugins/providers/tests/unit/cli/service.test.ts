@@ -173,4 +173,21 @@ describe("CliService", () => {
     await service.update("other", { environment: [{ name: "A", value: "seen" }] });
     expect(secrets.size).toBe(0);
   });
+
+  it("stores no secret when the row cannot be saved", async () => {
+    const { service, secrets } = await open();
+    const host = service as unknown as { write: (...args: unknown[]) => Promise<unknown> };
+    const original = host.write;
+    host.write = () => Promise.reject(new Error("row write failed"));
+    try {
+      await expect(
+        service.update("other", {
+          environment: [{ name: "A", value: "hidden", secret: true }],
+        })
+      ).rejects.toThrow("row write failed");
+    } finally {
+      host.write = original;
+    }
+    expect(secrets.size).toBe(0);
+  });
 });
