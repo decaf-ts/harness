@@ -108,6 +108,9 @@ SAA-2194): nothing here imports or reads it at runtime.
   answers of its session (without the builder wired it fails closed and gets no server variable). A
   user shell takes the whole server environment minus the internal names. Both keep `-l`. A close
   ends the shell's whole session, never anything outside it.
+- `TerminalStream` (`src/backend/live`) and `DcfHarnessTerminalStream` (`src/ui/transport/stream.ts`) carry the same events on the live
+  channel of the tab; nothing opens them while `LIVE_TRANSPORT` is `"sse"`. A sink with `onPageGone` tells the page from its stream: a page
+  dropped for reading slowly keeps its terminals, and the grace starts when its socket ends.
 - One event stream per page: tabs never open their own. A view that leaves parks its terminal; only
   `closeTerminal(id)` (the closed tab) kills it. Typed input and output are never logged.
 - A tab is keyed by its terminal id; a pinned terminal in another session's panel by
