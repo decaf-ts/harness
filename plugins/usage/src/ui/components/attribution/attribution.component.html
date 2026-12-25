@@ -382,8 +382,8 @@
                   <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.inputTokens) }}</td>
                   <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.outputTokens) }}</td>
                   @if (row.hasUnknownPrice) {
-                    <td [ngClass]="[slots.cell, slots.numeric]">{{ row.priceKnown ? money(row.cost, row.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</td>
-                    <td [ngClass]="[slots.cell, slots.numeric]">{{ row.priceKnown ? money(row.cost / row.calls, row.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</td>
+                    <td [ngClass]="[slots.cell, slots.numeric]">{{ row.cost > 0 ? money(row.cost, row.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</td>
+                    <td [ngClass]="[slots.cell, slots.numeric]">{{ row.cost > 0 ? money(row.cost / row.calls, row.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</td>
                   } @else {
                     <td [ngClass]="[slots.cell, slots.numeric]">{{ money(row.cost, row.currency) }}</td>
                     <td [ngClass]="[slots.cell, slots.numeric]">{{ money(row.cost / row.calls, row.currency) }}</td>

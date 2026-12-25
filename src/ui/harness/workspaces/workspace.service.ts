@@ -58,7 +58,7 @@ import type {
   WorkspaceSummary,
 } from './workspace-api';
 import { clearQueue, loadQueue, queuedAttachmentUsable, saveQueue } from './workspace-queue-state';
-import { clearFastMode, loadFastMode, moveFastMode, saveFastMode } from './workspace-fast-state';
+import { clearFastMode, hasFastModeChoice, loadFastModeChoice, moveFastMode, saveFastMode } from './workspace-fast-state';
 import type { WorkspaceQueuedMessage } from './workspace-queue-state';
 import {
   WORKSPACE_DRAFT_STORAGE_PREFIX,
@@ -741,8 +741,9 @@ export class WorkspaceService {
   }
 
   /**
-   * Gives the open conversation the Fast mode of its first waiting message, so the switch and the
-   * message agree after a reload; a waiting message keeps the choice it was written with.
+   * Gives the open conversation the Fast mode of its first waiting message when the conversation
+   * has no stored choice of its own, so the user's choice wins after a reload; a waiting message
+   * keeps the choice it was written with.
    */
   private syncFastChoiceFromQueue(
     sessionId: string,
@@ -750,6 +751,7 @@ export class WorkspaceService {
   ): void {
     const waiting = queue.find((entry) => entry.modelSelection !== undefined);
     if (!waiting) return;
+    if (this.hasStoredFastChoice(sessionId)) return;
     this.rememberFastChoice(sessionId, waiting.modelSelection?.fastMode === true);
     if (sessionId === this.conversationId()) this.applyFastChoice(this.selectedModel());
   }
@@ -1380,19 +1382,25 @@ export class WorkspaceService {
   private storedFastChoice(conversation: string): boolean {
     const storage = this.sessionStorageOrNull();
     if (storage) {
-      const stored = loadFastMode(storage, conversation);
-      if (stored) this.fastPicks.set(conversation, true);
-      else this.fastPicks.delete(conversation);
-      return stored;
+      const choice = loadFastModeChoice(storage, conversation);
+      if (choice === undefined) this.fastPicks.delete(conversation);
+      else this.fastPicks.set(conversation, choice);
+      return choice === true;
     }
     return this.fastPicks.get(conversation) === true;
+  }
+
+  /** Whether one conversation has an explicit stored Fast or Standard choice. */
+  private hasStoredFastChoice(conversation: string): boolean {
+    const storage = this.sessionStorageOrNull();
+    if (storage) return hasFastModeChoice(storage, conversation);
+    return this.fastPicks.has(conversation);
   }
 
   /** Saves the Fast choice of one conversation to memory and sessionStorage. */
   private rememberFastChoice(conversation: string, enabled: boolean): void {
     if (!conversation) return;
-    if (enabled) this.fastPicks.set(conversation, true);
-    else this.fastPicks.delete(conversation);
+    this.fastPicks.set(conversation, enabled);
     saveFastMode(this.sessionStorageOrNull(), conversation, enabled);
   }
 
@@ -1406,10 +1414,12 @@ export class WorkspaceService {
   /** Moves the Fast choice of a draft to the conversation that adopted it. */
   private moveFastChoice(from: string, to: string): void {
     if (!from || !to || from === to) return;
+    const storage = this.sessionStorageOrNull();
+    const hadChoice = storage ? hasFastModeChoice(storage, from) : this.fastPicks.has(from);
     const chosen = this.storedFastChoice(from);
-    moveFastMode(this.sessionStorageOrNull(), from, to);
+    moveFastMode(storage, from, to);
     this.fastPicks.delete(from);
-    if (chosen) this.fastPicks.set(to, true);
+    if (hadChoice) this.fastPicks.set(to, chosen);
     else this.fastPicks.delete(to);
   }
 
@@ -1444,7 +1454,12 @@ export class WorkspaceService {
 
   /** Sets Fast mode for the open conversation; ignored unless the selected model supports it. */
   selectFastMode(enabled: boolean): void {
-    const choice = enabled && this.selectedModel()?.supportsFast === true;
+    const supported = this.selectedModel()?.supportsFast === true;
+    if (enabled && !supported) {
+      this.fastMode.set(false);
+      return;
+    }
+    const choice = enabled && supported;
     const conversation = this.conversationId();
     if (conversation) this.rememberFastChoice(conversation, choice);
     this.fastMode.set(choice);

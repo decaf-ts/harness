@@ -348,6 +348,19 @@ describe('DcfHarnessUsageAttributionComponent', () => {
     expect(cells.at(-1)).toBe(texts.priceUnknown);
   });
 
+  it('shows the known part of an unknown-priced group when it is above zero', () => {
+    const fixture = mount({
+      rows: [costRow({ id: 'partial-fast', provider: 'openai', model: 'gpt-5', totalCost: 11.5, priceKnown: false })],
+    });
+    const cells = Array.from(
+      byTestId(fixture, 'usage-cost-row-project-1-openai-gpt-5')!.querySelectorAll('td')
+    ).map(flat);
+    expect(cells.at(-2)).toContain(money(11.5, 'USD'));
+    expect(cells.at(-2)).toContain(texts.priceUnknown);
+    expect(cells.at(-1)).toContain(money(11.5, 'USD'));
+    expect(cells.at(-1)).toContain(texts.priceUnknown);
+  });
+
   it('marks every aggregate that holds an unknown price and keeps a known zero plain', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-03T12:00:00.000Z') });
     const unknown = costRow({

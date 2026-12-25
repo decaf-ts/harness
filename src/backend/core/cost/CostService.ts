@@ -230,8 +230,10 @@ export class CostService extends Service {
    * @summary Uses `input.pricing` when supplied, otherwise the registered price
    * for the provider/model and the served service tier (`#fast` for fast or
    * priority). A fast or priority tier with no registered fast row has no price:
-   * costs stay zero and `priceKnown` is `false`, never the standard rate. Every
-   * other served tier uses the model's base price. The row is appended (evicting the oldest rows past `maxRows`) and
+   * costs stay zero and `priceKnown` is `false`, never the standard rate. A fast
+   * row without a `cacheReadPerMillion` rate and a call that reports cached
+   * tokens also sets `priceKnown` to `false` while keeping the known input and
+   * output cost. Every other served tier uses the model's base price. The row is appended (evicting the oldest rows past `maxRows`) and
    * saved, and a {@link COST_ROW_EVENT_TYPE} event is dispatched, both without
    * waiting; their failures are captured, not thrown.
    * @param {LlmCostRowInput} input - the call's provider, model, usage, and
@@ -261,6 +263,13 @@ export class CostService extends Service {
           totalCost: 0,
           currency: "USD",
         };
+    const priceKnown =
+      Boolean(price) &&
+      !(
+        tier === "fast" &&
+        (input.usage.cacheReadTokens ?? 0) > 0 &&
+        typeof price?.cacheReadPerMillion !== "number"
+      );
     const row = new CostRow({
       id: input.id ?? this.generateId(),
       projectId: input.projectId,
@@ -286,7 +295,7 @@ export class CostService extends Service {
       reasoningCost: computed.reasoningCost,
       totalCost: computed.totalCost,
       currency: computed.currency,
-      priceKnown: Boolean(price),
+      priceKnown,
       priceSnapshot: price ? snapshotPrice(price) : undefined,
       createdAt: input.createdAt ?? Date.now(),
     });

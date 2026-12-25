@@ -1848,6 +1848,26 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     expect(service.fastMode()).toBe(true);
   });
 
+  it('persists an explicit Standard choice across a reload', () => {
+    const fast = { id: 'fast', name: 'fast', providerId: 'p', supportsFast: true };
+    const sessions = [{ ...row('source', 'A'), provider: 'p', model: 'fast' }];
+    build('ws-1', 'source');
+    service.models.set([fast]);
+    service.sessions.set(sessions as never);
+    TestBed.tick();
+    service.selectFastMode(true);
+    expect(service.fastMode()).toBe(true);
+    service.selectFastMode(false);
+    expect(service.fastMode()).toBe(false);
+    expect(sessionStorage.getItem(workspaceFastModeStorageKey('source'))).toBe('standard');
+
+    build('ws-1', 'source');
+    service.models.set([fast]);
+    service.sessions.set(sessions as never);
+    TestBed.tick();
+    expect(service.fastMode()).toBe(false);
+  });
+
   it('restores the Fast switch to the choice of a waiting message after a reload', async () => {
     const fast = { id: 'fast', name: 'fast', providerId: 'p', supportsFast: true };
     localStorage.setItem(
@@ -1870,6 +1890,74 @@ describe('WorkspaceService unsent drafts across reloads', () => {
     await vi.waitFor(
       () =>
         expect(engine.send).toHaveBeenCalledWith('waiting', [], [], {
+          provider: 'p',
+          model: 'fast',
+          fastMode: true,
+        }),
+      { timeout: 2000 }
+    );
+  });
+
+  it('keeps the user Fast choice over the first waiting message after a reload', async () => {
+    const fast = { id: 'fast', name: 'fast', providerId: 'p', supportsFast: true };
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([
+        {
+          id: 'queued:1',
+          text: 'waiting standard',
+          attachments: [],
+          modelSelection: { provider: 'p', model: 'fast' },
+        },
+      ])
+    );
+    sessionStorage.setItem(workspaceFastModeStorageKey('source'), 'fast');
+    build('ws-1', null);
+    service.models.set([fast]);
+    service.sessions.set([{ ...row('source', 'Conversation'), provider: 'p', model: 'fast' } as never]);
+    await service.openSession('source', 'Conversation', 'ws-1');
+    TestBed.tick();
+    expect(service.fastMode()).toBe(true);
+    await vi.waitFor(
+      () =>
+        expect(engine.send).toHaveBeenCalledWith('waiting standard', [], [], {
+          provider: 'p',
+          model: 'fast',
+        }),
+      { timeout: 2000 }
+    );
+  });
+
+  it('keeps the user Standard choice over a first waiting Fast message after a reload', async () => {
+    const fast = { id: 'fast', name: 'fast', providerId: 'p', supportsFast: true };
+    localStorage.setItem(
+      workspaceQueueStorageKey('source'),
+      JSON.stringify([
+        {
+          id: 'queued:1',
+          text: 'waiting fast',
+          attachments: [],
+          modelSelection: { provider: 'p', model: 'fast', fastMode: true },
+        },
+        {
+          id: 'queued:2',
+          text: 'second standard',
+          attachments: [],
+          modelSelection: { provider: 'p', model: 'fast' },
+        },
+      ])
+    );
+    sessionStorage.setItem(workspaceFastModeStorageKey('source'), 'standard');
+    build('ws-1', null);
+    service.models.set([fast]);
+    service.sessions.set([{ ...row('source', 'Conversation'), provider: 'p', model: 'fast' } as never]);
+    await service.openSession('source', 'Conversation', 'ws-1');
+    TestBed.tick();
+    expect(service.fastMode()).toBe(false);
+    expect(service.queued().map((entry) => entry.modelSelection?.fastMode === true)).toEqual([true, false]);
+    await vi.waitFor(
+      () =>
+        expect(engine.send).toHaveBeenCalledWith('waiting fast', [], [], {
           provider: 'p',
           model: 'fast',
           fastMode: true,

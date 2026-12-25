@@ -220,6 +220,26 @@ describe('DcfHarnessUsageSummaryComponent', () => {
     expect(total).not.toBe(expectedCost(0, 'USD'));
   });
 
+  it('shows the known part of an unknown-priced call next to the unknown label', () => {
+    const partial: HarnessCostRow = {
+      provider: 'openai',
+      model: 'gpt-5',
+      inputTokens: 600_000,
+      outputTokens: 500_000,
+      totalCost: 11.5,
+      currency: 'USD',
+      priceKnown: false,
+      createdAt: '2026-01-05T05:06:07.000Z',
+    };
+    const fixture = mount({ rows: [partial] });
+    const cells = Array.from(root(fixture).querySelectorAll('tbody tr td')).map(flat);
+    expect(cells.at(-1)).toContain(expectedCost(11.5, 'USD'));
+    expect(cells.at(-1)).toContain(texts.priceUnknown);
+    const total = flat(root(fixture).querySelector('[data-slot="total-value"]'));
+    expect(total).toContain(expectedCost(11.5, 'USD'));
+    expect(total).toContain(texts.priceUnknown);
+  });
+
   it('keeps a known zero total as a plain amount and marks a mixed total as incomplete', () => {
     const free: HarnessCostRow = {
       provider: 'mock',

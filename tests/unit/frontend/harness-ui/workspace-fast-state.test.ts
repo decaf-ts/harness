@@ -1,7 +1,9 @@
 import {
   WORKSPACE_FAST_MODE_STORAGE_PREFIX,
   clearFastMode,
+  hasFastModeChoice,
   loadFastMode,
+  loadFastModeChoice,
   moveFastMode,
   saveFastMode,
   workspaceFastModeStorageKey,
@@ -32,8 +34,15 @@ describe("workspace Fast mode persistence", () => {
     expect(loadFastMode(storage, "session-b")).toBe(false);
 
     saveFastMode(storage, "session-a", false);
-    expect(storage.values.has(workspaceFastModeStorageKey("session-a"))).toBe(false);
+    expect(storage.values.get(workspaceFastModeStorageKey("session-a"))).toBe("standard");
+    expect(hasFastModeChoice(storage, "session-a")).toBe(true);
+    expect(loadFastModeChoice(storage, "session-a")).toBe(false);
     expect(loadFastMode(storage, "session-a")).toBe(false);
+
+    clearFastMode(storage, "session-a");
+    expect(storage.values.has(workspaceFastModeStorageKey("session-a"))).toBe(false);
+    expect(hasFastModeChoice(storage, "session-a")).toBe(false);
+    expect(loadFastModeChoice(storage, "session-a")).toBeUndefined();
   });
 
   it("tolerates missing, throwing and broken storage", () => {
@@ -66,5 +75,17 @@ describe("workspace Fast mode persistence", () => {
     expect(loadFastMode(storage, "draft")).toBe(false);
     expect(loadFastMode(storage, "session")).toBe(true);
     expect(loadFastMode(storage, "other")).toBe(false);
+  });
+
+  it("moves an explicit standard choice and leaves no-choice targets unset", () => {
+    const storage = memoryStorage();
+    saveFastMode(storage, "draft", false);
+    moveFastMode(storage, "draft", "session");
+    expect(hasFastModeChoice(storage, "draft")).toBe(false);
+    expect(loadFastModeChoice(storage, "session")).toBe(false);
+    expect(hasFastModeChoice(storage, "session")).toBe(true);
+
+    moveFastMode(storage, "empty-draft", "empty-session");
+    expect(hasFastModeChoice(storage, "empty-session")).toBe(false);
   });
 });

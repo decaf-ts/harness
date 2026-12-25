@@ -181,6 +181,65 @@ describe("CostService (unit)", () => {
       expect(row.totalCost).toBeCloseTo(2.5 + 10, 12);
     });
 
+    it("marks a fast call unknown-priced when its fast row lacks a cached-input rate", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        cacheReadPerMillion: 0.125,
+        currency: "USD",
+      });
+      service.registerPrice("openai", "gpt-5#fast", {
+        inputPerMillion: 2.5,
+        outputPerMillion: 20,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "openai",
+            message: { model: "gpt-5" },
+            usage: {
+              inputTokens: 600_000,
+              outputTokens: 500_000,
+              cacheReadTokens: 400_000,
+              serviceTier: "priority",
+            },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(false);
+      expect(row.cacheReadCost).toBe(0);
+      expect(row.totalCost).toBeCloseTo(11.5, 12);
+    });
+
+    it("keeps a base call known-priced when its base row lacks a cached-input rate", async () => {
+      service.registerPrice("other", "base", {
+        inputPerMillion: 1,
+        outputPerMillion: 2,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "other",
+            message: { model: "base" },
+            usage: {
+              inputTokens: 1_000_000,
+              outputTokens: 500_000,
+              cacheReadTokens: 400_000,
+              serviceTier: "default",
+            },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(true);
+      expect(row.totalCost).toBeCloseTo(2, 12);
+    });
+
     it("charges the base price for a served tier that is not fast or priority", async () => {
       service.registerPrice("openai", "gpt-5", {
         inputPerMillion: 1.25,

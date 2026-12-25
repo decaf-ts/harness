@@ -1,8 +1,8 @@
 /**
  * @module harness-ui/workspaces/workspace-fast-state
  * @description Pure sessionStorage persistence for the Fast mode choice of one conversation.
- * @summary Stores one value per conversation under `dcf-harness-workspace-fast-mode:<conversationId>`;
- * only `"fast"` is kept and a standard choice removes the key. Every helper tolerates missing
+ * @summary Stores one explicit choice per conversation under `dcf-harness-workspace-fast-mode:<conversationId>`:
+ * `"fast"` or `"standard"`; absence means no choice was stored. Every helper tolerates missing
  * storage and storage failures without throwing.
  */
 
@@ -27,6 +27,42 @@ export function workspaceFastModeStorageKey(conversationId: string): string {
 }
 
 /**
+ * @description Read the stored Fast mode choice of one conversation
+ * @param {WorkspaceFastModeStorage | null | undefined} storage - sessionStorage-like store.
+ * @param {string} conversationId - conversation whose choice is read.
+ * @return {boolean | undefined} `true` for `"fast"`, `false` for `"standard"`, `undefined` when no choice is stored.
+ * @function loadFastModeChoice
+ */
+export function loadFastModeChoice(
+  storage: WorkspaceFastModeStorage | null | undefined,
+  conversationId: string
+): boolean | undefined {
+  if (!storage || !conversationId) return undefined;
+  try {
+    const stored = storage.getItem(workspaceFastModeStorageKey(conversationId));
+    if (stored === "fast") return true;
+    if (stored === "standard") return false;
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * @description Whether one conversation has an explicit stored Fast mode choice
+ * @param {WorkspaceFastModeStorage | null | undefined} storage - sessionStorage-like store.
+ * @param {string} conversationId - conversation whose choice is checked.
+ * @return {boolean} true when `"fast"` or `"standard"` is stored.
+ * @function hasFastModeChoice
+ */
+export function hasFastModeChoice(
+  storage: WorkspaceFastModeStorage | null | undefined,
+  conversationId: string
+): boolean {
+  return loadFastModeChoice(storage, conversationId) !== undefined;
+}
+
+/**
  * @description Read whether Fast mode is on for one conversation
  * @param {WorkspaceFastModeStorage | null | undefined} storage - sessionStorage-like store.
  * @param {string} conversationId - conversation whose choice is read.
@@ -37,17 +73,13 @@ export function loadFastMode(
   storage: WorkspaceFastModeStorage | null | undefined,
   conversationId: string
 ): boolean {
-  if (!storage || !conversationId) return false;
-  try {
-    return storage.getItem(workspaceFastModeStorageKey(conversationId)) === "fast";
-  } catch {
-    return false;
-  }
+  return loadFastModeChoice(storage, conversationId) === true;
 }
 
 /**
  * @description Persist one conversation's Fast mode choice
- * @summary A fast choice writes `"fast"`; a standard choice removes the key. Storage failures are ignored.
+ * @summary A fast choice writes `"fast"` and a standard choice writes `"standard"`, so an explicit
+ * standard choice stays distinct from no stored choice. Storage failures are ignored.
  * @param {WorkspaceFastModeStorage | null | undefined} storage - sessionStorage-like store.
  * @param {string} conversationId - conversation whose choice is written.
  * @param {boolean} enabled - whether Fast mode is on.
@@ -61,8 +93,10 @@ export function saveFastMode(
 ): void {
   if (!storage || !conversationId) return;
   try {
-    if (enabled) storage.setItem(workspaceFastModeStorageKey(conversationId), "fast");
-    else storage.removeItem(workspaceFastModeStorageKey(conversationId));
+    storage.setItem(
+      workspaceFastModeStorageKey(conversationId),
+      enabled ? "fast" : "standard"
+    );
   } catch {
     // Storage may be unavailable (private mode, quota); the in-memory choice still works for this page.
   }
@@ -79,7 +113,12 @@ export function clearFastMode(
   storage: WorkspaceFastModeStorage | null | undefined,
   conversationId: string
 ): void {
-  saveFastMode(storage, conversationId, false);
+  if (!storage || !conversationId) return;
+  try {
+    storage.removeItem(workspaceFastModeStorageKey(conversationId));
+  } catch {
+    // Storage may be unavailable (private mode, quota); nothing to clear in that case.
+  }
 }
 
 /**
@@ -96,6 +135,7 @@ export function moveFastMode(
   to: string
 ): void {
   if (!from || !to || from === to) return;
-  saveFastMode(storage, to, loadFastMode(storage, from));
+  const choice = loadFastModeChoice(storage, from);
   clearFastMode(storage, from);
+  if (choice !== undefined) saveFastMode(storage, to, choice);
 }

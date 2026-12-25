@@ -123,6 +123,9 @@
                 <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.outputTokens) }}</td>
                 <td [ngClass]="[slots.cell, slots.numeric]">
                   @if (row.priceKnown === false) {
+                    @if (row.totalCost > 0) {
+                      {{ money(row.totalCost, row.currency) }} ·
+                    }
                     {{ "harness.ai.usage.priceUnknown" | translate }}
                   } @else {
                     {{ money(row.totalCost, row.currency) }}
