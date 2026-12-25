@@ -973,7 +973,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     const goals = Service.get<GoalService>("harness-goals");
     ctx.effect(
       goals.initialize(
-        { sessions: ctx.sessions, bus: ctx.bus },
+        { sessions: ctx.sessions, bus: ctx.bus, agents: ctx.agents },
         {},
         ctx.context
       )
@@ -983,7 +983,17 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     const goalDriver = Service.get<GoalRoundDriverService>(
       "harness-goal-round-driver"
     );
-    ctx.effect(goalDriver.initialize({}, ctx.context));
+    ctx.effect(
+      goalDriver.initialize(
+        {
+          goals,
+          agents: ctx.agents,
+          sessions: ctx.sessions,
+          bus: ctx.bus,
+        },
+        ctx.context
+      )
+    );
 
     const presets = Service.get<PresetRegistry>("harness-presets");
     ctx.effect(
@@ -998,6 +1008,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       schedules.initialize(
         {
           sessions: ctx.sessions,
+          agents: ctx.agents,
           widerThan: async (target, creator) =>
             permissionPresets.widens(
               creator,

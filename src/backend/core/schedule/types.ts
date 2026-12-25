@@ -1,3 +1,5 @@
+import type { LlmMessage } from "../../../shared/session/models";
+
 /**
  * Domain types for durable, host-wide schedules.
  *
@@ -213,6 +215,26 @@ export interface ScheduleServiceDependencies {
    * schedule a session wrote never reaches such a conversation.
    */
   widerThan?: (target: string, creator: string) => Promise<boolean>;
+  /**
+   * Agent loop that starts the turn of a delivered scheduled message. When
+   * absent the delivery only stores the `user/message` (tests and compositions
+   * without a turn runtime).
+   */
+  agents?: ScheduleTurnRunner;
+}
+
+/** Minimal agent-loop surface used to start a scheduled turn. */
+export interface ScheduleTurnRunner {
+  runTurn(
+    sessionId: string,
+    input: {
+      content: string;
+      id?: string;
+      message?: LlmMessage;
+    },
+    options?: any,
+    ...args: any[]
+  ): Promise<unknown>;
 }
 
 /** Minimal session-log shape the schedule runtime needs. */

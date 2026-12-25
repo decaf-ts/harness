@@ -6,7 +6,8 @@ import { SessionLogService } from "../../../../src/backend/core/session/SessionL
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { Tool, type ToolExecutionContext, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
-import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { GoalService } from "../../../../src/backend/core/goal/GoalService";
 import { GoalRoundDriverService } from "../../../../src/backend/core/goal/GoalRoundDriverService";
 import { registerGoalTools } from "../../../../src/backend/core/goal/tools";
@@ -84,19 +85,14 @@ describe("integration: goal rounds start by themselves and run to rest", () => {
   let loop: AgentLoopService;
   let goals: GoalService;
   let driver: GoalRoundDriverService;
+  let selector: LlmSelector;
   let mock: MockLlmService;
   let hold: HoldTool;
   let alias: string;
   let sessionId: string;
 
   const bootMock = async (responses: Array<Record<string, any>>): Promise<void> => {
-    mock = new MockLlmService();
-    await mock.boot({
-      provider: "mock",
-      baseUrl: "mock://llm",
-      model: "mock-model",
-      responses: responses as any,
-    });
+    for (const response of responses) mock.enqueue(response as any);
   };
 
   const armDriver = (): void => {
@@ -119,6 +115,13 @@ describe("integration: goal rounds start by themselves and run to rest", () => {
     });
     hold = new HoldTool();
     track(tools.register(hold));
+    selector = new LlmSelector();
+    await selector.boot({
+      provider: "mock",
+      baseUrl: "mock://llm",
+      model: "mock-model",
+    });
+    mock = selector.providerService as MockLlmService;
     loop = new AgentLoopService();
     goals = new GoalService();
     track(goals.initialize({ sessions, bus }));
@@ -304,10 +307,7 @@ describe("integration: goal rounds start by themselves and run to rest", () => {
 
   it("lets a human turn queued mid-goal finish before the next round starts", async () => {
     await bootMock([
-      {
-        toolCalls: [{ id: "call-hold", name: "hold", arguments: "{}" }],
-        finishReason: "tool-calls",
-      },
+      { text: "goal round one", finishReason: "stop", delayMs: 250 },
       { text: "human answer", finishReason: "stop" },
       { text: "goal round two", finishReason: "stop" },
     ]);
@@ -315,7 +315,14 @@ describe("integration: goal rounds start by themselves and run to rest", () => {
       objective: "yield to the human",
       maxGoalRounds: 2,
     });
-    await waitFor(() => hold.held.has(sessionId), Boolean, 5000);
+    await waitFor(
+      async () =>
+        (await sessions.history(sessionId)).filter(
+          (event) => event.type === "turn/start"
+        ).length,
+      (count) => count >= 1,
+      5000
+    );
     const human = loop.runTurn(sessionId, { id: "human-mid-goal", content: "human" });
     const blocked = await waitFor(
       () => goals.get(sessionId),

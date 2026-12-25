@@ -229,10 +229,13 @@ function renderScheduledMessage(
  * engine.
  *
  * CRUD and recurrence evaluation live here; each due occurrence is executed as
- * one `schedule/deliver` core task, and {@link completeDelivery} appends the
- * instruction to the target session exactly once per occurrence. The service
- * keeps only in-process bookkeeping (`pending`/`attempted`) because the durable
- * schedule row is the source of truth after a restart.
+ * one `schedule/deliver` core task. {@link completeDelivery} delivers the
+ * instruction to the target session exactly once per occurrence: when an agent
+ * loop is registered it starts the scheduled turn on the session's queue and
+ * acknowledges the delivery once the turn stored its `user/message`; without
+ * one it only appends that `user/message`. The service keeps only in-process
+ * bookkeeping (`pending`/`attempted`) because the durable schedule row is the
+ * source of truth after a restart.
  */
 export class ScheduleService extends Service {
   private static active?: ScheduleService;
@@ -668,22 +671,60 @@ export class ScheduleService extends Service {
       // Modes change after a schedule is written, so delivery checks again.
       await this.assertNotWider(row.createdBySessionId, sessionId);
       const messageId = `schedule-message-${scheduleId}-${occurrenceAt}`;
-      await this.sessions().append(
-        sessionId,
-        "user/message",
-        {
-          id: messageId,
-          role: "user",
-          content: renderScheduledMessage(
-            row.title,
-            row.prompt,
-            occurrenceAt,
-            timing
-          ),
-          source: { kind: "schedule", scheduleId, occurrenceAt },
-        },
-        ...args
-      );
+      const message = {
+        id: messageId,
+        role: "user" as const,
+        content: renderScheduledMessage(
+          row.title,
+          row.prompt,
+          occurrenceAt,
+          timing
+        ),
+        source: { kind: "schedule", scheduleId, occurrenceAt },
+      };
+      if (this.deps.agents) {
+        // Start the scheduled turn on the session's queue; the delivery is
+        // acknowledged once the turn has stored its user message (not model completion).
+        let settleCommit!: () => void;
+        let failCommit!: (error: unknown) => void;
+        let committed = false;
+        const stored = new Promise<void>((resolve, reject) => {
+          settleCommit = () => {
+            if (committed) return;
+            committed = true;
+            resolve();
+          };
+          failCommit = (error: unknown) => {
+            if (committed) return;
+            committed = true;
+            reject(error);
+          };
+        });
+        const turn = this.deps.agents.runTurn(
+          sessionId,
+          { content: message.content, id: messageId, message },
+          { onInputCommitted: settleCommit },
+          ...args
+        );
+        void turn.then(
+          () =>
+            failCommit(
+              new ScheduleError(
+                `schedule turn for "${scheduleId}" ended before storing its message`,
+                "SCHEDULE_DELIVERY_FAILED"
+              )
+            ),
+          (error: unknown) => failCommit(error)
+        );
+        await stored;
+      } else {
+        await this.sessions().append(
+          sessionId,
+          "user/message",
+          message,
+          ...args
+        );
+      }
       row.lastOccurrenceAt = occurrenceAt;
       row.lastDeliveredAt = now;
       row.deliveredCount = (row.deliveredCount ?? 0) + 1;

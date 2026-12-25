@@ -12,6 +12,7 @@ import {
   type EventBus,
 } from "../events/EventBus";
 import type { SessionEvent } from "../../../shared/session/models";
+import type { AgentLoopService } from "../agent/AgentLoopService";
 import type { SessionLogService } from "../session/SessionLogService";
 import { GoalError } from "./errors";
 import { normalizeGoalSnapshot } from "./models";
@@ -48,6 +49,8 @@ import {
 export interface GoalServiceDependencies {
   sessions?: SessionLogService;
   bus?: EventBus;
+  /** Agent loop, used to tell whether an arm happened before the first agent exists. */
+  agents?: Pick<AgentLoopService, "getAgent">;
 }
 
 function resolveGoalServiceConfig(
@@ -132,12 +135,15 @@ export class GoalService extends Service {
 
   private sessionsRef?: SessionLogService;
   private busRef?: EventBus;
+  private agentsRef?: Pick<AgentLoopService, "getAgent">;
   private config: ResolvedGoalServiceConfig = {
     defaultMaxGoalRounds: DEFAULT_MAX_GOAL_ROUNDS,
   };
   private readonly states = new Map<string, GoalProjection | null>();
   private readonly hydrated = new Set<string>();
   private readonly activations = new Map<string, GoalActivation>();
+  /** Sessions armed before their first agent existed in this process. */
+  private readonly awaitingAgent = new Set<string>();
   private readonly disposers: Array<() => void> = [];
 
   constructor() {
@@ -153,6 +159,7 @@ export class GoalService extends Service {
     this.config = resolveGoalServiceConfig(config);
     if (deps.sessions) this.sessionsRef = deps.sessions;
     if (deps.bus) this.busRef = deps.bus;
+    if (deps.agents) this.agentsRef = deps.agents;
     this.dispose();
 
     this.disposers.push(registerGoalEventType());
@@ -173,6 +180,9 @@ export class GoalService extends Service {
           "emit",
           (payload) => {
             if (payload?.sessionId) {
+              // An arm made before the session's first agent exists (a `/goal`
+              // in a new conversation) is not a fresh agent adopting an old one.
+              if (this.awaitingAgent.delete(payload.sessionId)) return;
               this.activations.set(payload.sessionId, "disarmed");
             }
           },
@@ -493,6 +503,7 @@ export class GoalService extends Service {
     this.states.clear();
     this.hydrated.clear();
     this.activations.clear();
+    this.awaitingAgent.clear();
   }
 
   private async transition(
@@ -555,6 +566,15 @@ export class GoalService extends Service {
       );
     }
     this.setActivation(sessionId, activation);
+    if (activation === "armed") {
+      if (this.agentsRef && !this.agentsRef.getAgent(sessionId)) {
+        this.awaitingAgent.add(sessionId);
+      } else {
+        this.awaitingAgent.delete(sessionId);
+      }
+    } else {
+      this.awaitingAgent.delete(sessionId);
+    }
     const view = this.view(next, activation);
     this.emitChanged(
       sessionId,

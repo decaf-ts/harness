@@ -178,6 +178,31 @@ export interface AgentTurnOptions {
    * @type {LlmChunkHandler}
    */
   onChunk?: LlmChunkHandler;
+  /**
+   * @description The user message of this turn is already durable in the log
+   * @summary Set by a caller that stored the message before starting the turn
+   * (for example a schedule delivery); the loop skips the second append of the
+   * same message id.
+   * @type {boolean}
+   */
+  precommitted?: boolean;
+  /**
+   * @description Called once the turn's user message is durable in the log
+   * @summary Runs on the turn's own slot of the session queue, after the input
+   * was stored normally or recognised as precommitted. A caller that must
+   * acknowledge persistence without waiting for the model (schedule delivery)
+   * resolves its promise here.
+   * @type {function(): void}
+   */
+  onInputCommitted?: () => void;
+  /**
+   * @description Admission check run on step 0 after `agent/pre-step`
+   * @summary Receives the exact user message about to be stored. Returning
+   * `false` ends the turn as cancelled without appending `user/message`, so a
+   * stale continuation prompt never enters the durable log.
+   * @type {function(LlmMessage): boolean | Promise<boolean>}
+   */
+  inputGuard?: (message: LlmMessage) => boolean | Promise<boolean>;
 }
 
 /**
@@ -451,6 +476,7 @@ export class AgentLoopService extends Service {
   protected tracking!: TurnTrackingService;
 
   private readonly agents = new Map<string, Agent>();
+  private readonly turnQueues = new Map<string, Promise<void>>();
   private mock?: MockLlmService;
   private maxSteps = DEFAULT_MAX_STEPS;
 
@@ -586,7 +612,10 @@ export class AgentLoopService extends Service {
    * context window of the route changes), `assistant/message`,
    * `tool/call`, `tool/result`, `step/end`, and `turn/end` events are appended
    * to the session log and mirrored live on the bus. Usage is summed across
-   * steps in tokens. Provider and tool failures propagate to the caller and
+   * steps in tokens. Turns of one session are serialized in call order: a turn
+   * waits in the session queue until the previous turn settled, and a signal
+   * already aborted (before or while queued) stores its input once without
+   * calling the model. Provider and tool failures propagate to the caller and
    * leave the agent in the `error` state. Once this settles the turn does not run
    * any more, also when its `turn/end` could not be written.
  * @param {string} sessionId - the session to run against.
@@ -611,62 +640,98 @@ export class AgentLoopService extends Service {
       (typeof input === "string" ? undefined : input.message?.id ?? input.id) ??
       `user-${randomUUID()}`;
     if (options.signal?.aborted) {
-      const agent =
-        this.agents.get(sessionId) ??
-        this.createAgent({ sessionId, model: options.model }, ...args);
-      const content = typeof input === "string" ? input : input.content;
-      if (typeof content !== "string") {
-        throw new HarnessError("Agent input content must be a string");
+      return this.abortedTurn(sessionId, input, inputId, options, ...args);
+    }
+    return this.enqueueSessionTurn(sessionId, async () => {
+      if (options.signal?.aborted) {
+        return this.abortedTurn(sessionId, input, inputId, options, ...args);
       }
-      const message: LlmMessage =
-        typeof input === "string"
-          ? { id: inputId, role: "user", content }
-          : input.message ?? { id: inputId, role: "user", content };
-      const events: SessionEvent[] = [];
-      const existing = await this.sessions
-        .history(sessionId, ...args)
-        .catch(() => [] as SessionEvent[]);
-      let stored = existing.find(
-        (event) =>
-          event.type === "user/message" &&
-          (event.id === message.id || event.payload?.["id"] === message.id)
-      );
-      if (!stored) {
-        stored = await this.sessions.append(
+      const controller = new AbortController();
+      const stop = (): void => controller.abort(options.signal?.reason);
+      options.signal?.addEventListener("abort", stop, { once: true });
+      const release = this.sessions.beginTurn(sessionId, controller, inputId);
+      try {
+        return await this.runRegisteredTurn(
           sessionId,
-          "user/message",
-          message as unknown as Record<string, any>,
+          typeof input === "string"
+            ? { content: input, id: inputId }
+            : { ...input, id: inputId },
+          { ...options, signal: controller.signal },
           ...args
         );
+      } finally {
+        options.signal?.removeEventListener("abort", stop);
+        release();
       }
-      if (stored) events.push(stored);
-      return {
-        agent,
-        turnId: "",
-        events,
-        usage: zeroUsage(),
-        finishReason: "aborted",
-        cancelled: true,
-        steps: 0,
-      };
+    });
+  }
+
+  /** Serializes turns of one session so only one turn owns its log at a time. */
+  private enqueueSessionTurn<T>(
+    sessionId: string,
+    run: () => Promise<T>
+  ): Promise<T> {
+    const previous = this.turnQueues.get(sessionId) ?? Promise.resolve();
+    const result = previous.then(run, run);
+    const tail = result.then(
+      () => undefined,
+      () => undefined
+    );
+    this.turnQueues.set(sessionId, tail);
+    void tail.finally(() => {
+      if (this.turnQueues.get(sessionId) === tail) {
+        this.turnQueues.delete(sessionId);
+      }
+    });
+    return result;
+  }
+
+  /** Stores the input once and reports an already-aborted turn. */
+  private async abortedTurn(
+    sessionId: string,
+    input: string | { content: string; id?: string; message?: LlmMessage },
+    inputId: string,
+    options: AgentTurnOptions,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentTurnResult> {
+    const agent =
+      this.agents.get(sessionId) ??
+      this.createAgent({ sessionId, model: options.model }, ...args);
+    const content = typeof input === "string" ? input : input.content;
+    if (typeof content !== "string") {
+      throw new HarnessError("Agent input content must be a string");
     }
-    const controller = new AbortController();
-    const stop = (): void => controller.abort(options.signal?.reason);
-    options.signal?.addEventListener("abort", stop, { once: true });
-    const release = this.sessions.beginTurn(sessionId, controller, inputId);
-    try {
-      return await this.runRegisteredTurn(
+    const message: LlmMessage =
+      typeof input === "string"
+        ? { id: inputId, role: "user", content }
+        : input.message ?? { id: inputId, role: "user", content };
+    const events: SessionEvent[] = [];
+    const existing = await this.sessions
+      .history(sessionId, ...args)
+      .catch(() => [] as SessionEvent[]);
+    let stored = existing.find(
+      (event) =>
+        event.type === "user/message" &&
+        (event.id === message.id || event.payload?.["id"] === message.id)
+    );
+    if (!stored) {
+      stored = await this.sessions.append(
         sessionId,
-        typeof input === "string"
-          ? { content: input, id: inputId }
-          : { ...input, id: inputId },
-        { ...options, signal: controller.signal },
+        "user/message",
+        message as unknown as Record<string, any>,
         ...args
       );
-    } finally {
-      options.signal?.removeEventListener("abort", stop);
-      release();
     }
+    if (stored) events.push(stored);
+    return {
+      agent,
+      turnId: "",
+      events,
+      usage: zeroUsage(),
+      finishReason: "aborted",
+      cancelled: true,
+      steps: 0,
+    };
   }
 
   /** Runs a turn that its session knows and can stop. */
@@ -860,9 +925,26 @@ export class AgentLoopService extends Service {
         };
 
         if (!inputCommitted) {
-          if (options.signal?.aborted) await append("user/message", entry.message);
-          else await appendAndEmit("user/message", entry.message);
+          if (
+            options.inputGuard &&
+            !(await options.inputGuard(entry.message))
+          ) {
+            cancelled = true;
+            finishReason = "aborted";
+            await appendAndEmit("step/end", {
+              turnId,
+              step,
+              stepId,
+              cancelled: true,
+            });
+            break;
+          }
+          if (!options.precommitted) {
+            if (options.signal?.aborted) await append("user/message", entry.message);
+            else await appendAndEmit("user/message", entry.message);
+          }
           inputCommitted = true;
+          options.onInputCommitted?.();
         }
         if (options.signal?.aborted) {
           cancelled = true;
