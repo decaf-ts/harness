@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import type { HarnessServer } from "../../server/bootstrap";
+import { closeOnSignal } from "../../server/shutdown";
 import { writeOut } from "../output";
 import {
   bootCliRuntime,
@@ -70,26 +70,6 @@ function toRuntimeOptions(
   };
 }
 
-function waitForShutdown(server: HarnessServer): Promise<void> {
-  return new Promise<void>((resolve) => {
-    let closing = false;
-    const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
-      if (closing) return;
-      closing = true;
-      writeOut(`harness: received ${signal}, shutting down`);
-      try {
-        await server.close();
-        writeOut("harness: stopped");
-      } finally {
-        resolve();
-      }
-    };
-    process.once("SIGINT", () => void shutdown("SIGINT"));
-    process.once("SIGTERM", () => void shutdown("SIGTERM"));
-    process.once("SIGHUP", () => void shutdown("SIGHUP"));
-  });
-}
-
 async function startServer(
   profile: string,
   options: ServerCommandOptions
@@ -97,7 +77,7 @@ async function startServer(
   const server = await bootCliRuntime(toRuntimeOptions(profile, options));
   await server.listen();
   writeOut(`harness ${server.profile.name} listening on ${serverUrl(server)}`);
-  await waitForShutdown(server);
+  await closeOnSignal(server, (line) => writeOut(`harness: ${line}`));
 }
 
 export function serveCommand(): Command {

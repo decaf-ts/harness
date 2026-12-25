@@ -2,6 +2,7 @@ export * from "../core/config";
 export * from "./module";
 export * from "./bootstrap";
 export * from "./patch";
+export { closeOnSignal } from "./shutdown";
 export * from "./events/sse";
 export * from "./models/Settings";
 export * from "./models/SkillRecord";

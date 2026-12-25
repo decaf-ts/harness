@@ -179,6 +179,13 @@ class AdapterBoundModelService<
 }
 
 /**
+ * @description Reason a turn is aborted with when the server closes
+ * @const SERVER_CLOSING
+ * @category Session
+ */
+export const SERVER_CLOSING = "server closing";
+
+/**
  * @description Append-only durable session log
  * @summary The harness' "model-visible means logged" boundary. Every durable
  * session event is appended with a monotonically increasing per-session
@@ -229,6 +236,7 @@ export class SessionLogService extends Service {
     Map<AbortController, string | undefined>
   >();
   private dataService?: SessionDataService;
+  private closing = false;
 
   constructor() {
     super();
@@ -286,6 +294,7 @@ export class SessionLogService extends Service {
       this.initialize
     );
     this.config = { ...this.config, ...config };
+    this.closing = false;
     this.releasePersistence();
     log.info("Initializing harness session log", {
       adapter: this.config.adapter ?? DEFAULT_SESSION_LOG_CONFIG.adapter,
@@ -1259,6 +1268,33 @@ export class SessionLogService extends Service {
     // The release of these turns finds nothing to drop, so it tells nobody.
     if (pending.length > 0) notifySessionLive(this.bus, sessionId);
     return aborted;
+  }
+
+  /**
+   * @description Abort every running turn because the server closes, and let no other begin
+   * @summary The turns are aborted with {@link SERVER_CLOSING}: they end in the log as after a crash, so
+   * the next start can go on with them. {@link initialize} opens the log again.
+   * @return {number} the number of turns aborted by this call.
+   * @method
+   * @memberOf SessionLogService
+   */
+  closeTurns(): number {
+    this.closing = true;
+    let aborted = 0;
+    for (const sessionId of [...this.turnControllers.keys()]) {
+      aborted += this.cancelRunningTurns(sessionId, SERVER_CLOSING);
+    }
+    return aborted;
+  }
+
+  /**
+   * @description Whether the server closes and no turn may begin
+   * @return {boolean} true from {@link closeTurns} on.
+   * @method
+   * @memberOf SessionLogService
+   */
+  isClosing(): boolean {
+    return this.closing;
   }
 
   /**

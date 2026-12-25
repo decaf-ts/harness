@@ -31,16 +31,10 @@ function loadServer() {
 
 Promise.resolve()
   .then(loadServer)
-  .then(({ startHarnessServer }) => startHarnessServer())
-  .then((server) => {
+  .then(async ({ startHarnessServer, closeOnSignal }) => {
+    const server = await startHarnessServer();
     console.log(`harness listening on http://${server.host}:${server.port}`);
-    const shutdown = async () => {
-      await server.close();
-      process.exit(0);
-    };
-    process.on("SIGINT", shutdown);
-    process.on("SIGTERM", shutdown);
-    process.on("SIGHUP", shutdown);
+    void closeOnSignal(server);
   })
   .catch((error) => {
     console.error(error);

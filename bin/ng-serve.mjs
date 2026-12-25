@@ -29,7 +29,7 @@
  *    version is never served from a stale cache; skipped with `--keep-cache`.
  *    A removal failure only logs a warning.
  * 6. Spawn the `concurrently` command, loading the same env file in the API
- *    process, forwarding SIGINT/SIGTERM, and exiting with the child's code.
+ *    process, forwarding SIGINT/SIGTERM/SIGHUP, and exiting with the child's code.
  *    `HARNESS__CORS__ORIGINS` is merged from the process environment (which
  *    wins over the env file) and the resolved loopback web origins, and passed
  *    through the child environment rather than the shell command.
@@ -523,7 +523,9 @@ async function main() {
 
   const apiCommand = `HARNESS__PORT=${apiPort} node --env-file-if-exists=${envFile} bin/harness.cjs web`;
   const webCommand = `cd src/frontend && ng serve${webPort === configuredWebPort ? "" : ` --port ${webPort}`}`;
-  const command = `concurrently -k -n api,web "${apiCommand}" "${webCommand}"`;
+  // `exec`: a signal has to reach concurrently, not a shell that ends and leaves it.
+  const exec = process.platform === "win32" ? "" : "exec ";
+  const command = `${exec}concurrently -k -n api,web "${apiCommand}" "${webCommand}"`;
 
   const child = spawn(command, {
     shell: true,
@@ -534,8 +536,18 @@ async function main() {
     },
   });
 
-  for (const signal of ["SIGINT", "SIGTERM"]) {
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, () => child.kill(signal));
+  }
+  // npm passes a SIGTERM to its shell only, which ends without telling this process.
+  if (process.env.npm_lifecycle_event) {
+    const parent = process.ppid;
+    const orphaned = setInterval(() => {
+      if (process.ppid === parent) return;
+      clearInterval(orphaned);
+      child.kill("SIGTERM");
+    }, 250);
+    orphaned.unref();
   }
 
   child.on("error", (error) => {

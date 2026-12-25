@@ -2474,7 +2474,7 @@ export async function bootstrapHarnessServer(
   door.attach(app.getHttpServer());
   // No `enableShutdownHooks()`: its signal handler kills the process as soon as
   // Nest closed, cutting the plugin unwinds of `close()`. The hosts that boot a
-  // server handle the signals and call `close()`.
+  // server handle the signals and call `close()`: see `closeOnSignal`.
 
   const server: HarnessServer = {
     app,
@@ -2506,7 +2506,9 @@ export async function bootstrapHarnessServer(
       // Before the plugins stop: a page that lost its socket opens its streams
       // again, one that was told its stream is gone does not.
       door.close();
-      // First: a plugin that waits for its turns must not wait for a person.
+      // The commands and the answers of the running turns end first, while the log can still be written.
+      await agentsBase.closeTurns();
+      // A plugin that waits for its turns must not wait for a person.
       await interactions.stop();
       stopPluginWatcher?.();
       stopPluginWatcher = undefined;

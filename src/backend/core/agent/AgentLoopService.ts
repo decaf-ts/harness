@@ -6,7 +6,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { EventBus } from "../events/EventBus";
-import { SessionLogService } from "../session/SessionLogService";
+import { SERVER_CLOSING, SessionLogService } from "../session/SessionLogService";
 import { TurnTrackingService } from "../session/turnTracking";
 import type { SessionEvent } from "../../../shared/session/models";
 import {
@@ -289,6 +289,14 @@ export const TURN_STOP_DECISION_EVENT = "agent/turn-stop-decision";
  * @category Agent
  */
 export const DEFAULT_MAX_STOP_CONTINUATIONS = 3;
+
+/**
+ * @description Longest wait, in milliseconds, for the aborted turns when the server closes
+ * @summary Longer than the grace a command has between SIGTERM and SIGKILL.
+ * @const CLOSE_TURNS_TIMEOUT_MS
+ * @category Agent
+ */
+export const CLOSE_TURNS_TIMEOUT_MS = 5_000;
 
 /**
  * @description Answer accepted from an `agent/turn-stop-decision` listener
@@ -646,6 +654,10 @@ export class AgentLoopService extends Service {
       if (options.signal?.aborted) {
         return this.abortedTurn(sessionId, input, inputId, options, ...args);
       }
+      // Its input is not stored: who asked for it, such as a schedule, asks again after the restart.
+      if (this.sessions.isClosing()) {
+        return this.cancelledResult(sessionId, options, [], ...args);
+      }
       const controller = new AbortController();
       const stop = (): void => controller.abort(options.signal?.reason);
       options.signal?.addEventListener("abort", stop, { once: true });
@@ -664,6 +676,33 @@ export class AgentLoopService extends Service {
         release();
       }
     });
+  }
+
+  /**
+   * @description Stop every turn because the server closes
+   * @summary Aborts the running turns, lets no other begin and waits until they stored what they had.
+   * Their `turn/end` is not written, so a restart finds them interrupted and can go on.
+   * @param {number} [timeoutMs] - longest wait, for a tool that ignores the stop.
+   * @return {Promise<void>} resolves when no turn runs, or after the wait.
+   * @method
+   * @memberOf AgentLoopService
+   */
+  async closeTurns(timeoutMs = CLOSE_TURNS_TIMEOUT_MS): Promise<void> {
+    this.sessions.closeTurns();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let late = false;
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        late = true;
+        resolve();
+      }, timeoutMs);
+    });
+    while (this.turnQueues.size > 0 && !late) {
+      await Promise.race([Promise.all(this.turnQueues.values()), limit]);
+      // The queue forgets a turn, and a waiting message takes its place, just after it settled.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    clearTimeout(timer);
   }
 
   /** Serializes turns of one session so only one turn owns its log at a time. */
@@ -694,9 +733,6 @@ export class AgentLoopService extends Service {
     options: AgentTurnOptions,
     ...args: MaybeContextualArg<any>
   ): Promise<AgentTurnResult> {
-    const agent =
-      this.agents.get(sessionId) ??
-      this.createAgent({ sessionId, model: options.model }, ...args);
     const content = typeof input === "string" ? input : input.content;
     if (typeof content !== "string") {
       throw new HarnessError("Agent input content must be a string");
@@ -718,13 +754,26 @@ export class AgentLoopService extends Service {
       stored = await this.sessions.append(
         sessionId,
         "user/message",
-        message as unknown as Record<string, any>,
+        // No turn tells that it was stopped, so the message does.
+        { ...message, stopped: true } as unknown as Record<string, any>,
         ...args
       );
     }
     if (stored) events.push(stored);
+    return this.cancelledResult(sessionId, options, events, ...args);
+  }
+
+  /** The result of a turn that never began. */
+  private cancelledResult(
+    sessionId: string,
+    options: AgentTurnOptions,
+    events: SessionEvent[],
+    ...args: MaybeContextualArg<any>
+  ): AgentTurnResult {
     return {
-      agent,
+      agent:
+        this.agents.get(sessionId) ??
+        this.createAgent({ sessionId, model: options.model }, ...args),
       turnId: "",
       events,
       usage: zeroUsage(),
@@ -788,6 +837,7 @@ export class AgentLoopService extends Service {
     };
     const runId = options.runId ?? turnId;
     const credentialScope = this.credentialScopeOf(options);
+    /** The provider the last request went to; a stopped answer never returns its own. */
     let usedSelection: LlmSelection | undefined;
     const maxSteps = options.maxSteps ?? this.maxSteps;
     const events: SessionEvent[] = [];
@@ -803,6 +853,7 @@ export class AgentLoopService extends Service {
     let committedSystem: string | undefined;
     let windowRoute: string | undefined;
     let continuations = 0;
+    const closing = (): boolean => options.signal?.reason === SERVER_CLOSING;
 
     const append = async (
       type: string,
@@ -1018,6 +1069,8 @@ export class AgentLoopService extends Service {
             request: scopedRequest,
             committedSystem,
           });
+          usedSelection = selection;
+          resetPartial();
           await appendAndEmit(
             "request/header",
             payload as unknown as Record<string, any>
@@ -1060,7 +1113,6 @@ export class AgentLoopService extends Service {
             sessionId,
             agent.id,
             recordRequestHeader,
-            resetPartial,
             ...args
           );
           response = streamed.response;
@@ -1333,7 +1385,8 @@ export class AgentLoopService extends Service {
         finishReason,
         usage,
       };
-      await appendAndEmit("turn/end", turnEnd);
+      // After a close the turn stays open in the log: a restart finds it interrupted, not stopped.
+      if (!closing()) await appendAndEmit("turn/end", turnEnd);
       turnEnded = true;
       const persisted = await this.sessions.history(sessionId, ...args);
       events.splice(
@@ -1364,7 +1417,7 @@ export class AgentLoopService extends Service {
         error instanceof Error ? error.message : String(error)
       );
       log.error(`Agent turn "${turnId}" failed`, error);
-      if (turnStarted && !turnEnded) {
+      if (turnStarted && !turnEnded && !closing()) {
         try {
           const failedTurnEnd = {
             turnId,
@@ -1444,7 +1497,6 @@ export class AgentLoopService extends Service {
     sessionId: string,
     agentId: string,
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
-    onAttempt: () => void = () => undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<{ response: LlmResponse; selection?: LlmSelection }> {
     // A mock turn is answered by mock: no routing chain, and never by the
@@ -1460,7 +1512,6 @@ export class AgentLoopService extends Service {
         client = this.mock;
       }
       await recordHeader(primary, request);
-      onAttempt();
       return {
         response: await client.stream(request, onChunk, ...args),
         selection: primary,
@@ -1478,7 +1529,6 @@ export class AgentLoopService extends Service {
     const routing = this.routing;
     if (!routing) {
       await recordHeader(primary, request);
-      onAttempt();
       return {
         response: await direct.stream(request, onChunk, ...args),
         selection: primary,
@@ -1489,7 +1539,6 @@ export class AgentLoopService extends Service {
       chain = routing.chain("primary", { agentId }, primary);
     } catch {
       await recordHeader(primary, request);
-      onAttempt();
       return {
         response: await direct.stream(request, onChunk, ...args),
         selection: primary,
@@ -1498,7 +1547,6 @@ export class AgentLoopService extends Service {
     if (chain.length <= 1) {
       const scoped: LlmRequest = { ...request, model: primary.model };
       await recordHeader(primary, scoped);
-      onAttempt();
       return {
         response: await direct.stream(scoped, onChunk, ...args),
         selection: primary,
@@ -1518,7 +1566,6 @@ export class AgentLoopService extends Service {
             llm,
             selection,
             recordHeader,
-            onAttempt,
             ...args
           ),
       },
@@ -1533,7 +1580,6 @@ export class AgentLoopService extends Service {
     llm: LlmServiceLike,
     selection: LlmSelection,
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
-    onAttempt: () => void,
     ...args: MaybeContextualArg<any>
   ): Promise<LlmResponse> {
     const scoped: LlmRequest = { ...request, model: selection.model };
@@ -1551,7 +1597,6 @@ export class AgentLoopService extends Service {
       }
     }
     await recordHeader(selection, scoped);
-    onAttempt();
     return llm.stream(scoped, onChunk, ...args);
   }
 

@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { constants } from "node:os";
+import { endCommands } from "../core/tools/processTree";
 
 /**
  * @description Longest wait, in milliseconds, for connections still open after
@@ -53,4 +55,58 @@ export function createStreamDrain(): {
       }
     },
   };
+}
+
+/**
+ * @description Time, in milliseconds, in which a repeated signal is the same one
+ * @summary `npm start` gives the server one Ctrl-C several times: the terminal signals the whole
+ * group, and each parent passes it on.
+ * @const SIGNAL_REPEAT_MS
+ * @category Server
+ */
+export const SIGNAL_REPEAT_MS = 500;
+
+/**
+ * @description Close the server on SIGINT, SIGTERM or SIGHUP, and end the process
+ * @summary The first signal closes the server, which stops the running turns first, and ends every
+ * command, also the ones left in the background. A later one ends the process at once; its `exit` event ends the
+ * commands. Every host that starts a server uses it.
+ * @param {Object} server - what has to be closed.
+ * @param {function(string): void} [say] - told what happens, one line at a time.
+ * @return {Promise<void>} resolves when the server closed, just before the process ends.
+ * @function closeOnSignal
+ * @category Server
+ */
+export function closeOnSignal(
+  server: { close(): Promise<void> },
+  say: (line: string) => void = () => undefined
+): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let first: number | undefined;
+    const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
+      if (first !== undefined) {
+        if (Date.now() - first < SIGNAL_REPEAT_MS) return;
+        process.exit(128 + constants.signals[signal]);
+      }
+      first = Date.now();
+      say(`received ${signal}, shutting down`);
+      let code = 0;
+      // The close stops the turns first, so their tools answer that they were stopped.
+      const closed = server.close();
+      const ended = endCommands().catch(() => undefined);
+      try {
+        await closed;
+        say("stopped");
+      } catch (error: unknown) {
+        code = 1;
+        say(`could not close: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      await ended;
+      resolve();
+      process.exit(code);
+    };
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+      process.on(signal, () => void shutdown(signal));
+    }
+  });
 }

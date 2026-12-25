@@ -1134,7 +1134,8 @@ export class SessionsApiService extends Service {
 
   /**
    * @description Run one queued agent turn with a cancellable signal
-   * @summary Skips a turn cancelled while queued. Otherwise passes the `signal` of its
+   * @summary A turn cancelled while queued, or that waits when the server closes, does not run: its
+   * message is stored with `stopped: true`. Otherwise passes the `signal` of its
    * `AbortController` to the agent loop, which registers the turn with the session log. A failure
    * is recorded on the session and logged instead of escaping the queue.
    * @param {string} sessionId - the session running the turn.
@@ -1155,12 +1156,13 @@ export class SessionsApiService extends Service {
     log: { error: (message: string, error: unknown) => void },
     ctx: unknown
   ): Promise<void> {
-    if (controller.signal.aborted) {
+    if (controller.signal.aborted || this.sessions.isClosing()) {
       try {
         await this.sessions.append(
           sessionId,
           "user/message",
-          { id: message.id, role: "user", content: message.content },
+          // No turn tells that it was stopped, so the message does.
+          { id: message.id, role: "user", content: message.content, stopped: true },
           ...(ctx ? [ctx as any] : [])
         );
       } catch (error: unknown) {

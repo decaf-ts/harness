@@ -190,12 +190,7 @@ async function main() {
     ].join("\n")
   );
 
-  const shutdown = async () => {
-    await server.close();
-    process.exit(0);
-  };
-  process.on("SIGINT", () => void shutdown());
-  process.on("SIGTERM", () => void shutdown());
+  void serverExports.closeOnSignal(server);
 }
 
 main().catch((error) => {

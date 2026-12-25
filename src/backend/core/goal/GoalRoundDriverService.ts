@@ -24,7 +24,8 @@ export interface GoalRoundDriverDependencies {
   goals?: GoalService;
   agents?: AgentLoopService;
   /** Session log that tells whether a turn of the conversation runs. */
-  sessions?: Pick<SessionLogService, "isTurnRunning" | "cancelRunningTurns">;
+  sessions?: Pick<SessionLogService, "isTurnRunning" | "cancelRunningTurns"> &
+    Partial<Pick<SessionLogService, "isClosing">>;
   /** Event bus whose goal changes and turn events wake the driver. */
   bus?: EventBus;
 }
@@ -85,10 +86,7 @@ export class GoalRoundDriverService extends Service {
 
   private goalsRef?: GoalService;
   private agentsRef?: AgentLoopService;
-  private sessionsRef?: Pick<
-    SessionLogService,
-    "isTurnRunning" | "cancelRunningTurns"
-  >;
+  private sessionsRef?: GoalRoundDriverDependencies["sessions"];
   private busRef?: EventBus;
   private readonly drivers = new Map<string, DriverState>();
   private readonly queues = new Map<string, Promise<void>>();
@@ -235,7 +233,7 @@ export class GoalRoundDriverService extends Service {
 
   /** Queue one automatic drive pass for the session, coalescing repeated triggers. */
   private requestDrive(sessionId: string): void {
-    if (!this.auto || this.stopping) return;
+    if (!this.auto || this.stopping || this.sessionsRef?.isClosing?.()) return;
     const state = this.stateFor(sessionId);
     state.requested = true;
     if (state.pumping) return;
@@ -341,6 +339,8 @@ export class GoalRoundDriverService extends Service {
     }
     state.activeRound = undefined;
     if (turn.cancelled) {
+      // The server closes, nobody stopped the goal: it stays as it is for the restart.
+      if (this.sessionsRef?.isClosing?.()) return "stopped";
       const current = await goals.get(sessionId, ...args);
       if (
         current === undefined ||
