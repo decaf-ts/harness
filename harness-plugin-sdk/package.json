@@ -5,7 +5,7 @@
     "type": "git",
     "url": "git+https://github.com/decaf-ts/harness.git"
   },
-  "description": "Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, and harness assertions.",
+  "description": "Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, harness assertions, and the base class of the live streams of a plugin.",
   "type": "module",
   "exports": {
     ".": {

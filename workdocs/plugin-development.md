@@ -309,6 +309,7 @@ sanitized the same way and truncated to 500 characters.
 | `registerController(controller)` | mount a plugin Nest controller live through `PluginHttpRegistry`; disabling the plugin (including its `disabling` transition) makes its routes answer `404` on the next request. |
 | `registerRoute(descriptor)` | mount a plain `{ method, path, handler }` HTTP route live; it can be added or removed at runtime, and disabling the plugin (including while its effects unwind) makes it answer `404`. |
 | `enableSse()` | mount the SSE bridge for plugins that stream frames. |
+| `registerLive(stream)` | offer a live stream on the one WebSocket of each browser tab (capability `controllers`). The stream extends `LiveStream` of `@decaf-ts/harness-plugin-sdk/backend`; a plugin opens no connection of its own. Disabling the plugin ends the stream in every page with `error` 404. |
 | `registerPanel/Page/FlowStep/Theme/LocaleNamespace(contribution)` | register a declarative contribution imperatively. |
 | `registerLlmProvider(contribution)` | register an LLM provider with `LlmSelector` and the catalog. |
 | `registerService(key, service)` | register a plugin-provided service value. |

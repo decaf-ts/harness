@@ -2,7 +2,7 @@
 
 # @decaf-ts/harness-plugin-sdk
 
-Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, and harness assertions.
+Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, harness assertions, and the base class of the live streams of a plugin.
 
 ![Licence](https://img.shields.io/github/license/decaf-ts/harness.svg?style=plastic)
 ![GitHub language count](https://img.shields.io/github/languages/count/decaf-ts/harness?style=plastic)
@@ -29,7 +29,7 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 
 ### Description
 
-Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, and harness assertions.
+Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, harness assertions, and the base class of the live streams of a plugin.
 
 
 ### How to Use
