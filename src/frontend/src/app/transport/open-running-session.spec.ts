@@ -304,6 +304,32 @@ describe('a conversation that opens while things happen in it', () => {
       expect(service.turns().map(({ status }) => status)).toEqual(['completed', 'completed', 'completed']);
     });
 
+    it('goes on after a short turn that begins and ends while it is followed', async () => {
+      const long = server.turn(B, 'long', 'ask long', 'answer long');
+      server.write(long.slice(0, 3));
+      server.running = true;
+      await open(B);
+      await settle(() => expect(server.following).toEqual([B]));
+      const short = server.turn(B, 'short', 'ask short', 'answer short');
+      server.write(short.slice(0, 3));
+      await settle(() => expect(rows()).toContainEqual(['user', 'ask short']));
+      await wait(50);
+      server.write(short.slice(3));
+      await settle(() => expect(rows().filter(([, text]) => text === 'answer short')).toHaveLength(1));
+      await settle(() => {
+        expect(chat.running()).toBe(true);
+        expect(rows().filter(([role]) => role === 'error')).toEqual([]);
+      });
+      server.running = null;
+      server.write(
+        long.slice(3).map((event, index) => {
+          const seq = 15 + index;
+          return { ...event, id: `${B}:${seq}`, seq };
+        })
+      );
+      await ends([...said('b0'), ['user', 'ask long'], ...said('short'), ['assistant', 'answer long']]);
+    });
+
     it('shows as interrupted when nothing runs', async () => {
       overlap();
       server.running = false;

@@ -2058,6 +2058,8 @@ export class WorkspaceService {
    * `running: false`: the accepted message is still pending settlement.
    */
   private async loadTranscript(sessionId: string): Promise<void> {
+    // A row being appended was read for the transcript this one replaces.
+    this.transcriptSeq += 1;
     const state: ConversationState = { kind: 'loading', sessionId, shown: false };
     this.conversation.set(state);
     const readLog = async (): Promise<HarnessSessionEvent[]> => {
