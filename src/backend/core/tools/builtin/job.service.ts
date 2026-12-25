@@ -244,7 +244,8 @@ export class HarnessJobService extends Service {
    * so the environment is built by {@link isolatedEnvironment}: every server
    * name the caller did not give is set to `undefined`, and a caller that
    * gives no environment gets the shell allowlist instead of the whole server
-   * environment.
+   * environment. The map is built after every `await` of this method, right
+   * before the start, so a server variable set meanwhile is still withheld.
    * @param {CommandJobInputLike} input - argv, cwd, label and optional environment.
    * @param {string} [caller] - owner session id when the input names none.
    * @returns {Promise<JobViewLike>} the registered job.
@@ -255,13 +256,23 @@ export class HarnessJobService extends Service {
   ): Promise<JobViewLike> {
     const { registry, createCommandSpec } = await this.resolved();
     const owner = input.owner ?? caller;
-    const env = isolatedEnvironment(input.env);
-    const spec = createCommandSpec({ ...input, owner, env });
-    if (owner === undefined) return registry.create(spec);
+    if (owner === undefined) {
+      const spec = createCommandSpec({
+        ...input,
+        owner,
+        env: isolatedEnvironment(input.env),
+      });
+      return registry.create(spec);
+    }
     const secrets = sessionSecrets();
-    return registry.create(
-      scrubbedSpec(spec, await secrets.scrubber(owner), await secrets.scrubber(owner))
-    );
+    const stdout = await secrets.scrubber(owner);
+    const stderr = await secrets.scrubber(owner);
+    const spec = createCommandSpec({
+      ...input,
+      owner,
+      env: isolatedEnvironment(input.env),
+    });
+    return registry.create(scrubbedSpec(spec, stdout, stderr));
   }
 
   async list(caller?: string): Promise<JobViewLike[]> {
