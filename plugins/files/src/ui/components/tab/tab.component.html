@@ -788,7 +788,7 @@
       [attr.data-path]="entry.path"
       [attr.title]="entry.name"
       [attr.data-entry-type]="entry.type"
-      [ngStyle]="{ '--dcf-files-level': level }"
+      [ngStyle]="{ '--dcf-files-indent': rowIndent(level) }"
       [attr.aria-current]="isCurrentFile(entry) ? 'true' : null"
       (clickEvent)="handleEntryActivate(entry)"
       (contextmenu)="handleEntryContextMenu($event, entry)"
@@ -831,7 +831,7 @@
 
   <ng-template #nameTpl let-level="level">
     @if (naming(); as field) {
-      <div [class]="theme.nameRow" [ngStyle]="{ '--dcf-files-level': level }">
+      <div [class]="theme.nameRow" [ngStyle]="{ '--dcf-files-indent': rowIndent(level) }">
         <input
           type="text"
           spellcheck="false"

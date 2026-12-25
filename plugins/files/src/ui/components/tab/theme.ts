@@ -147,7 +147,7 @@ export const harnessWorkspaceFilesTabTheme = {
   alertText: 'min-w-0 flex-1',
   rowWrap: 'group flex min-w-0 items-center hover:bg-[var(--dcf-harness-interactive-hover)]',
   rowHost: 'flex min-w-0 flex-1 overflow-hidden [&>div]:flex [&>div]:min-w-0 [&>div]:w-full',
-  nameRow: 'flex min-h-7 flex-wrap items-center gap-1 pr-2 pl-[calc(var(--dcf-files-level,0)*22px+6px)]',
+  nameRow: 'flex min-h-7 flex-wrap items-center gap-1 pr-2 pl-[var(--dcf-files-indent,6px)]',
   nameField:
     'min-w-0 flex-1 rounded border border-[var(--dcf-harness-alias-border-focus)] bg-[var(--dcf-harness-bg)] px-1 py-0.5 text-sm text-gray-900 dark:text-gray-100',
   rowDrop: 'outline-2 outline-solid outline-offset-[-2px] outline-[var(--dcf-harness-alias-border-focus)]',
@@ -164,7 +164,7 @@ export const harnessWorkspaceFilesTabTheme = {
     'flex min-h-7 min-w-0 flex-1 cursor-pointer items-center truncate rounded border-0 bg-transparent px-2 text-left text-sm text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] dark:text-[var(--dcf-harness-fg)]',
   linkMark: 'ml-auto shrink-0 text-gray-500 dark:text-gray-400',
   treeItem: 'm-0 min-w-0 p-0',
-  row: 'text-sm flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent pr-2 pl-[calc(var(--dcf-files-level,0)*22px+6px)] text-left font-[inherit] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
+  row: 'text-sm flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent pr-2 pl-[var(--dcf-files-indent,6px)] text-left font-[inherit] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
   rowActive:
     'bg-[var(--dcf-harness-interactive-active)] dark:bg-[var(--dcf-harness-interactive-active)]',
   rowDisabled: 'cursor-not-allowed opacity-60',

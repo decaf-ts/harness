@@ -704,10 +704,10 @@ describe("HarnessWorkspaceFilesTab", () => {
     rowButton(fixture, "src")?.click();
     await flush(fixture);
     const rowClasses = harnessWorkspaceFilesTabTheme.row.split(/\s+/);
-    for (const token of ["h-7", "w-full", "pl-[calc(var(--dcf-files-level,0)*22px+6px)]"]) {
+    for (const token of ["h-7", "w-full", "pl-[var(--dcf-files-indent,6px)]"]) {
       expect(rowClasses).toContain(token);
     }
-    expect(rowHost(fixture, "src/app.ts")?.style.getPropertyValue("--dcf-files-level")).toBe("2");
+    expect(rowHost(fixture, "src/app.ts")?.style.getPropertyValue("--dcf-files-indent")).toBe("50px");
     const labelClasses = harnessWorkspaceFilesTabTheme.rowLabel.split(/\s+/);
     expect(labelClasses).toContain("text-ellipsis");
     expect(rowButton(fixture, "src")!.className).toMatch(/\bdark:/);
@@ -1394,7 +1394,7 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     fixture.destroy();
   });
 
-  it("C62 the root menu Open with lists and launches every application on the root", async () => {
+  it("C85 the root menu Open with lists and launches every application on the root", async () => {
     const fixture = await openMount();
     await openRootMenu(fixture);
     await pick(fixture, "open-with");
@@ -1414,13 +1414,15 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     fixture.destroy();
   });
 
-  it("C63 tree rows carry their full name and never scroll sideways", async () => {
+  it("C86 tree rows carry their full name, compact indent and never scroll sideways", async () => {
     const longName =
       "a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts";
+    const twiceNested = "deep/inner/deeper";
     entriesFixture(transport, {
       ".": [dir("deep"), entry(longName)],
       deep: [dir("inner", "deep/inner")],
-      "deep/inner": [entry(longName, "file", `deep/inner/${longName}`)],
+      "deep/inner": [dir("deeper", twiceNested), entry(longName, "file", `deep/inner/${longName}`)],
+      [twiceNested]: [entry(longName, "file", `${twiceNested}/${longName}`)],
     });
     const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
     await flush(fixture);
@@ -1428,8 +1430,22 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     await flush(fixture);
     rowButton(fixture, "deep/inner")?.click();
     await flush(fixture);
+    rowButton(fixture, twiceNested)?.click();
+    await flush(fixture);
     expect(rowHost(fixture, longName)?.getAttribute("title")).toBe(longName);
     expect(rowHost(fixture, `deep/inner/${longName}`)?.getAttribute("title")).toBe(longName);
+    const tokens = harnessWorkspaceFilesTabTheme.rowHost.split(/\s+/).filter(Boolean);
+    expect(tokens.length).toBeGreaterThan(0);
+    for (const [path, indent] of [
+      ["deep", "28px"],
+      ["deep/inner", "50px"],
+      [twiceNested, "56px"],
+    ] as const) {
+      const host = rowHost(fixture, path);
+      expect(host).not.toBeNull();
+      for (const token of tokens) expect(host!.classList.contains(token)).toBe(true);
+      expect(host!.style.getPropertyValue("--dcf-files-indent")).toBe(indent);
+    }
     expect(byTestId(fixture, "workspace-files-list")?.className).toContain("overflow-x-hidden");
     expect(byTestId(fixture, "workspace-files-list")?.className).toContain("min-w-0");
     transport.search.mockResolvedValue({

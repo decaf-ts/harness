@@ -11,6 +11,7 @@ import {
   levelState,
   matchRanges,
   orderEntries,
+  treeIndent,
   visibleEntries,
 } from "./tree";
 
@@ -136,6 +137,20 @@ describe("files tree helpers", () => {
       { text: "ME", match: true },
       { text: ".md", match: false },
     ]);
+  });
+
+  it("C86 tree indent uses full steps first then compresses under a cap", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 40].map(treeIndent)).toEqual([
+      6, 28, 50, 56, 62, 68, 74, 78, 78, 78, 78,
+    ]);
+    for (let level = 1; level <= 6; level += 1) {
+      expect(treeIndent(level + 1)).toBeGreaterThan(treeIndent(level));
+    }
+    for (let level = 7; level <= 40; level += 1) {
+      expect(treeIndent(level)).toBe(78);
+    }
+    expect(treeIndent(-3)).toBe(6);
+    expect(treeIndent(2.9)).toBe(50);
   });
 
   it("mentions reject whitespace and @", () => {

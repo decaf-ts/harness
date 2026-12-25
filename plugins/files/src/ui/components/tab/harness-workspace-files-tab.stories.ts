@@ -213,28 +213,40 @@ export const Empty: Story = {
   ],
 };
 
-const DEEP_DEPTH = 9;
-const DEEP_TREE: Record<string, WorkspaceDirectoryEntry[]> = (() => {
-  const tree: Record<string, WorkspaceDirectoryEntry[]> = {};
-  let parent = '.';
+const DEEP_DEPTH = 14;
+const LONG_FILE_NAME =
+  'a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts';
+const LONG_FOLDER_NAME = 'a-very-long-folder-name-that-never-fits-inside-the-narrow-tree-panel';
+const DEEP_PATH = (level: number): string =>
+  Array.from({ length: level }, (_, index) => `deep-folder-level-${index + 1}`).join('/');
+const DEEP_LEAF_PATH = DEEP_PATH(DEEP_DEPTH);
+const DEEP_LINK_PATH = `${DEEP_LEAF_PATH}/linked-file.ts`;
+
+type DeepEntry = WorkspaceDirectoryEntry & { link?: boolean };
+
+const DEEP_TREE: Record<string, DeepEntry[]> = (() => {
+  const tree: Record<string, DeepEntry[]> = { '.': [] };
   for (let level = 1; level <= DEEP_DEPTH; level += 1) {
-    const name = `deep-folder-level-${level}`;
-    const path = parent === '.' ? name : `${parent}/${name}`;
-    tree[parent] = [{ name, path, type: 'directory' }];
-    parent = path;
+    const parent = level === 1 ? '.' : DEEP_PATH(level - 1);
+    const path = DEEP_PATH(level);
+    tree[parent] = [...(tree[parent] ?? []), { name: `deep-folder-level-${level}`, path, type: 'directory' }];
   }
-  tree[parent] = [
+  tree[DEEP_LEAF_PATH] = [
+    { name: LONG_FILE_NAME, path: `${DEEP_LEAF_PATH}/${LONG_FILE_NAME}`, type: 'file' },
+    { name: 'linked-file.ts', path: DEEP_LINK_PATH, type: 'file', link: true },
     {
-      name: 'a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts',
-      path: `${parent}/a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts`,
+      name: 'a-very-long-linked-file-name-that-never-fits-inside-the-narrow-tree-panel.ts',
+      path: `${DEEP_LEAF_PATH}/a-very-long-linked-file-name-that-never-fits-inside-the-narrow-tree-panel.ts`,
       type: 'file',
+      link: true,
     },
   ];
-  const root: WorkspaceDirectoryEntry[] = [
-    { name: 'a-very-long-folder-name-that-never-fits-inside-the-narrow-tree-panel', path: 'a-very-long-folder-name-that-never-fits-inside-the-narrow-tree-panel', type: 'directory' },
-    { name: 'a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts', path: 'a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts', type: 'file' },
+  tree['.'] = [
+    ...tree['.'],
+    { name: LONG_FOLDER_NAME, path: LONG_FOLDER_NAME, type: 'directory' },
+    { name: LONG_FILE_NAME, path: LONG_FILE_NAME, type: 'file' },
   ];
-  return { ...tree, '.': root };
+  return tree;
 })();
 
 /** Deep folders and long names, with open-with applications for the root menu. */
@@ -244,29 +256,53 @@ export const DeepNames: Story = {
     applicationConfig({
       providers: [
         ...workspaceProviders(
-        {
-          workspaceFiles: (_workspaceId: string, query: { path?: string } = {}) =>
-            of(directoryResult({ path: query.path ?? '.', depth: 1, entries: DEEP_TREE[query.path ?? '.'] ?? [], truncated: false })),
-        },
-        [
-          { id: 'code', name: 'Visual Studio Code', kind: 'editor', icon: null },
-          { id: 'files', name: 'Files', kind: 'file-manager', icon: null },
-        ],
-        async (_workspaceId, query) => {
-          const longName = 'a-very-long-file-name-that-never-fits-inside-the-narrow-tree-panel-of-the-right-side-bar.ts';
-          return {
+          {
+            workspaceFiles: (_workspaceId: string, query: { path?: string } = {}) =>
+              of(
+                directoryResult({
+                  path: query.path ?? '.',
+                  depth: 1,
+                  entries: DEEP_TREE[query.path ?? '.'] ?? [],
+                  truncated: false,
+                })
+              ),
+          },
+          [
+            { id: 'code', name: 'Visual Studio Code', kind: 'editor', icon: null },
+            { id: 'files', name: 'Files', kind: 'file-manager', icon: null },
+          ],
+          async (_workspaceId, query) => ({
             query: query.query,
-            matches: longName.includes(query.query.trim()) ? [{ path: longName, type: 'file' as const }] : [],
-            count: longName.includes(query.query.trim()) ? 1 : 0,
+            matches: LONG_FILE_NAME.includes(query.query.trim())
+              ? [{ path: LONG_FILE_NAME, type: 'file' as const }]
+              : [],
+            count: LONG_FILE_NAME.includes(query.query.trim()) ? 1 : 0,
             truncated: false,
             incomplete: false,
-          };
-        }
+          })
         ),
         { provide: WORKSPACE_FILES_CHAT, useValue: { addReference: () => undefined } },
       ],
     }),
   ],
+  play: async ({ canvasElement }) => {
+    for (let level = 1; level <= DEEP_DEPTH; level += 1) {
+      const path = DEEP_PATH(level);
+      const host = await waitFor(() => {
+        const row = canvasElement.querySelector<HTMLElement>(
+          `[data-testid="workspace-files-entry"][data-path="${path}"]`
+        );
+        expect(row).not.toBeNull();
+        return row as HTMLElement;
+      });
+      await userEvent.click(host.querySelector('button') as HTMLButtonElement);
+    }
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector(`[data-testid="workspace-files-entry"][data-path="${DEEP_LINK_PATH}"]`)
+      ).not.toBeNull()
+    );
+  },
 };
 
 export const DarkMode: Story = {

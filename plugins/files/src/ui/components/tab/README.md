@@ -66,16 +66,18 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
 ## Behaviour contracts
 
 - **Tree:** plain case-insensitive name order, folders first; the sort menu
-  also orders by type and turns folders first off. Rows are 28 px high with
-  22 px of indent per level. Dot entries are always listed, dimmed. A folder is
+  also orders by type and turns folders first off. Rows are 28 px high; the
+  left padding starts at 6 px, adds 22 px for each of the first two levels,
+  then 6 px per deeper level up to the 78 px cap (rename field and search
+  results use the same rule), so every row keeps its icon, link mark, `@`
+  action and a readable ellipsis at 280 px. Dot entries are always listed, dimmed. A folder is
   listed before it opens (2 s at most), an empty one stays closed, and the
   folders open below a closed one are remembered. Links open like their target
   and carry a mark. Listing uses the tree route and falls back to the core list
   route on `404`. Each level shows one state line
   (loading, empty, hidden-only, truncated, or the failure line for
   `FS_NOT_FOUND`, `FS_PATH_ESCAPE`, `FS_NOT_DIRECTORY`, or any other error);
-  a failed re-list keeps drawing its previous entries. Nested levels indent by
-  22 px, rows use `5px 10px` padding, a 6 px icon-label gap and an ellipsis
+  a failed re-list keeps drawing its previous entries. Rows use a 6 px icon-label gap and an ellipsis
   label with the full name in the row `title`, the `@` chat action stays
   visible, and the tree and search results scroll vertically only (long or
   deep names never scroll sideways). The current file carries
