@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { Logging } from "@decaf-ts/logging";
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import type {
   AgentDefaultModelConfig,
@@ -367,6 +368,9 @@ export async function applyHarnessPatch(
       typeof targets.loader.hasPlugin === "function" &&
       !targets.loader.hasPlugin(name)
     ) {
+      Logging.for("HarnessPatchOverlay").warn(
+        `Skipping plugin config for "${name}": no single installed plugin matches`
+      );
       continue;
     }
     await targets.loader.updateConfig(

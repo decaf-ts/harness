@@ -3329,12 +3329,20 @@ export class PluginLoaderService extends Service {
 
   /**
    * @description Tests whether a plugin is installed by package name or manifest id
+   * @summary Returns `false` when the key is unknown or names a manifest id
+   * shared by more than one installed package, instead of throwing the
+   * ambiguity error.
    * @param {string} nameOrId - plugin package name or manifest id.
-   * @return {boolean} true when the plugin is discovered.
+   * @return {boolean} true when the plugin is discovered and unambiguously identified.
    * @method
    */
   hasPlugin(nameOrId: string): boolean {
-    return this.findEntry(nameOrId) !== undefined;
+    try {
+      return this.findEntry(nameOrId) !== undefined;
+    } catch (error) {
+      if ((error as { code?: number })?.code === 409) return false;
+      throw error;
+    }
   }
 
   /**
@@ -3622,6 +3630,9 @@ export class PluginLoaderService extends Service {
     ...args: MaybeContextualArg<any>[]
   ): Promise<PluginStatus[]> {
     this.assertInitialized();
+    const { log } = (await this.logCtx(args, "applyPatchOverlay", true)).for(
+      this.applyPatchOverlay
+    );
     const uninstalled = new Set([
       ...this.uninstalledNames,
       ...this.withoutLocked(overlay.uninstalled),
@@ -3661,6 +3672,13 @@ export class PluginLoaderService extends Service {
         continue;
       }
       if (!enableSet.has(name) && !this.installed.has(name)) continue;
+      if (enableSet.has(name) && !this.installed.has(name)) {
+        await this.discover(...args);
+      }
+      if (!this.installed.has(name)) {
+        log.warn(`Skipping patch overlay enable for unknown plugin "${name}"`);
+        continue;
+      }
       if (!this.isAllowlisted(name)) continue;
       await this.activateWithHandle(name, undefined, args);
     }
@@ -5167,11 +5185,32 @@ export class PluginLoaderService extends Service {
     }
   }
 
+  /**
+   * @description Loads one installed plugin by its package name
+   * @summary Used inside lifecycle locks after a public entry point has already
+   * resolved a manifest id to its package name. Looks the entry up by package
+   * name only; an id match is never a fallback here. Answers `404` when no
+   * installed package has that name.
+   * @param {string} name - plugin package name.
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @return {Promise<LoadedPlugin>} the loaded plugin entry.
+   * @throws {PluginLoadError} `404` when the package is not installed.
+   */
   private async entry(
     name: string,
     ...args: MaybeContextualArg<any>
   ): Promise<LoadedPlugin> {
-    return this.resolveEntry(name, ...args);
+    if (!this.installed.has(name)) {
+      await this.discover(...args);
+    }
+    const entry = this.installed.get(name);
+    if (!entry) {
+      throw new PluginLoadError(`No installed harness plugin named "${name}"`, {
+        code: 404,
+        details: { plugin: name },
+      });
+    }
+    return entry;
   }
 
   private async ensureResolved(
