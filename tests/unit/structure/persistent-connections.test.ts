@@ -94,6 +94,112 @@ function opensStream(file: string): boolean {
   return lines.some((_, index) => isStreamOpenerAt(lines, index));
 }
 
+/** The one client file that opens a WebSocket. */
+const LIVE_SERVICE = "plugins/core/src/ui/services/live.service.ts";
+
+/** Client files that still open an event stream. The list only gets shorter: a new live part extends `DcfHarnessLiveStream`. */
+const OLD_CLIENT_STREAMS = [
+  "plugins/browser/src/ui/helpers/event-stream.ts",
+  "plugins/browser/src/ui/transport/feed.ts",
+  "plugins/browser/src/ui/transport/install-feed.ts",
+  "plugins/core/src/ui/services/notices.service.ts",
+  "plugins/files/src/ui/transport/extras.client.ts",
+  "plugins/files/src/ui/transport/workspace.client.ts",
+  "plugins/git/src/ui/transport/git.client.ts",
+  "plugins/git/src/ui/transport/shared-events.ts",
+  "plugins/terminal/src/ui/transport/terminal-pty.client.ts",
+  "src/frontend/src/app/services/harness-api.client.ts",
+  "src/frontend/src/app/services/harness-recovery.service.ts",
+  "src/frontend/src/app/transport/harness-agent-chat.transport.ts",
+  "src/ui/harness/api/harness-api.service.ts",
+  "src/ui/harness/studio/harness-agentic-sse.ts",
+  "src/ui/harness/workspaces/workspace.service.ts",
+];
+
+/** Server files that still write an event stream. The list only gets shorter: a new live part extends `LiveStream`. */
+const OLD_SERVER_STREAMS = [
+  "harness-plugin-sdk/src/shared/sse.ts",
+  "plugins/browser/src/backend/screencast/sse-sink.ts",
+  "plugins/files/src/backend/http/FilesExtrasController.ts",
+  "plugins/files/src/backend/http/FilesWorkspaceController.ts",
+  "plugins/git/src/backend/http/GitController.ts",
+  "plugins/terminal/src/backend/http/TerminalController.ts",
+  "plugins/terminal/src/backend/services/TerminalLiveService.ts",
+  "src/backend/plugins/PluginHttpRegistry.ts",
+  "src/backend/server/controllers/agentic.controller.ts",
+  "src/backend/server/controllers/events.controller.ts",
+  "src/backend/server/controllers/sessions.controller.ts",
+  "src/backend/server/controllers/workflows.controller.ts",
+  "src/backend/server/controllers/workspace.controller.ts",
+];
+
+/** Server files that name the media type and write no stream of ours. */
+const NOT_OUR_STREAMS = [
+  // Reads the stream of an AI provider.
+  "src/backend/core/llm/LlmService.ts",
+];
+
+/** Server folders that may offer a live stream. */
+function serverRoots(): string[] {
+  const plugins = readdirSync(join(ROOT, "plugins"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(ROOT, "plugins", entry.name, "src", "backend"));
+  return [join(ROOT, "src", "backend"), join(ROOT, "src", "shared"), join(ROOT, "harness-plugin-sdk", "src"), ...plugins];
+}
+
+/** The text of a file without its comments. */
+function codeOf(file: string): string {
+  return readFileSync(file, "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+}
+
+/** Files of a list whose code matches, relative to the repository. */
+function matching(files: string[], pattern: RegExp): string[] {
+  return files.filter((file) => pattern.test(codeOf(file))).map((file) => relative(ROOT, file)).sort();
+}
+
+/** `name` of every class of a list of files that extends a base class. */
+function streamNames(files: string[], base: string): string[] {
+  const pattern = new RegExp(
+    `\\bclass\\s+\\w+\\s+extends\\s+${base}\\b[\\s\\S]*?\\breadonly\\s+name(?:\\s*:\\s*string)?\\s*=\\s*["']([^"']+)["']`,
+    "g"
+  );
+  return files.flatMap((file) => [...codeOf(file).matchAll(pattern)].map((match) => match[1])).sort();
+}
+
+describe("one live channel", () => {
+  const client = clientRoots().flatMap(sourceFiles);
+  const server = serverRoots().flatMap(sourceFiles);
+
+  it("only the live service opens a WebSocket, and nobody an EventSource", () => {
+    expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?WebSocket\s*\(/)).toEqual([LIVE_SERVICE]);
+    expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?EventSource\s*\(/)).toEqual([]);
+  });
+
+  it("no other client file opens an event stream, and a listed one still does", () => {
+    const openers = client.filter(opensStream).map((file) => relative(ROOT, file));
+    expect(openers.filter((file) => file !== LIVE_SERVICE).sort()).toEqual([...OLD_CLIENT_STREAMS].sort());
+  });
+
+  it("only the live folder of the server takes an upgrade", () => {
+    const found = matching(server, /\bWebSocketServer\b|\bWebSocketGateway\b|["'`]upgrade["'`]/);
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.filter((file) => !file.startsWith("src/backend/server/live/"))).toEqual([]);
+  });
+
+  it("no other server file writes an event stream, and a listed one still does", () => {
+    expect(matching(server, /@Sse\(|text\/event-stream/)).toEqual([...OLD_SERVER_STREAMS, ...NOT_OUR_STREAMS].sort());
+  });
+
+  it("each stream has its class on both sides", () => {
+    const names = streamNames(server, "LiveStream");
+    expect(names).toContain("notices");
+    expect(new Set(names).size).toBe(names.length);
+    expect(streamNames(client, "DcfHarnessLiveStream")).toEqual(names);
+  });
+});
+
 describe("persistent client connections", () => {
   const files = clientRoots().flatMap(sourceFiles);
   const openers = files.filter((file) => opensStream(file));
