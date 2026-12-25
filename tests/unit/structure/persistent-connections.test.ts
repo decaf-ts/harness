@@ -168,6 +168,43 @@ function streamNames(files: string[], base: string): string[] {
   return files.flatMap((file) => [...codeOf(file).matchAll(pattern)].map((match) => match[1])).sort();
 }
 
+/** Class names of a list of files that extend `LiveStream`. */
+function liveStreamClasses(files: string[]): Set<string> {
+  const names = new Set<string>();
+  for (const file of files) {
+    for (const match of codeOf(file).matchAll(/\bclass\s+(\w+)\s+extends\s+LiveStream\b/g)) {
+      names.add(match[1]);
+    }
+  }
+  return names;
+}
+
+/** First argument of every call to a pattern that ends at the opening parenthesis. */
+function callArguments(code: string, pattern: RegExp): string[] {
+  const args: string[] = [];
+  for (const match of code.matchAll(pattern)) {
+    let depth = 0;
+    const start = (match.index ?? 0) + match[0].length;
+    let end = start;
+    for (; end < code.length; end++) {
+      const char = code[end];
+      if (char === "(") depth += 1;
+      else if (char === ")") {
+        if (depth === 0) break;
+        depth -= 1;
+      } else if (char === "," && depth === 0) break;
+    }
+    args.push(code.slice(start, end).trim());
+  }
+  return args;
+}
+
+/** `require` or import of the `ws` package, the default import included. */
+const WS_IMPORT = /\bfrom\s+["']ws["']|\brequire\s*\(\s*["']ws["']\s*\)/;
+
+/** Any spelling of a browser WebSocket or EventSource, aliased through a variable or a bracket too. */
+const BROWSER_SOCKET_NAMES = /\bWebSocket\b|\bEventSource\b|["'`](?:WebSocket|EventSource)["'`]/;
+
 describe("one live channel", () => {
   const client = clientRoots().flatMap(sourceFiles);
   const server = serverRoots().flatMap(sourceFiles);
@@ -175,6 +212,41 @@ describe("one live channel", () => {
   it("only the live service opens a WebSocket, and nobody an EventSource", () => {
     expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?WebSocket\s*\(/)).toEqual([LIVE_SERVICE]);
     expect(matching(client, /\bnew\s+(?:globalThis\.|window\.)?EventSource\s*\(/)).toEqual([]);
+  });
+
+  it("only the live service names WebSocket or EventSource, also through an alias", () => {
+    expect(matching(client, BROWSER_SOCKET_NAMES)).toEqual([LIVE_SERVICE]);
+  });
+
+  it("only the live folder of the server imports ws, a default import included", () => {
+    const found = matching(server, WS_IMPORT);
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.filter((file) => !file.startsWith("src/backend/server/live/"))).toEqual([]);
+    for (const sample of [
+      'import WS from "ws";',
+      "import { WebSocketServer } from 'ws';",
+      'const WS = require("ws");',
+    ]) {
+      expect([sample, WS_IMPORT.test(sample)]).toEqual([sample, true]);
+    }
+  });
+
+  it("hands only a class extending LiveStream to registerLive in a plugin", () => {
+    const classes = liveStreamClasses(server);
+    expect(classes.size).toBeGreaterThan(0);
+    const plugins = server.filter((file) => relative(ROOT, file).startsWith("plugins/"));
+    const calls = plugins.flatMap((file) =>
+      callArguments(codeOf(file), /\.\s*registerLive!?\s*\(|\.\s*live\.register!?\s*\(/g).map((argument) => ({
+        file: relative(ROOT, file),
+        argument,
+      }))
+    );
+    expect(calls.length).toBeGreaterThan(0);
+    for (const { file, argument } of calls) {
+      const made = /^new\s+(\w+)\s*\(/.exec(argument);
+      expect(made, `${file}: registerLive(${argument.slice(0, 80)})`).not.toBeNull();
+      expect(classes.has(made![1]), `${file}: ${made![1]} does not extend LiveStream`).toBe(true);
+    }
   });
 
   it("no other client file opens an event stream, and a listed one still does", () => {
