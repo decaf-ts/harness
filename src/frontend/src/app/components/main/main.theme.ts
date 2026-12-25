@@ -24,6 +24,6 @@ export const mainTheme = {
   offText: 'm-0 px-6 pt-4 text-[var(--dcf-harness-fg)]',
   state: 'flex flex-col items-center gap-2 px-6 py-6 text-center',
   stateText: 'text-[var(--dcf-harness-fg)]',
-  contentEnter: 'animate-[dcfh-fade-in_150ms_ease-out_both]',
-  contentLeave: 'animate-[dcfh-fade-out_100ms_ease-out_both]',
+  contentEnter: 'animate-[dcf-fade-in_150ms_ease-out_both]',
+  contentLeave: 'animate-[dcf-fade-out_100ms_ease-out_both]',
 } as const satisfies IMainTheme;

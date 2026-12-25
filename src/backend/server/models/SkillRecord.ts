@@ -29,7 +29,7 @@ import { HARNESS_SKILLS_TABLE } from "../../../shared/constants/tables";
  * ```
  */
 @table(HARNESS_SKILLS_TABLE)
-@uimodel("div", { class: "dcfh-skill" })
+@uimodel("div", { class: "dcf-skill" })
 @model()
 export class SkillRecord extends Model {
   constructor(data?: ModelArg<SkillRecord>) {

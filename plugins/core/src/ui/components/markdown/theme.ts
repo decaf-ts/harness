@@ -119,5 +119,5 @@ export const harnessMarkdownTheme = {
   hr: 'my-2 border-0 border-t border-[var(--dcf-harness-color-border)]',
   caret:
     'ml-0.5 inline-block h-4 w-2 translate-y-0.5 animate-pulse rounded-sm bg-[var(--dcf-harness-color-primary)] align-middle motion-reduce:animate-none',
-  fade: 'animate-[dcfh-fade-in_200ms_ease-out] motion-reduce:animate-none',
+  fade: 'animate-[dcf-fade-in_200ms_ease-out] motion-reduce:animate-none',
 } as const satisfies IHarnessMarkdownTheme;

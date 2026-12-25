@@ -85,9 +85,9 @@ export const harnessAtFilePickerTheme = {
   empty: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',
   truncated:
     'm-0 border-t border-[var(--dcf-harness-color-border)] px-3 py-1.5 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',
-  panelEnter: 'animate-[dcfh-fade-rise_150ms_ease-out_both]',
-  panelLeave: 'animate-[dcfh-fade-out_100ms_ease-out_both]',
-  stateEnter: 'animate-[dcfh-fade-in_120ms_ease-out_both]',
+  panelEnter: 'animate-[dcf-fade-rise_150ms_ease-out_both]',
+  panelLeave: 'animate-[dcf-fade-out_100ms_ease-out_both]',
+  stateEnter: 'animate-[dcf-fade-in_120ms_ease-out_both]',
 } as const satisfies IHarnessAtFilePickerTheme;
 
 /** One picker row projected from a ranked workspace entry. */

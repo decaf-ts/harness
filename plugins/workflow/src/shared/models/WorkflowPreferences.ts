@@ -41,7 +41,7 @@ export const WORKFLOW_PREFERENCES_ID = "workflow";
 // `decaf.plugin.settings` of package.json repeats them for when the plugin is off. The order keeps the section last.
 @table(WORKFLOW_PREFERENCES_TABLE)
 @panel({ id: "workflow.preferences", pluginId: "workflow", slot: "sidebar.settings", title: "Workflow", description: "Configure workflow skills, roles, and subagents.", order: 100 })
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-workflow-preferences-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-workflow-preferences-model" })
 @model()
 export class WorkflowPreferences extends Model {
   static readonly description = "Persisted workflow preferences singleton.";

@@ -65,7 +65,7 @@ export const TERMINAL_SETTINGS_ID = DEFAULT_TERMINAL_SETTINGS.id;
   collapsible: true,
   props: { modelId: "terminal" },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-terminal-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-terminal-settings-model" })
 @model()
 export class TerminalSettings extends Model {
   /** Shown in the plugin catalogue. */

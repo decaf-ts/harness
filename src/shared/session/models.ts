@@ -128,7 +128,7 @@ export type SessionStatus = (typeof SESSION_STATUSES)[number];
  * ```
  */
 @table("harness_sessions")
-@uimodel("div", { class: "dcfh-session" })
+@uimodel("div", { class: "dcf-session" })
 @model()
 export class Session extends Model {
   constructor(data?: ModelArg<Session>) {
@@ -254,7 +254,7 @@ export class Session extends Model {
  * ```
  */
 @table("harness_session_events")
-@uimodel("div", { class: "dcfh-session-event" })
+@uimodel("div", { class: "dcf-session-event" })
 @model()
 export class SessionEvent extends Model {
   constructor(data?: ModelArg<SessionEvent>) {

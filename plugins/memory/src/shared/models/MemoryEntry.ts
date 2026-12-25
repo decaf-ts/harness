@@ -49,7 +49,7 @@ import type {
  * ```
  */
 @table(MEMORY_ENTRY_TABLE)
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-memory-entry-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-memory-entry-model" })
 @model()
 export class MemoryEntry extends Model {
   static readonly description =

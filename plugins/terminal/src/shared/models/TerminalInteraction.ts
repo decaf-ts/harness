@@ -85,7 +85,7 @@ export type TerminalInteractionStatus =
  * ```
  */
 @table(TERMINAL_INTERACTIONS_TABLE)
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-terminal-interaction-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-terminal-interaction-model" })
 @model()
 export class TerminalInteraction extends Model {
   static readonly description =

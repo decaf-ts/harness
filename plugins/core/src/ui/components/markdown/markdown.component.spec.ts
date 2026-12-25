@@ -221,7 +221,7 @@ describe('DcfHarnessMarkdownComponent', () => {
       expect(fading()).toEqual([' two']);
       const two = all('[data-slot="fade"]')[0];
       expect(two.classList.contains('motion-reduce:animate-none')).toBe(true);
-      expect(two.className).toContain('dcfh-fade-in');
+      expect(two.className).toContain('dcf-fade-in');
       expect(two.className).toContain(`${MARKDOWN_FADE_MS}ms`);
 
       at(100);

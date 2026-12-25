@@ -35,7 +35,7 @@ export const HARNESS_SETTINGS_ID = "global";
  * ```
  */
 @table(HARNESS_SETTINGS_TABLE)
-@uimodel("div", { class: "dcfh-settings" })
+@uimodel("div", { class: "dcf-settings" })
 @model()
 export class Settings extends Model {
   constructor(data?: ModelArg<Settings>) {

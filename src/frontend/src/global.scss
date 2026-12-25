@@ -188,7 +188,7 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) {
 
 // Shared enter/leave keyframes for the harness `@` file picker, workspace cards and main panel
 // (consumed through Angular `animate.enter` / `animate.leave` class bindings).
-@keyframes dcfh-fade-in {
+@keyframes dcf-fade-in {
   from {
     opacity: 0;
   }
@@ -197,7 +197,7 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) {
   }
 }
 
-@keyframes dcfh-fade-rise {
+@keyframes dcf-fade-rise {
   from {
     opacity: 0;
     transform: translateY(6px);
@@ -219,7 +219,7 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) {
   }
 }
 
-@keyframes dcfh-fade-out {
+@keyframes dcf-fade-out {
   from {
     opacity: 1;
     transform: translateY(0);
