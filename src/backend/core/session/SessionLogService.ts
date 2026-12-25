@@ -245,7 +245,10 @@ export class SessionLogService extends Service {
    * advanced by appends and foreign files so every reader of one log does not
    * rebuild the whole history from the adapter again.
    */
-  private readonly eventCache = new Map<string, SessionEvent[]>();
+  private readonly eventCache = new Map<
+    string,
+    { events: SessionEvent[]; publicEvents?: SessionEvent[]; tableSize?: number }
+  >();
   private readonly queues = new Map<string, Promise<void>>();
   private readonly turnControllers = new Map<
     string,
@@ -728,7 +731,19 @@ export class SessionLogService extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<SessionEvent[]> {
-    return withoutProviderReplay(await this.storedEvents(sessionId, ...args));
+    const stored = await this.storedEvents(sessionId, ...args);
+    const entry = this.eventCache.get(sessionId);
+    if (entry) {
+      const publicEvents = entry.publicEvents ?? [];
+      while (publicEvents.length < entry.events.length) {
+        publicEvents.push(
+          withoutProviderReplay(entry.events[publicEvents.length])
+        );
+      }
+      entry.publicEvents = publicEvents;
+      return publicEvents.slice();
+    }
+    return withoutProviderReplay(stored);
   }
 
   /**
@@ -753,54 +768,61 @@ export class SessionLogService extends Service {
     await this.ensureReady();
     await this.requireSession(sessionId, ...args);
     await this.loadForeignEvents(sessionId);
-    const cached = this.eventCache.get(sessionId);
-    if (cached) {
-      const fresh = await this.freshEvents(sessionId, cached, ...args);
+    const entry = this.eventCache.get(sessionId);
+    if (entry) {
+      const fresh = await this.freshEvents(sessionId, entry, ...args);
       if (fresh === null) {
         this.eventCache.delete(sessionId);
       } else {
-        if (fresh.length > 0) cached.push(...fresh);
-        log.debug(`Read ${cached.length} event(s) for session "${sessionId}"`);
-        return cached.slice();
+        if (fresh.length > 0) entry.events.push(...fresh);
+        log.debug(`Read ${entry.events.length} event(s) for session "${sessionId}"`);
+        return entry.events.slice();
       }
     }
     const events = await this.events!.select()
       .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
       .orderBy("seq", OrderDirection.ASC)
       .execute(...args);
-    this.eventCache.set(sessionId, events as SessionEvent[]);
+    this.eventCache.set(sessionId, {
+      events: events as SessionEvent[],
+      tableSize: this.eventTable()?.size,
+    });
     log.debug(`Read ${events.length} event(s) for session "${sessionId}"`);
     return events as SessionEvent[];
   }
 
-  /**
-   * Read only the events another writer appended after the cached tail. The
-   * adapter's in-memory table tells whether that tail still exists and how far
-   * the session reached; `null` asks for a full reload when the cached tail is
-   * gone.
-   */
-  private async freshEvents(
-    sessionId: string,
-    cached: SessionEvent[],
-    ...args: MaybeContextualArg<any>
-  ): Promise<SessionEvent[] | null> {
-    const client = (
+  private eventTable(): Map<unknown, unknown> | undefined {
+    return (
       this.adapter as unknown as {
         client?: Map<string, Map<unknown, unknown>>;
       }
-    )?.client;
-    const table = client?.get(Model.tableName(SessionEvent));
+    )?.client?.get(Model.tableName(SessionEvent));
+  }
+
+  /**
+   * Read only the events another writer appended after the cached tail. The
+   * adapter's in-memory table tells whether anything changed since the last
+   * look and whether the cached tail still exists; `null` asks for a full reload
+   * when the cached tail is gone.
+   */
+  private async freshEvents(
+    sessionId: string,
+    entry: { events: SessionEvent[]; tableSize?: number },
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionEvent[] | null> {
+    const table = this.eventTable();
     if (!table) return [];
+    const cached = entry.events;
     const tail = cached.length > 0 ? cached[cached.length - 1].seq : -1;
-    if (table && tail >= 0 && !table.has(`${sessionId}:${tail}`)) return null;
+    if (tail >= 0 && !table.has(`${sessionId}:${tail}`)) return null;
+    if (entry.tableSize === table.size) return [];
+    entry.tableSize = table.size;
     let max = tail;
     const prefix = `${sessionId}:`;
-    if (table) {
-      for (const key of table.keys()) {
-        if (typeof key !== "string" || !key.startsWith(prefix)) continue;
-        const seq = Number(key.slice(prefix.length));
-        if (Number.isSafeInteger(seq) && seq > max) max = seq;
-      }
+    for (const key of table.keys()) {
+      if (typeof key !== "string" || !key.startsWith(prefix)) continue;
+      const seq = Number(key.slice(prefix.length));
+      if (Number.isSafeInteger(seq) && seq > max) max = seq;
     }
     if (max <= tail) return [];
     const fresh = await this.events!.select()
@@ -1696,11 +1718,13 @@ export class SessionLogService extends Service {
   }
 
   private rememberEvent(event: SessionEvent): void {
-    const cached = this.eventCache.get(event.sessionId);
-    if (!cached) return;
+    const entry = this.eventCache.get(event.sessionId);
+    if (!entry) return;
+    const cached = entry.events;
     const last = cached.length > 0 ? cached[cached.length - 1].seq : -1;
     if (event.seq === last + 1) {
       cached.push(event);
+      entry.tableSize = this.eventTable()?.size;
     } else if (event.seq <= last && cached[event.seq]?.id === event.id) {
       return;
     } else {
