@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { constants as fsConstants, realpathSync } from "node:fs";
 import {
-  access,
   chmod,
   mkdir,
   open,
@@ -937,20 +936,6 @@ export class FileSystemService {
       }
       const existing = await stat(file).catch(() => undefined);
       if (existing?.isDirectory()) throw isDirectory();
-      if (existing) {
-        const writable = await access(file, fsConstants.W_OK).then(
-          () => true,
-          () => false
-        );
-        if (!writable || (existing.mode & 0o222) === 0) {
-          throw new FileSystemError(
-            "FS_PERMISSION_DENIED",
-            `Permission denied for "${requested}"`,
-            { path: target },
-            403
-          );
-        }
-      }
       await atomicWrite(folder.path, basename(landing), value, existing?.mode);
     } catch (error) {
       throw asFileSystemError(error, requested, "FS_WRITE_ERROR");
