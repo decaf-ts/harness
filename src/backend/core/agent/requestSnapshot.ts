@@ -162,15 +162,9 @@ function scrubDeep(
   return undefined;
 }
 
-function snapshotBytes(
-  snapshot: RequestSnapshot,
-  truncated: boolean,
-  omittedMessages: number
-): number {
-  const measured: Record<string, unknown> = { ...snapshot };
-  if (truncated) measured["truncated"] = true;
-  if (omittedMessages > 0) measured["omittedMessages"] = omittedMessages;
-  return Buffer.byteLength(JSON.stringify(measured), "utf8");
+function jsonBytes(value: unknown): number {
+  const encoded = JSON.stringify(value);
+  return encoded === undefined ? 0 : Buffer.byteLength(encoded, "utf8");
 }
 
 function omitContent(content: unknown): string {
@@ -265,14 +259,57 @@ export function buildRequestHeaderPayload(
   }
 
   const messages = snapshot.messages as Array<Record<string, unknown>>;
+  const messageBytes = messages.map((message) => jsonBytes(message));
+  const keyBytes = new Map<string, number>();
+  const pairKeyBytes = (key: string): number => {
+    let bytes = keyBytes.get(key);
+    if (bytes === undefined) {
+      bytes = Buffer.byteLength(JSON.stringify(key), "utf8") + 1;
+      keyBytes.set(key, bytes);
+    }
+    return bytes;
+  };
+  const fieldBytes = new Map<string, number>();
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (key === "messages" || value === undefined) continue;
+    fieldBytes.set(key, jsonBytes(value));
+  }
+  let messagesArrayBytes =
+    2 +
+    messageBytes.reduce((sum, bytes) => sum + bytes, 0) +
+    Math.max(0, messages.length - 1);
   let omittedMessages = 0;
-  const size = (): number =>
-    snapshotBytes(snapshot, requestState.truncated, omittedMessages);
+  let omittedDigits = 0;
+  let truncatedFlag = requestState.truncated;
+  const size = (): number => {
+    let total = 2;
+    let entries = 0;
+    for (const [key, valueBytes] of fieldBytes) {
+      total += pairKeyBytes(key) + valueBytes;
+      entries += 1;
+    }
+    total += pairKeyBytes("messages") + messagesArrayBytes;
+    entries += 1;
+    if (truncatedFlag) {
+      total += pairKeyBytes("truncated") + 4;
+      entries += 1;
+    }
+    if (omittedMessages > 0) {
+      total += pairKeyBytes("omittedMessages") + omittedDigits;
+      entries += 1;
+    }
+    return total + Math.max(0, entries - 1);
+  };
+  const markTruncated = (): void => {
+    requestState.truncated = true;
+    truncatedFlag = true;
+  };
 
   let contentIndex = 0;
   while (size() > REQUEST_SNAPSHOT_MAX_BYTES) {
     if (contentIndex < messages.length) {
       const message = messages[contentIndex];
+      const index = contentIndex;
       contentIndex += 1;
       if (
         message &&
@@ -280,15 +317,22 @@ export function buildRequestHeaderPayload(
         Object.prototype.hasOwnProperty.call(message, "content") &&
         message["content"] !== undefined
       ) {
+        const before = messageBytes[index];
         message["content"] = omitContent(message["content"]);
-        requestState.truncated = true;
+        markTruncated();
+        const after = jsonBytes(message);
+        messageBytes[index] = after;
+        messagesArrayBytes += after - before;
       }
       continue;
     }
     if (messages.length > 0) {
+      const removed = messageBytes.shift() ?? 0;
       messages.shift();
       omittedMessages += 1;
-      requestState.truncated = true;
+      omittedDigits = String(omittedMessages).length;
+      messagesArrayBytes -= removed + (messages.length > 0 ? 1 : 0);
+      markTruncated();
       contentIndex = Math.max(0, contentIndex - 1);
       continue;
     }
@@ -313,18 +357,21 @@ export function buildRequestHeaderPayload(
     }
     const [field] = optionalFields.splice(largestIndex, 1);
     delete (snapshot as unknown as Record<string, unknown>)[field];
-    requestState.truncated = true;
+    fieldBytes.delete(field);
+    markTruncated();
   }
   while (
     size() > REQUEST_SNAPSHOT_MAX_BYTES &&
     snapshot.toolNames.length > 0
   ) {
     snapshot.toolNames.pop();
-    requestState.truncated = true;
+    fieldBytes.set("toolNames", jsonBytes(snapshot.toolNames));
+    markTruncated();
   }
   if (size() > REQUEST_SNAPSHOT_MAX_BYTES && snapshot.system !== undefined) {
     delete snapshot.system;
-    requestState.truncated = true;
+    fieldBytes.delete("system");
+    markTruncated();
   }
 
   if (requestState.truncated) snapshot.truncated = true;
