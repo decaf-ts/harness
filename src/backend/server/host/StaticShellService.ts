@@ -1,7 +1,8 @@
 import "reflect-metadata";
 import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
-import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
+import { isPathInside } from "../../core/tools/FileSystemService";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { resolveHostConfig } from "./config";
 import { HostError } from "./errors";
@@ -95,14 +96,6 @@ function response(
   return body === undefined ? { status, headers } : { status, headers, body };
 }
 
-function isInsideRoot(root: string, target: string): boolean {
-  const relationship = relative(root, target);
-  return (
-    relationship.length === 0 ||
-    (!relationship.startsWith("..") && !isAbsolute(relationship))
-  );
-}
-
 async function canonicalRoot(root: string): Promise<string> {
   try {
     return await realpath(resolve(root));
@@ -122,7 +115,7 @@ async function confineToRoot(
   } catch {
     return undefined;
   }
-  if (!isInsideRoot(realRoot, real)) {
+  if (!isPathInside(realRoot, real)) {
     throw new HostError(
       "HOST_FORBIDDEN",
       `Static path escapes the configured shell root: ${requestPath}`

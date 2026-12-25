@@ -244,7 +244,7 @@ The creator plugin's console settings are a separate `CreatorEnvironment` (`plug
 |:--|:--|:--|
 | `CREATOR__CONSOLE__ENABLED` | `true` | Mount the `/creator` console when the host supports it. |
 | `CREATOR__CONSOLE__SANDBOX_ROOT` | `HARNESS__HOME/creator-sandbox` | Root for per-request build/preview/backup workspaces. |
-| `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd and the sandbox root are always allowed). |
+| `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd, the plugin root the cwd sits in when its nearest `package.json` declares `decaf.plugin`, and the sandbox root are always allowed). |
 | `CREATOR__CONSOLE__MAX_FILES` | `2000` | Maximum files hashed per tree; trees beyond the cap are rejected, never truncated. |
 | `CREATOR__CONSOLE__MAX_FILE_BYTES` | `2000000` | Per-file size cap; larger files are rejected, never left unhashed. |
 | `CREATOR__CONSOLE__MAX_SNAPSHOT_BYTES` | `50000000` | Total bytes copied into a snapshot or backup. |
@@ -1685,7 +1685,7 @@ still register and the console is simply absent. Set
 |:--|:--|:--|
 | `CREATOR__CONSOLE__ENABLED` | `true` | Mount the `/creator` console when the host supports it. |
 | `CREATOR__CONSOLE__SANDBOX_ROOT` | `HARNESS__HOME/creator-sandbox` | Root for per-request build/preview/backup workspaces. |
-| `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd and the sandbox root are always allowed). |
+| `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd, the plugin root the cwd sits in when its nearest `package.json` declares `decaf.plugin`, and the sandbox root are always allowed). |
 | `CREATOR__CONSOLE__MAX_FILES` | `2000` | Maximum files hashed per tree; trees beyond the cap are rejected, never truncated. |
 | `CREATOR__CONSOLE__MAX_FILE_BYTES` | `2000000` | Per-file size cap; larger files are rejected, never left unhashed. |
 | `CREATOR__CONSOLE__MAX_SNAPSHOT_BYTES` | `50000000` | Total bytes copied into a snapshot or backup. |
@@ -1789,7 +1789,8 @@ environment variables match on whole or `_`-delimited segments (`KEY`,
 `CONNECTION`), so benign names such as `AUTHOR`, `DATABASE_URL`,
 `OAUTH_ISSUER`, `TOKENIZER`, and `MONKEY` are not treated as secrets. Local
 `source` is `realpath`-
-confined to the process cwd, the sandbox root, or
+confined to the process cwd, the plugin root the cwd sits in (nearest `package.json`
+declaring `decaf.plugin`), the sandbox root, or
 `CREATOR__CONSOLE__SOURCE_ROOTS`; symlinks and non-regular entries are rejected
 rather than followed or skipped. A `registry` must be an `http(s)` URL without
 embedded credentials and must not target a literal loopback, private,

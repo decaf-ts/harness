@@ -96,7 +96,7 @@ removing plugins. Disable it while keeping the skills with
 | `CREATOR__CONSOLE__ALLOW_DEPENDENCY_INSTALL` | `false` | Explicit operator approval for `npm install --ignore-scripts` (D4 default no). |
 | `CREATOR__CONSOLE__MAX_WORKSPACES` | `20` | Workspace retention cap. |
 | `CREATOR__CONSOLE__RETAIN_APPLIED_DAYS` | `30` | Retention window for finished workspaces. |
-| `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd and the sandbox root are always allowed). |
+| `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd, the plugin root the cwd sits in when its nearest `package.json` declares `decaf.plugin`, and the sandbox root are always allowed). |
 | `CREATOR__CONSOLE__MAX_FILES` | `2000` | Maximum files hashed per tree; trees beyond the cap are rejected, never truncated. |
 | `CREATOR__CONSOLE__MAX_FILE_BYTES` | `2000000` | Per-file size cap; larger files are rejected, never left unhashed. |
 | `CREATOR__CONSOLE__MAX_SNAPSHOT_BYTES` | `50000000` | Total bytes copied into a snapshot or backup. |
@@ -163,7 +163,8 @@ approval and apply stay on the console or HTTP API. Apply/rollback are
 idempotent and audited. Every response and audit row is redacted:
 `env:`/`secret:` references survive only as references, and well-known token
 shapes and environment secret values become `[REDACTED]`. Local `source` is
-`realpath`-confined to the process cwd, the sandbox root, or
+`realpath`-confined to the process cwd, the plugin root the cwd sits in (nearest
+`package.json` declaring `decaf.plugin`), the sandbox root, or
 `CREATOR__CONSOLE__SOURCE_ROOTS`, and a `registry` must be an `http(s)` URL
 without embedded credentials that does not target a literal loopback, private,
 link-local, or metadata host. `CreatorRequest` and `CreatorAuditEvent` are

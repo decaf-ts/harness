@@ -348,6 +348,11 @@ export async function materializeSourceFiles(
  * @memberOf module:harness-creator
  * @category Plugins
  */
+function isInsideRoot(root: string, target: string): boolean {
+  const rel = relative(root, target);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
 export function ensureInside(
   root: string,
   target: string,
@@ -355,9 +360,7 @@ export function ensureInside(
 ): string {
   const resolvedRoot = resolve(root);
   const resolvedTarget = resolve(target);
-  const rel = relative(resolvedRoot, resolvedTarget);
-  if (rel === "") return resolvedTarget;
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+  if (!isInsideRoot(resolvedRoot, resolvedTarget)) {
     throw new CreatorSandboxError(
       `Path "${redactSecrets(resolvedTarget, environment)}" escapes the sandbox root "${redactSecrets(resolvedRoot, environment)}"`
     );
@@ -365,11 +368,57 @@ export function ensureInside(
   return resolvedTarget;
 }
 
-function sourceRoots(settings: SandboxSettings): string[] {
+/**
+ * Root of the plugin the process was started in, when the working directory
+ * sits inside one.
+ * @summary Climbs from the real path of `process.cwd()` to the nearest
+ * `package.json`. When that manifest declares `decaf.plugin`, its folder is
+ * the plugin root; a manifest that is not a plugin, is unreadable or invalid,
+ * or a climb that reaches the filesystem root adds nothing. Only the working
+ * directory is inspected, never a requested source path.
+ * @param {string} workingDirectory - Working directory to start the climb from.
+ * @return {Promise<string|undefined>} The plugin root's real path, or `undefined`.
+ */
+async function pluginRootOf(workingDirectory: string): Promise<string | undefined> {
+  let current: string;
+  try {
+    current = await fs.realpath(workingDirectory);
+  } catch {
+    return undefined;
+  }
+  for (;;) {
+    const manifest = join(current, "package.json");
+    let text: string;
+    try {
+      text = await fs.readFile(manifest, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return undefined;
+      const parent = dirname(current);
+      if (parent === current) return undefined;
+      current = parent;
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      const decaf =
+        parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>).decaf
+          : undefined;
+      return decaf !== null && typeof decaf === "object" && !Array.isArray(decaf) && "plugin" in decaf && decaf.plugin
+        ? current
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+}
+
+async function sourceRoots(settings: SandboxSettings): Promise<string[]> {
   const configured = Array.isArray(settings.sourceRoots)
     ? settings.sourceRoots
     : String(settings.sourceRoots ?? "").split(",");
-  const roots = [process.cwd(), sandboxRoot(settings), ...configured]
+  const pluginRoot = await pluginRootOf(process.cwd());
+  const roots = [process.cwd(), ...(pluginRoot ? [pluginRoot] : []), sandboxRoot(settings), ...configured]
     .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
     .filter((entry) => entry.length > 0)
     .map((entry) => resolve(entry));
@@ -379,7 +428,9 @@ function sourceRoots(settings: SandboxSettings): string[] {
 /**
  * @description Confines a local source directory to the configured source roots.
  * @summary Resolves symlinks with `realpath` and accepts the source only when
- * it is the process cwd, the sandbox root, or one of the configured roots.
+ * it is the process cwd, the plugin root the cwd sits in (when its nearest
+ * `package.json` declares `decaf.plugin`), the sandbox root, or one of the
+ * configured roots.
  * @param {SandboxSettings} settings The active sandbox settings.
  * @param {string} source The candidate source directory.
  * @param {NodeJS.ProcessEnv} [environment] Environment used to redact the source path quoted when it is missing, defaults to `process.env`.
@@ -403,15 +454,14 @@ export async function confineSource(
       `The source package "${redactSecrets(resolved, environment)}" does not exist`
     );
   }
-  for (const root of sourceRoots(settings)) {
+  for (const root of await sourceRoots(settings)) {
     let realRoot: string;
     try {
       realRoot = await fs.realpath(root);
     } catch {
       continue;
     }
-    const rel = relative(realRoot, real);
-    if (rel === "" || (!rel.startsWith(`..${sep}`) && !isAbsolute(rel))) {
+    if (isInsideRoot(realRoot, real)) {
       return real;
     }
   }

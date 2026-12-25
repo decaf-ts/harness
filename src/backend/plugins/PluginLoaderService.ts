@@ -31,6 +31,7 @@ import {
   sep,
 } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isPathInside } from "../core/tools/FileSystemService";
 import { promisify } from "node:util";
 import {
   Repository,
@@ -547,14 +548,6 @@ function validatePluginPackageName(name: unknown): string {
       "names must be lowercase, URL-safe, and either unscoped or a single @scope/name pair"
     );
   return value;
-}
-
-function isInsideRoot(root: string, target: string): boolean {
-  const relationship = relative(resolve(root), resolve(target));
-  return (
-    relationship.length === 0 ||
-    (!relationship.startsWith("..") && !isAbsolute(relationship))
-  );
 }
 
 /**
@@ -1193,7 +1186,7 @@ function resolvePackageExportsTarget(
   );
   if (!relativeTarget) return undefined;
   const resolvedTarget = resolve(packageDirectory, relativeTarget);
-  if (!isInsideRoot(packageDirectory, resolvedTarget)) return undefined;
+  if (!isPathInside(packageDirectory, resolvedTarget)) return undefined;
   return resolvedTarget;
 }
 
@@ -1250,7 +1243,7 @@ async function rewriteSnapshotSpecifier(
   let resolved: string | undefined;
   if (specifier.startsWith(".")) {
     const candidate = resolve(dirname(originalFile), specifier);
-    if (isInsideRoot(sourceRoot, candidate)) {
+    if (isPathInside(sourceRoot, candidate)) {
       (kind === "esm" ? cache.esm : cache.cjs).set(key, "");
       return undefined;
     }
@@ -5026,7 +5019,7 @@ export class PluginLoaderService extends Service {
         staged = join(staging, "node_modules", ...name.split("/"));
       }
       const target = join(root, ...name.split("/"));
-      if (!isInsideRoot(root, target)) {
+      if (!isPathInside(root, target)) {
         throw new PluginLoadError(
           `Plugin "${name}" resolves outside the install root "${root}"`
         );
@@ -5998,13 +5991,13 @@ export class PluginLoaderService extends Service {
     const cacheRootBase = join(this.installRoot(), MODULE_CACHE_DIR);
     const cacheRoot = join(cacheRootBase, safeToken(plugin.name));
     const snapshotRoot = join(cacheRoot, digest);
-    if (!isInsideRoot(cacheRootBase, snapshotRoot)) {
+    if (!isPathInside(cacheRootBase, snapshotRoot)) {
       throw new PluginLoadError(
         `Module snapshot for plugin "${plugin.name}" escapes the module cache root`
       );
     }
     const packageRoot = this.snapshotPackageRoot(snapshotRoot, sourceRoot);
-    if (!isInsideRoot(snapshotRoot, packageRoot)) {
+    if (!isPathInside(snapshotRoot, packageRoot)) {
       throw new PluginLoadError(
         `Module snapshot for plugin "${plugin.name}" escapes its cache directory`
       );
@@ -6156,7 +6149,7 @@ export class PluginLoaderService extends Service {
     this.moduleSnapshots.delete(name);
     const cacheRootBase = join(this.installRoot(), MODULE_CACHE_DIR);
     const cacheRoot = join(cacheRootBase, safeToken(name));
-    if (!isInsideRoot(cacheRootBase, cacheRoot)) return;
+    if (!isPathInside(cacheRootBase, cacheRoot)) return;
     await rm(cacheRoot, { recursive: true, force: true })
       .then(() => {
         unregisterSnapshotResolutionRoot(cacheRoot);
@@ -6193,7 +6186,7 @@ export class PluginLoaderService extends Service {
     const llmProviders: LlmProviderContribution[] = [];
     const sourceRoot = resolve(plugin.directory);
     const modules = this.entryModules(plugin).map((entry) => {
-      if (isAbsolute(entry) && isInsideRoot(sourceRoot, entry)) {
+      if (isAbsolute(entry) && isPathInside(sourceRoot, entry)) {
         return resolve(snapshotRoot, relative(sourceRoot, entry));
       }
       if (entry.startsWith(".")) {
@@ -6220,7 +6213,7 @@ export class PluginLoaderService extends Service {
       }
       if (
         (entry.startsWith(".") || isAbsolute(entry)) &&
-        !isInsideRoot(snapshotRoot, resolved)
+        !isPathInside(snapshotRoot, resolved)
       ) {
         throw new PluginLoadError(
           `Plugin "${plugin.name}" entry "${entry}" resolves outside its package snapshot`

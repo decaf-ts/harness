@@ -103,6 +103,32 @@ describe("harness static shell service", () => {
     expect((traversal as HostError).code).toBe(403);
   });
 
+  it("serves a folder whose name starts with two dots and still refuses traversal", async () => {
+    await mkdir(join(root, "..a"), { recursive: true });
+    await writeFile(join(root, "..a", "asset.js"), "console.log('dotdot');", "utf8");
+    const served = await serveStaticShell(
+      { requestPath: "/..a/asset.js" },
+      { root }
+    );
+    expect(served.status).toBe(200);
+    expect(served.body?.toString("utf8")).toContain("dotdot");
+
+    for (const requestPath of [
+      "/..",
+      "/../x",
+      "/%2e%2e",
+      "/%2e%2e/x",
+      "/..%2fx",
+      "/%2e%2e%2fpackage.json",
+    ]) {
+      const refused = await rejection(
+        serveStaticShell({ requestPath }, { root })
+      );
+      expect(refused, requestPath).toBeInstanceOf(HostError);
+      expect((refused as HostError).reason, requestPath).toBe("HOST_FORBIDDEN");
+    }
+  });
+
   it("rejects malformed encodings and NUL bytes with 400", async () => {
     const malformed = await rejection(
       serveStaticShell({ requestPath: "/%E0%A4%A" }, { root })

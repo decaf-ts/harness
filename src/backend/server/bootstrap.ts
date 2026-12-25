@@ -45,14 +45,13 @@ import "../core/workspace/WorkspaceRegistry";
 import {
   basename,
   dirname,
-  isAbsolute,
   join,
   parse as parsePath,
-  relative,
   sep,
 } from "node:path";
 import { lstatSync, realpathSync } from "node:fs";
 import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { isPathInside } from "../core/tools/FileSystemService";
 import { resolve as resolvePath } from "node:path";
 import { homedir } from "node:os";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -1408,19 +1407,6 @@ async function applyAgentDefaultModelConfig(
 }
 
 /**
- * @description Report whether a resolved path is equal to or inside a parent.
- * @param {string} child - candidate path to test.
- * @param {string} parent - root path that may contain `child`.
- * @returns {boolean} `true` when `child` equals `parent` or lies beneath it.
- * @function isPathWithin
- * @private
- */
-function isPathWithin(child: string, parent: string): boolean {
-  const rel = relative(parent, child);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-}
-
-/**
  * @description Resolve the configured harness home directory.
  * @summary Reads `HARNESS__HOME`, defaults to `~/.decaf-harness`, expands a
  * leading `~`, and returns an absolute path used as one allowed reset root.
@@ -1539,7 +1525,7 @@ function assertSafeResetTarget(root: string): string {
   };
   if (target === filesystemRoot) refuse("it is the filesystem root");
   if (target === home) refuse("it is the home directory");
-  if (isPathWithin(cwd, target)) {
+  if (isPathInside(target, cwd)) {
     refuse("it is the working directory or an ancestor of it");
   }
   let targetStat;
@@ -1556,10 +1542,10 @@ function assertSafeResetTarget(root: string): string {
   if (resolved === filesystemRoot) {
     refuse("it resolves to the filesystem root");
   }
-  if (resolved === realHome || isPathWithin(realHome, resolved)) {
+  if (resolved === realHome || isPathInside(resolved, realHome)) {
     refuse("it resolves to the home directory or an ancestor of it");
   }
-  if (isPathWithin(realCwd, resolved)) {
+  if (isPathInside(resolved, realCwd)) {
     refuse("it resolves to the working directory or an ancestor of it");
   }
   if (resolved.split(sep).filter(Boolean).length < 2) {
@@ -1574,13 +1560,13 @@ function assertSafeResetTarget(root: string): string {
     if (normalizedCandidate === filesystemRoot) continue;
     if (
       normalizedCandidate === realHome ||
-      isPathWithin(realHome, normalizedCandidate)
+      isPathInside(normalizedCandidate, realHome)
     ) {
       continue;
     }
     if (
       normalizedCandidate === realCwd ||
-      isPathWithin(realCwd, normalizedCandidate)
+      isPathInside(normalizedCandidate, realCwd)
     ) {
       continue;
     }
@@ -1590,20 +1576,20 @@ function assertSafeResetTarget(root: string): string {
     if (resolvedCandidate === filesystemRoot) continue;
     if (
       resolvedCandidate === realHome ||
-      isPathWithin(realHome, resolvedCandidate)
+      isPathInside(resolvedCandidate, realHome)
     ) {
       continue;
     }
     if (
       resolvedCandidate === realCwd ||
-      isPathWithin(realCwd, resolvedCandidate)
+      isPathInside(resolvedCandidate, realCwd)
     ) {
       continue;
     }
     if (resolvedCandidate.split(sep).filter(Boolean).length < 2) continue;
     allowedRoots.push(resolvedCandidate);
   }
-  const allowed = allowedRoots.some((base) => isPathWithin(resolved, base));
+  const allowed = allowedRoots.some((base) => isPathInside(base, resolved));
   if (!allowed) {
     refuse(
       "it is outside the harness home and the default <cwd>/.harness data directory"
