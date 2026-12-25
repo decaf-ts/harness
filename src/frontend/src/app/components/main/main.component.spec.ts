@@ -4,7 +4,7 @@
  * {@link MainComponent} renders it. A save keeps the form elements mounted and refreshes only their
  * values; the loading state belongs to section changes.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -32,7 +32,7 @@ import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.r
 
 // Sections with an Update button (no installed section has one), made from models whose real section saves on change.
 const textsGroup = findPluginSettings('general')!.tabs![1].blocks!.find(({ key }) => key === 'texts')!;
-(PLUGIN_SETTINGS as PluginSettingsEntry[]).push(
+const FORM_SECTIONS: PluginSettingsEntry[] = [
   { ...textsGroup, key: 'branding-form', label: 'Texts', heading: undefined, autosave: false },
   {
     key: 'files-form',
@@ -41,8 +41,14 @@ const textsGroup = findPluginSettings('general')!.tabs![1].blocks!.find(({ key }
     model: FILES_SECTION.model as unknown as PluginSettingsEntry['model'],
     load: FILES_FORM.load,
     save: FILES_FORM.save,
-  }
-);
+  },
+];
+// The list belongs to the module, which every spec of the worker shares.
+beforeAll(() => void (PLUGIN_SETTINGS as PluginSettingsEntry[]).push(...FORM_SECTIONS));
+afterAll(() => {
+  const all = PLUGIN_SETTINGS as PluginSettingsEntry[];
+  all.splice(0, all.length, ...all.filter((entry) => !FORM_SECTIONS.includes(entry)));
+});
 
 @Component({
   imports: [SettingsMenuComponent, MainComponent],
