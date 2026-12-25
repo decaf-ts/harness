@@ -32,6 +32,7 @@ import {
   ManagedGitRunner,
   completeOutputPrefix,
   dropPartialRecord,
+  type GitEnvironmentBuilders,
   type GitRunResult,
   type GitRunner,
 } from "../git-runner.js";
@@ -116,10 +117,20 @@ function classifyMissing(stderr: string): boolean {
 @service("harness-git-repository")
 export class GitRepositoryService extends Service {
   private _gitRunner: GitRunner;
+  private environment?: GitEnvironmentBuilders;
 
   constructor(runner?: GitRunner) {
     super();
     this._gitRunner = runner ?? new ManagedGitRunner();
+  }
+
+  /**
+   * @description Set the command environment builders for new runners
+   * @param {GitEnvironmentBuilders | undefined} environment - the host builders.
+   * @return {void}
+   */
+  configureEnvironment(environment?: GitEnvironmentBuilders): void {
+    this.environment = environment;
   }
 
   /** The git runner used by this service. */
@@ -133,7 +144,7 @@ export class GitRepositoryService extends Service {
    * @method
    */
   resetRunner(): void {
-    this._gitRunner = new ManagedGitRunner();
+    this._gitRunner = new ManagedGitRunner(this.environment);
   }
 
   /**

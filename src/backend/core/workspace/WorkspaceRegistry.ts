@@ -22,6 +22,7 @@ import type { InteractionService } from "../interaction/InteractionService";
 import { nextLiveRevision, type SessionLiveState } from "../session/liveState";
 import type { TurnTrackingService } from "../session/turnTracking";
 import type { ApprovalBrokerService } from "../tools/ApprovalBrokerService";
+import { isolatedEnvironment } from "../tools/childEnvironment";
 import { WorkspaceError } from "./errors";
 import { WorkspaceRecord, WorkspaceRegistryState } from "./models";
 import {
@@ -967,10 +968,13 @@ export class WorkspaceRegistry extends Service {
       const module = (await import(specifier)) as Record<string, unknown>;
       const Constructor = module.GitService;
       if (typeof Constructor !== "function") return { branch: null };
-      const git = new (Constructor as new (config: { cwd: string }) => {
+      const git = new (Constructor as new (config: {
+        cwd: string;
+        env?: Record<string, string>;
+      }) => {
         isRepository(): Promise<boolean>;
         currentBranch(): Promise<string>;
-      })({ cwd: root });
+      })({ cwd: root, env: isolatedEnvironment() as Record<string, string> });
       if (!(await git.isRepository())) return { branch: null };
       const branch = await git.currentBranch();
       return { branch: typeof branch === "string" && branch.length > 0 ? branch : null };

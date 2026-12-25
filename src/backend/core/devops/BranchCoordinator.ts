@@ -14,6 +14,7 @@
 import { BranchCoordinationError } from "./errors";
 import { deriveBranchName, DEFAULT_BASE_BRANCH, isValidBranchName } from "./branchStrategy";
 import { redact } from "./redact";
+import { childEnvironment, isolatedEnvironment } from "../tools/childEnvironment";
 import type {
   BranchNamingStrategy,
   BranchPlan,
@@ -227,7 +228,9 @@ export class BranchCoordinator {
       git = new (Constructor as new (config: GitClientConfig) => GitServiceLike)({
         cwd: repoPath,
         gitBinary: request.gitBinary ?? this.gitBinary,
-        env: request.env,
+        env: isolatedEnvironment(
+          childEnvironment((request.env ?? {}) as NodeJS.ProcessEnv)
+        ) as Record<string, string>,
         timeoutMs: request.timeoutMs ?? this.timeoutMs,
       });
     } catch (error: unknown) {

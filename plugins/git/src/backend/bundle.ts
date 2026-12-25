@@ -24,6 +24,7 @@ import { GitBranchService } from "./services/GitBranchService.js";
 import { GitRepositoryService } from "./services/GitRepositoryService.js";
 import { GitSettingsService } from "./services/GitSettingsService.js";
 import { GitWorktreeTool } from "./tools/git-worktree.tool.js";
+import { configureGitEnvironment, type GitEnvironmentBuilders } from "./git-runner.js";
 
 interface GitBundleContext {
   config?: Readonly<Record<string, unknown>>;
@@ -45,6 +46,7 @@ interface GitBundleContext {
   tools?: {
     register(tool: unknown, context?: unknown): () => void;
   };
+  commandEnvironment?: GitEnvironmentBuilders;
   effect(disposer: () => void | Promise<void>, options?: unknown): void;
 }
 
@@ -57,12 +59,15 @@ const activation = defineBundle({
     const ctx = context as unknown as GitBundleContext;
     const settings = Service.get<GitSettingsService>("harness-git-settings");
     settings.configureSeed(ctx.config ?? {});
+    configureGitEnvironment(ctx.commandEnvironment);
     const repository = Service.get<GitRepositoryService>(
       "harness-git-repository"
     );
+    repository.configureEnvironment(ctx.commandEnvironment);
     repository.resetRunner();
     ctx.effect(() => repository.dispose());
     const branchService = Service.get<GitBranchService>("harness-git-branch");
+    branchService.configureEnvironment(ctx.commandEnvironment);
     branchService.resetRunner();
     ctx.effect(() => branchService.dispose());
 

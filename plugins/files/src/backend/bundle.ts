@@ -108,6 +108,13 @@ export const filesBundle: FilesHarnessBundle = {
     const settings = Service.get<FilesSettingsService>(
       "harness-files-settings"
     );
+    const search = Service.get<FileSearchService>("harness-files-search");
+    const childEnvironment = ctx.commandEnvironment?.childEnvironment;
+    search.configureEnvironment(
+      typeof childEnvironment === "function"
+        ? () => childEnvironment() as NodeJS.ProcessEnv
+        : undefined
+    );
 
     ctx.effect(ctx.registerModel(FilesSettings));
     // Binds the model to the adapter; its `@expose` keeps it off REST.

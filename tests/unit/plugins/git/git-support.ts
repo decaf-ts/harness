@@ -11,6 +11,9 @@ import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/W
 import { clearRepoRootsCache } from "../../../../plugins/git/src/backend/workspace-gate";
 import type { GitRepositoryService } from "../../../../plugins/git/src/backend/services/GitRepositoryService";
 import "../../../../plugins/git/src/backend/services/GitRepositoryService";
+import "../../../../plugins/git/src/backend/services/GitBranchService";
+import { configureGitEnvironment } from "../../../../plugins/git/src/backend/git-runner";
+import { commandEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
 
 export function cleanGitEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
@@ -47,6 +50,7 @@ export interface Workspaces {
 }
 
 export async function initWorkspaces(): Promise<Workspaces> {
+  configureGitEnvironment(commandEnvironment);
   resetService("harness-workspace-registry");
   resetService("harness-git-repository");
   resetService("harness-git-settings");
@@ -62,6 +66,14 @@ export async function initWorkspaces(): Promise<Workspaces> {
       allowedRoots: [root],
     }
   );
+  const repository = Service.get<GitRepositoryService>("harness-git-repository");
+  repository.configureEnvironment(commandEnvironment);
+  repository.resetRunner();
+  const branch = Service.get<
+    import("../../../../plugins/git/src/backend/services/GitBranchService").GitBranchService
+  >("harness-git-branch");
+  branch.configureEnvironment(commandEnvironment);
+  branch.resetRunner();
   return {
     root,
     registry,

@@ -77,8 +77,19 @@ export interface FileSearchRequest {
  */
 @service("harness-files-search")
 export class FileSearchService extends Service {
+  private childEnvironment?: () => NodeJS.ProcessEnv;
+
   constructor() {
     super();
+  }
+
+  /**
+   * @description Set the host command environment builder
+   * @param {function(): NodeJS.ProcessEnv} [childEnvironment] - builder from the plugin context.
+   * @return {void}
+   */
+  configureEnvironment(childEnvironment?: () => NodeJS.ProcessEnv): void {
+    this.childEnvironment = childEnvironment;
   }
 
   /**
@@ -209,6 +220,9 @@ export class FileSearchService extends Service {
         process.platform === "win32"
       ),
       warn: (message) => log.warn(message),
+      ...(this.childEnvironment
+        ? { childEnvironment: () => this.childEnvironment!() }
+        : {}),
     });
     log.info("Searched workspace paths", {
       workspaceId,

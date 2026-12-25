@@ -1,11 +1,12 @@
 import "reflect-metadata";
 import { spawnSync } from "node:child_process";
-import { chmod, mkdir, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   parseWorkspaceSearchParams,
   searchWorkspace,
 } from "../../../../plugins/files/src/backend/workspace-search";
+import { childEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
 import { WorkspaceSearchTimeoutError } from "../../../../plugins/files/src/shared/errors";
 import { removeDir, tempDir } from "../../core/tools/support";
 import { describe, test, expect, afterEach } from "vitest";
@@ -179,6 +180,53 @@ describe("workspace files search", () => {
       );
     } finally {
       await removeDir(plain);
+    }
+  });
+
+  test("git ls-files receives the filtered environment builder", async () => {
+    root = await tempDir("harness-workspace-search-env-");
+    await writeFile(join(root, "match.txt"), "x");
+    const bin = join(root, "bin");
+    await mkdir(bin, { recursive: true });
+    const envFile = join(root, "git-env.json");
+    const fakeGit = join(bin, "git");
+    await writeFile(
+      fakeGit,
+      `#!/usr/bin/env node\nrequire("node:fs").writeFileSync(process.env.PROBE_ENV_FILE, JSON.stringify(process.env));\n`,
+      "utf8"
+    );
+    await chmod(fakeGit, 0o755);
+    const saved = {
+      PATH: process.env.PATH,
+      FAKE_API_KEY: process.env.FAKE_API_KEY,
+      HARNESS__X: process.env.HARNESS__X,
+      DATABASE_URL: process.env.DATABASE_URL,
+      PROBE_ENV_FILE: process.env.PROBE_ENV_FILE,
+    };
+    process.env.PATH = `${bin}:${saved.PATH ?? ""}`;
+    process.env.FAKE_API_KEY = "fake-provider-key";
+    process.env.HARNESS__X = "fake-internal";
+    process.env.DATABASE_URL = "postgres://user:fake@db/app";
+    process.env.PROBE_ENV_FILE = envFile;
+    try {
+      await searchWorkspace(root, {
+        ...DEFAULT_QUERY,
+        query: "match",
+        gitignore: true,
+        childEnvironment: () => childEnvironment(),
+      });
+      const seen = JSON.parse(await readFile(envFile, "utf8")) as Record<string, string>;
+      expect(seen.FAKE_API_KEY).toBeUndefined();
+      expect(seen.HARNESS__X).toBeUndefined();
+      expect(seen.DATABASE_URL).toBe("postgres://user:fake@db/app");
+      expect(seen.PROBE_ENV_FILE).toBe(envFile);
+      expect(seen.PATH).toBeTruthy();
+      expect(seen.HOME).toBeTruthy();
+    } finally {
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
   });
 

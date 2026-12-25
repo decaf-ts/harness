@@ -58,12 +58,6 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
         "the configured ACP agent, or this harness itself: a fixed command of the operator, no command of the model",
     },
   },
-  "src/backend/core/devops/BranchCoordinator.ts": {
-    calls: {
-      "BranchCoordinator.ensureBranch: new Constructor() env request.env":
-        leak(SEARCH, "GitService spreads process.env around the partial env of the request"),
-    },
-  },
   "src/backend/core/externals/download.ts": {
     calls: {
       "extractor: spawn(command as string) env not given":
@@ -222,12 +216,6 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
       SubagentSpawnTool: ["src/backend/core/tools/builtin/subagent.tools.ts"],
     },
   },
-  "src/backend/core/workspace/WorkspaceRegistry.ts": {
-    calls: {
-      "WorkspaceRegistry.branch: new Constructor() env not given":
-        leak(SEARCH, "GitService spreads process.env when it gets no env"),
-    },
-  },
   "src/backend/plugins/PluginLoaderService.ts": {
     calls: {
       "requirePluginModule: loads a module by a name not readable here: require(resolved)":
@@ -293,27 +281,6 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
       launchDetached: ["plugins/files/src/backend/services/FileOpenService.ts"],
     },
   },
-  "plugins/files/src/backend/workspace-search.ts": {
-    calls: {
-      'listGitAllowed: spawn("git") env not given':
-        leak(GIT, "git ls-files is started without env"),
-    },
-    usedBy: {
-      searchWorkspace: ["plugins/files/src/backend/services/FileSearchService.ts"],
-    },
-  },
-  "plugins/git/src/backend/git-runner.ts": {
-    calls: {
-      "ManagedGitRunner.run: runManagedProcess() env gitEnvironment(process.env)":
-        leak(GIT, "only the GIT_* names are removed, the rest of the server environment reaches git and its hooks"),
-    },
-    usedBy: {
-      ManagedGitRunner: [
-        "plugins/git/src/backend/services/GitBranchService.ts",
-        "plugins/git/src/backend/services/GitRepositoryService.ts",
-      ],
-    },
-  },
   "plugins/hooks/src/backend/runner/run-hook.ts": {
     calls: {
       "runHook: request.subprocess.run([...HOOK_ARGV, request.command]) env request.env":
@@ -340,7 +307,7 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
       "ProcessOfficeSandboxRunner.run: new integrations.ProcessManager() env not given":
         "the packaged manager; its run is read on its own",
       "ProcessOfficeSandboxRunner.run: manager.run() env this.env":
-        leak(OFFICE, "the bundle gives no env, so the document program gets the whole environment of the server"),
+        "the bundle passes the isolated environment built by the command builder, and the runner refuses to start without one",
       "ProcessOfficeSandboxRunner.confine: new integrations.LocalSandboxProvider() env not given":
         "starts only its own probes of the sandbox programs",
     },

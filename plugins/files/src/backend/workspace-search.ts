@@ -69,6 +69,8 @@ export interface WorkspaceSearchOptions extends WorkspaceSearchQuery {
   readonly signal?: AbortSignal;
   /** Receives non-fatal walk warnings. */
   readonly warn?: (message: string) => void;
+  /** Host command environment builder for the git filter process. */
+  readonly childEnvironment?: () => NodeJS.ProcessEnv;
 }
 
 function parseBooleanParam(
@@ -226,8 +228,9 @@ function messageOf(error: unknown): string {
 function listGitAllowed(
   root: string,
   signal: AbortSignal,
-  warn?: (message: string) => void
+  options: WorkspaceSearchOptions
 ): Promise<GitAllowList | undefined> {
+  const warn = options.warn;
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (value: GitAllowList | undefined): void => {
@@ -250,6 +253,7 @@ function listGitAllowed(
           shell: false,
           stdio: ["ignore", "pipe", "ignore"],
           signal,
+          env: options.childEnvironment!(),
         }
       );
     } catch (error: unknown) {
@@ -327,6 +331,10 @@ export async function searchWorkspace(
   options: WorkspaceSearchOptions
 ): Promise<WorkspaceFilesSearchResult> {
   const query = options.query.trim();
+  const searchOptions: WorkspaceSearchOptions = {
+    ...options,
+    childEnvironment: options.childEnvironment ?? (() => process.env),
+  };
   const limits = options.limits ?? WORKSPACE_FILES_SEARCH_LIMITS;
   const external = options.signal;
   external?.throwIfAborted();
@@ -351,7 +359,7 @@ export async function searchWorkspace(
     let allow: GitAllowList | undefined;
     if (options.gitignore !== false) {
       try {
-        allow = await listGitAllowed(root, combined, options.warn);
+        allow = await listGitAllowed(root, combined, searchOptions);
       } catch (error: unknown) {
         throw interrupt(error);
       }

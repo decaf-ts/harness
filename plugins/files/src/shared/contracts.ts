@@ -297,6 +297,13 @@ export interface FilesBundleContext {
   readonly tools: FilesToolRegistry;
   /** Metadata of the plugin being registered. */
   readonly plugin: FilesInstalledPlugin;
+  /** Host command environment builder (capability services). */
+  readonly commandEnvironment?: {
+    readonly childEnvironment: (
+      overrides?: Record<string, string | undefined>,
+      options?: Record<string, unknown>
+    ) => Record<string, string | undefined>;
+  };
   /**
    * @description Register a decaf model with the harness persistence layer
    * @param {any} model - the model class to register.

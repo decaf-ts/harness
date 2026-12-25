@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { chmod, mkdir, realpath, writeFile } from "node:fs/promises";
+import { chmod, mkdir, realpath, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -9,6 +9,7 @@ import {
   type GitRunner,
 } from "../../../../plugins/git/src/backend/git-runner";
 import { GitTooLargeError, GitUnavailableError } from "../../../../plugins/git/src/shared/errors";
+import { commandEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
 import {
   git,
   gitService,
@@ -98,7 +99,7 @@ describe("C3 inherited git variables never redirect a command", () => {
   it("C3 the argument list never goes through a shell", async () => {
     const repo = await seedRepo(join(workspaces.root, "shell"));
     const marker = join(workspaces.root, "shell-marker");
-    const runner = new ManagedGitRunner();
+    const runner = new ManagedGitRunner(commandEnvironment);
     await runner.run(
       ["rev-parse", "--verify", "--quiet", `$(touch ${marker})`],
       repo,
@@ -106,6 +107,68 @@ describe("C3 inherited git variables never redirect a command", () => {
     );
     await sleep(50);
     expect(existsSync(marker)).toBe(false);
+  });
+});
+
+describe("C3b git and its hooks receive the filtered environment", () => {
+  let workspaces: Workspaces;
+
+  beforeEach(async () => {
+    workspaces = await initWorkspaces();
+  });
+
+  afterEach(async () => {
+    await workspaces.dispose();
+  });
+
+  it("C3b a post-checkout hook sees PATH, HOME and passing variables, never filtered or internal ones", async () => {
+    const repo = await seedRepo(join(workspaces.root, "hook-repo"), {
+      "file.txt": "one\n",
+    });
+    const hookFile = join(workspaces.root, "hook-env.json");
+    const hooks = join(repo, ".git", "hooks");
+    await mkdir(hooks, { recursive: true });
+    const hook = join(hooks, "post-checkout");
+    await writeFile(
+      hook,
+      `#!/usr/bin/env node\nrequire("node:fs").writeFileSync(process.env.HOOK_ENV_FILE, JSON.stringify(process.env));\n`,
+      "utf8"
+    );
+    await chmod(hook, 0o755);
+    const saved = {
+      FAKE_API_KEY: process.env.FAKE_API_KEY,
+      HARNESS__X: process.env.HARNESS__X,
+      DATABASE_URL: process.env.DATABASE_URL,
+      HOOK_ENV_FILE: process.env.HOOK_ENV_FILE,
+      GIT_DIR: process.env.GIT_DIR,
+    };
+    process.env.FAKE_API_KEY = "fake-provider-key";
+    process.env.HARNESS__X = "fake-internal";
+    process.env.DATABASE_URL = "postgres://user:fake@db/app";
+    process.env.HOOK_ENV_FILE = hookFile;
+    process.env.GIT_DIR = join(workspaces.root, "elsewhere.git");
+    try {
+      const runner = new ManagedGitRunner(commandEnvironment);
+      const result = await runner.run(
+        ["worktree", "add", "-b", "hook-branch", join(workspaces.root, "linked")],
+        repo
+      );
+      expect(result.exitCode, result.stderr).toBe(0);
+      const seen = JSON.parse(await readFile(hookFile, "utf8")) as Record<string, string>;
+      expect(seen.FAKE_API_KEY).toBeUndefined();
+      expect(seen.HARNESS__X).toBeUndefined();
+      expect(seen.GIT_DIR).toBeUndefined();
+      expect(seen.DATABASE_URL).toBe("postgres://user:fake@db/app");
+      expect(seen.GIT_OPTIONAL_LOCKS).toBe("0");
+      expect(seen.HOOK_ENV_FILE).toBe(hookFile);
+      expect(seen.PATH).toBeTruthy();
+      expect(seen.HOME).toBeTruthy();
+    } finally {
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
   });
 });
 
@@ -266,7 +329,7 @@ describe("C5 output and time limits hold", () => {
   it("C5 a command over the time answers 503 and its process is gone", async () => {
     const repo = await seedRepo(join(workspaces.root, "slow"));
     const pidFile = join(repo, "slow.pid");
-    const runner = new ManagedGitRunner();
+    const runner = new ManagedGitRunner(commandEnvironment);
     const error = await rejection(
       runner.run(
         [

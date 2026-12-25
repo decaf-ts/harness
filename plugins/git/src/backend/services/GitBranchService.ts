@@ -23,6 +23,7 @@ import {
 } from "../../shared/branch-name.js";
 import {
   ManagedGitRunner,
+  type GitEnvironmentBuilders,
   type GitRunner,
 } from "../git-runner.js";
 import {
@@ -141,11 +142,21 @@ function pollIntervalMs(): number {
 @service("harness-git-branch")
 export class GitBranchService extends Service {
   private _gitRunner: GitRunner;
+  private environment?: GitEnvironmentBuilders;
   private readonly events = new Map<string, EventPoll>();
 
   constructor(runner?: GitRunner) {
     super();
     this._gitRunner = runner ?? new ManagedGitRunner();
+  }
+
+  /**
+   * @description Set the command environment builders for new runners
+   * @param {GitEnvironmentBuilders | undefined} environment - the host builders.
+   * @return {void}
+   */
+  configureEnvironment(environment?: GitEnvironmentBuilders): void {
+    this.environment = environment;
   }
 
   /** The git runner used by branch and worktree operations. */
@@ -159,7 +170,7 @@ export class GitBranchService extends Service {
    * @method
    */
   resetRunner(): void {
-    this._gitRunner = new ManagedGitRunner();
+    this._gitRunner = new ManagedGitRunner(this.environment);
   }
 
   /**

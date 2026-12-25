@@ -53,24 +53,48 @@ export interface GitRunner {
   dispose(): void;
 }
 
+/** Builders of the command environment received from the harness context. */
+export interface GitEnvironmentBuilders {
+  childEnvironment: (overrides?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
+  isolatedEnvironment: (overrides?: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
+}
+
+/** Builder used by runners created without an explicit one (plugin activation). */
+let defaultEnvironment: GitEnvironmentBuilders | undefined;
+
+/**
+ * @description Set the default command environment builders for git runners
+ * @param {GitEnvironmentBuilders | undefined} builders - the host builders.
+ * @return {void}
+ */
+export function configureGitEnvironment(builders?: GitEnvironmentBuilders): void {
+  defaultEnvironment = builders;
+}
+
 /**
  * @description Build the environment for one git command
- * @summary Every inherited `GIT_*` variable from `source` is mapped to
- * `undefined` so `runManagedProcess` removes it from the child environment;
- * `GIT_OPTIONAL_LOCKS=0` is added last.
- * @param {NodeJS.ProcessEnv} source - the inherited environment.
- * @return {NodeJS.ProcessEnv} the override object.
+ * @summary Every inherited `GIT_*` variable is removed, the explicit git
+ * overrides are applied, and the result is the command environment of the
+ * harness (all server variables except the internal names and the configured
+ * filter) wrapped for a runner that spreads its env over `process.env`.
+ * @param {NodeJS.ProcessEnv} [overrides={}] - explicit git variables of this call.
+ * @param {GitEnvironmentBuilders} [builders] - the command environment builders.
+ * @return {NodeJS.ProcessEnv} the complete isolated environment.
  * @function gitEnvironment
  */
 export function gitEnvironment(
-  source: NodeJS.ProcessEnv = process.env
+  overrides: NodeJS.ProcessEnv = {},
+  builders?: GitEnvironmentBuilders
 ): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const key of Object.keys(source)) {
-    if (key.startsWith("GIT_")) env[key] = undefined;
+  if (!builders) {
+    throw new GitUpstreamError("the git environment builder is not configured");
   }
-  env.GIT_OPTIONAL_LOCKS = "0";
-  return env;
+  const explicit: NodeJS.ProcessEnv = {};
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith("GIT_")) explicit[key] = undefined;
+  }
+  Object.assign(explicit, overrides);
+  return builders.isolatedEnvironment(builders.childEnvironment(explicit));
 }
 
 /**
@@ -95,6 +119,8 @@ export class ManagedGitRunner implements GitRunner {
   private readonly controller = new AbortController();
   private disposed = false;
 
+  constructor(private readonly environment?: GitEnvironmentBuilders) {}
+
   /**
    * @description Run one git command
    * @param {readonly string[]} argv - git arguments after the program name.
@@ -114,7 +140,18 @@ export class ManagedGitRunner implements GitRunner {
       throw new GitUnavailableError("the git plugin is stopping");
     }
     const globalArgs = ["--literal-pathspecs"];
-    const env = gitEnvironment(process.env);
+    const environment = this.environment ?? defaultEnvironment;
+    if (!environment) {
+      throw new GitUpstreamError("the git environment builder is not configured");
+    }
+    const explicit: NodeJS.ProcessEnv = {};
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("GIT_")) explicit[key] = undefined;
+    }
+    explicit.GIT_OPTIONAL_LOCKS = "0";
+    const env = environment.isolatedEnvironment(
+      environment.childEnvironment(explicit)
+    );
     if (options.read === true) {
       globalArgs.push("--no-pager");
       for (const setting of READ_OVERRIDES) globalArgs.push("-c", setting);
