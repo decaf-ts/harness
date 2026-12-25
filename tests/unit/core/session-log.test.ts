@@ -370,6 +370,29 @@ describe("SessionLogService (RAM adapter)", () => {
   it("exposes the configured adapter alias", () => {
     expect(service.adapterAlias).toContain("harness-sessions-test-");
   });
+  it("reads the persisted log once and serves later reads from the maintained cache", async () => {
+    const session = await service.createSession({ title: "cached" });
+    const sessionId = session.sessionId;
+    await service.append(sessionId, "user/message", { id: "u-1", role: "user", content: "one" });
+    await service.append(sessionId, "assistant/message", {
+      message: { id: "a-1", role: "assistant", content: "two" },
+    });
+    const events = (service as any).events as { select: (...args: any[]) => any };
+    const originalSelect = events.select.bind(events);
+    let selects = 0;
+    events.select = (...args: any[]) => {
+      selects += 1;
+      return originalSelect(...args);
+    };
+    await service.history(sessionId);
+    await service.history(sessionId);
+    await service.deriveMessages(sessionId);
+    await service.append(sessionId, "user/message", { id: "u-2", role: "user", content: "three" });
+    const history = await service.history(sessionId);
+    expect(selects).toBe(1);
+    expect(history.map((event) => event.seq)).toEqual([0, 1, 2]);
+  });
+
 });
 
 describe("SessionLogService sequence recovery", () => {
@@ -454,4 +477,6 @@ describe("SessionLogService sequence recovery", () => {
     );
     expect((await service.getSession(sessionId)).sessionId).toBe(sessionId);
   });
+
+
 });

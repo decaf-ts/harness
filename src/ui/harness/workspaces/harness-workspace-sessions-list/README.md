@@ -103,15 +103,19 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   swap), no Pinned section (reference parity), 5-row collapse per group, ungrouped bucket
   trails, new-session button per workspace group, first group hosts search/refresh/4th button.
 - **Archive and archived view**: each session row has a `...` actions menu (`ngx-decaf-dropdown`)
-  offering `Archive session` or `Unarchive session`. The header view options trigger renders
+  offering `Archive session` or `Unarchive session`. The action stays hidden until the row is
+  hovered, focused, its menu is open or the pointer is coarse (touch); while it shows, the relative
+  time hides and the title keeps the row width of the previous list (the row keeps `px-2`; no
+  right padding is reserved). The header view options trigger renders
   even with `headerActions=false`; its menu lists `Hide archived` (default), `All conversations
   (show archived)` and `Archived only`. Archived rows are grayed, drop their pin, keep their
   status slot empty and cannot be opened (clicking shows `archivedNotOpenable`). `Archived only`
   hides Pinned and renders the empty state (`archived.empty`, `archived.viewOthers` returns to
   the default filter). Archiving calls `HarnessUiApi.archiveWorkspaceSession(sessionId)`; a 409
   `WORKSPACE_SESSION_ACTIVE` opens the shared `ngx-decaf-harness-modal` "Stop and archive this
-  session?" listing the activity lines reported by the error `activity` (turn, subagents,
-  background jobs, schedules, other; one line per item, label for jobs) with Cancel autofocus,
+  session?" listing the activity lines reported by the error `activity` (turn, sub-agents with
+  their own names, background jobs, schedules as scheduled reminders, other; one line per item
+  with each item's label) with Cancel autofocus,
   Escape/mask dismissal, a pending status and inline error. Confirm calls
   `archiveWorkspaceSession(sessionId, { stopActivity: true })`, adds the archived id locally,
   closes and emits `sessionArchived`; the sidebar then calls

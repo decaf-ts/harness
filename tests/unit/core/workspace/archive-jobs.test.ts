@@ -105,4 +105,36 @@ describe("background jobs in session archive admission", () => {
     expect(stop.sessionId).toBe(session);
     dispose();
   });
+
+  it("logs a job whose kill fails and still kills the other running job", async () => {
+    const directory = await tempDir("harness-ws-job-archive-");
+    dirs.push(directory);
+    const workspaceId = (await registry.create({ path: directory, title: "Jobs" })).workspace.workspaceId;
+    const session = (await sessions.createSession({ title: "With jobs" })).sessionId;
+    await registry.attachSession(workspaceId, session);
+
+    const jobs = {
+      list: vi.fn(async () => [
+        job({ id: "job-1", label: "Build", owner: session }),
+        job({ id: "job-2", label: "Watch", owner: session }),
+      ]),
+      kill: vi.fn(async (id: string) => {
+        if (id === "job-1") throw new Error("kill refused");
+        return "requested" as const;
+      }),
+    };
+    const dispose = registerJobArchiveAdmission(bus, jobs);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await bus.dispatch<{ sessionId: string }>(WORKSPACE_SESSION_STOP_CHANNEL, { sessionId: session });
+      expect(jobs.kill).toHaveBeenCalledWith("job-1", session, "session archived");
+      expect(jobs.kill).toHaveBeenCalledWith("job-2", session, "session archived");
+      expect(
+        warn.mock.calls.some((args) => args.map(String).join(" ").includes('killing "job-1"'))
+      ).toBe(true);
+    } finally {
+      warn.mockRestore();
+      dispose();
+    }
+  });
 });

@@ -86,4 +86,16 @@ describe("integration: two writers of one session log", () => {
     const stored = await sessions.history(sessionId);
     expect(stored.map((e) => e.payload?.n)).toEqual([0, 1, 2]);
   });
+
+  test("fs: a history already cached sees an event another process appends later", async () => {
+    const alias = `writers-${randomUUID()}`;
+    const first = await writer("fs", alias);
+    const second = await writer("fs", alias);
+    const { sessionId } = await first.createSession({ title: "shared-cache" });
+    await first.append(sessionId, "user/message", { n: "first" });
+    expect((await second.history(sessionId)).map((e) => e.payload?.n)).toEqual(["first"]);
+    await first.append(sessionId, "user/message", { n: "second" });
+    expect((await second.history(sessionId)).map((e) => e.payload?.n)).toEqual(["first", "second"]);
+  });
+
 });

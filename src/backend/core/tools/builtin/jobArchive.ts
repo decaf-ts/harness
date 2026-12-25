@@ -1,3 +1,4 @@
+import { Logging } from "@decaf-ts/logging";
 import type { EventBus } from "../../events/EventBus";
 import {
   WORKSPACE_SESSION_ACTIVITY_CHANNEL,
@@ -6,6 +7,8 @@ import {
 } from "../../workspace/WorkspaceRegistry";
 import type { WorkspaceSessionActivity } from "../../workspace/types";
 import type { HarnessJobService, JobViewLike } from "./job.service";
+
+const log = Logging.for("HarnessJobArchive");
 
 /** Jobs a session owns that have not settled yet. */
 async function runningJobs(
@@ -61,8 +64,11 @@ export function registerJobArchiveAdmission(
       for (const job of running) {
         try {
           await jobs.kill(job.id, sessionId, "session archived");
-        } catch {
+        } catch (error: unknown) {
           // One job refusing its kill must not keep the session's other jobs running once it is archived.
+          log.warn(
+            `jobs: killing "${job.id}" for an archived Session failed: ${String(error)}`
+          );
         }
       }
     }

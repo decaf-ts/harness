@@ -111,6 +111,8 @@ import "../../core/goal/GoalService";
 import type { GoalRoundDriverService } from "../../core/goal/GoalRoundDriverService";
 import "../../core/goal/GoalRoundDriverService";
 import { ScheduleService } from "../../core/schedule/ScheduleService";
+import { registerScheduleArchiveAdmission } from "../../core/schedule/archiveAdmission";
+import { registerSubagentArchiveAdmission } from "../../core/subagent/archiveAdmission";
 import { sessionSecrets } from "../../core/interaction/SessionSecretService";
 import {
   WORKSPACE_SESSION_ARCHIVED_CHANNEL,
@@ -909,6 +911,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
 
     const subagents = new SubagentService();
     ctx.effect(subagents.initialize({}, ctx.context));
+    ctx.effect(registerSubagentArchiveAdmission(ctx.bus, subagents));
     ctx.effect(
       registerSubagentTools(
         tools,
@@ -1049,6 +1052,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       )
     );
     ctx.effect(registerScheduleTools(tools, { schedules }, ctx.context));
+    ctx.effect(registerScheduleArchiveAdmission(ctx.bus, schedules));
 
     const workspaces = Service.get<WorkspaceRegistry>(
       "harness-workspace-registry"

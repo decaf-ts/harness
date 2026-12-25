@@ -49,6 +49,7 @@ export interface SubagentDependencies {
 interface ActiveChild {
   readonly controller: AbortController;
   readonly parentSessionId: string;
+  readonly label: string;
   readonly detach?: () => void;
 }
 
@@ -365,6 +366,7 @@ export class SubagentService extends Service {
     this.active.set(childSessionId, {
       controller,
       parentSessionId,
+      label,
       detach,
     });
 
@@ -520,6 +522,7 @@ export class SubagentService extends Service {
     this.active.set(childSessionId, {
       controller,
       parentSessionId: descriptor.parentSessionId,
+      label: descriptor.label,
       detach,
     });
 
@@ -650,6 +653,32 @@ export class SubagentService extends Service {
 
   activeChildIds(): string[] {
     return [...this.active.keys()];
+  }
+
+  /**
+   * @description Running subagent descendants of one session, with their own names
+   * @summary Walks the live active map through each child's parent link, so a
+   * grandchild reports under a session even when its parent is active too.
+   * @param {string} parentSessionId - session whose running descendants are asked for.
+   * @return {{ id: string; label: string }[]} running child ids and their labels.
+   */
+  activeDescendants(parentSessionId: string): { id: string; label: string }[] {
+    const found = new Set<string>();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const [childId, child] of this.active) {
+        if (found.has(childId)) continue;
+        if (child.parentSessionId === parentSessionId || found.has(child.parentSessionId)) {
+          found.add(childId);
+          changed = true;
+        }
+      }
+    }
+    return [...found].map((id) => ({
+      id,
+      label: this.active.get(id)?.label ?? id,
+    }));
   }
 
   async childrenOf(
