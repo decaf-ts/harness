@@ -30,6 +30,8 @@ export interface SharedEventSeams {
     onEvent: (event: SharedEvent) => void,
     onReconnect: () => void
   ) => void;
+  /** Live relays of the tab; a test gives one map to each tab it simulates. */
+  relays?: Map<string, Relay>;
 }
 
 /** First and longest pause before a closed stream is opened again (ms). */
@@ -42,7 +44,7 @@ interface Relay {
 }
 
 /** Live relays keyed by event name + URL (one per tab, ref-counted by listeners). */
-const relays = new Map<string, Relay>();
+const tabRelays = new Map<string, Relay>();
 
 /** Resolves after `ms`, or at once when the signal aborts. */
 function pause(ms: number, signal: AbortSignal): Promise<void> {
@@ -109,6 +111,7 @@ export function subscribeSharedEvents(
   onEvent: (event: SharedEvent) => void,
   seams: SharedEventSeams = {}
 ): () => void {
+  const relays = seams.relays ?? tabRelays;
   const key = `${eventName} ${url}`;
   let relay = relays.get(key);
   if (!relay) {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { subscribeSharedEvents } from "./shared-events";
 
 /** In-memory BroadcastChannel shared by every fake tab. */
 class FakeChannel {
@@ -39,7 +40,6 @@ function fakeLocks() {
 describe("subscribeSharedEvents", () => {
   beforeEach(() => {
     FakeChannel.channels.clear();
-    vi.resetModules();
   });
 
   it("C34 two tabs share one stream and both hear the change event", async () => {
@@ -57,17 +57,15 @@ describe("subscribeSharedEvents", () => {
     const locks = fakeLocks();
     const seams = { locks: locks as unknown as LockManager, broadcastChannel: FakeChannel as unknown as typeof BroadcastChannel, open };
 
-    const tabA = await import("./shared-events");
     const heardA = vi.fn();
-    const stopA = tabA.subscribeSharedEvents("http://x/git/events", "change", {}, heardA, seams);
+    // Each tab has its own relays. Never `vi.resetModules()`: it empties the module cache every spec of the worker shares.
+    const stopA = subscribeSharedEvents("http://x/git/events", "change", {}, heardA, { ...seams, relays: new Map() });
     await Promise.resolve();
     expect(open).toHaveBeenCalledTimes(1);
     expect(locks.request).toHaveBeenCalledTimes(1);
 
-    vi.resetModules();
-    const tabB = await import("./shared-events");
     const heardB = vi.fn();
-    const stopB = tabB.subscribeSharedEvents("http://x/git/events", "change", {}, heardB, seams);
+    const stopB = subscribeSharedEvents("http://x/git/events", "change", {}, heardB, { ...seams, relays: new Map() });
     await Promise.resolve();
     expect(open).toHaveBeenCalledTimes(1);
     expect(locks.request).toHaveBeenCalledTimes(2);
@@ -90,10 +88,8 @@ describe("subscribeSharedEvents", () => {
     const open = vi.fn((_url: string, _h: unknown, _s: unknown, emit: (event: { name: string; data: string }) => void) => {
       onEvent.push(emit);
     });
-    vi.resetModules();
-    const tab = await import("./shared-events");
     const heard = vi.fn();
-    const stop = tab.subscribeSharedEvents("http://x/git/events", "change", {}, heard, {
+    const stop = subscribeSharedEvents("http://x/git/events", "change", {}, heard, {
       locks: undefined,
       broadcastChannel: undefined,
       open,
@@ -111,10 +107,8 @@ describe("subscribeSharedEvents", () => {
     const fetchSpy = vi.fn(closed).mockImplementationOnce(closed).mockRejectedValueOnce(new TypeError("refused"));
     vi.stubGlobal("fetch", fetchSpy);
     try {
-      vi.resetModules();
-      const tab = await import("./shared-events");
       const heard = vi.fn();
-      const stop = tab.subscribeSharedEvents("http://x/git/events", "change", {}, heard, {
+      const stop = subscribeSharedEvents("http://x/git/events", "change", {}, heard, {
         locks: fakeLocks() as unknown as LockManager,
         broadcastChannel: FakeChannel as unknown as typeof BroadcastChannel,
       });
