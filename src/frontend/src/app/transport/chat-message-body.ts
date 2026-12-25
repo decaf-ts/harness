@@ -6,12 +6,9 @@ export interface ChatMessageModelSelection {
   fastMode?: boolean;
 }
 
-/** Lightweight staged-attachment metadata forwarded with a sent message. */
+/** Reference to an attachment already uploaded through `POST /attachments`. */
 export interface ChatMessageAttachment {
   id: string;
-  name: string;
-  mime: string;
-  size: number;
 }
 
 /** Request body accepted by `POST /sessions/:id/messages`. */
@@ -34,7 +31,7 @@ export function chatMessageBody(
     ...(selection?.fastMode ? { fastMode: true } : {}),
     ...(attachments && attachments.length > 0
       ? {
-          attachments: attachments.map(({ id, name, mime, size }) => ({ id, name, mime, size })),
+          attachments: attachments.map(({ id }) => ({ id })),
         }
       : {}),
   };

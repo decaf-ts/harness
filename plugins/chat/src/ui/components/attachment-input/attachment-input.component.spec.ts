@@ -136,7 +136,9 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     const input = fileInputOf(fixture);
     expect(input.type).toBe('file');
     expect(input.multiple).toBe(true);
-    expect(input.accept).toBe('image/*,text/*');
+    expect(input.accept).toBe(
+      'image/*,text/*,application/json,application/pdf,.txt,.md,.markdown,.csv,.json,.pdf'
+    );
     expect(input.hidden).toBe(false);
     expect(element(fixture).querySelector('ngx-decaf-label')?.textContent).toContain('Attach files');
   });
@@ -179,22 +181,36 @@ describe('DcfHarnessChatAttachmentInputComponent', () => {
     fixture.componentInstance.rejected.subscribe((items) => rejected.push(items));
     fixture.componentInstance.error.subscribe((key) => errors.push(key));
     const image = makeFile('photo.png', 'image/png');
-    const pdf = makeFile('report.pdf', 'application/pdf', 42);
+    const archive = makeFile('bundle.zip', 'application/zip', 42);
 
-    fixture.componentInstance.processFiles([image, pdf]);
+    fixture.componentInstance.processFiles([image, archive]);
     fixture.detectChanges();
 
     expect(accepted).toEqual([[image]]);
     expect(rejected[0]).toEqual([
       {
-        name: 'report.pdf',
-        mime: 'application/pdf',
+        name: 'bundle.zip',
+        mime: 'application/zip',
         size: 42,
         reason: 'mime',
       },
     ]);
     expect(errors).toEqual(['component.agent.attachment_input.invalid_type']);
     expect(element(fixture).querySelector('[role="alert"]')?.textContent).toContain('Some files are not supported.');
+  });
+
+  it('accepts the PDF and JSON types the attachment service stores', () => {
+    const fixture = mount();
+    const accepted: File[][] = [];
+    fixture.componentInstance.filesSelected.subscribe((files) => accepted.push(files));
+    const pdf = makeFile('report.pdf', 'application/pdf');
+    const data = makeFile('data.json', 'application/json');
+    const notes = makeFile('notes.md', '');
+
+    fixture.componentInstance.processFiles([pdf, data, notes]);
+
+    expect(accepted[0].map((file) => file.name)).toEqual(['report.pdf', 'data.json', 'notes.md']);
+    expect(fixture.componentInstance.rejectedCount()).toBe(0);
   });
 
   it('rejects files above maxSize', () => {

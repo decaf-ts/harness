@@ -1,0 +1,144 @@
+import { TestBed } from "@angular/core/testing";
+import { HarnessError } from "@decaf-ts/harness/shared";
+import { WorkspaceService } from "@harness/ui";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { HarnessApiClient } from "../services/harness-api.client";
+import { HarnessAgentChatTransport } from "./harness-agent-chat.transport";
+
+const handlers = {
+  onEvent: () => undefined,
+  onTerminal: () => undefined,
+  onError: () => undefined,
+};
+
+function apiStub() {
+  return {
+    ensureSession: vi.fn(async () => ({ sessionId: "s1" })),
+    uploadAttachment: vi.fn(async () => ({ id: "att-1" })),
+    startEventStream: vi.fn(() => ({
+      controller: new AbortController(),
+      ready: Promise.resolve(),
+    })),
+    sendMessage: vi.fn(async () => "user-1"),
+    startLiveStream: vi.fn(),
+  };
+}
+
+function mount(api: ReturnType<typeof apiStub>): HarnessAgentChatTransport {
+  TestBed.configureTestingModule({
+    providers: [
+      HarnessAgentChatTransport,
+      { provide: HarnessApiClient, useValue: api },
+      {
+        provide: WorkspaceService,
+        useValue: {
+          workspaceOf: () => undefined,
+          activeWorkspaceId: () => undefined,
+          recordLiveFrame: () => undefined,
+          followedStreamOpens: () => undefined,
+        },
+      },
+    ],
+  });
+  return TestBed.inject(HarnessAgentChatTransport);
+}
+
+describe("HarnessAgentChatTransport attachment upload", () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it("uploads a staged file once and reuses the server id on another upload", async () => {
+    const api = apiStub();
+    const transport = mount(api);
+    const file = new File(["hello"], "notes.txt", { type: "text/plain" });
+    const staged = { id: "attachment:1", name: "notes.txt", mime: "text/plain", size: 5, file };
+
+    const uploaded = await transport.uploadAttachments([staged]);
+    const again = await transport.uploadAttachments(uploaded);
+
+    expect(api.uploadAttachment).toHaveBeenCalledExactlyOnceWith(file);
+    expect(uploaded[0].attachmentId).toBe("att-1");
+    expect(again[0].attachmentId).toBe("att-1");
+  });
+
+  it("refuses an attachment that has neither a file nor a server id", async () => {
+    const api = apiStub();
+    const transport = mount(api);
+
+    await expect(
+      transport.uploadAttachments([{ id: "attachment:1", name: "notes.txt", mime: "text/plain", size: 5 }])
+    ).rejects.toBeInstanceOf(HarnessError);
+  });
+
+  it("uploads the bytes before the message and sends only the server id", async () => {
+    const api = apiStub();
+    const order: string[] = [];
+    api.uploadAttachment.mockImplementation(async () => {
+      order.push("upload");
+      return { id: "att-1" };
+    });
+    api.ensureSession.mockImplementation(async () => {
+      order.push("session");
+      return { sessionId: "s1" };
+    });
+    api.startEventStream.mockImplementation(() => {
+      order.push("stream");
+      return { controller: new AbortController(), ready: Promise.resolve() };
+    });
+    api.sendMessage.mockImplementation(async () => {
+      order.push("message");
+      return "user-1";
+    });
+    const transport = mount(api);
+    const file = new File(["hello"], "notes.txt", { type: "text/plain" });
+
+    const descriptor = await transport.send(
+      {
+        message: "read this",
+        attachments: [
+          {
+            id: "attachment:1",
+            name: "notes.txt",
+            mime: "text/plain",
+            size: 5,
+            file,
+          },
+        ],
+        knowledgeSourceIds: [],
+        sessionId: "s1",
+        userId: null,
+      },
+      handlers
+    );
+
+    expect(descriptor.runId).toContain("harness:s1:");
+    expect(order.indexOf("upload")).toBeLessThan(order.indexOf("message"));
+    expect(api.sendMessage).toHaveBeenCalledWith("s1", "read this", undefined, [{ id: "att-1" }]);
+  });
+
+  it("sends and opens nothing when the upload fails", async () => {
+    const api = apiStub();
+    api.uploadAttachment.mockRejectedValue(
+      new HarnessError("Attachment is too large", "AttachmentTooLargeError", 413)
+    );
+    const transport = mount(api);
+    const file = new File(["hello"], "notes.txt", { type: "text/plain" });
+
+    await expect(
+      transport.send(
+        {
+          message: "read this",
+          attachments: [
+            { id: "attachment:1", name: "notes.txt", mime: "text/plain", size: 5, file },
+          ],
+          knowledgeSourceIds: [],
+          sessionId: "s1",
+          userId: null,
+        },
+        handlers
+      )
+    ).rejects.toMatchObject({ code: 413 });
+    expect(api.ensureSession).not.toHaveBeenCalled();
+    expect(api.startEventStream).not.toHaveBeenCalled();
+    expect(api.sendMessage).not.toHaveBeenCalled();
+  });
+});

@@ -17,4 +17,13 @@ describe('chatMessageBody', () => {
     expect(chatMessageBody('hello')).toEqual({ content: 'hello' });
     expect(chatMessageBody('hello', { model: 'demo' })).toEqual({ content: 'hello', model: 'demo' });
   });
+
+  it('forwards attachment ids only, never browser metadata or bytes', () => {
+    expect(
+      chatMessageBody('look', undefined, [{ id: 'att-1' }, { id: 'att-2' }] as never)
+    ).toEqual({
+      content: 'look',
+      attachments: [{ id: 'att-1' }, { id: 'att-2' }],
+    });
+  });
 });

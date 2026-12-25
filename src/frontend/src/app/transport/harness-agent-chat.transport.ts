@@ -5,6 +5,7 @@ import type { GraphRunEventEnvelope } from "@decaf-ts/as-graph/shared";
 import type {
   AgentChatRunDescriptor,
   AgentChatSendRequest,
+  AgentChatStagedAttachment,
   AgentChatTransport,
   AgentChatTransportHandlers,
 } from "@decaf-ts/harness-chat/shared";
@@ -37,8 +38,10 @@ const STOP_LOOK_MS = 250;
 /**
  * Harness implementation of for-angular's `AgentChatTransport`.
  *
- * `send` starts the session SSE stream, enqueues the user message over REST,
- * and maps harness frames to the run-envelope vocabulary the agent chat folds.
+ * `send` uploads the staged attachments whose bytes are still in the browser
+ * first, starts the session SSE stream, enqueues the user message over REST
+ * with the uploaded attachment ids, and maps harness frames to the
+ * run-envelope vocabulary the agent chat folds.
  * The stream carries every turn of the session, so only the frames from the
  * `turn/start` of the sent message on are folded.
  * The durable ids of the sent user message and of the assistant message come from
@@ -59,6 +62,37 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
   private readonly runs = new Map<string, ActiveHarnessRun>();
   private sequence = 0;
 
+  /**
+   * Upload every staged attachment whose bytes are still in the browser.
+   * @summary Attachments already carrying a server `attachmentId` are returned
+   * unchanged; one without a browser file and without an id is refused before
+   * any request leaves.
+   * @param {AgentChatStagedAttachment[]} attachments - staged attachments of one message.
+   * @return {Promise<AgentChatStagedAttachment[]>} the same attachments with `attachmentId` set.
+   * @throws {HarnessError} when an attachment has no bytes to upload or the upload fails.
+   */
+  async uploadAttachments(
+    attachments: AgentChatStagedAttachment[],
+  ): Promise<AgentChatStagedAttachment[]> {
+    const uploaded: AgentChatStagedAttachment[] = [];
+    for (const attachment of attachments) {
+      if (attachment.attachmentId) {
+        uploaded.push(attachment);
+        continue;
+      }
+      if (!attachment.file) {
+        throw new HarnessError(
+          `Attachment "${attachment.name}" has no file to upload`,
+          "AttachmentUploadError",
+          400,
+        );
+      }
+      const stored = await this.api.uploadAttachment(attachment.file);
+      uploaded.push({ ...attachment, attachmentId: stored.id });
+    }
+    return uploaded;
+  }
+
   /** Start a harness turn and stream its frames. */
   async send(
     request: AgentChatSendRequest,
@@ -78,6 +112,13 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
 
     const page = this.workspace();
     const workspaceId = page?.workspaceOf(sessionId) ?? page?.activeWorkspaceId() ?? undefined;
+    let uploaded: AgentChatStagedAttachment[];
+    try {
+      uploaded = await this.uploadAttachments(request.attachments ?? []);
+    } catch (error) {
+      this.finish(runId, active);
+      throw error;
+    }
     await this.api.ensureSession(
       sessionId,
       titleOf(request.message),
@@ -127,7 +168,9 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
         sessionId,
         request.message,
         request.modelSelection,
-        request.attachments,
+        uploaded.map((attachment) => ({
+          id: attachment.attachmentId ?? "",
+        })),
       );
       active.accepted = sent.then(
         (id) => (active.messageId = id),

@@ -382,6 +382,7 @@
             [iconSize]="14"
             [showHint]="false"
             [disabled]="running()"
+            [globalPaste]="host().isOpen()"
             (filesSelected)="handleFilesSelected($event)"
           />
         </div>

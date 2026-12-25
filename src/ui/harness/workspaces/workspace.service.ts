@@ -2297,11 +2297,17 @@ export class WorkspaceService {
     const current = this.queued();
     const [next, ...rest] = current;
     if (!next) return;
+    const sessionId = this.queuedSessionId ?? this.activeSessionId();
     this.queued.set(rest);
-    this.persistQueue(this.queuedSessionId ?? this.activeSessionId(), rest);
+    this.persistQueue(sessionId, rest);
     const selection = next.modelSelection ?? this.modelSelection();
     this.rememberModel(selection);
-    void this.chat.send(next.text, next.attachments, [], selection);
+    void this.chat.send(next.text, next.attachments, [], selection).catch((error) => {
+      // The message stays queued for another try; the reason is shown.
+      this.queued.update((queued) => [next, ...queued.filter((entry) => entry.id !== next.id)]);
+      this.persistQueue(sessionId, this.queued());
+      this.chat.error.set(errorMessageOf(error));
+    });
   }
 
   private async openSessionInternal(

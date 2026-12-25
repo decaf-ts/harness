@@ -21,6 +21,7 @@ import type {
   AgentChatRunDescriptor,
   AgentChatSdkTransport,
   AgentChatSideChannelHandlers,
+  AgentChatStagedAttachment,
   AgentChatUIMessage,
 } from '../../shared/types';
 import { AgentChatService, agentChatMessagesFromUI } from './AgentChatService';
@@ -233,6 +234,50 @@ describe('AgentChatService', () => {
       await flush();
 
       expect(stub.runs[0].options.body).toMatchObject({ modelSelection });
+    });
+
+    it('uploads staged attachments before submitting and keeps the server ids', async () => {
+      const stub = sdkTransportStub();
+      const uploadAttachments = vi.fn(async (attachments: AgentChatStagedAttachment[]) =>
+        attachments.map((attachment, index) => ({ ...attachment, attachmentId: `srv-${index}` }))
+      );
+      (stub.transport as unknown as { uploadAttachments: typeof uploadAttachments }).uploadAttachments =
+        uploadAttachments;
+      const service = mount(stub);
+      const file = new File(['notes'], 'notes.txt', { type: 'text/plain' });
+      const attachments: AgentChatStagedAttachment[] = [
+        { id: 'attachment:1', name: 'notes.txt', mime: 'text/plain', size: 5, file },
+      ];
+
+      await service.send('hello', attachments);
+      await flush();
+
+      expect(uploadAttachments).toHaveBeenCalledWith(attachments);
+      expect(stub.runs[0].options.body).toMatchObject({
+        attachments: [{ id: 'attachment:1', attachmentId: 'srv-0' }],
+      });
+      expect(service.messages()[0].attachments[0].attachmentId).toBe('srv-0');
+      expect(attachments[0].attachmentId).toBe('srv-0');
+    });
+
+    it('rejects a send when an attachment upload fails, without submitting the message', async () => {
+      const stub = sdkTransportStub();
+      const uploadAttachments = vi.fn(async () => {
+        throw new Error('upload failed');
+      });
+      (stub.transport as unknown as { uploadAttachments: typeof uploadAttachments }).uploadAttachments =
+        uploadAttachments;
+      const service = mount(stub);
+      const attachments: AgentChatStagedAttachment[] = [
+        { id: 'attachment:1', name: 'notes.txt', mime: 'text/plain', size: 5, file: new File(['notes'], 'notes.txt') },
+      ];
+
+      await expect(service.send('hello', attachments)).rejects.toThrow('upload failed');
+      await flush();
+
+      expect(stub.sendMessages).not.toHaveBeenCalled();
+      expect(service.error()).toBe('upload failed');
+      expect(service.messages()).toEqual([]);
     });
 
     it('ignores an empty or whitespace-only message', async () => {

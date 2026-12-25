@@ -31,7 +31,18 @@ import { HarnessInnerAriaDirective } from '@harness/ui';
 import { chatAttachmentInputTheme } from './theme';
 import type { IChatAttachmentInputTheme } from './theme';
 
-const DEFAULT_ACCEPT = ['image/*', 'text/*'];
+const DEFAULT_ACCEPT = [
+  'image/*',
+  'text/*',
+  'application/json',
+  'application/pdf',
+  '.txt',
+  '.md',
+  '.markdown',
+  '.csv',
+  '.json',
+  '.pdf',
+];
 
 /** Validated file intake for the chat composer, including paste and drag/drop. */
 @Dynamic()

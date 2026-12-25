@@ -115,6 +115,8 @@ export interface AgentChatAttachment {
   url?: string;
   /** Optional decoded text preview used by text-file cards and attachment parts. */
   textPreview?: string;
+  /** Server id of the stored attachment once its bytes were uploaded; the message references it by this id. */
+  attachmentId?: string;
 }
 
 /** Attachment staged for the next send, optionally keeping the original file. */
@@ -495,8 +497,8 @@ export interface AgentChatSendRequest {
   workflowId?: string;
   /** Trimmed user message text. */
   message: string;
-  /** UI-only attachment metadata forwarded as run inputs. */
-  attachments: AgentChatAttachment[];
+  /** UI-only attachment metadata and staged files forwarded as run inputs. */
+  attachments: AgentChatStagedAttachment[];
   /** Selected knowledge-base ids forwarded as run inputs. */
   knowledgeSourceIds: string[];
   /** Conversation session id (`agent-chat-…` unless configured). */
@@ -650,6 +652,12 @@ export interface AgentChatTransport {
   replay(descriptor: AgentChatRunDescriptor, handlers: AgentChatTransportHandlers): Promise<void>;
   /** Requests cancellation of a live run (idempotent for terminal runs). */
   cancel(runId: string): Promise<void>;
+  /**
+   * Uploads the staged attachments whose bytes still live in the browser and
+   * resolves them with their server `attachmentId`; one already carrying an
+   * `attachmentId` is returned unchanged. Rejects when one upload fails.
+   */
+  uploadAttachments?(attachments: AgentChatStagedAttachment[]): Promise<AgentChatStagedAttachment[]>;
   /** Stops reading every run without cancelling any of them in the backend; their handlers are not called again. */
   detach?(): void;
   /**

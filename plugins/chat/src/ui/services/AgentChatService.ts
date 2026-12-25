@@ -181,15 +181,17 @@ export class AgentChatService {
 
   /**
    * Sends a user message through the SDK chat. No-op when the message is blank
-   * or a roundtrip is already running. Transport-level failures surface on
-   * `error` and flag backend unavailability; the SDK state machine handles the
-   * streaming transcript.
+   * or a roundtrip is already running. Attachments whose bytes are still in the
+   * browser are uploaded first, when the transport supports it; a failed upload
+   * rejects without submitting anything, so the caller keeps the draft and its
+   * attachments. Transport-level failures surface on `error` and flag backend
+   * unavailability; the SDK state machine handles the streaming transcript.
    *
    * @param {string} message - Prompt text (trimmed before sending).
    * @param {AgentChatAttachment[]} [attachments] - Attachments staged for the message.
    * @param {string[]} [knowledgeSourceIds] - Knowledge-base ids selected for the message.
    * @param {AgentChatModelSelection} [modelSelection] - Optional model and reasoning choice for the run.
-   * @returns Resolves when the send request has been handed to the SDK chat.
+   * @returns Resolves when the send request has been handed to the SDK chat; rejects when an attachment upload fails.
    */
   async send(
     message: string,
@@ -199,10 +201,27 @@ export class AgentChatService {
   ): Promise<void> {
     const text = message.trim();
     if ((!text && attachments.length === 0) || this.running()) return;
+    let staged = attachments;
+    if (
+      attachments.some((attachment) => !attachment.attachmentId) &&
+      this.injectedTransport.uploadAttachments
+    ) {
+      try {
+        staged = await this.injectedTransport.uploadAttachments(attachments);
+        attachments.forEach((attachment, index) => {
+          const uploaded = staged[index];
+          if (uploaded?.attachmentId) attachment.attachmentId = uploaded.attachmentId;
+        });
+      } catch (err) {
+        this.error.set(errorTextOf(err));
+        throw err;
+      }
+      if (this.running()) return;
+    }
     this.error.set(null);
     this.chat.clearError();
     const metadata: AgentChatUIMessageMetadata = {
-      attachments,
+      attachments: staged,
       knowledgeSourceIds,
       sessionId: this.sessionId,
       createdAt: new Date().toISOString(),
@@ -211,7 +230,7 @@ export class AgentChatService {
       .sendMessage(
         { text, metadata },
         {
-          body: this.requestBody(attachments, knowledgeSourceIds, undefined, modelSelection),
+          body: this.requestBody(staged, knowledgeSourceIds, undefined, modelSelection),
           metadata: { sideChannel: this.sideChannel },
         }
       )
