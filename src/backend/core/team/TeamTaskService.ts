@@ -19,6 +19,7 @@ import { TeamError } from "./errors";
 import {
   fromSnapshot,
   snapshotRecord,
+  taskStorageKey,
   TeamTask,
   TeamTaskEvent,
   toSnapshot,
@@ -122,6 +123,8 @@ export class TeamTaskService extends Service {
 
   private config: TeamTaskServiceConfig = {};
   private adapter?: Adapter<any, any, any, any>;
+  /** Whether the caller named an adapter kind; an existing alias keeps its own flavour otherwise. */
+  private adapterRequested = false;
   private ownsAdapter = false;
   private tasks?: ModelService<TeamTask>;
   private events?: ModelService<TeamTaskEvent>;
@@ -144,6 +147,7 @@ export class TeamTaskService extends Service {
       this.initialize
     );
     this.config = { ...this.config, ...config };
+    this.adapterRequested = config.adapter !== undefined;
     if (config.maxTasks !== undefined) {
       if (!Number.isSafeInteger(config.maxTasks) || config.maxTasks < 1) {
         throw new TeamError(
@@ -343,8 +347,11 @@ export class TeamTaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TeamTaskView> {
     const id = taskIdOf(taskId);
+    const teamId =
+      options.teamId === undefined ? undefined : teamIdOf(options.teamId);
     await this.ensureReady();
-    const current = await this.requireTask(id, ...args);
+    const current = await this.requireTask(id, teamId, ...args);
+    const key = taskStorageKey(current.teamId, id);
     const after = options.afterRevision ?? current.revision;
     if (current.revision > after) return current;
     return new Promise<TeamTaskView>((resolve, reject) => {
@@ -359,7 +366,7 @@ export class TeamTaskService extends Service {
           : options.timeoutMs;
       if (timeoutMs > 0) {
         waiter.timer = setTimeout(() => {
-          this.removeWaiter(id, waiter);
+          this.removeWaiter(key, waiter);
           reject(
             new TeamError(
               `timed out waiting for team task "${id}" to change after revision ${after}`,
@@ -371,7 +378,7 @@ export class TeamTaskService extends Service {
       if (options.signal) {
         waiter.signal = options.signal;
         const onAbort = () => {
-          this.removeWaiter(id, waiter);
+          this.removeWaiter(key, waiter);
           reject(
             new TeamError(
               `wait for team task "${id}" was aborted`,
@@ -386,10 +393,10 @@ export class TeamTaskService extends Service {
         }
         options.signal.addEventListener("abort", onAbort, { once: true });
       }
-      this.addWaiter(id, waiter);
-      const cached = this.latest.get(id);
+      this.addWaiter(key, waiter);
+      const cached = this.latest.get(key);
       if (cached !== undefined && cached.revision > after) {
-        this.removeWaiter(id, waiter);
+        this.removeWaiter(key, waiter);
         resolve(cached);
       }
     });
@@ -401,8 +408,10 @@ export class TeamTaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TeamTaskView> {
     const id = taskIdOf(taskId);
+    const teamId =
+      options.teamId === undefined ? undefined : teamIdOf(options.teamId);
     while (true) {
-      const current = await this.requireTask(id, ...args);
+      const current = await this.requireTask(id, teamId, ...args);
       if (current.status === "completed") return current;
       if (current.status === "deleted") {
         throw new TeamError(
@@ -723,22 +732,47 @@ export class TeamTaskService extends Service {
 
   private async requireTask(
     taskId: string,
+    teamId?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<TeamTaskView> {
     await this.ensureReady();
-    let task: TeamTask;
-    try {
-      task = await this.tasks!.read(taskId, ...args);
-    } catch (error: unknown) {
-      if (error instanceof NotFoundError) {
-        throw new TeamError(
-          `team task "${taskId}" not found`,
-          "TEAM_TASK_NOT_FOUND"
+    if (teamId !== undefined) {
+      let task: TeamTask;
+      try {
+        task = await this.tasks!.read(
+          taskStorageKey(teamId, taskId),
+          ...args
         );
+      } catch (error: unknown) {
+        if (error instanceof NotFoundError) {
+          throw new TeamError(
+            `team task "${taskId}" not found`,
+            "TEAM_TASK_NOT_FOUND"
+          );
+        }
+        throw asHarnessError(error, `Failed to read team task "${taskId}"`);
       }
-      throw asHarnessError(error, `Failed to read team task "${taskId}"`);
+      const snapshot = toSnapshot(task);
+      const tasks = await this.loadTasks(snapshot.teamId, ...args);
+      return this.projectView(tasks, snapshot);
     }
-    const snapshot = toSnapshot(task);
+    const rows = (await this.tasks!.select().execute(...args)) as TeamTask[];
+    const matches = rows
+      .map((row) => toSnapshot(row))
+      .filter((snapshot) => snapshot.id === taskId);
+    if (matches.length === 0) {
+      throw new TeamError(
+        `team task "${taskId}" not found`,
+        "TEAM_TASK_NOT_FOUND"
+      );
+    }
+    if (matches.length > 1) {
+      throw new TeamError(
+        `team task "${taskId}" exists in more than one team; pass the team id`,
+        "TEAM_INVALID_ARGUMENT"
+      );
+    }
+    const snapshot = matches[0];
     const tasks = await this.loadTasks(snapshot.teamId, ...args);
     return this.projectView(tasks, snapshot);
   }
@@ -800,7 +834,7 @@ export class TeamTaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const event = new TeamTaskEvent({
-      id: `${task.id}:${task.revision}`,
+      id: `${taskStorageKey(task.teamId, task.id)}+${task.revision}`,
       teamId: task.teamId,
       taskId: task.id,
       revision: task.revision,
@@ -822,22 +856,23 @@ export class TeamTaskService extends Service {
       task: this.projectView(tasks, task),
       ...(previousRevision === undefined ? {} : { previousRevision }),
     };
-    this.latest.set(task.id, change.task);
-    this.resolveWaiters(task.id, change.task);
+    const key = taskStorageKey(task.teamId, task.id);
+    this.latest.set(key, change.task);
+    this.resolveWaiters(key, change.task);
     await this.bus.dispatch(TEAM_TASK_CHANGE_CHANNEL, change, ...args);
   }
 
-  private addWaiter(taskId: string, waiter: Waiter): void {
-    let set = this.waiters.get(taskId);
+  private addWaiter(key: string, waiter: Waiter): void {
+    let set = this.waiters.get(key);
     if (set === undefined) {
       set = new Set<Waiter>();
-      this.waiters.set(taskId, set);
+      this.waiters.set(key, set);
     }
     set.add(waiter);
   }
 
-  private removeWaiter(taskId: string, waiter: Waiter): void {
-    const set = this.waiters.get(taskId);
+  private removeWaiter(key: string, waiter: Waiter): void {
+    const set = this.waiters.get(key);
     if (set !== undefined) this.removeWaiterEntry(set, waiter);
   }
 
@@ -849,8 +884,8 @@ export class TeamTaskService extends Service {
     }
   }
 
-  private resolveWaiters(taskId: string, view: TeamTaskView): void {
-    const set = this.waiters.get(taskId);
+  private resolveWaiters(key: string, view: TeamTaskView): void {
+    const set = this.waiters.get(key);
     if (set === undefined) return;
     for (const waiter of [...set]) {
       if (view.revision <= waiter.afterRevision) continue;
@@ -901,7 +936,11 @@ export class TeamTaskService extends Service {
     } catch {
       adapter = undefined;
     }
-    if (adapter && adapter.flavour !== config.adapter) {
+    if (
+      adapter &&
+      this.adapterRequested &&
+      adapter.flavour !== config.adapter
+    ) {
       throw new TeamError(
         `Adapter alias "${config.alias}" is already bound to flavour "${adapter.flavour}", not "${config.adapter}"`,
         "TEAM_INVALID_ARGUMENT"

@@ -149,6 +149,7 @@ export class TeamRunner {
               this.teams.waitForTaskCompleted(
                 blockerId,
                 {
+                  teamId,
                   timeoutMs: this.options.waitTimeoutMs ?? 0,
                   signal: controller.signal,
                 },

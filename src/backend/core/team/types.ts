@@ -114,6 +114,11 @@ export interface TeamTaskChange {
  * Options for waiting on the next team-task change.
  */
 export interface WaitForChangeOptions {
+  /**
+   * Team that owns the task. A task id is team-local, so pass it when two
+   * teams can hold the same task id.
+   */
+  teamId?: string;
   afterRevision?: number;
   timeoutMs?: number;
   signal?: AbortSignal;

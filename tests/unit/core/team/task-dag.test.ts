@@ -275,4 +275,62 @@ describe("agent team task DAG (unit)", () => {
 
     await tick(100);
   });
+
+  it("keeps task ids team-local so two teams can reuse the same id", async () => {
+    const a = await teams.createTask({
+      teamId: "team-a",
+      id: "A",
+      subject: "Team A node",
+      description: "first team",
+    });
+    const b = await teams.createTask({
+      teamId: "team-b",
+      id: "A",
+      subject: "Team B node",
+      description: "second team",
+    });
+
+    expect(a.teamId).toBe("team-a");
+    expect(b.teamId).toBe("team-b");
+    expect((await teams.getTask("team-a", "A")).subject).toBe("Team A node");
+    expect((await teams.getTask("team-b", "A")).subject).toBe("Team B node");
+    expect((await teams.listTasks("team-a")).map((task) => task.id)).toEqual([
+      "A",
+    ]);
+    expect((await teams.listTasks("team-b")).map((task) => task.id)).toEqual([
+      "A",
+    ]);
+
+    const wait = teams.waitForChange("A", {
+      teamId: "team-b",
+      afterRevision: b.revision,
+      timeoutMs: 2000,
+    });
+    await tick(10);
+    await teams.updateTask({
+      teamId: "team-b",
+      taskId: "A",
+      expectedRevision: b.revision,
+      action: "claim",
+      actorId: "tester",
+    });
+    expect((await wait).teamId).toBe("team-b");
+  });
+
+  it("adopts the flavour of an existing adapter alias when no adapter kind is named", async () => {
+    const adopted = new TeamTaskService();
+    try {
+      await adopted.initialize({ alias, waitTimeoutMs: 500 });
+      const created = await adopted.createTask({
+        teamId: "team-adopt",
+        id: "A",
+        subject: "Adopted alias task",
+        description: "stored in the session adapter",
+      });
+      expect(created.id).toBe("A");
+      expect(adopted.adapterAlias).toBe(alias);
+    } finally {
+      adopted.dispose();
+    }
+  });
 });

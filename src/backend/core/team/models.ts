@@ -97,9 +97,27 @@ export class TeamTaskEvent extends Model {
   ts!: number;
 }
 
+/**
+ * @description Builds the storage key of one team task
+ * @summary Task ids are team-local in the team view, so the persisted row
+ * key carries the team id. The separator is outside the id pattern of
+ * `validation.ts`, so the key is unambiguous.
+ * @param {string} teamId - team identity.
+ * @param {string} taskId - team-local task id.
+ * @return {string} the unique storage key.
+ * @function taskStorageKey
+ */
+export function taskStorageKey(teamId: string, taskId: string): string {
+  return `${teamId}+${taskId}`;
+}
+
 export function toSnapshot(task: TeamTask): TeamTaskSnapshot {
+  const prefix = `${task.teamId}+`;
+  const id = task.id.startsWith(prefix)
+    ? task.id.slice(prefix.length)
+    : task.id;
   const snapshot: TeamTaskSnapshot = {
-    id: task.id,
+    id,
     teamId: task.teamId,
     revision: task.revision,
     subject: task.subject,
@@ -116,7 +134,10 @@ export function toSnapshot(task: TeamTask): TeamTaskSnapshot {
 }
 
 export function fromSnapshot(snapshot: TeamTaskSnapshot): TeamTask {
-  return new TeamTask(snapshot as ModelArg<TeamTask>);
+  return new TeamTask({
+    ...snapshot,
+    id: taskStorageKey(snapshot.teamId, snapshot.id),
+  } as ModelArg<TeamTask>);
 }
 
 export function snapshotRecord(

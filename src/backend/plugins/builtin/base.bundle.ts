@@ -905,6 +905,10 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     );
 
     const teamTaskService = new TeamTaskService();
+    await teamTaskService.initialize(
+      { alias: ctx.sessions.adapterAlias },
+      ctx.context
+    );
     const teamRunner = new TeamRunner(teamTaskService);
     ctx.effect(
       registerTeamTools(
