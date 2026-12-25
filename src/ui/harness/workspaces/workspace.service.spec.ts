@@ -722,6 +722,22 @@ describe('WorkspaceService fork and rewind', () => {
       ...over,
     });
 
+    it('keeps a new conversation in its workspace when a slash command comes first', async () => {
+      const provider = provided();
+      const { sent, dispose } = setup(provider);
+      try {
+        await service.newSession();
+        TestBed.tick();
+        await ready();
+        const id = await service.adoptSession();
+        await service.sendMessage('plain');
+        expect(provider.isolate).not.toHaveBeenCalled();
+        expect(sent).toEqual([['plain', 'ws-1', id]]);
+      } finally {
+        dispose();
+      }
+    });
+
     it('keeps the model on screen in the move even when nobody picked it', async () => {
       const alpha = { id: 'alpha', name: 'alpha', provider: 'P', providerId: 'p' };
       const beta = { id: 'beta', name: 'beta', provider: 'P', providerId: 'p' };

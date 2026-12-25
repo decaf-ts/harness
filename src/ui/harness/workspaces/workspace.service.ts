@@ -1519,11 +1519,11 @@ export class WorkspaceService {
    * @return {Promise<string | null>} the active session id, or `null` when none exists.
    */
   async adoptSession(): Promise<string | null> {
+    const fresh = this.freshConversation();
+    if (fresh !== null) this.clearFreshConversation(fresh);
     if (!this.activeSessionId()) {
       const sessionId = this.chat.sessionId;
       if (sessionId) {
-        const fresh = this.freshConversation();
-        if (fresh !== null) this.clearFreshConversation(fresh);
         this.activeSessionId.set(sessionId);
         this.endDraft(sessionId);
         this.queuedSessionId = sessionId;
