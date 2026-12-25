@@ -11,7 +11,6 @@
  * Optional output directory argument; defaults to `<plugin>/dist/assets`.
  */
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -26,20 +25,32 @@ const ENGINES = {
   "maplibre.js": ["maplibre-gl", "dist/maplibre-gl.js"],
 };
 
-const require = createRequire(join(pluginRoot, "package.json"));
+/**
+ * Directory of an installed package, found through `node_modules` from the plugin up.
+ * `require.resolve('<pkg>/package.json')` fails for packages whose `exports` hides
+ * `./package.json` (three 0.160.0 does), so the package is located by its folder.
+ * @param {string} pkg - package name.
+ * @returns {string | undefined} absolute package directory, or `undefined` when missing.
+ */
+function packageDirectory(pkg) {
+  for (let dir = pluginRoot; ; dir = dirname(dir)) {
+    const candidate = join(dir, "node_modules", pkg, "package.json");
+    if (existsSync(candidate)) return dirname(candidate);
+    if (dirname(dir) === dir) return undefined;
+  }
+}
 
 mkdirSync(outDir, { recursive: true });
 
 const copied = [];
 const skipped = [];
 for (const [file, [pkg, entry]] of Object.entries(ENGINES)) {
-  let source;
-  try {
-    source = join(dirname(require.resolve(`${pkg}/package.json`)), entry);
-  } catch {
+  const directory = packageDirectory(pkg);
+  if (!directory) {
     skipped.push(`${file} (${pkg} not installed)`);
     continue;
   }
+  const source = join(directory, entry);
   if (!existsSync(source)) {
     skipped.push(`${file} (${pkg} has no ${entry})`);
     continue;
