@@ -93,8 +93,10 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
   const text = (color: string): string => legible(color, surfaces, 4.5);
   const code = (color: string): string => legible(color, [p.element], 4.5);
   const brandPrimary = legible(p.purple, focusSurfaces, 3);
+  // The mention link sits on the user-message bubble (7% text over bg) and the message surfaces.
+  // Aim at 4.6 so an 8-bit rounded render stays above 4.5 with a small margin.
   const bubble = blend(p.text, 7, p.bg);
-  const brandShade = legible(brandPrimary, [p.panel, p.bg, p.element, bubble], 4.5);
+  const brandShade = legible(brandPrimary, [p.panel, p.bg, p.element, p.sidebar, bubble], 4.6);
   const danger = mark(p.red);
   const success = mark(p.green);
   const tertiary = text(p.accent);

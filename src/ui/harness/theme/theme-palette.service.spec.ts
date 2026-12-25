@@ -148,6 +148,8 @@ describe("ThemePaletteService", () => {
   it.each(modes)("$name: the brand colours stay legible", ({ palette, page }) => {
     const tokens = rule(buildPaletteStylesheet(), page);
     const channelsOf = (hex: string): number[] => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+    const rounded = (rgb: number[]): string =>
+      `#${rgb.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}`;
     const bubble = (() => {
       const active = /^color-mix\(in srgb, (#[0-9a-f]{6}) ([\d.]+)%, transparent\)$/i.exec(
         tokens["--dcf-harness-interactive-active"]
@@ -156,10 +158,9 @@ describe("ThemePaletteService", () => {
       const fg = channelsOf(active![1]);
       const alpha = Number(active![2]) / 100;
       const bg = channelsOf(palette.bg);
-      return `#${fg
-        .map((value, index) => Math.round(value * alpha + bg[index] * (1 - alpha)).toString(16).padStart(2, "0"))
-        .join("")}`;
+      return rounded(fg.map((value, index) => value * alpha + bg[index] * (1 - alpha)));
     })();
+    const shade = rounded(channelsOf(tokens["--dcf-harness-color-brand-primary-shade"]));
     const surfaces = [palette.panel, palette.bg, palette.element, palette.sidebar];
     for (const brand of ["color-brand-primary", "color-brand-secondary"])
       for (const surface of surfaces)
@@ -172,10 +173,10 @@ describe("ThemePaletteService", () => {
         contrast(tokens["--dcf-harness-color-brand-tertiary"], surface),
         `brand-tertiary on ${surface}`
       ).toBeGreaterThanOrEqual(4.5);
-    for (const surface of [palette.panel, palette.bg, palette.element, bubble])
+    for (const surface of [palette.panel, palette.bg, palette.element, palette.sidebar, bubble])
       expect(
-        contrast(tokens["--dcf-harness-color-brand-primary-shade"], surface),
-        `brand-primary-shade on ${surface}`
+        contrast(shade, rounded(channelsOf(surface))),
+        `brand-primary-shade ${shade} on ${surface}${surface === bubble ? " (bubble)" : ""}`
       ).toBeGreaterThanOrEqual(4.5);
   });
 
