@@ -303,15 +303,33 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
         await handle.ready;
         await until(() => rec.opened.length >= 1);
         expect(rec.opened[0][0]).toBe(false);
-        // Let the shared poll loop record its baseline before the change.
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        writeFileSync(join(workspaceRoot, "git-change.txt"), "x\n");
-        await until(() => rec.items.some(({ data }) => String(data.path).includes("git-change")), 10_000);
+        // Let the shared poll loop send its first state before the change.
+        await until(() => rec.items.length >= 1, 10_000);
+        const firstBranch = `phase2-${transport}`;
+        gitCommand(workspaceRoot, "checkout", "-q", "-b", firstBranch);
+        await until(
+          () =>
+            rec.items.some(
+              ({ data }) =>
+                data.path === workspaceRoot &&
+                (data.status as { branch?: string } | null)?.branch === firstBranch
+            ),
+          10_000
+        );
         if (transport === "socket") {
           sockets[0].close();
           await until(() => rec.opened.length >= 2 && rec.opened.at(-1)?.[0] === true, 10_000);
-          writeFileSync(join(workspaceRoot, "git-change-2.txt"), "y\n");
-          await until(() => rec.items.some(({ data }) => String(data.path).includes("git-change-2")), 10_000);
+          const secondBranch = `phase2-${transport}-2`;
+          gitCommand(workspaceRoot, "checkout", "-q", "-b", secondBranch);
+          await until(
+            () =>
+              rec.items.some(
+                ({ data }) =>
+                  data.path === workspaceRoot &&
+                  (data.status as { branch?: string } | null)?.branch === secondBranch
+              ),
+            10_000
+          );
         }
       } finally {
         handle.close();
@@ -681,30 +699,39 @@ describe("phase 2 live streams, both carriers, with a configured token", () => {
     }
   });
 
-  it("keeps one socket for several phase 2 streams of one tab", async () => {
+  it("keeps one socket for the eight phase 2 streams of one tab", async () => {
+    const workflowRunId = await startWorkflowRun(baseUrl, workflowId);
+    const task = await postJson<Record<string, any>>(
+      `${baseUrl}/tasks`,
+      { title: "agentic one socket" },
+      auth()
+    );
+    const routed = await postJson<Record<string, any>>(
+      `${baseUrl}/tasks/${task.body.id}/route`,
+      { target: "agent", agentProfileId, wait: true },
+      auth()
+    );
+    expect(routed.status).toBe(201);
+    const viewId = `view-multi-${Date.now()}`;
     const tab = openTab(baseUrl, "socket");
     const handles: LiveHandle[] = [];
-    const rec = recorder<any>();
+    const rec = recorder<unknown>();
+    const entries: Array<[{ open(p: unknown, s: LiveSink<any>): LiveHandle }, unknown]> = [
+      [tab.injector.get(DcfHarnessGitChangesStream), { workspaceId }],
+      [tab.injector.get(DcfHarnessFilesChangesStream), { workspaceId, dirs: ["src"] }],
+      [tab.injector.get(DcfHarnessFilesExtrasStream), undefined],
+      [tab.injector.get(DcfHarnessBrowserViewStream), { viewId }],
+      [tab.injector.get(DcfHarnessBrowserInstallStream), undefined],
+      [tab.injector.get(DcfHarnessRecoveryStream), undefined],
+      [tab.injector.get(DcfHarnessWorkflowRunStream), { runId: workflowRunId }],
+      [tab.injector.get(DcfHarnessAgenticRunStream), { runId: routed.body.runId }],
+    ];
     try {
-      const live = tab.injector.get(DcfHarnessLiveService);
-      const streams: Array<{ open(p: unknown, s: LiveSink<any>): LiveHandle }> = [
-        tab.injector.get(DcfHarnessGitChangesStream),
-        tab.injector.get(DcfHarnessFilesChangesStream),
-        tab.injector.get(DcfHarnessFilesExtrasStream),
-        tab.injector.get(DcfHarnessBrowserInstallStream),
-        tab.injector.get(DcfHarnessRecoveryStream),
-      ];
-      const params: unknown[] = [
-        { workspaceId },
-        { workspaceId, dirs: ["src"] },
-        undefined,
-        undefined,
-        undefined,
-      ];
-      for (let n = 0; n < streams.length; n++) handles.push(streams[n].open(params[n], rec.sink));
+      for (const [stream, params] of entries) handles.push(stream.open(params, rec.sink));
       await Promise.all(handles.map((handle) => handle.ready));
-      expect(live.transport).toBe("socket");
+      expect(tab.injector.get(DcfHarnessLiveService).transport).toBe("socket");
       expect(sockets).toHaveLength(1);
+      expect(sockets[0].sent.filter((frame) => frame.t === "open")).toHaveLength(8);
     } finally {
       for (const handle of handles) handle.close();
     }
