@@ -425,6 +425,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     height: typeof innerHeight === 'number' ? innerHeight : 800,
   });
   private readonly shellRoot = viewChild<ElementRef<HTMLElement>>('shellRoot');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Direct content children carrying a region slot attribute. */
   private readonly slotDirectives = contentChildren(ShellSlotDirective, { descendants: false });
@@ -566,6 +567,26 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     super();
     const destroyRef = inject(DestroyRef);
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    // Library gap: the desktop paneModeEffect opens ion-menu and Ionic focuses its host on
+    // load, stealing the first keyboard focus from the page. Keep the initial focus on the
+    // page until the user interacts; once they do, the menu owns focus as usual.
+    let interacted = false;
+    const beforeInteraction = () => (interacted = true);
+    const keepInitialFocus = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (interacted || !target || target.tagName !== 'ION-MENU') return;
+      const root = this.host.nativeElement;
+      if (root.ownerDocument.activeElement === target) target.blur();
+    };
+    const root = this.host.nativeElement;
+    root.addEventListener('focusin', keepInitialFocus, true);
+    root.addEventListener('pointerdown', beforeInteraction, true);
+    root.addEventListener('keydown', beforeInteraction, true);
+    destroyRef.onDestroy(() => {
+      root.removeEventListener('focusin', keepInitialFocus, true);
+      root.removeEventListener('pointerdown', beforeInteraction, true);
+      root.removeEventListener('keydown', beforeInteraction, true);
+    });
     this.shellRouter.events
       .pipe(
         filter((event) => event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError),

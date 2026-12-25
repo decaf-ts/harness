@@ -469,6 +469,21 @@ describe('RootShellComponent', () => {
     }
   );
 
+  it('keeps initial focus on the page when Ionic focuses the pane menu host', () => {
+    const { fixture, el } = create();
+    fixture.detectChanges();
+    const ionMenu = el.querySelector<HTMLElement>('ngx-decaf-imenu ion-menu')!;
+    ionMenu.setAttribute('tabindex', '0');
+    ionMenu.focus();
+    fixture.detectChanges();
+    expect(document.activeElement).not.toBe(ionMenu);
+
+    // A user interaction lets the menu take focus as usual.
+    ionMenu.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    ionMenu.focus();
+    expect(document.activeElement).toBe(ionMenu);
+  });
+
   it('reveals the collapsed rail pin only on hover or keyboard focus inside the logo slot', () => {
     stubViewport(1400);
     const { fixture, el, menu } = createWithMenuHeader();
