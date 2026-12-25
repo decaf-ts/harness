@@ -48,6 +48,19 @@ describe("integration: two writers of one session log", () => {
     expect((await reader.getSession(sessionId)).title).toBe("kept");
   });
 
+  test("fs: history shows an event another process appended", async () => {
+    const alias = `writers-${randomUUID()}`;
+    const first = await writer("fs", alias);
+    // started before the event exists, so its cache never saw it
+    const second = await writer("fs", alias);
+    const { sessionId } = await first.createSession({ title: "shared" });
+    await first.append(sessionId, "user/message", { n: "elsewhere" });
+
+    const history = await second.history(sessionId);
+
+    expect(history.map((event) => event.payload?.n)).toEqual(["elsewhere"]);
+  });
+
   test("ram: a number taken by another writer is skipped", async () => {
     const { SessionLogService, SessionEvent, Repository } = await otherProcess();
     const alias = `writers-${randomUUID()}`;

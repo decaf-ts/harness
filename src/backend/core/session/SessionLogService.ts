@@ -247,16 +247,20 @@ export class SessionLogService extends Service {
   get sessionData(): SessionDataService {
     if (!this.dataService) {
       this.dataService = new SessionDataService({
-        load: async (sessionId) => ({
-          session: await this.requireSession(sessionId),
-          events: withoutProviderReplay(
-            (await this.events!
-              .select()
-              .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
-              .orderBy("seq", OrderDirection.ASC)
-              .execute()) as SessionEvent[]
-          ),
-        }),
+        load: async (sessionId) => {
+          const session = await this.requireSession(sessionId);
+          await this.loadForeignEvents(sessionId);
+          return {
+            session,
+            events: withoutProviderReplay(
+              (await this.events!
+                .select()
+                .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
+                .orderBy("seq", OrderDirection.ASC)
+                .execute()) as SessionEvent[]
+            ),
+          };
+        },
         fork: (input: ForkSessionInput) => this.forkSession(input),
       });
     }
@@ -635,6 +639,7 @@ export class SessionLogService extends Service {
     this.assertSessionId(sessionId);
     await this.ensureReady();
     await this.requireSession(sessionId, ...args);
+    await this.loadForeignEvents(sessionId);
     const events = await this.events!.select()
       .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
       .orderBy("seq", OrderDirection.ASC)
@@ -1510,6 +1515,17 @@ export class SessionLogService extends Service {
     this.lastSeq.delete(sessionId);
     const next = await this.nextSeq(sessionId, ...args);
     this.lastSeq.set(sessionId, Math.max(seq, next - 1));
+  }
+
+  // Events another process appended are on disk and not in the fs adapter's
+  // cache. The log is append-only, so a cached event never needs reading again.
+  private async loadForeignEvents(sessionId: string): Promise<void> {
+    const store = asFsStore(this.adapter);
+    if (!store) return;
+    const table = Model.tableName(SessionEvent);
+    await loadRecords(store, table, `${sessionId}:`, (id) =>
+      Boolean(store.client.get(table)?.has(id))
+    );
   }
 
   // A row another process created is on disk and not in the fs adapter's cache.
