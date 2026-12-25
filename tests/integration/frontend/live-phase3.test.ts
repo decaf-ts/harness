@@ -490,6 +490,12 @@ function assertDurableOnce(capture: FollowerCapture): void {
   const seqs = capture.durable.map((event) => event.seq);
   expect(new Set(seqs).size, "no durable event twice").toBe(seqs.length);
   expect([...seqs].sort((left, right) => left - right), "durable events in order").toEqual(seqs);
+  if (seqs.length > 0) {
+    const first = seqs[0]!;
+    expect(seqs, "no durable event lost in the middle").toEqual(
+      seqs.map((_, index) => first + index)
+    );
+  }
   expect(capture.errors, "no stream error").toEqual([]);
 }
 
@@ -701,22 +707,26 @@ describe("the session stream", () => {
   });
 
   it("replays after an exclusive cursor and opens live from now with opened.seq", async () => {
-    const sessionId = await createSession("cursor");
-    for (let index = 0; index < 3; index += 1) {
-      await sessions.append(sessionId, "context/note", { index });
+    for (const transport of ["sse", "socket"] as const) {
+      const sessionId = await createSession(`cursor ${transport}`);
+      for (let index = 0; index < 3; index += 1) {
+        await sessions.append(sessionId, "context/note", { index });
+      }
+      const replay = await follow(baseUrl, transport, sessionId, { after: 0 });
+      await until(() => replay.durable.length === 2);
+      expect(replay.durable.map((event) => event.seq), `${transport} replay`).toEqual([1, 2]);
+      const liveNow = await follow(baseUrl, transport, sessionId);
+      expect(liveNow.opened[0]?.seq, `${transport} opened.seq`).toBe(2);
+      expect(liveNow.durable).toEqual([]);
+      await sessions.append(sessionId, "context/note", { index: 3 });
+      await until(() => liveNow.durable.length === 1 && replay.durable.length === 3);
+      expect(liveNow.durable[0]?.seq).toBe(3);
+      expect(replay.durable.map((event) => event.seq)).toEqual([1, 2, 3]);
+      assertDurableOnce(replay);
+      assertDurableOnce(liveNow);
+      replay.handle.close();
+      liveNow.handle.close();
     }
-    const replay = await follow(baseUrl, "socket", sessionId, { after: 0 });
-    await until(() => replay.durable.length === 2);
-    expect(replay.durable.map((event) => event.seq)).toEqual([1, 2]);
-    const liveNow = await follow(baseUrl, "socket", sessionId);
-    expect(liveNow.opened[0]?.seq).toBe(2);
-    expect(liveNow.durable).toEqual([]);
-    await sessions.append(sessionId, "context/note", { index: 3 });
-    await until(() => liveNow.durable.length === 1 && replay.durable.length === 3);
-    expect(liveNow.durable[0]?.seq).toBe(3);
-    expect(replay.durable.map((event) => event.seq)).toEqual([1, 2, 3]);
-    assertDurableOnce(replay);
-    assertDurableOnce(liveNow);
   });
 
   it("refuses an invalid cursor with 400", async () => {
