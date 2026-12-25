@@ -14,7 +14,12 @@ import { removeDir, waitFor } from "../../unit/core/tools/support";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import type { GoalService } from "../../../src/backend/core/goal/GoalService";
+import type { SessionsApiService } from "../../../src/backend/server/services/SessionsApiService";
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import {
+  EventBus,
+  SESSION_EVENT_CHANNEL,
+} from "../../../src/backend/core/events/EventBus";
 import {
   Tool,
   type ToolExecutionContext,
@@ -184,6 +189,66 @@ describe("goals and schedules start their work in the running server", () => {
     await new Promise((resolve) => setTimeout(resolve, 150));
     const events = await sessions().history(sessionId);
     expect(events.filter((event) => event.type === "turn/start")).toHaveLength(1);
+  });
+
+  it("Stop from a turn/end listener pauses the goal between two rounds", async () => {
+    const sessionId = await createSession("goal stop between rounds");
+    const bus = Service.get<EventBus>("harness-event-bus");
+    const api = Service.get<SessionsApiService>("harness-session-api");
+    let stopping: Promise<{ sessionId: string; cancelled: boolean }> | undefined;
+    const subscription = bus
+      .observable<{ type?: string; sessionId?: string }>(SESSION_EVENT_CHANNEL)
+      .subscribe((event) => {
+        if (
+          event?.type !== "turn/end" ||
+          event.sessionId !== sessionId ||
+          stopping
+        ) {
+          return;
+        }
+        // Once the turn has released its controller, Stop lands in the gap
+        // before the driver starts the next round.
+        stopping = (async () => {
+          for (let spin = 0; spin < 10_000 && sessions().isTurnRunning(sessionId); spin += 1) {
+            await Promise.resolve();
+          }
+          return api.cancelTurn(sessionId, {});
+        })();
+      });
+    try {
+      llm().enqueue({ text: "Round one done.", finishReason: "stop" });
+      await command(sessionId, "/goal Stop between rounds");
+      const pending = await waitFor(
+        () => stopping,
+        (value) => Boolean(value),
+        5000,
+        10
+      );
+      const stop = await pending;
+      expect(stop.cancelled).toBe(false);
+      const paused = await waitFor(
+        () => goals().get(sessionId),
+        (view) => view?.phase === "paused",
+        10000
+      );
+      expect(paused).toMatchObject({
+        phase: "paused",
+        activation: "disarmed",
+        roundsStarted: 1,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const events = await sessions().history(sessionId);
+      expect(events.filter((event) => event.type === "turn/start")).toHaveLength(1);
+      expect(
+        events.filter(
+          (event) =>
+            event.type === "user/message" &&
+            (event.payload as Record<string, any>).source?.kind === "goal"
+        )
+      ).toHaveLength(1);
+    } finally {
+      subscription.unsubscribe();
+    }
   });
 
   it("/goal pause aborts the running round and /goal resume runs the next one", async () => {

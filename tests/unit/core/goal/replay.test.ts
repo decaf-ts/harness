@@ -281,6 +281,42 @@ describe("unit: goal replay from the durable session log", () => {
   );
 
   void itReportsOnFailure(
+    "treats a round message written after a clear as no goal and allows a fresh goal",
+    async () => {
+      const report = newReport();
+      const created = await h.goals.create(h.sessionId, {
+        objective: "cleared before a late round",
+        maxGoalRounds: 4,
+      });
+      await h.goals.clear(h.sessionId, ref(created));
+      await h.sessions.append(
+        h.sessionId,
+        "user/message",
+        goalRoundMessage(created.id, created.revision, 1)
+      );
+
+      const history = await h.sessions.history(h.sessionId);
+      const folded = foldGoal(history);
+      report.assertToBe(undefined, folded.goal, "late round folds to no goal");
+      report.assertToBe(
+        undefined,
+        await h.goals.get(h.sessionId),
+        "late round after clear reads as no goal"
+      );
+
+      const fresh = await h.goals.create(h.sessionId, {
+        objective: "fresh after a late round",
+      });
+      report.assertToBe("active", fresh.phase, "fresh goal works");
+      report.assertToBe("armed", fresh.activation, "fresh goal armed");
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { folded, fresh },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
     "rejects a durably appended malformed change without exposing partial state",
     async () => {
       const report = newReport();

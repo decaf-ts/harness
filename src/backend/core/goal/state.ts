@@ -442,8 +442,10 @@ export function applyGoalEvent(
     const source = goalMessageSource(event.payload);
     if (source === undefined) return;
     const current = state.goal;
+    // A round message written after its goal was cleared is not a goal: the
+    // transcript keeps it, and replay stays at the cleared (no-goal) state.
+    if (current === undefined) return;
     if (
-      current === undefined ||
       current.phase !== "active" ||
       source.goalId !== current.id ||
       source.revision !== current.revision ||

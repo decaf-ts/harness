@@ -1216,7 +1216,8 @@ export class SessionsApiService extends Service {
    * running, dropped before it starts when still queued; an unknown, finished or
    * foreign id cancels nothing. Without one, every running turn of the session
    * is aborted and queued turns are kept; when none runs, the next queued one is dropped.
-   * Stopping a running turn also stops the sub-agents the session started and pauses its goal. The agent loop owns the durable
+   * Stopping a turn also stops the sub-agents the session started and pauses its active goal; a Stop without a message id
+   * pauses the goal even between two rounds, when no turn runs. The agent loop owns the durable
    * `step/end` and `turn/end` events that follow an abort, so this method never
    * appends them and never awaits turn settlement.
    * @param {string} sessionId - the session whose turn to cancel.
@@ -1260,8 +1261,10 @@ export class SessionsApiService extends Service {
       accepted.controller.abort(normalizedReason);
       cancelled = true;
     }
+    if (stopped || !messageId) {
+      await this.pauseStoppedGoal(sessionId, log, ...args);
+    }
     if (stopped) {
-      void this.pauseStoppedGoal(sessionId, log, ...args);
       await this.sessions
         .cancelDelegatedTurns(sessionId, normalizedReason, ...args)
         .catch((error: unknown) =>
@@ -1276,7 +1279,7 @@ export class SessionsApiService extends Service {
     return { sessionId, cancelled };
   }
 
-  /** Pauses the goal of a stopped session: it goes on only when the user resumes it. Best effort. */
+  /** Pauses the active goal of a stopped or Stop-requested session: it goes on only when the user resumes it. Best effort. */
   private async pauseStoppedGoal(
     sessionId: string,
     log: { warn: (message: string, error?: any) => void },
