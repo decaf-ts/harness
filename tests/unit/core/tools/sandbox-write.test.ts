@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { existsSync } from "node:fs";
+import { chmodSync, existsSync } from "node:fs";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
@@ -185,6 +185,65 @@ describe("one sandbox decision for every writing tool", () => {
       );
       expect(folder.message).toContain("read-only mode");
       expect(existsSync(join(workspaceRoot, "made"))).toBe(false);
+      await submitReport(reporter, report);
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 5 - workspace-write keeps writing when a protected root sits under an unreadable folder",
+    async () => {
+      const report = newReport();
+      const root = await tempDir("harness-sandbox-protected-locked-");
+      const locked = join(root, "locked");
+      await mkdir(locked, { recursive: true });
+      chmodSync(locked, 0o000);
+      try {
+        const sandbox = new SandboxPolicyService();
+        sandbox.configure({
+          defaultMode: "workspace-write",
+          workspaceRoot,
+          protectedRoots: [join(locked, "home")],
+        });
+        await new FsWriteTool({ workspaceRoot, sandbox }).execute(
+          { path: "added.txt", content: "new" },
+          context
+        );
+        expect(await readFile(join(workspaceRoot, "added.txt"), "utf8")).toBe("new");
+      } finally {
+        chmodSync(locked, 0o755);
+        await removeDir(root);
+      }
+      await submitReport(reporter, report);
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 6 - a protected place reached by a link stays refused",
+    async () => {
+      const report = newReport();
+      const root = await tempDir("harness-sandbox-protected-link-");
+      const home = join(root, "home");
+      await mkdir(home, { recursive: true });
+      await writeFile(join(home, "secret.txt"), "before\n", "utf8");
+      await symlink(join(home, "secret.txt"), join(workspaceRoot, "escape.txt"));
+      try {
+        const sandbox = new SandboxPolicyService();
+        sandbox.configure({
+          defaultMode: "workspace-write",
+          workspaceRoot,
+          protectedRoots: [home],
+        });
+        const error = await captureRejection(
+          new FsWriteTool({ workspaceRoot, sandbox }).execute(
+            { path: "escape.txt", content: "after" },
+            context
+          )
+        );
+        expect(error.message).toContain("outside the writable workspace");
+        expect(await readFile(join(home, "secret.txt"), "utf8")).toBe("before\n");
+      } finally {
+        await removeDir(root);
+      }
       await submitReport(reporter, report);
     }
   );

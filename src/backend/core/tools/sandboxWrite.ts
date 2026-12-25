@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { HarnessError } from "../../../shared/errors";
 import { forbiddenPlaces } from "../workspace/paths";
-import { FileSystemError, isPathInside, realTarget } from "./FileSystemService";
+import { FileSystemError, isPathInside, realTarget, realTargetNearest } from "./FileSystemService";
 import {
   resolveConfiguredSandbox,
   sandboxDenialMarker,
@@ -44,7 +44,9 @@ function denied(mode: SandboxMode, reason: string): HarnessError {
  * @description Whether a path is data of the server
  * @summary What the path and its links resolve to is inside a `protectedRoots`
  * folder, and no writable root nested inside that folder holds it. With
- * `danger-full-access` only the `persistenceRoot` counts.
+ * `danger-full-access` only the `persistenceRoot` counts. A protected place
+ * under a folder that cannot be read is judged by its nearest resolvable parent;
+ * the target of the write itself is always resolved strictly.
  * @param {SandboxExecutionPolicy} policy - the resolved policy; without a mode it
  * is taken as confined.
  * @param {string} path - absolute path of the target.
@@ -71,7 +73,7 @@ export async function isSandboxData(
     (policy.mode === "danger-full-access"
       ? data
       : [...data, ...(policy.protectedRoots ?? [])]
-    ).map(realTarget)
+    ).map(realTargetNearest)
   );
   const real = await realTarget(path);
   return kept.some(
