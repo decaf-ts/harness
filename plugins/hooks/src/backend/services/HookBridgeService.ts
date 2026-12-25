@@ -143,6 +143,10 @@ export interface HookBridgeDependencies {
   userSources?: (...args: MaybeContextualArg<any>) => Promise<LoadedHookSource[]>;
   /** Host command environment builder from the plugin context. */
   childEnvironment?: import("../runner/env.js").HookEnvironmentBuilder;
+  /** Host isolated environment builder from the plugin context. */
+  isolatedEnvironment?: import("../runner/env.js").HookIsolatedEnvironmentBuilder;
+  /** Rereads the stored command filter before a hook command starts. */
+  refreshFilter?: () => Promise<void>;
 }
 
 /** Error thrown by a `UserPromptSubmit` block so the turn ends failed. */
@@ -741,6 +745,11 @@ export class HookBridgeService extends Service {
               );
             }
           }
+          try {
+            await deps.refreshFilter?.();
+          } catch {
+            // Keep the last filter known; settings unavailability does not stop the hook.
+          }
           const env = buildHookEnv({
             sessionId: input.sessionId,
             passthrough: input.settings.envPassthrough,
@@ -748,6 +757,9 @@ export class HookBridgeService extends Service {
             ...(pluginRoot !== undefined ? { pluginRoot } : {}),
             ...(deps.childEnvironment
               ? { childEnvironment: deps.childEnvironment }
+              : {}),
+            ...(deps.isolatedEnvironment
+              ? { isolatedEnvironment: deps.isolatedEnvironment }
               : {}),
           });
           const timeoutMs =

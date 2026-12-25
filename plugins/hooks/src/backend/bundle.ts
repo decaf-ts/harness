@@ -52,6 +52,8 @@ interface HooksBundleContext {
   context: unknown;
   commandEnvironment?: {
     readonly childEnvironment?: import("./runner/env.js").HookEnvironmentBuilder;
+    readonly isolatedEnvironment?: import("./runner/env.js").HookIsolatedEnvironmentBuilder;
+    readonly refreshFilter?: () => Promise<void>;
   };
 }
 
@@ -130,6 +132,12 @@ export const hooksBundle = defineBundle({
         context: ctx.context,
         ...(ctx.commandEnvironment?.childEnvironment
           ? { childEnvironment: ctx.commandEnvironment.childEnvironment }
+          : {}),
+        ...(ctx.commandEnvironment?.isolatedEnvironment
+          ? { isolatedEnvironment: ctx.commandEnvironment.isolatedEnvironment }
+          : {}),
+        ...(ctx.commandEnvironment?.refreshFilter
+          ? { refreshFilter: ctx.commandEnvironment.refreshFilter }
           : {}),
       },
       ctx.context as any

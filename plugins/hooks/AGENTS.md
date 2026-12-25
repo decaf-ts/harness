@@ -30,8 +30,10 @@ harness (v2 plugin, id `hooks`, off by default).
 
 - The hook process receives the command environment rule (every server
   variable except internal names and the configured command filter) plus valid
-  passthrough names as explicit entries; without the host builder it fails
-  closed to the explicit entries.
+  passthrough names as explicit entries, built with `isolatedEnvironment` so
+  withheld names are `undefined` tombstones over the runner's `process.env`
+  spread; without both host builders it fails closed to the explicit entries
+  with a tombstone per source name.
 - Event data reaches a hook only as stdin JSON, never in the command string.
 - One parser (`shared/protocol/parse.ts`) decides what a file runs and what the
   trust card lists.

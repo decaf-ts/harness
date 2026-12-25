@@ -1,9 +1,12 @@
-import { childEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
+import {
+  childEnvironment,
+  isolatedEnvironment,
+} from "../../../../src/backend/core/tools/childEnvironment";
 import { buildHookEnv } from "../../../../plugins/hooks/src/backend/runner/env";
 import { describe, it, expect } from "vitest";
 
 describe("hooks runner env", () => {
-  it("gives the hook every server variable except filtered and internal names, plus the provided ones", () => {
+  it("gives the hook every server variable except filtered and internal names, with tombstones for the rest", () => {
     const env = buildHookEnv({
       sessionId: "sess-1",
       passthrough: [
@@ -17,6 +20,7 @@ describe("hooks runner env", () => {
       projectDir: "/work",
       pluginRoot: "/plug",
       childEnvironment,
+      isolatedEnvironment,
       baseEnv: {
         PATH: "/bin",
         HOME: "/home/u",
@@ -44,17 +48,28 @@ describe("hooks runner env", () => {
       CLAUDE_PROJECT_DIR: "/work",
       CLAUDE_PLUGIN_ROOT: "/plug",
     });
-    expect(env.OPENAI_API_KEY).toBeUndefined();
-    expect(env.HARNESS__LLM__API_KEY).toBeUndefined();
-    expect(env.DB_PASSWORD).toBeUndefined();
-    expect(env.ACCESS_TOKEN).toBeUndefined();
+    // The runner spreads this map over process.env, so every hidden name must
+    // be present as undefined to drop the server value.
+    for (const name of [
+      "OPENAI_API_KEY",
+      "HARNESS__LLM__API_KEY",
+      "DB_PASSWORD",
+      "ACCESS_TOKEN",
+    ]) {
+      expect(Object.prototype.hasOwnProperty.call(env, name), name).toBe(true);
+      expect(env[name]).toBeUndefined();
+    }
   });
 
-  it("keeps only the explicit entries without the host builder", () => {
+  it("keeps only the explicit entries, with tombstones, without the host builders", () => {
     const env = buildHookEnv({
       sessionId: "sess-2",
       baseEnv: { PATH: "/bin", UNRELATED: "hidden" },
     });
-    expect(env).toEqual({ HARNESS_SESSION_ID: "sess-2" });
+    expect(env).toEqual({
+      PATH: undefined,
+      UNRELATED: undefined,
+      HARNESS_SESSION_ID: "sess-2",
+    });
   });
 });

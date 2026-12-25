@@ -49,7 +49,9 @@ recorded only.
 - A hook process gets the same environment as a command: every server variable
   except the harness internal names and the configured command environment
   filter, plus `CLAUDE_PROJECT_DIR`, `CLAUDE_PLUGIN_ROOT`, `HARNESS_SESSION_ID`
-  and the configured `envPassthrough` names as explicit entries.
+  and the configured `envPassthrough` names as explicit entries. The map is
+  isolated: every withheld server name is an `undefined` tombstone, so the
+  runner's `process.env` spread drops it.
 - `/hooks/*` routes and the plugin config route answer 403 to non-local peers.
 
 ## Model tools and the local-user boundary
