@@ -67,13 +67,21 @@ export class DcfHarnessChatAtFileController {
   readonly atError = signal<string | null>(null);
   /** Highlighted picker row. */
   readonly atActiveIndex = signal(0);
+  /** Id of the picker listbox while it is mounted, for the textarea combobox attributes. */
+  readonly pickerListId = computed(() => this.picker()?.listId() ?? null);
+  /** Id of the active picker option while it is mounted. */
+  readonly activeOptionId = computed(() => this.picker()?.activeOptionId() ?? null);
   /** Ranked and display-ready candidates for the active query. */
   readonly atCandidates = computed<readonly HarnessAtFileCandidate[]>(
     () => {
       const query = this.atQuery();
       if (query === null) return [];
       return candidateRows(
-        rankEntries(this.atEntries(), query, MAX_CANDIDATES)
+        rankEntries(
+          this.atEntries().filter((entry) => !/[\s@]/.test(entry.relative)),
+          query,
+          MAX_CANDIDATES
+        )
       ).map((row) => ({
         relative: row.entry.relative,
         kind: row.kind,
@@ -120,6 +128,7 @@ export class DcfHarnessChatAtFileController {
   }
   /** Closes the picker without accepting a candidate. */
   handleAtDismiss(): void {
+    this.composer()?.clearAtQuery();
     this.atQuery.set(null);
     this.atActiveIndex.set(0);
   }
@@ -187,7 +196,13 @@ export class DcfHarnessChatAtFileController {
     if (!(event.target instanceof HTMLTextAreaElement)) return;
     if (event.key === "Tab") {
       const active = this.activeCandidate();
-      if (!active) return;
+      if (!active) {
+        if (this.atLoading()) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       if (event.shiftKey) {

@@ -113,6 +113,10 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   readonly slashMenuId = input<string | null>(null);
   /** DOM id of the highlighted slash-command option (`aria-activedescendant`); `null` while the open menu has no candidate, so Enter submits and Tab moves focus. */
   readonly slashActiveDescendant = input<string | null>(null);
+  /** DOM id of the open `@` picker listbox, written to the textarea `aria-controls`. */
+  readonly atMenuId = input<string | null>(null);
+  /** DOM id of the active `@` picker option, written to the textarea `aria-activedescendant`. */
+  readonly atActiveDescendant = input<string | null>(null);
   /** Emits `1`/`-1` when the host should move the slash-command highlight. */
   readonly slashNavigate = output<number>();
   /** Emits when the host should accept the highlighted slash-command row. */
@@ -176,6 +180,8 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
       this.slashMenuOpen();
       this.slashMenuId();
       this.slashActiveDescendant();
+      this.atMenuId();
+      this.atActiveDescendant();
       untracked(() => this.syncSlashMenuAttributes());
     });
     afterNextRender(() => {
@@ -439,11 +445,13 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
     const textarea = this.textareaElement();
     if (!textarea) return;
     const open = this.slashMenuOpen();
-    const controls = open ? this.slashMenuId() : null;
-    const active = open ? this.slashActiveDescendant() : null;
+    const atActive = this.atActiveDescendant();
+    const controls = open ? this.slashMenuId() : atActive ? this.atMenuId() : null;
+    const active = open ? this.slashActiveDescendant() : atActive;
+    const expanded = open || atActive !== null;
     if (controls) textarea.setAttribute('aria-controls', controls);
     else textarea.removeAttribute('aria-controls');
-    if (open) textarea.setAttribute('aria-expanded', 'true');
+    if (expanded) textarea.setAttribute('aria-expanded', 'true');
     else textarea.removeAttribute('aria-expanded');
     if (active) textarea.setAttribute('aria-activedescendant', active);
     else textarea.removeAttribute('aria-activedescendant');

@@ -139,4 +139,22 @@ describe('DcfHarnessChatAtFilePickerComponent', () => {
     vi.advanceTimersByTime(100);
     expect(pick).toHaveBeenCalledWith(CANDIDATES[0]);
   });
+
+  it('keeps the Browse button out of the Tab order and ignores repeated clicks on rows and Browse', () => {
+    vi.useFakeTimers();
+    const { rows, pick, navigate } = mount({ candidates: CANDIDATES, activeIndex: 0 });
+    const browse = rows()[0].querySelector<HTMLButtonElement>('[data-testid="harness-at-file-picker-browse-0"]')!;
+    expect(browse.getAttribute('tabindex')).toBe('-1');
+
+    rows()[0].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    rows()[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    vi.advanceTimersByTime(200);
+    expect(pick).not.toHaveBeenCalled();
+
+    browse.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    browse.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    vi.advanceTimersByTime(200);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(pick).not.toHaveBeenCalled();
+  });
 });

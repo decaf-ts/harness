@@ -28,9 +28,11 @@ intents; `pickActive` emits `pick` for the active row and `navigateActive` emits
 for directory rows. A folder row ends with a Browse folder button (accessible name `Browse folder
 {name}` / `Explorar pasta {name}`, title in the same text) that stops the row click and emits
 `navigate`; the highlighted folder row shows the `Browse folder` hint and the `Tab` keycap. There
-is no double click: a single click (or Enter) attaches the folder as before, Tab on a highlighted
-folder enters it, Tab on a file accepts it, Shift+Tab dismisses and ArrowRight still enters the
-folder.
+is no double click: a single click (or Enter) attaches the folder as before, and repeated clicks
+with `event.detail > 1` on a row or Browse are ignored so a second tap never hits the row that
+moved under the pointer. Browse carries `tabindex="-1"` so it is not a Tab stop inside the
+`role="option"` row. Tab on a highlighted folder enters it, Tab on a file accepts it, Shift+Tab
+dismisses and ArrowRight still enters the folder.
 
 ## Contracts
 

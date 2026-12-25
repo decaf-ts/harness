@@ -227,7 +227,10 @@ on its chip) opens it in the Files tab through the file opener registered on
 controlled `value` (reload or conversation switch) gets its colours and chips back once the
 session index loads: `DcfHarnessChatAtFileController` loads the index when the draft has an `@`
 token. The chip adds nothing to the sent message; the text keeps `@path`. Picking and removing
-record undo steps in the composer.
+record undo steps in the composer. Paths with whitespace or `@` (which `@path` tokens cannot
+carry) are left out of the `@` menu, matching the Files tab `canMentionPath` rule. The picker
+host spans the chat column (`w-full max-w-[var(--dcf-chat-width,768px)]`) so Browse stays
+reachable at 390 px.
 
 ## Slash-command plane
 

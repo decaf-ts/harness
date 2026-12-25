@@ -43,7 +43,7 @@
           [attr.data-kind]="candidate.kind"
           [attr.title]="candidate.description || candidate.relative"
           (mousedown)="$event.preventDefault()"
-          (click)="choose(candidate)"
+          (click)="rowClicked($event, candidate)"
         >
           <ngx-decaf-icon
             [class]="theme.icon"
@@ -62,6 +62,7 @@
                 [class]="theme.drill"
                 [attr.aria-label]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
                 [attr.title]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
+                tabindex="-1"
                 [attr.data-testid]="'harness-at-file-picker-browse-' + index"
                 (mousedown)="$event.preventDefault(); $event.stopPropagation()"
                 (click)="browse(candidate, $event)"

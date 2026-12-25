@@ -169,4 +169,67 @@ describe('DcfHarnessChatAtFileController', () => {
     const chips = Array.from(chat.root().querySelectorAll<HTMLElement>('[data-testid="composer-chips"] ngx-decaf-harness-chat-reference-chip'));
     expect(chips).toHaveLength(1);
   });
+
+  it('widths the picker to the chat column and exposes the active option to the textarea', async () => {
+    chat.type('@');
+    await chat.flush();
+    await chat.flush();
+    const host = chat.root().querySelector('ngx-decaf-harness-chat-at-file-picker') as HTMLElement;
+    expect(host.className).toContain('w-full');
+    expect(host.className).toContain('max-w-[var(--dcf-chat-width,768px)]');
+    const listbox = chat.root().querySelector('[role="listbox"]') as HTMLElement;
+    const active = chat.root().querySelector('[role="option"][aria-selected="true"]') as HTMLElement;
+    const textarea = chat.textarea();
+    expect(textarea.getAttribute('aria-controls')).toBe(listbox.id);
+    expect(textarea.getAttribute('aria-expanded')).toBe('true');
+    expect(textarea.getAttribute('aria-activedescendant')).toBe(active.id);
+  });
+
+  it('leaves paths with spaces out of the menu and consumes Tab while the index loads', async () => {
+    chat.host.loadFileIndex.mockResolvedValue({
+      files: [
+        { relative: 'my docs', kind: 'dir', name: 'my docs' },
+        { relative: 'a.ts', kind: 'file', name: 'a.ts' },
+      ],
+      truncated: false,
+    });
+    chat.type('@');
+    await chat.flush();
+    await chat.flush();
+    const rows = Array.from(chat.root().querySelectorAll('[role="option"]')).map((row) => row.textContent?.trim());
+    expect(rows.join(' ')).not.toContain('my docs');
+    expect(rows.join(' ')).toContain('a.ts');
+
+    chat.destroy();
+    let resolveIndex: (value: { files: never[]; truncated: boolean }) => void = () => undefined;
+    chat = await setupChat({
+      fn: vi.fn,
+      host: (host) => {
+        host.loadFileSettings.mockResolvedValue({ enabled: true });
+        host.loadFileIndex.mockReturnValue(new Promise((resolve) => { resolveIndex = resolve; }));
+      },
+    });
+    chat.type('@');
+    await chat.flush();
+    const textarea = chat.textarea();
+    textarea.focus();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    textarea.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    resolveIndex({ files: [], truncated: false });
+    await chat.flush();
+  });
+
+  it('clears the active @ token when the picker is dismissed, so arrows and Enter work again', async () => {
+    chat.type('@');
+    await chat.flush();
+    await chat.flush();
+    chat.textarea().dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    await chat.flush();
+    expect(chat.root().querySelector('[data-testid="harness-at-file-picker"]')).toBeNull();
+    expect(chat.textarea().getAttribute('aria-activedescendant')).toBeNull();
+    chat.key('Enter');
+    await chat.flush();
+    expect(chat.host.sendMessage).toHaveBeenCalledWith('@', [], false);
+  });
 });

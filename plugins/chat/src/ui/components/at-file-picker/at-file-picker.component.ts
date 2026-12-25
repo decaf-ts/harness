@@ -49,7 +49,7 @@ export interface HarnessAtFileCandidate {
  * @description `@` workspace path picker (`ngx-decaf-harness-chat-at-file-picker`).
  * @summary Presentational panel mounted above the workspace composer while an `@` query is
  * active. Rows render a library folder/file icon and the candidate name; folders and files are
- * already ordered by the host's dsh-compatible ranking. A folder row ends with a Browse folder
+ * already ordered by the host's workspace path ranking. A folder row ends with a Browse folder
  * button that enters it without picking the row; the highlighted folder row also shows the Tab
  * hint. The component owns no I/O and emits `pick`, `navigate` (folders) and `dismiss`.
  * @class DcfHarnessChatAtFilePickerComponent
@@ -114,9 +114,9 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
   /** Whether the panel is playing its leave animation before emitting `pick` or `dismiss`. */
   protected readonly leaving = signal(false);
   /** Per-instance id of the listbox element. */
-  protected readonly listId = computed(() => `${this.uid()}-listbox`);
+  readonly listId = computed(() => `${this.uid()}-listbox`);
   /** Per-instance id of the active option, or `null` when none is active. */
-  protected readonly activeOptionId = computed(() => {
+  readonly activeOptionId = computed(() => {
     const index = this.safeActiveIndex();
     return index < 0 ? null : this.optionId(index);
   });
@@ -166,6 +166,17 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
   }
 
   /**
+   * @description Accept a row on a single click; repeated clicks of a double click are ignored.
+   * @param {MouseEvent} event - the row click event.
+   * @param {HarnessAtFileCandidate} candidate - the selected row.
+   * @returns {void}
+   */
+  rowClicked(event: MouseEvent, candidate: HarnessAtFileCandidate): void {
+    if (event.detail > 1) return;
+    this.choose(candidate);
+  }
+
+  /**
    * @description Dismiss the picker after the panel's leave animation.
    * @returns {void}
    */
@@ -193,6 +204,7 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
   browse(candidate: HarnessAtFileCandidate, event: Event): void {
     event.preventDefault();
     event.stopPropagation();
+    if ((event as MouseEvent).detail > 1) return;
     this.navigateCandidate(candidate);
   }
 
