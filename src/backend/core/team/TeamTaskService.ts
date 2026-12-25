@@ -737,20 +737,24 @@ export class TeamTaskService extends Service {
   ): Promise<TeamTaskView> {
     await this.ensureReady();
     if (teamId !== undefined) {
-      let task: TeamTask;
+      let task: TeamTask | undefined;
       try {
-        task = await this.tasks!.read(
-          taskStorageKey(teamId, taskId),
-          ...args
-        );
-      } catch (error: unknown) {
-        if (error instanceof NotFoundError) {
-          throw new TeamError(
-            `team task "${taskId}" not found`,
-            "TEAM_TASK_NOT_FOUND"
-          );
+        for (const key of [taskStorageKey(teamId, taskId), taskId]) {
+          try {
+            task = await this.tasks!.read(key, ...args);
+            break;
+          } catch (error: unknown) {
+            if (!(error instanceof NotFoundError)) throw error;
+          }
         }
+      } catch (error: unknown) {
         throw asHarnessError(error, `Failed to read team task "${taskId}"`);
+      }
+      if (task === undefined) {
+        throw new TeamError(
+          `team task "${taskId}" not found`,
+          "TEAM_TASK_NOT_FOUND"
+        );
       }
       const snapshot = toSnapshot(task);
       const tasks = await this.loadTasks(snapshot.teamId, ...args);
@@ -813,8 +817,9 @@ export class TeamTaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TeamTaskSnapshot> {
     try {
+      const storageKey = await this.existingStorageKey(snapshot, ...args);
       const updated = await this.tasks!.update(
-        fromSnapshot(snapshot),
+        fromSnapshot(snapshot, storageKey),
         ...args
       );
       return toSnapshot(updated);
@@ -825,6 +830,31 @@ export class TeamTaskService extends Service {
         "TeamUpdateError"
       );
     }
+  }
+
+  /**
+   * @description Finds the key a task row was persisted with
+   * @summary New rows use the team-scoped key; rows written before team
+   * scoping keep their raw task id, so updates try the composite key and then
+   * the raw id.
+   * @param {TeamTaskSnapshot} snapshot - task snapshot with its team-local id.
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @return {Promise<string>} the storage key to update the row under.
+   */
+  private async existingStorageKey(
+    snapshot: TeamTaskSnapshot,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    const composite = taskStorageKey(snapshot.teamId, snapshot.id);
+    for (const candidate of [composite, snapshot.id]) {
+      try {
+        await this.tasks!.read(candidate, ...args);
+        return candidate;
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+    }
+    return composite;
   }
 
   private async recordChange(

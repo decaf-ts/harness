@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { Adapter } from "@decaf-ts/core";
+import { Adapter, ModelService, Repository } from "@decaf-ts/core";
+import { TeamTask } from "../../../../src/backend/core/team/models";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   TEAM_TASK_CHANGE_CHANNEL,
@@ -315,6 +316,57 @@ describe("agent team task DAG (unit)", () => {
       actorId: "tester",
     });
     expect((await wait).teamId).toBe("team-b");
+  });
+
+  it("claims and updates a task saved under the old raw-id key", async () => {
+    Repository.forModel(TeamTask, alias);
+    Adapter.setCurrent(alias);
+    const raw = new TeamTask({
+      id: "old-1",
+      teamId: "team-old",
+      revision: 1,
+      subject: "Old task",
+      description: "saved before team-scoped keys",
+      status: "pending",
+      blockedBy: [],
+      writeScopes: [],
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await ModelService.forModel<TeamTask, ModelService<TeamTask>>(
+      TeamTask
+    ).create(raw);
+
+    expect((await teams.listTasks("team-old")).map((task) => task.id)).toEqual(
+      ["old-1"]
+    );
+    expect((await teams.getTask("team-old", "old-1")).subject).toBe("Old task");
+    const claimed = await teams.updateTask({
+      teamId: "team-old",
+      taskId: "old-1",
+      expectedRevision: 1,
+      action: "claim",
+      actorId: "tester",
+    });
+    expect(claimed.id).toBe("old-1");
+    expect(claimed.status).toBe("in_progress");
+    const edited = await teams.updateTask({
+      teamId: "team-old",
+      taskId: "old-1",
+      expectedRevision: 2,
+      action: "edit",
+      actorId: "tester",
+      subject: "Renamed task",
+    });
+    expect(edited.subject).toBe("Renamed task");
+    expect(
+      (
+        await teams.waitForChange("old-1", {
+          teamId: "team-old",
+          afterRevision: 2,
+        })
+      ).id
+    ).toBe("old-1");
   });
 
   it("adopts the flavour of an existing adapter alias when no adapter kind is named", async () => {

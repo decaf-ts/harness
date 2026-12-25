@@ -133,10 +133,13 @@ export function toSnapshot(task: TeamTask): TeamTaskSnapshot {
   return snapshot;
 }
 
-export function fromSnapshot(snapshot: TeamTaskSnapshot): TeamTask {
+export function fromSnapshot(
+  snapshot: TeamTaskSnapshot,
+  storageKey: string = taskStorageKey(snapshot.teamId, snapshot.id)
+): TeamTask {
   return new TeamTask({
     ...snapshot,
-    id: taskStorageKey(snapshot.teamId, snapshot.id),
+    id: storageKey,
   } as ModelArg<TeamTask>);
 }
 
