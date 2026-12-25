@@ -77,6 +77,7 @@ const KEY_CAPABILITIES: Readonly<
   secrets: ["services"],
   installer: ["services"],
   gpu: ["services"],
+  commandEnvironment: ["services"],
   llm: ["llm", "services"],
   llmCore: ["llm"],
   plugins: ["services"],

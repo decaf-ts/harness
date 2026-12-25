@@ -1,4 +1,5 @@
 import { Service } from "@decaf-ts/core";
+import type { TerminalEnvironmentBuilder } from "../../shared/contracts";
 import type { TerminalKind } from "../../shared/live";
 
 /** Terminal type passed to every spawned shell. */
@@ -6,19 +7,6 @@ export const TERMINAL_ENV_TERM = "xterm-256color";
 
 /** Colour capability advertised to every spawned shell. */
 export const TERMINAL_ENV_COLORTERM = "truecolor";
-
-/**
- * @description Builder of a command environment from the core allowlist
- * @summary Structural type of the host's `@decaf-ts/harness/llm`
- * `childEnvironment` function, received through the bundle context.
- * @typedef {function} ChildEnvironmentBuilder
- * @category Plugins
- * @memberOf module:harness-terminal
- */
-export type ChildEnvironmentBuilder = (
-  overrides?: NodeJS.ProcessEnv,
-  options?: { source?: NodeJS.ProcessEnv; allowlist?: readonly string[] }
-) => NodeJS.ProcessEnv;
 
 /**
  * @description Explicit variables handed to the builder of an agent terminal
@@ -114,7 +102,7 @@ export function credentialVariableNames(env: NodeJS.ProcessEnv): Set<string> | u
 /**
  * @description Build the environment handed to a terminal program
  * @summary A terminal of the agent uses the host's core builder
- * (`childEnvironment` of `@decaf-ts/harness/llm`, passed as `childEnvironment`), so only the core
+ * (`BundleContext.commandEnvironment`, passed as `childEnvironment`), so only the core
  * allowlist and the explicit entries cross; `TERM=xterm-256color` and `COLORTERM=truecolor` are
  * forced and the overrides are applied last. Without the builder wired an agent terminal gets no
  * source variable at all, only those explicit entries. A terminal of the user keeps the scrub of
@@ -124,7 +112,7 @@ export function credentialVariableNames(env: NodeJS.ProcessEnv): Set<string> | u
  * @param {NodeJS.ProcessEnv} [source] - source environment; defaults to `process.env`.
  * @param {NodeJS.ProcessEnv} [overrides] - extra variables applied after scrubbing.
  * @param {TerminalKind} [kind] - whose terminal; the agent's by default.
- * @param {ChildEnvironmentBuilder} [childEnvironment] - the core builder for an agent terminal.
+ * @param {TerminalEnvironmentBuilder} [childEnvironment] - the core builder for an agent terminal.
  * @returns {NodeJS.ProcessEnv} the terminal environment.
  * @function buildTerminalEnvironment
  * @category Plugins
@@ -134,7 +122,7 @@ export function buildTerminalEnvironment(
   source: NodeJS.ProcessEnv = process.env,
   overrides: NodeJS.ProcessEnv = {},
   kind: TerminalKind = "agent",
-  childEnvironment?: ChildEnvironmentBuilder
+  childEnvironment?: TerminalEnvironmentBuilder
 ): NodeJS.ProcessEnv {
   if (kind === "agent") {
     const explicit = terminalEnvironmentOverrides(overrides);

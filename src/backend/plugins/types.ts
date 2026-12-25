@@ -15,6 +15,7 @@ import type { EventBus } from "../core/events/EventBus";
 import type { LlmProviderContribution } from "../../shared/llm/decorators";
 import type { ExternalInstaller } from "../core/externals/types";
 import type { GpuDrivers } from "../core/gpu/types";
+import type { CommandEnvironment } from "../core/tools/childEnvironment";
 import type { ProviderSecretStoreLike } from "../core/credentials/types";
 import type { LlmSelector } from "../core/llm/LlmSelector";
 import type { LlmCore } from "../core/llm/public";
@@ -152,6 +153,11 @@ export interface BundleContext extends HarnessServerSurface {
   readonly installer?: ExternalInstaller;
   /** The graphics card drivers, for a plugin or model that needs the GPU. */
   readonly gpu?: GpuDrivers;
+  /**
+   * The one builder of the environment of a command (capability `services`): a
+   * built plugin cannot import it by value. It gives no access to the LLM core.
+   */
+  readonly commandEnvironment?: CommandEnvironment;
   readonly plugin: InstalledPlugin;
   /** Live plugin loader, when the harness booted with plugin management. */
   readonly plugins?: PluginLoaderService;

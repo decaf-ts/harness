@@ -102,7 +102,7 @@ SAA-2194): nothing here imports or reads it at runtime.
   no copy. Only an agent terminal gets the variables of its session, and `handleData` scrubs the secrets of
   the family of the session before the transcript and the stream.
 - An agent shell (from `terminal_create`) uses the host's core builder
-  (`BundleContext.llmCore.childEnvironment`, from `@decaf-ts/harness/llm`): only the core allowlist,
+  (`BundleContext.commandEnvironment.childEnvironment`, capability `services`): only the core allowlist,
   `TERM=xterm-256color`, `COLORTERM=truecolor` and the explicit secret answers of its session cross
   (without the builder wired it fails closed and gets no server variable). A user shell keeps the
   plugin filter: none of the harness's own variables or the model providers' keys, while the user's

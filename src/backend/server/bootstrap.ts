@@ -51,6 +51,7 @@ import {
 } from "node:path";
 import { lstatSync, realpathSync } from "node:fs";
 import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { commandEnvironment } from "../core/tools/childEnvironment";
 import { isPathInside } from "../core/tools/FileSystemService";
 import { resolve as resolvePath } from "node:path";
 import { homedir } from "node:os";
@@ -1865,6 +1866,7 @@ export async function bootstrapHarnessServer(
       secrets: secretStore,
       installer,
       gpu,
+      commandEnvironment,
       plugins: loader,
       pluginWatcher,
       contributions,
@@ -1964,6 +1966,7 @@ export async function bootstrapHarnessServer(
       "llmCore",
       "installer",
       "gpu",
+      "commandEnvironment",
       "plugins",
       "contributions",
       "pluginHttp",

@@ -147,6 +147,22 @@ export interface TerminalInstalledPlugin {
 }
 
 /**
+ * @description Builder of a command environment from the core allowlist
+ * @summary Structural type of `childEnvironment` of the host, received in
+ * `BundleContext.commandEnvironment`.
+ * @typedef {function} TerminalEnvironmentBuilder
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export type TerminalEnvironmentBuilder = (
+  overrides?: Record<string, string | undefined>,
+  options?: {
+    source?: Record<string, string | undefined>;
+    allowlist?: readonly string[];
+  }
+) => Record<string, string | undefined>;
+
+/**
  * @description Runtime handed to a terminal bundle registration
  * @summary Mirrors the subset of the harness `BundleContext` the terminal
  * plugin uses. Every registration must return a disposer and be pushed through
@@ -166,11 +182,10 @@ export interface TerminalBundleContext {
   readonly tools: TerminalToolRegistry;
   /** The installed plugin being registered. */
   readonly plugin: TerminalInstalledPlugin;
-  /**
-   * The host's `@decaf-ts/harness/llm` module, when the loader wired it; its `childEnvironment`
-   * builds the environment of an agent terminal.
-   */
-  readonly llmCore?: unknown;
+  /** The host's builder of a command environment, used for an agent terminal (capability `services`). */
+  readonly commandEnvironment?: {
+    readonly childEnvironment: TerminalEnvironmentBuilder;
+  };
   /**
    * @param {any} model - persisted model class to register with the adapter.
    * @returns {function(): void} disposer that unregisters the model.

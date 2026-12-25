@@ -294,6 +294,7 @@ sanitized the same way and truncated to 500 characters.
 | `secrets` | Encrypted provider-credential store (`ProviderSecretStoreLike`: `store`, `retrieve`, `exists`, `delete`), gated by the `services` capability; lets a plugin provision, rotate, or delete provider API keys without receiving stored values back. |
 | `installer` | Optional installer (`ExternalInstaller`), gated by the `services` capability: fixed plans registered in code and started by id, into `<harness home>/externals`. |
 | `gpu` | Optional graphics card drivers (`GpuDrivers`), gated by the `services` capability: `card()`, and `attach(consumer)` to install the CUDA/Vulkan packs the consumer declares, with load check and fallback. |
+| `commandEnvironment` | Optional builders of the environment of a command (`CommandEnvironment`), gated by the `services` capability: `childEnvironment(entries)` for Node's `spawn` and a PTY, `isolatedEnvironment(childEnvironment(entries))` for a packaged runner that spreads what it receives over `process.env`. |
 | `plugins` | optional live `PluginLoaderService`. |
 | `plugin` | `InstalledPlugin` identity. |
 | `pluginId` / `apiVersion` | manifest identity and negotiated API version. |

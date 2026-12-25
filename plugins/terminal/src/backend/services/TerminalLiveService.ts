@@ -8,7 +8,10 @@ import {
 } from "@decaf-ts/core";
 import { PtySessionService } from "@decaf-ts/integrations";
 import { TerminalEnvironment } from "../config";
-import type { TerminalSessionSecrets } from "../../shared/contracts";
+import type {
+  TerminalEnvironmentBuilder,
+  TerminalSessionSecrets,
+} from "../../shared/contracts";
 import { TERMINAL_LIVE_LIMITS, isBottomTerminal } from "../../shared/live";
 import type {
   TerminalAttachRequest,
@@ -40,7 +43,6 @@ import {
 import {
   buildTerminalEnvironment,
   terminalEnvironmentOverrides,
-  type ChildEnvironmentBuilder,
 } from "../pty/environment";
 import { trimTranscript } from "../pty/transcript";
 import {
@@ -293,11 +295,11 @@ export interface TerminalLiveServiceOptions {
   stallBytes?: number;
   /**
    * Core builder of a command environment, received from the host's
-   * `BundleContext.llmCore`; every agent terminal gets the core allowlist and
+   * `BundleContext.commandEnvironment`; every agent terminal gets the core allowlist and
    * its session secrets through it. Without it an agent terminal gets no
    * server variable.
    */
-  childEnvironment?: ChildEnvironmentBuilder;
+  childEnvironment?: TerminalEnvironmentBuilder;
 }
 
 /** A page whose stream moves nothing for this long is dropped. */

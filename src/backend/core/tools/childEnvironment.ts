@@ -146,3 +146,28 @@ export function isolatedEnvironment(
   applyOverrides(result, given, foldCase);
   return result;
 }
+
+/**
+ * @description The builders a plugin receives to start a command
+ * @summary Given as `BundleContext.commandEnvironment`: a built plugin cannot
+ * import core by value, and a second copy of the allowlist would drift from
+ * this one. It carries the two builders and nothing else.
+ * @interface CommandEnvironment
+ * @category Tools
+ */
+export interface CommandEnvironment {
+  /** For Node's `spawn` and for a PTY: {@link childEnvironment}. */
+  readonly childEnvironment: typeof childEnvironment;
+  /** For a runner that spreads what it receives over `process.env`: {@link isolatedEnvironment}. */
+  readonly isolatedEnvironment: typeof isolatedEnvironment;
+}
+
+/**
+ * @description The one {@link CommandEnvironment} handed to every plugin
+ * @const commandEnvironment
+ * @category Tools
+ */
+export const commandEnvironment: CommandEnvironment = Object.freeze({
+  childEnvironment,
+  isolatedEnvironment,
+});
