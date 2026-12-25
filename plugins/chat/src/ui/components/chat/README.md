@@ -16,6 +16,8 @@ application provides with `provideHarnessChat`.
 | `loadFileSettings` | `null` keeps the `@` search closed |
 | `loadFileIndex` | the files of a session, or of the default place without an id |
 | `openProviders` | the link of the missing-provider message and of the model selector |
+| `goal` | the open conversation's goal with its activation, or `null` |
+| `editGoal`, `pauseGoal`, `resumeGoal`, `clearGoal` | the goal strip's verbs; each rejects with the server reason on failure |
 | `draftChanged` (optional) | called on every user or composer change of the open draft (including cleared/sent as empty), so the page can keep its text across reloads |
 
 ## Places for the page
@@ -39,6 +41,17 @@ reach the matching `ng-content` when the condition flips. Put the condition insi
 wrapper.
 
 The host element is `display: contents`: the section fills the container of the page, which gives it its height.
+
+## Goal strip
+
+Above the composer stack (and above the new-conversation strip) the chat draws
+`ngx-decaf-harness-chat-goal-bar` (`../goal-bar/README.md`) with `host.goal()` and the host's four goal
+verbs. It shows nothing while loading, absent, complete or just cleared; otherwise it shows the phase
+label (`Ongoing Goal`, `Inactive Goal`, `Paused Goal`, `Blocked Goal`), the truncated objective and the
+edit, clear and pause/resume actions. It owns the inline edit draft and error, single-flights actions and
+hides the cleared goal until the new projection arrives. The message box, the new-conversation row and
+the waiting messages keep their layout: the strip is a sibling above `theme.composerStack` inside the
+composer column.
 
 ## Parts
 

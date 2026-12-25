@@ -59,6 +59,7 @@ import { DcfHarnessChatThinkingMessageComponent } from "../thinking-message/thin
 import { DcfHarnessChatCommandClaimChipComponent } from "../command-claim-chip/command-claim-chip.component";
 import { DcfHarnessChatCommandPopupSelectComponent } from "../command-popup-select/command-popup-select.component";
 import { DcfHarnessChatFeedbackDialogComponent } from "../feedback-dialog/feedback-dialog.component";
+import { DcfHarnessChatGoalBarComponent } from "../goal-bar/goal-bar.component";
 import { TerminalApprovalComponent, TerminalQuestionComponent } from "@decaf-ts/for-angular/terminal";
 import type {
   TerminalApprovalDecision,
@@ -154,6 +155,7 @@ function loadWidth(): number | null {
     DcfHarnessChatReferenceChipComponent,
     DcfHarnessChatCommandPopupSelectComponent,
     DcfHarnessChatFeedbackDialogComponent,
+    DcfHarnessChatGoalBarComponent,
     DcfHarnessChatRewindDialogComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
@@ -248,6 +250,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Oldest pending terminal approval interaction of the active session, or `null`. */
   protected readonly pendingApproval = computed(() => this.host().pendingApproval());
+  /** Goal strip verbs bound to the page, stable for the goal strip inputs. */
+  protected readonly goalEdit = (objective: string): Promise<unknown> => this.host().editGoal(objective);
+  protected readonly goalPause = (): Promise<unknown> => this.host().pauseGoal();
+  protected readonly goalResume = (): Promise<unknown> => this.host().resumeGoal();
+  protected readonly goalClear = (): Promise<unknown> => this.host().clearGoal();
   /** A click on Allow or Deny decides: the Confirm button of the library card is not shown. */
   protected readonly approvalCardTheme = { actions: "hidden" };
   /** Whether a decision is on its way; a second click must not answer twice. */

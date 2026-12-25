@@ -3,8 +3,19 @@
 `ngx-decaf-harness-workspaces-chat` is the chat region of the Workspace page: it places
 `ngx-decaf-harness-chat` (`plugins/chat`, see its README) and binds it to the workspace. It builds the
 `HarnessChatHost` from `WorkspaceService`, the workspace API and the router, starts the page data load,
-and projects the approval selector and the microphone seat at the end of the composer and the footer
+binds the goal strip to `WorkspaceService.goal` and its edit, pause, resume and clear verbs, and projects
+the approval selector and the microphone seat at the end of the composer and the footer
 below it. Its host element keeps its default display, as before the split.
+
+## Goal strip
+
+`WorkspaceService.goal` is the open conversation's goal with its process-local activation, or `null`, and
+never another conversation's goal. It is read from `GET /sessions/:id/goal` on session open, after a
+command transcript refresh, on a live `goal/change` or `turn/end` frame, when a turn ends and on the
+quiet approval poll (`1.5 s`); no new connection opens. Edit, pause, resume and clear call the
+compare-and-set goal routes with the shown goal's id and revision, update the signal from the answer and
+re-read the goal after a rejection. The strip itself is the chat plugin's
+`ngx-decaf-harness-chat-goal-bar`; the Workspace page only supplies the signals and verbs.
 
 ## New conversation row
 

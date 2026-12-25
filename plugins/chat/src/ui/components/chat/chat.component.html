@@ -277,6 +277,13 @@
         <ngx-decaf-button type="submit" size="small">{{ 'harness.workspace.approval.' + secret + '_save' | translate }}</ngx-decaf-button>
       </form>
     }
+    <ngx-decaf-harness-chat-goal-bar
+      [goal]="host().goal()"
+      [onEdit]="goalEdit"
+      [onPause]="goalPause"
+      [onResume]="goalResume"
+      [onClear]="goalClear"
+    />
     <div [class]="theme.composerStack">
       <div [class]="theme.composerStrip" data-testid="workspace-composer-strip" [class.hidden]="!conversationEmpty()">
         <ng-content select="[chatComposerHeader]" />

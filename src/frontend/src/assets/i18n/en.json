@@ -1,4 +1,23 @@
 {
+  "goal": {
+    "phase": {
+      "active": "Ongoing Goal",
+      "active.disarmed": "Inactive Goal",
+      "paused": "Paused Goal",
+      "blocked": "Blocked Goal"
+    },
+    "objective": {
+      "aria": "Goal objective"
+    },
+    "action": {
+      "save": "Save goal",
+      "cancel": "Cancel edit",
+      "pause": "Pause goal",
+      "resume": "Resume goal",
+      "edit": "Edit goal",
+      "clear": "Clear goal"
+    }
+  },
   "rewind": {
     "action": "Retract this message",
     "actionDescription": "Forks the conversation before this message and archives the source session",

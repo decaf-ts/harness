@@ -7,6 +7,7 @@
 import type { Signal } from "@angular/core";
 import type { TerminalInteractionSnapshot, TerminalQuestionResult } from "@decaf-ts/for-angular/terminal";
 import type { SessionTurnProjection } from "@decaf-ts/harness/shared";
+import type { GoalView } from "@decaf-ts/harness/shared";
 import type { HarnessFilesSettings, HarnessWorkspaceIndex, WorkspaceApprovalMode, WorkspaceComposerDraft } from "@harness/ui";
 import type { AgentChatModel, AgentChatModelFavorite, AgentChatStagedAttachment } from "../../../shared/types";
 
@@ -43,6 +44,8 @@ export interface HarnessChatHost {
   readonly queued: Signal<readonly { readonly id: string; readonly text: string }[]>;
   /** Turns of the session with their usage. */
   readonly turns: Signal<SessionTurnProjection[]>;
+  /** Goal of the open conversation with its activation, or `null`. */
+  readonly goal: Signal<GoalView | null>;
   readonly approvalMode: Signal<WorkspaceApprovalMode | "read-only">;
   /** Oldest pending approval of the session, or `null`. */
   readonly pendingApproval: Signal<TerminalInteractionSnapshot | null>;
@@ -79,6 +82,14 @@ export interface HarnessChatHost {
   answerQuestion(id: string, answer: TerminalQuestionResult | null): Promise<void>;
   rollbackToMessage(sessionId: string, messageId: string): Promise<unknown>;
   forkFromMessage(sessionId: string, messageId: string): Promise<unknown>;
+  /** Replaces the active goal's objective. */
+  editGoal(objective: string): Promise<void>;
+  /** Pauses the active goal. */
+  pauseGoal(): Promise<void>;
+  /** Resumes the active goal. */
+  resumeGoal(): Promise<void>;
+  /** Clears the active goal. */
+  clearGoal(): Promise<void>;
   refreshCommandTranscript(sessionId?: string | null): Promise<void>;
   /** Settings of the `@path` mentions, or `null` when the page offers no file search. */
   loadFileSettings(): Promise<HarnessFilesSettings | null>;

@@ -2,8 +2,9 @@
  * @module harness-workspaces/ui/components/chat
  * @description Chat of the Workspace page: the chat of the chat plugin bound to the workspace.
  * @summary Builds the {@link HarnessChatHost} from {@link WorkspaceService}, the workspace API and the router,
- * starts the page data load, and projects what belongs to the page: the approval selector and the microphone
- * seat at the end of the composer, and the footer with the folder, the branch seat and the counters.
+ * starts the page data load, binds the goal strip to the page's goal verbs, and projects what belongs
+ * to the page: the approval selector and the microphone seat at the end of the composer, and the footer
+ * with the folder, the branch seat and the counters.
  * @class DcfHarnessWorkspacesChatComponent
  * @memberOf module:harness-workspaces/ui/components/chat
  */
@@ -126,6 +127,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     noProvider: computed(() => this.page.noProvider()),
     queued: computed(() => this.page.queued()),
     turns: computed(() => this.page.turns()),
+    goal: computed(() => this.page.goal?.() ?? null),
     approvalMode: computed(() => this.page.approvalMode()),
     pendingApproval: computed(() => this.page.pendingApproval()),
     pendingQuestion: computed(() => this.page.pendingQuestion()),
@@ -147,6 +149,10 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     answerQuestion: (id, answer) => this.page.answerQuestion(id, answer),
     rollbackToMessage: (sessionId, messageId) => this.page.rollbackToMessage(sessionId, messageId),
     forkFromMessage: (sessionId, messageId) => this.page.forkFromMessage(sessionId, messageId),
+    editGoal: (objective) => this.page.editGoal(objective),
+    pauseGoal: () => this.page.pauseGoal(),
+    resumeGoal: () => this.page.resumeGoal(),
+    clearGoal: () => this.page.clearGoal(),
     refreshCommandTranscript: (sessionId) => this.page.refreshCommandTranscript(sessionId),
     loadFileSettings: async () =>
       (await this.api.isPluginEnabled("files")) ? this.api.filesSettings({ quiet: true }).catch(() => null) : null,

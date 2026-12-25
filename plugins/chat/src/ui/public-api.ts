@@ -24,6 +24,8 @@ export * from "./components/context-meter/theme";
 export * from "./components/conversation/conversation.component";
 export * from "./components/conversation/theme";
 export * from "./components/feedback-dialog/feedback-dialog.component";
+export * from "./components/goal-bar/goal-bar.component";
+export * from "./components/goal-bar/theme";
 export * from "./components/feedback-dialog/theme";
 export * from "./components/greeting/greeting.component";
 export * from "./components/greeting/theme";

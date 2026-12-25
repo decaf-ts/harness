@@ -154,6 +154,44 @@ describe('DcfHarnessChatComponent with any host', () => {
     expect(chat.host.sendMessage).toHaveBeenCalledWith('hello', [], false);
   });
 
+  it('draws the page goal above the composer and delegates its verbs', async () => {
+    expect(root().querySelector('[data-testid="workspace-goal-bar"]')).toBeNull();
+    chat.host.goal.set({
+      id: 'g1',
+      revision: 1,
+      objective: 'Ship the redesign',
+      phase: 'active',
+      maxGoalRounds: 4,
+      roundsStarted: 0,
+      createdAt: 1,
+      updatedAt: 1,
+      activation: 'armed',
+    });
+    await chat.flush();
+    const bar = root().querySelector('[data-testid="workspace-goal-bar"]')!;
+    const composer = root().querySelector('[data-testid="workspace-composer-card"]')!;
+    expect(bar.textContent).toContain('Ongoing Goal');
+    expect(bar.textContent).toContain('Ship the redesign');
+    expect(bar.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const button = (name: string) =>
+      [...bar.querySelectorAll('button')].find((entry) => entry.getAttribute('aria-label') === name);
+    button('Pause goal')!.click();
+    await chat.flush();
+    expect(chat.host.pauseGoal).toHaveBeenCalledTimes(1);
+    button('Edit goal')!.click();
+    await chat.flush();
+    const editor = root().querySelector<HTMLTextAreaElement>('ngx-decaf-harness-chat-goal-bar ngx-decaf-text-area textarea')!;
+    editor.value = 'Ship v2';
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    await chat.flush();
+    button('Save goal')!.click();
+    await chat.flush();
+    expect(chat.host.editGoal).toHaveBeenCalledWith('Ship v2');
+    button('Clear goal')!.click();
+    await chat.flush();
+    expect(chat.host.clearGoal).toHaveBeenCalledTimes(1);
+  });
+
   it('draws a queued mention as the same coloured link and opens its file', async () => {
     const insert = TestBed.inject(DcfHarnessComposerInsertService);
     const open = vi.fn();

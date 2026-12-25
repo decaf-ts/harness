@@ -1,4 +1,23 @@
 {
+  "goal": {
+    "phase": {
+      "active": "Meta contínua",
+      "active.disarmed": "Meta inativa",
+      "paused": "Meta pausada",
+      "blocked": "Meta bloqueada"
+    },
+    "objective": {
+      "aria": "Objetivo da meta"
+    },
+    "action": {
+      "save": "Salvar meta",
+      "cancel": "Cancelar edição",
+      "pause": "Pausar meta",
+      "resume": "Retomar meta",
+      "edit": "Editar meta",
+      "clear": "Limpar meta"
+    }
+  },
   "rewind": {
     "action": "Reverter esta mensagem",
     "actionDescription": "Cria uma bifurcação da conversa antes desta mensagem e arquiva a sessão de origem",
