@@ -221,6 +221,90 @@ describe("one connection, many streams", () => {
     expect(socket.ping).toHaveBeenCalledTimes(4);
   });
 
+  it("ignores frames after the stream and the socket ended", () => {
+    const terminal = links.get("terminal")!;
+    terminal.send("kept");
+    terminal.end();
+    expect(terminal.send("after the end")).toBe(false);
+    terminal.opened();
+    while (socket.pending.length) socket.leave();
+    expect(socket.frames.filter((frame) => frame.t === "item").map((frame) => (frame as { data: unknown }).data)).toEqual([
+      "kept",
+    ]);
+    expect(socket.frames.filter((frame) => frame.t === "end")).toEqual([{ t: "end", id: 1 }]);
+    expect(JSON.stringify(socket.frames)).not.toContain("after the end");
+    connection.close(1000, "done");
+    socket.page({ t: "probe" });
+    expect(socket.frames.some((frame) => frame.t === "alive")).toBe(false);
+  });
+
+  it("cancels a stream while its parameters are still being checked", async () => {
+    let release!: (value: string) => void;
+    const connect = vi.fn();
+    live.register({
+      name: "checking",
+      params: () => new Promise<string>((resolve) => (release = resolve)),
+      connect,
+    });
+    socket.page({ t: "open", id: 5, name: "checking" });
+    await settled();
+    socket.page({ t: "cancel", id: 5 });
+    release("ok");
+    await settled();
+    expect(connect).not.toHaveBeenCalled();
+    expect(socket.frames.some((frame) => "id" in frame && frame.id === 5)).toBe(false);
+  });
+
+  it("keeps a socket whose bytes are still leaving, and lets it go after the grace", () => {
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      links.get("terminal")!.send("x".repeat(LIVE_LIMITS.sendingBytes));
+      socket.leave();
+      for (let n = 0; n < 6; n++) {
+        now += LIVE_LIMITS.heartbeatMs;
+        connection.beat();
+      }
+      expect(socket.terminate).not.toHaveBeenCalled();
+      expect(socket.ping).toHaveBeenCalledTimes(6);
+      now += LIVE_LIMITS.sendingGraceMs;
+      connection.beat();
+      expect(socket.terminate).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("gives a socket whose writes are still waiting the same longer limit", () => {
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      // Smaller than sendingBytes: the frame waits in the socket.
+      links.get("terminal")!.send("x".repeat(LIVE_LIMITS.socketBytes));
+      for (let n = 0; n < 6; n++) {
+        now += LIVE_LIMITS.heartbeatMs;
+        connection.beat();
+      }
+      expect(socket.terminate).not.toHaveBeenCalled();
+      now += LIVE_LIMITS.sendingGraceMs;
+      connection.beat();
+      expect(socket.terminate).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("cuts the stream name it repeats in a refusal", async () => {
+    socket.held = false;
+    const name = "n".repeat(60_000);
+    socket.page({ t: "open", id: 8, name });
+    await settled();
+    const refused = socket.frames.find((frame) => frame.t === "error") as { message: string } | undefined;
+    expect(refused).toBeDefined();
+    expect(refused!.message.length).toBeLessThan(256);
+    expect(refused!.message).toContain("nnn");
+  });
+
   it("a stalled stream is told once, and only when nothing leaves", async () => {
     const stalled = vi.fn();
     vi.useFakeTimers();

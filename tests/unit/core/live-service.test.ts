@@ -30,16 +30,42 @@ describe("registry of the live streams", () => {
   });
 
   it("refuses a name of another class, and a stream without a name", () => {
-    live.register(new Clock());
-    expect(() => live.register(new Other())).toThrow(/already exists/);
-    expect(() => live.register({ ...new Other(), name: "" })).toThrow(/needs a name/);
+    const stop = live.register(new Clock());
+    try {
+      expect(() => live.register(new Other())).toThrow(/already exists/);
+      expect(() => live.register({ ...new Other(), name: "" })).toThrow(/needs a name/);
+    } finally {
+      stop();
+    }
   });
 
   it("a second server of the process takes the name, and the end of the first does not remove it", () => {
     const first = live.register(new Clock());
     const second = new Clock();
-    live.register(second);
+    const stopSecond = live.register(second);
     first();
     expect(live.find("clock")).toBe(second);
+    stopSecond();
+  });
+
+  it("when the second server closes, the first takes the name back", () => {
+    const first = new Clock();
+    const stopFirst = live.register(first);
+    const stopSecond = live.register(new Clock());
+    expect(live.find("clock")).not.toBe(first);
+    stopSecond();
+    expect(live.find("clock")).toBe(first);
+    stopFirst();
+    expect(live.find("clock")).toBeUndefined();
+  });
+
+  it("a disposer removes only its own registration, once", () => {
+    const gone: unknown[] = [];
+    live.onRemoved((stream) => gone.push(stream));
+    const first = new Clock();
+    const stop = live.register(first);
+    stop();
+    stop();
+    expect(gone).toEqual([first]);
   });
 });
