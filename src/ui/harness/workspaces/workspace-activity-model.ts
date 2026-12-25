@@ -303,3 +303,50 @@ export function isActiveArchiveConflict(error: unknown): boolean {
   const status = (error as { status?: unknown } | null)?.status;
   return status === 409;
 }
+
+/**
+ * @description Read the running activity families from an archive refusal
+ * @summary The server answers a plain archive of an active session with a 409
+ * `WORKSPACE_SESSION_ACTIVE` whose body carries `activity` (directly, or under
+ * `details`). Reads that list from an Angular `HttpErrorResponse`, a decoded
+ * body, or a bare `{ activity }` value and normalizes malformed entries away.
+ * @param {unknown} error - the caught archive error.
+ * @return {WorkspaceSessionActivity[] | undefined} the active families, or
+ * `undefined` when the error names no structured activity.
+ * @function archiveActivityFromError
+ * @category Harness UI
+ */
+export function archiveActivityFromError(
+  error: unknown
+): WorkspaceSessionActivity[] | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const record = error as { error?: unknown; activity?: unknown; details?: unknown };
+  const body =
+    record.error && typeof record.error === "object" ? record.error : record;
+  const bodyRecord = body as { activity?: unknown; details?: unknown };
+  const nested =
+    bodyRecord.details && typeof bodyRecord.details === "object"
+      ? (bodyRecord.details as { activity?: unknown }).activity
+      : undefined;
+  const raw = Array.isArray(bodyRecord.activity) ? bodyRecord.activity : nested;
+  if (!Array.isArray(raw)) return undefined;
+  return raw.flatMap((entry): WorkspaceSessionActivity[] => {
+    if (!entry || typeof entry !== "object") return [];
+    const family = entry as { kind?: unknown; items?: unknown };
+    if (typeof family.kind !== "string" || !family.kind.length) return [];
+    const items = Array.isArray(family.items)
+      ? family.items.flatMap((item): { id: string; label?: string }[] => {
+          if (!item || typeof item !== "object") return [];
+          const value = item as { id?: unknown; label?: unknown };
+          if (typeof value.id !== "string" || !value.id.length) return [];
+          return [
+            {
+              id: value.id,
+              ...(typeof value.label === "string" ? { label: value.label } : {}),
+            },
+          ];
+        })
+      : undefined;
+    return [{ kind: family.kind, items }];
+  });
+}

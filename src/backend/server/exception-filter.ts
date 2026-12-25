@@ -4,6 +4,7 @@ import { ModuleRef } from "@nestjs/core";
 import { DecafExceptionFilter } from "@decaf-ts/for-nest";
 import { LoggedEnvironment } from "@decaf-ts/logging";
 import { HierarchyValidationError } from "../core/hierarchy/errors";
+import { WorkspaceError } from "../core/workspace/errors";
 
 /**
  * @description Harness exception filter
@@ -49,6 +50,25 @@ export class HarnessExceptionFilter extends DecafExceptionFilter {
           LoggedEnvironment.env === "production"
             ? exception.name
             : exception.message,
+        timestamp: new Date().toISOString(),
+        path: request.url,
+        method: request.method,
+      });
+      return;
+    }
+    if (exception instanceof WorkspaceError) {
+      const ctx = host.switchToHttp();
+      const response = ctx.getResponse();
+      const request = ctx.getRequest();
+      await this.logError(request, exception);
+      response.status(exception.code).json({
+        status: exception.code,
+        error:
+          LoggedEnvironment.env === "production"
+            ? `[${exception.name}][${exception.code}]`
+            : exception.message,
+        reason: exception.reason,
+        ...(exception.activity ? { activity: exception.activity } : {}),
         timestamp: new Date().toISOString(),
         path: request.url,
         method: request.method,

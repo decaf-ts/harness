@@ -117,8 +117,60 @@
             {{ 'harness.sessionsList.orchestration' | translate }}
           </ngx-decaf-button>
         }
-        @if (headerActions()) {
-          <div [class]="theme.headerActions">
+        <div [class]="theme.headerActions">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.iconButton"
+            [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
+            [ariaExpanded]="viewMenuOpen()"
+            [ariaHasPopup]="'menu'"
+            [ariaControls]="viewMenuId()"
+            data-testid="sessions-list-view-options"
+            (clickEvent)="handleToggleViewMenu()"
+          >
+            <ngx-decaf-icon name="adjustments-horizontal" [size]="16" aria-hidden="true" />
+          </ngx-decaf-button>
+          <ngx-decaf-dropdown
+            [id]="viewMenuId()"
+            [isOpen]="viewMenuOpen()"
+            [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
+            [baseClassName]="theme.viewMenu"
+            data-testid="sessions-list-view-menu"
+            (closeEvent)="viewMenuOpen.set(false)"
+          >
+            <ngx-decaf-dropdown-item
+              [baseClassName]="theme.viewMenuItem"
+              [ariaLabel]="'harness.sessionsList.viewOptions.hideArchived' | translate"
+              [checked]="archivedFilter() === 'default'"
+              data-testid="sessions-list-archived-filter-default"
+              (clickEvent)="handleSelectArchivedFilter('default')"
+            >
+              <ngx-decaf-icon name="archive-off" [size]="14" aria-hidden="true" />
+              <span>{{ 'harness.sessionsList.viewOptions.hideArchived' | translate }}</span>
+            </ngx-decaf-dropdown-item>
+            <ngx-decaf-dropdown-item
+              [baseClassName]="theme.viewMenuItem"
+              [ariaLabel]="'harness.sessionsList.viewOptions.showArchived' | translate"
+              [checked]="archivedFilter() === 'show'"
+              data-testid="sessions-list-archived-filter-show"
+              (clickEvent)="handleSelectArchivedFilter('show')"
+            >
+              <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
+              <span>{{ 'harness.sessionsList.viewOptions.showArchived' | translate }}</span>
+            </ngx-decaf-dropdown-item>
+            <ngx-decaf-dropdown-item
+              [baseClassName]="theme.viewMenuItem"
+              [ariaLabel]="'harness.sessionsList.viewOptions.onlyArchived' | translate"
+              [checked]="archivedFilter() === 'only'"
+              data-testid="sessions-list-archived-filter-only"
+              (clickEvent)="handleSelectArchivedFilter('only')"
+            >
+              <ngx-decaf-icon name="archive" [size]="14" aria-hidden="true" />
+              <span>{{ 'harness.sessionsList.viewOptions.onlyArchived' | translate }}</span>
+            </ngx-decaf-dropdown-item>
+          </ngx-decaf-dropdown>
+          @if (headerActions()) {
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
@@ -151,8 +203,8 @@
             >
               <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
             </ngx-decaf-button>
-          </div>
-        }
+          }
+        </div>
       </div>
 
       @if (searchExpanded()) {
@@ -162,38 +214,42 @@
       <div [class]="theme.list">
         @if (searching()) {
           <ng-container [ngTemplateOutlet]="searchResultsPanel" />
+        } @else if (archivedFilter() === 'only' && !group.rows.length) {
+          <ng-container [ngTemplateOutlet]="archivedEmpty" />
         } @else {
-          <div [class]="theme.sectionHeader">
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [class]="theme.hostFull"
-              [className]="theme.sectionHeaderButton"
-              [ariaExpanded]="!foldedPinned()"
-              data-testid="sessions-list-pinned-toggle"
-              (clickEvent)="handleTogglePinned()"
-            >
-              <span [class]="theme.sectionChevron" aria-hidden="true">
-                <ngx-decaf-icon [name]="foldedPinned() ? 'chevron-right' : 'chevron-down'" [size]="14" aria-hidden="true" />
-              </span>
-              <span [class]="theme.sectionTitle">{{ 'harness.sessionsList.section.pinned' | translate }}</span>
-            </ngx-decaf-button>
-          </div>
-          @if (!foldedPinned()) {
-            @if (!group.pinnedRows.length) {
-              <p [class]="theme.emptySection" role="status" aria-live="polite" data-testid="sessions-list-pinned-empty">
-                {{ 'harness.sessionsList.pinned.empty' | translate }}
-              </p>
-            } @else {
-              <div
-                role="list"
-                [attr.aria-label]="'harness.sessionsList.section.pinned' | translate"
-                data-testid="sessions-list-pinned-list"
+          @if (archivedFilter() !== 'only') {
+            <div [class]="theme.sectionHeader">
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [class]="theme.hostFull"
+                [className]="theme.sectionHeaderButton"
+                [ariaExpanded]="!foldedPinned()"
+                data-testid="sessions-list-pinned-toggle"
+                (clickEvent)="handleTogglePinned()"
               >
-                @for (row of group.pinnedRows; track row.sessionId) {
-                  <ng-container [ngTemplateOutlet]="sessionRow" [ngTemplateOutletContext]="{ $implicit: row }" />
-                }
-              </div>
+                <span [class]="theme.sectionChevron" aria-hidden="true">
+                  <ngx-decaf-icon [name]="foldedPinned() ? 'chevron-right' : 'chevron-down'" [size]="14" aria-hidden="true" />
+                </span>
+                <span [class]="theme.sectionTitle">{{ 'harness.sessionsList.section.pinned' | translate }}</span>
+              </ngx-decaf-button>
+            </div>
+            @if (!foldedPinned()) {
+              @if (!group.pinnedRows.length) {
+                <p [class]="theme.emptySection" role="status" aria-live="polite" data-testid="sessions-list-pinned-empty">
+                  {{ 'harness.sessionsList.pinned.empty' | translate }}
+                </p>
+              } @else {
+                <div
+                  role="list"
+                  [attr.aria-label]="'harness.sessionsList.section.pinned' | translate"
+                  data-testid="sessions-list-pinned-list"
+                >
+                  @for (row of group.pinnedRows; track row.sessionId) {
+                    <ng-container [ngTemplateOutlet]="sessionRow" [ngTemplateOutletContext]="{ $implicit: row }" />
+                  }
+                </div>
+              }
             }
           }
 
@@ -252,9 +308,13 @@
         }
       </div>
     } @else if (!groups().length) {
-      <p [class]="theme.empty" role="status" aria-live="polite" data-testid="sessions-list-empty">
-        {{ 'harness.sessionsList.empty.none' | translate }}
-      </p>
+      @if (archivedFilter() === 'only') {
+        <ng-container [ngTemplateOutlet]="archivedEmpty" />
+      } @else {
+        <p [class]="theme.empty" role="status" aria-live="polite" data-testid="sessions-list-empty">
+          {{ 'harness.sessionsList.empty.none' | translate }}
+        </p>
+      }
     } @else {
       <div [class]="theme.list">
         @for (group of groups(); track groupKey(group); let first = $first) {
@@ -295,6 +355,58 @@
                 }
                 <div [class]="theme.groupActions">
                   @if (first) {
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="theme.iconButton"
+                      [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
+                      [ariaExpanded]="viewMenuOpen()"
+                      [ariaHasPopup]="'menu'"
+                      [ariaControls]="viewMenuId()"
+                      data-testid="sessions-list-view-options"
+                      (clickEvent)="handleToggleViewMenu()"
+                    >
+                      <ngx-decaf-icon name="adjustments-horizontal" [size]="16" aria-hidden="true" />
+                    </ngx-decaf-button>
+                    <ngx-decaf-dropdown
+                      [id]="viewMenuId()"
+                      [isOpen]="viewMenuOpen()"
+                      [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
+                      [baseClassName]="theme.viewMenu"
+                      data-testid="sessions-list-view-menu"
+                      (closeEvent)="viewMenuOpen.set(false)"
+                    >
+                      <ngx-decaf-dropdown-item
+                        [baseClassName]="theme.viewMenuItem"
+                        [ariaLabel]="'harness.sessionsList.viewOptions.hideArchived' | translate"
+                        [checked]="archivedFilter() === 'default'"
+                        data-testid="sessions-list-archived-filter-default"
+                        (clickEvent)="handleSelectArchivedFilter('default')"
+                      >
+                        <ngx-decaf-icon name="archive-off" [size]="14" aria-hidden="true" />
+                        <span>{{ 'harness.sessionsList.viewOptions.hideArchived' | translate }}</span>
+                      </ngx-decaf-dropdown-item>
+                      <ngx-decaf-dropdown-item
+                        [baseClassName]="theme.viewMenuItem"
+                        [ariaLabel]="'harness.sessionsList.viewOptions.showArchived' | translate"
+                        [checked]="archivedFilter() === 'show'"
+                        data-testid="sessions-list-archived-filter-show"
+                        (clickEvent)="handleSelectArchivedFilter('show')"
+                      >
+                        <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
+                        <span>{{ 'harness.sessionsList.viewOptions.showArchived' | translate }}</span>
+                      </ngx-decaf-dropdown-item>
+                      <ngx-decaf-dropdown-item
+                        [baseClassName]="theme.viewMenuItem"
+                        [ariaLabel]="'harness.sessionsList.viewOptions.onlyArchived' | translate"
+                        [checked]="archivedFilter() === 'only'"
+                        data-testid="sessions-list-archived-filter-only"
+                        (clickEvent)="handleSelectArchivedFilter('only')"
+                      >
+                        <ngx-decaf-icon name="archive" [size]="14" aria-hidden="true" />
+                        <span>{{ 'harness.sessionsList.viewOptions.onlyArchived' | translate }}</span>
+                      </ngx-decaf-dropdown-item>
+                    </ngx-decaf-dropdown>
                     <ngx-decaf-button
                       type="button"
                       [unstyled]="true"
@@ -448,27 +560,51 @@
         data-testid="sessions-list-search-results"
       >
         @for (row of results.results; track row.sessionId) {
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [class]="theme.hostFull"
-            [className]="row.sessionId === activeSessionId() ? theme.searchResultSelected : theme.searchResultRow"
-            [harnessInnerAria]="{
-              role: 'listitem',
-              'aria-current': row.sessionId === activeSessionId() ? 'true' : null,
-            }"
-            [attr.data-testid]="'sessions-list-search-result-' + row.sessionId"
-            (clickEvent)="handleSelectSession(row)"
-          >
-            <span [class]="theme.searchResultHeading">
-              <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
-              <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
-              <span [class]="theme.searchResultTitle">{{ row.title }}</span>
-            </span>
-            @if (row.workspaceTitle) {
-              <span [class]="theme.searchResultMeta">{{ row.workspaceTitle }}</span>
+          <div [class]="theme.searchResultHost">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [class]="theme.hostFull"
+              [className]="
+                row.archived
+                  ? theme.searchResultArchived
+                  : row.sessionId === activeSessionId()
+                    ? theme.searchResultSelected
+                    : theme.searchResultRow
+              "
+              [harnessInnerAria]="{
+                role: 'listitem',
+                'aria-current': !row.archived && row.sessionId === activeSessionId() ? 'true' : null,
+                'aria-description': row.archived ? ('harness.sessionsList.session.archivedNotOpenable' | translate) : null,
+              }"
+              [attr.data-archived]="row.archived ? 'true' : null"
+              [attr.data-testid]="'sessions-list-search-result-' + row.sessionId"
+              (clickEvent)="handleSelectSession(row)"
+            >
+              <span [class]="theme.searchResultHeading">
+                <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
+                <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
+                <span [class]="theme.searchResultTitle">{{ row.title }}</span>
+              </span>
+              @if (row.workspaceTitle) {
+                <span [class]="theme.searchResultMeta">{{ row.workspaceTitle }}</span>
+              }
+            </ngx-decaf-button>
+            @if (row.archived) {
+              <span [class]="theme.rowActions">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.iconButtonCompact"
+                  [ariaLabel]="'harness.sessionsList.session.unarchive' | translate"
+                  [attr.data-testid]="'sessions-list-search-unarchive-' + row.sessionId"
+                  (clickEvent)="handleUnarchiveSession(row)"
+                >
+                  <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
+                </ngx-decaf-button>
+              </span>
             }
-          </ngx-decaf-button>
+          </div>
         }
       </div>
       @if (results.hasMore) {
@@ -482,12 +618,14 @@
 
 <ng-template #statusSlot let-row>
   <span [class]="theme.sessionStatusSlot">
-    @if (row.status === 'running') {
-      <span [class]="theme.statusSpinner" aria-hidden="true"></span>
-      <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.running' | translate }}</span>
-    } @else if (row.status === 'waiting') {
-      <span [ngClass]="[theme.statusDot, theme.statusDotWarning]" aria-hidden="true"></span>
-      <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.waiting' | translate }}</span>
+    @if (!row.archived) {
+      @if (row.status === 'running') {
+        <span [class]="theme.statusSpinner" aria-hidden="true"></span>
+        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.running' | translate }}</span>
+      } @else if (row.status === 'waiting') {
+        <span [ngClass]="[theme.statusDot, theme.statusDotWarning]" aria-hidden="true"></span>
+        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.waiting' | translate }}</span>
+      }
     }
   </span>
 </ng-template>
@@ -506,30 +644,164 @@
 </ng-template>
 
 <ng-template #sessionRow let-row>
-  <ngx-decaf-button
-    type="button"
-    [unstyled]="true"
-    [class]="theme.hostFull"
-    [className]="row.sessionId === activeSessionId() ? theme.sessionRowSelected : theme.sessionRow"
-    [harnessInnerAria]="{
-      role: 'listitem',
-      'aria-level': row.depth + 1,
-      'aria-current': row.sessionId === activeSessionId() ? 'true' : null,
-    }"
-    [ngStyle]="{ 'padding-inline-start': rowIndent(row) + 'px' }"
-    [attr.data-depth]="row.depth"
-    [attr.data-testid]="'sessions-list-session-' + row.sessionId"
-    (clickEvent)="handleSelectSession(row)"
-  >
-    <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
-    <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
-    <span [class]="theme.sessionTitle">{{
-      row.blank ? ('harness.sessionsList.session.new' | translate) : row.title
-    }}</span>
-    @if (!row.blank) {
-      <span [class]="theme.sessionTime" [attr.data-testid]="'sessions-list-session-time-' + row.sessionId">{{
-        relativeLabel(row.updatedAt)
+  <div [class]="theme.sessionRowHost">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [class]="theme.hostFull"
+      [className]="
+        row.archived
+          ? theme.sessionRowArchived
+          : row.sessionId === activeSessionId()
+            ? theme.sessionRowSelected
+            : theme.sessionRow
+      "
+      [harnessInnerAria]="{
+        role: 'listitem',
+        'aria-level': row.depth + 1,
+        'aria-current': !row.archived && row.sessionId === activeSessionId() ? 'true' : null,
+        'aria-description': row.archived ? ('harness.sessionsList.session.archivedNotOpenable' | translate) : null,
+      }"
+      [ngStyle]="{ 'padding-inline-start': rowIndent(row) + 'px' }"
+      [attr.data-depth]="row.depth"
+      [attr.data-archived]="row.archived ? 'true' : null"
+      [attr.data-testid]="'sessions-list-session-' + row.sessionId"
+      (clickEvent)="handleSelectSession(row)"
+    >
+      <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
+      <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
+      <span [class]="theme.sessionTitle">{{
+        row.blank ? ('harness.sessionsList.session.new' | translate) : row.title
       }}</span>
+      @if (!row.blank) {
+        <span [class]="theme.sessionTime" [attr.data-testid]="'sessions-list-session-time-' + row.sessionId">{{
+          relativeLabel(row.updatedAt)
+        }}</span>
+      }
+    </ngx-decaf-button>
+    @if (!row.blank) {
+      <span [class]="theme.rowActions">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButtonCompact"
+          [ariaLabel]="rowActionsLabel(row)"
+          [ariaExpanded]="rowMenuSessionId() === row.sessionId"
+          [ariaHasPopup]="'menu'"
+          [ariaControls]="rowMenuId(row)"
+          [attr.data-testid]="'sessions-list-session-menu-' + row.sessionId"
+          (clickEvent)="handleToggleRowMenu(row)"
+        >
+          <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
+        </ngx-decaf-button>
+        <ngx-decaf-dropdown
+          [id]="rowMenuId(row)"
+          [isOpen]="rowMenuSessionId() === row.sessionId"
+          [ariaLabel]="rowActionsLabel(row)"
+          [baseClassName]="theme.rowMenu"
+          [attr.data-testid]="'sessions-list-session-menu-panel-' + row.sessionId"
+          (closeEvent)="closeRowMenu()"
+        >
+          @if (row.archived) {
+            <ngx-decaf-dropdown-item
+              [baseClassName]="theme.rowMenuItem"
+              [ariaLabel]="'harness.sessionsList.session.unarchive' | translate"
+              data-testid="sessions-list-session-unarchive"
+              (clickEvent)="handleUnarchiveSession(row)"
+            >
+              <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
+              <span>{{ 'harness.sessionsList.session.unarchive' | translate }}</span>
+            </ngx-decaf-dropdown-item>
+          } @else {
+            <ngx-decaf-dropdown-item
+              [baseClassName]="theme.rowMenuItem"
+              [ariaLabel]="'harness.sessionsList.session.archive' | translate"
+              data-testid="sessions-list-session-archive"
+              (clickEvent)="handleArchiveSession(row)"
+            >
+              <ngx-decaf-icon name="archive" [size]="14" aria-hidden="true" />
+              <span>{{ 'harness.sessionsList.session.archive' | translate }}</span>
+            </ngx-decaf-dropdown-item>
+          }
+        </ngx-decaf-dropdown>
+      </span>
     }
-  </ngx-decaf-button>
+  </div>
 </ng-template>
+
+<ng-template #archivedEmpty>
+  <div [class]="theme.archivedEmpty" data-testid="sessions-list-archived-empty">
+    <span [class]="theme.archivedEmptyIcon" aria-hidden="true">
+      <ngx-decaf-icon name="archive" [size]="24" aria-hidden="true" />
+    </span>
+    <p [class]="theme.archivedEmptyText" role="status" aria-live="polite">
+      {{ 'harness.sessionsList.archived.empty' | translate }}
+    </p>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.archivedEmptyAction"
+      data-testid="sessions-list-archived-view-others"
+      (clickEvent)="handleSelectArchivedFilter('default')"
+    >
+      {{ 'harness.sessionsList.archived.viewOthers' | translate }}
+    </ngx-decaf-button>
+  </div>
+</ng-template>
+
+<ngx-decaf-harness-modal
+  [open]="archiveDialog() !== null"
+  (closeEvent)="dismissArchiveDialog()"
+  [title]="'harness.sessionsList.archive.confirm.title' | translate"
+  [description]="archiveDescription()"
+  [closeOnEscape]="!archiveBusy()"
+  data-testid="sessions-list-archive-dialog"
+>
+  <ngx-decaf-harness-modal-section>
+    @if (archiveActivityLines().length) {
+      <ul
+        [class]="theme.archiveActivity"
+        [attr.aria-label]="'harness.sessionsList.archive.confirm.activity' | translate"
+        data-testid="sessions-list-archive-activity"
+      >
+        @for (line of archiveActivityLines(); track line.key) {
+          <li>{{ line.text }}</li>
+        }
+      </ul>
+    }
+    @if (archiveBusy()) {
+      <p [class]="theme.archiveStatus" role="status" aria-live="polite" data-testid="sessions-list-archive-pending">
+        {{ 'harness.sessionsList.archive.confirm.pending' | translate }}
+      </p>
+    }
+    @if (archiveError(); as error) {
+      <p [class]="theme.archiveError" role="alert" aria-live="assertive" data-testid="sessions-list-archive-error">
+        {{ error }}
+      </p>
+    }
+  </ngx-decaf-harness-modal-section>
+  <div dcfModalFooter [class]="theme.archiveActions">
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      data-modal-autofocus
+      data-testid="sessions-list-archive-cancel"
+      [disabled]="archiveBusy()"
+      (clickEvent)="dismissArchiveDialog()"
+    >
+      {{ 'harness.sessionsList.archive.confirm.cancel' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="danger"
+      data-testid="sessions-list-archive-confirm"
+      [disabled]="archiveBusy()"
+      (clickEvent)="confirmArchiveDialog()"
+    >
+      @if (archiveBusy()) {
+        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+      }
+      {{ 'harness.sessionsList.archive.confirm.action' | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

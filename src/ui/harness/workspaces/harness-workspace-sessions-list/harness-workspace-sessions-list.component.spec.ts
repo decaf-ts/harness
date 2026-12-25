@@ -16,13 +16,14 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 
-import { NgxMediaService } from '@decaf-ts/for-angular';
+import { NgxMediaService, getNgxToast } from '@decaf-ts/for-angular';
 import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessUiApi, HarnessWorkspaceSessionsList } from '@harness/ui';
 import type { SessionSummary, WorkspaceView } from '../../api/types';
 import { createHarnessApi, sessionSummary, workspaceView } from '../../testing/harness-fixtures';
 import type { HarnessApiMethod } from '../../testing/harness-fixtures';
 import { harnessWorkspaceSessionsListTheme } from './theme';
+import { onRightPanelSessionEnd } from '../../right-panel/harness-right-panel/right-panel.registry';
 
 function createFakeHarnessApi(overrides: Partial<Record<HarnessApiMethod, Mock>> = {}): Record<HarnessApiMethod, Mock> {
   const base = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
@@ -798,6 +799,223 @@ describe('HarnessWorkspaceSessionsList', () => {
     });
   });
 
+  describe('archive and archived view', () => {
+    const dialogRoot = (fixture: ComponentFixture<HarnessWorkspaceSessionsList>): HTMLElement | null =>
+      byTestId(fixture, 'sessions-list-archive-dialog')?.querySelector<HTMLElement>('[role="dialog"]') ?? null;
+    const menuRoot = (fixture: ComponentFixture<HarnessWorkspaceSessionsList>, sessionId: string): HTMLElement | null =>
+      byTestId(fixture, `sessions-list-session-menu-panel-${sessionId}`)?.querySelector<HTMLElement>('[role="menu"]') ?? null;
+
+    function chooseFilter(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, filter: 'default' | 'show' | 'only'): void {
+      clickTestId(fixture, 'sessions-list-view-options');
+      clickTestId(fixture, `sessions-list-archived-filter-${filter}`);
+    }
+
+    it('archives a session from its row menu, closes its right panel and hides it from the default list', () => {
+      const ended: string[] = [];
+      const disposeEnd = onRightPanelSessionEnd((id) => ended.push(id));
+      try {
+        api.archiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: ['s1', 's-archived'] }));
+        const fixture = mount({ workspaceId: 'ws-1' });
+        const archived: { sessionId: string }[] = [];
+        fixture.componentInstance.sessionArchived.subscribe((event) => archived.push(event));
+
+        const trigger = clickable(fixture, 'sessions-list-session-menu-s1');
+        expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+        expect(trigger.getAttribute('aria-expanded')).toBe('false');
+        expect(menuRoot(fixture, 's1')).toBeNull();
+
+        clickTestId(fixture, 'sessions-list-session-menu-s1');
+        expect(clickable(fixture, 'sessions-list-session-menu-s1').getAttribute('aria-expanded')).toBe('true');
+        expect(normalizeText(byTestId(fixture, 'sessions-list-session-archive')?.textContent)).toBe(
+          'harness.sessionsList.session.archive'
+        );
+        clickTestId(fixture, 'sessions-list-session-archive');
+
+        expect(api.archiveWorkspaceSession).toHaveBeenCalledExactlyOnceWith('s1', { stopActivity: false });
+        expect(ended).toEqual(['s1']);
+        expect(archived).toEqual([{ sessionId: 's1' }]);
+        expect(byTestId(fixture, 'sessions-list-session-s1')).toBeNull();
+        expect(menuRoot(fixture, 's1')).toBeNull();
+
+        chooseFilter(fixture, 'show');
+        expect(byTestId(fixture, 'sessions-list-session-s1')).not.toBeNull();
+        const archivedRow = clickable(fixture, 'sessions-list-session-s1');
+        expect(archivedRow.closest('[data-testid="sessions-list-session-s1"]')?.getAttribute('data-archived')).toBe('true');
+        expect(archivedRow.getAttribute('aria-description')).toBe('harness.sessionsList.session.archivedNotOpenable');
+      } finally {
+        disposeEnd();
+      }
+    });
+
+    it('shows archived sessions through the view options even with header actions off and unarchives them in place', () => {
+      api.unarchiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: [] }));
+      const fixture = mount({ workspaceId: 'ws-1', headerActions: false });
+      expect(byTestId(fixture, 'sessions-list-search')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-session-s-archived')).toBeNull();
+
+      const trigger = clickable(fixture, 'sessions-list-view-options');
+      expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      clickTestId(fixture, 'sessions-list-view-options');
+      expect(byTestId(fixture, 'sessions-list-view-menu')).not.toBeNull();
+      expect(clickable(fixture, 'sessions-list-archived-filter-default').getAttribute('aria-checked')).toBe('true');
+      expect(clickable(fixture, 'sessions-list-archived-filter-show').getAttribute('aria-checked')).toBe('false');
+      expect(clickable(fixture, 'sessions-list-archived-filter-only').getAttribute('aria-checked')).toBe('false');
+
+      clickTestId(fixture, 'sessions-list-archived-filter-only');
+      expect(byTestId(fixture, 'sessions-list-session-s-archived')).not.toBeNull();
+      expect(byTestId(fixture, 'sessions-list-session-s1')).toBeNull();
+
+      clickTestId(fixture, 'sessions-list-session-menu-s-archived');
+      expect(normalizeText(byTestId(fixture, 'sessions-list-session-unarchive')?.textContent)).toBe(
+        'harness.sessionsList.session.unarchive'
+      );
+      clickTestId(fixture, 'sessions-list-session-unarchive');
+      expect(api.unarchiveWorkspaceSession).toHaveBeenCalledExactlyOnceWith('s-archived');
+      expect(byTestId(fixture, 'sessions-list-session-s-archived')).toBeNull();
+
+      chooseFilter(fixture, 'default');
+      expect(byTestId(fixture, 'sessions-list-session-s-archived')).not.toBeNull();
+      expect(byTestId(fixture, 'sessions-list-session-s-archived')?.getAttribute('data-archived')).toBeNull();
+    });
+
+    it('offers a way back from an empty archived-only view', () => {
+      const fixture = mount({ workspaceId: 'ws-2' });
+      chooseFilter(fixture, 'only');
+      expect(byTestId(fixture, 'sessions-list-session-s4')).toBeNull();
+      const empty = byTestId(fixture, 'sessions-list-archived-empty');
+      expect(empty).not.toBeNull();
+      expect(normalizeText(empty?.textContent)).toContain('harness.sessionsList.archived.empty');
+      clickTestId(fixture, 'sessions-list-archived-view-others');
+      expect(byTestId(fixture, 'sessions-list-session-s4')).not.toBeNull();
+      expect(byTestId(fixture, 'sessions-list-session-s-archived')).toBeNull();
+    });
+
+    it('asks before archiving a running session, stops its work and hides it after success', () => {
+      const refused = () => throwError(() => ({
+        status: 409,
+        error: {
+          status: 409,
+          error: 'Cannot archive session: the session is active (turn, job)',
+          reason: 'WORKSPACE_SESSION_ACTIVE',
+          activity: [
+            { kind: 'turn' },
+            { kind: 'job', items: [{ id: 'job-1', label: 'Build tests' }] },
+          ],
+        },
+      }));
+      api.archiveWorkspaceSession.mockImplementation(refused);
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const archived: { sessionId: string }[] = [];
+      fixture.componentInstance.sessionArchived.subscribe((event) => archived.push(event));
+
+      clickTestId(fixture, 'sessions-list-session-menu-s1');
+      clickTestId(fixture, 'sessions-list-session-archive');
+      expect(api.archiveWorkspaceSession).toHaveBeenCalledExactlyOnceWith('s1', { stopActivity: false });
+      const dialog = dialogRoot(fixture);
+      expect(dialog).not.toBeNull();
+      expect(dialog?.getAttribute('aria-modal')).toBe('true');
+      expect(dialog?.getAttribute('aria-label')).toBe(
+        'harness.sessionsList.archive.confirm.title'
+      );
+      expect(normalizeText(byTestId(fixture, 'sessions-list-archive-dialog')?.textContent)).toContain(
+        'harness.sessionsList.archive.confirm.description title=Deploy pipeline'
+      );
+      const activity = normalizeText(byTestId(fixture, 'sessions-list-archive-activity')?.textContent);
+      expect(activity).toContain('harness.sessionsList.archive.confirm.turn');
+      expect(activity).toContain('harness.sessionsList.archive.confirm.jobs.one');
+      expect(activity).toContain('names=Build tests');
+      expect(clickable(fixture, 'sessions-list-archive-cancel').hasAttribute('data-modal-autofocus')).toBe(false);
+      const cancelHost = byTestId(fixture, 'sessions-list-archive-cancel');
+      expect(cancelHost?.hasAttribute('data-modal-autofocus')).toBe(true);
+
+      clickTestId(fixture, 'sessions-list-archive-cancel');
+      expect(dialogRoot(fixture)).toBeNull();
+      expect(api.archiveWorkspaceSession).toHaveBeenCalledTimes(1);
+      expect(archived).toEqual([]);
+
+      api.archiveWorkspaceSession
+        .mockImplementationOnce(refused)
+        .mockReturnValueOnce(of({ archivedSessionIds: ['s1'] }));
+      clickTestId(fixture, 'sessions-list-session-menu-s1');
+      clickTestId(fixture, 'sessions-list-session-archive');
+      expect(dialogRoot(fixture)).not.toBeNull();
+      clickTestId(fixture, 'sessions-list-archive-confirm');
+
+      expect(api.archiveWorkspaceSession).toHaveBeenLastCalledWith('s1', { stopActivity: true });
+      expect(dialogRoot(fixture)).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-session-s1')).toBeNull();
+      expect(archived).toEqual([{ sessionId: 's1' }]);
+    });
+
+    it('shows pending progress while stopping and archiving', () => {
+      const pending = new Subject<{ archivedSessionIds: string[] }>();
+      api.archiveWorkspaceSession
+        .mockImplementationOnce(() => throwError(() => ({
+          status: 409,
+          error: { status: 409, reason: 'WORKSPACE_SESSION_ACTIVE', activity: [{ kind: 'turn' }] },
+        })))
+        .mockReturnValueOnce(pending.asObservable());
+      const fixture = mount({ workspaceId: 'ws-1' });
+      clickTestId(fixture, 'sessions-list-session-menu-s1');
+      clickTestId(fixture, 'sessions-list-session-archive');
+      clickTestId(fixture, 'sessions-list-archive-confirm');
+      expect(normalizeText(byTestId(fixture, 'sessions-list-archive-pending')?.textContent)).toBe(
+        'harness.sessionsList.archive.confirm.pending'
+      );
+      expect(clickable(fixture, 'sessions-list-archive-cancel').disabled).toBe(true);
+      expect(clickable(fixture, 'sessions-list-archive-confirm').disabled).toBe(true);
+
+      pending.next({ archivedSessionIds: ['s1'] });
+      pending.complete();
+      fixture.detectChanges();
+      expect(dialogRoot(fixture)).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-session-s1')).toBeNull();
+    });
+
+    it('shows the server error in the confirmation when the stop-and-archive request fails', () => {
+      api.archiveWorkspaceSession
+        .mockImplementationOnce(() => throwError(() => ({
+          status: 409,
+          error: { status: 409, reason: 'WORKSPACE_SESSION_ACTIVE', activity: [{ kind: 'job', items: [{ id: 'job-1', label: 'Build' }] }] },
+        })))
+        .mockReturnValueOnce(throwError(() => ({ status: 500, error: 'stop failed' })));
+      const fixture = mount({ workspaceId: 'ws-1' });
+      clickTestId(fixture, 'sessions-list-session-menu-s1');
+      clickTestId(fixture, 'sessions-list-session-archive');
+      clickTestId(fixture, 'sessions-list-archive-confirm');
+      expect(normalizeText(byTestId(fixture, 'sessions-list-archive-error')?.textContent)).toBe('stop failed');
+      expect(dialogRoot(fixture)).not.toBeNull();
+    });
+
+    it('does not open or emit selection for an archived row and searches archived rows when the filter shows them', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const selected: { sessionId: string }[] = [];
+      fixture.componentInstance.sessionSelected.subscribe((event) => selected.push(event));
+      const toast = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
+      try {
+        chooseFilter(fixture, 'show');
+        clickTestId(fixture, 'sessions-list-session-s-archived');
+        expect(selected).toEqual([]);
+        expect(toast).toHaveBeenCalledWith('harness.sessionsList.session.archivedNotOpenable');
+
+        clickTestId(fixture, 'sessions-list-search');
+        typeSearch(fixture, 'archived');
+        expect(byTestId(fixture, 'sessions-list-search-result-s-archived')).not.toBeNull();
+        expect(byTestId(fixture, 'sessions-list-search-unarchive-s-archived')).not.toBeNull();
+        clickTestId(fixture, 'sessions-list-search-result-s-archived');
+        expect(selected).toEqual([]);
+
+        api.unarchiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: [] }));
+        clickTestId(fixture, 'sessions-list-search-unarchive-s-archived');
+        expect(api.unarchiveWorkspaceSession).toHaveBeenCalledExactlyOnceWith('s-archived');
+        expect(byTestId(fixture, 'sessions-list-search-unarchive-s-archived')).toBeNull();
+      } finally {
+        toast.mockRestore();
+      }
+    });
+  });
+
   describe('theme contract', () => {
     it('renders every theme slot through the DOM', () => {
       const main = mount({
@@ -810,6 +1028,30 @@ describe('HarnessWorkspaceSessionsList', () => {
       clickTestId(main, 'sessions-list-workspace-trigger');
       clickTestId(main, 'sessions-list-search');
       typeSearch(main, 'e');
+      const viewMenu = mount({ workspaceId: 'ws-1' });
+      clickTestId(viewMenu, 'sessions-list-view-options');
+      const rowMenu = mount({ workspaceId: 'ws-1' });
+      clickTestId(rowMenu, 'sessions-list-session-menu-s1');
+      const archived = mount({ workspaceId: 'ws-1' });
+      clickTestId(archived, 'sessions-list-view-options');
+      clickTestId(archived, 'sessions-list-archived-filter-show');
+      const archivedSearch = mount({ workspaceId: 'ws-1' });
+      clickTestId(archivedSearch, 'sessions-list-view-options');
+      clickTestId(archivedSearch, 'sessions-list-archived-filter-show');
+      clickTestId(archivedSearch, 'sessions-list-search');
+      typeSearch(archivedSearch, 'archived');
+      const archivedEmpty = mount({ workspaceId: 'ws-2' });
+      clickTestId(archivedEmpty, 'sessions-list-view-options');
+      clickTestId(archivedEmpty, 'sessions-list-archived-filter-only');
+      const dialog = mount({ workspaceId: 'ws-1' });
+      dialog.componentInstance.archiveDialog.set({
+        sessionId: 's1',
+        title: 'Deploy pipeline',
+        activity: [{ kind: 'job', items: [{ id: 'job-1', label: 'Build' }] }],
+      });
+      dialog.componentInstance.archiveBusy.set(true);
+      dialog.componentInstance.archiveError.set('failed');
+      dialog.detectChanges();
       const sections = mount({ workspaceId: 'ws-1', activeSessionId: 's1' });
       const noMatch = mount({ workspaceId: 'ws-1' });
       clickTestId(noMatch, 'sessions-list-search');
@@ -832,7 +1074,21 @@ describe('HarnessWorkspaceSessionsList', () => {
       api.sessions.mockReturnValue(of([]));
       const empty = mount();
 
-      const elements = elementsOf([main, sections, noMatch, error, loading, multi, empty]);
+      const elements = elementsOf([
+        main,
+        viewMenu,
+        rowMenu,
+        archived,
+        archivedSearch,
+        archivedEmpty,
+        dialog,
+        sections,
+        noMatch,
+        error,
+        loading,
+        multi,
+        empty,
+      ]);
       for (const classes of Object.values(harnessWorkspaceSessionsListTheme)) {
         expectSlotRendered(elements, classes);
       }
@@ -1192,7 +1448,7 @@ describe('live notices', () => {
     expect(rows.find((row) => row.sessionId === 's1')?.waiting).toBe(true);
   });
 
-  it('does not bring a removed session back when its title read ends later', async () => {
+  it('keeps a removed session archived when its title read ends later', async () => {
     const fixture = mountHarness(HarnessWorkspaceSessionsList, { workspaceId: 'ws-live' });
     const pending = new Subject<SessionSummary>();
     api.session.mockReturnValueOnce(pending.asObservable());
@@ -1203,7 +1459,8 @@ describe('live notices', () => {
     pending.next(sessionSummary({ sessionId: 's3', title: 'Renamed', workspaceId: 'ws-live' }));
     pending.complete();
     fixture.detectChanges();
-    expect(fixture.componentInstance.sessions().some((row) => row.sessionId === 's3')).toBe(false);
+    expect(fixture.componentInstance.groups()[0].rows.some((row) => row.sessionId === 's3')).toBe(false);
+    expect(fixture.componentInstance.archivedSessionIds().has('s3')).toBe(true);
   });
 
   it('shows a restored session once its created notice is read', async () => {

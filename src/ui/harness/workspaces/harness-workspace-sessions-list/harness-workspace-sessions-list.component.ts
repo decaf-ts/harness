@@ -40,14 +40,24 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  getNgxToast,
 } from "@decaf-ts/for-angular";
 import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import { DcfHarnessModalComponent } from "../../modal/harness-modal/harness-modal.component";
+import { DcfHarnessModalSectionComponent } from "../../modal/harness-modal-section/harness-modal-section.component";
+import { forgetRightPanelSession } from "../../right-panel/harness-right-panel/right-panel.registry";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { forkJoin } from "rxjs";
 import { harnessErrorMessage } from "../../api/errors";
 import { HarnessUiApi } from "../../api/harness-api.service";
 import { HARNESS_WORKSPACE_NOTICES } from "../workspace-notices";
+import {
+  archiveActivityFromError,
+  isActiveArchiveConflict,
+  mergeArchivedSessionIds,
+  withoutArchivedSessionId,
+} from "../workspace-activity-model";
 import {
   applyLiveNotice,
   dropLoadedLiveStates,
@@ -56,7 +66,10 @@ import {
   type SessionLiveStates,
 } from "../workspace-session-notices";
 import type { HarnessNotice } from "@decaf-ts/harness/shared";
-import type { WorkspaceView } from "../../api/types";
+import type {
+  WorkspaceSessionActivity,
+  WorkspaceView,
+} from "../../api/types";
 import {
   collapseSessionRows,
   deriveGroups,
@@ -65,6 +78,7 @@ import {
   sanitizeSearchQuery,
 } from "./harness-session-list.model";
 import type {
+  ArchivedFilter,
   ICollapsedRowsResult,
   IHarnessSessionGroup,
   IHarnessSessionListSession,
@@ -77,9 +91,16 @@ const UNGROUPED_KEY = "ungrouped";
 
 /** One change applied to the list while a load may be in flight, replayed on the fresh baseline. */
 type SessionListMutation =
-  | { kind: "remove"; sessionId: string }
+  | { kind: "archive"; sessionId: string }
   | { kind: "upsert"; row: IHarnessSessionListSession }
   | { kind: "restore"; sessionId: string };
+
+/** The stop-and-archive confirmation of a session whose work still runs. */
+export interface IHarnessSessionArchiveRequest {
+  sessionId: string;
+  title: string;
+  activity: WorkspaceSessionActivity[];
+}
 
 /** Indentation of one fork level, in pixels. */
 const FORK_INDENT_PX = 16;
@@ -120,6 +141,8 @@ export interface IHarnessWorkspaceOption {
     DcfSpinnerComponent,
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
+    DcfHarnessModalComponent,
+    DcfHarnessModalSectionComponent,
   ],
   templateUrl: "./harness-workspace-sessions-list.component.html",
   styleUrl: "./harness-workspace-sessions-list.component.scss",
@@ -175,6 +198,10 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly orchestrationClick = output<{ workspaceId: string }>();
   /** Emitted after a manual refresh or retry completes. */
   readonly refreshDone = output<void>();
+  /** Emitted after a session archives successfully, so the host drops its page state. */
+  readonly sessionArchived = output<{ sessionId: string }>();
+  /** Emitted after a session is restored from the archive. */
+  readonly sessionUnarchived = output<{ sessionId: string }>();
 
   /** Registered workspaces loaded from the API. */
   readonly workspaces = signal<WorkspaceView[]>([]);
@@ -206,6 +233,20 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly workspaceMenuOpen = signal(false);
   /** Search text of the workspace selector menu. */
   readonly workspaceSearch = signal("");
+  /** Archived-row visibility choice of the list and its search. */
+  readonly archivedFilter = signal<ArchivedFilter>("default");
+  /** Archived session ids known to this tab, seeded from the descriptors and updated by archives. */
+  readonly archivedSessionIds = signal<Set<string>>(new Set());
+  /** Whether the view options menu is open. */
+  readonly viewMenuOpen = signal(false);
+  /** Session whose row menu is open, or `null`. */
+  readonly rowMenuSessionId = signal<string | null>(null);
+  /** Pending stop-and-archive confirmation, or `null` when none is open. */
+  readonly archiveDialog = signal<IHarnessSessionArchiveRequest | null>(null);
+  /** Whether an archive or unarchive request is in flight. */
+  readonly archiveBusy = signal(false);
+  /** Last stop-and-archive failure shown inside the confirmation. */
+  readonly archiveError = signal<string | null>(null);
   /** Load generation: a newer load wins and an older answer is ignored. */
   private loadSeq = 0;
   /** Mutations received since the latest load started, replayed onto its answer. */
@@ -225,6 +266,22 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   );
   /** DOM id of the scoped workspace selector menu. */
   readonly workspaceMenuId = computed(() => `${this.uid()}-workspace-menu`);
+  /** DOM id of the view options menu. */
+  readonly viewMenuId = computed(() => `${this.uid()}-view-menu`);
+  /** Description shown inside the stop-and-archive confirmation. */
+  readonly archiveDescription = computed(() => {
+    const request = this.archiveDialog();
+    if (!request) return "";
+    return this.translate.instant(
+      "harness.sessionsList.archive.confirm.description",
+      { title: request.title }
+    );
+  });
+  /** Localized lines of the work the confirmation stops, in server family order. */
+  readonly archiveActivityLines = computed(() => {
+    const request = this.archiveDialog();
+    return request ? this.activityLines(request.activity) : [];
+  });
   /** Workspace choices whose name or path contains the selector search text. */
   readonly filteredWorkspaceOptions = computed<IHarnessWorkspaceOption[]>(
     () => {
@@ -245,6 +302,8 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
       sessions: this.sessions(),
       workspaceId: this.workspaceId(),
       pinnedSessionIds: this.pinnedSessionIds(),
+      archivedSessionIds: [...this.archivedSessionIds()],
+      archivedFilter: this.archivedFilter(),
       liveStatuses: this.liveStatuses(),
       orderBy: "updated",
     })
@@ -296,8 +355,22 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
       untracked(() => {
         this.closeSearch();
         this.workspaceMenuOpen.set(false);
+        this.viewMenuOpen.set(false);
+        this.rowMenuSessionId.set(null);
       });
     });
+    const blockDialogClicks = (event: Event): void => {
+      if (this.archiveDialog() && this.archiveBusy()) event.stopPropagation();
+    };
+    const hostElement = this.host.nativeElement as HTMLElement | null;
+    hostElement?.addEventListener?.("click", blockDialogClicks, {
+      capture: true,
+    });
+    this.destroyRef.onDestroy(() =>
+      hostElement?.removeEventListener?.("click", blockDialogClicks, {
+        capture: true,
+      })
+    );
     const offNotice = this.notices?.onNotice((notice) => this.applyNotice(notice));
     const offConnected = this.notices?.onConnected(() => this.load(false));
     this.destroyRef.onDestroy(() => {
@@ -327,7 +400,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
       this.sessionEpoch.set(sessionId, (this.sessionEpoch.get(sessionId) ?? 0) + 1);
       this.pendingReads.delete(sessionId);
       this.dirtyReads.delete(sessionId);
-      this.commit({ kind: "remove", sessionId });
+      this.commit({ kind: "archive", sessionId });
       return;
     }
     if (notice.type === "session-created" || notice.type === "session-title") {
@@ -364,9 +437,9 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   /** Apply one mutation to the current list signals. */
   private applyMutation(mutation: SessionListMutation): void {
     switch (mutation.kind) {
-      case "remove":
-        this.sessions.update((list) =>
-          list.filter((session) => session.sessionId !== mutation.sessionId)
+      case "archive":
+        this.archivedSessionIds.update((current) =>
+          mergeArchivedSessionIds(current, [mutation.sessionId])
         );
         return;
       case "upsert":
@@ -381,6 +454,17 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
         });
         return;
       case "restore":
+        this.archivedSessionIds.update((current) =>
+          withoutArchivedSessionId(current, mutation.sessionId)
+        );
+        this.sessions.update((list) =>
+          list.map((session) =>
+            session.sessionId === mutation.sessionId &&
+            session.status === "archived"
+              ? { ...session, status: "active" }
+              : session
+          )
+        );
         this.workspaces.update((list) =>
           list.map((workspace) => {
             const activity = workspace.activity;
@@ -632,14 +716,266 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
 
   /**
    * @description Emit selection for a session row or search result.
+   * @summary An archived row cannot be opened; it says so and offers its
+   * unarchive action instead.
    * @param {IHarnessSessionRow} row - the selected row.
    * @return {void}
    * @method
    */
   handleSelectSession(row: IHarnessSessionRow): void {
+    this.rowMenuSessionId.set(null);
+    if (row.archived) {
+      void getNgxToast().error(
+        this.translate.instant("harness.sessionsList.session.archivedNotOpenable")
+      );
+      return;
+    }
     this.sessionSelected.emit({
       sessionId: row.sessionId,
       ...(row.workspaceId ? { workspaceId: row.workspaceId } : {}),
+    });
+  }
+
+  /**
+   * @description Toggle the row menu of one session row.
+   * @param {IHarnessSessionRow} row - the row whose menu opens or closes.
+   * @return {void}
+   * @method
+   */
+  handleToggleRowMenu(row: IHarnessSessionRow): void {
+    if (row.blank) return;
+    this.viewMenuOpen.set(false);
+    this.rowMenuSessionId.update((current) =>
+      current === row.sessionId ? null : row.sessionId
+    );
+  }
+
+  /** Close the row menu. */
+  closeRowMenu(): void {
+    this.rowMenuSessionId.set(null);
+  }
+
+  /**
+   * @description Toggle the archived-filter view options menu.
+   * @return {void}
+   * @method
+   */
+  handleToggleViewMenu(): void {
+    this.rowMenuSessionId.set(null);
+    this.viewMenuOpen.update((open) => !open);
+  }
+
+  /**
+   * @description Pick the archived-row visibility of the list.
+   * @param {ArchivedFilter} filter - chosen archived filter.
+   * @return {void}
+   * @method
+   */
+  handleSelectArchivedFilter(filter: ArchivedFilter): void {
+    this.archivedFilter.set(filter);
+    this.viewMenuOpen.set(false);
+  }
+
+  /**
+   * @description Archive one session from its row menu.
+   * @summary Runs the plain archive first. A 409 active-session refusal opens the
+   * stop-and-archive confirmation with the activity the server reported; any
+   * other failure raises a toast.
+   * @param {IHarnessSessionRow} row - the row to archive.
+   * @return {void}
+   * @method
+   */
+  handleArchiveSession(row: IHarnessSessionRow): void {
+    this.closeRowMenu();
+    if (this.archiveBusy() || row.archived) return;
+    const sessionId = row.sessionId;
+    this.archiveBusy.set(true);
+    this.archiveError.set(null);
+    this.api
+      .archiveWorkspaceSession(sessionId, { stopActivity: false })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (value) => {
+          this.archiveBusy.set(false);
+          this.applyArchived(sessionId, value?.archivedSessionIds);
+        },
+        error: (error: unknown) => {
+          this.archiveBusy.set(false);
+          if (isActiveArchiveConflict(error)) {
+            this.archiveError.set(null);
+            this.archiveDialog.set({
+              sessionId,
+              title: this.rowTitle(row),
+              activity:
+                archiveActivityFromError(error) ?? this.descriptorActivity(sessionId),
+            });
+            return;
+          }
+          void getNgxToast().error(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Confirms stopping the running work and archiving the session.
+   * @summary Sends `stopActivity` for the pending confirmation. On success the
+   * dialog closes and the list updates; a failure stays inside the dialog.
+   * @return {void}
+   * @method
+   */
+  confirmArchiveDialog(): void {
+    const request = this.archiveDialog();
+    if (!request || this.archiveBusy()) return;
+    this.archiveBusy.set(true);
+    this.archiveError.set(null);
+    this.api
+      .archiveWorkspaceSession(request.sessionId, { stopActivity: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (value) => {
+          this.archiveBusy.set(false);
+          this.archiveDialog.set(null);
+          this.applyArchived(request.sessionId, value?.archivedSessionIds);
+        },
+        error: (error: unknown) => {
+          this.archiveBusy.set(false);
+          this.archiveError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Dismiss the pending stop-and-archive confirmation.
+   * @return {void}
+   * @method
+   */
+  dismissArchiveDialog(): void {
+    if (this.archiveBusy()) return;
+    this.archiveDialog.set(null);
+    this.archiveError.set(null);
+  }
+
+  /**
+   * @description Restore an archived session from its row menu or search result.
+   * @param {IHarnessSessionRow} row - the archived row to restore.
+   * @return {void}
+   * @method
+   */
+  handleUnarchiveSession(row: IHarnessSessionRow): void {
+    this.closeRowMenu();
+    if (this.archiveBusy() || !row.archived) return;
+    const sessionId = row.sessionId;
+    this.archiveBusy.set(true);
+    this.api
+      .unarchiveWorkspaceSession(sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (value) => {
+          this.archiveBusy.set(false);
+          this.commit({ kind: "restore", sessionId });
+          if (Array.isArray(value?.archivedSessionIds)) {
+            this.archivedSessionIds.set(
+              new Set(
+                value.archivedSessionIds.filter(
+                  (id): id is string => typeof id === "string" && id.length > 0
+                )
+              )
+            );
+          }
+          this.sessionUnarchived.emit({ sessionId });
+        },
+        error: (error: unknown) => {
+          this.archiveBusy.set(false);
+          void getNgxToast().error(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /** DOM id of one session row menu. */
+  rowMenuId(row: IHarnessSessionRow | string): string {
+    const sessionId = typeof row === "string" ? row : row.sessionId;
+    return `${this.uid()}-session-menu-${sessionId}`;
+  }
+
+  /** Accessible label of a session row menu trigger. */
+  rowActionsLabel(row: IHarnessSessionRow): string {
+    return this.translate.instant(
+      "harness.sessionsList.session.actions.aria",
+      { name: this.rowTitle(row) }
+    );
+  }
+
+  /** Display title of one row. */
+  rowTitle(row: IHarnessSessionRow): string {
+    return row.blank
+      ? this.translate.instant("harness.sessionsList.session.new")
+      : row.title;
+  }
+
+  /** Activity the loaded workspace descriptor knows for a session. */
+  private descriptorActivity(sessionId: string): WorkspaceSessionActivity[] {
+    for (const workspace of this.workspaces()) {
+      const active = workspace.activity?.activeSessions?.find(
+        (entry) => entry.sessionId === sessionId
+      );
+      if (active?.activity?.length) return active.activity;
+    }
+    return [];
+  }
+
+  /** Applies a successful archive to this tab and tells the host to clean up. */
+  private applyArchived(
+    sessionId: string,
+    archivedSessionIds?: readonly string[]
+  ): void {
+    const ids = new Set<string>([sessionId]);
+    for (const id of archivedSessionIds ?? []) {
+      if (typeof id === "string" && id.length) ids.add(id);
+    }
+    for (const id of ids) this.commit({ kind: "archive", sessionId: id });
+    forgetRightPanelSession(sessionId);
+    this.sessionArchived.emit({ sessionId });
+  }
+
+  /** Localized activity lines shown in the stop-and-archive confirmation. */
+  private activityLines(
+    activity: readonly WorkspaceSessionActivity[]
+  ): { key: string; text: string }[] {
+    return activity.map((entry, index) => {
+      const items = Array.isArray(entry.items) ? entry.items : [];
+      const n = items.length;
+      const separator = this.translate.instant(
+        "harness.sessionsList.archive.confirm.listSeparator"
+      );
+      const names = items
+        .map((item) => item.label ?? item.id)
+        .join(separator);
+      const plural = n === 1 ? "one" : "other";
+      let family: string;
+      switch (entry.kind) {
+        case "turn":
+          family = "turn";
+          break;
+        case "subagent":
+          family = `subagents.${plural}`;
+          break;
+        case "job":
+          family = `jobs.${plural}`;
+          break;
+        case "schedule":
+          family = `schedules.${plural}`;
+          break;
+        default:
+          family = `other.${plural}`;
+          break;
+      }
+      return {
+        key: `${entry.kind}-${index}`,
+        text: this.translate.instant(
+          `harness.sessionsList.archive.confirm.${family}`,
+          entry.kind === "turn" ? {} : { n, names, kind: entry.kind }
+        ),
+      };
     });
   }
 
@@ -789,11 +1125,20 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
           if (seq !== this.loadSeq) return;
           if (this.loadMutations === mutations) this.loadMutations = null;
           this.workspaces.set(Array.isArray(workspaces) ? workspaces : []);
-          this.sessions.set(
-            Array.isArray(sessions)
-              ? (sessions as IHarnessSessionListSession[])
-              : []
-          );
+          const sessionRows = Array.isArray(sessions)
+            ? (sessions as IHarnessSessionListSession[])
+            : [];
+          this.sessions.set(sessionRows);
+          const seededArchived = new Set<string>();
+          for (const workspace of Array.isArray(workspaces) ? workspaces : []) {
+            for (const id of workspace.activity?.archivedSessionIds ?? []) {
+              if (typeof id === "string" && id.length) seededArchived.add(id);
+            }
+          }
+          for (const session of sessionRows) {
+            if (session.status === "archived") seededArchived.add(session.sessionId);
+          }
+          this.archivedSessionIds.set(seededArchived);
           this.liveStatuses.update((current) =>
             dropLoadedLiveStates(current, this.workspaces(), newestBefore)
           );

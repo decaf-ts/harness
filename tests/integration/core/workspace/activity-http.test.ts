@@ -279,6 +279,16 @@ describe("integration: workspace activity, archive, and bounded-index HTTP contr
         {}
       );
       report.assertToBe(409, refused.status, "active archive is 409");
+      const refusedBody = refused.body as unknown as {
+        reason?: string;
+        activity?: Array<{ kind: string }>;
+      };
+      report.assertToBe("WORKSPACE_SESSION_ACTIVE", refusedBody.reason, "refusal reason is reported");
+      report.assertToEqual(
+        ["turn"],
+        (refusedBody.activity ?? []).map((entry) => entry.kind),
+        "refusal names the running activity family"
+      );
       const afterRefusal = await request<ActivityLike>(
         `${baseUrl}/workspaces/${workspaceA}/activity`
       );

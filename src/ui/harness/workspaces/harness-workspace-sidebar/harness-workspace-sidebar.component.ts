@@ -112,6 +112,11 @@ export class HarnessWorkspaceSidebarComponent implements OnInit {
     if (event.workspaceId) void this.page.selectWorkspace(event.workspaceId);
   }
 
+  /** Drops the page state of a conversation that was just archived. */
+  protected handleSessionArchived(event: { sessionId: string }): void {
+    this.page.forgetArchivedSession(event.sessionId);
+  }
+
   /** Display label of a workspace. */
   protected workspaceLabel(workspace: WorkspaceSummary): string {
     return workspace.title || workspace.path || workspace.workspaceId;

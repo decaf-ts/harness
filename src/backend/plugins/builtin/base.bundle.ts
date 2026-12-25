@@ -116,6 +116,7 @@ import {
   WORKSPACE_SESSION_ARCHIVED_CHANNEL,
   WorkspaceRegistry,
 } from "../../core/workspace/WorkspaceRegistry";
+import { registerJobArchiveAdmission } from "../../core/tools/builtin/jobArchive";
 import { WorkspaceFiles } from "../../core/workspace/WorkspaceFiles";
 import { AttachmentService } from "../../core/attachment/AttachmentService";
 import { DeliverableService } from "../../core/deliverables/DeliverableService";
@@ -668,6 +669,7 @@ export const baseBundle: HarnessBundle = {
     };
     // A running job keeps the process alive: end them when the server closes.
     ctx.effect(() => jobs.dispose());
+    ctx.effect(registerJobArchiveAdmission(ctx.bus, jobs));
     ctx.effect(
       tools.register(new JobCreateTool(jobs, jobToolsConfig), ctx.context)
     );

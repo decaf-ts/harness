@@ -1,4 +1,5 @@
 import {
+  archiveActivityFromError,
   buildWorkspaceSessionRows,
   isActiveArchiveConflict,
   mergeArchivedSessionIds,
@@ -469,5 +470,43 @@ describe('isActiveArchiveConflict', () => {
 
   it.each([{ status: 500 }, { status: 404 }, {}, null, undefined, '409'])('is false for %p', (error) => {
     expect(isActiveArchiveConflict(error)).toBe(false);
+  });
+});
+
+describe('archiveActivityFromError', () => {
+  it('reads the activity of a 409 archive refusal from the HTTP error body', () => {
+    const error = {
+      status: 409,
+      error: {
+        status: 409,
+        error: 'Cannot archive session "s1": the session is active (turn, job)',
+        reason: 'WORKSPACE_SESSION_ACTIVE',
+        activity: [
+          { kind: 'turn' },
+          { kind: 'job', items: [{ id: 'job-1', label: 'Build' }] },
+        ],
+      },
+    };
+
+    expect(archiveActivityFromError(error)).toEqual([
+      { kind: 'turn', items: undefined },
+      { kind: 'job', items: [{ id: 'job-1', label: 'Build' }] },
+    ]);
+  });
+
+  it('also reads activity nested under details and keeps a direct activity field', () => {
+    expect(
+      archiveActivityFromError({ error: { details: { activity: [{ kind: 'subagent', items: [{ id: 'a-1' }] }] } } })
+    ).toEqual([{ kind: 'subagent', items: [{ id: 'a-1' }] }]);
+    expect(archiveActivityFromError({ activity: [{ kind: 'turn' }] })).toEqual([{ kind: 'turn', items: undefined }]);
+  });
+
+  it('ignores missing, malformed or blank families', () => {
+    expect(archiveActivityFromError({})).toBeUndefined();
+    expect(archiveActivityFromError(null)).toBeUndefined();
+    expect(archiveActivityFromError({ error: { activity: 'turn' } })).toBeUndefined();
+    expect(archiveActivityFromError({ error: { activity: [{ kind: 3 }, null, { kind: '' }, { kind: 'job', items: [{ id: 4 }, { id: 'ok' }] }] } })).toEqual([
+      { kind: 'job', items: [{ id: 'ok', label: undefined }] },
+    ]);
   });
 });

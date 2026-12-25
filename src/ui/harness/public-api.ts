@@ -386,6 +386,7 @@ export type {
   GraphLayoutNode,
 } from "./graph/graph-layout";
 export {
+  archiveActivityFromError,
   buildWorkspaceSessionRows,
   isActiveArchiveConflict,
   mergeArchivedSessionIds,

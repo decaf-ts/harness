@@ -276,6 +276,56 @@ describe('harness-session-list.model', () => {
       expect(group.title).toBe('missing');
       expect(group.rows).toEqual([]);
     });
+
+    it('shows archived rows in place when the show filter is chosen and only archived rows for the archived-only filter', () => {
+      const withArchived = workspace('ws-f', {
+        title: 'Filter',
+        sessionIds: ['live', 'old'],
+        activity: { archivedSessionIds: ['old'], activeSessions: [] },
+      });
+      const pair = [
+        session('live', { updatedAt: NOW - 1000 }),
+        session('old', { title: 'Old', updatedAt: NOW }),
+      ];
+      const hidden = deriveGroups({ workspaces: [withArchived], sessions: pair, workspaceId: 'ws-f' });
+      expect(hidden[0].rows.map((row) => row.sessionId)).toEqual(['live']);
+
+      const shown = deriveGroups({
+        workspaces: [withArchived],
+        sessions: pair,
+        workspaceId: 'ws-f',
+        archivedFilter: 'show',
+      });
+      expect(shown[0].rows.map((row) => row.sessionId)).toEqual(['old', 'live']);
+      expect(shown[0].rows.find((row) => row.sessionId === 'old')?.archived).toBe(true);
+      expect(shown[0].rows.find((row) => row.sessionId === 'live')?.archived).toBe(false);
+
+      const only = deriveGroups({
+        workspaces: [withArchived],
+        sessions: pair,
+        workspaceId: 'ws-f',
+        archivedFilter: 'only',
+      });
+      expect(only[0].rows.map((row) => row.sessionId)).toEqual(['old']);
+      expect(only[0].rows[0].archived).toBe(true);
+    });
+
+    it('never puts an archived row in the pinned section', () => {
+      const withArchived = workspace('ws-f', {
+        title: 'Filter',
+        sessionIds: ['live', 'old'],
+        activity: { archivedSessionIds: ['old'], activeSessions: [] },
+      });
+      const [group] = deriveGroups({
+        workspaces: [withArchived],
+        sessions: [session('live', { updatedAt: NOW - 1000 }), session('old', { updatedAt: NOW })],
+        workspaceId: 'ws-f',
+        archivedFilter: 'show',
+        pinnedSessionIds: ['live', 'old'],
+      });
+      expect(group.pinnedRows.map((row) => row.sessionId)).toEqual(['live']);
+      expect(group.unpinnedRows.map((row) => row.sessionId)).toEqual(['old']);
+    });
   });
 
   describe('fork nesting', () => {
@@ -431,10 +481,10 @@ describe('harness-session-list.model', () => {
       buildSessionRow(session('archived', { title: 'Deploy archived' }), { archived: true }),
     ];
 
-    it('matches title or workspace label, excludes blank/archived and sorts by recency', () => {
+    it('matches title or workspace label, excludes blank rows and searches archived rows the view passes in', () => {
       const result = deriveSearchResults({ rows, query: 'deploy', limit: 10 });
-      expect(result.results.map((row) => row.sessionId)).toEqual(['c', 'a']);
-      expect(result.total).toBe(2);
+      expect(result.results.map((row) => row.sessionId)).toEqual(['archived', 'c', 'a']);
+      expect(result.total).toBe(3);
       expect(result.hasMore).toBe(false);
 
       const byWorkspace = deriveSearchResults({ rows, query: 'beta' });
@@ -444,7 +494,7 @@ describe('harness-session-list.model', () => {
     it('caps results and reports hasMore', () => {
       const result = deriveSearchResults({ rows, query: 'deploy', limit: 1 });
       expect(result.results).toHaveLength(1);
-      expect(result.total).toBe(2);
+      expect(result.total).toBe(3);
       expect(result.hasMore).toBe(true);
     });
 

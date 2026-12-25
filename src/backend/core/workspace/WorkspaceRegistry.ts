@@ -698,7 +698,8 @@ export class WorkspaceRegistry extends Service {
             "WORKSPACE_SESSION_ACTIVE",
             `Cannot archive session "${session}": the session is active (${activity
               .map((entry) => entry.kind)
-              .join(", ")})`
+              .join(", ")})`,
+            { activity }
           );
         }
       }

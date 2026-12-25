@@ -12,7 +12,8 @@ header with folder icon and title, Fixadas and Sessões sections, local title se
 order plus an ungrouped bucket). In scoped mode the header title becomes a workspace
 selector dropdown when `workspaceOptions` has more than one entry; picking an option emits
 `workspaceSelected` (with one entry or none the title stays plain and non-interactive). It
-self-loads `workspaces` and `sessions` through `HarnessUiApi`, hides archived sessions, maps
+self-loads `workspaces` and `sessions` through `HarnessUiApi`, hides archived sessions by default
+and offers show/only archived filters plus row-menu archive and unarchive, maps
 workspace activity (`running`/`waiting` as separate fields, with pending questions/approvals as
 `waiting`) onto row marks, applies the tab's live notices, and keeps all interaction state
 local (section/group fold, 5-row overflow, search box, selector menu; nothing is persisted).
@@ -36,6 +37,8 @@ OnPush, and follows the media service's dark palette.
   (newSession)="onNew($event)"           <!-- { workspaceId? } -->
   (workspaceSelected)="onWorkspace($event)" <!-- { workspaceId? } -->
   (orchestrationClick)="onOrchestrate($event)" <!-- { workspaceId } -->
+  (sessionArchived)="onArchived($event)" <!-- { sessionId } -->
+  (sessionUnarchived)="onUnarchived($event)" <!-- { sessionId } -->
   (refreshDone)="onRefreshed()"
 />
 ```
@@ -52,6 +55,8 @@ OnPush, and follows the media service's dark palette.
 | `newSession` | output | Header new-session button: `{ workspaceId? }`. |
 | `workspaceSelected` | output | Scoped header selector option pick, multi-mode group header click or the first group's 4th switch icon (only when that group has a workspace id): `{ workspaceId? }`. |
 | `orchestrationClick` | output | Pill click with the owning workspace id. |
+| `sessionArchived` | output | Emitted after a session is archived from the row menu or the stop-and-archive confirmation: `{ sessionId }`. |
+| `sessionUnarchived` | output | Emitted after an archived session is restored from the row menu: `{ sessionId }`. |
 | `refreshDone` | output | Emitted after a manual refresh/retry completes (success or failure). |
 
 Public methods: `refresh()` reloads `workspaces()` + `sessions()` and emits `refreshDone`;
@@ -88,24 +93,46 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   separately); a fork whose source is not in the list stays at the top level and keeps the icon.
   A source and its forks are listed at the place of the most recent of them.
   Nested rows do not count toward the 5-row limit: they show or hide with their top-level row.
-  Sessions with `status: "archived"` are hidden, so a session with `origin: "rewind"` takes the
-  place of its source and its fork relation: the rewind of a fork keeps the nesting and the icon,
-  and the forks of a rewound source nest below the row that continues it (`conversationStart`
-  follows any number of rewinds through the archived sessions of `GET /sessions`).
+  Sessions with `status: "archived"` are hidden under the default view filter, so a session with
+  `origin: "rewind"` takes the place of its source and its fork relation: the rewind of a fork
+  keeps the nesting and the icon, and the forks of a rewound source nest below the row that
+  continues it (`conversationStart` follows any number of rewinds through the archived sessions
+  of `GET /sessions`). Under the show/only archived filters archived rows render in place, grayed
+  and without a pin, and are not openable.
 - **All-workspaces mode**: host workspace order, foldable group headers (folder/chevron hover
   swap), no Pinned section (reference parity), 5-row collapse per group, ungrouped bucket
   trails, new-session button per workspace group, first group hosts search/refresh/4th button.
+- **Archive and archived view**: each session row has a `...` actions menu (`ngx-decaf-dropdown`)
+  offering `Archive session` or `Unarchive session`. The header view options trigger renders
+  even with `headerActions=false`; its menu lists `Hide archived` (default), `All conversations
+  (show archived)` and `Archived only`. Archived rows are grayed, drop their pin, keep their
+  status slot empty and cannot be opened (clicking shows `archivedNotOpenable`). `Archived only`
+  hides Pinned and renders the empty state (`archived.empty`, `archived.viewOthers` returns to
+  the default filter). Archiving calls `HarnessUiApi.archiveWorkspaceSession(sessionId)`; a 409
+  `WORKSPACE_SESSION_ACTIVE` opens the shared `ngx-decaf-harness-modal` "Stop and archive this
+  session?" listing the activity lines reported by the error `activity` (turn, subagents,
+  background jobs, schedules, other; one line per item, label for jobs) with Cancel autofocus,
+  Escape/mask dismissal, a pending status and inline error. Confirm calls
+  `archiveWorkspaceSession(sessionId, { stopActivity: true })`, adds the archived id locally,
+  closes and emits `sessionArchived`; the sidebar then calls
+  `WorkspaceService.forgetArchivedSession(sessionId)` (right panel tab, draft, queue and topbar
+  tab, then a new empty conversation). Unarchive calls `unarchiveWorkspaceSession(sessionId)`,
+  updates the local archived set and emits `sessionUnarchived`. No permanent delete entry is
+  offered because the reference row menu has none.
 - **Search**: local case-insensitive substring over session title and workspace title, NUL
   stripped, capped at 500 UTF-16 code units without splitting a surrogate pair, recency
-  sorted, blank/archived excluded, results replace the list; `Escape` clears and collapses,
-  the clear button clears and refocuses.
+  sorted, blank excluded and archived included only while the view filter shows them, results
+  replace the list; `Escape` clears and collapses, the clear button clears and refocuses.
 - **Data gaps**: the API exposes no pinned ids, pin/unpin, rename or read-state; `pinnedSessionIds`
-  stays empty (Fixadas renders the empty text) and no rename/pin/archive controls exist.
+  stays empty (Fixadas renders the empty text). The row menu offers archive/unarchive; rename,
+  pin and permanent delete are absent.
 - **Live notices** (`workspace-session-notices.ts`): `session-live` carries the whole state of a
   session (`running`, `waiting`) and the order of its reading (`rev`); the workspace activity has
   the same `rev`, and the higher one is right, whatever arrives first. A session of no workspace
   has no loaded state, so a load drops its mark until its next notice;
-  `session-removed` drops the row; `session-created`/`session-title` read that one session and
+  `session-removed` moves the row into the local archived set (leaving the default view and
+  clearing the open conversation's right panel, draft, queue and tab through
+  `WorkspaceService.forgetArchivedSession`); `session-created`/`session-title` read that one session and
   skip reads the notice itself says are outside the list (another workspace or a child session
   with `origin` `subagent`/`agentic`/`workflow`). Reads are coalesced per session, a read older
   than a newer notice for that session is dropped, and a read answer older than a newer load is

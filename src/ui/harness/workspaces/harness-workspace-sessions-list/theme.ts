@@ -113,8 +113,23 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly groupTitle: string;
   readonly groupChevron: string;
   readonly groupActions: string;
+  readonly sessionRowHost: string;
   readonly sessionRow: string;
   readonly sessionRowSelected: string;
+  readonly sessionRowArchived: string;
+  readonly rowActions: string;
+  readonly rowMenu: string;
+  readonly rowMenuItem: string;
+  readonly viewMenu: string;
+  readonly viewMenuItem: string;
+  readonly archivedEmpty: string;
+  readonly archivedEmptyIcon: string;
+  readonly archivedEmptyText: string;
+  readonly archivedEmptyAction: string;
+  readonly archiveActivity: string;
+  readonly archiveStatus: string;
+  readonly archiveError: string;
+  readonly archiveActions: string;
   readonly sessionStatusSlot: string;
   readonly forkIcon: string;
   readonly statusDot: string;
@@ -127,8 +142,10 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly searchBox: string;
   readonly searchInput: string;
   readonly searchClear: string;
+  readonly searchResultHost: string;
   readonly searchResultRow: string;
   readonly searchResultSelected: string;
+  readonly searchResultArchived: string;
   readonly searchResultHeading: string;
   readonly searchResultTitle: string;
   readonly searchResultMeta: string;
@@ -171,7 +188,7 @@ export const harnessWorkspaceSessionsListTheme = {
     'flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 text-left text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   workspaceItemLabel: 'min-w-0 flex-1 truncate',
   workspaceItemCheck: 'flex size-[14px] shrink-0 items-center justify-center',
-  headerActions: 'flex shrink-0 items-center gap-1',
+  headerActions: 'relative flex shrink-0 items-center gap-1',
   orchestrationButton:
     'inline-flex h-7 items-center rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-[10px] text-xs leading-[calc(var(--dcf-font-size)*18/14)] font-medium text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   iconButton:
@@ -195,11 +212,32 @@ export const harnessWorkspaceSessionsListTheme = {
     'flex min-w-0 flex-1 cursor-pointer items-center gap-[6px] rounded-md bg-transparent p-0 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   groupTitle: 'min-w-0 flex-1 truncate text-sm leading-[calc(var(--dcf-font-size)*20/14)]',
   groupChevron: 'flex size-[14px] shrink-0 items-center justify-center transition-transform duration-150',
-  groupActions: 'flex shrink-0 items-center gap-1',
+  groupActions: 'relative flex shrink-0 items-center gap-1',
+  sessionRowHost: 'relative flex w-full min-w-0 items-center',
   sessionRow:
-    'flex h-8 w-full cursor-pointer items-center rounded-lg px-2 text-left text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'flex h-8 w-full cursor-pointer items-center rounded-lg pr-8 pl-2 text-left text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   sessionRowSelected:
-    'flex h-8 w-full cursor-pointer items-center rounded-lg bg-[var(--dcf-harness-interactive-active)] px-2 text-left text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'flex h-8 w-full cursor-pointer items-center rounded-lg bg-[var(--dcf-harness-interactive-active)] pr-8 pl-2 text-left text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  sessionRowArchived:
+    'flex h-8 w-full cursor-default items-center rounded-lg pr-8 pl-2 text-left text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  rowActions: 'absolute top-1/2 right-1 z-10 flex -translate-y-1/2 items-center gap-0.5',
+  rowMenu:
+    'absolute top-full right-0 z-40 mt-1 flex min-w-48 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
+  rowMenuItem:
+    'flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  viewMenu:
+    'absolute top-full right-0 z-40 mt-1 flex min-w-56 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
+  viewMenuItem:
+    'flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  archivedEmpty: 'flex flex-col items-center gap-2 px-4 py-8 text-center',
+  archivedEmptyIcon: 'flex size-10 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)]',
+  archivedEmptyText: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg-muted)]',
+  archivedEmptyAction:
+    'cursor-pointer bg-transparent px-2 py-1 text-[length:calc(var(--dcf-font-size)*13/14)] font-medium text-[var(--dcf-harness-color-brand-primary)] outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  archiveActivity: 'm-0 flex list-disc flex-col gap-1 pl-5 text-sm leading-[calc(var(--dcf-font-size)*22/14)] text-[var(--dcf-harness-fg)]',
+  archiveStatus: 'm-0 mt-3 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)]',
+  archiveError: 'm-0 mt-3 text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-color-text-danger)]',
+  archiveActions: 'flex w-full flex-wrap items-center justify-end gap-2',
   sessionStatusSlot: 'flex h-5 w-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
   forkIcon: 'flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
   statusDot: 'inline-block size-1.5 rounded-full bg-current',
@@ -216,10 +254,13 @@ export const harnessWorkspaceSessionsListTheme = {
     'h-7 min-w-0 flex-1 rounded-md border-[0.5px] border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-2 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)] focus:border-[var(--dcf-harness-alias-border-focus)] focus:ring-3 focus:ring-[var(--dcf-harness-alias-border-focus)] focus:outline-hidden',
   searchClear:
     'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  searchResultHost: 'relative flex w-full min-w-0 items-center',
   searchResultRow:
-    'flex min-h-12 w-full cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1 text-left outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'flex min-h-12 w-full cursor-pointer flex-col gap-0.5 rounded-lg pr-8 pl-2 py-1 text-left outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   searchResultSelected:
-    'flex min-h-12 w-full cursor-pointer flex-col gap-0.5 rounded-lg bg-[var(--dcf-harness-interactive-active)] px-2 py-1 text-left outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'flex min-h-12 w-full cursor-pointer flex-col gap-0.5 rounded-lg bg-[var(--dcf-harness-interactive-active)] pr-8 pl-2 py-1 text-left outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  searchResultArchived:
+    'flex min-h-12 w-full cursor-default flex-col gap-0.5 rounded-lg pr-8 pl-2 py-1 text-left text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   searchResultHeading: 'flex items-center gap-1',
   searchResultTitle: 'min-w-0 flex-1 truncate text-sm leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg)]',
   searchResultMeta: 'ml-5 text-xs leading-[calc(var(--dcf-font-size)*17/14)] text-[var(--dcf-harness-fg-muted)]',

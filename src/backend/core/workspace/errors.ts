@@ -1,4 +1,5 @@
 import { HarnessError } from "../../../shared/errors";
+import type { WorkspaceSessionActivity } from "./types";
 
 /**
  * @description Reason codes carried by {@link WorkspaceError}
@@ -76,9 +77,16 @@ const STATUS: Record<WorkspaceErrorReason, number> = {
  */
 export class WorkspaceError extends HarnessError {
   readonly reason: WorkspaceErrorReason;
+  /** Activity families reported when an archive was refused as active. */
+  readonly activity?: WorkspaceSessionActivity[];
 
-  constructor(reason: WorkspaceErrorReason, message: string) {
+  constructor(
+    reason: WorkspaceErrorReason,
+    message: string,
+    options?: { activity?: WorkspaceSessionActivity[] }
+  ) {
     super(message, "WorkspaceError", STATUS[reason]);
     this.reason = reason;
+    if (options?.activity) this.activity = options.activity;
   }
 }

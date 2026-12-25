@@ -11,6 +11,13 @@ import type { SessionSummary, WorkspaceView } from '../../api/types';
 /** Order modes supported by the grouping derivation. */
 export type SessionsListOrderBy = 'updated' | 'manual';
 
+/**
+ * Archived-row visibility of the session list: `default` hides archived rows,
+ * `show` mixes them into their places, and `only` restricts the list and its
+ * search to archived rows.
+ */
+export type ArchivedFilter = 'default' | 'show' | 'only';
+
 /** Live status derived from a workspace activity descriptor. */
 export type SessionRowStatus = 'running' | 'waiting' | 'idle';
 
@@ -87,6 +94,8 @@ export interface IDeriveGroupsInput {
   workspaceId?: string | null;
   pinnedSessionIds?: readonly string[];
   archivedSessionIds?: readonly string[];
+  /** Which archived rows the list shows; omitted hides them. */
+  archivedFilter?: ArchivedFilter;
   /** Live state per session from the tab's notices; the newer of it and the workspace activity counts. */
   liveStatuses?: Readonly<Record<string, SessionLiveReading>>;
   orderBy?: SessionsListOrderBy;
@@ -451,6 +460,7 @@ function buildGroup(
     workspaceId: string | null;
     title: string;
     archived: Set<string>;
+    archivedFilter: ArchivedFilter;
     pinned: Set<string>;
     orderBy: SessionsListOrderBy;
     manualOrder: readonly string[];
@@ -460,9 +470,12 @@ function buildGroup(
   const seen = new Set<string>();
   const rows: IHarnessSessionRow[] = [];
   for (const sessionId of memberIds) {
-    if (seen.has(sessionId) || options.archived.has(sessionId)) continue;
+    if (seen.has(sessionId)) continue;
     const session = sessionById.get(sessionId);
     if (!session) continue;
+    const archived = options.archived.has(sessionId);
+    if (options.archivedFilter === 'default' && archived) continue;
+    if (options.archivedFilter === 'only' && !archived) continue;
     seen.add(sessionId);
     const live = options.statuses.get(sessionId);
     rows.push(
@@ -471,8 +484,8 @@ function buildGroup(
         workspaceTitle: options.title || undefined,
         running: live?.running === true,
         waiting: live?.waiting === true,
-        archived: false,
-        pinned: options.pinned.has(sessionId),
+        archived,
+        pinned: !archived && options.pinned.has(sessionId),
         sessions: sessionById,
       })
     );
@@ -533,6 +546,7 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
   const workspaces = input.workspaces ?? [];
   const sessions = input.sessions ?? [];
   const archived = collectArchivedIds(input);
+  const archivedFilter = input.archivedFilter ?? 'default';
   const pinned = new Set(input.pinnedSessionIds ?? []);
   const orderBy = input.orderBy ?? 'updated';
   const sessionById = new Map(sessions.map((session) => [session.sessionId, session]));
@@ -549,6 +563,7 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       workspaceId: scopedId,
       title,
       archived,
+      archivedFilter,
       pinned,
       orderBy,
       manualOrder: workspace?.sessionIds ?? [],
@@ -575,12 +590,14 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       workspaceId: workspace.workspaceId,
       title,
       archived,
+      archivedFilter,
       pinned,
       orderBy,
       manualOrder: workspace.sessionIds ?? [],
       statuses: statusMapFor(workspace, input.liveStatuses),
     });
     for (const row of group.rows) claimed.add(row.sessionId);
+    if (archivedFilter === 'only' && group.rows.length === 0) continue;
     groups.push(group);
   }
 
@@ -588,17 +605,17 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
     .map((session) => session.sessionId)
     .filter((sessionId) => !claimed.has(sessionId));
   if (looseIds.length) {
-    groups.push(
-      buildGroup(null, looseIds, sessionById, {
-        workspaceId: null,
-        title: '',
-        archived,
-        pinned,
-        orderBy: 'updated',
-        manualOrder: [],
-        statuses: statusMapFor(null, input.liveStatuses),
-      })
-    );
+    const loose = buildGroup(null, looseIds, sessionById, {
+      workspaceId: null,
+      title: '',
+      archived,
+      archivedFilter,
+      pinned,
+      orderBy: 'updated',
+      manualOrder: [],
+      statuses: statusMapFor(null, input.liveStatuses),
+    });
+    if (archivedFilter !== 'only' || loose.rows.length > 0) groups.push(loose);
   }
   return groups;
 }
@@ -618,7 +635,7 @@ export function deriveSearchResults(input: IDeriveSearchInput): ISearchResults {
   if (!query) return { results: [], total: 0, hasMore: false };
   const limit = input.limit !== undefined && input.limit > 0 ? Math.floor(input.limit) : 50;
   const matches = input.rows
-    .filter((row) => !row.blank && !row.archived)
+    .filter((row) => !row.blank)
     .filter(
       (row) =>
         row.title.toLocaleLowerCase().includes(query) ||
