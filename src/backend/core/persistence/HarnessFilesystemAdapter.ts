@@ -8,7 +8,7 @@ import type { Model } from "@decaf-ts/decorator-validation";
 import { FilesystemAdapter, type FilesystemConfig } from "@decaf-ts/core/fs";
 import type { RamContext } from "@decaf-ts/core/ram";
 import { rehydrateModelDates } from "./dateHydration";
-import { HarnessPersistenceLock } from "./persistenceLock";
+import { HarnessPersistenceLock, withDeleteLock } from "./persistenceLock";
 
 /**
  * @description Filesystem adapter that rehydrates model Date columns
@@ -31,6 +31,24 @@ export class HarnessFilesystemAdapter extends FilesystemAdapter {
       { ...conf, lock: conf.lock ?? new HarnessPersistenceLock(lockDir) },
       alias
     );
+  }
+
+  /**
+   * @description Delete a record, also on a full disk
+   * @summary The delete frees space, so its table lock may be taken without
+   * room for the owner (see {@link withDeleteLock}).
+   * @template M - the model type.
+   * @param {Constructor<M>} clazz - the model class.
+   * @param {PrimaryKeyType} id - the primary key of the record.
+   * @param {...any} args - contextual arguments.
+   * @return {Promise<Record<string, any>>} the deleted record.
+   */
+  override delete<M extends Model>(
+    clazz: Constructor<M>,
+    id: PrimaryKeyType,
+    ...args: ContextualArgs<RamContext>
+  ): Promise<Record<string, any>> {
+    return withDeleteLock(() => super.delete(clazz, id, ...args));
   }
 
   override revert<M extends Model>(

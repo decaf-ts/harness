@@ -1,15 +1,30 @@
-import { link, lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { AsyncLocalStorage } from "node:async_hooks";
+import {
+  link,
+  lstat,
+  mkdir,
+  open,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 import { Logging } from "@decaf-ts/logging";
 import { Lock, MultiLock } from "@decaf-ts/transactional-decorators";
-import { PersistenceLockTimeoutError } from "../../../shared/errors";
 import {
+  HarnessError,
+  PersistenceLockError,
+  PersistenceLockTimeoutError,
+} from "../../../shared/errors";
+import {
+  endedBeforeReboot,
   newLockOwner,
   ownerState,
   parseLockOwner,
   type LockOwner,
+  type OwnerState,
 } from "./lockOwner";
 
 const log = Logging.for("HarnessPersistenceLock");
@@ -25,7 +40,43 @@ const log = Logging.for("HarnessPersistenceLock");
  */
 export const PERSISTENCE_LOCK_WAIT_MS = 5_000;
 
+/**
+ * Time the other servers together may keep the writers of a table waiting
+ * @summary Each of them releases its lock in time, but a waiter looks only now
+ * and then and nothing gives it a turn, so behind a busy server it can miss the
+ * free moments for many seconds. A minute is far above the waits seen with a
+ * healthy one (14 s).
+ * @const PERSISTENCE_LOCK_BUSY_MS
+ * @category Persistence
+ */
+export const PERSISTENCE_LOCK_BUSY_MS = 60_000;
+
 const LOCK_RETRY_MS = 25;
+
+/** Answers of a file system that has no hard links. */
+const NO_HARD_LINKS = ["EPERM", "ENOTSUP", "ENOSYS", "EOPNOTSUPP"];
+const DISK_FULL = ["ENOSPC", "EDQUOT"];
+
+const errorCode = (error: unknown): string =>
+  (error as NodeJS.ErrnoException)?.code ?? "";
+
+const deleting = new AsyncLocalStorage<true>();
+
+/**
+ * @description Run a delete whose table lock may be taken on a full disk
+ * @summary A full disk has no room for the owner, but it takes an empty file,
+ * and that excludes the other servers as well. Only a delete may go on like
+ * this, since it frees space. If its process dies, the lock names no owner and
+ * stays until someone deletes it.
+ * @template T - the result of the delete.
+ * @param {function(): Promise<T>} work - the delete.
+ * @return {Promise<T>} the result of the work.
+ * @function withDeleteLock
+ * @category Persistence
+ */
+export function withDeleteLock<T>(work: () => Promise<T>): Promise<T> {
+  return deleting.run(true, work);
+}
 
 /** A lock file as found: `id` tells one lock from the next at the same path. */
 interface FoundLock {
@@ -40,39 +91,91 @@ async function readLock(path: string): Promise<FoundLock | undefined> {
     const owner = parseLockOwner(await readFile(path, "utf8").catch(() => ""));
     return { id: owner?.token ?? `${ino}:${mtimeNs}`, owner };
   } catch (error: unknown) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if (errorCode(error) === "ENOENT") return undefined;
     throw error;
   }
 }
 
 /**
- * Create a lock file with its owner inside, in one step: the record is written
- * beside it and hard linked into place, which fails when the lock exists.
+ * Create a lock file with its owner inside and answer its id, or `undefined`
+ * when the lock exists. The record is written beside it and hard linked into
+ * place, so it appears in one step. Without hard links, or on a full disk, it is
+ * written in place.
  */
-async function createLock(path: string, owner: LockOwner): Promise<boolean> {
+async function createLock(
+  path: string,
+  owner: LockOwner
+): Promise<string | undefined> {
   const temp = `${path}.${owner.token}.tmp`;
+  const record = JSON.stringify(owner);
   try {
-    await writeFile(temp, JSON.stringify(owner), { flag: "wx" });
+    await writeFile(temp, record, { flag: "wx" });
     await link(temp, path);
-    return true;
+    return owner.token;
   } catch (error: unknown) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    // A network file system can create the link and still answer EEXIST.
-    return (await readLock(path))?.owner?.token === owner.token;
+    const code = errorCode(error);
+    if (code === "EEXIST") {
+      // A network file system can create the link and still answer EEXIST.
+      const found = await readLock(path);
+      return found?.id === owner.token ? found.id : undefined;
+    }
+    if (NO_HARD_LINKS.includes(code) || DISK_FULL.includes(code)) {
+      return createInPlace(path, record);
+    }
+    throw error;
   } finally {
-    await rm(temp, { force: true });
+    await rm(temp, { force: true }).catch(() => undefined);
   }
 }
 
-/** Remove a lock file, only while it still carries the given token. */
-async function removeOwnLock(path: string, token: string): Promise<void> {
+/**
+ * Create a lock file and then write its owner. A crash in between leaves an
+ * incomplete record, which is a doubt like any other. On a full disk a delete
+ * goes on with what fits; any other work fails and takes its file away.
+ */
+async function createInPlace(
+  path: string,
+  record: string
+): Promise<string | undefined> {
+  const file = await open(path, "wx").catch((error: unknown) => {
+    if (errorCode(error) === "EEXIST") return undefined;
+    throw error;
+  });
+  if (!file) return undefined;
   try {
-    const found = await readLock(path);
-    if (found?.owner?.token === token) await rm(path, { force: true });
+    await file.writeFile(record);
+  } catch (error: unknown) {
+    if (!DISK_FULL.includes(errorCode(error)) || !deleting.getStore()) {
+      // Ours for sure: nobody else removes an incomplete lock.
+      await rm(path, { force: true });
+      throw error;
+    }
+  } finally {
+    await file.close();
+  }
+  return (await readLock(path))?.id;
+}
+
+/** Remove a lock file, only while it is still the one with the given id. */
+async function removeOwnLock(path: string, id: string): Promise<void> {
+  try {
+    if ((await readLock(path))?.id === id) await rm(path, { force: true });
     else log.warn(`Persistence lock "${path}" was no longer ours at release`);
   } catch (error: unknown) {
     log.warn(`Could not release persistence lock "${path}": ${String(error)}`);
   }
+}
+
+/** What can be proven about the owner of a lock file, a reboot included. */
+async function lockState(
+  path: string,
+  owner: LockOwner | undefined,
+  seenAlive = false
+): Promise<OwnerState> {
+  if (!owner) return "unknown";
+  const state = await ownerState(owner, seenAlive);
+  if (state !== "unknown") return state;
+  return (await endedBeforeReboot(owner, dirname(path))) ? "dead" : "unknown";
 }
 
 /**
@@ -83,11 +186,11 @@ async function removeOwnLock(path: string, token: string): Promise<void> {
  */
 async function removeDeadLock(path: string): Promise<boolean> {
   const isDead = async (owner?: LockOwner): Promise<boolean> =>
-    !!owner && (await ownerState(owner)) === "dead";
+    (await lockState(path, owner)) === "dead";
   if (!(await isDead((await readLock(path))?.owner))) return false;
   const claim = `${path}.claim`;
-  const claimant = await newLockOwner();
-  if (!(await createLock(claim, claimant))) {
+  const claimId = await createLock(claim, await newLockOwner());
+  if (!claimId) {
     await removeDeadLock(claim);
     return false;
   }
@@ -100,7 +203,7 @@ async function removeDeadLock(path: string): Promise<boolean> {
     });
     return true;
   } finally {
-    await removeOwnLock(claim, claimant.token);
+    await removeOwnLock(claim, claimId);
   }
 }
 
@@ -112,13 +215,16 @@ async function removeDeadLock(path: string): Promise<boolean> {
  * The time limit of a writer counts from its arrival, or from the moment this
  * process first saw that lock file when that is later: the writers queued behind
  * a stuck file do not wait one after the other, and the time spent behind healthy
- * writers of this process does not count.
+ * writers of this process does not count. Each new lock file starts that limit
+ * again; {@link PERSISTENCE_LOCK_BUSY_MS} limits the whole wait behind other servers.
  * @class PersistenceTableLock
  * @category Persistence
  */
 class PersistenceTableLock extends Lock {
-  private token?: string;
+  private held?: string;
   private blocked?: { by: string; since: number };
+  /** Since when other servers keep this process from the lock. */
+  private keptOutSince?: number;
 
   constructor(
     private readonly path: string,
@@ -131,16 +237,21 @@ class PersistenceTableLock extends Lock {
    * @description Queue behind the writers of this process and take the lock file
    * @param {...any} args - contextual arguments forwarded to the local queue.
    * @return {Promise<void>} resolves once the lock file is ours.
-   * @throws {PersistenceLockTimeoutError} when the same lock file stays past the limit.
+   * @throws {PersistenceLockTimeoutError} when one lock file, or the other servers
+   * together, keep the lock past the limit.
+   * @throws {PersistenceLockError} when the lock file cannot be read or written.
    */
   override async acquire(...args: any[]): Promise<void> {
     const arrived = performance.now();
     await super.acquire(...args);
     try {
-      this.token = await this.takeLock(arrived);
+      this.held = await this.takeLock(arrived);
     } catch (error: unknown) {
       super.release();
-      throw error;
+      if (error instanceof HarnessError) throw error;
+      throw new PersistenceLockError(
+        `The persistence lock of "${this.name}" could not be taken: ${this.path}; ${String(error)}`
+      );
     }
   }
 
@@ -150,9 +261,9 @@ class PersistenceTableLock extends Lock {
    * @return {void}
    */
   override release(...args: any[]): void {
-    const token = this.token;
-    this.token = undefined;
-    void (token ? removeOwnLock(this.path, token) : Promise.resolve()).finally(
+    const held = this.held;
+    this.held = undefined;
+    void (held ? removeOwnLock(this.path, held) : Promise.resolve()).finally(
       () => super.release(...args)
     );
   }
@@ -163,24 +274,33 @@ class PersistenceTableLock extends Lock {
     for (;;) {
       const found = await readLock(this.path);
       if (!found) {
-        const owner = await newLockOwner();
-        if (!(await createLock(this.path, owner))) continue;
+        const id = await createLock(this.path, await newLockOwner());
+        if (!id) continue;
         this.blocked = undefined;
-        return owner.token;
+        this.keptOutSince = undefined;
+        return id;
       }
-      const state = found.owner
-        ? await ownerState(found.owner, found.id === aliveId)
-        : "unknown";
+      const state = await lockState(
+        this.path,
+        found.owner,
+        found.id === aliveId
+      );
       if (state === "alive") aliveId = found.id;
       if (state === "dead" && (await removeDeadLock(this.path))) continue;
       // A holder that dies gives its lock a new limit: it is about to go.
       const by = `${found.id} ${state}`;
-      if (this.blocked?.by !== by) {
-        this.blocked = { by, since: performance.now() };
-      }
-      const since = Math.max(this.blocked.since, arrived);
-      if (performance.now() - since >= PERSISTENCE_LOCK_WAIT_MS) {
+      const now = performance.now();
+      if (this.blocked?.by !== by) this.blocked = { by, since: now };
+      this.keptOutSince ??= now;
+      const waited = (since: number): number => now - Math.max(since, arrived);
+      if (waited(this.blocked.since) >= PERSISTENCE_LOCK_WAIT_MS) {
         throw this.timeout(found.owner, state);
+      }
+      if (waited(this.keptOutSince) >= PERSISTENCE_LOCK_BUSY_MS) {
+        throw new PersistenceLockTimeoutError(
+          `Other harness servers kept the persistence lock of "${this.name}" busy for ` +
+            `${PERSISTENCE_LOCK_BUSY_MS / 1000} s: ${this.path}. Try again`
+        );
       }
       await delay(LOCK_RETRY_MS);
     }
@@ -196,7 +316,8 @@ class PersistenceTableLock extends Lock {
     const message =
       `The persistence lock of "${this.name}" was not released: ${this.path}; ${holder}. ` +
       "Delete this file, and the one with the same name and .claim if there is one, " +
-      "only when no harness server uses this data folder, on this or any other machine or container";
+      "only when no harness server uses this data folder, on this or any other machine or container. " +
+      "The lock left by a container that was restarted has to be deleted like this too";
     log.warn(message);
     return new PersistenceLockTimeoutError(message);
   }

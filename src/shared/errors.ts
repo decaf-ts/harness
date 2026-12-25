@@ -29,11 +29,29 @@ export class HarnessError extends InternalError {
 }
 
 /**
+ * @description Error (500) raised when a persistence table lock cannot be read or written
+ * @summary The file system refused it, for example on a full disk or without
+ * permission. The message names the file and the cause.
+ * @class PersistenceLockError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new PersistenceLockError("The persistence lock could not be taken");
+ * ```
+ */
+export class PersistenceLockError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PersistenceLockError", 500);
+  }
+}
+
+/**
  * @description Error (503) raised when a persistence table lock stays held past the wait limit
  * @summary The same lock file stayed for the whole wait window and its owner is
  * not proven dead (a stuck server, another host or container, or a file that
- * names no owner). The write fails instead of hanging forever; the message names
- * the file and says when it is safe to delete it by hand.
+ * names no owner), or other servers kept the table busy for a minute. The write
+ * fails instead of hanging forever; the message names the file and, in the first
+ * case, says when it is safe to delete it by hand.
  * @class PersistenceLockTimeoutError
  * @category Errors
  * @example
