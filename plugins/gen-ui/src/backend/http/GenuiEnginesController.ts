@@ -1,7 +1,5 @@
 import "reflect-metadata";
-import { Controller, Delete, Get, Param, Post, Req, Res, Sse } from "@nestjs/common";
-import type { MessageEvent } from "@nestjs/common";
-import { Observable } from "rxjs";
+import { Controller, Delete, Get, Param, Post, Req, Res } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { GenuiError } from "../../shared/errors";
@@ -61,17 +59,12 @@ export class GenuiEnginesController {
   }
 
   /**
-   * @description Stream the install job: its present state, then each change
-   * @returns {Observable<MessageEvent>} `engine` events.
+   * @description The install job as it is now; the live stream and the poll of the screen follow it
+   * @returns {Promise<GenuiEngineJob>} its state.
    */
-  @Sse("events")
-  events(): Observable<MessageEvent> {
-    return new Observable<MessageEvent>((subscriber) =>
-      engines().subscribe(
-        (job) => subscriber.next({ type: "engine", data: job }),
-        () => subscriber.complete()
-      )
-    );
+  @Get("job")
+  async job(): Promise<GenuiEngineJob> {
+    return engines().current;
   }
 
   /**

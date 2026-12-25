@@ -67,7 +67,7 @@ export type GenuiEngineFailureCode =
   | "timeout"
   | "failed";
 
-/** State of the single install job, also the data of each `engine` SSE frame. */
+/** State of the single install job, also the data of each `engine` live-stream frame. */
 export interface GenuiEngineJob {
   /** Engine of the job; `null` when no job ran. */
   readonly id: GenuiEngineId | null;

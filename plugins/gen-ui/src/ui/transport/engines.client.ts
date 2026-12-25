@@ -4,8 +4,8 @@
  * @summary Calls the `/genui/engines` routes with the bearer token when one is configured.
  */
 import { Injectable, inject } from "@angular/core";
-import { readSseStream } from "@decaf-ts/harness-plugin-sdk/sse";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
+import { DcfHarnessGenuiEnginesStream } from "./engines.stream";
 import type {
   GenuiEngineId,
   GenuiEngineJob,
@@ -34,6 +34,7 @@ export class GenuiEnginesRequestError extends Error {
 export class DcfHarnessGenuiEnginesService implements IGenuiEnginesTransport {
   private readonly base = inject(HARNESS_UI_API_BASE);
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  private readonly stream = inject(DcfHarnessGenuiEnginesStream);
 
   /** @see IGenuiEnginesTransport.list */
   async list(signal?: AbortSignal): Promise<readonly GenuiEngineSummary[]> {
@@ -45,17 +46,22 @@ export class DcfHarnessGenuiEnginesService implements IGenuiEnginesTransport {
   events(onJob: (job: GenuiEngineJob) => void, signal?: AbortSignal): Promise<void> {
     if (signal?.aborted) return Promise.resolve();
     return new Promise<void>((resolve, reject) => {
-      const fail = (error: unknown): void => reject(error);
-      signal?.addEventListener("abort", () => resolve(), { once: true });
-      void readSseStream(this.url("/events"), {
-        signal: signal ?? new AbortController().signal,
-        headers: { Accept: "text/event-stream", ...this.headers() },
-        onFrame: (frame) => {
-          if (frame.event === "engine") onJob(frame.data as unknown as GenuiEngineJob);
+      const handle = this.stream.open(undefined, {
+        item: (job) => onJob(job),
+        ended: (error) => {
+          if (error) reject(error);
+          else resolve();
         },
-        onError: fail,
-        onClose: () => resolve(),
-      }).catch(fail);
+      });
+      signal?.addEventListener(
+        "abort",
+        () => {
+          handle.close();
+          resolve();
+        },
+        { once: true }
+      );
+      handle.ready.catch(() => undefined);
     });
   }
 

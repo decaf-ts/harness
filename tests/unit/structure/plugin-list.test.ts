@@ -35,6 +35,10 @@ const FILES_CONTRACT =
 const GENUI_CONTRACT =
   /^import \{ provideGenui \} from ["']@decaf-ts\/harness-genui\/ui\/shell["'];$|useValue: \(\) => import\('@decaf-ts\/harness-genui\/ui'\)\.then\(\(m\) => m\.\w+\),$/gm;
 
+/** The settings page mounts the installed-engines list of the generated UI under its form. */
+const GENUI_ENGINES_CONTRACT =
+  /^import \{ DcfHarnessGenuiEnginesComponent \} from ["']@decaf-ts\/harness-genui\/ui["'];$/gm;
+
 /** The application binds the tokens and the service of the chat, and the two transports take their contracts. */
 const CHAT_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harness-chat\/(shared|ui\/shell)["'];$/gm;
 
@@ -76,7 +80,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, ""))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, ""))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

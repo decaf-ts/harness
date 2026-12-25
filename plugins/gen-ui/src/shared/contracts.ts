@@ -183,6 +183,8 @@ export interface GenuiBundleContext {
   /** Adds a Nest controller to the generated HTTP surface. */
   registerModel(model: any, options?: { always?: boolean }): () => void;
   registerController?(controller: any, options?: { always?: boolean }): () => void;
+  /** Offers a live stream on the one WebSocket of each browser tab. */
+  registerLive?(stream: unknown): () => void;
 }
 
 /**

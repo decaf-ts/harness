@@ -76,7 +76,7 @@ syntax:
   event and enqueues `[genui-action] <name> <payload>` exactly as the composer
   would, so the model receives it as ordinary user input with provenance.
 - Lazy engine bundles are fetched from `GET /genui/assets/:file?rev=...`. When the
-  plugin is turned on it downloads its fixed engine list (`plugins/gen-ui/src/shared/engines.ts`: Mermaid, Three.js and MapLibre with its control stylesheet), pinned by version and SHA-512 into `<harness home>/externals/genui/<engine>/<version>/`; served files are checked against `INSTALLED.json` on every request. Nothing is shipped in the plugin package. Offline, the existing fallbacks stay: the diagram source, the schematic map and the scene notice. The `/genui/engines` routes list, stream, install, cancel and remove engines; the settings screen shows their state and progress.
+  plugin is turned on it downloads its fixed engine list (`plugins/gen-ui/src/shared/engines.ts`: Mermaid, Three.js and MapLibre with its control stylesheet), pinned by version and SHA-512 into `<harness home>/externals/genui/<engine>/<version>/`; served files are checked against `INSTALLED.json` on every request. Nothing is shipped in the plugin package. Offline, the existing fallbacks stay: the diagram source, the schematic map and the scene notice. The `/genui/engines` routes list the job, install, cancel and remove engines, and the `genui.engines` live stream follows the job; the settings screen shows their state and progress.
 
 ## Develop
 

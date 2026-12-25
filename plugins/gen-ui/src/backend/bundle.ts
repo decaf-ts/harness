@@ -22,6 +22,7 @@ import { GenuiActionService } from "./services/GenuiActionService";
 import { GenuiFenceFeedbackService } from "./services/GenuiFenceFeedbackService";
 import { GenuiEngineService } from "./services/GenuiEngineService";
 import { GenuiEnginesController } from "./http/GenuiEnginesController";
+import { GenuiEnginesStream } from "./live/GenuiEnginesStream";
 import { GenuiSkillProvider } from "./skill/GenuiSkillProvider";
 import { GENUI_VALIDATE_TOOL_LEGACY_NAME, RenderUiTool, ValidateGenuiTool } from "./tools/genui.tools";
 
@@ -75,6 +76,7 @@ export const genuiBundle: GenuiHarnessBundle = {
     assets.useEngines(engines);
     ctx.effect(() => engines.dispose());
     if (ctx.registerController) ctx.effect(ctx.registerController(GenuiEnginesController));
+    if (typeof ctx.registerLive === "function") ctx.effect(ctx.registerLive(new GenuiEnginesStream()));
     ctx.effect(ctx.registerModel(GenuiSettings));
 
     const provider = new GenuiSkillProvider(ctx.plugin.directory);

@@ -11,8 +11,9 @@ settings: Mermaid, Three.js and MapLibre, with its control stylesheet.
 - Each row shows size, host, licence and state (`Not installed`, `Installing` with progress and
   step, `Installed`, `Damaged`, `Failed` with its reason). Cancel stops the running job; Remove
   deletes the installed files; a damaged engine offers Install again.
-- The list follows `GET /genui/engines/events`; the first event is the present job and every
-  change follows. A 404 means the Gen UI plugin is off and the list says so.
+- The list follows the `genui.engines` live stream (its present job first, then every change); while
+  the tab rides on HTTP it reads `GET /genui/engines/job`. A 404 means the Gen UI plugin is off and
+  the list says so.
 - `GENUI_ENGINES_TRANSPORT` is the injection token; the root default is
   `DcfHarnessGenuiEnginesService`.
 
