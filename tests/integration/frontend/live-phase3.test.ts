@@ -73,9 +73,29 @@ const sseConnections = new Map<string, Array<() => void>>();
 const sseOpenCount = new Map<string, number>();
 
 class TrackedWebSocket extends originalWebSocket {
+  private handler: ((event: MessageEvent) => void) | null = null;
+  private closing = false;
+
   constructor(url: string | URL) {
     super(url);
     sockets.push(this as unknown as WebSocketClient);
+    this.addEventListener("message", (event) => {
+      if (!this.closing) this.handler?.(event as MessageEvent);
+    });
+    Object.defineProperty(this, "onmessage", {
+      configurable: true,
+      get: () => this.handler,
+      set: (value: ((event: MessageEvent) => void) | null) => {
+        this.handler = value;
+      },
+    });
+  }
+
+  /** Drops this socket: nothing more of it reaches the page, and it closes. */
+  cut(): void {
+    this.closing = true;
+    this.handler = null;
+    this.close();
   }
 }
 
@@ -83,7 +103,7 @@ class TrackedWebSocket extends originalWebSocket {
 async function fetchWithCuts(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const response = await originalFetch(input as never, init);
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-  let pathname = "";
+  let pathname: string;
   try {
     pathname = new URL(url, "http://harness.local").pathname;
   } catch {
@@ -330,6 +350,7 @@ interface FollowerCapture {
   readonly events: GraphRunEventEnvelope[];
   readonly terminals: GraphRunEventEnvelope[];
   readonly opened: Array<{ again: boolean; seq?: number }>;
+  readonly durableAtOpened: number[];
   readonly errors: unknown[];
 }
 
@@ -346,6 +367,7 @@ function captureOf(
   const events: GraphRunEventEnvelope[] = [];
   const terminals: GraphRunEventEnvelope[] = [];
   const opened: Array<{ again: boolean; seq?: number }> = [];
+  const durableAtOpened: number[] = [];
   const errors: unknown[] = [];
   const capture: FollowerCapture = {
     tab,
@@ -354,6 +376,7 @@ function captureOf(
     events,
     terminals,
     opened,
+    durableAtOpened,
     errors,
   };
   const handle = follower.follow(
@@ -365,7 +388,10 @@ function captureOf(
       },
       onEvent: (envelope) => events.push(envelope),
       onTerminal: (envelope) => terminals.push(envelope),
-      onOpened: (again, seq) => opened.push({ again, ...(seq !== undefined ? { seq } : {}) }),
+      onOpened: (again, seq) => {
+        durableAtOpened.push(durable.length);
+        opened.push({ again, ...(seq !== undefined ? { seq } : {}) });
+      },
       onError: (error) => errors.push(error),
     },
     {
@@ -405,7 +431,10 @@ async function cutConnection(
   if (transport === "socket") {
     const open = sockets.filter((socket) => socket.readyState === 1);
     expect(open.length, "one open socket to cut").toBeGreaterThan(0);
-    for (const socket of open) socket.close();
+    for (const socket of open) {
+      // Nothing more of the dead connection reaches the page, as on a lost link.
+      (socket as unknown as { cut?: () => void }).cut?.();
+    }
   } else {
     const list = sseConnections.get(sessionId);
     expect(list?.length ?? 0, "one open session SSE to cut").toBeGreaterThan(0);
@@ -814,6 +843,7 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     assertDurableOnce(state);
     expect(outcomeOf(state)).toEqual(outcomeOf(baseline));
     expect(outcomeOf(state).text).toBe("partial ");
+    expect(outcomeOf(state).interrupted).toBe(true);
     expect(outcomeOf(state).terminal).toBe(GraphExecutionEventType.WORKFLOW_CANCELLED);
     expect(outcomeOf(state).status).toBe("cancelled");
   });
@@ -925,6 +955,9 @@ describe.each(["sse", "socket"] as const)("session follower on %s", (transport) 
     });
     await until(() => cutStarted && cutting !== undefined, 30_000);
     await cutting;
+    const durableAtReconnect = cut.durableAtOpened[1] ?? -1;
+    expect(durableAtReconnect).toBeGreaterThanOrEqual(100);
+    expect(durableAtReconnect, "the cut happened during the replay").toBeLessThan(5000);
     await until(() => cut.durable.length === 5000 && cut.terminals.length === 1, 30_000);
     assertDurableOnce(cut);
     expect(cut.durable.map((event) => event.seq)).toEqual(Array.from({ length: 5000 }, (_, index) => index));
