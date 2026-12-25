@@ -783,11 +783,11 @@ describe('DcfHarnessChatConversationComponent', () => {
     expect(chatConversationTheme.scroll).toContain('min-w-11');
   });
 
-  it('stops following on a one pixel upward wheel and never pulls the reader back', () => {
+  it('stops following on a one pixel upward reader move and never pulls the reader back', () => {
     const fixture = mount();
     const transcript = transcriptOf(fixture);
     const metrics: ScrollMetrics = { height: 500, top: 0 };
-    defineScroll(transcript, metrics);
+    defineScroll(transcript, metrics, 0);
     fixture.componentRef.setInput('messages', [
       message('u-1', 'user', 'Question'),
       message('a-1', 'assistant', 'Reply'),
@@ -796,22 +796,23 @@ describe('DcfHarnessChatConversationComponent', () => {
     fixture.detectChanges();
     expect(metrics.top).toBe(500);
 
-    transcript.dispatchEvent(new WheelEvent('wheel', { deltaY: -1, bubbles: true }));
+    metrics.top -= 1;
+    transcript.dispatchEvent(new Event('scroll'));
     fixture.detectChanges();
     expect(fixture.componentInstance.scrolledUp()).toBe(true);
 
     metrics.height = 800;
     triggerResize();
     fixture.detectChanges();
-    expect(metrics.top).toBe(500);
+    expect(metrics.top).toBe(499);
     expect(fixture.componentInstance.scrolledUp()).toBe(true);
   });
 
-  it('escapes streaming growth on PageUp without being pinned back', () => {
+  it('escapes streaming growth on an upward keyboard scroll without being pinned back', () => {
     const fixture = mount();
     const transcript = transcriptOf(fixture);
     const metrics: ScrollMetrics = { height: 500, top: 0 };
-    defineScroll(transcript, metrics);
+    defineScroll(transcript, metrics, 0);
     fixture.componentRef.setInput('messages', [
       message('u-1', 'user', 'Question'),
       message('a-1', 'assistant', 'Par'),
@@ -821,6 +822,8 @@ describe('DcfHarnessChatConversationComponent', () => {
     fixture.detectChanges();
 
     transcript.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }));
+    metrics.top -= 50;
+    transcript.dispatchEvent(new Event('scroll'));
     fixture.detectChanges();
     expect(fixture.componentInstance.scrolledUp()).toBe(true);
 
@@ -832,7 +835,7 @@ describe('DcfHarnessChatConversationComponent', () => {
       ]);
       triggerResize();
       fixture.detectChanges();
-      expect(metrics.top).toBe(500);
+      expect(metrics.top).toBe(450);
       expect(fixture.componentInstance.scrolledUp()).toBe(true);
     }
     expect(fixture.componentInstance.unread()).toBe(true);
@@ -885,28 +888,97 @@ describe('DcfHarnessChatConversationComponent', () => {
     expect(metrics.top).toBe(500);
   });
 
-  it('pauses automatic pinning during a user wheel gesture and pins once it settles', () => {
-    vi.useFakeTimers();
-    try {
-      const fixture = mount();
-      const transcript = transcriptOf(fixture);
-      const metrics: ScrollMetrics = { height: 500, top: 0 };
-      defineScroll(transcript, metrics);
-      fixture.componentRef.setInput('messages', [message('u-1', 'user', 'Question')]);
-      fixture.detectChanges();
-      fixture.detectChanges();
-      expect(metrics.top).toBe(500);
+  it('ignores scroll input that does not move the transcript', async () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics, 0);
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Reply'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(500);
 
-      transcript.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
-      metrics.height = 800;
-      triggerResize();
-      expect(metrics.top).toBe(500);
+    const content = element(fixture).querySelector('[data-slot="content"]') as HTMLElement;
+    const nested = document.createElement('div');
+    content.appendChild(nested);
+    transcript.dispatchEvent(new WheelEvent('wheel', { deltaY: -1, bubbles: true }));
+    nested.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+    transcript.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }));
+    transcript.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    transcript.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    transcript.dispatchEvent(new Event('touchmove', { bubbles: true }));
+    transcript.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+    expect(fixture.componentInstance.unread()).toBe(false);
+    await new Promise((resolveFrame) => requestAnimationFrame(() => resolveFrame(undefined)));
 
-      vi.advanceTimersByTime(200);
-      expect(metrics.top).toBe(800);
-    } finally {
-      vi.useRealTimers();
-    }
+    metrics.height = 800;
+    triggerResize();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(800);
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+  });
+
+  it('samples the reader position before pinning on growth when the scroll event has not arrived', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics, 0);
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Partial'),
+    ]);
+    fixture.componentRef.setInput('running', true);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(500);
+
+    // The reader moved up; the scroll event of that move has not been read yet.
+    metrics.top = 380;
+    metrics.height = 800;
+    triggerResize();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+    expect(metrics.top).toBe(380);
+  });
+
+  it('does not pull back a reader who moves during a layout change with no grace delay', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const metrics: ScrollMetrics = { height: 500, top: 0 };
+    defineScroll(transcript, metrics, 0);
+    fixture.componentRef.setInput('messages', [message('u-1', 'user', 'Question')]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(metrics.top).toBe(500);
+
+    metrics.height = 800;
+    triggerResize();
+    expect(metrics.top).toBe(800);
+    // No wait: a reader move right after a layout change still stops following.
+    metrics.top = 700;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+
+    metrics.height = 1000;
+    triggerResize();
+    expect(metrics.top).toBe(700);
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+  });
+
+  it('keeps the content wrapper growing with its content instead of filling the transcript box', () => {
+    const fixture = mount();
+    const content = element(fixture).querySelector('[data-slot="content"]') as HTMLElement;
+    expect(chatConversationTheme.content).toContain('flex-[1_0_auto]');
+    expect(chatConversationTheme.content.split(/\s+/)).not.toContain('min-h-full');
+    expect(chatConversationTheme.content.split(/\s+/)).not.toContain('flex-1');
+    expect(content.className).toContain('flex-[1_0_auto]');
+    expect(content.className.split(/\s+/)).not.toContain('min-h-full');
   });
 
   it('keeps unread and position when durable ids replace live ids in the same session', () => {

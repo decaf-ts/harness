@@ -33,10 +33,8 @@ import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { chatConversationTheme } from './theme';
 import type { IChatConversationTheme } from './theme';
 
-/** Time after user scroll input during which automatic pinning stays paused. */
-const USER_GESTURE_SETTLE_MS = 150;
-/** Time after a layout size change before a scrollTop drop counts as a user scroll. */
-const LAYOUT_GRACE_MS = 100;
+/** Difference in pixels above which a scrollTop change is a reader move. */
+const READER_MOVE_EPSILON = 0.5;
 
 /** Scrollable transcript container: renders the message list, empty state, configurable scroll-to-bottom affordance, and optional transcript download (markdown export). */
 @Dynamic()
@@ -88,7 +86,7 @@ export class DcfHarnessChatConversationComponent
   readonly showEmptyMessage = input<boolean>(true);
   /** Optional translation key overriding the scroll-to-bottom accessible name. */
   readonly scrollLabel = input<string | null>(null);
-  /** Distance in pixels from the bottom before the user is considered scrolled up. */
+  /** Distance in pixels from the bottom within which a downward reader move resumes following. */
   readonly scrollThreshold = input<number>(48);
   readonly className = input('');
   readonly uid = input('');
@@ -118,28 +116,16 @@ export class DcfHarnessChatConversationComponent
   });
 
   private scrollPending = false;
-  private gesturePinPending = false;
-  private userGesture = false;
-  private gestureTimer?: ReturnType<typeof setTimeout>;
-  private pointerDown = false;
-  private touchY: number | null = null;
+  private readerIntent = false;
+  private intentFrame?: number;
   private previousIds = new Set<string>();
   private previousLast: AgentChatMessageView | null = null;
   private previousSessionId: string | null = null;
   private resizeObserver?: ResizeObserver;
   private lastScrollHeight = 0;
   private lastClientHeight = 0;
-  private pinnedTop = 0;
-  private pinnedHeight = 0;
-  private lastObservedTop = 0;
-  private lastLayoutChangeAt = Number.NEGATIVE_INFINITY;
-  private lastBoxChangeAt = Number.NEGATIVE_INFINITY;
-
-  private readonly onPointerRelease = (): void => {
-    if (!this.pointerDown) return;
-    this.pointerDown = false;
-    this.beginUserGesture();
-  };
+  /** Top this component last wrote or acknowledged; content growth never changes it. */
+  private knownTop = 0;
 
   constructor() {
     effect(() => {
@@ -159,12 +145,8 @@ export class DcfHarnessChatConversationComponent
   /** Applies a pending autoscroll after Angular renders new content. */
   ngAfterViewChecked(): void {
     if (!this.scrollPending) return;
-    if (this.userGesture) {
-      this.gesturePinPending = true;
-      return;
-    }
     this.scrollPending = false;
-    this.scrollToBottom();
+    this.pinToBottom();
   }
 
   /** Starts watching the transcript content and the transcript box for size changes that happen after render. */
@@ -174,136 +156,69 @@ export class DcfHarnessChatConversationComponent
     if (!transcript || !content || typeof ResizeObserver === 'undefined') return;
     this.lastScrollHeight = transcript.scrollHeight;
     this.lastClientHeight = transcript.clientHeight;
-    this.pinnedTop = transcript.scrollTop;
-    this.lastObservedTop = transcript.scrollTop;
-    this.pinnedHeight = transcript.scrollHeight;
+    this.knownTop = transcript.scrollTop;
     this.resizeObserver = new ResizeObserver(() => this.handleTranscriptResize());
     this.resizeObserver.observe(content);
     this.resizeObserver.observe(transcript);
-    if (typeof window !== 'undefined') {
-      window.addEventListener('pointerup', this.onPointerRelease);
-      window.addEventListener('pointercancel', this.onPointerRelease);
-    }
   }
 
-  /** Stops watching the transcript content and user gesture listeners. */
+  /** Stops watching the transcript content. */
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
-    if (this.gestureTimer) clearTimeout(this.gestureTimer);
-    this.gestureTimer = undefined;
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('pointerup', this.onPointerRelease);
-      window.removeEventListener('pointercancel', this.onPointerRelease);
+    if (this.intentFrame !== undefined && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.intentFrame);
+    }
+    this.intentFrame = undefined;
+  }
+
+  /**
+   * Holds own writes for the rest of the frame while the reader's native input lands.
+   * @summary Wheel, touch, pointer and key input on the transcript can scroll it asynchronously;
+   * skipping own writes until the next animation frame keeps a one-pixel reader move from being
+   * overwritten before it can be sampled. The input alone never changes follow state.
+   * @return {void}
+   */
+  noteReaderIntent(): void {
+    if (this.readerIntent) return;
+    this.readerIntent = true;
+    const flush = (): void => {
+      this.intentFrame = undefined;
+      this.readerIntent = false;
+      if (this.scrollPending) {
+        this.scrollPending = false;
+        this.pinToBottom();
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      this.intentFrame = requestAnimationFrame(flush);
+    } else {
+      setTimeout(flush, 0);
     }
   }
 
   /**
    * Tracks whether the reader scrolled away from the bottom.
-   * @summary Reaching the bottom resumes following and clears the unread mark. An upward move falls
-   * back to a drop of scrollTop from the last pinned position when the content height is unchanged
-   * and no layout change just happened; user input events handle the usual paths.
+   * @summary Follow state changes only when the reader moved the scrollport: a position is compared
+   * with the last known top, where content growth never moves the top and a shrink clamps it to the
+   * floor. An upward move stops following; a downward move resumes only when the reader is back
+   * within `scrollThreshold` of the end. Own writes and layout clamps never count as reader moves.
    * @param event - Scroll event of the transcript.
    * @return {void}
    */
   handleScroll(event: Event): void {
     const element = event.target as HTMLElement;
-    const top = element.scrollTop;
-    const movedDown = top > this.lastObservedTop + 0.5;
-    this.lastObservedTop = top;
-    const distance = element.scrollHeight - top - element.clientHeight;
-    const now = typeof performance === 'undefined' ? 0 : performance.now();
-    if (distance <= this.scrollThreshold()) {
-      const boxMoved = now - this.lastBoxChangeAt <= LAYOUT_GRACE_MS;
-      // Reaching the bottom resumes following, but a small upward input scroll, or the box
-      // shifting because the jump button appeared, stays stopped.
-      if (!this.scrolledUp() || (!boxMoved && (movedDown || distance <= 0))) {
-        this.scrolledUp.set(false);
-        this.unread.set(false);
-      }
-      this.pinnedTop = top;
-      this.pinnedHeight = element.scrollHeight;
-      return;
-    }
-    if (this.scrolledUp()) return;
-    if (
-      element.scrollHeight === this.pinnedHeight &&
-      this.pinnedTop - top > this.scrollThreshold() &&
-      now - this.lastLayoutChangeAt > LAYOUT_GRACE_MS
-    ) {
-      this.stopFollowing();
-    }
+    if (!element) return;
+    this.observePosition(element);
   }
 
-  /**
-   * Stops following on an upward wheel scroll.
-   * @param event - Wheel event of the transcript.
-   * @return {void}
-   */
-  handleWheel(event: WheelEvent): void {
-    this.beginUserGesture();
-    if (event.deltaY < 0) this.stopFollowing();
-  }
-
-  /**
-   * Stops following on an upward keyboard scroll (PageUp, ArrowUp, Home, Shift+Space).
-   * @param event - Keydown event of the transcript.
-   * @return {void}
-   */
-  handleKeydown(event: KeyboardEvent): void {
-    const scrollUp =
-      event.key === 'PageUp' ||
-      event.key === 'ArrowUp' ||
-      event.key === 'Home' ||
-      (event.key === ' ' && event.shiftKey);
-    const scrollDown =
-      event.key === 'PageDown' || event.key === 'ArrowDown' || event.key === 'End' || event.key === ' ';
-    if (!scrollUp && !scrollDown) return;
-    this.beginUserGesture();
-    if (scrollUp) this.stopFollowing();
-  }
-
-  /**
-   * Records the starting touch position of a gesture.
-   * @param event - Touchstart event of the transcript.
-   * @return {void}
-   */
-  handleTouchStart(event: TouchEvent): void {
-    this.beginUserGesture();
-    this.touchY = event.touches[0]?.clientY ?? null;
-  }
-
-  /**
-   * Stops following when a touch drag scrolls toward the top.
-   * @param event - Touchmove event of the transcript.
-   * @return {void}
-   */
-  handleTouchMove(event: TouchEvent): void {
-    const y = event.touches[0]?.clientY;
-    if (y === undefined) return;
-    this.beginUserGesture();
-    if (this.touchY !== null && y > this.touchY) this.stopFollowing();
-    this.touchY = y;
-  }
-
-  /**
-   * Marks a pointer press (including scrollbar dragging) as a user scroll gesture.
-   * @param _event - Pointerdown event of the transcript.
-   * @return {void}
-   */
-  handlePointerDown(_event: PointerEvent): void {
-    this.pointerDown = true;
-    this.beginUserGesture();
-  }
-
-  /** Scrolls the transcript to the newest message. */
+  /** Scrolls the transcript to the newest message and resumes following. */
   scrollToBottom(): void {
     const element = this.transcript()?.nativeElement;
     if (!element) return;
+    this.scrollPending = false;
     element.scrollTop = element.scrollHeight;
-    this.pinnedTop = element.scrollTop;
-    this.lastObservedTop = element.scrollTop;
-    this.pinnedHeight = element.scrollHeight;
+    this.knownTop = element.scrollTop;
     this.scrolledUp.set(false);
     this.unread.set(false);
   }
@@ -315,15 +230,18 @@ export class DcfHarnessChatConversationComponent
    * @return {void}
    */
   followLatest(): void {
-    if (this.gestureTimer) clearTimeout(this.gestureTimer);
-    this.gestureTimer = undefined;
-    this.userGesture = false;
-    this.pointerDown = false;
-    this.pendingFlagsClear();
-    this.scrolledUp.set(false);
-    this.unread.set(false);
-    if (this.autoscroll()) this.scrollPending = true;
     this.scrollToBottom();
+  }
+
+  /**
+   * @description Releases following before a caller owns the scroll position
+   * @summary Used by the turn navigation rail: a rail jump scrolls the transcript itself and must
+   * not be pinned back by streaming growth. Growth seen afterwards raises the unread mark as usual.
+   * @return {void}
+   */
+  releaseFollowing(): void {
+    this.scrollPending = false;
+    this.scrolledUp.set(true);
   }
 
   /**
@@ -379,10 +297,55 @@ export class DcfHarnessChatConversationComponent
   }
 
   /**
+   * Attributes the current scroll position to the reader or to our own write/clamp.
+   * @summary Mirrors the DSH rule: the previous top is clamped to the current floor, so a
+   * shrink's clamp matches it and a growth leaves the top untouched; only a reader moved the
+   * position when it differs by more than a fraction of a pixel. An upward move always stops
+   * following; a downward move resumes only within `scrollThreshold` of the end.
+   * @param element - Scroll element of the transcript.
+   * @return {boolean} whether the position changed and following now applies.
+   */
+  private observePosition(element: HTMLElement): boolean {
+    const floor = Math.max(0, element.scrollHeight - element.clientHeight);
+    const rawTop = element.scrollTop;
+    const top = Math.min(Math.max(0, rawTop), floor);
+    const known = Math.min(Math.max(0, this.knownTop), floor);
+    if (Math.abs(top - known) <= READER_MOVE_EPSILON) return !this.scrolledUp();
+    const movedUp = top < known - READER_MOVE_EPSILON;
+    this.knownTop = rawTop;
+    if (movedUp) {
+      this.scrolledUp.set(true);
+    } else if (floor - top <= this.scrollThreshold()) {
+      this.scrolledUp.set(false);
+      this.unread.set(false);
+    }
+    return !this.scrolledUp();
+  }
+
+  /**
+   * Keeps a following transcript at the end after content or box growth.
+   * @summary Samples the reader position before writing: a reader who moved during streaming stops
+   * following even when the scroll event arrived after the growth. A scrolled-up reader is never
+   * moved and never marked here.
+   * @return {void}
+   */
+  private pinToBottom(): void {
+    if (!this.autoscroll()) return;
+    const transcript = this.transcript()?.nativeElement;
+    if (!transcript) return;
+    if (this.readerIntent) {
+      this.scrollPending = true;
+      return;
+    }
+    if (!this.observePosition(transcript) || this.scrolledUp()) return;
+    this.scrollToBottom();
+  }
+
+  /**
    * Keeps a following transcript at the end on late layout changes.
    * @summary Content growth or shrinks (charts, images, fonts) and a shorter transcript box
-   * (approval card, taller composer) scroll back to the end while following, unless a user scroll
-   * gesture is under way. A scrolled-up reader is never moved and is never marked here.
+   * (approval card, taller composer) scroll back to the end while following. A scrolled-up reader
+   * is never moved and is never marked here.
    * @return {void}
    */
   private handleTranscriptResize(): void {
@@ -390,52 +353,12 @@ export class DcfHarnessChatConversationComponent
     if (!transcript) return;
     const height = transcript.scrollHeight;
     const client = transcript.clientHeight;
-    const heightChanged = height !== this.lastScrollHeight;
-    const changed = heightChanged || client !== this.lastClientHeight;
+    const changed = height !== this.lastScrollHeight || client !== this.lastClientHeight;
     this.lastScrollHeight = height;
     this.lastClientHeight = client;
     if (!changed) return;
-    const now = typeof performance === 'undefined' ? 0 : performance.now();
-    this.lastBoxChangeAt = now;
-    if (heightChanged) this.lastLayoutChangeAt = now;
-    if (this.scrolledUp() || !this.autoscroll()) return;
-    if (this.userGesture) {
-      this.gesturePinPending = true;
-      return;
-    }
-    this.scrollToBottom();
-  }
-
-  /** Starts or extends the pause on automatic pinning while the user scrolls. */
-  private beginUserGesture(): void {
-    this.userGesture = true;
-    if (this.gestureTimer) clearTimeout(this.gestureTimer);
-    if (this.pointerDown) return;
-    this.gestureTimer = setTimeout(() => this.endUserGesture(), USER_GESTURE_SETTLE_MS);
-  }
-
-  /** Ends the user scroll gesture and applies any pin held back meanwhile. */
-  private endUserGesture(): void {
-    if (this.pointerDown) return;
-    this.userGesture = false;
-    this.gestureTimer = undefined;
-    if (!this.scrolledUp() && this.autoscroll() && (this.scrollPending || this.gesturePinPending)) {
-      this.scrollPending = false;
-      this.gesturePinPending = false;
-      this.scrollToBottom();
-    }
-  }
-
-  /** Stops following while a user scrolls up. */
-  private stopFollowing(): void {
-    this.pendingFlagsClear();
-    this.scrolledUp.set(true);
-  }
-
-  /** Clears pending automatic scroll requests. */
-  private pendingFlagsClear(): void {
-    this.scrollPending = false;
-    this.gesturePinPending = false;
+    if (this.scrolledUp()) return;
+    this.pinToBottom();
   }
 
   /** Emits and saves the transcript as markdown. */

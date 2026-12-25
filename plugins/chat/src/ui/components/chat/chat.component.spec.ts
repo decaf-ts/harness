@@ -163,6 +163,51 @@ describe('DcfHarnessChatComponent with any host', () => {
     expect(follow).toHaveBeenCalledTimes(1);
   });
 
+  it('binds the host session id to the conversation and resets follow when it changes', async () => {
+    chat.host.sessionId.set('session-a');
+    chat.sdkMessages.set([
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'question' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'answer' }] },
+    ]);
+    await chat.flush();
+    const view = conversation();
+    expect(view.sessionId()).toBe('session-a');
+    view.scrolledUp.set(true);
+    view.unread.set(true);
+
+    chat.host.sessionId.set('session-b');
+    await chat.flush();
+    expect(view.sessionId()).toBe('session-b');
+    expect(view.scrolledUp()).toBe(false);
+    expect(view.unread()).toBe(false);
+  });
+
+  it('releases following before a navigation rail jump owns the scroll', async () => {
+    chat.host.sessionId.set('session-a');
+    chat.sdkMessages.set([
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'question' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'answer' }] },
+    ]);
+    await chat.flush();
+    const view = conversation();
+    const transcript = root().querySelector('[data-slot="transcript"]') as HTMLElement;
+    transcript.scrollTop = 200;
+    const scrollTo = vi.fn();
+    Object.defineProperty(transcript, 'scrollTo', { value: scrollTo, configurable: true });
+    const anchor = document.createElement('div');
+    anchor.setAttribute('data-nav-id', 'u1');
+    root().appendChild(anchor);
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue({ top: 10 } as DOMRect);
+    vi.spyOn(transcript, 'getBoundingClientRect').mockReturnValue({ top: 110 } as DOMRect);
+
+    (chat.fixture.componentInstance as unknown as { handleNavigateToMessage(id: string): void })
+      .handleNavigateToMessage('u1');
+
+    expect(view.scrolledUp()).toBe(true);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    anchor.remove();
+  });
+
   it('C27 approval answers: allow, deny with text, text kept across a poll', async () => {
     const request = () => ({ id: 'a1', sessionId: 's', kind: 'approval', status: 'pending', payload: { toolName: 'shell', arguments: { command: 'ls' } }, createdAt: 1, updatedAt: 1 });
     chat.host.pendingApproval.set(request());

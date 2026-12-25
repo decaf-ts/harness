@@ -498,6 +498,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     const scroller =
       this.transcriptScroller ?? root.querySelector<HTMLElement>('[data-slot="transcript"]');
     if (!target || !scroller) return;
+    // The rail jump owns the scroll: release follow first so streaming growth cannot pin it back.
+    this.conversationView()?.releaseFollowing();
     const delta = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     const reduced =
       typeof window !== "undefined" &&

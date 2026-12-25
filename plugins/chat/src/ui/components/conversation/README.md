@@ -31,19 +31,28 @@ The `download` output emits the filename and the generated markdown.
   reflects the streaming state in `aria-busy`.
 - The empty state renders while `isEmpty()` is true (no messages and not running); the projected
   `chatConversationEmpty` slot sits above the optional default message.
-- `autoscroll` follows new content unless the user scrolls up: wheel up, PageUp / ArrowUp / Home /
-  Shift+Space, a touch drag toward the top or a scrollbar drag stop following on the input itself;
-  a scrollTop drop from the last pinned position is the safety net. Automatic pinning pauses while
-  a user gesture is under way and applies once it settles. A `ResizeObserver` on the content
-  wrapper and the transcript keeps a following transcript at the end when content grows after
-  render (charts, images, fonts) or the transcript box shrinks (approval card, taller composer);
-  while scrolled up it never pulls the reader back and never marks unread.
+- `autoscroll` follows new content by scroll position, not by input events or timing: every own
+  write records the new `scrollTop`; a reader move is a `scrollTop` difference from the smaller of
+  that known top and the current floor (`scrollHeight - clientHeight`), so content growth never
+  counts as a move and a shrink's clamp matches the floor. An upward reader move stops following
+  (even by one pixel during streaming); a downward move resumes only when the reader is back
+  within `scrollThreshold` of the end. Input that moves nothing (a wheel on an empty or short
+  transcript, a wheel inside a nested scroll box, `Home` in a field) changes nothing. Before each
+  own pin the position is sampled, so a move whose scroll event has not arrived yet still stops
+  following. A `ResizeObserver` on the content wrapper and the transcript keeps a following
+  transcript at the end when content grows after render (charts, images, fonts) or the transcript
+  box shrinks (approval card, taller composer); while scrolled up it never pulls the reader back
+  and never marks unread. Reader input on the transcript (wheel, touch, pointer, keys) holds own
+  writes for the rest of the frame so a native scroll can land before it is sampled; the input
+  alone never changes follow state.
 - `unread` is raised only when the last message is assistant and its visible text arrives or
   grows (`streaming`/`pending` flags and non-text parts do not count). Reaching the end, clicking
   the jump button or calling `followLatest()` (every composer send path: direct send, retry and
-  custom commands) clears the mark and resumes following. A changed `sessionId` or a list with no
-  surviving id (history load, session switch) resets both `scrolledUp` and `unread` without
-  treating the history as unread; durable ids replacing live ids in the same session keep state.
+  custom commands) clears the mark and resumes following. `releaseFollowing()` lets the turn
+  navigation rail own the scroll before its jump scrolls, so streaming growth cannot pin it back.
+  A changed `sessionId` or a list with no surviving id (history load, session switch) resets both
+  `scrolledUp` and `unread` without treating the history as unread; durable ids replacing live ids
+  in the same session keep state.
 - The jump button renders in flow at the right edge above the composer: stacked arrow
   (`chevron-down`) and unread dot, and the kit `dots` glyph stacked in the same box with the
   accent colour and a pulse that is present only while `running()`. The accessible name reflects
