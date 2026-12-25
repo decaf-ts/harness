@@ -35,6 +35,7 @@ import type {
   AgenticSessionMeta,
 } from "../api/types";
 import {
+  agenticStatusKey,
   buildDelegationTree,
   entryFromFrame,
   entryFromSessionEvent,
@@ -161,9 +162,7 @@ export class HarnessAgenticRunPage implements OnInit, OnDestroy {
   readonly transcript = computed(
     () => this.conversations()[this.selectedSessionId() ?? ""] ?? []
   );
-  readonly statusKey = computed(
-    () => `harness.studio.agentic.status.${this.status()}`
-  );
+  readonly statusKey = computed(() => agenticStatusKey(this.status()));
   readonly streamKey = computed(
     () => `harness.studio.agentic.stream.${this.streamState()}`
   );
@@ -247,6 +246,15 @@ export class HarnessAgenticRunPage implements OnInit, OnDestroy {
 
   roleKey(entry: AgenticTranscriptEntry): string {
     return `harness.studio.agentic.role.${entry.role ?? "assistant"}`;
+  }
+
+  /**
+   * @description Translation key for a child status marker.
+   * @param {string} status - the child status recorded by the run.
+   * @return {string} the translation key.
+   */
+  childStatusKey(status: string): string {
+    return agenticStatusKey(status);
   }
 
   /**

@@ -188,7 +188,7 @@
               [class]="theme.nodeState + ' ' + (theme.nodeStateTone[state] || theme.nodeStateTone['default'])"
               [attr.data-status]="state"
               [attr.data-testid]="'agentic-delegation-state-' + row.sessionId"
-              >{{ state }}</span
+              >{{ childStatusKey(state) | translate }}</span
             >
             }
           </ngx-decaf-button>
@@ -284,8 +284,8 @@
         </p>
         } @case ('status') {
         <p [class]="theme.markerStatus" data-testid="agentic-child-status">
-          {{ 'harness.studio.agentic.child.status' | translate }}: {{ entry.text
-          }}
+          {{ 'harness.studio.agentic.child.status' | translate }}: {{
+          childStatusKey(entry.status ?? entry.text) | translate }}
         </p>
         } } }
       </div>

@@ -109,6 +109,20 @@ function stringField(record: Record<string, unknown> | undefined, field: string)
 }
 
 /**
+ * @description Translation key for one run or child status.
+ * @summary A run or child stopped from its conversation is stored as
+ * `cancelled`; the screen labels it as stopped, as the reference does.
+ * @param {string} status - the status recorded by the run.
+ * @return {string} the `harness.studio.agentic.status.*` key.
+ * @function agenticStatusKey
+ * @category Harness UI
+ * @memberOf module:for-angular/harness-ui/studio
+ */
+export function agenticStatusKey(status: string): string {
+  return `harness.studio.agentic.status.${status === 'cancelled' ? 'stopped' : status}`;
+}
+
+/**
  * @description Convert one durable event type + payload into a transcript entry.
  * @summary Maps `user/message`, `system/message`, `assistant/message`,
  * `tool/call`, and `tool/result`; every other type is trace-only and returns

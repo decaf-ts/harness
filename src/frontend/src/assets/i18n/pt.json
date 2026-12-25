@@ -1684,6 +1684,11 @@
       "test": {
         "dryRun": "execução de teste",
         "sample": "Tarefa de exemplo — o agente corre isolado, sem escrever no workspace."
+      },
+      "agentic": {
+        "status": {
+          "stopped": "Interrompido"
+        }
       }
     },
     "sessionsList": {

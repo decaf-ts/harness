@@ -1779,6 +1779,11 @@
       "test": {
         "dryRun": "dry run",
         "sample": "Sample task — the agent runs in isolation, no workspace writes."
+      },
+      "agentic": {
+        "status": {
+          "stopped": "Stopped"
+        }
       }
     },
     "sessionsList": {

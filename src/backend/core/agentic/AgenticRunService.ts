@@ -841,7 +841,7 @@ export class AgenticRunService extends Service {
         await this.selector.ensureReady(...args);
       }
       state.baseLlm = this.llmRef ?? this.selector;
-      const content = await this.runAgent(
+      const outcome = await this.runAgent(
         state,
         this.rootResolution(state),
         state.rootSessionId,
@@ -850,10 +850,10 @@ export class AgenticRunService extends Service {
         null,
         ...args
       );
-      if (state.controller.signal.aborted) {
+      if (outcome.cancelled || state.controller.signal.aborted) {
         await this.finish(state, "cancelled", { error: "the agentic run was cancelled" }, ...args);
       } else {
-        await this.finish(state, "done", { content }, ...args);
+        await this.finish(state, "done", { content: outcome.content }, ...args);
       }
       log.info(`Agentic run "${state.runId}" completed`, {
         usage: state.usage,
@@ -884,7 +884,8 @@ export class AgenticRunService extends Service {
    * @param {number} depth - the agent's depth in the delegation tree.
    * @param {string | null} parentSessionId - the delegating session, if any.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
-   * @returns {Promise<string>} the turn's model-facing text.
+   * @returns {Promise<{ content: string; cancelled: boolean }>} the turn's
+   * model-facing text and whether its session stopped it.
    * @private
    */
   private async runAgent(
@@ -895,7 +896,7 @@ export class AgenticRunService extends Service {
     depth: number,
     parentSessionId: string | null,
     ...args: MaybeContextualArg<any>
-  ): Promise<string> {
+  ): Promise<{ content: string; cancelled: boolean }> {
     const children =
       depth < state.budget.maxDepth
         ? await this.resolveChildren(state, profile, depth, ...args)
@@ -936,7 +937,11 @@ export class AgenticRunService extends Service {
       const model = modelSelection(profile);
       if (model !== undefined) options.model = model;
       const turn = await this.agents.runTurn(sessionId, prompt, options, ...args);
-      return turnText(turn.response);
+      const cancelled = Boolean(turn.cancelled);
+      if (cancelled && parentSessionId === null && !state.controller.signal.aborted) {
+        state.controller.abort(new AgenticCancelledError("the agentic run was stopped"));
+      }
+      return { content: turnText(turn.response), cancelled };
     } finally {
       disposeTool?.();
     }
@@ -1063,7 +1068,7 @@ export class AgenticRunService extends Service {
     });
 
     try {
-      const content = await this.runAgent(
+      const outcome = await this.runAgent(
         state,
         child,
         childSessionId,
@@ -1081,7 +1086,10 @@ export class AgenticRunService extends Service {
           agentId: child.agentId,
           label: childLabel,
           depth,
-          status: state.controller.signal.aborted ? "cancelled" : "done",
+          status:
+            outcome.cancelled || state.controller.signal.aborted
+              ? "cancelled"
+              : "done",
         },
         ...args
       );
@@ -1090,7 +1098,7 @@ export class AgenticRunService extends Service {
         agentId: child.agentId,
         label: childLabel,
         depth,
-        content,
+        content: outcome.content,
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

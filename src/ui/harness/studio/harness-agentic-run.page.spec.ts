@@ -5,7 +5,7 @@ import { of } from 'rxjs';
 
 import { HarnessAgenticRunPage } from './harness-agentic-run.page';
 import type { AgenticSessionMeta } from '../api/types';
-import { en } from '../testing/catalogs';
+import { en, pt } from '../testing/catalogs';
 import {
   agentProfileView,
   agenticRunView,
@@ -20,9 +20,14 @@ import {
 } from '../testing/harness-ui-testing';
 
 const EN = en as unknown as { harness: { studio: { agentic: unknown } } };
+const PT = pt as unknown as { harness: { studio: { agentic: unknown } } };
+
+function valueOf(catalog: { harness: { studio: { agentic: unknown } } }, path: string): string {
+  return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], catalog) as string;
+}
 
 function t(path: string): string {
-  return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], EN) as string;
+  return valueOf(EN, path);
 }
 
 const SESSIONS: AgenticSessionMeta[] = [
@@ -263,7 +268,35 @@ describe('HarnessAgenticRunPage', () => {
 
     expect(api.cancelAgenticRun).toHaveBeenCalledTimes(1);
     expect(api.cancelAgenticRun).toHaveBeenCalledWith('run-1', expect.stringContaining('cancelled'));
-    expect(byTestId(fixture, 'agentic-status')?.getAttribute('data-status')).toBe('cancelled');
+    const status = byTestId(fixture, 'agentic-status');
+    expect(status?.getAttribute('data-status')).toBe('cancelled');
+    expect(normalizeText(status?.textContent)).toBe(t('harness.studio.agentic.status.stopped'));
+    expect(normalizeText(status?.textContent)).not.toBe(t('harness.studio.agentic.status.done'));
+    expect(valueOf(PT, 'harness.studio.agentic.status.stopped')).toBe('Interrompido');
+    expect(valueOf(PT, 'harness.studio.agentic.status.stopped')).not.toBe(
+      valueOf(PT, 'harness.studio.agentic.status.done')
+    );
+  });
+
+  it('shows a stopped child as stopped in the delegation tree', async () => {
+    api.agenticRun.mockReturnValue(
+      of(
+        agenticRunView({
+          runId: 'run-9',
+          rootSessionId: 's-root',
+          sessions: SESSIONS,
+        })
+      )
+    );
+
+    const fixture = mount({ runId: 'run-9' });
+    await settleFixture(fixture);
+    fixture.componentInstance.childStatus.set({ 's-child-a': 'cancelled' });
+    fixture.detectChanges();
+
+    const marker = byTestId(fixture, 'agentic-delegation-state-s-child-a');
+    expect(marker?.getAttribute('data-status')).toBe('cancelled');
+    expect(normalizeText(marker?.textContent)).toBe(t('harness.studio.agentic.status.stopped'));
   });
 
   it('renders an error state when the run view carries an error', async () => {

@@ -1,5 +1,6 @@
 import type { AgenticRunEventFrame, AgenticSessionEvent, AgenticSessionMeta } from '../api/types';
 import {
+  agenticStatusKey,
   buildDelegationTree,
   contentText,
   entryForEvent,
@@ -320,5 +321,13 @@ describe('harness-agentic-model entryFromSessionEvent', () => {
 
   it('returns null for an unmapped durable event', () => {
     expect(entryFromSessionEvent(event({ id: 's1:12', type: 'trace/step' }))).toBeNull();
+  });
+});
+
+describe('harness-agentic-model agenticStatusKey', () => {
+  it('labels a cancelled run or child as stopped', () => {
+    expect(agenticStatusKey('cancelled')).toBe('harness.studio.agentic.status.stopped');
+    expect(agenticStatusKey('done')).toBe('harness.studio.agentic.status.done');
+    expect(agenticStatusKey('interrupted')).toBe('harness.studio.agentic.status.interrupted');
   });
 });

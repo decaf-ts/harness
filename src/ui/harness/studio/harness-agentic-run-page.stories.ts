@@ -142,11 +142,11 @@ export const StopRun: Story = {
       return button as HTMLButtonElement;
     });
     await userEvent.click(stop);
-    await waitFor(() =>
-      expect(canvasElement.querySelector('[data-testid="agentic-status"]')?.getAttribute('data-status')).toBe(
-        'cancelled'
-      )
-    );
+    await waitFor(() => {
+      const status = canvasElement.querySelector('[data-testid="agentic-status"]');
+      expect(status?.getAttribute('data-status')).toBe('cancelled');
+      expect(status?.textContent).toContain('Stopped');
+    });
   },
 };
 
