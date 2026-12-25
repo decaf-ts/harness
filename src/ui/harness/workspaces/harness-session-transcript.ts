@@ -67,7 +67,8 @@ function transcriptErrorMessage(payload: Record<string, any>): string {
  * after a later one began, or that is `live`, is not replaced: the two overlap. Both rows name the user
  * message that opened their turn in `metadata.inputId`, empty when the log has none.
  * `pending` is `true` while a turn has no `turn/end`. User rows keep the
- * durable message `payload.id` so a turn's `inputId` matches the reopened message.
+ * durable message `payload.id` so a turn's `inputId` matches the reopened message, and `metadata.cancelled`
+ * when the message was stopped before its turn began.
  * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
  * @param {HarnessSessionEvent} [live] - the `turn/start` of the turn known to run.
  * @return {{messages: ChatMessages, pending: boolean}} the transcript.
@@ -209,6 +210,8 @@ export function sessionTranscript(
           ...(role === "assistant" && payload["interrupted"] === true
             ? { interrupted: true }
             : {}),
+          // A message stopped while it waited has no turn in the log that says so.
+          ...(role === "user" && payload["stopped"] === true ? { cancelled: true } : {}),
         },
       });
     }

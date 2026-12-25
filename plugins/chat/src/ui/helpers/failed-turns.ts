@@ -4,6 +4,7 @@
  */
 import type { SessionTurnProjection } from "@decaf-ts/harness/shared";
 import type { AgentChatMessageView } from "@decaf-ts/harness-chat/shared";
+import type { ChatTelemetryTurn } from "../components/telemetry/telemetry.component";
 
 /** Text the chat service gives to a turn that was cancelled: the turn line already says it stopped. */
 const CANCELLED = "agent.chat.status.cancelled";
@@ -112,14 +113,18 @@ export function tellsError(rows: AgentChatMessageView[], error: string | null): 
   return last?.role === "error" && last.content === error;
 }
 
-/** Shows a turn the user stopped as stopped: its end may never be read here, and the log then says it failed. */
-export function stopCancelled<T extends { status: SessionTurnProjection["status"] }>(
-  turns: Map<string, T>,
+/**
+ * Shows a turn the user stopped as stopped: its end may never be read here, and the log then says it failed.
+ * A message stopped while it waited has no turn, and gets one that only says so.
+ */
+export function stopCancelled(
+  turns: Map<string, ChatTelemetryTurn>,
   messages: AgentChatMessageView[]
-): Map<string, T> {
-  for (const { id, cancelled } of messages) {
-    const turn = cancelled ? turns.get(id) : undefined;
-    if (turn && turn.status !== "completed") turns.set(id, { ...turn, status: "stopped" });
+): Map<string, ChatTelemetryTurn> {
+  for (const { id, cancelled, createdAt } of messages) {
+    if (!cancelled) continue;
+    const turn = turns.get(id) ?? { startedAt: Date.parse(createdAt) || 0, entries: [] };
+    if (turns.get(id)?.status !== "completed") turns.set(id, { ...turn, status: "stopped" });
   }
   return turns;
 }

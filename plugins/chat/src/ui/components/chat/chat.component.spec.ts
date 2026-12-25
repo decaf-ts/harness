@@ -891,6 +891,22 @@ describe('DcfHarnessChatComponent with any host', () => {
       expect(root().querySelector('[data-testid="turn-label"]')!.textContent).toContain('Stopped');
     });
 
+    it('says that a message stopped while it waited was stopped, also after a reload', async () => {
+      const events = log(
+        ['user/message', { id: 'u1', content: 'never ran', stopped: true }],
+        ['turn/start', { turnId: 't2', inputId: 'u2' }],
+        ['user/message', { id: 'u2', content: 'second' }],
+        ['turn/end', { turnId: 't2', status: 'done' }]
+      );
+      await show(sessionTranscript(events).messages, projectSessionTurns(events, { sessionId: 's' }));
+
+      const labels = [...root().querySelectorAll('[data-testid="turn-label"]')].map((label) => label.textContent!.trim());
+      expect(labels).toHaveLength(2);
+      expect(labels[0]).toBe('Stopped');
+      expect(labels[1]).not.toBe('Stopped');
+      expect(cards()).toHaveLength(0);
+    });
+
     it('does not hide that its Retry was refused', async () => {
       await show([user('u1', 'first'), failure('e1', 'One')]);
       chat.service.editMessage.mockRejectedValueOnce(new Error('Retry refused'));

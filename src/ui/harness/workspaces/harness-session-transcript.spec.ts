@@ -45,4 +45,14 @@ describe("session transcript interrupted answer", () => {
     const assistant = (messages as unknown as Array<Record<string, any>>).find((message) => message["role"] === "assistant");
     expect(assistant?.["metadata"]["interrupted"]).toBeUndefined();
   });
+
+  it("marks a message that was stopped before its turn began, and no other", () => {
+    const { messages } = sessionTranscript([
+      event(1, "user/message", { id: "u1", role: "user", content: "never ran", stopped: true }),
+      event(2, "turn/start", { turnId: "t1", inputId: "u2" }),
+      event(3, "user/message", { id: "u2", role: "user", content: "hi" }),
+    ]);
+    const marks = (messages as unknown as Array<Record<string, any>>).map((message) => message["metadata"]["cancelled"]);
+    expect(marks).toEqual([true, undefined]);
+  });
 });

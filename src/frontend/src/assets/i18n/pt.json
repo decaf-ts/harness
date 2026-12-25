@@ -2188,11 +2188,11 @@
         "turn": {
           "working": "Trabalhando há {seconds}s",
           "completed": "Concluído em {duration}",
-          "stopped": "Interrompido",
+          "stopped": "Parado",
           "failed": "Falhou",
           "announce_working": "Trabalhando",
           "announce_completed": "Concluído",
-          "announce_stopped": "Interrompido",
+          "announce_stopped": "Parado",
           "panel": "Detalhes do turno",
           "injected_context": "Contexto injetado",
           "loaded": "carregado",
