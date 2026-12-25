@@ -34,7 +34,7 @@ export interface LiveSink<D> {
   /** The source is connected: before the first item, and again after a reconnection. */
   opened?(again: boolean, seq?: number): void;
   item(data: D, meta: LiveItemMeta): void;
-  /** It ended and does not come back by itself. */
+  /** It ended and does not come back by itself. After a refusal for good the tab or {@link DcfHarnessLiveService.retry} tries again; do not open another stream from here. */
   ended?(error?: HarnessError): void;
 }
 
@@ -106,6 +106,8 @@ export class DcfHarnessLiveService {
   private retryTimer?: ReturnType<typeof setTimeout>;
   /** Waits for `ready`, then for the answer to a `probe`. */
   private answerTimer?: ReturnType<typeof setTimeout>;
+  /** True while a refusal is being told, so a screen that opens from `ended` cannot loop. */
+  private notifying = false;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.destroy());
@@ -132,8 +134,12 @@ export class DcfHarnessLiveService {
     this.streams.add(stream);
     this.listen();
     const { refused } = this;
-    if (refused) queueMicrotask(() => this.streams.has(stream) && this.sayRefused(stream, refused));
-    else if (this.ready) this.ask(stream);
+    if (refused) {
+      if (this.notifying) {
+        this.forget(stream);
+        stream.reject(refused);
+      } else queueMicrotask(() => this.streams.has(stream) && this.sayRefused(stream, refused));
+    } else if (this.ready) this.ask(stream);
     else this.connect();
     return { ready, close: () => this.close(stream) };
   }
@@ -247,7 +253,12 @@ export class DcfHarnessLiveService {
   /** The stream stays in the list: {@link retry} opens it if the server accepts the page then. */
   private sayRefused(stream: OpenStream, error: HarnessError): void {
     stream.reject(error);
-    tell(() => stream.sink.ended?.(error));
+    this.notifying = true;
+    try {
+      tell(() => stream.sink.ended?.(error));
+    } finally {
+      this.notifying = false;
+    }
   }
 
   private probe(): void {
@@ -257,6 +268,7 @@ export class DcfHarnessLiveService {
   }
 
   private answerWithin(ms: number, socket: WebSocket): void {
+    clearTimeout(this.answerTimer);
     this.answerTimer = setTimeout(() => {
       if (this.socket !== socket) return;
       const wasReady = this.ready;
@@ -269,6 +281,8 @@ export class DcfHarnessLiveService {
   }
 
   private receive(frame: LiveServerFrame): void {
+    // A page shown while a large frame is being delivered gets frames before the answer to its probe.
+    if (this.answerTimer !== undefined && this.ready) this.answerWithin(LIVE_LIMITS.probeMs, this.socket!);
     if (frame.t === "ready" || frame.t === "alive") {
       clearTimeout(this.answerTimer);
       this.answerTimer = undefined;
@@ -310,17 +324,32 @@ export class DcfHarnessLiveService {
   }
 
   private ask(stream: OpenStream): void {
-    stream.id = ++this.lastId;
-    this.byId.set(stream.id, stream);
-    const { id, name, params, last: after } = stream;
-    this.say({ t: "open", id, name, params, ...(after !== undefined ? { after } : {}) });
+    stream.openedAt = 0;
+    const id = ++this.lastId;
+    const { name, params, last: after } = stream;
+    const frame: LiveClientFrame = { t: "open", id, name, params, ...(after !== undefined ? { after } : {}) };
+    if (new TextEncoder().encode(JSON.stringify(frame)).byteLength > LIVE_LIMITS.frameBytes) {
+      this.finish(
+        stream,
+        new HarnessError(
+          `The live stream "${name.slice(0, 64)}" asks for more than ${LIVE_LIMITS.frameBytes} bytes in one frame`,
+          "LiveFrameTooLargeError",
+          413
+        )
+      );
+      return;
+    }
+    stream.id = id;
+    this.byId.set(id, stream);
+    this.say(frame);
   }
 
   /** The server dropped a stream this page did not read: a pause, then it recovers as after a cut. */
   private askLater(stream: OpenStream): void {
     if (stream.id !== undefined) this.byId.delete(stream.id);
     stream.id = undefined;
-    if (Date.now() - stream.openedAt > LIVE_LIMITS.retryMaxMs) stream.slow = 0;
+    if (stream.openedAt > 0 && Date.now() - stream.openedAt > LIVE_LIMITS.retryMaxMs) stream.slow = 0;
+    stream.openedAt = 0;
     stream.timer = setTimeout(() => this.ask(stream), pause(stream.slow++));
   }
 

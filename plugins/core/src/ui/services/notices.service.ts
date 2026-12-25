@@ -329,13 +329,15 @@ export class DcfHarnessNoticesService {
   }
 
   /**
-   * Subscribes to the notice stream opening again after a return to the tab or a drop.
-   * @param {() => void} listener - called when the stream is open again.
+   * Subscribes to the notice stream opening: a listener that arrives while it is already open
+   * is called at once, then again when the stream opens after a return to the tab or a drop.
+   * @param {() => void} listener - called when the stream is open or opens again.
    * @return {() => void} disposer that removes the listener.
    * @method
    */
   onConnected(listener: () => void): () => void {
     this.connectedListeners.add(listener);
+    if (this.streamOpen) listener();
     return () => void this.connectedListeners.delete(listener);
   }
 
