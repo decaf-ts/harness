@@ -7,7 +7,7 @@
 import type { Signal } from "@angular/core";
 import type { TerminalInteractionSnapshot, TerminalQuestionResult } from "@decaf-ts/for-angular/terminal";
 import type { SessionTurnProjection } from "@decaf-ts/harness/shared";
-import type { HarnessFilesSettings, HarnessWorkspaceIndex, WorkspaceApprovalMode } from "@harness/ui";
+import type { HarnessFilesSettings, HarnessWorkspaceIndex, WorkspaceApprovalMode, WorkspaceComposerDraft } from "@harness/ui";
 import type { AgentChatModel, AgentChatModelFavorite, AgentChatStagedAttachment } from "../../../shared/types";
 
 /**
@@ -19,8 +19,10 @@ export interface HarnessChatHost {
   readonly sessionId: Signal<string | null>;
   /** Whether the open session transcript is being read; keeps the empty layout from flashing. */
   readonly transcriptLoading: Signal<boolean>;
-  /** Whether the composer is busy preparing the first message (for example creating a worktree). */
+  /** Whether the composer takes nothing now: the first message is being prepared, or its page is being left. */
   readonly composerBusy: Signal<boolean>;
+  /** Whether this chat is the one on screen; a page kept behind takes no inserted text. */
+  isOpen(): boolean;
   /** Whether the page's part at the end of the composer needs the whole row, as while it records. */
   readonly composerEndExpanded: Signal<boolean>;
   /** Changes when the command catalogue of another place applies, as the workspace of the page does. */
@@ -55,6 +57,8 @@ export interface HarnessChatHost {
   sendMessage(message: string, attachments?: AgentChatStagedAttachment[], interrupt?: boolean): Promise<void>;
   /** Gives a new conversation its session before a write; `null` when there is none. */
   adoptSession(): Promise<string | null>;
+  /** Gives back a text that was not taken to its conversation, open or not. */
+  keepDraft(conversation: string, draft: WorkspaceComposerDraft): void;
   selectModel(model: AgentChatModel): void;
   selectProvider(providerId: string): void;
   selectEffort(effort: string | null): void;

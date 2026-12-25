@@ -127,6 +127,7 @@ export class DcfHarnessChatSlashController {
   readonly commandBusy = signal(false);
   /** The command line in flight; the next one waits for it. */
   private commandTurn: Promise<void> = Promise.resolve();
+  private destroyed = false;
   /** Options of the open command popup select. */
   readonly popupOptions = computed<HarnessCommandPopupOption[]>(() => {
     const popup = this.commandPopup();
@@ -474,8 +475,14 @@ export class DcfHarnessChatSlashController {
     }
     const draft = this.draft();
     const claim = this.claim();
+    const kept = { text: this.lineOf(draft), attachments: staged };
+    const conversation = this.view.sessionId();
     this.clearComposer();
     const restore = (): void => {
+      if (this.destroyed || this.view.sessionId() !== conversation) {
+        this.host().keepDraft(conversation, kept);
+        return;
+      }
       if (this.draft() || this.claim() || this.attachments().length) return;
       this.draft.set(draft);
       this.composer()?.setDraft(draft);
@@ -484,7 +491,7 @@ export class DcfHarnessChatSlashController {
     };
     // runCommandLine never rejects, so one failure does not stop the next line
     this.commandTurn = this.commandTurn.then(() =>
-      this.runCommandLine(line, row, staged, restore)
+      this.runCommandLine(line, row, staged, conversation, restore)
     );
     return this.commandTurn;
   }
@@ -493,11 +500,19 @@ export class DcfHarnessChatSlashController {
     line: string,
     row: CommandMenuRow | undefined,
     staged: AgentChatStagedAttachment[],
+    conversation: string,
     restore: () => void
   ): Promise<void> {
+    // a line runs, and its prompt is sent, only in the conversation where it was written
+    const assertOpen = (): void => {
+      if (this.view.sessionId() === conversation) return;
+      throw new Error(this.translateText("harness.workspace.composer.conversationChanged"));
+    };
     this.commandBusy.set(true);
     try {
+      assertOpen();
       const sessionId = await this.host().adoptSession();
+      assertOpen();
       if (sessionId) this.composerInsert.adopt(sessionId);
       if (!sessionId) throw new Error("No active session");
       if (
@@ -506,6 +521,7 @@ export class DcfHarnessChatSlashController {
       ) {
         // the expanded prompt goes through the chat, so the turn streams live
         const { prompt } = await this.commandTransport.expand(sessionId, line, row.id);
+        assertOpen();
         await this.host().sendMessage(prompt, staged);
         this.view.followLatest?.();
         return;
@@ -565,6 +581,11 @@ export class DcfHarnessChatSlashController {
         (model) => model.id === modelId && (!model.providerId || model.providerId === provider)
       );
     if (entry) this.host().selectModel(entry);
+  }
+  /** A draft as one text, with the command chosen for it. */
+  lineOf(draft: string): string {
+    const command = this.claim()?.token;
+    return command ? `${command} ${draft}` : draft;
   }
   /** Clears the draft, claim, attachments and trigger state after success. */
   clearComposer(): void {
@@ -632,6 +653,7 @@ export class DcfHarnessChatSlashController {
 
   /** Removes the client commands the controller registered. */
   destroy(): void {
+    this.destroyed = true;
     this.unregisterContext?.();
   }
 }

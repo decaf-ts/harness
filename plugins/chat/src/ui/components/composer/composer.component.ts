@@ -53,6 +53,7 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly textArea = viewChild(DcfTextAreaComponent);
   private readonly mentionLayer = viewChild<ElementRef<HTMLElement>>('mentionLayer');
   protected readonly mentionTheme: IChatComposerMentionTheme = chatComposerMentionTheme;
   protected readonly hoveredMention = signal<string | null>(null);
@@ -338,6 +339,11 @@ export class DcfHarnessChatComposerComponent implements IDecafComponent {
   setDraft(text: string): void {
     if (this.disabled()) return;
     this.writeDraft(text, text.length);
+  }
+
+  /** Put the draft back in a text area that was emptied from outside: the unchanged draft would not reach it. */
+  redraw(): void {
+    this.textArea()?.value.set(this.draft());
   }
 
   /** Remove one referenced `@path` token (`[start, end)`) from the draft through the browser insertText command. */

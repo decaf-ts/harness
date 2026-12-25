@@ -81,6 +81,7 @@ import {
   turnTelemetryByMessage,
   HarnessPreferencesService,
 } from "@harness/ui";
+import type { WorkspaceComposerDraft } from "@harness/ui";
 import { DcfHarnessChatReferenceChipComponent } from "../reference-chip/reference-chip.component";
 import {
   harnessWorkspaceAttachmentInputTheme,
@@ -110,6 +111,7 @@ import {
 import { DcfHarnessChatAtFileController } from "../../services/at-file.controller";
 import { DcfHarnessChatQuestionController } from "../../services/question.controller";
 import { DcfHarnessChatSlashController } from "../../services/slash.controller";
+import { followInsertions } from "../../services/insertions";
 import type { HarnessChatHost } from "./host";
 
 /** `localStorage` key holding the dragged width of the conversation column. */
@@ -299,7 +301,6 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   /** Transcript of the open conversation, asked to follow the latest message when the composer sends. */
   private readonly conversationView = viewChild(DcfHarnessChatConversationComponent);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
-  private appliedInsertId = 0;
   /** Reference chips of the open conversation. */
   protected readonly references = computed(() =>
     this.composerInsert.readReferences(this.host().sessionId() ?? "")
@@ -354,30 +355,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
       if (this.settleTimer) clearTimeout(this.settleTimer);
       this.settleTimer = undefined;
     });
-    effect(() => {
-      const request = this.composerInsert.request();
-      const composer = this.composer();
-      if (!request || !composer || request.id === this.appliedInsertId) return;
-      this.appliedInsertId = request.id;
-      untracked(() => {
-        if (!request.at) return composer.insertAtCursor(request.text);
-        // Consumed: a chat mounted later must not put a dictated text in the draft a second time.
-        this.composerInsert.request.set(null);
-        if (this.composerInsert.captureInsertion()?.sessionId === request.at.sessionId) {
-          composer.insertAtCursor(request.text, request.at);
-        }
-      });
-    });
+    followInsertions(() => this.host(), () => this.composer());
     effect(() => {
       this.navigationItems();
       untracked(() => queueMicrotask(() => this.syncActiveFromScroll()));
     });
-    this.destroyRef.onDestroy(
-      this.composerInsert.registerCaret(() => {
-        const composer = this.composer();
-        return composer ? { sessionId: this.host().sessionId() ?? "", ...composer.insertionPoint() } : null;
-      })
-    );
     this.destroyRef.onDestroy(() => {
       this.transcriptScroller?.removeEventListener("scroll", this.onTranscriptScroll);
     });
@@ -449,9 +431,9 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     );
   });
   /** Composer draft text. */
-  readonly draft = signal("");
+  protected readonly draft = signal("");
   /** Files staged with the left attach button, sent with the next message. */
-  readonly attachments = signal<AgentChatStagedAttachment[]>([]);
+  protected readonly attachments = signal<AgentChatStagedAttachment[]>([]);
   private attachmentSequence = 0;
   /** Models offered by the provider catalogue. */
   protected readonly models = computed(() => this.host().models());
@@ -475,7 +457,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     elementRef: this.elementRef,
   });
   /** The `/` commands of the composer. */
-  readonly slash: DcfHarnessChatSlashController = new DcfHarnessChatSlashController({
+  protected readonly slash: DcfHarnessChatSlashController = new DcfHarnessChatSlashController({
     host: () => this.host(),
     sessionId: () => this.chat.sessionId,
     draft: this.draft,
@@ -564,6 +546,20 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
       else break;
     }
     this.activeNavigationId.set(active);
+  }
+  /** What is written and not sent; a chosen command goes as the text it stands for. */
+  readDraft(): WorkspaceComposerDraft {
+    return { text: this.slash.lineOf(this.draft()), attachments: this.attachments() };
+  }
+  /** Shows a draft in place of what is written, or an empty composer. */
+  showDraft(draft: WorkspaceComposerDraft | null): void {
+    this.slash.claim.set(null);
+    this.attachments.set([...(draft?.attachments ?? [])]);
+    this.draft.set(draft?.text ?? "");
+  }
+  /** Draws the draft again after the library emptied the text area. */
+  redrawDraft(): void {
+    this.composer()?.redraw();
   }
   /** Keeps the draft in sync with the textarea. */
   handleDraftChange(value: string): void {

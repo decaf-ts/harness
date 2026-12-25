@@ -13,9 +13,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  Injector,
   OnInit,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -55,7 +53,6 @@ import {
   workspaceComposerMicEntry,
   workspaceComposerMicExpanded,
   workspaceWorktreeEntry,
-  type WorkspaceComposerDraft,
 } from "@harness/ui";
 import { harnessWorkspaceChatTheme } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
@@ -90,7 +87,6 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly elementRef = inject<ElementRef<HTMLElement> | null>(ElementRef, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
   /** Workspace of the address this page was opened for, or `null` outside a workspace address. */
   private readonly pageWorkspaceId = workspaceOfUrl(
     String(this.router.currentNavigation?.()?.finalUrl ?? this.router.url)
@@ -116,7 +112,8 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   readonly chatHost: HarnessChatHost = {
     sessionId: computed(() => this.page.activeSessionId()),
     transcriptLoading: computed(() => this.page.transcriptLoading()),
-    composerBusy: this.page.newSessionIsolating,
+    composerBusy: computed(() => this.page.newSessionIsolating() || !this.isOpenPage()),
+    isOpen: () => this.isOpenPage(),
     composerEndExpanded: computed(() => this.micExpanded()),
     catalogScope: computed(() => this.page.activeWorkspaceId?.() ?? null),
     models: computed(() => this.page.models()),
@@ -136,6 +133,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     approvalPinLength: computed(() => this.page.approvalPinLength()),
     sendMessage: (message, attachments, interrupt) => this.page.sendMessage(message, attachments, interrupt),
     adoptSession: () => this.page.adoptSession(),
+    keepDraft: (conversation, draft) => this.page.keepDraft(conversation, draft),
     selectModel: (model) => this.page.selectModel(model),
     selectProvider: (providerId) => this.page.selectProvider(providerId),
     selectEffort: (effort) => this.page.selectEffort(effort),
@@ -327,16 +325,15 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       untracked(() => {
         const draft = this.page.takeComposerDraft();
         // Text typed while the first conversation was still being opened belongs to it.
-        if (draft || (shown != null && shown !== conversation)) this.write(chat, draft);
+        if (draft || (shown != null && shown !== conversation)) chat.showDraft(draft);
         shown = conversation;
-        onCleanup(this.page.registerComposer({ read: () => this.read(chat), mayFocus: () => this.mayFocus() }));
+        onCleanup(this.page.registerComposer({ read: () => chat.readDraft(), show: (kept) => chat.showDraft(kept), mayFocus: () => this.mayFocus() }));
       });
     });
     // The library empties each field when a navigation starts, and the draft would stay without its text.
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
       if (event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError) {
-        const chat = this.chatView();
-        if (chat) this.redraw(chat);
+        this.chatView()?.redrawDraft();
       }
     });
   }
@@ -345,34 +342,6 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   private isOpenPage(): boolean {
     const open = this.page.activeWorkspaceId?.() ?? null;
     return this.pageWorkspaceId === null || open === null || open === this.pageWorkspaceId;
-  }
-
-  /** What is written in the composer; a chosen command goes as the text it stands for. */
-  private read(chat: DcfHarnessChatComponent): WorkspaceComposerDraft {
-    const command = chat.slash.claim()?.token;
-    const text = chat.draft();
-    return { text: command ? `${command} ${text}` : text, attachments: chat.attachments() };
-  }
-
-  private write(chat: DcfHarnessChatComponent, draft: WorkspaceComposerDraft | null): void {
-    chat.slash.claim.set(null);
-    chat.attachments.set([...(draft?.attachments ?? [])]);
-    chat.draft.set(draft?.text ?? "");
-    this.redraw(chat);
-  }
-
-  /** Puts the draft back in the text area: the same value alone would not reach it. */
-  private redraw(chat: DcfHarnessChatComponent): void {
-    const text = chat.draft();
-    if (!text) return;
-    const marked = `${text} `;
-    chat.draft.set(marked);
-    afterNextRender(
-      () => {
-        if (chat.draft() === marked) chat.draft.set(text);
-      },
-      { injector: this.injector }
-    );
   }
 
   /** Opens the providers settings page; the model panel closes before navigating. */

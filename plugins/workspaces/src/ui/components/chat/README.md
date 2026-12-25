@@ -16,7 +16,7 @@ Before the first message, the chat is empty and the page projects one row into
   `WorkspaceService.selectWorkspace(id, true)`, which opens the empty conversation of that workspace
   and moves there what was written: text, a chosen command, attachments and chips. The old
   conversation is left empty. Any other change of conversation moves nothing: what was written and not
-  sent waits in its conversation (`takeComposerDraft`) until the browser is reloaded. The worktree move of the first send keeps the conversation itself, with
+  sent waits in its conversation (`takeComposerDraft`) until the browser is reloaded or that conversation is archived. The worktree move of the first send keeps the conversation itself, with
   its id, chips and model.
 - **Branch seat** (`chat-region.footer.branch`): the git plugin's existing branch selector, moved
   from the old footer into the row; the slot keeps its original name, never copied.
@@ -90,7 +90,8 @@ registered as not reading images, the chat says so below the composer and still 
 
 - The router keeps the page of a workspace behind the page opened over it, so more than one of these
   components can be alive: only the one whose address is the open workspace lends its composer to
-  `WorkspaceService`, answers a focus request and shows a kept draft.
+  `WorkspaceService`, answers a focus request, takes an inserted or dictated text and shows a kept draft. The
+  composer of the others is closed, so a text never goes to the conversation being opened over them.
 - The library empties every form field when a navigation starts. The component puts the draft back in
   the text area when the navigation ends, is cancelled or fails.
 - The workspace chat reads branding through `HarnessPreferencesService` provided by the host app

@@ -1125,6 +1125,142 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(transport.expand).toHaveBeenCalledWith('new-session', '/go src', 'global:go');
   });
 
+  describe('with the pages of two workspaces, one kept behind', () => {
+    let address: string;
+    let first: ComponentFixture<DcfHarnessWorkspacesChatComponent>;
+    let second: ComponentFixture<DcfHarnessWorkspacesChatComponent> | undefined;
+
+    const build = (at: string) => {
+      address = at;
+      fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.detectChanges();
+      return fixture;
+    };
+    /** Opens a workspace: the page on screen draws it, or a page of its own does. */
+    const open = async (id: string, page_?: ComponentFixture<DcfHarnessWorkspacesChatComponent>) => {
+      await page.selectWorkspace(id);
+      address = `/workspace/${id}`;
+      if (page_) fixture = page_;
+      else second = build(address);
+      await flushAll();
+    };
+
+    beforeEach(async () => {
+      second = undefined;
+      fixture.destroy();
+      address = '/workspace/ws-1';
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockImplementation(() => address);
+      page.activeWorkspaceId.set('ws-9');
+      await page.selectWorkspace('ws-1');
+      first = build('/workspace/ws-1');
+      await flushAll();
+    });
+
+    afterEach(() => {
+      first.destroy();
+      second?.destroy();
+    });
+
+    it('puts a dictated text at the caret of a page that comes back, and spares the draft of the other', async () => {
+      const store = TestBed.inject(DcfHarnessComposerInsertService);
+      await open('ws-2');
+      typeInto('a long draft of the other workspace');
+      await open('ws-1', first);
+      typeInto('ab');
+      textarea().setSelectionRange(1, 1);
+      const at = store.captureInsertion();
+      expect(at).toMatchObject({ start: 1, draft: 'ab' });
+      expect(store.insert('DICTATED ', at!)).toBe(true);
+      await applyInsert();
+      expect(textarea().value).toBe('aDICTATED b');
+      expect(store.request()).toBeNull();
+      await open('ws-2', second);
+      await vi.waitFor(() => expect(textarea().value).toBe('a long draft of the other workspace'));
+    });
+
+    it('writes a text without a point once, after the kept draft, and never in the page behind', async () => {
+      const store = TestBed.inject(DcfHarnessComposerInsertService);
+      typeInto('kept');
+      await open('ws-2');
+      await page.selectWorkspace('ws-1');
+      store.insert(' more');
+      second!.detectChanges();
+      fixture = first;
+      address = '/workspace/ws-1';
+      await applyInsert();
+      await vi.waitFor(() => expect(textarea().value).toContain(' more'));
+      expect(textarea().value.replace(' more', '')).toBe('kept');
+      expect(store.request()).toBeNull();
+      await open('ws-2', second);
+      expect(textarea().value).toBe('');
+    });
+
+    it('keeps an inserted text while the composer is busy, and writes it after', async () => {
+      const store = TestBed.inject(DcfHarnessComposerInsertService);
+      page.newSessionIsolating.set(true);
+      await flushAll();
+      store.insert('later');
+      await applyInsert();
+      expect(store.request()).not.toBeNull();
+      page.newSessionIsolating.set(false);
+      await flushAll();
+      await applyInsert();
+      expect(textarea().value).toBe('later');
+    });
+
+    it('does not send the text of one conversation to the one being read', async () => {
+      typeInto('for the first');
+      const send = vi.spyOn(page, 'sendMessage');
+      let finish!: (events: unknown[]) => void;
+      api.history.mockReturnValueOnce(new Promise<unknown[]>((resolve) => (finish = resolve)));
+      const opening = page.openSession('other', 'Other', 'ws-2');
+      await vi.waitFor(() => expect(page.activeSessionId()).toBe('other'));
+      await flushAll();
+      expect(textarea().disabled).toBe(true);
+      await chatInstance().handleSend('for the first');
+      expect(send).not.toHaveBeenCalled();
+      finish([]);
+      await opening;
+      await page.selectWorkspace('ws-1');
+      await flushAll();
+      expect(textarea().disabled).toBe(false);
+      await vi.waitFor(() => expect(textarea().value).toBe('for the first'));
+    });
+
+    it('leaves a kept draft to the page behind while the page of a worktree waits', async () => {
+      first.destroy();
+      page.newSessionIsolating.set(true);
+      page.keepDraft(page.conversationId()!, { text: 'leaving', attachments: [] });
+      const other = build('/workspace/ws-1');
+      try {
+        await flushAll();
+        expect(textarea().value).toBe('');
+        page.newSessionIsolating.set(false);
+        await flushAll();
+        await vi.waitFor(() => expect(textarea().value).toBe('leaving'));
+      } finally {
+        other.destroy();
+      }
+    });
+  });
+
+  it('keeps the draft letter by letter over several trips to another page', async () => {
+    typeInto('hello');
+    const events = TestBed.inject(Router).events as unknown as { next(event: unknown): void };
+    const { NavigationEnd, NavigationStart } = await import('@angular/router');
+    for (let trip = 0; trip < 3; trip += 1) {
+      for (const url of ['/settings', '/workspace/ws-1']) {
+        events.next(new NavigationStart(trip, url));
+        events.next(new NavigationEnd(trip, url, url));
+      }
+    }
+    expect(chatInstance().readDraft().text).toBe('hello');
+    await flushAll();
+    expect(textarea().value).toBe('hello');
+    expect(chatInstance().readDraft().text).toBe('hello');
+  });
+
   it('keeps what is typed while a command is in flight and runs the next Enter after it', async () => {
     transport.list.mockResolvedValue([
       ...CATALOGUE,
@@ -1151,6 +1287,54 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(transport.expand.mock.calls.map((call) => call[1])).toEqual(['/review one', '/review two']);
     expect(chat.send).toHaveBeenCalledTimes(2);
     expect(textarea().value).toBe('later');
+  });
+
+  describe('a command whose conversation was left', () => {
+    const leave = async () => {
+      chat.sessionId = 'other';
+      page.activeSessionId.set('other');
+      await flushAll();
+    };
+
+    beforeEach(async () => {
+      page.activeSessionId.set('new-session');
+      await flushAll();
+    });
+
+    it('gives its text back to its own conversation when it fails', async () => {
+      let refuse!: (error: Error) => void;
+      transport.execute.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+      typeInto('/compact the first part');
+      pressKey('Enter');
+      await vi.waitFor(() => expect(refuse).toBeTypeOf('function'));
+      const keep = vi.spyOn(page, 'keepDraft');
+      await leave();
+      refuse(new Error('no model'));
+      await flushAll();
+      expect(toastError).toHaveBeenCalledWith('no model');
+      expect(textarea().value).toBe('');
+      expect(keep).toHaveBeenCalledWith('new-session', { text: '/compact the first part', attachments: [] });
+      chat.sessionId = 'new-session';
+      page.activeSessionId.set('new-session');
+      await flushAll();
+      await vi.waitFor(() => expect(textarea().value).toBe('/compact the first part'));
+    });
+
+    it('does not run a waiting line, nor send an expanded prompt, in the conversation opened meanwhile', async () => {
+      let finish!: (value: unknown) => void;
+      transport.execute.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      typeInto('/compact one');
+      pressKey('Enter');
+      await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+      typeInto('/plan on');
+      pressKey('Enter');
+      const keep = vi.spyOn(page, 'keepDraft');
+      await leave();
+      finish({ commandId: 'c1', result: { kind: 'success' } });
+      await flushAll();
+      expect(transport.execute).toHaveBeenCalledTimes(1);
+      expect(keep).toHaveBeenCalledWith('new-session', { text: '/plan on', attachments: [] });
+    });
   });
 
   it('a refused custom command toasts why and keeps the draft', async () => {

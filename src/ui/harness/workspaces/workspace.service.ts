@@ -45,6 +45,7 @@ import type { ConversationState, SessionActivity } from './workspace-conversatio
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
+import { HARNESS_WORKSPACE_NOTICES } from './workspace-notices';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { modelKey } from '@decaf-ts/harness-chat/shared';
 import { findModel, modelOfProvider, startingModel } from './model-choice';
@@ -169,6 +170,8 @@ export interface WorkspaceComposerDraft {
 /** The composer on screen, as the page service reaches it. */
 export interface WorkspaceComposer {
   read(): WorkspaceComposerDraft;
+  /** Puts a draft in the composer in place of what it has. */
+  show(draft: WorkspaceComposerDraft): void;
   /** Whether the keyboard focus is in the composer or nowhere, so taking it disturbs nobody. */
   mayFocus(): boolean;
 }
@@ -481,6 +484,10 @@ export class WorkspaceService {
       .subscribe(() => {
         if (this.isWorkspaceUrl(this.router.url)) this.syncFromRoute();
       });
+    const stopNotices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true })?.onNotice((notice) => {
+      if (notice.type === 'session-removed') this.composerDrafts.delete(notice.sessionId);
+    });
+    if (stopNotices) destroyRef.onDestroy(stopNotices);
     effect(() => {
       const running = this.chat.running();
       untracked(() => {
@@ -1272,6 +1279,28 @@ export class WorkspaceService {
     return draft;
   }
 
+  /**
+   * Gives back a text that was not taken, to the conversation where it was written.
+   * @summary The composer on screen shows it when that conversation is the open one; another one finds
+   * it when it is opened. What was written there since stays.
+   * @param {string} conversation - conversation of the text.
+   * @param {WorkspaceComposerDraft} draft - the text and its files.
+   */
+  keepDraft(conversation: string, draft: WorkspaceComposerDraft): void {
+    const composer = conversation === this.sendKey() ? this.composer : null;
+    if (composer) {
+      const { text, attachments } = composer.read();
+      if (!text && !attachments.length) composer.show(draft);
+    } else if (!this.composerDrafts.has(conversation)) {
+      this.composerDrafts.set(conversation, this.keptDraft(draft));
+    }
+  }
+
+  /** Each composer numbers its files from one, so a kept file takes an id no other composer gives. */
+  private keptDraft({ text, attachments }: WorkspaceComposerDraft): WorkspaceComposerDraft {
+    return { text, attachments: attachments.map((file) => ({ ...file, id: `kept:${freshSessionId()}` })) };
+  }
+
   /** Keeps what is written and not sent with its conversation, before another one takes the composer. */
   private keepComposerDraft(): WorkspaceComposerDraft | null {
     const key = this.sendKey();
@@ -1281,8 +1310,7 @@ export class WorkspaceService {
       this.composerDrafts.delete(key);
       return null;
     }
-    // Each composer numbers its files from one, so a kept file takes an id no other composer gives.
-    const draft = { text, attachments: attachments.map((file) => ({ ...file, id: `kept:${freshSessionId()}` })) };
+    const draft = this.keptDraft({ text, attachments });
     this.composerDrafts.set(key, draft);
     return draft;
   }

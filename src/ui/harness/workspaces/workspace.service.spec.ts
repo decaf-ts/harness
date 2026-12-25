@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HARNESS_CHAT_ENGINE } from './chat-engine';
 import { GenuiActionEvents } from './genui-action-events';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
+import { HARNESS_WORKSPACE_NOTICES } from './workspace-notices';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { registerNewSessionIsolation } from './workspace-new-session.registry';
 import { DcfHarnessComposerInsertService } from './composer-insert.service';
@@ -32,6 +33,7 @@ describe('WorkspaceService fork and rewind', () => {
   let service: WorkspaceService;
   let navigate: ReturnType<typeof vi.fn>;
   let error: ReturnType<typeof signal<string | null>>;
+  let notify: (notice: { type: string; sessionId: string }) => void;
   const api = {
     listWorkspaces: vi.fn(),
     listSessions: vi.fn(),
@@ -79,6 +81,10 @@ describe('WorkspaceService fork and rewind', () => {
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: api },
         { provide: HARNESS_PROVIDERS_API, useValue: api },
+        {
+          provide: HARNESS_WORKSPACE_NOTICES,
+          useValue: { onNotice: (listener: typeof notify) => ((notify = listener), () => undefined), onConnected: () => () => undefined },
+        },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
           provide: HARNESS_CHAT_ENGINE,
@@ -729,6 +735,7 @@ describe('WorkspaceService fork and rewind', () => {
         return this.content as never;
       },
       mayFocus: vi.fn(() => true),
+      show: vi.fn(),
     });
 
     it('keeps a new conversation in its workspace when a slash command comes first', async () => {
@@ -1051,6 +1058,91 @@ describe('WorkspaceService fork and rewind', () => {
         expect(service.takeComposerDraft()).toBeNull();
         expect(service.activeWorkspaceId()).toBe('ws-2');
         expect(TestBed.inject(DcfHarnessComposerInsertService).focusRequest()).toBe(0);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('keeps what is written when + opens another conversation', async () => {
+      const { dispose } = setup(provided());
+      try {
+        const unregister = service.registerComposer(composer('for source'));
+        await service.newSession();
+        unregister();
+        expect(service.takeComposerDraft()).toBeNull();
+        await service.openSession('source', 'Conversation', 'ws-1');
+        expect(service.takeComposerDraft()?.text).toBe('for source');
+      } finally {
+        dispose();
+      }
+    });
+
+    it.each([
+      ['another workspace', { workspaceId: 'ws-3', sessionId: null }],
+      ['the workspace without a session', { workspaceId: 'ws-1', sessionId: null }],
+    ])('keeps what is written when the address goes to %s', async (_name, next) => {
+      const { dispose } = setup(provided());
+      try {
+        const inner = service as unknown as { routeSelection(): unknown; isWorkspaceUrl(): boolean; applyRouteSelection(): Promise<void> };
+        vi.spyOn(inner, 'routeSelection').mockReturnValue(next);
+        vi.spyOn(inner, 'isWorkspaceUrl').mockReturnValue(true);
+        const unregister = service.registerComposer(composer('for source'));
+        await inner.applyRouteSelection();
+        unregister();
+        expect(service.activeWorkspaceId()).toBe(next.workspaceId);
+        expect(service.takeComposerDraft()).toBeNull();
+        await service.openSession('source', 'Conversation', 'ws-1');
+        expect(service.takeComposerDraft()?.text).toBe('for source');
+      } finally {
+        dispose();
+      }
+    });
+
+    it('forgets a kept text that the user emptied before leaving', async () => {
+      const { dispose } = setup(provided());
+      try {
+        service.keepDraft('source', { text: 'given back', attachments: [] });
+        const unregister = service.registerComposer(composer(''));
+        await service.openSession('child', 'Child', 'ws-1');
+        unregister();
+        await service.openSession('source', 'Conversation', 'ws-1');
+        expect(service.takeComposerDraft()).toBeNull();
+      } finally {
+        dispose();
+      }
+    });
+
+    it('gives a text back to its own conversation, and never over something newer', async () => {
+      const { dispose } = setup(provided());
+      try {
+        const show = vi.fn();
+        const written = (text: string) => service.registerComposer({ ...composer(text), show });
+        written('typing here');
+        service.keepDraft('child', { text: '/compact now', attachments: [] });
+        service.keepDraft('child', { text: 'older', attachments: [] });
+        service.keepDraft('source', { text: 'lost', attachments: [] });
+        expect(show).not.toHaveBeenCalled();
+        written('');
+        service.keepDraft('source', { text: 'back', attachments: [] });
+        expect(show).toHaveBeenCalledExactlyOnceWith({ text: 'back', attachments: [] });
+        await service.openSession('child', 'Child', 'ws-1');
+        expect(service.takeComposerDraft()?.text).toBe('/compact now');
+      } finally {
+        dispose();
+      }
+    });
+
+    it('drops the kept text of a conversation that was archived or deleted', async () => {
+      const { dispose } = setup(provided());
+      try {
+        service.keepDraft('child', { text: 'gone', attachments: [] });
+        service.keepDraft('after', { text: 'stays', attachments: [] });
+        notify({ type: 'session-title', sessionId: 'after' });
+        notify({ type: 'session-removed', sessionId: 'child' });
+        await service.openSession('child', 'Child', 'ws-1');
+        expect(service.takeComposerDraft()).toBeNull();
+        await service.openSession('after', 'After', 'ws-1');
+        expect(service.takeComposerDraft()?.text).toBe('stays');
       } finally {
         dispose();
       }
