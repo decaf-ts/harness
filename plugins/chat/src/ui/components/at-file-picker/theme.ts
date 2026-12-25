@@ -2,15 +2,14 @@
  * @module harness-chat/ui/components/at-file-picker/theme
  * @description Tailwind class slots of the harness `@` file picker.
  * @summary Holds the class strings rendered by {@link DcfHarnessChatAtFilePickerComponent}. Every slot is a
- * plain Tailwind class string with its `dark:` counterpart in the same string, and every colour
- * comes from the library palette.
+ * plain Tailwind class string; every colour comes from the harness theme tokens (`--dcf-harness-*`).
  */
 import type { HarnessAtFileCandidate } from './at-file-picker.component';
 
 /**
  * @description Tailwind class slots rendered by the `@` file picker.
- * @summary Colors come from the palette (`gray-*`, `white`, `primary-*`, `error-*`); there is no
- * off-palette hex. `row` and `rowActive` are complete alternatives so no hover utility competes
+ * @summary Colors come from the harness theme tokens (`--dcf-harness-*`); there is no
+ * off-token hex. `row` and `rowActive` are complete alternatives so no hover utility competes
  * with the active wash.
  * @property {string} root - Panel surface, border, rounding, elevation, max height and transform origin.
  * @property {string} header - Header row holding the small `at-file` label.

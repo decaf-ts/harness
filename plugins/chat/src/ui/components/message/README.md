@@ -75,8 +75,9 @@ instead of throwing.
   `theme.rolePending` replaces `theme.role` while pending.
 - `theme.toolState` carries the tool status accent (`succeeded`, `failed`, `running`); a `queued`
   call reads as `running`.
-- The attachment and action chips use the `warning` palette scale (`border-warning-300
-  bg-warning-50 text-warning-900` with their dark counterparts), never an `amber-*` family.
+- The attachment and action chips use the harness tokens `--dcf-harness-color-warning` for the
+  border and text over `--dcf-harness-bg-2` (`rounded-lg`), never an `amber-*` family or the
+  `warning` palette scale.
 - The tool JSON surface uses the `alias-code-bg` and `alias-code-text` tokens and follows the palette; the
   streaming caret pulses through `animate-pulse` and stops under `motion-reduce`.
 - The dark palette class is synchronized from `NgxMediaService` and can be disabled per instance.
