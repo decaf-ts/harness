@@ -6,14 +6,15 @@
 # its npm script and DECAF_INTEGRATIONS_DIR from .env.local.
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 env_file="$root/.env.local"
 target="$root/node_modules/@decaf-ts/integrations"
 expected_branch="${DECAF_INTEGRATIONS_BRANCH:-fix/egress-embedded-ipv4}"
 
 is_repo_dir() {
   local dir="$1"
-  [[ -n "$dir" && -d "$dir" && -f "$dir/package.json" ]]
+  [[ -n "$dir" && -d "$dir" && -f "$dir/package.json" ]] || return 1
+  node -e 'const p = require(process.argv[1]); process.exit(p && p.name === "@decaf-ts/integrations" ? 0 : 1)' "$dir/package.json" 2>/dev/null
 }
 
 expand_home() {
@@ -62,7 +63,7 @@ resolve_integrations_dir() {
       lib="$(cd "$lib" && pwd -P)"
       return 0
     fi
-    echo "DECAF_INTEGRATIONS_DIR is not an integrations repository (missing package.json): $lib" >&2
+    echo "DECAF_INTEGRATIONS_DIR is not an integrations repository (missing package.json named @decaf-ts/integrations): $lib" >&2
   fi
 
   lib="$(read_env_key "$env_file" DECAF_INTEGRATIONS_DIR || true)"
@@ -90,7 +91,7 @@ resolve_integrations_dir() {
       write_env_key "$env_file" DECAF_INTEGRATIONS_DIR "$lib"
       return 0
     fi
-    echo "Not an integrations repository (missing package.json): $answer" >&2
+    echo "Not an integrations repository (missing package.json named @decaf-ts/integrations): $answer" >&2
   done
 }
 
@@ -115,15 +116,36 @@ if [[ "$current_branch" == "HEAD" || "$current_branch" != "$expected_branch" ]];
   exit 1
 fi
 
+commit="$(git -C "$lib" rev-parse --short HEAD 2>/dev/null || true)"
+if [[ -z "$commit" ]]; then
+  commit="unknown"
+fi
+echo "Integrations checkout: $lib (branch $current_branch, commit $commit)"
+if [[ -n "$(git -C "$lib" status --porcelain 2>/dev/null | head -n 1 || true)" ]]; then
+  echo "warning: $lib has uncommitted changes; the installed copy includes them" >&2
+fi
+
 if [[ -L "$target" ]]; then
   echo "refusing to sync: $target is a symlink; remove it and run again instead of writing through it" >&2
   exit 1
 fi
 
-(
-  cd "$lib"
-  npm run build:prod
-)
+real_root="$(cd "$root" && pwd -P)"
+for guarded in "$root/node_modules" "$root/node_modules/@decaf-ts"; do
+  if [[ -e "$guarded" || -L "$guarded" ]]; then
+    real_guarded="$(cd "$guarded" 2>/dev/null && pwd -P || true)"
+    expected_guarded="$real_root/${guarded#"$root/"}"
+    if [[ -z "$real_guarded" || "$real_guarded" != "$expected_guarded" ]]; then
+      echo "refusing to sync: parent folder $guarded resolves to '${real_guarded:-<missing>}' instead of '$expected_guarded' (a parent is a link); remove the link and run again" >&2
+      exit 1
+    fi
+  fi
+done
+
+if ! (cd "$lib" && npm run build:prod); then
+  echo "refusing to sync: npm run build:prod failed in $lib. The likely cause is that the dependencies of that checkout are behind its lock file; run: (cd $lib && npm ci)" >&2
+  exit 1
+fi
 
 # An incomplete build must never replace the installed copy.
 main_entry="$(node -e 'const p = require(process.argv[1]); process.stdout.write(typeof p.main === "string" ? p.main : "")' "$lib/package.json")"
@@ -138,11 +160,20 @@ for required_dir in lib dist; do
   fi
 done
 
-pack_json="$(cd "$lib" && npm pack --dry-run --json --ignore-scripts 2>/dev/null)"
-if [[ -z "$pack_json" ]]; then
-  echo "refusing to sync: npm pack --dry-run --json returned nothing in $lib" >&2
+pack_err="$(mktemp)"
+if ! pack_json="$(cd "$lib" && npm pack --dry-run --json --ignore-scripts 2>"$pack_err")"; then
+  echo "refusing to sync: npm pack --dry-run --json failed in $lib:" >&2
+  cat "$pack_err" >&2
+  rm -f "$pack_err"
   exit 1
 fi
+if [[ -z "$pack_json" ]]; then
+  echo "refusing to sync: npm pack --dry-run --json returned nothing in $lib" >&2
+  if [[ -s "$pack_err" ]]; then cat "$pack_err" >&2; fi
+  rm -f "$pack_err"
+  exit 1
+fi
+rm -f "$pack_err"
 publish_files="$(printf '%s' "$pack_json" | node -e '
 let raw = "";
 process.stdin.setEncoding("utf8");
@@ -179,6 +210,7 @@ while IFS= read -r rel; do
   cp -p "$lib/$rel" "$stage/$rel"
 done <<<"$publish_files"
 
+chmod 755 "$stage"
 if [[ -e "$target" ]]; then
   backup="$parent/.integrations-old.$$"
   mv "$target" "$backup"
@@ -189,4 +221,4 @@ if [[ -n "$backup" ]]; then rm -r -- "$backup" || true; fi
 backup=""
 trap - EXIT
 
-echo "Synced $lib (npm run build:prod) into $target. Restart the harness server to load the new copy."
+echo "Synced $lib (npm run build:prod, commit $commit) into $target. Restart the harness server to load the new copy."

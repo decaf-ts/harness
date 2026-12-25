@@ -22,12 +22,12 @@ const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_SOURCE = join(REPO_ROOT, "bin", "integrations-sync.sh");
 const EXPECTED_BRANCH = "fix/egress-embedded-ipv4";
 
-function prepareRepo(branch = EXPECTED_BRANCH): string {
+function prepareRepo(branch = EXPECTED_BRANCH, name = "@decaf-ts/integrations"): string {
   const repo = mkdtempSync(join(tmpdir(), "integrations-sync-repo-"));
   writeFileSync(
     join(repo, "package.json"),
     JSON.stringify({
-      name: "@decaf-ts/integrations",
+      name,
       version: "1.8.1",
       type: "module",
       main: "lib/esm/index.js",
@@ -39,6 +39,13 @@ function prepareRepo(branch = EXPECTED_BRANCH): string {
   writeFileSync(
     join(repo, "build.mjs"),
     `import { mkdirSync, writeFileSync } from "node:fs";
+if (process.env.BUILD_FAILS === "1") {
+  mkdirSync("lib/esm", { recursive: true });
+  writeFileSync("lib/esm/index.js", "export const broken = true;\\n");
+  writeFileSync("dist-broken.txt", "partial\\n");
+  console.error("build exploded for the test");
+  process.exit(1);
+}
 if (process.env.BUILD_INCOMPLETE !== "1") {
   mkdirSync("lib/esm", { recursive: true });
   mkdirSync("dist", { recursive: true });
@@ -50,6 +57,11 @@ writeFileSync("not-published.txt", "private\\n");
 `,
     "utf8"
   );
+  writeFileSync(
+    join(repo, ".gitignore"),
+    "lib/\ndist/\nREADME.md\nnot-published.txt\ndist-broken.txt\n",
+    "utf8"
+  );
   const git = (args: string[]) => {
     const result = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
     if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
@@ -57,7 +69,7 @@ writeFileSync("not-published.txt", "private\\n");
   git(["init", "-q", "-b", branch]);
   git(["config", "user.email", "test@example.test"]);
   git(["config", "user.name", "Test"]);
-  git(["add", "package.json", "build.mjs"]);
+  git(["add", "package.json", "build.mjs", ".gitignore"]);
   git(["commit", "-q", "-m", "initial"]);
   return repo;
 }
@@ -78,6 +90,7 @@ function run(root: string, env: Record<string, string | undefined> = {}) {
   delete base.DECAF_INTEGRATIONS_BRANCH;
   delete base.DECAF_INTEGRATIONS_SYNC_RESOLVE_ONLY;
   delete base.BUILD_INCOMPLETE;
+  delete base.BUILD_FAILS;
   const merged: Record<string, string> = {};
   for (const [key, value] of Object.entries({ ...base, ...env })) {
     if (value !== undefined) merged[key] = value;
@@ -99,6 +112,9 @@ describe("integrations-sync.sh", () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("Restart the harness server");
+    const shortCommit = spawnSync("git", ["-C", repo, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).stdout.trim();
+    expect(result.stdout).toContain(`commit ${shortCommit}`);
+    expect(result.stderr).not.toContain("uncommitted changes");
     expect(existsSync(join(target, "lib", "esm", "index.js"))).toBe(true);
     expect(existsSync(join(target, "dist", "index.js"))).toBe(true);
     expect(existsSync(join(target, "README.md"))).toBe(true);
@@ -120,6 +136,92 @@ describe("integrations-sync.sh", () => {
     expect(result.stderr).toContain("refusing to sync");
     expect(existsSync(join(target, "stale.js"))).toBe(true);
     expect(existsSync(join(target, "lib"))).toBe(false);
+  });
+
+  it("leaves the installed copy untouched when the build fails and names npm ci", () => {
+    const repo = prepareRepo();
+    const { root, target } = prepareRoot();
+
+    const result = run(root, { DECAF_INTEGRATIONS_DIR: repo, BUILD_FAILS: "1" });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("npm run build:prod failed");
+    expect(result.stderr).toContain("npm ci");
+    expect(result.stderr).toContain("lock file");
+    expect(existsSync(join(target, "stale.js"))).toBe(true);
+    expect(existsSync(join(target, "lib"))).toBe(false);
+    expect(existsSync(join(target, "dist-broken.txt"))).toBe(false);
+  });
+
+  it.each(["node_modules", "@decaf-ts"])("refuses a linked parent folder (%s) instead of replacing another checkout", (linked) => {
+    const repo = prepareRepo();
+    const { root } = prepareRoot();
+    const other = mkdtempSync(join(tmpdir(), "integrations-sync-other-"));
+    const otherScope = join(other, "@decaf-ts");
+    mkdirSync(join(otherScope, "integrations"), { recursive: true });
+    writeFileSync(join(otherScope, "integrations", "keep.js"), "keep\n", "utf8");
+    if (linked === "node_modules") {
+      spawnSync("rm", ["-r", join(root, "node_modules")]);
+      symlinkSync(other, join(root, "node_modules"));
+    } else {
+      spawnSync("rm", ["-r", join(root, "node_modules", "@decaf-ts")]);
+      symlinkSync(otherScope, join(root, "node_modules", "@decaf-ts"));
+    }
+
+    const result = run(root, { DECAF_INTEGRATIONS_DIR: repo });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("refusing to sync");
+    expect(result.stderr).toContain("link");
+    expect(existsSync(join(otherScope, "integrations", "keep.js"))).toBe(true);
+    expect(existsSync(join(otherScope, "integrations", "lib"))).toBe(false);
+  });
+
+  it("warns when the checkout has uncommitted changes", () => {
+    const repo = prepareRepo();
+    const { root } = prepareRoot();
+    writeFileSync(join(repo, "dirty.txt"), "not committed\n", "utf8");
+
+    const result = run(root, { DECAF_INTEGRATIONS_DIR: repo });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("uncommitted changes");
+  });
+
+  it("refuses a checkout whose package.json is not @decaf-ts/integrations", () => {
+    const repo = prepareRepo(EXPECTED_BRANCH, "not-integrations");
+    const { root, target } = prepareRoot();
+
+    const result = run(root, { DECAF_INTEGRATIONS_DIR: repo });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("@decaf-ts/integrations");
+    expect(existsSync(join(target, "stale.js"))).toBe(true);
+  });
+
+  it("never prints the other keys of .env.local", () => {
+    const repo = prepareRepo();
+    const { root } = prepareRoot();
+    const secrets = ["sentinel-integrations-secret-4e91", "sentinel-other-token-7c2a"];
+    writeFileSync(
+      join(root, ".env.local"),
+      `# comment\nDECAF_INTEGRATIONS_DIR="${repo}"\nOTHER_TOKEN=${secrets[1]}\nDECAF_INTEGRATIONS_SECRET=${secrets[0]}\n`,
+      "utf8"
+    );
+
+    const resolved = run(root, { DECAF_INTEGRATIONS_SYNC_RESOLVE_ONLY: "1" });
+    expect(resolved.status, resolved.stderr).toBe(0);
+    expect(resolved.stdout.trim()).toBe(repo);
+    for (const secret of secrets) {
+      expect(resolved.stdout + resolved.stderr).not.toContain(secret);
+    }
+
+    const synced = run(root);
+    expect(synced.status, synced.stderr).toBe(0);
+    for (const secret of secrets) {
+      expect(synced.stdout + synced.stderr).not.toContain(secret);
+    }
+    expect(readFileSync(join(root, ".env.local"), "utf8")).toContain(`OTHER_TOKEN=${secrets[1]}`);
   });
 
   it("stops on another branch and accepts DECAF_INTEGRATIONS_BRANCH", () => {
