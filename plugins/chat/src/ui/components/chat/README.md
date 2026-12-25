@@ -61,13 +61,16 @@ The sections below that name the server or the workspace service describe what t
   its footer and removes the composer strip; the prompt keeps focus. An opening conversation whose
   transcript is still loading renders no empty layout, so an existing conversation does not flash.
 - The composer stack (`composerStack`) keeps the strip and the card at the same width. The strip
-  (`composerStrip`) is the surface behind the card: existing tokens mixed with `color-mix` (no new
-  colour), rounded with the composer radius, no border and no shadow. The card wrapper overlaps it
-  by `composerCardOverlap` (`-mt-[var(--dcf-harness-radius-chat-composer)]`, one badge radius) and
-  paints the card (`composerCard` / `harnessWorkspaceComposerTheme.root`) with its own surface,
-  border and four rounded corners in front. The strip shows behind the top corners; the card's
-  focus border and ring cover only the card. The strip holds only the page's row; a wrapped row
-  grows the strip and the card stays below it with the same overlap.
+  (`composerStrip`) is the surface behind the card: existing tokens (light `--dcf-harness-bg-2`,
+  dark mixed toward the page with `color-mix`, no new colour), no border and no shadow. Only its top corners take the composer radius; the bottom is
+  square and runs behind the card, so nothing of the strip shows below or outside the card. The
+  card wrapper overlaps it by `composerCardOverlap` (`-mt-[var(--dcf-harness-radius-chat-composer)]`,
+  one badge radius) and paints the card (`composerCard` / `harnessWorkspaceComposerTheme.root`)
+  with its own surface, border and four rounded corners in front. The strip shows behind the top
+  corners; the card's focus border and ring cover only the card. The strip holds only the page's
+  row, vertically centred in its visible part with equal padding above and below (the bottom
+  padding includes the overlap hidden behind the card); the row items are centred between
+  themselves. A wrapped row grows the strip and the card stays below it with the same overlap.
 - The root is a `@container` flex column that fills its parent (`h-full min-h-0`); the viewport
   subtraction was removed. The workspace route's page wrapper is height-constrained in
   `src/frontend/src/global.scss` (scoped by the chat root) so `ion-content` does not scroll and

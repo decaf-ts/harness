@@ -528,7 +528,11 @@ describe('mock application', () => {
     const card = document.querySelector<HTMLElement>('[data-testid="workspace-composer-card"]')!;
     expect(strip.contains(row)).toBe(true);
     expect(strip.classList.contains('hidden')).toBe(false);
-    expect(strip.className).toContain('color-mix');
+    expect(strip.className).toContain('bg-[var(--dcf-harness-bg-2)]');
+    expect(strip.className).toContain('dark:bg-[color-mix(in_oklch,var(--dcf-harness-bg-2)_35%,var(--dcf-harness-bg)_65%)]');
+    expect(strip.className).toContain('rounded-[var(--dcf-harness-radius-chat-composer)_var(--dcf-harness-radius-chat-composer)_0_0]');
+    expect(strip.className).toContain('pt-[var(--dcf-harness-alias-space-1)]');
+    expect(strip.className).toContain('pb-[calc(var(--dcf-harness-radius-chat-composer)+var(--dcf-harness-alias-space-1))]');
     expect(card.contains(row)).toBe(false);
     expect(row.querySelector('[data-testid="workspace-composer-workspace-title"]')?.textContent?.trim()).toBe('Ops Hub');
     expect(row.querySelector('[data-testid="git-branch-trigger"]')?.textContent).toContain('main');

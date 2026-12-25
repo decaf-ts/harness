@@ -123,7 +123,7 @@ export const harnessWorkspaceChatTheme = {
   composerSettled: 'animate-[dcf-chat-composer-settle_180ms_ease-out_both] motion-reduce:animate-none',
   composerStack: 'relative mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
   composerStrip:
-    'rounded-[var(--dcf-harness-radius-chat-composer)] bg-[color-mix(in_oklch,var(--dcf-harness-color-bg-elevated)_50%,var(--dcf-harness-bg)_50%)] px-3 pt-2 pb-[var(--dcf-harness-radius-chat-composer)] dark:bg-[color-mix(in_oklch,var(--dcf-harness-color-bg-secondary)_50%,var(--dcf-harness-bg)_50%)]',
+    'rounded-[var(--dcf-harness-radius-chat-composer)_var(--dcf-harness-radius-chat-composer)_0_0] bg-[var(--dcf-harness-bg-2)] px-3 pt-[var(--dcf-harness-alias-space-1)] pb-[calc(var(--dcf-harness-radius-chat-composer)+var(--dcf-harness-alias-space-1))] dark:bg-[color-mix(in_oklch,var(--dcf-harness-bg-2)_35%,var(--dcf-harness-bg)_65%)]',
   composerCardWrap: 'relative z-10',
   composerCardOverlap: '-mt-[var(--dcf-harness-radius-chat-composer)]',
   composerCard: 'mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
