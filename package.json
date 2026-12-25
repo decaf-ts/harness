@@ -239,6 +239,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "semver": "^7.7.4",
+    "ws": "8.23.3",
     "zone.js": "^0.15.1"
   },
   "devDependencies": {
@@ -273,6 +274,7 @@
     "@storybook/angular-vite": "^10.6.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/mdast": "^4.0.4",
+    "@types/ws": "^8.18.2",
     "@vitest/coverage-istanbul": "4.1.12",
     "@vitest/ui": "4.1.12",
     "@worktile/gantt": "^21.0.0",
