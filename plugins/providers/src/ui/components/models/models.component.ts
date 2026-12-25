@@ -138,7 +138,10 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   protected readonly draftId = DRAFT_PROVIDER;
   protected readonly sizeOf = sizeOf;
 
-  protected readonly models = computed(() => this.state.current()?.models ?? []);
+  protected readonly models = computed(() => {
+    const provider = this.state.current();
+    return provider && (!this.state.program || provider.enabled) ? provider.models : [];
+  });
   protected readonly search = signal("");
   protected readonly searchable = computed(() => this.models().length > SEARCH_FROM);
   /** The rows on screen, each with its place in the list. */

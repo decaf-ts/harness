@@ -179,7 +179,7 @@
       }
     </div>
 
-    @if (view.installed && view.signedIn) {
+    @if (view.on && view.installed && view.signedIn) {
       @for (window of usage()?.windows ?? []; track window.kind + (window.model ?? "")) {
         @let name = windowName(window);
         <ngx-decaf-harness-settings-item data-testid="cli-quota-row" [label]="name.key | translate: name.params" [literal]="true">

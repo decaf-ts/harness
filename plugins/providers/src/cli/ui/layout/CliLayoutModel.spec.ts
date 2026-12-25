@@ -309,6 +309,17 @@ describe('the tab of the CLIs', () => {
     expect(cli['update']).toHaveBeenLastCalledWith('claude', { on: false });
   });
 
+  it('clears quota rows and model switches when the CLI is turned off', async () => {
+    await open();
+    await until(() => expect(all('[data-testid="cli-quota-row"]')).toHaveLength(3));
+    expect(all('[data-testid="cli-tab"] [data-testid="provider-model-enabled"]')).toHaveLength(2);
+    find<HTMLInputElement>('[data-testid="cli-tab"] [data-testid="provider-enabled"] input')!.click();
+    await settle();
+    expect(cli['update']).toHaveBeenLastCalledWith('claude', { on: false });
+    await until(() => expect(all('[data-testid="cli-quota-row"]')).toHaveLength(0));
+    expect(all('[data-testid="cli-tab"] [data-testid="provider-model-enabled"]')).toHaveLength(0);
+  });
+
   it('C55 says what is missing and how to fix it', async () => {
     const write = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: write } });

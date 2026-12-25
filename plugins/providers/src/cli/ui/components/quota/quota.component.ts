@@ -103,10 +103,10 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
   protected readonly copied = signal("");
 
   protected readonly options = computed(() => this.profiles().map(({ id, name }) => ({ value: id, text: name })));
-  /** What the logins depend on: another CLI, another login state, or a new read. */
+  /** What the logins depend on: another CLI, another login state, the switch or a new read. */
   private readonly key = computed(() => {
     const view = this.state.view();
-    return view ? JSON.stringify([view.id, view.installed, view.signedIn, view.profile, this.state.loaded()]) : "";
+    return view ? JSON.stringify([view.id, view.on, view.installed, view.signedIn, view.profile, this.state.loaded()]) : "";
   });
   /** Order of the reads: an earlier one that answers late is dropped. */
   private reads = 0;
@@ -252,7 +252,7 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
       this.usage.set(null);
       return;
     }
-    const asked = view.installed && view.signedIn;
+    const asked = view.on && view.installed && view.signedIn;
     this.failure.set("");
     this.reading.set(asked);
     try {
