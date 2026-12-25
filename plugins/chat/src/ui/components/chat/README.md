@@ -57,7 +57,8 @@ The sections below that name the server or the workspace service describe what t
   centres the greeting and the composer stack in the chat region (`rootEmpty`, `justify-center`);
   the greeting renders only in that state, and the page hides its footer row. When the first
   message is sent the composer settles to its usual bottom place with a short
-  `dcf-chat-composer-settle` motion (none under `prefers-reduced-motion`), the page brings back
+  `dcf-chat-composer-settle` motion (its keyframes live in `src/frontend/src/global.scss` so Angular
+  does not rename them; none under `prefers-reduced-motion`), the page brings back
   its footer and removes the composer strip; the prompt keeps focus. An opening conversation whose
   transcript is still loading renders no empty layout, so an existing conversation does not flash.
 - The composer stack (`composerStack`) keeps the strip and the card at the same width. The strip

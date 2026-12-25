@@ -208,6 +208,17 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) {
   }
 }
 
+@keyframes dcf-chat-composer-settle {
+  from {
+    transform: translateY(-14px);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
 @keyframes dcfh-fade-out {
   from {
     opacity: 1;
