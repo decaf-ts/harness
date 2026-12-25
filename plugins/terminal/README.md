@@ -185,6 +185,8 @@ on the pipes.
   exit); resize clamps to `2..1024`; park keeps the process alive; close kills at once; watch sets
   the workspace/session list scope; skip-wait ends agent waits; pin sets `workspace`, `global` or
   `null`.
+- `GET /terminal/live/:client/transcript/:id` — the terminal description and its kept transcript,
+  read without attaching a page or restarting an ended program; unknown ids answer `404`.
 - `GET /terminal/status`, `GET /terminal/settings`, `PUT /terminal/settings` — native backend
   availability, and the persisted `TerminalSettings` row (`shell`, `shellArgs`, `fontFamily`,
   `fontSize` 10..20, `agentTools`, approval fields applied live; the surface switch is
@@ -253,7 +255,8 @@ The application spreads `TERMINAL_PANEL_HOOKS` into its `terminal.panel` entry a
 `DcfHarnessTerminalPanelService` at start. Each pick of the Terminal card opens a tab for a new
 shell, named after it and numbered from the second on; the card is off at the server's limit (three by default). Closing a tab ends
 the shell; leaving the session or workspace only parks it, and a reload brings back the running
-ones the server still holds. A terminal of the agent gets a tab that follows the server's list; the
+ones the server still holds and an ended one as a read-only transcript, which starts a new shell
+only when the person asks. A terminal of the agent gets a tab that follows the server's list; the
 user can type in it and closing it ends it. The tab menu pins a terminal to its workspace or
 everywhere; elsewhere its tab carries a pin mark and the conversation it comes from.
 
@@ -266,7 +269,7 @@ for every terminal:
 import { bootstrapApplication } from "@angular/platform-browser";
 import { provideTerminalPtyTransport } from "@decaf-ts/harness-terminal/ui";
 
-// MyPtyTransport implements TerminalPtyTransport: stream, attach, liveInput, liveResize,
+// MyPtyTransport implements TerminalPtyTransport: stream, attach, transcript, liveInput, liveResize,
 // livePark, liveClose, watch, skipWait, pin, status, getSettings and saveSettings.
 bootstrapApplication(App, {
   providers: [provideTerminalPtyTransport(MyPtyTransport)],

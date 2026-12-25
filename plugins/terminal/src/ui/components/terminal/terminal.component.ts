@@ -52,12 +52,11 @@ import type { EmulatorAccess } from "../../helpers/emulator-access";
 import { terminalColors } from "../../helpers/terminal-colors";
 import { clampFontSize, terminalFontFamily } from "../../helpers/terminal-font";
 import type { TerminalPtyTransport } from "../../../shared/contracts";
+import type { TerminalInfo } from "../../../shared/live";
 import {
   isAgentTerminal,
-  isAliasKey,
   isRestoredTerminal,
   nameTerminalTab,
-  terminalIdOf,
 } from "../../panel/terminal-tabs";
 import { terminalTheme } from "./theme";
 import type { ITerminalTheme } from "./theme";
@@ -118,8 +117,10 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
   readonly apiBaseUrl = input<string>("");
   /** Bearer token passed by the host; no `Authorization` header when absent. */
   readonly apiToken = input<string | undefined>(undefined);
-  /** Terminal id of the tab, or its alias in another session's panel; without it the tab mints one and keeps it in its saved state. */
+  /** Terminal id of the tab; without it the tab mints one and keeps it in its saved state. */
   readonly instanceKey = input<string | undefined>(undefined);
+  /** Whether the tab comes back after a reload for a program that already ended: it shows its transcript only. */
+  readonly restoredEnded = input(false);
   /** Whether a terminal just opened takes the focus once its program runs. Read once, when it opens. */
   readonly takeFocus = input(true);
   /** What the tab saved before a reload. */
@@ -239,6 +240,10 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
   private retained = false;
   /** A tab the user just opened takes the focus once its program runs. */
   private wantsFocus = false;
+  /** A restored ended tab shows its transcript without attaching until the person asks for a new shell. */
+  private readOnlyExited = false;
+  /** Whether the next attach was asked for by the person. */
+  private restarting = false;
   private muted = false;
   private destroyed = false;
   private attachSeq = 0;
@@ -302,19 +307,25 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
     const owner = this.sessionId();
     const key = this.instanceKey();
     const id =
-      (key === undefined ? undefined : terminalIdOf(key)) ??
+      key ??
       saved ??
       (owner ? `tab.${owner}` : (globalThis.crypto?.randomUUID?.() ??
         `terminal-${Math.random().toString(36).slice(2)}`));
-    // Only a tab the person opened takes the focus: not one brought back, shared or of the agent.
-    this.wantsFocus =
-      this.takeFocus() && saved === undefined && !isRestoredTerminal(id) && !isAliasKey(key) && !isAgentTerminal(id);
-    this.agent.set(isAgentTerminal(id));
     const connection = terminalConnectionFor(
       this.transport() ?? this.appTransport,
       this.apiBaseUrl(),
       this.apiToken()
     );
+    // Only a tab the person opened takes the focus: not one brought back, shared or of the agent.
+    const known = connection.terminals().find((entry) => entry.id === id);
+    this.wantsFocus =
+      this.takeFocus() &&
+      saved === undefined &&
+      !isRestoredTerminal(id) &&
+      !this.isForeignTerminal(known) &&
+      !isAgentTerminal(id);
+    this.readOnlyExited = this.restoredEnded();
+    this.agent.set(isAgentTerminal(id));
     this.unsubscribe = connection.subscribe(id, this.view);
     // Signals are written after this change detection pass.
     queueMicrotask(() => {
@@ -368,6 +379,8 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
   /** Connects again, or starts a fresh shell after an exit or a failure. */
   protected handleRetry(): void {
     this.connection()?.retry();
+    this.readOnlyExited = false;
+    this.restarting = true;
     void this.attach();
   }
 
@@ -451,23 +464,51 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
     drawReplay(terminal, data, () => (this.muted = false));
   }
 
+  /** Whether the terminal is a pinned or agent one of another session or workspace. */
+  private isForeignTerminal(info: TerminalInfo | undefined): boolean {
+    return (
+      !!info &&
+      ((info.pinned ?? null) !== null || info.kind === "agent") &&
+      ((info.sessionId ?? null) !== (this.sessionId() ?? null) ||
+        (info.workspaceId ?? null) !== (this.workspaceId() ?? null))
+    );
+  }
+
+  /** Draws a restored ended terminal's kept output without attaching a shell to it. */
+  private async showTranscript(connection: TerminalLiveConnection, seq: number): Promise<void> {
+    this.phase.set("exited");
+    this.detail.set("");
+    try {
+      const { info, transcript } = await connection.transcript(this.id());
+      if (this.destroyed || seq !== this.attachSeq) return;
+      this.agent.set(info.kind === "agent");
+      this.exitCode.set(info.exitCode);
+      if (transcript) this.handleReplay(transcript);
+    } catch (error) {
+      if (this.destroyed || seq !== this.attachSeq) return;
+      this.detail.set(error instanceof Error ? error.message : String(error ?? ""));
+    }
+  }
+
   private async attach(): Promise<void> {
     const connection = this.connection();
     if (!connection) return;
     const seq = ++this.attachSeq;
     const terminal = this.access()?.terminal;
+    const force = this.restarting;
+    this.restarting = false;
+    if (!force && this.readOnlyExited) {
+      this.readOnlyExited = false;
+      void this.showTranscript(connection, seq);
+      return;
+    }
     this.phase.set("starting");
     this.detail.set("");
     try {
       // A pinned or agent terminal of elsewhere is joined as it runs: sending this tab's folder
       // would ask the server to restart it.
       const known = connection.terminals().find((entry) => entry.id === this.id());
-      const foreign =
-        isAliasKey(this.instanceKey()) ||
-        (!!known &&
-          (known.pinned !== null || known.kind === "agent") &&
-          (known.sessionId !== (this.sessionId() ?? null) ||
-            known.workspaceId !== (this.workspaceId() ?? null)));
+      const foreign = this.isForeignTerminal(known);
       const info = await connection.attach({
         id: this.id(),
         ...(foreign ? {} : { workspaceId: this.workspaceId(), sessionId: this.sessionId() }),
@@ -478,7 +519,7 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
       this.exitCode.set(info.exitCode);
       this.phase.set(info.state === "exited" ? "exited" : "running");
       const key = this.instanceKey();
-      if (key !== undefined && !isAliasKey(key) && info.kind === "user") nameTerminalTab(info);
+      if (key !== undefined && info.kind === "user" && !this.isForeignTerminal(info)) nameTerminalTab(info);
       if (terminal && (terminal.cols !== info.cols || terminal.rows !== info.rows)) {
         connection.resize(this.id(), terminal.cols, terminal.rows);
       }

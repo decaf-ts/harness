@@ -80,9 +80,10 @@ export interface RightPanelEntry {
   newInstance?(): RightPanelInstance;
   /**
    * Translation key of why no further tab may open, or nothing. `open` holds the instance keys of
-   * the entry's open tabs. Reactive when it reads signals.
+   * the entry's open tabs in the panel on screen; `context` is that panel's context (its session
+   * and workspace). Reactive when it reads signals.
    */
-  unavailable?(open: readonly string[]): string | null | undefined;
+  unavailable?(open: readonly string[], context: RightPanelTabContext): string | null | undefined;
   /**
    * The person closed a tab of this entry (cross, Close, Close others, Close all), or the session
    * of the tab was archived: end what the tab runs. Called once, also when the component of the
@@ -175,9 +176,10 @@ export const rightPanelGuests = guests.asReadonly();
 
 /**
  * @description Sets the tabs of an entry that the server decides
- * @summary The panel shows one tab per guest, without taking the focus, and removes the guest
- * tabs that left the list. Leaving the list never calls `closed`; the person closing a guest tab
- * does, and it stays closed while the list still names it.
+ * @summary The panel shows one tab per guest in its session panel (a guest without `sessionId`
+ * goes to the panel on screen), without taking the focus, and removes the guest tabs that left
+ * the list. Leaving the list never calls `closed`; the person closing a guest tab does, and it
+ * stays closed in that panel while the list still names it.
  * @param {string} entryId - registered entry id.
  * @param {readonly RightPanelGuest[]} instances - every guest of the entry.
  * @returns {void}

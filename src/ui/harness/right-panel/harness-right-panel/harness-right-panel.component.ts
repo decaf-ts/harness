@@ -696,7 +696,7 @@ export class HarnessRightPanelComponent {
   private closeNow(id: string, mounted: MountedTab | undefined): void {
     const tab = this.tabs().find((candidate) => candidate.id === id);
     if (!tab) return;
-    if (tab.guest) this.store.dismissed.add(`${tab.entryId}::${tab.instance?.key}`);
+    if (tab.guest) this.store.dismissed.add(this.guestKey(tab.context?.key ?? this.store.key(), tab.entryId ?? "", tab.instance?.key ?? ""));
     const reopen = mounted?.reopenData?.();
     this.store.remember(tab, reopen || tab.data ? { ...tab.data, ...reopen } : undefined);
     this.store.end(tab);
@@ -713,8 +713,12 @@ export class HarnessRightPanelComponent {
   /** Why no further tab of an entry may open, as a translation key. */
   protected unavailableKey(entry: RightPanelEntry): string | null | undefined {
     if (!entry.unavailable) return undefined;
+    const panel = this.store.key();
     return entry.unavailable(
-      this.tabs().flatMap((tab) => (tab.entryId === entry.id && tab.instance ? [tab.instance.key] : []))
+      this.tabs().flatMap((tab) =>
+        tab.entryId === entry.id && tab.context?.key === panel && tab.instance ? [tab.instance.key] : []
+      ),
+      this.store.contextFor(this.contextOf())
     );
   }
 
@@ -795,21 +799,41 @@ export class HarnessRightPanelComponent {
     items[to[event.key] % items.length].focus();
   }
 
-  /** Puts the guest tabs of every entry in line with what the server lists. */
+  /** Key of one guest tab: its panel, its entry and its instance key. */
+  private guestKey(panel: string, entryId: string, instanceKey: string): string {
+    return `${panel}::${entryId}::${instanceKey}`;
+  }
+
+  /** Puts the guest tabs of every entry in line with what the server lists, one per key in each panel. */
   private showGuests(all: Readonly<Record<string, readonly RightPanelGuest[]>>): void {
-    for (const [entryId, instances] of Object.entries(all)) {
-      const listed = new Set(instances.map((guest) => guest.key));
-      const prefix = `${entryId}::`;
+    const current = this.store.key();
+    for (const [entryId, guests] of Object.entries(all)) {
+      // A guest without a session belongs to the panel on screen; with one, to that session's panel.
+      const listed = new Set(
+        guests.map((guest) => this.guestKey(guest.sessionId ?? current, entryId, guest.key))
+      );
       for (const key of this.store.dismissed) {
-        if (key.startsWith(prefix) && !listed.has(key.slice(prefix.length))) this.store.dismissed.delete(key);
+        if (key.includes(`::${entryId}::`) && !listed.has(key)) this.store.dismissed.delete(key);
       }
       for (const tab of this.tabs()) {
-        if (tab.guest && tab.entryId === entryId && !listed.has(tab.instance!.key)) this.store.remove(tab.id);
+        if (!tab.guest || tab.entryId !== entryId || !tab.instance) continue;
+        if (!listed.has(this.guestKey(tab.context?.key ?? current, entryId, tab.instance.key))) {
+          this.store.remove(tab.id);
+        }
       }
-      for (const { sessionId, ...instance } of instances) {
-        const key = sessionId ?? this.store.key();
-        if (this.store.ended.has(key) || this.store.dismissed.has(prefix + instance.key)) continue;
-        if (this.tabs().some((tab) => tab.entryId === entryId && tab.instance?.key === instance.key)) continue;
+      for (const { sessionId, ...instance } of guests) {
+        const key = sessionId ?? current;
+        if (this.store.ended.has(key) || this.store.dismissed.has(this.guestKey(key, entryId, instance.key))) continue;
+        if (
+          this.tabs().some(
+            (tab) =>
+              tab.entryId === entryId &&
+              tab.context?.key === key &&
+              tab.instance?.key === instance.key
+          )
+        ) {
+          continue;
+        }
         this.addTo(key, { entryId, instance, guest: true });
       }
     }

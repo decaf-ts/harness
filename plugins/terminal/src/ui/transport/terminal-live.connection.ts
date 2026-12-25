@@ -13,6 +13,7 @@ import type {
   TerminalInfo,
   TerminalSettingsData,
   TerminalStreamEvent,
+  TerminalTranscript,
   TerminalWatchRequest,
 } from "../../shared/live";
 
@@ -204,6 +205,11 @@ export class TerminalLiveConnection {
     if (same) return;
     this.watched = scope;
     if (this.state() === "open") this.sendWatch();
+  }
+
+  /** Reads what one terminal printed without attaching a page to its shell. */
+  transcript(id: string): Promise<TerminalTranscript> {
+    return this.transport.transcript(this.client, id);
   }
 
   /** Ends the agent's waits on a terminal. */

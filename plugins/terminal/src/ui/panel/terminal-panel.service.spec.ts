@@ -86,6 +86,10 @@ function fakeServer() {
       fake.emit();
       return info;
     }),
+    transcript: vi.fn(async (_client: string, id: string) => ({
+      info: held.get(id) ?? ({ id, state: "exited", exitCode: 0 } as TerminalInfo),
+      transcript: `kept ${id}`,
+    })),
     liveClose: vi.fn(async (_client: string, id: string) => {
       held.delete(id);
       fake.emit();
@@ -274,13 +278,14 @@ describe("terminal tabs of the right panel", () => {
     activeSessionId.set("s2");
     await settle();
 
-    // The pinned one and the one the server held for s2; not the ended one.
+    // The pinned one and the one the server held for s2; the ended one comes back read-only.
     // The pinned one carries a pin mark that says where it comes from.
-    expect(titles().sort()).toEqual(["bash", "bash (pinned from Alpha)"]);
+    expect(titles().sort()).toEqual(["bash", "bash (pinned from Alpha)", "bash 2"]);
     const joined = server.attach.mock.calls.map((call) => call[1]);
     expect(joined.find((request) => request.id === id)).toEqual({ id });
     expect(joined.map((request) => request.id)).toContain("kept");
     expect(joined.map((request) => request.id)).not.toContain("ended");
+    expect(server.transcript).toHaveBeenCalledWith(expect.any(String), "ended");
 
     // Its menu unpins, and closing any of its tabs ends it.
     const alias = all("harness-right-panel-tab").findIndex(

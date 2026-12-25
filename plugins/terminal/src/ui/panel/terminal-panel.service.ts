@@ -122,13 +122,16 @@ export class DcfHarnessTerminalPanelService {
             (terminal) =>
               terminal.kind === "user" &&
               terminal.sessionId === sessionId &&
-              !isBottomTerminal(terminal.id) &&
-              // Attaching to an ended one would start a shell nobody asked for.
-              terminal.state !== "exited"
+              !isBottomTerminal(terminal.id)
           )
           .map((terminal) => {
             restoreTerminal(terminal.id);
-            return { instance: { key: terminal.id, title: terminalTitle(terminal) } };
+            return {
+              instance: { key: terminal.id, title: terminalTitle(terminal) },
+              // A program that ended comes back read-only: the tab shows its transcript and
+              // starts a new shell only when the person asks for one.
+              ...(terminal.state === "exited" ? { data: { restoredEnded: true } } : {}),
+            };
           });
       const listed = this.connection().listed();
       if (listed?.sessionId === sessionId) return resolve(tabs(listed));
@@ -183,12 +186,14 @@ export class DcfHarnessTerminalPanelService {
           (!!listing.sessionId || (terminal.workspaceId ?? undefined) === listing.workspaceId);
         const agent = terminal.kind === "agent";
         if (agent ? !own : own || !terminal.pinned) return [];
+        // A pinned one that ended has no tab outside its own session.
+        if (!agent && terminal.state === "exited") return [];
         const title = terminalTitle(terminal);
         if (agent) return [{ key: terminal.id, title, sessionId: session }];
         // A pinned one looks like a view, and closing it ends it: the tab says whose it is.
         return [
           {
-            key: `${terminal.id}@${panel}`,
+            key: terminal.id,
             title: this.pinnedTitle(title, terminal.sessionId),
             icon: "pin",
             sessionId: session,

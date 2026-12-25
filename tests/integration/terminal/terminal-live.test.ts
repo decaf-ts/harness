@@ -248,6 +248,25 @@ describeLive("terminal live service with real shells", () => {
     await live.dispose();
   });
 
+  it("reads an ended terminal's transcript without attaching a new shell", async () => {
+    const sink = client("reader");
+    await attach("reader", "ended-read", { sessionId: "read-session" });
+    await live.input("reader", "ended-read", "echo kept-output; exit\r");
+    await pollUntil(
+      () => (live as any).terminals.get("ended-read")?.state === "exited",
+      "the shell to exit"
+    );
+
+    const read = live.transcript("reader", "ended-read");
+
+    expect(read.info.id).toBe("ended-read");
+    expect(read.info.state).toBe("exited");
+    expect(read.transcript).toContain("kept-output");
+    expect(streamText(sink, "ended-read")).toContain("kept-output");
+    expect(() => live.transcript("reader", "missing")).toThrow();
+    expect((live as any).terminals.get("ended-read")?.state).toBe("exited");
+  });
+
   it("C7 a replay joins the live output", async () => {
     const c1 = client("stream1");
     await attach("stream1", "ordered");

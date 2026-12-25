@@ -12,6 +12,7 @@ from `@decaf-ts/harness-terminal/ui`.
 | `apiBaseUrl` | `string` | `""` | harness API base URL of the default client |
 | `apiToken` | `string \| undefined` | `undefined` | bearer token of the default client |
 | `instanceKey` | `string \| undefined` | `undefined` | terminal id; without it the saved one, else one per session (`tab.<sessionId>`, random for a draft) |
+| `restoredEnded` | `boolean` | `false` | tab brought back after a reload for a program that ended: shows its transcript and attaches only when the person asks for a new shell |
 | `takeFocus` | `boolean` | `true` | whether a terminal just opened takes the focus; read once |
 | `savedState`, `saveState` | tab state | - | keep that id across a reload |
 | `transport` | `TerminalPtyTransport \| undefined` | `undefined` | transport of this terminal only |
@@ -44,9 +45,12 @@ address, wrapped or written by the program (OSC 8, whose address shows on hover)
 npm run test:frontend -- '../../../plugins/terminal/src/ui/**/*.spec.ts'
 ```
 
-In the right panel `instanceKey` is the terminal id, or the alias `<id>@<panel>` of a pinned terminal
-shown in another session. A terminal of the agent takes typing like any other. The tab takes its title from the
-shell once attached. Tabs, limit, menu and restore are in `../../panel`.
+In the right panel `instanceKey` is the terminal id, also for a pinned terminal shown in another
+session; the panel keeps one guest tab per key in each session panel. A terminal of the agent takes
+typing like any other. The tab takes its title from the shell once attached. A tab restored for a
+program that already ended reads its transcript with `GET /terminal/live/:client/transcript/:id`
+without attaching, so no new shell starts until the person picks New terminal. Tabs, limit, menu and
+restore are in `../../panel`.
 
 In the bottom part `instanceKey` is `bottom.<workspaceId>`: one terminal per workspace, in every conversation of it. It has no tab,
 takes no number and is left out of `restore`. It belongs to the workspace: it takes no place of a conversation, archiving or

@@ -147,6 +147,14 @@ export interface TerminalAttachRequest {
   rows?: number;
 }
 
+/** Output kept for one terminal and its description, read without attaching a page to its shell. */
+export interface TerminalTranscript {
+  /** Terminal as the server describes it, including its state and exit code. */
+  readonly info: TerminalInfo;
+  /** Bounded raw transcript kept by the server. */
+  readonly transcript: string;
+}
+
 /** Body of `POST /terminal/live/:client/watch`. */
 export interface TerminalWatchRequest {
   /** Workspace whose sessions the page watches. */

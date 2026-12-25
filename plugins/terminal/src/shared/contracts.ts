@@ -10,6 +10,7 @@ import type {
   TerminalSkipWaitResult,
   TerminalStatus,
   TerminalStreamOptions,
+  TerminalTranscript,
   TerminalWatchRequest,
 } from "./live";
 
@@ -374,6 +375,13 @@ export interface TerminalPtyTransport {
     client: string,
     request: TerminalAttachRequest
   ): Promise<TerminalInfo>;
+  /**
+   * @description Read what one terminal printed without attaching a page to its shell
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @returns {Promise<TerminalTranscript>} the terminal description and its kept transcript.
+   */
+  transcript(client: string, id: string): Promise<TerminalTranscript>;
   /**
    * @description Write raw input to one terminal
    * @param {string} client - page client id.

@@ -20,6 +20,7 @@ import type {
   TerminalStatus,
   TerminalStreamEvent,
   TerminalStreamOptions,
+  TerminalTranscript,
   TerminalWatchRequest,
 } from "../../shared/live";
 import { TERMINAL_FONT_DEFAULT } from "../../shared/models/TerminalSettings";
@@ -137,6 +138,11 @@ export class TerminalPtyClient implements TerminalPtyTransport {
   /** @see TerminalPtyTransport.attach */
   attach(client: string, request: TerminalAttachRequest): Promise<TerminalInfo> {
     return this.request("POST", `${this.live(client)}/attach`, request);
+  }
+
+  /** @see TerminalPtyTransport.transcript */
+  transcript(client: string, id: string): Promise<TerminalTranscript> {
+    return this.request("GET", `${this.live(client)}/transcript/${encodeURIComponent(id)}`);
   }
 
   /** @see TerminalPtyTransport.liveInput */

@@ -25,6 +25,7 @@ import type {
   TerminalState,
   TerminalStatus,
   TerminalStreamEvent,
+  TerminalTranscript,
   TerminalWatchRequest,
   TerminalWaiting,
 } from "../../shared/live";
@@ -1437,6 +1438,27 @@ export class TerminalLiveService extends Service {
     }
     this.refreshBackpressure(record);
     this.emitList();
+  }
+
+  /**
+   * @description Read what a terminal printed without attaching a page to its shell
+   * @summary Lets a reload show a program that already ended as read-only output instead of
+   * starting a fresh shell. Unknown ids answer as not found.
+   * @param {string} clientId - page client id.
+   * @param {string} id - terminal id.
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @returns {TerminalTranscript} the terminal description and its kept transcript.
+   */
+  transcript(
+    clientId: string,
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): TerminalTranscript {
+    void clientId;
+    this.logCtx(withTerminalContext(args), this.transcript);
+    requireId(id, "transcript requires a terminal id");
+    const record = this.requireTerminal(id);
+    return { info: this.infoOf(record), transcript: record.transcript };
   }
 
   /**

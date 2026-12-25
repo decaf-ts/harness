@@ -339,6 +339,22 @@ export class TerminalController {
   }
 
   /**
+   * @description Read what one terminal printed without attaching a page to its shell
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @param {LiveHttpResponse} response - response receiving `200 TerminalTranscript`.
+   * @returns {void}
+   */
+  @Get("live/:client/transcript/:id")
+  liveTranscript(
+    @Param("client") client: string,
+    @Param("id") id: string,
+    @Res() response: LiveHttpResponse
+  ): void {
+    response.status(200).json(live().transcript(client, id, this.context));
+  }
+
+  /**
    * @description Write raw input to one terminal
    * @param {string} client - page client id.
    * @param {object} body - `{ id, data }`.

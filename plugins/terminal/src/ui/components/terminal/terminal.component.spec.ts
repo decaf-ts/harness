@@ -34,6 +34,10 @@ function fakeTransport() {
       cols: 80,
       rows: 24,
     })),
+    transcript: vi.fn(async (_client: string, id: string) => ({
+      info: { id, kind: "user", state: "exited", exitCode: 0, cols: 80, rows: 24 },
+      transcript: "old ",
+    })),
     liveInput: vi.fn().mockResolvedValue(undefined),
     liveResize: vi.fn().mockResolvedValue(undefined),
     livePark: vi.fn().mockResolvedValue(undefined),
@@ -158,6 +162,31 @@ describe("TerminalComponent", () => {
     await settle(fixture, () => expect(fake.watch).toHaveBeenCalledTimes(2));
     await (fixture.componentInstance as unknown as { attach(): Promise<void> }).attach();
     expect(fake.attach.mock.lastCall?.[1]).toEqual({ id: "t1" });
+  });
+
+  it("shows a restored ended terminal's transcript without attaching and starts a new shell only on request", async () => {
+    sized = true;
+    const fake = fakeTransport();
+    const fixture = TestBed.createComponent(TerminalComponent);
+    for (const [name, value] of Object.entries({
+      transport: fake as unknown as TerminalPtyTransport,
+      sessionId: "s1",
+      workspaceId: "w1",
+      instanceKey: "t1",
+      restoredEnded: true,
+    })) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    await settle(fixture, () => expect(StubTerminal.instances[0]?.writes.at(-1)).toBe("\u001bcold "));
+    expect(fake.attach).not.toHaveBeenCalled();
+    expect(fake.transcript).toHaveBeenCalledWith(expect.any(String), "t1");
+    expect(fixture.nativeElement.querySelector('[data-testid="terminal-status"]')?.textContent).toContain("exited");
+
+    const retry = fixture.nativeElement.querySelector('[data-testid="terminal-retry"]') as HTMLButtonElement;
+    expect(retry).not.toBeNull();
+    retry.click();
+    await settle(fixture, () => expect(fake.attach).toHaveBeenCalledOnce());
   });
 
   it("draws what arrived before the emulator existed", async () => {

@@ -221,6 +221,73 @@ describe('right panel entry hooks', () => {
     fixture.destroy();
   });
 
+  it('keeps one guest tab per key in each session panel and dismisses it only there', async () => {
+    register();
+    const fixture = mount();
+    setRightPanelGuests('test.term', [
+      { key: 'g', title: 'guest-s1', sessionId: 's1' },
+      { key: 'g', title: 'guest-s2', sessionId: 's2' },
+    ]);
+    await settle(fixture);
+    expect(titles(fixture)).toContain('guest-s1');
+    activeSessionId.set('s2');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest-s2']);
+    activeSessionId.set('s1');
+    await settle(fixture);
+    expect(titles(fixture)).toContain('guest-s1');
+
+    activeSessionId.set('s2');
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    activeSessionId.set('s1');
+    await settle(fixture);
+    expect(titles(fixture)).toContain('guest-s1');
+
+    // Gone from the list, the dismissal is forgotten and the guest may come back.
+    setRightPanelGuests('test.term', [{ key: 'g', title: 'guest-s1', sessionId: 's1' }]);
+    await settle(fixture);
+    setRightPanelGuests('test.term', [
+      { key: 'g', title: 'guest-s1', sessionId: 's1' },
+      { key: 'g', title: 'guest-again', sessionId: 's2' },
+    ]);
+    await settle(fixture);
+    activeSessionId.set('s2');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['guest-again']);
+    fixture.destroy();
+  });
+
+  it('hands unavailable only the open tabs of the panel on screen and its context', async () => {
+    const seen: Array<{ open: string[]; sessionId?: string; workspaceId?: string }> = [];
+    register({
+      unavailable: (open, context) => {
+        seen.push({ open: [...open], sessionId: context.sessionId, workspaceId: context.workspaceId });
+        return open.length >= 1 ? 'term.limit' : null;
+      },
+    });
+    const fixture = mount();
+    find(fixture, 'harness-right-panel-card-test.term')!.click();
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-add')!.click();
+    await settle(fixture);
+    const card = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="harness-right-panel-card-test.term"]')!;
+    expect(card().getAttribute('aria-disabled')).toBe('true');
+    expect(card().textContent).toContain('term.limit');
+    expect(seen.at(-1)).toMatchObject({ sessionId: 's1', workspaceId: 'w1' });
+    expect(seen.at(-1)!.open).toHaveLength(1);
+
+    TestBed.inject(DcfHarnessRightPanelStateService).patch('s2', { open: true });
+    activeSessionId.set('s2');
+    await settle(fixture);
+    expect(card().getAttribute('aria-disabled')).toBeNull();
+    expect(seen.at(-1)).toMatchObject({ open: [], sessionId: 's2', workspaceId: 'w1' });
+    fixture.destroy();
+  });
+
   it('shows again what the server holds, asked once per session', async () => {
     const asked: string[] = [];
     register({

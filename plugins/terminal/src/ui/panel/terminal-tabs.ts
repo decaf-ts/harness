@@ -1,9 +1,9 @@
 /**
  * @module harness-terminal/ui/panel/terminal-tabs
  * @description The terminal tabs of the right panel: keys, titles, limit, menu and badge.
- * @summary A user tab is keyed by its terminal id. A pinned terminal shown in the panel of another
- * session is keyed by an alias, `<id>@<panel>`, because the panel keeps one guest tab per key.
- * The state is per page load, like the panel's.
+ * @summary A user tab is keyed by its terminal id. The panel keeps one guest tab per key in each
+ * session panel, so a pinned terminal shown in another session keeps that id. The state is per
+ * page load, like the panel's.
  */
 import { signal } from "@angular/core";
 import { updateRightPanelTabs } from "@harness/ui";
@@ -45,16 +45,6 @@ export function bindTerminalTabs(
 ): void {
   connection = live;
   archived = ended;
-}
-
-/** Terminal id behind a tab key. */
-export function terminalIdOf(key: string): string {
-  return key.split("@")[0];
-}
-
-/** Whether the key is that of a pinned terminal shown in another session's panel. */
-export function isAliasKey(key: string | undefined): boolean {
-  return !!key && key.includes("@");
 }
 
 /** Whether the terminal is one the agent opened. */
@@ -133,11 +123,12 @@ export function newTerminalInstance(): RightPanelInstance {
 /**
  * @description Why no further terminal may open in the session on screen
  * @summary Counts what the server counts: the session's own user terminals that still run, plus the
- * tabs just opened. The server refuses a further one with 409 in any case.
- * @param {readonly string[]} open - keys of the open terminal tabs, of every session.
+ * tabs just opened in the panel on screen. The server refuses a further one with 409 in any case.
+ * @param {readonly string[]} open - keys of the open terminal tabs of the panel on screen.
+ * @param {RightPanelTabContext} _context - session and workspace of that panel.
  * @returns {string | null} translation key of the reason.
  */
-export function terminalUnavailable(open: readonly string[]): string | null {
+export function terminalUnavailable(open: readonly string[], _context: RightPanelTabContext): string | null {
   const listing = terminalListing();
   const own = (listing?.terminals ?? []).filter(
     (terminal) =>
@@ -155,7 +146,7 @@ export function terminalUnavailable(open: readonly string[]): string | null {
 const infoOf = (key: string | undefined): TerminalInfo | undefined =>
   key === undefined
     ? undefined
-    : terminalListing()?.terminals.find((terminal) => terminal.id === terminalIdOf(key));
+    : terminalListing()?.terminals.find((terminal) => terminal.id === key);
 
 /** Hourglass while the agent waits on the tab's terminal. */
 export function terminalBadge(key?: string): string | null {
@@ -171,7 +162,7 @@ export function terminalTabActions(key: string | undefined): readonly RightPanel
     run: () => {
       // The list the server sends next is the truth; a refused pin changes nothing.
       void connection?.transport
-        .pin(connection.client, terminalIdOf(key), scope)
+        .pin(connection.client, key, scope)
         .catch(() => undefined);
     },
   });
@@ -193,12 +184,13 @@ export function terminalTabActions(key: string | undefined): readonly RightPanel
  */
 export function terminalTabClosed(key: string | undefined, context: RightPanelTabContext): void {
   if (key === undefined) return;
-  if (isAliasKey(key) && context.sessionId && archived(context.sessionId)) return;
-  const id = terminalIdOf(key);
-  closeTerminal(id);
-  titles.delete(id);
-  restored.delete(id);
-  opening.update((all) => new Set([...all].filter((other) => other !== id)));
+  // A pinned terminal shown in another session's panel survives the archive of that session.
+  const info = infoOf(key);
+  if (info?.sessionId && context.sessionId && info.sessionId !== context.sessionId && archived(context.sessionId)) return;
+  closeTerminal(key);
+  titles.delete(key);
+  restored.delete(key);
+  opening.update((all) => new Set([...all].filter((other) => other !== key)));
 }
 
 /** Forgets every tab; for tests. */

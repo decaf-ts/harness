@@ -48,7 +48,9 @@ While its plugin is off, the tab of an entry with no component shows the "Enable
 
 - `newInstance()`: each pick in the launcher opens a new tab; the host gives the component `instanceKey`
   (list it in `hostInputs`).
-- `unavailable(openKeys)`: text key of why no further tab may open; the card shows it.
+- `unavailable(openKeys, context)`: text key of why no further tab may open; the card shows it.
+  `openKeys` holds the entry's open tabs of the panel on screen and `context` that panel's session
+  and workspace.
 - `closed(key, context)`: the person closed the tab (cross, Close, Close others, Close all) or its
   session was archived. Once, also without a mounted component; never on a change of session or
   workspace, reload or destroy.
@@ -60,8 +62,9 @@ While its plugin is off, the tab of an entry with no component shows the "Enable
 - `badge(key, context)`: the context lets a count follow the tab's session.
 - `loadTitle`: loader of a component drawn after the title of the tab, for a count a plugin draws itself. No
   inputs; asked with the first tab; it draws nothing, not even a box, when it has nothing to say.
-- `setRightPanelGuests(entryId, instances)`: tabs the server decides; leaving the list never calls
-  `closed`, closing one does and keeps it closed while listed.
+- `setRightPanelGuests(entryId, instances)`: tabs the server decides; one guest tab per key in each
+  session panel (a guest without `sessionId` goes to the panel on screen), leaving the list never
+  calls `closed`, closing one does and keeps it closed in that panel while listed.
 
 ## Opening, closing, reopening
 
