@@ -888,6 +888,60 @@ describe('DcfHarnessChatConversationComponent', () => {
     expect(fixture.componentInstance.unread()).toBe(true);
   });
 
+  it('treats the End key in the conversation as the jump button while the answer streams', () => {
+    const fixture = mount();
+    const transcript = transcriptOf(fixture);
+    const layout: ScrollLayout = { content: 1000, client: 200, top: 0 };
+    layoutScroll(transcript, layout);
+    fixture.componentRef.setInput('sessionId', 'session-a');
+    fixture.componentRef.setInput('running', true);
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Par'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(layout.top).toBe(800);
+
+    layout.top = 100;
+    transcript.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scrolledUp()).toBe(true);
+
+    const end = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    transcript.dispatchEvent(end);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(end.defaultPrevented).toBe(true);
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+    expect(layout.top).toBe(800);
+
+    layout.content = 1200;
+    fixture.componentRef.setInput('messages', [
+      message('u-1', 'user', 'Question'),
+      message('a-1', 'assistant', 'Partway'),
+    ]);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(layout.top).toBe(1000);
+    expect(fixture.componentInstance.scrolledUp()).toBe(false);
+  });
+
+  it('leaves the End key to a field inside the conversation and ignores it with a modifier', () => {
+    const { transcript, layout } = mountAtEnd();
+    const input = document.createElement('input');
+    transcript.querySelector('[data-slot="content"]')!.appendChild(input);
+
+    const inField = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    input.dispatchEvent(inField);
+    const shifted = new KeyboardEvent('keydown', { key: 'End', shiftKey: true, bubbles: true, cancelable: true });
+    transcript.dispatchEvent(shifted);
+
+    expect(inField.defaultPrevented).toBe(false);
+    expect(shifted.defaultPrevented).toBe(false);
+    expect(layout.top).toBe(800);
+  });
+
   it('stops following on a touch drag toward the top, even within the end threshold', () => {
     const fixture = mount();
     const transcript = transcriptOf(fixture);

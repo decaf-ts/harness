@@ -37,7 +37,9 @@ The `download` output emits the filename and the generated markdown.
   (`scrollHeight - clientHeight`). Growth leaves the top alone and a lasting shrink limits it to the
   floor, so neither counts. An upward move stops following, by one pixel too; a downward one resumes
   within `scrollThreshold` of the end. Input that moves nothing (a wheel on an empty or short
-  transcript, a wheel inside a nested scroll box, `Home` in a field) changes nothing.
+  transcript, a wheel inside a nested scroll box, `Home` in a field) changes nothing. The `End` key
+  inside the transcript scrolls to the newest message and resumes following, as the jump button
+  does; a field inside the conversation and a modified `End` keep their own behaviour.
 - Two layout effects move the top without the reader, and are kept out while following:
   - scroll anchoring is off (`overflow-anchor: none`); while the reader is scrolled up it stays on, so
     content that changes above does not move what is being read;

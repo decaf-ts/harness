@@ -178,6 +178,23 @@ export class DcfHarnessChatConversationComponent
     this.observePosition(event.target as HTMLElement);
   }
 
+  /**
+   * @description Treats the End key inside the transcript as the jump button
+   * @summary While an answer streams, the content grows during the key's own scroll, so the
+   * native landing may stay more than `scrollThreshold` short of the new end and stop following.
+   * End scrolls to the newest message and resumes following instead, unless it is editing text or
+   * carries a modifier.
+   * @param event - Keydown event bubbling from the transcript.
+   * @return {void}
+   */
+  handleKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'End' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const target = event.target as { tagName?: string; isContentEditable?: boolean } | null;
+    if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '')) return;
+    event.preventDefault();
+    this.scrollToBottom();
+  }
+
   /** Scrolls the transcript to the newest message and resumes following. */
   scrollToBottom(): void {
     const element = this.transcript()?.nativeElement;
