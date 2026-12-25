@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AgentLoopService, type LlmServiceLike } from "../../../src/backend/core/agent/AgentLoopService";
 import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
-import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
 import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import { CostService } from "../../../src/backend/core/cost/CostService";
 import type {
@@ -75,7 +74,6 @@ describe("Stop keeps what the turn already had", () => {
   let bus: EventBus;
   let sessions: SessionLogService;
   let tools: ToolRegistry;
-  let prompts: SystemPromptService;
   let cost: CostService;
   let loop: AgentLoopService;
   let sessionId: string;
@@ -87,7 +85,6 @@ describe("Stop keeps what the turn already had", () => {
     sessions = new SessionLogService();
     alias = `harness-stop-two-${randomUUID()}`;
     await sessions.initialize({ adapter: "ram", alias });
-    prompts = new SystemPromptService();
     tools = new ToolRegistry();
     tools.configure({ guardMode: "auto", workspaceRoot, approvalHandler: undefined, maxConcurrent: 1 });
     cost = new CostService();
