@@ -1757,6 +1757,24 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('shows no new-conversation row while the history of a conversation is read', async () => {
+    page.workspaces.set([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
+    fixture.detectChanges();
+    const row = () => root().querySelector('[data-testid="workspace-composer-row"]');
+    expect(row()).not.toBeNull();
+    let finish!: (value: unknown[]) => void;
+    api.history.mockReturnValueOnce(new Promise<unknown[]>((resolve) => (finish = resolve)));
+    const pending = page.openSession('source', 'Conversation', 'ws-1');
+    await vi.waitFor(() => expect(page.transcriptLoading()).toBe(true));
+    fixture.detectChanges();
+    expect(row()).toBeNull();
+    finish([]);
+    await pending;
+    await flushAll();
+    expect(row()).not.toBeNull();
+    page.workspaces.set([]);
+  });
+
   it('C16 the composer shows the voice microphone, or the disabled button without it (C33)', () => {
     // With no entry, and with the entry of a plugin that is off, the always-disabled button stays.
     expect(root().querySelector('[data-testid="chat-mic-button"]')).not.toBeNull();

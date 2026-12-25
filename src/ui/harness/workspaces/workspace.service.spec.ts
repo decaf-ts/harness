@@ -715,6 +715,46 @@ describe('WorkspaceService fork and rewind', () => {
       }
     });
 
+    const provided = (over: Record<string, unknown> = {}) => ({
+      inspect: vi.fn(async () => ({ available: true, defaultEnabled: true })),
+      isolate: vi.fn(async () => 'ws-2'),
+      discard: vi.fn(),
+      ...over,
+    });
+
+    it('keeps the model on screen in the move even when nobody picked it', async () => {
+      const alpha = { id: 'alpha', name: 'alpha', provider: 'P', providerId: 'p' };
+      const beta = { id: 'beta', name: 'beta', provider: 'P', providerId: 'p' };
+      const { chat, dispose } = setup(provided());
+      try {
+        Object.assign(api, {
+          aiProviders: vi.fn(async () => [{ id: 'p', label: 'P', models: ['alpha', 'beta'] }]),
+          providerDefault: vi.fn(async () => null),
+          lastUsedModels: vi.fn(async () => ({
+            workspaces: { 'ws-1': { provider: 'p', model: 'beta' }, 'ws-2': { provider: 'p', model: 'alpha' } },
+            providers: {},
+          })),
+        });
+        await service.refresh();
+        await service.newSession();
+        TestBed.tick();
+        await ready();
+        expect(service.selectedModel()?.id).toBe(beta.id);
+        const route = deferred<boolean>();
+        navigate.mockReturnValueOnce(route.promise);
+        const first = service.sendMessage('first');
+        await vi.waitFor(() => expect(service.activeWorkspaceId()).toBe('ws-2'));
+        TestBed.tick();
+        route.resolve(true);
+        await first;
+        expect(chat.send).toHaveBeenCalledWith('first', [], [], { provider: 'p', model: beta.id });
+        expect(alpha.id).not.toBe(service.selectedModel()?.id);
+      } finally {
+        dispose();
+        for (const key of ['aiProviders', 'providerDefault', 'lastUsedModels']) delete (api as Record<string, unknown>)[key];
+      }
+    });
+
     it('keeps the picked model when the move reaches the worktree', async () => {
       const alpha = { id: 'alpha', name: 'alpha', provider: 'P', providerId: 'p' };
       const beta = { id: 'beta', name: 'beta', provider: 'P', providerId: 'p' };
