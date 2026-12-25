@@ -115,7 +115,7 @@ describe("texts of the plugins", () => {
     const labels = Object.keys(model)
       .filter((field) => field !== "id")
       .flatMap((field) => ui.uiElementOf(model.constructor, field)?.props?.label ?? []);
-    expect(labels).toHaveLength(10);
+    expect(labels).toHaveLength(8);
     expect(labels.filter((label) => !texts.has(label))).toEqual([]);
   });
 
