@@ -22,7 +22,7 @@
  * leaving the session is `idle`, whatever is on its way.
  */
 import { eventTurnId } from '@decaf-ts/harness/shared';
-import { openTurnStart } from './harness-session-transcript';
+import { openTurnStart, openTurns } from './harness-session-transcript';
 import type { HarnessSessionEvent } from './workspace-api';
 
 /** The turn of the open session that this page did not start and shows live. */
@@ -37,6 +37,8 @@ export interface FollowedTurn {
   startSeq?: number;
   /** Its id, once it began. */
   turnId?: string;
+  /** Starts of the other turns without an end when it was drawn: the screen shows them as interrupted. */
+  readonly behind: readonly number[];
   /** Its `turn/end` arrived. */
   ended: boolean;
 }
@@ -117,19 +119,21 @@ export function isBehind(start: HarnessSessionEvent, log: readonly HarnessSessio
 
 /**
  * @description Decides what a conversation does after a look at the server
- * @summary `load` when the screen misses a turn that is not after everything it shows, `follow` when a turn
- * comes after it or a message waits for one, `idle` otherwise.
+ * @summary `load` when the screen misses a turn that is not after everything it shows, or shows as interrupted
+ * one that ended since, `follow` when a turn comes after it or a message waits for one, `idle` otherwise.
  * @param {HarnessSessionEvent[]} log - the log as read now, after `session`.
  * @param {HarnessSessionEvent[]} known - events the screen was drawn from.
  * @param {SessionActivity | null} session - what the session does, `null` when the server did not tell.
  * @param {number} [left] - start of the turn that just left the screen; by default the latest one known.
+ * @param {number[]} [behind] - starts of the turns the screen shows as interrupted.
  * @return {'load' | 'follow' | 'idle'} the next step.
  */
 export function nextStep(
   log: HarnessSessionEvent[],
   known: readonly HarnessSessionEvent[],
   session: SessionActivity | null,
-  left?: number
+  left?: number,
+  behind: readonly number[] = []
 ): 'load' | 'follow' | 'idle' {
   const last = known.at(-1)?.seq ?? -1;
   const drawn = new Set(startsOf(known).map((event) => event.seq));
@@ -139,7 +143,8 @@ export function nextStep(
   const missed = starts.some(
     (seq) => seq !== gone && seq <= last && (!drawn.has(seq) || seq > gone || seq === running)
   );
-  if (missed) return 'load';
+  const open = new Set(openTurns(log).map((event) => event.seq));
+  if (missed || behind.some((seq) => starts.includes(seq) && !open.has(seq))) return 'load';
   return starts.some((seq) => seq > last) || awaitsTurn(session?.pendingMessages ?? [], known) ? 'follow' : 'idle';
 }
 

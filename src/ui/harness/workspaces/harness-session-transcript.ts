@@ -324,8 +324,14 @@ function closedBy(end: HarnessSessionEvent, open: readonly HarnessSessionEvent[]
   return -1;
 }
 
-/** Starts of the turns that a log leaves open, oldest first. */
-function openTurns(events: readonly HarnessSessionEvent[]): HarnessSessionEvent[] {
+/**
+ * @description Starts of the turns that a log leaves open
+ * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
+ * @return {HarnessSessionEvent[]} every `turn/start` without an end, oldest first.
+ * @function openTurns
+ * @category Client
+ */
+export function openTurns(events: readonly HarnessSessionEvent[]): HarnessSessionEvent[] {
   const open: HarnessSessionEvent[] = [];
   for (const event of events) {
     if (event.type === "turn/start") open.push(event);

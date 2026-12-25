@@ -36,6 +36,7 @@ import {
   mergeCommandTranscript,
   nextUserMessageId,
   openTurnStart,
+  openTurns,
   sessionTranscript,
 } from './harness-session-transcript';
 import { IDLE, awaitsTurn, cutTurn, isBehind, joinLog, nextStep, withoutAnswerOf } from './workspace-conversation-state';
@@ -432,11 +433,11 @@ export class WorkspaceService {
   private redirectingUnknown = false;
   private genuiStream: WorkspaceEventStream | null = null;
   private genuiActionSeq = 0;
-  /** Last read of the sessions list; the look after a switch begins once it answered. */
-  private listing: Promise<void> = Promise.resolve();
   private approvalRefreshSeq = 0;
   private approvalTimer: ReturnType<typeof setTimeout> | null = null;
   private queuedSessionId: string | null = null;
+  /** The queue as it was restored with the session. */
+  private restoredQueue: readonly WorkspaceQueuedMessage[] = [];
   private restoredQueueTimer: ReturnType<typeof setTimeout> | null = null;
 
   // FUTURE SPLIT -> WorkspaceSelectionService: route-change subscription (sessions effect moves too)
@@ -459,7 +460,7 @@ export class WorkspaceService {
         }
         if (this.wasRunning && !running) {
           void this.loadLastUsed();
-          this.listing = this.loadSessions().then(() => this.syncTabTitles());
+          void this.loadSessions().then(() => this.syncTabTitles());
           this.chatStopped(state);
           // The model can have narrowed or, with approval, widened it.
           void this.loadPermission(this.activeSessionId());
@@ -554,20 +555,26 @@ export class WorkspaceService {
     saveQueue(this.queueStorage(), sessionId, list);
   }
 
-  /** Restores one session's persisted queued messages; {@link armRestoredQueue} sends them. */
+  /** Restores one session's persisted queued messages; {@link flushAfterLoad} sends them. */
   private restoreQueue(sessionId: string | null): void {
     this.clearRestoredQueueTimer();
     this.queuedSessionId = sessionId;
     const restored = sessionId
       ? loadQueue(this.queueStorage(), sessionId)
       : [];
+    this.restoredQueue = restored;
     this.queued.set(restored);
   }
 
-  /** Arms the idle flush of the restored messages, once it is known that no turn is running. */
-  private armRestoredQueue(sessionId: string): void {
+  /**
+   * Goes on with the queue once it is known that no turn is running: at once when the user changed it since
+   * the session was opened, after a delay when it is as it was restored.
+   */
+  private flushAfterLoad(sessionId: string): void {
     this.clearRestoredQueueTimer();
-    if (this.queued().length > 0) {
+    if (this.queued() !== this.restoredQueue) {
+      this.flushQueued();
+    } else if (this.queued().length > 0) {
       this.restoredQueueTimer = setTimeout(() => {
         this.restoredQueueTimer = null;
         if (this.activeSessionId() !== sessionId) return;
@@ -1680,12 +1687,20 @@ export class WorkspaceService {
     const sessionId = this.activeSessionId();
     if (state.kind === 'following') {
       // A wait that was stopped or refused, before any turn, is not taken up again.
-      void this.look(sessionId, { left: state.startSeq, gaveUp: state.startSeq === undefined });
+      void this.look(sessionId, { left: state.startSeq, gaveUp: state.startSeq === undefined, behind: state.behind });
     } else if (state.kind === 'answering') {
-      void this.look(sessionId, {});
+      void this.look(sessionId, { left: this.ownTurnStart() });
     } else if (state.kind === 'loading' ? state.shown : this.turnEvents().length > 0) {
       void this.look(sessionId);
     }
+  }
+
+  /** Sequence of the `turn/start` of the last message this page sent, when it is known. */
+  private ownTurnStart(): number | undefined {
+    const sent = this.chat.transcript()?.messages.filter(({ role }) => role === 'user').at(-1);
+    if (!sent) return undefined;
+    const start = this.turnEvents().find((event) => event.type === 'turn/start' && isMessage(sent, String(event.payload['inputId'])));
+    return start?.seq;
   }
 
   /** A connection of the followed turn opens; after a drop, the server may be another one that does not run it. */
@@ -1737,13 +1752,12 @@ export class WorkspaceService {
    * @summary The one way back to `idle`. It can begin at any moment the log is on screen, and a later look
    * replaces an earlier one, so whoever learns that a turn may have begun calls it.
    * @param {string | null} sessionId - the open session.
-   * @param {object} [turn] - the turn that just ended, when one did: its `turn/start`, and whether the page
-   * stopped waiting for it.
+   * @param {object} [turn] - the turn that just ended, when one did: its `turn/start`, whether the page
+   * stopped waiting for it, and the turns drawn behind it as interrupted.
    */
-  private async look(sessionId: string | null, turn?: { left?: number; gaveUp?: boolean }): Promise<void> {
+  private async look(sessionId: string | null, turn?: { left?: number; gaveUp?: boolean; behind?: readonly number[] }): Promise<void> {
     const state: ConversationState = { kind: 'loading', sessionId, shown: true };
     this.conversation.set(state);
-    await this.listing;
     // In this order: a message that is no longer pending has its turn in the log.
     const session = sessionId ? await this.sessionNow(sessionId) : null;
     const events = await this.refreshContextReading();
@@ -1753,11 +1767,11 @@ export class WorkspaceService {
     this.conversation.set(IDLE);
     if (this.chat.running() || this.genuiStream) return;
     const known = this.turnEvents();
-    const step = sessionId && !turn?.gaveUp ? nextStep(events, known, session, turn?.left) : 'idle';
+    const step = sessionId && !turn?.gaveUp ? nextStep(events, known, session, turn?.left, turn?.behind) : 'idle';
     if (sessionId && step === 'load') await this.showTranscript(sessionId);
     else if (sessionId && step === 'follow') this.followTurn(sessionId, known.at(-1)?.seq ?? -1);
     else if (turn) this.flushQueued();
-    else if (sessionId) this.armRestoredQueue(sessionId);
+    else if (sessionId) this.flushAfterLoad(sessionId);
   }
 
   /** Puts the user message of the followed turn before its answer, once. */
@@ -1786,6 +1800,7 @@ export class WorkspaceService {
       messageId: `${runId}:assistant`,
       opens: 0,
       ...(start ? { startSeq: start.seq, turnId: eventTurnId(start) } : {}),
+      behind: openTurns(this.turnEvents()).map(({ seq }) => seq).filter((seq) => seq !== start?.seq),
       ended: false,
     });
     void this.chat.replay({
@@ -2115,6 +2130,6 @@ export class WorkspaceService {
     if (this.sessions().some((session) => session.sessionId === sessionId)) {
       this.chat.error.set(errorMessageOf(failure));
     }
-    this.armRestoredQueue(sessionId);
+    this.flushAfterLoad(sessionId);
   }
 }
