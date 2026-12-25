@@ -1014,6 +1014,88 @@ describe('HarnessWorkspaceSessionsList', () => {
         toast.mockRestore();
       }
     });
+
+    it('ignores archive or unarchive requests for the wrong row state or while a request is busy', () => {
+      api.archiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: ['s1'] }));
+      api.unarchiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: [] }));
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const component = fixture.componentInstance;
+      component.handleArchiveSession({
+        sessionId: 's-archived',
+        title: 'Archived task',
+        archived: true,
+        blank: false,
+      } as never);
+      component.handleUnarchiveSession({
+        sessionId: 's1',
+        title: 'Deploy pipeline',
+        archived: false,
+        blank: false,
+      } as never);
+      expect(api.archiveWorkspaceSession).not.toHaveBeenCalled();
+      expect(api.unarchiveWorkspaceSession).not.toHaveBeenCalled();
+
+      component.archiveBusy.set(true);
+      component.handleArchiveSession({
+        sessionId: 's1',
+        title: 'Deploy pipeline',
+        archived: false,
+        blank: false,
+      } as never);
+      component.handleUnarchiveSession({
+        sessionId: 's-archived',
+        title: 'Archived task',
+        archived: true,
+        blank: false,
+      } as never);
+      expect(api.archiveWorkspaceSession).not.toHaveBeenCalled();
+      expect(api.unarchiveWorkspaceSession).not.toHaveBeenCalled();
+    });
+
+    it('keeps the confirmation open when dismissed while stop-and-archive is busy', () => {
+      const pending = new Subject<{ archivedSessionIds: string[] }>();
+      api.archiveWorkspaceSession
+        .mockImplementationOnce(() => throwError(() => ({
+          status: 409,
+          error: { status: 409, reason: 'WORKSPACE_SESSION_ACTIVE', activity: [{ kind: 'turn' }] },
+        })))
+        .mockReturnValueOnce(pending.asObservable());
+      const fixture = mount({ workspaceId: 'ws-1' });
+      clickTestId(fixture, 'sessions-list-session-menu-s1');
+      clickTestId(fixture, 'sessions-list-session-archive');
+      clickTestId(fixture, 'sessions-list-archive-confirm');
+      expect(dialogRoot(fixture)).not.toBeNull();
+
+      fixture.componentInstance.dismissArchiveDialog();
+      fixture.detectChanges();
+      expect(dialogRoot(fixture)).not.toBeNull();
+
+      pending.next({ archivedSessionIds: ['s1'] });
+      pending.complete();
+      fixture.detectChanges();
+      expect(dialogRoot(fixture)).toBeNull();
+    });
+
+    it('surfaces row actions only on hover, focus, open menu or a coarse pointer without narrowing the row title', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const row = clickable(fixture, 'sessions-list-session-s1');
+      expect(row.className).toContain('px-2');
+      expect(row.className).not.toContain('pr-8');
+      const actions = byTestId(fixture, 'sessions-list-session-menu-s1')?.parentElement;
+      expect(actions?.className).toContain('hidden');
+      expect(actions?.className).toContain('group-hover:flex');
+      expect(actions?.className).toContain('group-focus-within:flex');
+      expect(actions?.className).toContain('[@media(pointer:coarse)]:flex');
+      expect(actions?.getAttribute('data-menu-open')).toBeNull();
+      const time = byTestId(fixture, 'sessions-list-session-time-s1');
+      expect(time?.className).toContain('group-hover:hidden');
+      expect(time?.className).toContain('group-focus-within:hidden');
+      expect(time?.className).toContain('[@media(pointer:coarse)]:hidden');
+
+      clickTestId(fixture, 'sessions-list-session-menu-s1');
+      expect(actions?.getAttribute('data-menu-open')).toBe('true');
+      expect(actions?.parentElement?.getAttribute('data-menu-open')).toBe('true');
+    });
   });
 
   describe('theme contract', () => {

@@ -310,6 +310,30 @@ describe('harness-session-list.model', () => {
       expect(only[0].rows[0].archived).toBe(true);
     });
 
+    it('omits workspaces with no archived sessions from the archived-only groups', () => {
+      const withArchive = workspace('ws-a', {
+        title: 'Has archive',
+        sessionIds: ['live-a', 'old-a'],
+        activity: { archivedSessionIds: ['old-a'], activeSessions: [] },
+      });
+      const withoutArchive = workspace('ws-b', {
+        title: 'No archive',
+        sessionIds: ['live-b'],
+        activity: { archivedSessionIds: [], activeSessions: [] },
+      });
+      const groups = deriveGroups({
+        workspaces: [withArchive, withoutArchive],
+        sessions: [
+          session('live-a', { workspaceId: 'ws-a' }),
+          session('old-a', { workspaceId: 'ws-a' }),
+          session('live-b', { workspaceId: 'ws-b' }),
+        ],
+        archivedFilter: 'only',
+      });
+      expect(groups.map((group) => group.workspaceId)).toEqual(['ws-a']);
+      expect(groups[0].rows.map((row) => row.sessionId)).toEqual(['old-a']);
+    });
+
     it('never puts an archived row in the pinned section', () => {
       const withArchived = workspace('ws-f', {
         title: 'Filter',

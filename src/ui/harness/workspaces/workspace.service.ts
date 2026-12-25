@@ -530,6 +530,10 @@ export class WorkspaceService {
   private queuedSequence = 0;
   private wasRunning = false;
   private workspacesLoaded = false;
+  /** Lifecycle of the workspace list: only a settled non-empty answer may mark a workspace removed. */
+  private workspaceListState: 'idle' | 'loading' | 'ready' | 'empty' | 'error' = 'idle';
+  /** Workspaces explicitly removed since this page loaded; their drafts never come back. */
+  private readonly removedWorkspaces = new Set<string>();
   private redirectingUnknown = false;
   private genuiStream: WorkspaceEventStream | null = null;
   private genuiActionSeq = 0;
@@ -1583,6 +1587,7 @@ export class WorkspaceService {
    */
   private handleWorkspaceRemoved(workspaceId: string): void {
     if (!workspaceId) return;
+    this.removedWorkspaces.add(workspaceId);
     const onScreen =
       this.activeWorkspaceId() === workspaceId || this.routeWorkspaceId() === workspaceId;
     const sessionIds = new Set<string>();
@@ -1712,8 +1717,9 @@ export class WorkspaceService {
    */
   noteComposerDraft(draft: WorkspaceComposerDraft): void {
     const { workspaceId, storedConversation } = this.composerDraftScope();
-    if (!workspaceId || !this.workspaceListed(workspaceId)) {
-      if (workspaceId) this.forgetStoredDraft(workspaceId, storedConversation);
+    if (!workspaceId) return;
+    if (this.workspaceRemoved(workspaceId)) {
+      this.forgetStoredDraft(workspaceId, storedConversation);
       return;
     }
     this.recordDraftText(workspaceId, storedConversation, draft.text, draft.command);
@@ -1769,7 +1775,7 @@ export class WorkspaceService {
     for (const [workspaceId, draft] of this.drafts) {
       if (draft === conversation) return workspaceId;
     }
-    return this.workspaceOf(conversation) ?? this.activeWorkspaceId() ?? '';
+    return this.workspaceOf(conversation) ?? this.activeWorkspaceId() ?? this.routeWorkspaceOrEmpty();
   }
 
   /**
@@ -1782,7 +1788,7 @@ export class WorkspaceService {
     const conversation = shown || this.sendKey();
     const workspaceId = shown
       ? this.workspaceOfConversation(shown)
-      : this.activeWorkspaceId() ?? '';
+      : this.activeWorkspaceId() ?? this.routeWorkspaceOrEmpty();
     return {
       conversation,
       workspaceId,
@@ -2596,14 +2602,39 @@ export class WorkspaceService {
 
   private async loadWorkspaces(): Promise<void> {
     this.workspacesLoaded = false;
+    this.workspaceListState = 'loading';
     try {
       const workspaces = await this.api.listWorkspaces();
-      this.workspaces.set(
-        workspaces.filter((workspace) => typeof workspace?.workspaceId === 'string' && workspace.workspaceId.length > 0)
+      const list = (Array.isArray(workspaces) ? workspaces : []).filter(
+        (workspace) => typeof workspace?.workspaceId === 'string' && workspace.workspaceId.length > 0
       );
+      const previousIds = new Set(this.workspaces().map((workspace) => workspace.workspaceId));
+      this.workspaces.set(list);
       this.workspacesLoaded = true;
+      if (list.length === 0) {
+        this.workspaceListState = 'empty';
+        return;
+      }
+      this.workspaceListState = 'ready';
+      const nextIds = new Set(list.map((workspace) => workspace.workspaceId));
+      for (const id of nextIds) this.removedWorkspaces.delete(id);
+      const route = this.routeWorkspaceOrEmpty();
+      const active = this.activeWorkspaceId();
+      const gone = new Set<string>();
+      for (const id of previousIds) if (!nextIds.has(id)) gone.add(id);
+      if (route && !nextIds.has(route)) gone.add(route);
+      if (active && !nextIds.has(active)) gone.add(active);
+      for (const id of gone) {
+        if (this.removedWorkspaces.has(id)) continue;
+        this.removedWorkspaces.add(id);
+        this.forgetWorkspaceDrafts(id);
+      }
+      if (active && gone.has(active) && !this.redirectingUnknown) {
+        this.handleWorkspaceRemoved(active);
+      }
     } catch (error) {
       this.loadError.set(errorMessageOf(error));
+      this.workspaceListState = 'error';
     }
   }
 
@@ -2908,7 +2939,7 @@ export class WorkspaceService {
       await this.router.navigateByUrl('/home');
       return;
     }
-    if (this.workspacesLoaded && !this.workspaces().some((workspace) => workspace.workspaceId === workspaceId)) {
+    if (this.workspaceRemoved(workspaceId)) {
       await this.redirectUnknownWorkspace(workspaceId);
       return;
     }
@@ -2975,6 +3006,22 @@ export class WorkspaceService {
   /** Whether the workspace list still contains the workspace. */
   private workspaceListed(workspaceId: string): boolean {
     return this.workspaces().some((workspace) => workspace.workspaceId === workspaceId);
+  }
+
+  /** Whether the workspace was explicitly removed or is missing from a settled non-empty list. */
+  private workspaceRemoved(workspaceId: string): boolean {
+    if (!workspaceId) return false;
+    if (this.removedWorkspaces.has(workspaceId)) return true;
+    return this.workspaceListState === 'ready' && !this.workspaceListed(workspaceId);
+  }
+
+  /** Workspace id of the current route, or an empty string outside a workspace route. */
+  private routeWorkspaceOrEmpty(): string {
+    try {
+      return this.routeWorkspaceId() ?? '';
+    } catch {
+      return '';
+    }
   }
 
   private syncFromRoute(): void {

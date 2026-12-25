@@ -644,7 +644,10 @@
 </ng-template>
 
 <ng-template #sessionRow let-row>
-  <div [class]="theme.sessionRowHost">
+  <div
+    [class]="theme.sessionRowHost"
+    [attr.data-menu-open]="rowMenuSessionId() === row.sessionId ? 'true' : null"
+  >
     <ngx-decaf-button
       type="button"
       [unstyled]="true"
@@ -680,7 +683,10 @@
       }
     </ngx-decaf-button>
     @if (!row.blank) {
-      <span [class]="theme.rowActions">
+      <span
+        [class]="theme.rowActions"
+        [attr.data-menu-open]="rowMenuSessionId() === row.sessionId ? 'true' : null"
+      >
         <ngx-decaf-button
           type="button"
           [unstyled]="true"

@@ -2188,12 +2188,121 @@ describe('WorkspaceService unsent drafts across reloads', () => {
   it('ignores a workspace no longer in the list so its draft key cannot come back', async () => {
     build('ws-1', 'source');
     saveDraft(localStorage, 'ws-1', 'source', 'orphan of a removed workspace');
-    service.workspaces.set([{ workspaceId: 'ws-2', title: 'Workspace two' }] as never);
+    api.listWorkspaces.mockResolvedValueOnce([{ workspaceId: 'ws-2', title: 'Workspace two' }] as never);
+    await service.refresh();
 
     service.noteComposerDraft({ text: 'typed after removal', attachments: [] });
     window.dispatchEvent(new Event('pagehide'));
     await new Promise((resolve) => setTimeout(resolve, 400));
 
+    expect(read('ws-1', 'source')).toBeNull();
+  });
+
+  it('keeps the stored draft and saves new text while the workspace list is loading', async () => {
+    build('ws-1', 'source');
+    saveDraft(localStorage, 'ws-1', 'source', 'saved draft one');
+    service.workspaces.set([]);
+    let resolveList!: (value: unknown[]) => void;
+    const pending = new Promise<never[]>((resolve) => (resolveList = resolve as never));
+    api.listWorkspaces.mockReturnValueOnce(pending);
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+    const refreshing = service.refresh();
+    await Promise.resolve();
+
+    service.noteComposerDraft({ text: 'typed while list is loading', attachments: [] });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(read('ws-1', 'source')).toContain('typed while list is loading');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    resolveList([{ workspaceId: 'ws-1', title: 'Workspace one' }]);
+    await refreshing;
+  });
+
+  it('saves under the route workspace while the list is still loading before the route applies', async () => {
+    build('ws-1', 'source');
+    service.activeWorkspaceId.set(null);
+    service.workspaces.set([]);
+    vi.spyOn(service as unknown as { routeWorkspaceId(): string | null }, 'routeWorkspaceId').mockReturnValue('ws-1');
+    let resolveList!: (value: unknown[]) => void;
+    const pending = new Promise<never[]>((resolve) => (resolveList = resolve as never));
+    api.listWorkspaces.mockReturnValueOnce(pending);
+    const refreshing = service.refresh();
+    await Promise.resolve();
+
+    service.noteComposerDraft({ text: 'typed before the route applies', attachments: [] });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(read('ws-1', 'source')).toContain('typed before the route applies');
+    resolveList([{ workspaceId: 'ws-1', title: 'Workspace one' }]);
+    await refreshing;
+  });
+
+  it('keeps the stored draft and saves new text when the workspace list fails', async () => {
+    build('ws-1', 'source');
+    saveDraft(localStorage, 'ws-1', 'source', 'saved draft one');
+    service.workspaces.set([]);
+    api.listWorkspaces.mockRejectedValueOnce(new Error('list failed'));
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+    await service.refresh();
+
+    service.noteComposerDraft({ text: 'typed while list failed', attachments: [] });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(read('ws-1', 'source')).toContain('typed while list failed');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('keeps the stored draft, saves new text and stays on the page when the list is empty for a moment', async () => {
+    build('ws-1', 'source');
+    saveDraft(localStorage, 'ws-1', 'source', 'saved draft one');
+    api.listWorkspaces.mockResolvedValueOnce([]);
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+    await service.refresh();
+
+    service.noteComposerDraft({ text: 'typed with an empty list', attachments: [] });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(read('ws-1', 'source')).toContain('typed with an empty list');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('leaves an empty successful route selection on the page instead of treating it as removed', async () => {
+    build('ws-1', 'source');
+    api.listWorkspaces.mockResolvedValueOnce([]);
+    await service.refresh();
+    const inner = service as unknown as { routeSelection(): unknown; isWorkspaceUrl(): boolean; applyRouteSelection(): Promise<void> };
+    vi.spyOn(inner, 'routeSelection').mockReturnValue({ workspaceId: 'ws-1', sessionId: 'source' });
+    vi.spyOn(inner, 'isWorkspaceUrl').mockReturnValue(true);
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+
+    await inner.applyRouteSelection();
+
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(service.activeWorkspaceId()).toBe('ws-1');
+  });
+
+  it('drops the draft and leaves when a settled successful list lacks the open workspace', async () => {
+    build('ws-1', 'source');
+    saveDraft(localStorage, 'ws-1', 'source', 'draft of a removed workspace');
+    api.listWorkspaces.mockResolvedValueOnce([{ workspaceId: 'ws-2', title: 'Workspace two' }] as never);
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as unknown as ReturnType<typeof vi.fn>;
+    navigateByUrl.mockClear();
+
+    await service.refresh();
+
+    await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalledWith('/home'));
+    expect(read('ws-1', 'source')).toBeNull();
+    service.noteComposerDraft({ text: 'typed after removal', attachments: [] });
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     expect(read('ws-1', 'source')).toBeNull();
   });
 
