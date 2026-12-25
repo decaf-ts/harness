@@ -72,6 +72,7 @@ describe('DcfHarnessChatReferenceChipComponent', () => {
     const remove = root.querySelector<HTMLButtonElement>('[data-testid="composer-reference-remove"] button');
 
     expect(remove).not.toBeNull();
+    expect(remove!.classList.contains('size-6')).toBe(true);
     expect(remove!.getAttribute('aria-label')).toBe('Remove 2 elements');
     expect(root.querySelectorAll('li')).toHaveLength(0);
   });

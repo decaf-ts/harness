@@ -44,16 +44,16 @@ export const chatAttachmentPreviewTheme = {
     'inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   pillList: 'm-0 flex flex-wrap items-center gap-1.5 p-0',
   pillItem:
-    'flex h-[26px] max-w-full items-center gap-1.5 rounded-md bg-[var(--dcf-harness-interactive-hover)] py-px pl-px pr-1 text-[var(--dcf-harness-fg-muted)]',
+    'flex h-[26px] max-w-full items-center gap-0 rounded-md bg-[var(--dcf-harness-interactive-hover)] py-px pl-1.5 pr-0 text-[var(--dcf-harness-fg-muted)]',
   pillThumb: 'size-6 rounded-sm object-cover',
   pillFallback:
     'flex size-6 shrink-0 items-center justify-center rounded-sm bg-[var(--dcf-harness-color-bg-secondary)] text-[var(--dcf-harness-fg-muted)]',
   pillFallbackGlyph:
     'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/file.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
   pillName:
-    'block max-w-[120px] truncate text-xs text-[var(--dcf-harness-fg-muted)]',
+    'ml-1.5 block max-w-[120px] truncate text-xs text-[var(--dcf-harness-fg-muted)]',
   pillRemove:
-    'inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-[var(--dcf-harness-fg-muted)] outline-none hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
+    'inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-[var(--dcf-harness-fg-muted)] outline-none hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
   pillRemoveGlyph:
     'inline-block size-3 bg-current [mask-image:url(/assets/harness/icons/x.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
 } as const satisfies IChatAttachmentPreviewTheme;

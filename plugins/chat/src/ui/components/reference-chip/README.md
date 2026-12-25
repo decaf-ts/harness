@@ -15,7 +15,7 @@ session). The Workspace chat appends the block to the sent message and removes t
 send succeeds. The list opens on hover, focus and click and closes on Escape.
 
 The remove button sits at the end of the pill, always visible (not only on hover, so touch works),
-and copies the look and size of the staged-attachment pill button. It emits `removeEvent` without
+and copies the look of the staged-attachment pill button: a 24x24 px touch target with the same 12 px X drawing, the space between the label and the X matches the icon-label gap, and the space right of the X matches the space left of the icon (the attachment pill uses the same target and spacing). It emits `removeEvent` without
 opening the chip (focus on it does not open the list) and the chat handlers move focus back to the
 message box; the writer's `remove()` callback drops the chip from its store, so a reload does not
 bring it back. File, folder, quote, browser pick and command chips all expose a remove button.
