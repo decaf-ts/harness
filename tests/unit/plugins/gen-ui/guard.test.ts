@@ -289,3 +289,19 @@ describe("gantt dates before the year 100", () => {
     ]);
   });
 });
+
+describe("table empty cells", () => {
+  it("accepts a null cell as an empty cell and keeps the cells after it in place", () => {
+    const processed = processGenuiSpec({
+      items: [{ type: "table", columns: ["Name", "Empty", "Amount"], rows: [["a", "", 10], ["b", null, ""], ["c", "", 20]], total: true }],
+    });
+    expect(processed.errors).toEqual([]);
+    const table = processed.spec?.items[0] as { rows: unknown[][] };
+    expect(table.rows).toEqual([["a", "", 10], ["b", "", ""], ["c", "", 20]]);
+  });
+
+  it("still refuses a cell that is neither text, a finite number, a computed ref nor null", () => {
+    const processed = processGenuiSpec({ items: [{ type: "table", columns: ["a"], rows: [["x", { bad: true }]] }] });
+    expect(processed.errors).toEqual(["items[0].rows[0][1] must be a string, finite number or null"]);
+  });
+});

@@ -2470,7 +2470,7 @@ function validateChartNode(v: Record<string, unknown>, at: string, errors: strin
   validateChartSeries(v.series, `${at}.series`, errors)
 }
 
-/** Validate table rows before repair can silently remove malformed cells. */
+/** Validate table rows before repair can silently remove malformed cells; `null` is an empty cell. */
 function validateTableRows(value: unknown, at: string, errors: string[]): void {
   if (!Array.isArray(value)) return
   for (let rowIndex = 0; rowIndex < value.length; rowIndex++) {
@@ -2482,9 +2482,9 @@ function validateTableRows(value: unknown, at: string, errors: string[]): void {
     }
     for (let cellIndex = 0; cellIndex < row.length; cellIndex++) {
       const cell = row[cellIndex]
-      if (typeof cell !== 'string' && (typeof cell !== 'number' || !Number.isFinite(cell))
+      if (cell !== null && cell !== undefined && typeof cell !== 'string' && (typeof cell !== 'number' || !Number.isFinite(cell))
         && repairComputedRef(cell) === undefined) {
-        errors.push(`${at}[${rowIndex}][${cellIndex}] must be a string or finite number`)
+        errors.push(`${at}[${rowIndex}][${cellIndex}] must be a string, finite number or null`)
       }
     }
   }
