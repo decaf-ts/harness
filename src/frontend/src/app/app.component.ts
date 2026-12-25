@@ -20,6 +20,8 @@ import {
 } from "./components/shell/slot.directive";
 import type { ShellSlot } from "./components/shell/slot.directive";
 import { RootShellComponent } from "./components/shell/root-shell.component";
+import { Router } from "@angular/router";
+import { setHarnessApiToken } from "./services/harness-api.client";
 
 /** Regions rendered through slot outlets; `main` stays the router outlet. */
 const OUTLET_SLOTS: readonly ShellSlot[] = SHELL_SLOTS.filter(
@@ -46,6 +48,7 @@ export class AppComponent {
   private readonly registry = inject(SLOT_REGISTRY);
   /** Loads the workspace/branding preferences once at app boot. */
   private readonly preferences = inject(HarnessPreferencesService);
+  private readonly router = inject(Router);
   private readonly slotRevision = signal(0);
 
   constructor() {
@@ -71,10 +74,11 @@ export class AppComponent {
 
   /**
    * @description Handles the shell logout action.
-   * @summary TODO(auth): call the future auth/logout handler here; no auth service exists yet.
-   * @returns {void}
+   * @summary Clears the stored bearer token and opens the login page.
+   * @returns {Promise<void>} resolves after navigation completes.
    */
-  protected handleLogout(): void {
-    // TODO(auth): clear the session and navigate to /login once the auth flow lands.
+  protected async handleLogout(): Promise<void> {
+    setHarnessApiToken(undefined);
+    await this.router.navigateByUrl("/login");
   }
 }
